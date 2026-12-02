@@ -347,6 +347,7 @@ const SUCCESSOR_K2_EXACT = new Set([
   // E1.111 auto-run-permission-policy: what the guard and the conductor share
   // about the run's permission policy.
   "scripts/lib/auto-permission.js",
+  "scripts/lib/auto-permission.test.js",
 ]);
 
 const SUCCESSOR_K2_PREFIXES = [

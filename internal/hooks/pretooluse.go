@@ -1370,8 +1370,9 @@ func recordAutoRequest(dir string, request autoRequest) {
 	}
 	file := filepath.Join(dir, autoRequestsFile)
 	// A missing file is created exclusively, which fails on a link that
-	// appears meanwhile, dangling or not.
-	flags := os.O_APPEND | os.O_WRONLY | syscall.O_NONBLOCK
+	// appears meanwhile, dangling or not; an existing one is never opened
+	// through a link where the system can refuse it.
+	flags := os.O_APPEND | os.O_WRONLY | syscall.O_NONBLOCK | openNoFollow
 	if info, err := os.Lstat(file); err != nil {
 		flags |= os.O_CREATE | os.O_EXCL
 	} else if !info.Mode().IsRegular() {
