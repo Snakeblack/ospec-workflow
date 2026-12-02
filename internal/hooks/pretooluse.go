@@ -1370,8 +1370,9 @@ func recordAutoRequest(dir string, request autoRequest) {
 	}
 	file := filepath.Join(dir, autoRequestsFile)
 	// A missing file is created exclusively, which fails on a link that
-	// appears meanwhile, dangling or not.
-	flags := os.O_APPEND | os.O_WRONLY | syscall.O_NONBLOCK
+	// appears meanwhile, dangling or not; an existing one is never opened
+	// through a link where the system can refuse it.
+	flags := os.O_APPEND | os.O_WRONLY | syscall.O_NONBLOCK | openNoFollow
 	if info, err := os.Lstat(file); err != nil {
 		flags |= os.O_CREATE | os.O_EXCL
 	} else if !info.Mode().IsRegular() {
@@ -1478,13 +1479,19 @@ func (h *preToolUseHandler) Run(stdin []byte) ([]byte, int) {
 // other ask guards something critical.
 func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, int, bool) {
 	cmds := extractCommands(input)
+	posix := readByPosixShell(input.ToolName)
+	var texts []string
 	// The first advisory ask, answered only when no later step asks for
 	// something critical.
 	var advisory []byte
 	// Hard command denials precede all advisories, including secret reads.
 	for _, cmd := range cmds {
-		if action, reason := rules.Evaluate(cmd); action == "deny" {
-			return makeDecision("deny", reason), 0, false
+		read := ruleTexts(cmd, posix, 0)
+		texts = append(texts, read...)
+		for _, text := range read {
+			if action, reason := rules.Evaluate(text); action == "deny" {
+				return makeDecision("deny", reason), 0, false
+			}
 		}
 		if reason := checkCommitAttribution(cmd, ""); reason != "" {
 			return makeDecision("deny", reason), 0, false
@@ -1624,7 +1631,7 @@ func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, i
 	// Step 5b — Git collaboration guard: fires only for git commit commands;
 	// file-write tools no longer trigger it on their own.
 	if os.Getenv("DISABLE_GIT_COLLABORATION_GUARD") != "true" {
-		if isRiskyAction(cmds) {
+		if isRiskyAction(texts) {
 			ctx5b, cancel5b := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel5b()
 			gs := resolveGitState(ctx5b)
@@ -1656,8 +1663,8 @@ func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, i
 	}
 
 	// Step 6 — ASK rules (only if no deny or guard match).
-	for _, cmd := range cmds {
-		action, reason := rules.Evaluate(cmd)
+	for _, text := range texts {
+		action, reason := rules.Evaluate(text)
 		if action == "ask" {
 			return makeDecision("ask", reason), 0, false
 		}

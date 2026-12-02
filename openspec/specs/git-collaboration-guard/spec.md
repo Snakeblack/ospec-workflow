@@ -93,7 +93,7 @@ The guard MUST fire when a risky action is detected AND at least one of the foll
 | Default-branch risk | Current branch name equals the resolved default branch name (exact string match) |
 | Dirty-tree risk | `git status --porcelain` returns non-empty output |
 
-A risky action is: the extracted command matches `\bgit\s+commit\b`. File-write tools (Edit, Write, etc.) are never risky on their own, regardless of their normalized tool name — only an actual `git commit` command triggers evaluation.
+A risky action is: the extracted command, read without the text it only carries and with the scripts of its `sh -c` (REQ-hooks-036), matches `\bgit\s+commit\b`. File-write tools (Edit, Write, etc.) are never risky on their own, regardless of their normalized tool name — only an actual `git commit` command triggers evaluation.
 
 **Combined advisory rule**: when BOTH risk conditions hold simultaneously (on default branch AND dirty tree), the guard MUST emit exactly one combined advisory — never two separate `ask` responses.
 

@@ -46,6 +46,34 @@ flowchart LR
 | | Cambios recursivos de permisos o propietario |
 | | Reiniciar o apagar la máquina |
 
+### Citar un comando no es ejecutarlo
+
+Las reglas no miran el texto entrecomillado que un comando solo lleva como argumento, así que citar un comando peligroso no bloquea nada. Solo vale para una lista cerrada:
+
+| Comando | Texto que no se mira |
+| --- | --- |
+| `echo`, `printf` | Lo que imprimen, si la línea no tiene tuberías ni escribe en un fichero. El formato de `printf` tiene que ser literal y usar solo `%s` y `%%` |
+| `grep`, `rg` y `git grep` | El patrón, si la línea no escribe en un fichero. Solo con las opciones habituales, como `-rn`, `-e`, `--include` o `--glob`, porque otras ejecutan un programa (`rg --pre`, `git grep -O`), y sin variables, llaves ni comodines fuera de comillas, que podrían convertirse en una opción |
+| `git commit`, `merge`, `tag` y `notes` | El mensaje, si la línea no escribe en un fichero |
+| `gh issue`, `pr` y `release` con `close`, `comment`, `create`, `edit`, `list`, `merge`, `ready`, `reopen`, `review`, `status` o `view` | El título o el cuerpo, si la línea no escribe en un fichero. Ninguna de esas acciones escribe un fichero en una ruta que nombre la línea, como sí hace `release download -O` (`pr checkout` tampoco está). `pr merge --delete-branch` puede cambiar a la rama base y traerla, pero esos ficheros vienen del remoto, como con `git pull` |
+| `ospec` con `abandon`, `close`, `next`, `record`, `review`, `signals` o `status` | Las respuestas, los resúmenes y las peticiones, si la línea no escribe en un fichero. `auto` no está porque sus agentes escriben ficheros |
+| `agy`, `claude`, `copilot` y `cursor-agent` con `-p`, `--print` o `--prompt` como primer argumento; `codex exec` y `opencode run` | El prompt que va justo detrás, aunque la respuesta vaya a un fichero. Solo con `--format`, `--json`, `--max-budget-usd`, `--max-turns`, `--mode`, `--model`, `--output-format`, `--permission-mode` o `--verbose`, porque otras opciones pueden leer una configuración que ejecuta comandos (`--mcp-config`, `--settings`). Detrás del agente solo pueden ir `cat`, `cd`, `cut`, `echo`, `grep`, `head`, `jq`, `ls`, `mkdir`, `printf`, `pwd`, `rg`, `sleep`, `tail`, `tr`, `true` o `wc`, y nada antes en segundo plano (`&`) |
+
+- También cuenta como texto un heredoc con el delimitador entre comillas que recibe uno de esos comandos (`git commit -F - <<'EOF'`, `git commit -m "$(cat <<'EOF' … EOF)"`).
+- `ospec` se reconoce además en una variable asignada en la misma línea: `OSPEC=/ruta/bin/ospec; $OSPEC record …`. La asignación tiene que acabar en `;` o en un salto de línea, y no ir detrás de `&&` ni de `||`, porque podría no ejecutarse. Solo con `node` puede ir detrás: `cd /ruta && O=scripts/ospec.js; node $O record …`.
+- **El resto de la línea también cuenta.** Basta una de estas cosas para que el guard la mire entera:
+  - Otro comando que no sea `cat`, `cd`, `cut`, `head`, `jq`, `ls`, `mkdir`, `pwd`, `sleep`, `tail`, `tr`, `true`, `wc` o un `git` de consulta o de rutina (`add`, `status`, `diff`, `log`, `push`…). Así, `export GIT_EDITOR=sh`, `eval`, `npm test` o `sh fichero` no pueden ejecutar un texto que el guard no haya mirado.
+  - En ese `git`, una variable, llaves o comodines fuera de comillas, o una opción larga poco habitual. Valen, por ejemplo, `--oneline`, `--stat`, `--cached`, `--short` o `--format`, pero no las que ejecutan un programa o escriben un fichero (`--upload-pack`, `--receive-pack`, `--exec`, `--output`).
+  - Una variable asignada que no se llame `OSPEC` ni tenga una o dos letras mayúsculas (`PATH=…`).
+  - Cualquier expansión que no sea `$NOMBRE`, `${NOMBRE}` o `$?`: por ejemplo, `$(…)`, acentos graves, `${X:=…}`, `$_` o `$'…'`. También cuentan las del cuerpo de un heredoc sin comillas.
+  - Un paréntesis sin comillas, `&>`, o una tubería hacia algo que no sea `cat`, `head`, `tail`, `wc`, `cut`, `tr`, `grep` o `jq`.
+  - Algo que cada shell lee a su manera. Fuera de comillas: una letra o un número con `\` delante, dos o más cifras pegadas a una redirección (`10>&2`), un `&` pegado entre dos palabras (`a&b`), una línea unida con `\` sin un espacio antes o un carácter que no sea ASCII (salvo en un comentario). Y en un `$(cat <<'EOF' … EOF)`, una línea del cuerpo que empiece por el delimitador.
+- **Un fichero que escribe la línea nunca ejecuta un texto oculto.** Con una redirección solo se oculta el prompt de un agente, ningún comando de la lista escribe un fichero con una opción suya, y detrás de un agente no va nada que ejecute un fichero: ni `node ospec.js`, que podría ser su respuesta, ni `git`, que podría leer una configuración que el agente ha escrito.
+- Lo que ejecuta `bash -c '…'` se comprueba como un comando más: `bash -c 'git push --force'` se bloquea. Se comprueba así cada palabra que va detrás del `-c`, porque las opciones de la shell deciden cuál es el guion.
+- Esto solo vale en las herramientas de shell `Bash`, `bash`, `Shell` y `run_command`, y fuera de Windows. En Windows y en cualquier otra herramienta (PowerShell, la terminal de VS Code o una de MCP) se mira siempre la línea entera: las comillas se pueden leer de otra forma y la shell puede ser cualquiera.
+- **Límite:** el `/bin/bash` de macOS (3.2) empareja una comilla suelta del cuerpo de `$(cat <<'EOF' … EOF)` con otra de después, y ese caso no se cubre. Tampoco lo que cambió una llamada anterior, como un programa del `PATH` o la configuración de git.
+- Los avisos de `git commit` siguen el mismo criterio: nombrarlo en un texto no los dispara.
+
 ## Ficheros del CLI
 
 El estado de IDD lo escribe **solo** el CLI `ospec`. El hook bloquea que el asistente edite con sus herramientas de escritura `idd/<cambio>/state.yaml`, el archivo de un cambio cerrado, los recibos de revisión y la cuenta de turnos de `.ospec/turns`. La única forma de avanzar un cambio es con los comandos de `ospec`.

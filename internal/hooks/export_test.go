@@ -37,6 +37,17 @@ func SetUncountTurnForTest(fn func(workspace string) error) (restore func()) {
 	return func() { uncountTurn = old }
 }
 
+// SetHostOSForTest replaces the system whose shell reads the commands, and
+// returns a restore function.
+func SetHostOSForTest(name string) (restore func()) {
+	old := hostOS
+	hostOS = name
+	return func() { hostOS = old }
+}
+
+// WithoutTextArgumentsForTest reads a command line without the text it only carries (E1.116).
+var WithoutTextArgumentsForTest = withoutTextArguments
+
 // NudgeFingerprint exposes the open-change nudge fingerprint (E1.51) to the
 // shared cases of internal/testdata/idd-nudge/.
 var NudgeFingerprint = nudgeFingerprint

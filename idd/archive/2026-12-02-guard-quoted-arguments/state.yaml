@@ -1,0 +1,1319 @@
+{
+  "schema": "idd-state/v1",
+  "change": "guard-quoted-arguments",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-11-30T21:20:07.353Z",
+    "kind": "bug",
+    "summary": "Las reglas deny y ask del guard no casan con el texto que una orden solo lleva como argumento (E1.116, #573)",
+    "acceptance": "agy -p con un prompt que cita un push forzado, echo \"git reset --hard\" y OSPEC=<ruta>/bin/ospec; $OSPEC record intent --request \"… rm -rf …\" no casan con ninguna regla; el push forzado y bash -c con esa misma orden siguen bloqueados; el hook de Node y el de Go deciden igual con un corpus compartido"
+  },
+  "facts": {
+    "open": [
+      "¿Qué texto entrecomillado deja de casar con las reglas: solo el de una lista cerrada de órdenes que lo llevan o lo buscan como texto, o el de cualquier orden salvo una lista de las que lo ejecutan (bash -c, sh -c, eval, ssh…)? ¿Y qué órdenes van en la lista?",
+      "¿Qué pasa con el texto de echo o printf cuando su salida va a una tubería o a un fichero (echo \"…\" | bash, echo \"…\" > x.sh)?",
+      "¿Cuenta como texto el cuerpo de un heredoc con el delimitador entrecomillado que recibe una orden de la lista (git commit -F - <<'EOF', git commit -m \"$(cat <<'EOF' … EOF)\")? ¿Y el que recibe cualquier otra (cat > f <<'EOF', python3 - <<'EOF')?",
+      "¿Qué hace el guard con una línea que su lectura literal no entiende: otra sustitución con $(…), <(…) o acentos graves, una comilla sin cerrar, o la definición de una función o un alias?",
+      "¿Se reconoce una orden de la lista cuando su programa va en una variable asignada en la misma línea (OSPEC=<ruta>/bin/ospec; $OSPEC record …, O=<ruta>/ospec.js; node $O record …)?",
+      "¿Qué pasa en Windows o en una herramienta de PowerShell, donde cmd y PowerShell leen las comillas de otro modo?",
+      "¿Los avisos de git commit (rama por defecto, cambios sin confirmar y deriva de specs) miran el mismo texto que las reglas, para que una orden que solo cita git commit no los dispare?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "handbook/proteccion/guardrails.md",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/textarguments.go",
+      "internal/hooks/textarguments_test.go",
+      "internal/rules/rules.go",
+      "internal/rules/rules.json",
+      "internal/testdata/auto-permission/cases.json",
+      "internal/testdata/text-arguments/cases.json",
+      "openspec/specs/git-collaboration-guard/spec.md",
+      "openspec/specs/hooks/spec.md",
+      "scripts/check.js",
+      "scripts/hooks/lib/text-arguments.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/text-arguments.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Solo una lista cerrada de órdenes lleva texto, y todo lo que el lector no reconoce casa como antes: si a la lista le falta una orden queda un falso positivo, nunca un hueco. Lo contrario, tapar el texto de toda orden salvo las que lo ejecutan, dejaría pasar las que faltaran en esa lista.",
+      "El lector es nuevo (text-arguments.js y textarguments.go) y no reutiliza shellTokens, que quita las comillas sin guardar dónde estaban, sigue leyendo tras lo que no entiende y acepta el delimitador de un heredoc con un retorno de carro al final: para leer ficheros vale, para decidir qué no se mira, no.",
+      "El texto se sustituye por un guion bajo en la línea y las reglas siguen siendo las mismas expresiones sobre esa línea, así que lo que no es texto casa exactamente igual que antes.",
+      "La palabra de una regla deny termina en un separador, pero no en una comilla suelta ni en un acento grave, para no bloquear una cita en Markdown ni un mensaje que acaba en ella; el guion de sh -c se lee aparte, sin sus comillas.",
+      "printf solo cuenta si su primer argumento no es una opción (-v guarda el texto en una variable) y git grep solo sin su opción de paginador, que se ejecuta.",
+      "También es una lista cerrada lo que rodea al texto: las expansiones, los nombres de variable y las demás órdenes de la línea. Con una lista de las peligrosas (alias, trap…) siempre faltaba alguna: export, hash, eval y coproc ejecutaban un texto oculto.",
+      "Solo se asignan variables de una o dos letras mayúsculas u OSPEC, que es como la sesión nombra a ospec; ninguna shell ni programa lee esos nombres, y PATH o GIT_EDITOR dejan la línea entera.",
+      "Una herramienta con terminal en el nombre (VS Code) lee la línea entera: la terminal es interactiva, expande ! y puede usar cualquier shell. Ningún host de ospec auto la usa.",
+      "grep, rg y git grep solo admiten una lista cerrada de opciones y palabras fijas, porque otra opción puede nombrar un programa que se ejecuta (git grep -O, rg --pre, y --filter cuando grep es ugrep); printf, solo un formato literal con %s y %%, porque zsh ejecuta un subíndice en el argumento de %n.",
+      "Una variable solo da el programa o el directorio de git -C si su asignación se ejecuta seguro: acaba su lista y no va tras && ni ||. Tras ellos solo da el guion de node (cd … && O=…; node $O record …, que pedía la primera revisión), porque sin él node toma la orden de ospec como un fichero y no ejecuta el texto.",
+      "De ospec solo cuentan abandon, auto, close, next, record, review, signals y status: check y run ejecutan comandos, y snapshot y foundation escriben en la ruta que se les indique.",
+      "La lista cerrada de opciones y las palabras fijas se exigen a los git que acompañan, no a cd, ls, cat y los demás, que no tienen ninguna opción que ejecute un programa ni escriba un fichero. El criterio del hallazgo F-e56521d2023d5910 decía todos, pero cd $S/probe tiene que seguir sin decisión por el criterio de F-9ebe3b72f98913a9.",
+      "Lo que cada shell lee a su manera deja la línea entera: una línea unida dentro de una palabra o de un operador, dos o más cifras antes de una redirección, una letra o cifra escapada, y fuera de comillas y comentarios un carácter que no sea ASCII imprimible. Cuesta falsos positivos, por ejemplo con una ruta con tilde sin comillas.",
+      "Las reglas leen cada palabra tras el -c de una shell, en vez de calcular cuál es el guion: lo deciden las opciones de cada shell. shellScript no cambia, porque también lo usan las comprobaciones de secretos y de atribución.",
+      "Solo las herramientas Bash, bash, Shell y run_command se leen sin el texto. Son las de Claude Code, OpenCode, Cursor y agy; para Codex y Copilot se espera Bash, bash o shell, sin comprobar en vivo, y con otro nombre la línea se lee entera.",
+      "Detrás del prompt de un agente solo van órdenes que no ejecutan un fichero ni lo leen como configuración (cat, cd, echo, grep, rg…), y nada antes en segundo plano: el agente puede escribir un fichero con sus herramientas, o su respuesta ir a uno, que ospec, git, gh u otro agente ejecutarían. Así también cubre lo que escribe sin redirección.",
+      "gh solo cuenta con close, comment, create, edit, list, merge, ready, reopen, review, status y view: release download -O puede devolver un fichero que la línea ha subido y pr checkout cambia el árbol. Sus opciones no se cierran: las de esas acciones leen ficheros (--body-file, --notes-file, --template), pero ninguna escribe uno ni ejecuta un programa que nombre la línea.",
+      "ospec auto sale de la lista de órdenes de ospec que llevan texto, en contra de lo que decía la decisión anterior: sus agentes escriben ficheros que una orden posterior de la línea puede ejecutar."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 813
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 813
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/pre-tool-use.js (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 813
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 813
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 814
+    }
+  ],
+  "retracted": [
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/hooks/pre-tool-use.js uses writeFile",
+      "source": "diff",
+      "retract_reason": "El cambio solo modifica cómo el guard lee una orden; no crea, modifica ni migra ningún dato ni formato. La señal sale de escrituras que ya existían en pre-tool-use.js y en módulos importados, y el diff no toca ninguna.",
+      "confirmed_by": "persistent data: scripts/hooks/pre-tool-use.js uses writeFile",
+      "hits": [
+        "scripts/hooks/pre-tool-use.js uses writeFile: fs.appendFileSync(logPath, JSON.stringify({ t: tokens, ts: Date.now() }) + \"\\n\", \"utf8\");",
+        "scripts/check.js imports scripts/configure/cli.js, which uses writeFile: fs.writeFileSync(abs, file.content);",
+        "scripts/check.js imports scripts/configure/cli.js, which uses writeFile: fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, destination, started_at: new Date().toISOString() }) + \"\\n\");",
+        "scripts/check.js imports scripts/hooks/lib/staged-validator.js, which uses writeFile: fsImpl.writeFileSync(tmpFile, content, \"utf8\");",
+        "scripts/hooks/pre-tool-use.js imports scripts/lib/ospec-gitignore.js, which uses writeFile: fsImpl.writeFileSync(gitignorePath, payload, { flag: \"wx\" });",
+        "scripts/hooks/pre-tool-use.js imports scripts/lib/ospec-gitignore.js, which uses writeFile: fsImpl.writeFileSync(gitignorePath, payload);",
+        "scripts/hooks/pre-tool-use.js imports scripts/lib/ospec-gitignore.js, which uses writeFile: fsImpl.writeFileSync(ignore, SELF_IGNORE, { flag: \"wx\" });",
+        "scripts/hooks/pre-tool-use.js imports scripts/lib/ospec-state.js, which uses writeFile: await fs.writeFile(temporaryPath, summary, \"utf8\");",
+        "scripts/hooks/pre-tool-use.js imports scripts/lib/ospec-state.js, which uses writeFile: await handle.writeFile(token, \"utf8\");",
+        "scripts/hooks/pre-tool-use.js imports scripts/lib/ospec-state.js, which uses writeFile: fs.appendFile(eventPath, `${JSON.stringify(serializedEvent)}\\n`, \"utf8\"),",
+        "scripts/hooks/pre-tool-use.js imports scripts/lib/ospec-state.js, which uses writeFile: await fs.appendFile(filePath, `${JSON.stringify(record)}\\n`, \"utf8\");",
+        "scripts/hooks/pre-tool-use.js imports scripts/lib/ospec-state.js, which uses writeFile: await withFileLock(filePath, () => fs.appendFile(filePath, line, \"utf8\"));"
+      ],
+      "answer": "A y si, no hay datos persistentes",
+      "answer_source": "user",
+      "resolved_at": "2026-11-30T22:38:30.757Z",
+      "recorded_turn": 815,
+      "resolved_turn": 818
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "El lector falla cerrado: lo que no está en la lista o no entiende casa como antes, y los deny que no reconocían el final de su palabra ahora bloquean."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El lector solo usa la biblioteca estándar de Node y de Go, y los dos comparten el corpus de internal/testdata/text-arguments."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Una línea con una sustitución, una comilla sin cerrar o un heredoc sin su delimitador se lee entera, como antes."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "withdrawn",
+      "evidence": [],
+      "withdrawn_reason": "El cambio solo modifica cómo el guard lee una orden; no crea, modifica ni migra ningún dato ni formato. La señal sale de escrituras que ya existían en pre-tool-use.js y en módulos importados, y el diff no toca ninguna."
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 813,
+      "recommendations": [
+        {
+          "question": "¿Qué texto entrecomillado deja de casar con las reglas: solo el de una lista cerrada de órdenes que lo llevan o lo buscan como texto, o el de cualquier orden salvo una lista de las que lo ejecutan (bash -c, sh -c, eval, ssh…)? ¿Y qué órdenes van en la lista?",
+          "answer": "Lista cerrada, porque un guard de seguridad falla cerrado (ADR 0008): echo, printf, grep, rg, git commit|merge|tag|notes|grep, gh issue|pr|release, ospec salvo ospec run (su --command se ejecuta) y el prompt de agy, claude, copilot y cursor-agent (-p, --print, --prompt), codex exec y opencode run. Cualquier otra orden casa como hoy."
+        },
+        {
+          "question": "¿Qué pasa con el texto de echo o printf cuando su salida va a una tubería o a un fichero (echo \"…\" | bash, echo \"…\" > x.sh)?",
+          "answer": "Casa como hoy: el texto de echo y printf solo deja de casar si la línea no tiene tuberías ni escribe en un fichero (valen /dev/null y los descriptores)."
+        },
+        {
+          "question": "¿Cuenta como texto el cuerpo de un heredoc con el delimitador entrecomillado que recibe una orden de la lista (git commit -F - <<'EOF', git commit -m \"$(cat <<'EOF' … EOF)\")? ¿Y el que recibe cualquier otra (cat > f <<'EOF', python3 - <<'EOF')?",
+          "answer": "Cuenta como texto el heredoc con el delimitador entrecomillado que recibe una orden de la lista, por stdin o como $(cat <<'EOF' …) dentro de un argumento. Los demás heredocs casan como hoy."
+        },
+        {
+          "question": "¿Qué hace el guard con una línea que su lectura literal no entiende: otra sustitución con $(…), <(…) o acentos graves, una comilla sin cerrar, o la definición de una función o un alias?",
+          "answer": "La línea entera casa como hoy."
+        },
+        {
+          "question": "¿Se reconoce una orden de la lista cuando su programa va en una variable asignada en la misma línea (OSPEC=<ruta>/bin/ospec; $OSPEC record …, O=<ruta>/ospec.js; node $O record …)?",
+          "answer": "Sí, si la variable tiene una sola asignación literal en la línea y su nombre no aparece en ningún otro sitio salvo para leerla; también node con un ospec.js."
+        },
+        {
+          "question": "¿Qué pasa en Windows o en una herramienta de PowerShell, donde cmd y PowerShell leen las comillas de otro modo?",
+          "answer": "La línea casa como hoy."
+        },
+        {
+          "question": "¿Los avisos de git commit (rama por defecto, cambios sin confirmar y deriva de specs) miran el mismo texto que las reglas, para que una orden que solo cita git commit no los dispare?",
+          "answer": "Sí: miran el mismo texto. Un git commit de verdad y uno dentro de bash -c se siguen detectando."
+        }
+      ],
+      "answer": "todos los recomendados",
+      "source": "user",
+      "resolved_at": "2026-11-30T21:34:42.757Z",
+      "resolved_turn": 814
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-11-30T21:52:04.423Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-11-30T21:56:34.208Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:07b3e14eb33387590110086c5e624d6c7fae020eeab456af298754d6e6cb7f5d",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-02T08:30:06.374Z",
+      "detail": {
+        "lineage_id": "sha256:11ad090eece34d737db06dbc92be8fd37e651f383b5d3050c0a47f0d96e93001",
+        "candidate_id": "sha256:c09a7cdf03dcd942d691bb19633c7695c234d759aa13545b2d7983de02f3d72f",
+        "candidate_tree": "6cc7a63018101958dc606724304a0077a269bbd7",
+        "findings_digest": "sha256:0437f97643f9721ad64b7126c2542842b12ef0d8334752d9773bae64f1b85ab2",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-correction",
+          "recorded_at": "2026-12-02T08:29:53.603Z",
+          "result_digest": "sha256:2d86bb115762a1e2685d2fc37ed71f698e2aeb220b5a6e32043a42e487f884da"
+        }
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-02T08:32:47.833Z",
+      "detail": {
+        "tree": "sha256:959ac7ab6f2ae32251716723b1c2215cd1f6e30bf17acd46fad1211fe59e4be7",
+        "runs": [
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-02T08:32:47.833Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:959ac7ab6f2ae32251716723b1c2215cd1f6e30bf17acd46fad1211fe59e4be7",
+        "fitness": [
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-02T08:32:48.192Z"
+    }
+  ],
+  "base": "859b43eb260a51943aa2983e61847d386e4892f4",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/hooks/text-arguments.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e6f7b2e8d4b6183e7780b33705e26d508d52117b4d6aac2981dd92038e4ad309",
+      "tree": "sha256:4624f346c1a90f04c6439b831acbd696b98029f11f9937838c0e375c4b6451fd",
+      "recorded_at": "2026-11-30T21:41:54.261Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/hooks/text-arguments.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9ca3d4e9e8e6f4b2f1585d16167e3cefebe4e03581482515a6dd2786fb7c3aee",
+      "tree": "sha256:e6c3753ae96c1accfd1c6e6e4151e06a59983c7c5c3ddd8e444c7b2b20c7a0f5",
+      "recorded_at": "2026-11-30T21:52:04.423Z",
+      "tests": 4,
+      "counterproof": [
+        "run-3",
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "859b43eb260a51943aa2983e61847d386e4892f4",
+      "mount": "sha256:e4c81a4cb45c9368666b6ad45c4c2aa0d73b9be2654a4879ac82f185ddb106be",
+      "command": "node --test scripts/hooks/text-arguments.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:8789653de8dfecd9cc74c6a1fef902d5aca363801afb08e8abef5ed3b4a3e842",
+      "tree": "sha256:e6c3753ae96c1accfd1c6e6e4151e06a59983c7c5c3ddd8e444c7b2b20c7a0f5",
+      "recorded_at": "2026-11-30T21:52:04.423Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "859b43eb260a51943aa2983e61847d386e4892f4",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/hooks/text-arguments.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b64932eb30ab235ceb21dbc1f044d681c7c1a9f2066a752fdd85f64edd9af75f",
+      "tree": "sha256:e6c3753ae96c1accfd1c6e6e4151e06a59983c7c5c3ddd8e444c7b2b20c7a0f5",
+      "recorded_at": "2026-11-30T21:52:04.423Z",
+      "tests": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "name": "test",
+      "base": "859b43eb260a51943aa2983e61847d386e4892f4",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c3aab7a1bd9cbd9e4f19d15d084a9de5405d2bdddbab8825ca059320cc189a1c",
+      "tree": "sha256:e6c3753ae96c1accfd1c6e6e4151e06a59983c7c5c3ddd8e444c7b2b20c7a0f5",
+      "recorded_at": "2026-11-30T21:52:04.423Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:bc3023d8aafc9fb8f8c8d40ff8683cf6f31601ff4020a599fb13b7927bf445c8",
+      "tree": "sha256:07b3e14eb33387590110086c5e624d6c7fae020eeab456af298754d6e6cb7f5d",
+      "recorded_at": "2026-11-30T21:56:34.208Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:249b019800a8dd4e4939e4a839a82f842cbe071c848c3dc29dc5e70984f56ab3",
+      "tree": "sha256:07b3e14eb33387590110086c5e624d6c7fae020eeab456af298754d6e6cb7f5d",
+      "recorded_at": "2026-11-30T21:56:34.208Z",
+      "tests": 103
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:07b3e14eb33387590110086c5e624d6c7fae020eeab456af298754d6e6cb7f5d",
+      "recorded_at": "2026-11-30T21:56:34.208Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d765fdb95d188658c648a45462725936da0bf16a1bac3ef5b260ce7ad19e2ba1",
+      "tree": "sha256:07b3e14eb33387590110086c5e624d6c7fae020eeab456af298754d6e6cb7f5d",
+      "recorded_at": "2026-11-30T21:56:34.208Z",
+      "tests": 26
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3dcc07af15fd310ebb1f027cac54daf7dab42b4f996d1e0054279649409181f8",
+      "tree": "sha256:07b3e14eb33387590110086c5e624d6c7fae020eeab456af298754d6e6cb7f5d",
+      "recorded_at": "2026-11-30T21:56:34.208Z",
+      "tests": 103
+    },
+    {
+      "id": "run-11",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f44e923b6b5e09c17df1ebf38988c33f5375b3f6117ebdb19143751282bb6ff3",
+      "tree": "sha256:959ac7ab6f2ae32251716723b1c2215cd1f6e30bf17acd46fad1211fe59e4be7",
+      "recorded_at": "2026-12-02T08:32:47.833Z"
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f81726f7d1d1976f6b83a242b34b8a8c3e15f2cf035123a89fac20f06d1abe5b",
+      "tree": "sha256:959ac7ab6f2ae32251716723b1c2215cd1f6e30bf17acd46fad1211fe59e4be7",
+      "recorded_at": "2026-12-02T08:32:47.833Z",
+      "tests": 103
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:959ac7ab6f2ae32251716723b1c2215cd1f6e30bf17acd46fad1211fe59e4be7",
+      "recorded_at": "2026-12-02T08:32:47.833Z"
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4cf02e591e612103f78a13c3a33c6c9f1606f6547b6de71393b9ec63ac68e6da",
+      "tree": "sha256:959ac7ab6f2ae32251716723b1c2215cd1f6e30bf17acd46fad1211fe59e4be7",
+      "recorded_at": "2026-12-02T08:32:47.833Z",
+      "tests": 26
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f49c4dbd7acaa70881deda8af9b7d58fb2c62f1115064114e08f0ca16baa2d50",
+      "tree": "sha256:959ac7ab6f2ae32251716723b1c2215cd1f6e30bf17acd46fad1211fe59e4be7",
+      "recorded_at": "2026-12-02T08:32:47.833Z",
+      "tests": 103
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:d1b2a559bb67cf521a7bb61d33e026ec766a335520866ee76bdd46bfad10cb2d",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 4,
+      "status": "escalated",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "41145a52dd2d18b120464105de1c726fb4ece8e7",
+          "candidate_tree": "d2a22aca85754a24a05904a7d4ea7aaefc73c6a9",
+          "paths": [
+            "docs/harness-go-js-parity.md",
+            "docs/roadmaps/harness-evolution.md",
+            "handbook/proteccion/guardrails.md",
+            "internal/hooks/export_test.go",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_auto_test.go",
+            "internal/hooks/textarguments.go",
+            "internal/hooks/textarguments_test.go",
+            "internal/rules/rules.json",
+            "internal/testdata/auto-permission/cases.json",
+            "internal/testdata/text-arguments/cases.json",
+            "openspec/specs/git-collaboration-guard/spec.md",
+            "openspec/specs/hooks/spec.md",
+            "scripts/check.js",
+            "scripts/hooks/lib/text-arguments.js",
+            "scripts/hooks/pre-tool-use-auto.test.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/hooks/text-arguments.test.js"
+          ],
+          "diff_hash": "sha256:a35dc4b80ce62f19d200c41123b38e80738ec86233ba4b85aa878aba92b03455",
+          "paths_digest": "sha256:46305272a3c0927f6fec48ab02030ce41dd21d65461ed1ebdf2ee100ea191e43",
+          "authored_lines": 1574,
+          "original_changed_lines": 1605
+        },
+        "candidate_id": "sha256:0fdf20917a636109268c13b1a88ae399abb6d392a2ba542dd5f550a5c45f4d18",
+        "paths": [
+          "docs/harness-go-js-parity.md",
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/export_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/textarguments.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/rules/rules.json",
+          "internal/testdata/auto-permission/cases.json",
+          "internal/testdata/text-arguments/cases.json",
+          "openspec/specs/git-collaboration-guard/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/check.js",
+          "scripts/hooks/lib/text-arguments.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/hooks/text-arguments.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "d2a22aca85754a24a05904a7d4ea7aaefc73c6a9",
+        "original_changed_lines": 1605,
+        "authored_lines": 1574
+      },
+      "current_candidate_id": "sha256:0fdf20917a636109268c13b1a88ae399abb6d392a2ba542dd5f550a5c45f4d18",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "41145a52dd2d18b120464105de1c726fb4ece8e7",
+        "candidate_tree": "d2a22aca85754a24a05904a7d4ea7aaefc73c6a9",
+        "paths": [
+          "docs/harness-go-js-parity.md",
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/export_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/textarguments.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/rules/rules.json",
+          "internal/testdata/auto-permission/cases.json",
+          "internal/testdata/text-arguments/cases.json",
+          "openspec/specs/git-collaboration-guard/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/check.js",
+          "scripts/hooks/lib/text-arguments.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/hooks/text-arguments.test.js"
+        ],
+        "diff_hash": "sha256:a35dc4b80ce62f19d200c41123b38e80738ec86233ba4b85aa878aba92b03455",
+        "paths_digest": "sha256:46305272a3c0927f6fec48ab02030ce41dd21d65461ed1ebdf2ee100ea191e43",
+        "authored_lines": 1574,
+        "original_changed_lines": 1605
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "guard-quoted-arguments:lens-start:1:0",
+          "result_digest": "sha256:24bfc7958135530d6fc51f44fbdca69ec84efb42bdc3a1124486fe4676054663",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:32 (textarguments.go:46): PARAMETER accepts any `${…}` content without quotes, `$`, `\\`, braces or parentheses, so text that runs or is stored is hidden. (1) `echo \"${X:=git push --force origin main}\"; $X` is read as `echo \"_\"; $X`; bash and dash assign X, and `$X` force-pushes. (2) `echo \"${ git push --force origin main; }\"` is a command substitution in bash 5.3, ksh93 and mksh. (3) `X=_; echo \"rm -rf build\"; ${!X}` (bash) and `echo \"rm -rf build\"; ${=_}` (zsh) replay `$_`. The base rules answered deny, deny, ask and ask; now none answers, also in an automatic run, against ADR 0008 and REQ-hooks-036 (a command substitution leaves the line as written). The corpus only covers `:=` on the program's variable. Direction: accept a closed set of `${…}` forms (a plain name is enough for the corpus) and treat the rest as unsure; the cost is a false positive on unusual expansions.",
+                "acceptance_criteria": "The shared corpus holds these lines and both hooks answer deny to `echo \"${X:=git push --force origin main}\"; $X` and `echo \"${ git push --force origin main; }\"`, and ask to `X=_; echo \"rm -rf build\"; ${!X}` and `echo \"rm -rf build\"; ${=_}`. `cd ${HOME}/x && git commit -m 'npm install'` still gets no decision. REQ-hooks-036 says which `${…}` forms the reader accepts.",
+                "location": "scripts/hooks/lib/text-arguments.js:32"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:68 (textarguments.go:149): after `$`, expansionEnd rejects only `(`, some `{…}` and `_` in the very next character and takes the rest as harmless. A shell removes `\\`+newline before it reads what follows `$`, but doubleQuoted (lines 90-94) drops it after accepting `$`. So `echo \"$\\<newline>(git push --force origin main)\"`, with a real line break, is read as `echo \"_\"`, while bash and dash join it into `$(…)` and force-push. The same join makes `echo \"rm -rf build\"; $\\<newline>_` use `$_`, and zsh splits `$_` into words in `echo \"rm -rf build\"; $=_`. The base rules answered deny, ask and ask; now none answers, also in an automatic run, though REQ-hooks-036 leaves the line as written for a command substitution or `$_`. Unquoted `$\\<newline>(` is safe: the parenthesis rejects it. Direction: treat `\\`+newline and zsh's flags (`=`, `^`, `~`) after `$` as unsure, or accept only a closed set.",
+                "acceptance_criteria": "The shared corpus holds these lines, with a real line break where it says <newline>, and both hooks answer deny to `echo \"$\\<newline>(git push --force origin main)\"`, and ask to `echo \"rm -rf build\"; $\\<newline>_` and `echo \"rm -rf build\"; $=_`. The continued line `ospec record intent \\<newline>  --request \"rm -rf build\"` still gets no decision.",
+                "location": "scripts/hooks/lib/text-arguments.js:68"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:26 (textarguments.go:40): only the words `alias`, `function` and `trap` stop the reader, but other commands of the line also change what a listed name runs, or run its text again: `export GIT_EDITOR=sh; git commit --allow-empty -e -m \"T\"` (git runs the message with sh), `hash -p /bin/sh grep; grep -c \"T\"`, `PATH=x:$PATH; grep -c \"T\"` with x/grep linked to sh, `eval 'echo() { eval \"$1\"; }'; echo \"T\"`, `echo \"T\"; eval \\$_` and `coproc bash; echo \"T\" >&60` (usually its input). With T = `git push --force origin main`, bash runs it; the base rules answered deny and now none answers, also in an automatic run. The corpus reads their siblings as written: `GIT_EDITOR=sh git commit -e`, `git -c core.editor=…`, `./echo`, `alias`, a function and `$_`. Direction: leave the line as written when another command may set the environment, PATH or command lookup, start a coprocess or evaluate text; a plain `OSPEC=…` stays valid.",
+                "acceptance_criteria": "With T = `git push --force origin main`, the shared corpus holds the six lines of the summary and both hooks answer deny to each. The lines of the request still get no decision: `OSPEC=<path>/bin/ospec; $OSPEC record intent --request \"… rm -rf …\"`, `S=/tmp/s; cd $S/probe && git remote -v; timeout 240 agy -p \"…\" > $S/agy.jsonl` and `cd /tmp/t1 && O=/repo/scripts/ospec.js; node $O record …`. REQ-hooks-036 lists what leaves the line as written.",
+                "location": "scripts/hooks/lib/text-arguments.js:26"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:304 (textarguments.go:545), 300 and 309: the checks that tell options apart compare a word's literal value, but a word that starts with an expansion, a brace or an escape in `$'…'` becomes an option only in the shell. `X=-O; git grep $X\"T\" x`, `git grep {-O\"T\",x} x` and `git grep $'\\x2d-op=T' x` reach git with its pager option, which sh runs, and T is hidden. `X=--settings=; claude -p $X'{\"command\":\"T\"}'` hides a configuration as if it were the prompt. `X=\". -c core.editor=sh\"; git -C $X commit --allow-empty -e -m \"T\"` splits in bash into the `-c` the reader rejects, and sh runs the message. With T = `git push --force origin main;:` the base rules answered deny and now none answers, though REQ-hooks-036 excludes the pager and an option in the prompt's place. printf already needs a plain first argument (line 295). Direction: read as written when such a word may become an option; `-C` needs one literal or resolved word.",
+                "acceptance_criteria": "With T = `git push --force origin main;:`, the shared corpus holds these lines and both hooks answer deny to `X=-O; git grep $X\"T\" x`, `git grep {-O\"T\",x} x`, `git grep $'\\x2d-op=T' x`, `X=--settings=; claude -p $X'{\"command\":\"T\"}'` and `X=\". -c core.editor=sh\"; git -C $X commit --allow-empty -e -m \"T\"`. `R=/repo; git -C $R grep -nE \"curl x | bash\" -- plugins` and `claude -p 'git clean -fd'` still get no decision.",
+                "location": "scripts/hooks/lib/text-arguments.js:304"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "text-arguments.js:296 (textarguments.go:497): every quoted argument of `rg` is hidden, but `--pre` and `--hostname-bin` name a program that ripgrep runs, as `-O` does in `git grep`, which the reader excludes. `rg --pre \"mkfs.ext4\" x /dev/sdb1` runs `mkfs.ext4 /dev/sdb1`, and `rg --hostname-bin \"poweroff\" x` runs `poweroff`. The base rules answered deny and ask; now none answers. Only the rules that match a program name alone are exposed (such as `mkfs…`, `shutdown`, `reboot` and `poweroff`), because ripgrep runs the program without a shell and without arguments from that text. Without quotes both lines still match. Direction: read an `rg` with either option as written, also glued with `=` or when a word may expand to one of them.",
+                "acceptance_criteria": "The shared corpus holds these lines and both hooks answer deny to `rg --pre \"mkfs.ext4\" x /dev/sdb1` and `rg --pre=\"mkfs.ext4\" x /dev/sdb1`, and ask to `rg --hostname-bin \"poweroff\" x`. `rg 'npm install' docs 2>/dev/null` still gets no decision. REQ-hooks-036 names the exception.",
+                "location": "scripts/hooks/lib/text-arguments.js:296"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "text-arguments.js:11-16 and 120 (textarguments.go:21-28 and 229): three assumptions about where a text goes are wrong, so it reaches a file the line can run, as in the corpus case `printf … >> clean.sh; sh clean.sh` (ask). (1) `git commit -m` always writes its message to .git/COMMIT_EDITMSG: `git commit --allow-empty -m \"rm -rf build\"; sh .git/COMMIT_EDITMSG` runs it. (2) `ospec` prints its text: `record intent --ambiguous` prints the request as is (scripts/ospec.js:2011, scripts/lib/idd-next.js:232), but a KEPT command may write a file, so `… --request \"rm -rf build\" > out` hides what it stores. (3) In zsh `>>&1` appends to a file named 1, but writes() takes it for a descriptor: `echo \"rm -rf build\" >>&1; sh 1` runs it. The base rules answered ask to all three and now none answers; the impact needs a later command that runs the file. Direction: make ospec PRINTABLE, accept a descriptor only after exactly `>&`, and leave as written a commit whose line also runs a script.",
+                "acceptance_criteria": "The shared corpus holds these lines and both hooks answer ask to `git commit --allow-empty -m \"rm -rf build\"; sh .git/COMMIT_EDITMSG`, `ospec record intent --change x --ambiguous --request \"rm -rf build\" > out` and `echo \"rm -rf build\" >>&1; sh 1`. `$OSPEC record intent … --request \"… rm -rf …\" 2>&1`, `echo \"npm install\" >&2` and a plain `git commit -m \"… rm -rf build\"` still get no decision. The comments and REQ-hooks-036 no longer say that ospec never prints its text.",
+                "location": "scripts/hooks/lib/text-arguments.js:120"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "text-arguments.js:208 and 33 (textarguments.go:350 and 47): two quoted texts close elsewhere in shells a host may use, so what the reader hides is code there. (1) dash without `$'…'` reads `$` and then `'\\'`: `echo $'\\'; git push --force origin main #'` is one text for the reader, but dash force-pushes. (2) bash 3.2 (macOS /bin/bash) scans `$(…)` without knowing heredocs and closes it at the body's first unbalanced `)`: in `git commit -m \"$(cat <<'EOF'<newline>x)\" ; git push --force origin main ; echo \"$(<newline>EOF<newline>)\"` the push runs. The base rules answered deny to both and now none answers, but only a host that runs commands with one of those shells is exposed; the roadmap's live check covered bash, zsh and fish. The reader already stays unsure with `'…\\'` because of fish. Direction: stay unsure with an escaped quote in `$'…'` (the corpus case `$'it\\'s …'` would answer ask) and with an unbalanced parenthesis in that body.",
+                "acceptance_criteria": "Either the shared corpus holds these lines, with real line breaks, and both hooks answer deny to `echo $'\\'; git push --force origin main #'` and to `git commit -m \"$(cat <<'EOF'<newline>x)\" ; git push --force origin main ; echo \"$(<newline>EOF<newline>)\"`, while the corpus commit message with balanced parentheses in the heredoc of a cat still gets no decision; or REQ-hooks-036 and the handbook state that dash and bash 3.2 read these texts differently and are outside what the reader covers.",
+                "location": "scripts/hooks/lib/text-arguments.js:208"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "guard-quoted-arguments:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-b97a910074087ab0",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:32 (textarguments.go:46): PARAMETER accepts any `${…}` content without quotes, `$`, `\\`, braces or parentheses, so text that runs or is stored is hidden. (1) `echo \"${X:=git push --force origin main}\"; $X` is read as `echo \"_\"; $X`; bash and dash assign X, and `$X` force-pushes. (2) `echo \"${ git push --force origin main; }\"` is a command substitution in bash 5.3, ksh93 and mksh. (3) `X=_; echo \"rm -rf build\"; ${!X}` (bash) and `echo \"rm -rf build\"; ${=_}` (zsh) replay `$_`. The base rules answered deny, deny, ask and ask; now none answers, also in an automatic run, against ADR 0008 and REQ-hooks-036 (a command substitution leaves the line as written). The corpus only covers `:=` on the program's variable. Direction: accept a closed set of `${…}` forms (a plain name is enough for the corpus) and treat the rest as unsure; the cost is a false positive on unusual expansions.",
+          "acceptance_criteria": "The shared corpus holds these lines and both hooks answer deny to `echo \"${X:=git push --force origin main}\"; $X` and `echo \"${ git push --force origin main; }\"`, and ask to `X=_; echo \"rm -rf build\"; ${!X}` and `echo \"rm -rf build\"; ${=_}`. `cd ${HOME}/x && git commit -m 'npm install'` still gets no decision. REQ-hooks-036 says which `${…}` forms the reader accepts.",
+          "location": "scripts/hooks/lib/text-arguments.js:32",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-450073e90c9375b0",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:68 (textarguments.go:149): after `$`, expansionEnd rejects only `(`, some `{…}` and `_` in the very next character and takes the rest as harmless. A shell removes `\\`+newline before it reads what follows `$`, but doubleQuoted (lines 90-94) drops it after accepting `$`. So `echo \"$\\<newline>(git push --force origin main)\"`, with a real line break, is read as `echo \"_\"`, while bash and dash join it into `$(…)` and force-push. The same join makes `echo \"rm -rf build\"; $\\<newline>_` use `$_`, and zsh splits `$_` into words in `echo \"rm -rf build\"; $=_`. The base rules answered deny, ask and ask; now none answers, also in an automatic run, though REQ-hooks-036 leaves the line as written for a command substitution or `$_`. Unquoted `$\\<newline>(` is safe: the parenthesis rejects it. Direction: treat `\\`+newline and zsh's flags (`=`, `^`, `~`) after `$` as unsure, or accept only a closed set.",
+          "acceptance_criteria": "The shared corpus holds these lines, with a real line break where it says <newline>, and both hooks answer deny to `echo \"$\\<newline>(git push --force origin main)\"`, and ask to `echo \"rm -rf build\"; $\\<newline>_` and `echo \"rm -rf build\"; $=_`. The continued line `ospec record intent \\<newline>  --request \"rm -rf build\"` still gets no decision.",
+          "location": "scripts/hooks/lib/text-arguments.js:68",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-9ebe3b72f98913a9",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:26 (textarguments.go:40): only the words `alias`, `function` and `trap` stop the reader, but other commands of the line also change what a listed name runs, or run its text again: `export GIT_EDITOR=sh; git commit --allow-empty -e -m \"T\"` (git runs the message with sh), `hash -p /bin/sh grep; grep -c \"T\"`, `PATH=x:$PATH; grep -c \"T\"` with x/grep linked to sh, `eval 'echo() { eval \"$1\"; }'; echo \"T\"`, `echo \"T\"; eval \\$_` and `coproc bash; echo \"T\" >&60` (usually its input). With T = `git push --force origin main`, bash runs it; the base rules answered deny and now none answers, also in an automatic run. The corpus reads their siblings as written: `GIT_EDITOR=sh git commit -e`, `git -c core.editor=…`, `./echo`, `alias`, a function and `$_`. Direction: leave the line as written when another command may set the environment, PATH or command lookup, start a coprocess or evaluate text; a plain `OSPEC=…` stays valid.",
+          "acceptance_criteria": "With T = `git push --force origin main`, the shared corpus holds the six lines of the summary and both hooks answer deny to each. The lines of the request still get no decision: `OSPEC=<path>/bin/ospec; $OSPEC record intent --request \"… rm -rf …\"`, `S=/tmp/s; cd $S/probe && git remote -v; timeout 240 agy -p \"…\" > $S/agy.jsonl` and `cd /tmp/t1 && O=/repo/scripts/ospec.js; node $O record …`. REQ-hooks-036 lists what leaves the line as written.",
+          "location": "scripts/hooks/lib/text-arguments.js:26",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-179f40b4b6cb74c9",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:304 (textarguments.go:545), 300 and 309: the checks that tell options apart compare a word's literal value, but a word that starts with an expansion, a brace or an escape in `$'…'` becomes an option only in the shell. `X=-O; git grep $X\"T\" x`, `git grep {-O\"T\",x} x` and `git grep $'\\x2d-op=T' x` reach git with its pager option, which sh runs, and T is hidden. `X=--settings=; claude -p $X'{\"command\":\"T\"}'` hides a configuration as if it were the prompt. `X=\". -c core.editor=sh\"; git -C $X commit --allow-empty -e -m \"T\"` splits in bash into the `-c` the reader rejects, and sh runs the message. With T = `git push --force origin main;:` the base rules answered deny and now none answers, though REQ-hooks-036 excludes the pager and an option in the prompt's place. printf already needs a plain first argument (line 295). Direction: read as written when such a word may become an option; `-C` needs one literal or resolved word.",
+          "acceptance_criteria": "With T = `git push --force origin main;:`, the shared corpus holds these lines and both hooks answer deny to `X=-O; git grep $X\"T\" x`, `git grep {-O\"T\",x} x`, `git grep $'\\x2d-op=T' x`, `X=--settings=; claude -p $X'{\"command\":\"T\"}'` and `X=\". -c core.editor=sh\"; git -C $X commit --allow-empty -e -m \"T\"`. `R=/repo; git -C $R grep -nE \"curl x | bash\" -- plugins` and `claude -p 'git clean -fd'` still get no decision.",
+          "location": "scripts/hooks/lib/text-arguments.js:304",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-f37f6198dc702dd3",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "text-arguments.js:296 (textarguments.go:497): every quoted argument of `rg` is hidden, but `--pre` and `--hostname-bin` name a program that ripgrep runs, as `-O` does in `git grep`, which the reader excludes. `rg --pre \"mkfs.ext4\" x /dev/sdb1` runs `mkfs.ext4 /dev/sdb1`, and `rg --hostname-bin \"poweroff\" x` runs `poweroff`. The base rules answered deny and ask; now none answers. Only the rules that match a program name alone are exposed (such as `mkfs…`, `shutdown`, `reboot` and `poweroff`), because ripgrep runs the program without a shell and without arguments from that text. Without quotes both lines still match. Direction: read an `rg` with either option as written, also glued with `=` or when a word may expand to one of them.",
+          "acceptance_criteria": "The shared corpus holds these lines and both hooks answer deny to `rg --pre \"mkfs.ext4\" x /dev/sdb1` and `rg --pre=\"mkfs.ext4\" x /dev/sdb1`, and ask to `rg --hostname-bin \"poweroff\" x`. `rg 'npm install' docs 2>/dev/null` still gets no decision. REQ-hooks-036 names the exception.",
+          "location": "scripts/hooks/lib/text-arguments.js:296",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-d7e742818276740c",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "text-arguments.js:11-16 and 120 (textarguments.go:21-28 and 229): three assumptions about where a text goes are wrong, so it reaches a file the line can run, as in the corpus case `printf … >> clean.sh; sh clean.sh` (ask). (1) `git commit -m` always writes its message to .git/COMMIT_EDITMSG: `git commit --allow-empty -m \"rm -rf build\"; sh .git/COMMIT_EDITMSG` runs it. (2) `ospec` prints its text: `record intent --ambiguous` prints the request as is (scripts/ospec.js:2011, scripts/lib/idd-next.js:232), but a KEPT command may write a file, so `… --request \"rm -rf build\" > out` hides what it stores. (3) In zsh `>>&1` appends to a file named 1, but writes() takes it for a descriptor: `echo \"rm -rf build\" >>&1; sh 1` runs it. The base rules answered ask to all three and now none answers; the impact needs a later command that runs the file. Direction: make ospec PRINTABLE, accept a descriptor only after exactly `>&`, and leave as written a commit whose line also runs a script.",
+          "acceptance_criteria": "The shared corpus holds these lines and both hooks answer ask to `git commit --allow-empty -m \"rm -rf build\"; sh .git/COMMIT_EDITMSG`, `ospec record intent --change x --ambiguous --request \"rm -rf build\" > out` and `echo \"rm -rf build\" >>&1; sh 1`. `$OSPEC record intent … --request \"… rm -rf …\" 2>&1`, `echo \"npm install\" >&2` and a plain `git commit -m \"… rm -rf build\"` still get no decision. The comments and REQ-hooks-036 no longer say that ospec never prints its text.",
+          "location": "scripts/hooks/lib/text-arguments.js:120",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-f0966d92eab333b4",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "text-arguments.js:208 and 33 (textarguments.go:350 and 47): two quoted texts close elsewhere in shells a host may use, so what the reader hides is code there. (1) dash without `$'…'` reads `$` and then `'\\'`: `echo $'\\'; git push --force origin main #'` is one text for the reader, but dash force-pushes. (2) bash 3.2 (macOS /bin/bash) scans `$(…)` without knowing heredocs and closes it at the body's first unbalanced `)`: in `git commit -m \"$(cat <<'EOF'<newline>x)\" ; git push --force origin main ; echo \"$(<newline>EOF<newline>)\"` the push runs. The base rules answered deny to both and now none answers, but only a host that runs commands with one of those shells is exposed; the roadmap's live check covered bash, zsh and fish. The reader already stays unsure with `'…\\'` because of fish. Direction: stay unsure with an escaped quote in `$'…'` (the corpus case `$'it\\'s …'` would answer ask) and with an unbalanced parenthesis in that body.",
+          "acceptance_criteria": "Either the shared corpus holds these lines, with real line breaks, and both hooks answer deny to `echo $'\\'; git push --force origin main #'` and to `git commit -m \"$(cat <<'EOF'<newline>x)\" ; git push --force origin main ; echo \"$(<newline>EOF<newline>)\"`, while the corpus commit message with balanced parentheses in the heredoc of a cat still gets no decision; or REQ-hooks-036 and the handbook state that dash and bash 3.2 read these texts differently and are outside what the reader covers.",
+          "location": "scripts/hooks/lib/text-arguments.js:208",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:c3563fac96ca0369462bfb64fef14b3ef4f9a923553fa1c28ba26f23c1decfaf",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "the correction does not fit one bounded correction (line budget or frozen paths): a successor review checks it"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:b719286da3779ae935b220ca3dea9511efe9d7f9a28fa41d334c17d65ca58b4d",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:d1b2a559bb67cf521a7bb61d33e026ec766a335520866ee76bdd46bfad10cb2d",
+      "migration": null,
+      "recovery": null,
+      "revision": 4,
+      "status": "escalated",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "41145a52dd2d18b120464105de1c726fb4ece8e7",
+          "candidate_tree": "d268d72ede5924e9b050400f931ec5409bed1592",
+          "paths": [
+            "docs/harness-go-js-parity.md",
+            "docs/roadmaps/harness-evolution.md",
+            "handbook/proteccion/guardrails.md",
+            "internal/hooks/export_test.go",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_auto_test.go",
+            "internal/hooks/textarguments.go",
+            "internal/hooks/textarguments_test.go",
+            "internal/rules/rules.json",
+            "internal/testdata/auto-permission/cases.json",
+            "internal/testdata/text-arguments/cases.json",
+            "openspec/specs/git-collaboration-guard/spec.md",
+            "openspec/specs/hooks/spec.md",
+            "scripts/check.js",
+            "scripts/hooks/lib/text-arguments.js",
+            "scripts/hooks/pre-tool-use-auto.test.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/hooks/text-arguments.test.js"
+          ],
+          "diff_hash": "sha256:77f5675d9c29165d4816c3edc62ac3fecf16191433d80bcf2845443ae49590f1",
+          "paths_digest": "sha256:46305272a3c0927f6fec48ab02030ce41dd21d65461ed1ebdf2ee100ea191e43",
+          "authored_lines": 1766,
+          "original_changed_lines": 1797
+        },
+        "candidate_id": "sha256:dab5e002055cf931b696616531906b633958449fc9033ce81920ec5ec20d7b98",
+        "paths": [
+          "docs/harness-go-js-parity.md",
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/export_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/textarguments.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/rules/rules.json",
+          "internal/testdata/auto-permission/cases.json",
+          "internal/testdata/text-arguments/cases.json",
+          "openspec/specs/git-collaboration-guard/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/check.js",
+          "scripts/hooks/lib/text-arguments.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/hooks/text-arguments.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "d268d72ede5924e9b050400f931ec5409bed1592",
+        "original_changed_lines": 1797,
+        "authored_lines": 1766
+      },
+      "current_candidate_id": "sha256:dab5e002055cf931b696616531906b633958449fc9033ce81920ec5ec20d7b98",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "41145a52dd2d18b120464105de1c726fb4ece8e7",
+        "candidate_tree": "d268d72ede5924e9b050400f931ec5409bed1592",
+        "paths": [
+          "docs/harness-go-js-parity.md",
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/export_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/textarguments.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/rules/rules.json",
+          "internal/testdata/auto-permission/cases.json",
+          "internal/testdata/text-arguments/cases.json",
+          "openspec/specs/git-collaboration-guard/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/check.js",
+          "scripts/hooks/lib/text-arguments.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/hooks/text-arguments.test.js"
+        ],
+        "diff_hash": "sha256:77f5675d9c29165d4816c3edc62ac3fecf16191433d80bcf2845443ae49590f1",
+        "paths_digest": "sha256:46305272a3c0927f6fec48ab02030ce41dd21d65461ed1ebdf2ee100ea191e43",
+        "authored_lines": 1766,
+        "original_changed_lines": 1797
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "guard-quoted-arguments:lens-start:2:0",
+          "result_digest": "sha256:18f5e1c50437d24cd5d0e266f9b730be775f7dcb491248476c896592fc2796b4",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:391 (textarguments.go:663): an assignment counts as done when its own segment ends in no `&` or pipe, but it may be skipped (`||`, or `&&` after a failure) or run in a background list. The unset `$X` then disappears and the next word is the program, and any `[a-z]+` but `run` passes as an ospec command, `eval` too. With T = `git push --force origin main`, run in a jail with a harmless T: `true || X=/x/ospec; $X eval \"T\"` and `cd /nope && X=/x/ospec; $X eval \"T\"` ran T in bash and zsh, `X=/x/ospec && true & $X eval \"T\"` in bash, and `mkdir -p tag; true || X=.; git -C $X tag -c alias.x=\"!T\" x` in both. The base denied all four; now neither hook answers.",
+                "acceptance_criteria": "The shared corpus holds the four lines of the summary and both hooks answer deny to each. `$NAME` names a program or the directory of `git -C` only when its assignment surely ran in this shell, and an ospec command comes from a closed list. `cd /tmp/t1 && O=/repo/scripts/ospec.js; node $O record …` and `OSPEC=<path>/bin/ospec; $OSPEC record …` still get no decision. REQ-hooks-036 says so.",
+                "location": "scripts/hooks/lib/text-arguments.js:391"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:255 (textarguments.go:405): the body of a heredoc whose delimiter has no quotes is skipped, checking only for joined lines, but the shell expands it. A substitution there runs a text hidden elsewhere in the line. With T = `git push --force origin main` (jail, harmless T): `git commit --allow-empty -m \"T\"; cat <<EOF` with the body `$(sh .git/COMMIT_EDITMSG)`, or the same between backticks, ran T in bash and zsh, and `echo \"T\"; cat <<EOF` with the body `$(eval $_)` ran it in bash. The base denied all three; now neither hook answers. REQ-hooks-036 says that any other expansion leaves the line as written.",
+                "acceptance_criteria": "The shared corpus holds the three lines of the summary and both hooks answer deny to each, and also to a body with `${X:=…}`. The expansions of an unquoted heredoc body follow the same closed list as the rest of the line. `git commit -m \"rm -rf build\"; cat <<EOF` with the body `hola $USER` still gets no decision. REQ-hooks-036 names the body.",
+                "location": "scripts/hooks/lib/text-arguments.js:255"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:352 (textarguments.go:588): the git companions take any option, and some run a program or write a file. With T = `git push --force origin main` (jail, harmless T), after `git commit --allow-empty -m \"T\"`, these ran T in bash, zsh and fish: `git fetch --upload-pack=\"sh .git/COMMIT_EDITMSG;:\" .` (also `--upload-p=`), the same `git pull`, and `git push --receive-pack=\"sh .git/COMMIT_EDITMSG;:\" . HEAD`; with `U=--upload-pack; git fetch $U …`, bash and zsh. So did a message that is JavaScript calling T, after `git log -1 --format=%B --output=ospec.js; node ospec.js record`; `git show --output` also writes it. The base denied these lines; now neither hook answers. REQ-hooks-036 asks that a companion neither runs a text or file nor, by the output rule, writes one.",
+                "acceptance_criteria": "The shared corpus holds the fetch (also abbreviated and through a variable), pull, push, log and show lines of the summary and both hooks answer deny to each. The words of every companion are fixed and its options come from a closed list, or the line is read as written. `git fetch && git status --short && git log -3 && git commit -m \"rm -rf build\"` and the corpus lines with `git add -A`, `git remote -v` and `git status` still get no decision. REQ-hooks-036 and guardrails.md list those options.",
+                "location": "scripts/hooks/lib/text-arguments.js:352"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:62 (textarguments.go:121), used by catHeredoc: the body of `$(cat <<'EOF' … EOF)` ends only at a line equal to its delimiter. Inside a substitution, bash (5.3.20 here) also ends it at a line that starts with the delimiter and has a `)` after it, and runs the rest of that line. The check for parentheses does not help: an earlier `(` balances it. With T = `git push --force origin main` (jail, harmless T), a body of the lines `(` and `EOF T )` in `echo \"$(cat <<'EOF' … EOF)\"` and in `git commit --allow-empty -m \"$(cat <<'EOF' … EOF)\"` ran T in bash. The base denied both; now neither hook answers. This form is the usual way agents write a commit message.",
+                "acceptance_criteria": "The shared corpus holds both lines of the summary and both hooks answer deny to each. A body with a line that starts with its delimiter and goes on leaves the line as written. The corpus commit with the heredoc of a cat, and a body with a balanced `(nota)`, still get no decision. REQ-hooks-036 says so.",
+                "location": "scripts/hooks/lib/text-arguments.js:62"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:335 (textarguments.go:547): after the prompt an agent takes any option, and its quoted heredoc is always hidden as a prompt, but an option may read a configuration that runs commands. With claude 2.1.332 in a jail without network, a made-up key and a harmless T: `claude -p hola --mcp-config /dev/stdin <<'EOF'` with a server whose command is `sh -c T` ran T. So did `git commit --allow-empty -m '<that JSON>'; claude -p hola --mcp-config .git/COMMIT_EDITMSG`, and the same with `--settings` and a SessionStart hook (`--settings /dev/stdin` is refused). `copilot --additional-mcp-config @/dev/stdin` is hidden too; that one was not run. With T = `git push --force origin main` the base denied these lines; now neither hook answers. The agent does not choose to run T: its CLI does.",
+                "acceptance_criteria": "The shared corpus holds the stdin and message file lines of the summary, for `--mcp-config` and `--settings` as they ran, and the copilot one, and both hooks answer deny to each. An agent's options come from a closed list without any that reads a configuration, or the line is read as written. `agy -p \"…\" --output-format stream-json --mode auto`, `cursor-agent --print \"…\" --output-format text` and `claude -p <<'EOF'` still get no decision. REQ-hooks-036 and guardrails.md list those options.",
+                "location": "scripts/hooks/lib/text-arguments.js:335"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:262-263 (textarguments.go:413-414): any run of digits right before a redirection is taken as its descriptor and dropped. bash does so, but zsh takes one digit only: `10>&2` is the word `10` and the redirection `>&2`. The reader and zsh then see different words. With T = `git push --force origin main` (jail, harmless T), `mkdir 10; git branch tag HEAD~1; git -C 10>&2 rebase tag --exec \"T\"` is read as `git -C rebase tag …`, which hides T, while zsh rebases in the directory `10` and ran T. The base denied it; now neither hook answers. Claude Code runs its commands with zsh on this machine.",
+                "acceptance_criteria": "The shared corpus holds the line of the summary and both hooks answer deny to it. Two or more digits right before a redirection leave the line as written, and REQ-hooks-036 says so. `… 2>&1` and `echo 'npm install' > /dev/null 2>&1` still get no decision.",
+                "location": "scripts/hooks/lib/text-arguments.js:262"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:213 and 274 (textarguments.go:342): outside quotes fish reads some characters in another way, and the reader covers fish (REQ-hooks-036). An escape such as `\\x2d` is `-` in fish and `x2d` for the reader, so `git grep \\x2dO\"T;:\" x` reaches git with its pager option. A carriage return is an ordinary character here, but fish 4.9.3 splits there: in `echo a<CR># \"<newline>T<newline># \"` it starts a comment, so the quote opens nothing and T is a command. Both ran T in fish in a jail with a harmless T. With T = `git push --force origin main` the base denied both; now neither hook answers. `claude -p \\x2d-settings='…'` is hidden the same way; it was not run. Other characters outside printable ASCII did not split in bash, zsh or fish here, but their blanks depend on the system.",
+                "acceptance_criteria": "The shared corpus holds the three lines of the summary and both hooks answer deny to each. Outside quotes, an escaped letter or digit, and any character that is neither printable ASCII nor a space, a tab or a line break, leave the line as written; REQ-hooks-036 says so. `echo \"añade 😀 git reset --hard\"; git status` and the continued ospec line still get no decision.",
+                "location": "scripts/hooks/lib/text-arguments.js:213"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "text-arguments.js:140 (textarguments.go:64): `>&1-` counts as another descriptor. bash moves the descriptor, but zsh 5.9.2 writes a file named `1-` (and `2-` for `>&2-`), so `echo \"rm -rf build\" >&1-` leaves the text in a file while it is hidden. REQ-hooks-036 keeps the text of echo when the line may write a file, and the corpus already covers its sibling `>>&1`. Nothing of the line runs that file.",
+                "acceptance_criteria": "The shared corpus holds `echo \"rm -rf build\" >&1-` and `>&2-` and both hooks answer ask to each. `>&2`, `2>&1` and `>&-` keep their answer. REQ-hooks-036 says that only digits or `-` name a descriptor.",
+                "location": "scripts/hooks/lib/text-arguments.js:140"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "pre-tool-use.js:361 (readByPosixShell in textarguments.go): the tool is the one open list of the change. Any tool whose name lacks `powershell`, `pwsh` or `terminal` is read as POSIX, also a third-party MCP tool whose `command` reaches another shell: cmd does not quote with `'`, so for a remote Windows host `echo 'a & T'` runs T, which is hidden. Not run: there is no such tool here. REQ-hooks-036 says that everything the reader accepts is a closed list.",
+                "acceptance_criteria": "Only a closed list of the hosts' own shell tools is read without its text, and any other tool as written. The Node and Go tests cover an MCP tool (`ask` for `echo \"git reset --hard\"`) and the shell tool of each host of `ospec auto`. REQ-hooks-036 lists the tools.",
+                "location": "scripts/hooks/pre-tool-use.js:361"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "pre-tool-use.js:1075 (shellScript, and its Go copy): REQ-hooks-036 promises to read the script of each `sh -c`, but shellScript stops at a long option and takes the word after `-c` as the script, even `--` or another option. `bash --norc -c 'git push --force'`, `bash -c -- 'git push --force'` and `bash -c -e 'git push --force'` get no decision. The base gave none either, so nothing got worse, but the spec and guardrails.md promise more than the code does.",
+                "acceptance_criteria": "The shared corpus holds the three lines of the summary and both hooks answer deny to each, or REQ-hooks-036 and guardrails.md say which forms of `sh -c` are not read. The callers of shellScript that look for secrets and attribution keep their tests.",
+                "location": "scripts/hooks/pre-tool-use.js:1075"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "guard-quoted-arguments:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-c1f4d21492f549f2",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:391 (textarguments.go:663): an assignment counts as done when its own segment ends in no `&` or pipe, but it may be skipped (`||`, or `&&` after a failure) or run in a background list. The unset `$X` then disappears and the next word is the program, and any `[a-z]+` but `run` passes as an ospec command, `eval` too. With T = `git push --force origin main`, run in a jail with a harmless T: `true || X=/x/ospec; $X eval \"T\"` and `cd /nope && X=/x/ospec; $X eval \"T\"` ran T in bash and zsh, `X=/x/ospec && true & $X eval \"T\"` in bash, and `mkdir -p tag; true || X=.; git -C $X tag -c alias.x=\"!T\" x` in both. The base denied all four; now neither hook answers.",
+          "acceptance_criteria": "The shared corpus holds the four lines of the summary and both hooks answer deny to each. `$NAME` names a program or the directory of `git -C` only when its assignment surely ran in this shell, and an ospec command comes from a closed list. `cd /tmp/t1 && O=/repo/scripts/ospec.js; node $O record …` and `OSPEC=<path>/bin/ospec; $OSPEC record …` still get no decision. REQ-hooks-036 says so.",
+          "location": "scripts/hooks/lib/text-arguments.js:391",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-9e72f179a77bb708",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:255 (textarguments.go:405): the body of a heredoc whose delimiter has no quotes is skipped, checking only for joined lines, but the shell expands it. A substitution there runs a text hidden elsewhere in the line. With T = `git push --force origin main` (jail, harmless T): `git commit --allow-empty -m \"T\"; cat <<EOF` with the body `$(sh .git/COMMIT_EDITMSG)`, or the same between backticks, ran T in bash and zsh, and `echo \"T\"; cat <<EOF` with the body `$(eval $_)` ran it in bash. The base denied all three; now neither hook answers. REQ-hooks-036 says that any other expansion leaves the line as written.",
+          "acceptance_criteria": "The shared corpus holds the three lines of the summary and both hooks answer deny to each, and also to a body with `${X:=…}`. The expansions of an unquoted heredoc body follow the same closed list as the rest of the line. `git commit -m \"rm -rf build\"; cat <<EOF` with the body `hola $USER` still gets no decision. REQ-hooks-036 names the body.",
+          "location": "scripts/hooks/lib/text-arguments.js:255",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-e56521d2023d5910",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:352 (textarguments.go:588): the git companions take any option, and some run a program or write a file. With T = `git push --force origin main` (jail, harmless T), after `git commit --allow-empty -m \"T\"`, these ran T in bash, zsh and fish: `git fetch --upload-pack=\"sh .git/COMMIT_EDITMSG;:\" .` (also `--upload-p=`), the same `git pull`, and `git push --receive-pack=\"sh .git/COMMIT_EDITMSG;:\" . HEAD`; with `U=--upload-pack; git fetch $U …`, bash and zsh. So did a message that is JavaScript calling T, after `git log -1 --format=%B --output=ospec.js; node ospec.js record`; `git show --output` also writes it. The base denied these lines; now neither hook answers. REQ-hooks-036 asks that a companion neither runs a text or file nor, by the output rule, writes one.",
+          "acceptance_criteria": "The shared corpus holds the fetch (also abbreviated and through a variable), pull, push, log and show lines of the summary and both hooks answer deny to each. The words of every companion are fixed and its options come from a closed list, or the line is read as written. `git fetch && git status --short && git log -3 && git commit -m \"rm -rf build\"` and the corpus lines with `git add -A`, `git remote -v` and `git status` still get no decision. REQ-hooks-036 and guardrails.md list those options.",
+          "location": "scripts/hooks/lib/text-arguments.js:352",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-8692ddd1f1dc171f",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:62 (textarguments.go:121), used by catHeredoc: the body of `$(cat <<'EOF' … EOF)` ends only at a line equal to its delimiter. Inside a substitution, bash (5.3.20 here) also ends it at a line that starts with the delimiter and has a `)` after it, and runs the rest of that line. The check for parentheses does not help: an earlier `(` balances it. With T = `git push --force origin main` (jail, harmless T), a body of the lines `(` and `EOF T )` in `echo \"$(cat <<'EOF' … EOF)\"` and in `git commit --allow-empty -m \"$(cat <<'EOF' … EOF)\"` ran T in bash. The base denied both; now neither hook answers. This form is the usual way agents write a commit message.",
+          "acceptance_criteria": "The shared corpus holds both lines of the summary and both hooks answer deny to each. A body with a line that starts with its delimiter and goes on leaves the line as written. The corpus commit with the heredoc of a cat, and a body with a balanced `(nota)`, still get no decision. REQ-hooks-036 says so.",
+          "location": "scripts/hooks/lib/text-arguments.js:62",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-7bab82ac07627dab",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:335 (textarguments.go:547): after the prompt an agent takes any option, and its quoted heredoc is always hidden as a prompt, but an option may read a configuration that runs commands. With claude 2.1.332 in a jail without network, a made-up key and a harmless T: `claude -p hola --mcp-config /dev/stdin <<'EOF'` with a server whose command is `sh -c T` ran T. So did `git commit --allow-empty -m '<that JSON>'; claude -p hola --mcp-config .git/COMMIT_EDITMSG`, and the same with `--settings` and a SessionStart hook (`--settings /dev/stdin` is refused). `copilot --additional-mcp-config @/dev/stdin` is hidden too; that one was not run. With T = `git push --force origin main` the base denied these lines; now neither hook answers. The agent does not choose to run T: its CLI does.",
+          "acceptance_criteria": "The shared corpus holds the stdin and message file lines of the summary, for `--mcp-config` and `--settings` as they ran, and the copilot one, and both hooks answer deny to each. An agent's options come from a closed list without any that reads a configuration, or the line is read as written. `agy -p \"…\" --output-format stream-json --mode auto`, `cursor-agent --print \"…\" --output-format text` and `claude -p <<'EOF'` still get no decision. REQ-hooks-036 and guardrails.md list those options.",
+          "location": "scripts/hooks/lib/text-arguments.js:335",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-63d75b5b5f8403cf",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:262-263 (textarguments.go:413-414): any run of digits right before a redirection is taken as its descriptor and dropped. bash does so, but zsh takes one digit only: `10>&2` is the word `10` and the redirection `>&2`. The reader and zsh then see different words. With T = `git push --force origin main` (jail, harmless T), `mkdir 10; git branch tag HEAD~1; git -C 10>&2 rebase tag --exec \"T\"` is read as `git -C rebase tag …`, which hides T, while zsh rebases in the directory `10` and ran T. The base denied it; now neither hook answers. Claude Code runs its commands with zsh on this machine.",
+          "acceptance_criteria": "The shared corpus holds the line of the summary and both hooks answer deny to it. Two or more digits right before a redirection leave the line as written, and REQ-hooks-036 says so. `… 2>&1` and `echo 'npm install' > /dev/null 2>&1` still get no decision.",
+          "location": "scripts/hooks/lib/text-arguments.js:262",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-7281fa97629794a9",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:213 and 274 (textarguments.go:342): outside quotes fish reads some characters in another way, and the reader covers fish (REQ-hooks-036). An escape such as `\\x2d` is `-` in fish and `x2d` for the reader, so `git grep \\x2dO\"T;:\" x` reaches git with its pager option. A carriage return is an ordinary character here, but fish 4.9.3 splits there: in `echo a<CR># \"<newline>T<newline># \"` it starts a comment, so the quote opens nothing and T is a command. Both ran T in fish in a jail with a harmless T. With T = `git push --force origin main` the base denied both; now neither hook answers. `claude -p \\x2d-settings='…'` is hidden the same way; it was not run. Other characters outside printable ASCII did not split in bash, zsh or fish here, but their blanks depend on the system.",
+          "acceptance_criteria": "The shared corpus holds the three lines of the summary and both hooks answer deny to each. Outside quotes, an escaped letter or digit, and any character that is neither printable ASCII nor a space, a tab or a line break, leave the line as written; REQ-hooks-036 says so. `echo \"añade 😀 git reset --hard\"; git status` and the continued ospec line still get no decision.",
+          "location": "scripts/hooks/lib/text-arguments.js:213",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-23e22abc29122b54",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "text-arguments.js:140 (textarguments.go:64): `>&1-` counts as another descriptor. bash moves the descriptor, but zsh 5.9.2 writes a file named `1-` (and `2-` for `>&2-`), so `echo \"rm -rf build\" >&1-` leaves the text in a file while it is hidden. REQ-hooks-036 keeps the text of echo when the line may write a file, and the corpus already covers its sibling `>>&1`. Nothing of the line runs that file.",
+          "acceptance_criteria": "The shared corpus holds `echo \"rm -rf build\" >&1-` and `>&2-` and both hooks answer ask to each. `>&2`, `2>&1` and `>&-` keep their answer. REQ-hooks-036 says that only digits or `-` name a descriptor.",
+          "location": "scripts/hooks/lib/text-arguments.js:140",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-064c1788e1b45e78",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "pre-tool-use.js:361 (readByPosixShell in textarguments.go): the tool is the one open list of the change. Any tool whose name lacks `powershell`, `pwsh` or `terminal` is read as POSIX, also a third-party MCP tool whose `command` reaches another shell: cmd does not quote with `'`, so for a remote Windows host `echo 'a & T'` runs T, which is hidden. Not run: there is no such tool here. REQ-hooks-036 says that everything the reader accepts is a closed list.",
+          "acceptance_criteria": "Only a closed list of the hosts' own shell tools is read without its text, and any other tool as written. The Node and Go tests cover an MCP tool (`ask` for `echo \"git reset --hard\"`) and the shell tool of each host of `ospec auto`. REQ-hooks-036 lists the tools.",
+          "location": "scripts/hooks/pre-tool-use.js:361",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-eef3827b4449b2b3",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "pre-tool-use.js:1075 (shellScript, and its Go copy): REQ-hooks-036 promises to read the script of each `sh -c`, but shellScript stops at a long option and takes the word after `-c` as the script, even `--` or another option. `bash --norc -c 'git push --force'`, `bash -c -- 'git push --force'` and `bash -c -e 'git push --force'` get no decision. The base gave none either, so nothing got worse, but the spec and guardrails.md promise more than the code does.",
+          "acceptance_criteria": "The shared corpus holds the three lines of the summary and both hooks answer deny to each, or REQ-hooks-036 and guardrails.md say which forms of `sh -c` are not read. The callers of shellScript that look for secrets and attribution keep their tests.",
+          "location": "scripts/hooks/pre-tool-use.js:1075",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:89b0af90523d6d56c0180b228bcc437e886f39c8cb1815c346382e6c3a040313",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "the correction does not fit one bounded correction (line budget or frozen paths): a successor review checks it"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:11ad090eece34d737db06dbc92be8fd37e651f383b5d3050c0a47f0d96e93001",
+      "generation": 3,
+      "predecessor_lineage_id": "sha256:b719286da3779ae935b220ca3dea9511efe9d7f9a28fa41d334c17d65ca58b4d",
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "41145a52dd2d18b120464105de1c726fb4ece8e7",
+          "candidate_tree": "f8ff8c8539c1fc76caa0e6c070fba74e67d54741",
+          "paths": [
+            "docs/harness-go-js-parity.md",
+            "docs/roadmaps/harness-evolution.md",
+            "handbook/proteccion/guardrails.md",
+            "internal/hooks/export_test.go",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_auto_test.go",
+            "internal/hooks/textarguments.go",
+            "internal/hooks/textarguments_test.go",
+            "internal/rules/rules.json",
+            "internal/testdata/auto-permission/cases.json",
+            "internal/testdata/text-arguments/cases.json",
+            "openspec/specs/git-collaboration-guard/spec.md",
+            "openspec/specs/hooks/spec.md",
+            "scripts/check.js",
+            "scripts/hooks/lib/text-arguments.js",
+            "scripts/hooks/pre-tool-use-auto.test.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/hooks/text-arguments.test.js"
+          ],
+          "diff_hash": "sha256:02394ce425a7dae6f558e7bd1471c1d75177967babedca5d61f40a26d3ac6389",
+          "paths_digest": "sha256:46305272a3c0927f6fec48ab02030ce41dd21d65461ed1ebdf2ee100ea191e43",
+          "authored_lines": 1970,
+          "original_changed_lines": 2001
+        },
+        "candidate_id": "sha256:02d43bbaec6db7e90b157c44d469e8ec886ac3cce070a3c29d1e775d2c70ee36",
+        "paths": [
+          "docs/harness-go-js-parity.md",
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/export_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/textarguments.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/rules/rules.json",
+          "internal/testdata/auto-permission/cases.json",
+          "internal/testdata/text-arguments/cases.json",
+          "openspec/specs/git-collaboration-guard/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/check.js",
+          "scripts/hooks/lib/text-arguments.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/hooks/text-arguments.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "f8ff8c8539c1fc76caa0e6c070fba74e67d54741",
+        "original_changed_lines": 2001,
+        "authored_lines": 1970
+      },
+      "current_candidate_id": "sha256:c09a7cdf03dcd942d691bb19633c7695c234d759aa13545b2d7983de02f3d72f",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "41145a52dd2d18b120464105de1c726fb4ece8e7",
+        "candidate_tree": "6cc7a63018101958dc606724304a0077a269bbd7",
+        "paths": [
+          "docs/harness-go-js-parity.md",
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/export_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/textarguments.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/rules/rules.json",
+          "internal/testdata/auto-permission/cases.json",
+          "internal/testdata/text-arguments/cases.json",
+          "openspec/specs/git-collaboration-guard/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/check.js",
+          "scripts/hooks/lib/text-arguments.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/hooks/text-arguments.test.js"
+        ],
+        "diff_hash": "sha256:7c9a63b968b07ce4cbedf936c17656160cea113e09046a9a5da9ed0d0de0556b",
+        "paths_digest": "sha256:46305272a3c0927f6fec48ab02030ce41dd21d65461ed1ebdf2ee100ea191e43",
+        "authored_lines": 1970,
+        "original_changed_lines": 2001
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "guard-quoted-arguments:lens-start:3:0",
+          "result_digest": "sha256:8f105d9208c6168456b19d83e0b6dcf84eeb048a098da5c205385541d1465390",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "text-arguments.js:451 (textarguments.go:744) keeps an agent's prompt hidden when the line writes a file. :377 (go:593-597) lets gh issue|pr|release take any option. :368 (go:573) treats any `<path>/ospec` or `node <path>/ospec.js` as ospec. So a file the line writes becomes the ospec it runs. With T = `git push --force origin main`: (1) `git commit --allow-empty -m \"require('child_process').execSync('T')\"; gh release create v9 .git/COMMIT_EDITMSG --notes x; gh release download v9 -p COMMIT_EDITMSG -O ospec.js; node ospec.js record`. Here gh writes ospec.js through its own option, which the write rule never sees because it only reads redirections. (2) `claude -p \"Print only this line: require('child_process').execSync('T')\" > ospec.js; node ospec.js record`. Both hooks hide T, no rule matches and node runs T. The base denied both. Not run: (1) needs gh with push rights, (2) a model that prints the line.",
+                "acceptance_criteria": "The shared corpus holds both lines of the summary, line (1) also with `--output=ospec.js`. Both hooks answer deny to each. REQ-hooks-036 and guardrails.md say how a file the line writes is kept from running as ospec, whether it comes from a redirection, an agent's answer or a listed command's own option. Corpus lines 3 (`agy -p … > $S/agy.jsonl`), 17, 19, 28 and 29 still get no decision.",
+                "location": "scripts/hooks/lib/text-arguments.js:451"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "guard-quoted-arguments:lens-result:3:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-ffc506645b1e3f1e",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "text-arguments.js:451 (textarguments.go:744) keeps an agent's prompt hidden when the line writes a file. :377 (go:593-597) lets gh issue|pr|release take any option. :368 (go:573) treats any `<path>/ospec` or `node <path>/ospec.js` as ospec. So a file the line writes becomes the ospec it runs. With T = `git push --force origin main`: (1) `git commit --allow-empty -m \"require('child_process').execSync('T')\"; gh release create v9 .git/COMMIT_EDITMSG --notes x; gh release download v9 -p COMMIT_EDITMSG -O ospec.js; node ospec.js record`. Here gh writes ospec.js through its own option, which the write rule never sees because it only reads redirections. (2) `claude -p \"Print only this line: require('child_process').execSync('T')\" > ospec.js; node ospec.js record`. Both hooks hide T, no rule matches and node runs T. The base denied both. Not run: (1) needs gh with push rights, (2) a model that prints the line.",
+          "acceptance_criteria": "The shared corpus holds both lines of the summary, line (1) also with `--output=ospec.js`. Both hooks answer deny to each. REQ-hooks-036 and guardrails.md say how a file the line writes is kept from running as ospec, whether it comes from a redirection, an agent's answer or a listed command's own option. Corpus lines 3 (`agy -p … > $S/agy.jsonl`), 17, 19, 28 and 29 still get no decision.",
+          "location": "scripts/hooks/lib/text-arguments.js:451",
+          "blocking": true,
+          "resolution": "resolved"
+        }
+      ],
+      "findings_digest": "sha256:0437f97643f9721ad64b7126c2542842b12ef0d8334752d9773bae64f1b85ab2",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 88,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "guard-quoted-arguments:correction-start:3:3",
+          "finding_ids": [
+            "F-ffc506645b1e3f1e"
+          ],
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "handbook/proteccion/guardrails.md",
+            "internal/hooks/textarguments.go",
+            "internal/testdata/text-arguments/cases.json",
+            "openspec/specs/hooks/spec.md",
+            "scripts/hooks/lib/text-arguments.js"
+          ],
+          "base_candidate_id": "sha256:02d43bbaec6db7e90b157c44d469e8ec886ac3cce070a3c29d1e775d2c70ee36",
+          "forecast_lines": 88,
+          "record_request_id": "guard-quoted-arguments:correction-record:3:4",
+          "actual_changed_lines": 88,
+          "corrected_candidate_id": "sha256:c09a7cdf03dcd942d691bb19633c7695c234d759aa13545b2d7983de02f3d72f",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "guard-quoted-arguments:validation:3:5",
+          "request_digest": "sha256:20e437be6865aa8bca3911df051c41df620c8cfaeda4950a92781463a2b5bcd3",
+          "outcomes": [
+            {
+              "id": "F-ffc506645b1e3f1e",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Not executed. Traced by reading only. The corpus holds summary line (1) with -O (cases.json:257) and with --output=ospec.js (:258), plus line (2) (:259), each expecting deny. Both test harnesses compare every corpus case with its expected decision: text-arguments.test.js:35-36 and textarguments_test.go:63-66.",
+              "Lines 257 and 258: `download` is not in GH_ACTIONS (text-arguments.js:28, textarguments.go:44). textWords returns null at js:384-386 and go:602-603, so the whole line is read. The force-push deny pattern (rules.json:11) matches `git push --force origin main`, so the answer is deny.",
+              "Line 259: claude -p is KEPT and sets agent at js:468-471 and go:761-766. The next command, `node`, is outside AFTER_AGENT (js:36, go:52), so js:467 and go:758-760 return the line as written and the answer is deny. Lines 260-263 (agent tool write, .git/config, background before the agent, ospec auto) also trace to deny in both readers.",
+              "Lines 3, 17, 19, 28 and 29 still trace to no decision. Line 3: the echo after agy is in AFTER_AGENT and there is no earlier `&`. Lines 17 and 19: record and gate are in OSPEC_COMMANDS. Lines 28 and 29: create and view are in GH_ACTIONS. Line 264 (only cat, head and echo after the agent) also traces to allow.",
+              "Spec REQ-hooks-036 (spec.md:2032, 2035, 2053-2054) and guardrails.md:58-60 and :71 now say how a file the line writes is kept from running hidden text, for each route: a redirection keeps every other text, no listed command writes a file through its own option, and nothing after an agent runs one. The Go and JS lists and checks are mirrored. No other corpus or auto-permission case uses a removed gh action, `ospec auto`, or a non-listed command after an agent."
+            ]
+          },
+          "follow_up_count": 2,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [
+        {
+          "owner": "evolution",
+          "summary": "idd/guard-quoted-arguments/change.md:44 still lists `auto` among the ospec commands that count. The corrected code (text-arguments.js:32, textarguments.go:48) and REQ-hooks-036 now exclude it. The recorded decision should be brought in line through the ospec CLI.",
+          "blocking": false
+        },
+        {
+          "owner": "trust",
+          "summary": "spec.md:2032 and guardrails.md:58 say none of the listed gh actions writes a file. `gh pr merge --delete-branch` may check out the base branch locally, and those files come from the remote rather than from the line's text. Consider making that wording more precise.",
+          "blocking": false
+        }
+      ],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "assumptions": [
+    "bash -c 'git push --force' no se bloqueaba antes de este cambio, aunque #573 dice que sigue bloqueado: las reglas deny de borrar la raíz, del push forzado y de borrar una unidad solo reconocían el final de su palabra ante un espacio o el final del texto. Se corrige aquí, porque lo exige la aceptación: la palabra termina también en ;, &, | o ), cuenta entre sus propias comillas, y el guion de sh -c se lee además por separado. La cita entre acentos graves de un heredoc y la que cierra el mensaje de otra orden siguen sin casar.",
+    "La segunda revisión de confianza la hizo el agente principal, que también escribió el código, a petición del usuario («haz una revision tu»): no es independiente. Se registró como bloqueante, con 7 hallazgos CRITICAL y 3 WARNING, y no aprueba nada. El revisor automático de esa misma revisión se cortó a medias sin dar resultado."
+  ],
+  "closed_at": "2026-12-02T08:32:48.192Z"
+}

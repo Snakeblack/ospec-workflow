@@ -3930,8 +3930,9 @@ answer is refused, MUST stop the run as `blocked` with the gate, its
 questions, the cause and the session. A call ospec's guard stopped for the
 user in the turn (`permission-requests.jsonl`), unless that turn closed the
 change, MUST stop the run as `blocked` at `permission`, once, with each call
-by its tool, its commands and every other field but the host's free text, or
-else each value of its input, its reason and
+by its tool, its commands and every other value its key binds, those of each
+entry of `commands` and an empty object or list included, or else each value
+of its input, its reason and
 its key (REQ-hooks-035), without repeats, and the session; the guard's file
 MUST then be cleared. Since the session can write that file too, a line MUST
 count only when ospec's guard still answers its call with a critical ask, and

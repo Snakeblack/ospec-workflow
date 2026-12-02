@@ -97,6 +97,7 @@ const SERIAL_TESTS = Object.freeze([
   "scripts/hooks/ospec-hooks-launch.test.js",
   "scripts/hooks/pre-compact.test.js",
   "scripts/hooks/pre-tool-use.test.js",
+  "scripts/hooks/text-arguments.test.js",
   "scripts/lib/capability-registry.test.js",
   "scripts/lib/idd-config.test.js",
   "scripts/lib/ospec-state.test.js",

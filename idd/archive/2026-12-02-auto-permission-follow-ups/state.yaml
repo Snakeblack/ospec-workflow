@@ -1,0 +1,813 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-permission-follow-ups",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-02T20:28:00.118Z",
+    "kind": "bug",
+    "summary": "Cierra los seguimientos del tramo 1 de E1.111 y de E1.116: el bloqueo de permiso enseña todo lo que se aprueba, el binario Go no abre la petición a través de un enlace y la redacción de gh en REQ-hooks-036 y guardrails.md es exacta",
+    "acceptance": "describeCall muestra los campos de cada entrada de commands y cualquier command o commands que no sea una orden, y una orden con solo description sale sin corchetes; en POSIX el binario Go abre permission-requests.jsonl con O_NOFOLLOW, así que un enlace a un FIFO puesto entre la comprobación y la apertura no se abre; REQ-hooks-036 y guardrails.md dicen que ninguna acción de gh listada escribe un fichero que nombre la línea y que merge --delete-branch puede cambiar a la rama base con ficheros del remoto"
+  },
+  "facts": {
+    "basis": "REQ-idd-031 ya exige mostrar cada orden y todo otro campo salvo el texto libre del host, que es lo que la clave (REQ-hooks-035) deja fuera; scripts/hooks/pre-tool-use.js ya abre con O_NOFOLLOW y Go debe comportarse igual; el texto de gh lo fija el aviso de la 3ª revisión de guard-quoted-arguments"
+  },
+  "plan": {
+    "paths": [
+      "handbook/proteccion/guardrails.md",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/pretooluse_auto_linux_test.go",
+      "internal/hooks/pretooluse_auto_test.go",
+      "internal/hooks/pretooluse_nofollow_other.go",
+      "internal/hooks/pretooluse_nofollow_unix.go",
+      "openspec/specs/hooks/spec.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-permission.js",
+      "scripts/lib/auto-permission.test.js",
+      "scripts/lib/k1-scope-guard.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "O_NOFOLLOW en Go solo donde el sistema lo define (etiqueta de compilación unix); en Windows no cambia nada, porque el fichero ya se comprueba tras abrirlo (el mismo fichero y un solo nombre).",
+      "describeCall enseña todo lo que la clave liga salvo las órdenes que ya lista: los campos de cada entrada de commands (commands[0].cwd), una entrada que no es una orden y un command o commands que no lo son. Solo oculta description y explanation de primer nivel, que la clave deja fuera; dentro de una entrada de commands la clave los liga y se enseñan.",
+      "La decisión 11 del cambio archivado guard-quoted-arguments, que aún nombra auto, no se reescribe: el CLI no escribe en un cambio archivado, su state.yaml no se toca a mano y la decisión 18 ya la corrige."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 829
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 829
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 829
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 829
+    }
+  ],
+  "retracted": [
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/hooks/pre-tool-use.js uses writeFile",
+      "source": "diff",
+      "retract_reason": "Derivada con la base vieja (859b43eb) de scripts/hooks/pre-tool-use.js, que pertenece al commit 6550ab8c de guard-quoted-arguments; con la base movida ese fichero no está en el diff"
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/lib/text-arguments.js and 4 more (matches scripts/hooks/**)",
+      "source": "diff",
+      "retract_reason": "Derivada con la base vieja (859b43eb) de scripts/hooks/lib/text-arguments.js y otros cuatro ficheros de scripts/hooks/**, todos del commit 6550ab8c de guard-quoted-arguments; con la base movida ninguno está en el diff"
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "none",
+      "reason": "No añade ni mueve ninguna regla de cálculo: describeCall sigue en el CLI y solo enseña más campos."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "No cambia cómo se cierra un cambio ni qué evidencia se pide."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo usa la biblioteca estándar (syscall.O_NOFOLLOW con etiqueta unix) y mantiene la paridad del hook Go con el de Node, que ya abría con O_NOFOLLOW."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas: solo lo que el bloqueo de permiso enseña al usuario."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "El texto del bloqueo es una función pura de la llamada; la clave y la reanudación no cambian."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "No añade llamadas de red al CLI, a los hooks ni a las skills."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "El guard sigue fallando cerrado: con O_NOFOLLOW una apertura a través de un enlace falla y la orden se deniega igual, sin escribir la petición."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Una petición que no se puede escribir deja la llamada denegada, también cuando O_NOFOLLOW rechaza un enlace."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "withdrawn",
+      "evidence": [],
+      "withdrawn_reason": "Derivada con la base vieja (859b43eb) de scripts/hooks/pre-tool-use.js, que pertenece al commit 6550ab8c de guard-quoted-arguments; con la base movida ese fichero no está en el diff"
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "withdrawn",
+      "evidence": [],
+      "withdrawn_reason": "Derivada con la base vieja (859b43eb) de scripts/hooks/lib/text-arguments.js y otros cuatro ficheros de scripts/hooks/**, todos del commit 6550ab8c de guard-quoted-arguments; con la base movida ninguno está en el diff"
+    }
+  ],
+  "gates": [
+    {
+      "id": "base-moved",
+      "status": "resolved",
+      "reason": "6550ab8c es el commit del cambio cerrado guard-quoted-arguments, que estaba sin commitear al abrir este; con la base en 859b43eb el diff mete sus ficheros y deriva persistent-data y trust-review que no son de este cambio",
+      "from": "859b43eb260a51943aa2983e61847d386e4892f4",
+      "to": "6550ab8cebed75ce7ba585d77afe8bc3d158e3d8",
+      "commits": 1,
+      "paths": [
+        "CHANGELOG.md",
+        "docs/harness-go-js-parity.md",
+        "docs/roadmaps/harness-evolution.md",
+        "handbook/proteccion/guardrails.md",
+        "internal/hooks/export_test.go",
+        "internal/hooks/pretooluse.go",
+        "internal/hooks/pretooluse_auto_test.go",
+        "internal/hooks/textarguments.go",
+        "internal/hooks/textarguments_test.go",
+        "internal/rules/rules.json",
+        "internal/testdata/auto-permission/cases.json",
+        "internal/testdata/text-arguments/cases.json",
+        "openspec/specs/git-collaboration-guard/spec.md",
+        "openspec/specs/hooks/spec.md",
+        "scripts/check.js",
+        "scripts/hooks/lib/text-arguments.js",
+        "scripts/hooks/pre-tool-use-auto.test.js",
+        "scripts/hooks/pre-tool-use.js",
+        "scripts/hooks/pre-tool-use.test.js",
+        "scripts/hooks/text-arguments.test.js"
+      ],
+      "archived": [
+        "2026-12-02-guard-quoted-arguments"
+      ],
+      "opened_turn": 829,
+      "answer": "si",
+      "source": "user",
+      "resolved_at": "2026-12-02T20:48:11.329Z",
+      "resolved_turn": 830
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-02T20:30:26.776Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-02T20:34:26.648Z",
+      "detail": {
+        "refs": [
+          "adr:0003 none",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "adr:0008 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:f9d07aceb43ce77a464494fd4058d33d7ab028eaa3beb1c292fbc7468d0091ef",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-02T20:49:57.153Z",
+      "detail": {
+        "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-02T20:49:57.153Z",
+      "detail": {
+        "refs": [
+          "adr:0003 none",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "adr:0008 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-02T20:52:09.646Z",
+      "detail": {
+        "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+        "runs": [
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-02T20:52:09.646Z",
+      "detail": {
+        "refs": [
+          "adr:0003 none",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "adr:0008 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+        "fitness": [
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-02T20:54:02.813Z",
+      "detail": {
+        "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+        "runs": [
+          "run-30"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-02T20:54:02.813Z",
+      "detail": {
+        "refs": [
+          "adr:0003 none",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "adr:0008 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+        "fitness": [
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34",
+          "run-35",
+          "run-36",
+          "run-37"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-02T20:54:02.913Z"
+    }
+  ],
+  "base": "6550ab8cebed75ce7ba585d77afe8bc3d158e3d8",
+  "base_moves": [
+    {
+      "from": "859b43eb260a51943aa2983e61847d386e4892f4",
+      "to": "6550ab8cebed75ce7ba585d77afe8bc3d158e3d8",
+      "reason": "6550ab8c es el commit del cambio cerrado guard-quoted-arguments, que estaba sin commitear al abrir este; con la base en 859b43eb el diff mete sus ficheros y deriva persistent-data y trust-review que no son de este cambio",
+      "moved_at": "2026-12-02T20:48:11.329Z"
+    }
+  ],
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/auto-permission.test.js && go test ./internal/hooks -run TestPreToolUse_AutoRunRequestLinkNeverOpened -count=1",
+      "exit_code": 1,
+      "output_sha256": "sha256:0e1765cd9c37acec0e1f7b1254238a538d507d1bd3af841c0629eb3879c02754",
+      "tree": "sha256:5416b9bcca3ab5292175a2db9157d345150d9e911db4c64fad348727e544de7a",
+      "recorded_at": "2026-12-02T20:29:49.776Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/auto-permission.test.js && go test ./internal/hooks -run TestPreToolUse_AutoRunRequestLinkNeverOpened -count=1",
+      "exit_code": 0,
+      "output_sha256": "sha256:470c37a521c7d08906ae10326b4833cb4bfbb45c901c731a79d20fefa4dccc85",
+      "tree": "sha256:242e4c6d42ee92af8ac4123a2b66aa4b5db8a4e21f3027c98675d9027e23cda4",
+      "recorded_at": "2026-12-02T20:30:26.776Z",
+      "tests": 5,
+      "counterproof": [
+        "run-3",
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "859b43eb260a51943aa2983e61847d386e4892f4",
+      "mount": "sha256:e5878b9ba827a7c4f728247a5d5d348a48e6a5c8ec999d82281572de10436b2a",
+      "command": "node --test scripts/lib/auto-permission.test.js && go test ./internal/hooks -run TestPreToolUse_AutoRunRequestLinkNeverOpened -count=1",
+      "exit_code": 1,
+      "output_sha256": "sha256:a45d0905367ed2f841723b353aaf636c0de12674b804455da54ecf51b4f7d0c2",
+      "tree": "sha256:242e4c6d42ee92af8ac4123a2b66aa4b5db8a4e21f3027c98675d9027e23cda4",
+      "recorded_at": "2026-12-02T20:30:26.776Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "859b43eb260a51943aa2983e61847d386e4892f4",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/lib/auto-permission.test.js && go test ./internal/hooks -run TestPreToolUse_AutoRunRequestLinkNeverOpened -count=1",
+      "exit_code": 1,
+      "output_sha256": "sha256:1ea2cb9d4614139c0b65d4aa485d74b3f46ac3033e5499fca1d2d6c69f0fa14d",
+      "tree": "sha256:242e4c6d42ee92af8ac4123a2b66aa4b5db8a4e21f3027c98675d9027e23cda4",
+      "recorded_at": "2026-12-02T20:30:26.776Z",
+      "tests": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "name": "test",
+      "base": "859b43eb260a51943aa2983e61847d386e4892f4",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7254f4c7b522059a1814ec73374f5332e85dacfd9441b997d0bfa8ab41fcf1c2",
+      "tree": "sha256:242e4c6d42ee92af8ac4123a2b66aa4b5db8a4e21f3027c98675d9027e23cda4",
+      "recorded_at": "2026-12-02T20:30:26.776Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7bb609210b6faf93190490551d8fe23e7cce2d0a110ee4bcba2c24a40175d627",
+      "tree": "sha256:f9d07aceb43ce77a464494fd4058d33d7ab028eaa3beb1c292fbc7468d0091ef",
+      "recorded_at": "2026-12-02T20:34:26.648Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f74dc53dea48ea873aded4ca710bb1d6ae88d9f9c6149bf8b83e89597d22d919",
+      "tree": "sha256:f9d07aceb43ce77a464494fd4058d33d7ab028eaa3beb1c292fbc7468d0091ef",
+      "recorded_at": "2026-12-02T20:34:26.648Z",
+      "tests": 21
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f9d07aceb43ce77a464494fd4058d33d7ab028eaa3beb1c292fbc7468d0091ef",
+      "recorded_at": "2026-12-02T20:34:26.648Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c04168b55692897845f4738c01b15291c8602b45ae4bf8d57c649dfc1db3a142",
+      "tree": "sha256:f9d07aceb43ce77a464494fd4058d33d7ab028eaa3beb1c292fbc7468d0091ef",
+      "recorded_at": "2026-12-02T20:34:26.648Z",
+      "tests": 26
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ab4f50744cf4ec946915160b2e5d23dd1c683bf200c9b8db1576f9d480ab7ac1",
+      "tree": "sha256:f9d07aceb43ce77a464494fd4058d33d7ab028eaa3beb1c292fbc7468d0091ef",
+      "recorded_at": "2026-12-02T20:34:26.648Z",
+      "tests": 67
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8e3c9732dd6136e4f98aeb131e62adeba18f85c49be90b361b33c02877ecd28f",
+      "tree": "sha256:f9d07aceb43ce77a464494fd4058d33d7ab028eaa3beb1c292fbc7468d0091ef",
+      "recorded_at": "2026-12-02T20:34:26.648Z",
+      "tests": 60
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f7c20bb0cb05e03a7b9c694cdad29d0dcfc5855f0c20f17c105d8d43fefdc13c",
+      "tree": "sha256:f9d07aceb43ce77a464494fd4058d33d7ab028eaa3beb1c292fbc7468d0091ef",
+      "recorded_at": "2026-12-02T20:34:26.648Z",
+      "tests": 103
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:117b6dc2ef9239bb54acf57565a8d4170f5182606c4595883a5ee03e2469ec90",
+      "tree": "sha256:f9d07aceb43ce77a464494fd4058d33d7ab028eaa3beb1c292fbc7468d0091ef",
+      "recorded_at": "2026-12-02T20:34:26.648Z",
+      "tests": 103
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8df9102a0cbf923615750dae6e7514de09f240c07c9ccef9a3f44b4c6ec72b9e",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:49:57.153Z"
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3457b2741506adba745598130db943e3878e3efdef24b1438cf5c35bd781ef85",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:49:57.153Z",
+      "tests": 21
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:49:57.153Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9424c3e3f5c50b6edf44269d66eea86de5f6c57531dd9d33d19cb7d087a046cf",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:49:57.153Z",
+      "tests": 26
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b2350e1dc573d7bec8fd898af2e73e5c1557815b985729854132e258fa77daa5",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:49:57.153Z",
+      "tests": 67
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c6e8f66c8f401c00298f68ef7acffa4e1cebd58d61e03c7163f3521dc9d8334b",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:49:57.153Z",
+      "tests": 60
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7c0ab77261dfa5b3e0080e0db340e6cc7c54a2fdbbe9d1db4616d5fbe2087b28",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:49:57.153Z",
+      "tests": 103
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:77ac0eb2056e904919f52213c3ea233c6910c194abf883342ef81e222a271c67",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:49:57.153Z",
+      "tests": 103
+    },
+    {
+      "id": "run-22",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cf5f2847b9339d7cb242f06f359d0f055d0443447b27a9cbeacb400be9c9c05c",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:52:09.646Z"
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:444cf7b49c0225a9b33e7329555a56281be1f7ef50477d9695a0bd73890e5305",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:52:09.646Z",
+      "tests": 21
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:52:09.646Z"
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c75eb23a3b691682af2bdbc7f4f9cf2f39e2f3cee7117f39df5556d1c2ef2e2c",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:52:09.646Z",
+      "tests": 26
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4926e7e809fbb095ed40dd2c7ba119512e40e4f159b24494ab8da701fed23d85",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:52:09.646Z",
+      "tests": 67
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3accbb5019aca8a6c81dc360d5c5d34fd0efd093813ced20f427e355ff23e6a2",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:52:09.646Z",
+      "tests": 60
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9c85d9ba9f2ea9b90282338b5bbc1a3f82c625d8c24609ef5d5f66d7b230981f",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:52:09.646Z",
+      "tests": 103
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a91fdf54c5e568f8d81f7a844e21e68bd05b11ab38c40bca8e46b9e6820f741d",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:52:09.646Z",
+      "tests": 103
+    },
+    {
+      "id": "run-30",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b47ed52cfacfbec7d9b3e16f52c80e02feab2db189fa09820a1e45764a872290",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:54:02.813Z"
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fb0f8e1a267b12507cc54ad73feec9d46b8ef5c9dfa29364c97bb49401c9b27e",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:54:02.813Z",
+      "tests": 21
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:54:02.813Z"
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:78478741df194b12adc3e1cc414e9e2b84ba864e7e2e71b6de4c220fb8f093e8",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:54:02.813Z",
+      "tests": 26
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:11403aa1d0581f75d6610e18b351a97fa91e3146a59a3d355ad27ae82e0e5ced",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:54:02.813Z",
+      "tests": 67
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a8acd024cce5bd8e6ffeedea4e39153f31640e53b019831cb7378414a5af58c6",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:54:02.813Z",
+      "tests": 60
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5ea3bc287e43169f851585849e0e81a4eb07a570619d6e6a60bce25943ec8dd7",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:54:02.813Z",
+      "tests": 103
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9664e16be5b9e25b62a6c7804868da4c8f60f79b35b810e6c58d77a072ade09e",
+      "tree": "sha256:ad4ac3210e78bc7f79e1e6731fee496c51139bfb2192d40572903a7dbefa9b82",
+      "recorded_at": "2026-12-02T20:54:02.813Z",
+      "tests": 103
+    }
+  ],
+  "completes": "auto-run-permission-policy",
+  "closed_at": "2026-12-02T20:54:02.913Z"
+}

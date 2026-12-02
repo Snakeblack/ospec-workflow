@@ -67,11 +67,35 @@ function callKey(toolName, toolInput) {
   return crypto.createHash("sha256").update(`${framed(String(toolName))}${entries.join("")}`, "utf8").digest("hex");
 }
 
-// The values of a tool input with a readable path, for the user.
+// The values of a tool input with a readable path, for the user; an empty
+// object or list is a value too, since the key binds it.
 function shownValues(value, at = "", found = []) {
-  if (Array.isArray(value)) value.forEach((child, index) => shownValues(child, `${at}[${index}]`, found));
-  else if (isObject(value)) for (const [key, child] of Object.entries(value)) shownValues(child, at ? `${at}.${key}` : key, found);
-  else found.push([at, typeof value === "string" ? value : JSON.stringify(value)]);
+  if (Array.isArray(value)) {
+    if (value.length === 0 && at) found.push([at, "[]"]);
+    value.forEach((child, index) => shownValues(child, `${at}[${index}]`, found));
+  } else if (isObject(value)) {
+    if (Object.keys(value).length === 0 && at) found.push([at, "{}"]);
+    for (const [key, child] of Object.entries(value)) shownValues(child, at ? `${at}.${key}` : key, found);
+  } else found.push([at, typeof value === "string" ? value : JSON.stringify(value)]);
+  return found;
+}
+
+// The values of a call with commands but those callCommands lists and the
+// host's free text, which its key leaves out.
+function fieldValues(toolInput) {
+  const found = [];
+  for (const [key, value] of Object.entries(toolInput)) {
+    if (SHELL_NOTES.has(key) || (key === "command" && typeof value === "string")) continue;
+    if (key !== "commands" || !Array.isArray(value)) {
+      shownValues(value, key, found);
+      continue;
+    }
+    value.forEach((entry, index) => {
+      if (typeof entry === "string") return;
+      if (!isObject(entry) || typeof entry.command !== "string") shownValues(entry, `commands[${index}]`, found);
+      else for (const [field, child] of Object.entries(entry)) if (field !== "command") shownValues(child, `commands[${index}].${field}`, found);
+    });
+  }
   return found;
 }
 
@@ -82,14 +106,14 @@ function visible(text) {
 
 /**
  * What the user is asked to approve: its tool, then its commands with every
- * other field but the host's free text, or each value of its input, a long one
- * cut; BLOCK_FILE holds each call in full.
+ * other value its key binds, or each value of its input, a long one cut;
+ * BLOCK_FILE holds each call in full.
  */
 function describeCall(toolName, toolInput) {
-  const listed = (input) => shownValues(input).map(([at, shown]) => `${visible(at)}=${visible(shown.length > SHOWN_VALUE ? `${shown.slice(0, SHOWN_VALUE)}… (${shown.length} chars)` : shown)}`).join(", ");
+  const listed = (values) => values.map(([at, shown]) => `${visible(at)}=${visible(shown.length > SHOWN_VALUE ? `${shown.slice(0, SHOWN_VALUE)}… (${shown.length} chars)` : shown)}`).join(", ");
   const commands = callCommands(toolInput);
-  if (commands.length === 0) return `${visible(toolName)}${isObject(toolInput) && Object.keys(toolInput).length > 0 ? ` ${listed(toolInput)}` : ""}`;
-  const fields = listed(Object.fromEntries(Object.entries(toolInput).filter(([key]) => !["command", "commands"].includes(key) && !SHELL_NOTES.has(key))));
+  if (commands.length === 0) return `${visible(toolName)}${isObject(toolInput) && Object.keys(toolInput).length > 0 ? ` ${listed(shownValues(toolInput))}` : ""}`;
+  const fields = listed(fieldValues(toolInput));
   return `${visible(toolName)}: ${commands.map(visible).join("; ")}${fields ? ` [${fields}]` : ""}`;
 }
 

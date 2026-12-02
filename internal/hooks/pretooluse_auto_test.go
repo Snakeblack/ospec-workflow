@@ -38,7 +38,9 @@ type autoCase struct {
 	// RequestsFile leaves the request file as a "symlink" to a file outside
 	// the run or as a "fifo" (POSIX only).
 	RequestsFile string `json:"requestsFile"`
-	Expect       struct {
+	// Posix marks a case that needs a POSIX shell.
+	Posix  bool `json:"posix"`
+	Expect struct {
 		Decision            string       `json:"decision"`
 		Reason              *string      `json:"reason"`
 		ReasonPrefix        *string      `json:"reasonPrefix"`
@@ -123,8 +125,8 @@ func TestPreToolUse_AutoRunPolicy(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if entry.RequestsFile != "" && runtime.GOOS == "windows" {
-				t.Skip("symlinks and FIFOs need POSIX")
+			if (entry.RequestsFile != "" || entry.Posix) && runtime.GOOS == "windows" {
+				t.Skip("needs POSIX")
 			}
 			if entry.Git == "dirty" {
 				dirtyRepository(t, dir)

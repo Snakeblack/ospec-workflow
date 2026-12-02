@@ -89,6 +89,7 @@ Lo mismo aplica a `internal/skillreg/skillreg.go` (espeja `skill-registry.js`),
 | `scripts/hooks/lib/secret-scan.js` | `hooks/secretscan.go` | agent-shield: clasificación de archivos sensibles + escaneo de credenciales |
 | `scripts/hooks/lib/secret-redact.js` | `hooks/secretredact.go` | censura de secretos en la salida de las herramientas (E1.27) |
 | `scripts/hooks/lib/shell-file-access.js` | `hooks/shellfileaccess.go` | ficheros que un comando de shell lee o nombra (lectores, envoltorios, shells anidados) |
+| `scripts/hooks/lib/text-arguments.js` | `hooks/textarguments.go` | texto que un comando solo lleva como argumento, que las reglas DENY/ASK no leen (E1.116); corpus compartido `internal/testdata/text-arguments/cases.json` |
 | `agent-identity.js` | `agentidentity/agentidentity.go` | resolución canónica de agentes, prefijos de host y conjunto cerrado |
 | parser YAML inline | `yamllite/yamllite.go` | solo lectura |
 
