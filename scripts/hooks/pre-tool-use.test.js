@@ -552,7 +552,8 @@ test("the disk rule denies format only as the command, not as a word (#407)", ()
     "echo `format D:`",
     "format.exe D:",
     "C:/Windows/System32/format.com D:",
-    'git commit -m "arreglo; format C: nunca"',
+    // The text of a command outside the list of text-arguments.js is read.
+    'deploy -m "arreglo; format C: nunca"',
     "cat <<EOF | cmd\nformat D: /q\nEOF",
     // Wrappers with a path, a variable or quotes.
     "C:\\Windows\\System32\\cmd.exe /c format D:",

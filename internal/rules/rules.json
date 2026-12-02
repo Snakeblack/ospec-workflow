@@ -2,13 +2,13 @@
   {
     "action": "deny",
     "flags": "i",
-    "pattern": "\\brm\\b(?=[^\\r\\n;&|]*\\s-[a-z]*r)(?=[^\\r\\n;&|]*\\s-[a-z]*f)[^\\r\\n;&|]*(?:\\s/(?:\\s|$)|--no-preserve-root\\b)",
+    "pattern": "\\brm\\b(?=[^\\r\\n;&|]*\\s-[a-z]*r)(?=[^\\r\\n;&|]*\\s-[a-z]*f)[^\\r\\n;&|]*(?:\\s([\"']?)/\\1(?:[\\s;&|)]|$)|--no-preserve-root\\b)",
     "reason": "Recursive forced deletion of the filesystem root is blocked."
   },
   {
     "action": "deny",
     "flags": "i",
-    "pattern": "\\bgit\\s+push\\b[^\\r\\n;&|]*(?:--force(?:=|\\s|$)|\\s-f(?:\\s|$)|\\s\\+[^\\s;&|]+)",
+    "pattern": "\\bgit\\s+push\\b[^\\r\\n;&|]*(?:([\"']?)--force\\1(?:[=\\s;&|)]|$)|\\s([\"']?)-f\\2(?:[\\s;&|)]|$)|\\s[\"']?\\+[^\\s;&|]+)",
     "reason": "Force-pushing Git history is blocked."
   },
   {
@@ -26,7 +26,7 @@
   {
     "action": "deny",
     "flags": "i",
-    "pattern": "\\bremove-item\\b[^\\r\\n;&|]*(?=[^\\r\\n;&|]*\\s-(?:recurse|r)\\b)(?=[^\\r\\n;&|]*\\s-(?:force|fo)\\b)[^\\r\\n;&|]*(?:[a-z]:\\\\(?:\\s|$)|[a-z]:/(?:\\s|$))",
+    "pattern": "\\bremove-item\\b[^\\r\\n;&|]*(?=[^\\r\\n;&|]*\\s-(?:recurse|r)\\b)(?=[^\\r\\n;&|]*\\s-(?:force|fo)\\b)[^\\r\\n;&|]*([\"']?)[a-z]:[\\\\/]\\1(?:[\\s;&|)]|$)",
     "reason": "Recursive forced deletion of a drive root is blocked."
   },
   {

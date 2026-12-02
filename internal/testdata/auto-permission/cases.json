@@ -546,6 +546,15 @@
       }
     },
     {
+      "name": "an ospec command that only cites a critical one gets no decision",
+      "posix": true,
+      "stdin": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"OSPEC=/opt/ospec/bin/ospec; $OSPEC record intent --change x --request \\\"run exactly: rm -rf tmp-cache\\\" 2>&1\"}}",
+      "expect": {
+        "decision": "",
+        "request": null
+      }
+    },
+    {
       "name": "a call the hook cannot read is denied",
       "stdin": "{not json",
       "expect": {

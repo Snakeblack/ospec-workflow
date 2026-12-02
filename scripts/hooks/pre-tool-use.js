@@ -26,6 +26,7 @@ const {
 } = require("./lib/secret-scan.js");
 const { REDACTION_PATH_KEYS, containsRedactionMarker, isCoveredByRedaction, redactSecrets, redactionOptionsFor } = require("./lib/secret-redact.js");
 const { directoryExistsIn, expandHome, extractShellReadPaths, fileExistsIn, namesDeniedFile, shellReadFiles, shellTokens } = require("./lib/shell-file-access.js");
+const { withoutTextArguments } = require("./lib/text-arguments.js");
 
 /**
  * Regex that matches forbidden AI/model attribution: a `*-by:` trailer that
@@ -149,14 +150,18 @@ const DISK_FORMAT_RE = (() => {
   return new RegExp(String.raw`\b(?:clear-disk|format-volume)\b|${START}(?:${QUOTED_PROGRAM}${SEP})?(?:${TOKEN})*(?:${ARGLIST_ARRAY}(?:${TOKEN})*)?${FORMAT}`, "i");
 })();
 
+// Where a rule names a whole word (`/`, `-f`), the word may be quoted and ends
+// at a blank, a separator or the end of the text. A quote alone does not end
+// it, or a text that closes with the word would match: ruleTexts reads the
+// script of `sh -c` apart instead.
 const DENY_RULES = [
   {
     pattern:
-      /\brm\b(?=[^\r\n;&|]*\s-[a-z]*r)(?=[^\r\n;&|]*\s-[a-z]*f)[^\r\n;&|]*(?:\s\/(?:\s|$)|--no-preserve-root\b)/i,
+      /\brm\b(?=[^\r\n;&|]*\s-[a-z]*r)(?=[^\r\n;&|]*\s-[a-z]*f)[^\r\n;&|]*(?:\s(["']?)\/\1(?:[\s;&|)]|$)|--no-preserve-root\b)/i,
     reason: "Recursive forced deletion of the filesystem root is blocked.",
   },
   {
-    pattern: /\bgit\s+push\b[^\r\n;&|]*(?:--force(?:=|\s|$)|\s-f(?:\s|$)|\s\+[^\s;&|]+)/i,
+    pattern: /\bgit\s+push\b[^\r\n;&|]*(?:(["']?)--force\1(?:[=\s;&|)]|$)|\s(["']?)-f\2(?:[\s;&|)]|$)|\s["']?\+[^\s;&|]+)/i,
     reason: "Force-pushing Git history is blocked.",
   },
   {
@@ -171,7 +176,7 @@ const DENY_RULES = [
   },
   {
     pattern:
-      /\bremove-item\b[^\r\n;&|]*(?=[^\r\n;&|]*\s-(?:recurse|r)\b)(?=[^\r\n;&|]*\s-(?:force|fo)\b)[^\r\n;&|]*(?:[a-z]:\\(?:\s|$)|[a-z]:\/(?:\s|$))/i,
+      /\bremove-item\b[^\r\n;&|]*(?=[^\r\n;&|]*\s-(?:recurse|r)\b)(?=[^\r\n;&|]*\s-(?:force|fo)\b)[^\r\n;&|]*(["']?)[a-z]:[\\/]\1(?:[\s;&|)]|$)/i,
     reason: "Recursive forced deletion of a drive root is blocked.",
   },
   {
@@ -336,6 +341,44 @@ function extractCommands(toolInput) {
 
 function findMatchingRule(command, rules) {
   return rules.find(({ pattern }) => pattern.test(command));
+}
+
+// The scripts a command line runs with `sh -c`, without their quotes. Which
+// word is the script depends on the shell's options (`-c -- …`, `-c -e …`), so
+// every word after the `-c` counts as one.
+function shellScripts(command) {
+  const scripts = [];
+  for (const { words } of commandSegments(shellTokens(command))) {
+    const simple = simpleCommand(words);
+    if (!simple || !SHELLS.has(simple.program)) continue;
+    let found = false;
+    for (const { value } of simple.args) {
+      if (found) scripts.push(value);
+      found = found || /^-[A-Za-z]*c[A-Za-z]*$/.test(value);
+    }
+  }
+  return scripts;
+}
+
+// The hosts' shell tools, by their normalized name: `Bash`, `bash`, Cursor's
+// `Shell` and agy's `run_command`.
+const POSIX_SHELL_TOOLS = new Set(["bash", "shell", "runcommand"]);
+
+// True when a POSIX shell reads the call's commands, and not interactively. On
+// Windows cmd or PowerShell may, with other quotes; a terminal is interactive
+// (`!` expands), and it or another tool may reach any shell.
+function readByPosixShell(toolName, platform) {
+  return platform !== "win32" && POSIX_SHELL_TOOLS.has(normalizeToolName(toolName));
+}
+
+// What the rules and the `git commit` guards read of a command line: the line
+// without the text it only carries (E1.116), and the scripts of its `sh -c`.
+function ruleTexts(command, posix, depth = 0, texts = []) {
+  texts.push(posix ? withoutTextArguments(command) : command);
+  if (depth < MAX_SHELL_DEPTH) {
+    for (const script of shellScripts(command)) ruleTexts(script, posix, depth + 1, texts);
+  }
+  return texts;
 }
 
 // Without an objection the hook stays silent: an affirmative `allow` would skip
@@ -625,12 +668,18 @@ function evaluateToolUseCore(input, opts) {
   const injectedGitRunner = opts && opts.gitRunner ? opts.gitRunner : undefined;
   const workspace = (opts && opts.workspace) || process.cwd();
   const commands = extractCommands(input?.tool_input);
+  const posix = readByPosixShell(input?.tool_name, opts?.platform || process.platform);
+  const texts = [];
   // The first advisory ask, answered only when no later step asks for
   // something critical.
   let advisory = null;
   // A secret advisory must never hide a hard command denial, including bypass.
   for (const command of commands) {
-    const denyRule = findMatchingRule(command, DENY_RULES);
+    let denyRule;
+    for (const text of ruleTexts(command, posix)) {
+      texts.push(text);
+      denyRule = denyRule || findMatchingRule(text, DENY_RULES);
+    }
     const reason = denyRule?.reason || checkCommitAttribution(command, workspace);
     if (reason) return makeDecision("deny", reason);
   }
@@ -729,7 +778,7 @@ function evaluateToolUseCore(input, opts) {
   // Step 5b — Git collaboration guard (fires only for git commit commands;
   // file-write tools no longer trigger it on their own — see git-state.js).
   if (process.env.DISABLE_GIT_COLLABORATION_GUARD !== "true") {
-    if (isRiskyAction(commands)) {
+    if (isRiskyAction(texts)) {
       const gitState = resolveGitState(injectedGitRunner);
       const onDefault =
         gitState.defaultBranch !== null &&
@@ -764,9 +813,7 @@ function evaluateToolUseCore(input, opts) {
   // Wrapped so any git/manifest failure is advisory-only and falls through to
   // Step 6 instead of blocking the tool call.
   if (!advisory && process.env.DISABLE_SPEC_DRIFT_GUARD !== "true") {
-    const hasCommitCommand = commands.some((command) =>
-      GIT_COMMIT_RE.test(command)
-    );
+    const hasCommitCommand = texts.some((text) => GIT_COMMIT_RE.test(text));
 
     if (hasCommitCommand) {
       try {
@@ -794,8 +841,8 @@ function evaluateToolUseCore(input, opts) {
   }
 
   // Step 6 — ASK rules.
-  for (const command of commands) {
-    const askRule = findMatchingRule(command, ASK_RULES);
+  for (const text of texts) {
+    const askRule = findMatchingRule(text, ASK_RULES);
     if (askRule) {
       return makeDecision("ask", askRule.reason);
     }

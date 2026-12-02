@@ -64,7 +64,7 @@ test("auto permission: the key of an approval", () => {
 });
 
 for (const [through, args] of Object.entries(ENTRIES)) for (const entry of SHARED.cases) {
-  test(`auto permission (${through}): ${entry.name}`, { skip: entry.requestsFile !== undefined && process.platform === "win32" }, (t) => {
+  test(`auto permission (${through}): ${entry.name}`, { skip: (entry.requestsFile !== undefined || entry.posix === true) && process.platform === "win32" }, (t) => {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), "auto-permission-"));
     t.after(() => fs.rmSync(base, { recursive: true, force: true }));
     const dir = path.join(base, "work");
