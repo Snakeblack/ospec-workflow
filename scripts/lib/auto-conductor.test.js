@@ -520,3 +520,20 @@ test("[REQ-idd-031] start refuses a host that is not installed", async (t) => {
   const missing = { ...scriptedHost([]), resolve: () => { throw new Error("claude CLI not found on PATH"); } };
   await assert.rejects(startRun({ root, items: ["x"], host: "claude", deps: deps(missing) }), (error) => error.code === "host-not-found" && /claude CLI not found/.test(error.message));
 });
+
+test("[REQ-idd-031] start and resume refuse a host whose ospec guard does not stop a critical call", async (t) => {
+  const { root } = runProject(t);
+  const checked = [];
+  const refusal = { reason: "no hook file of Cursor runs ospec's preToolUse hook", fix: "install or update ospec in Cursor (npm run setup:cursor), then run again" };
+  const unguarded = { ...scriptedHost([]), name: "cursor", guardRefusal: (at) => (checked.push(at), refusal) };
+  const refused = (error) => error.code === "host-guard" && error.message === `ospec's guard in cursor does not stop a critical call for the user: ${refusal.reason}` && error.how === refusal.fix;
+  await assert.rejects(startRun({ root, items: ["x"], host: "cursor", deps: deps(unguarded) }), refused);
+  assert.deepEqual(checked, [root]);
+  assert.equal(fs.existsSync(path.join(root, ".ospec", "auto")), false, "no run is written");
+
+  const host = scriptedHost([() => ({ is_error: true, error: "exit 1" }), () => ({ is_error: true, error: "exit 1" })]);
+  const failed = await startRun({ root, items: ["x"], host: "claude", deps: deps(host) });
+  assert.equal(failed.status, "failed");
+  fs.writeFileSync(path.join(root, ".ospec", "auto", failed.id, "run.json"), JSON.stringify({ ...readRun(root, failed.id), status: "paused", host: "cursor" }));
+  await assert.rejects(resumeRun({ root, deps: deps(unguarded) }), refused);
+});

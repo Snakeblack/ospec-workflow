@@ -558,6 +558,11 @@ function isExistingDirectory(dir) {
 // E1.49: user hooks run from ~/.cursor and most events name the workspace only
 // in workspace_roots, so every hook runs from the first root that exists, as
 // agy's do, and a shell command keeps its own directory.
+// Cursor checks a command with preToolUse and then beforeShellExecution, and a
+// read with preToolUse and then beforeReadFile. Both hooks of a call get the
+// same input, which the key of an automatic run's approval binds (E1.111): a
+// command and its directory, without the timeout beforeShellExecution never
+// receives, and the path of a read.
 function adaptCursorHookInput(subcommand, rawInput, isDirectory = isExistingDirectory) {
   let parsed;
   try {
@@ -579,7 +584,7 @@ function adaptCursorHookInput(subcommand, rawInput, isDirectory = isExistingDire
         input: JSON.stringify({
           ...adapted,
           tool_name: parsed.tool_name || "Shell",
-          tool_input: { command: parsed.command },
+          tool_input: { command: parsed.command, ...(typeof parsed.cwd === "string" ? { cwd: parsed.cwd } : {}) },
         }),
         cwd,
       };
@@ -589,14 +594,14 @@ function adaptCursorHookInput(subcommand, rawInput, isDirectory = isExistingDire
         input: JSON.stringify({
           ...adapted,
           tool_name: parsed.tool_name || "Read",
-          tool_input: {
-            path: parsed.file_path,
-            file_path: parsed.file_path,
-            filePath: parsed.file_path,
-          },
+          tool_input: { file_path: parsed.file_path },
         }),
         cwd,
       };
+    }
+    if (parsed.tool_name === "Shell" && isPlainObject(parsed.tool_input) && Object.hasOwn(parsed.tool_input, "timeout")) {
+      const { timeout: _timeout, ...toolInput } = parsed.tool_input;
+      return { input: JSON.stringify({ ...adapted, tool_input: toolInput }), cwd };
     }
   }
 

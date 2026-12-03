@@ -140,13 +140,20 @@ When optional input is absent or invalid, the writer MUST preserve the complete 
 
 ### Requirement: Cursor Host Adaptation In Hook Launcher {#REQ-hooks-014}
 
-`scripts/hooks/ospec-hooks-launch.js` MUST detect a Cursor host via install-path (`.cursor` path segment), `OSPEC_TARGET=cursor` (explicit target precedence per REQ-hooks-022), Cursor env markers, Cursor-native stdin event names, or Cursor-native shapes (`command`+`sandbox` without `tool_input`, `file_path`+`content`, `subagent_type`/`subagent_id`). On Cursor hosts it MUST adapt `beforeShellExecution`/`beforeReadFile` stdin into the shared PreToolUse contract (`tool_name` + `tool_input`), set `OSPEC_TARGET` to `cursor` when unset, and normalize stdout through `normalizeCursorHookOutput`. For `pre-tool-use`, Claude `permissionDecision: "ask"` MUST degrade to Cursor `permission: "allow"` with an `[ospec advisory]` user/agent message; `deny` MUST map to Cursor `permission: "deny"` with reason text; other decisions MUST allow. Session-start Cursor output MUST use `{ continue: true, user_message? }`.
+`scripts/hooks/ospec-hooks-launch.js` MUST detect a Cursor host via install-path (`.cursor` path segment), `OSPEC_TARGET=cursor` (explicit target precedence per REQ-hooks-022), Cursor env markers, Cursor-native stdin event names, or Cursor-native shapes (`command`+`sandbox` without `tool_input`, `file_path`+`content`, `subagent_type`/`subagent_id`). On Cursor hosts it MUST adapt `beforeShellExecution`/`beforeReadFile` stdin into the shared PreToolUse contract (`tool_name` + `tool_input`), set `OSPEC_TARGET` to `cursor` when unset, and normalize stdout through `normalizeCursorHookOutput`. Cursor checks a command with `preToolUse` and then `beforeShellExecution`, and a read with `preToolUse` and then `beforeReadFile`, so both hooks of one call MUST get the same `tool_name` and `tool_input`, which the key of an automatic run's approval binds (REQ-hooks-035): a command is `Shell` with `{command, cwd}`, its directory as Cursor sends it, and `preToolUse` drops the `timeout` that `beforeShellExecution` never receives; a read is `Read` with `{file_path}`. For `pre-tool-use`, Claude `permissionDecision: "ask"` MUST degrade to Cursor `permission: "allow"` with an `[ospec advisory]` user/agent message; `deny` MUST map to Cursor `permission: "deny"` with reason text; other decisions MUST allow. Session-start Cursor output MUST use `{ continue: true, user_message? }`.
 
 #### Scenario: Cursor shell stdin is adapted for shared PreToolUse policy
 
 - GIVEN the launcher receives Cursor `beforeShellExecution` stdin `{ command, cwd, sandbox }` without `tool_input`
 - WHEN `adaptCursorHookInput("pre-tool-use", …)` runs
-- THEN the forwarded payload MUST include `tool_name: "Shell"` and `tool_input.command` equal to the original command
+- THEN the forwarded payload MUST include `tool_name: "Shell"` and `tool_input` equal to `{command, cwd}` of the original
+
+#### Scenario: Both Cursor hooks of one command get the same input
+
+- GIVEN Cursor `preToolUse` stdin with `tool_name: "Shell"` and `tool_input` `{command: "rm -rf build", cwd: "", timeout: 30000}`, and `beforeShellExecution` stdin `{command: "rm -rf build", cwd: "", sandbox: false}`
+- WHEN the launcher adapts each for `pre-tool-use`
+- THEN both MUST forward `tool_name: "Shell"` and `tool_input` `{command: "rm -rf build", cwd: ""}`
+- AND in a turn of an automatic run, a call approved by its key MUST pass both hooks, and the same command in another directory MUST be denied by both
 
 #### Scenario: Cursor ask degrades to allow with advisory text
 

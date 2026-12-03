@@ -3907,8 +3907,15 @@ code and how to get past it: `invalid-items`, `invalid-limit`, `run-active`
 while another run is running with a live conductor, blocked or paused,
 `open-change`, `detached-head`, `default-branch` on the branch of
 `origin/HEAD` or, without it, on `init.defaultBranch`, `main` or `master`,
-`dirty-tree`, `host-not-found` and `checks-failing` when a check of
-`idd/config.yaml` fails on `HEAD`. Before each later item the tree MUST be
+`dirty-tree`, `host-not-found`, `host-guard` when ospec's guard in the host
+may not stop a critical call for the user, and `checks-failing` when a check of
+`idd/config.yaml` fails on `HEAD`. On Cursor, `host-guard` MUST refuse `start`
+and `resume` when no hook file of the user (`~/.cursor/hooks.json`) or of the
+repository (`.cursor/hooks.json`), read only as a regular file, runs ospec's
+`preToolUse` hook, or when none of those hooks, run as Cursor runs a hook with
+a critical command of a marked turn in a temporary directory, denies it and
+leaves its request (REQ-hooks-035), as one older than the permission policy
+does. Before each later item the tree MUST be
 clean and no change open, or the run MUST fail on that item.
 
 On a host whose end-of-turn hook does not run headless (Cursor), runs there
@@ -3942,7 +3949,8 @@ reason MUST be shown as visible escapes, and the block MUST name
 and is replaced, never written through a link.
 The request file, or a file a request names, that is not a regular file MUST
 NOT be read. A spent usage quota MUST stop it as
-`paused`; two host errors in a row, `--max-turns` turns of the item (default
+`paused`, also when the host reports it only as a failed process (Cursor exits
+1 with it on stderr and no event); two host errors in a row, `--max-turns` turns of the item (default
 30) and two turns in a row that change neither the change's state nor the
 tree MUST stop it as `failed` on the item, with no later item started. A
 spending cap MUST NOT have a default: only when given, `--max-cost-usd` of the
@@ -4049,6 +4057,24 @@ exit 0 only when the run is `done`.
 - WHEN its next turn starts
 - THEN the turn MUST carry `--max-budget-usd 1.2500`
 - AND when that cap ends the turn, the run MUST fail with `max-cost`
+
+#### Scenario: Cursor runs only with ospec's guard stopping critical calls
+
+- GIVEN `~/.cursor/hooks.json` whose ospec `preToolUse` hook answers a
+  critical call with an `allow` and an advisory, and no `.cursor/hooks.json`
+  in the repository
+- WHEN `ospec auto start --host cursor` runs
+- THEN it MUST be refused with `host-guard` and how to update ospec in Cursor,
+  with no run written
+- AND once a hook file runs an ospec hook that denies that call and leaves its
+  request, the run MUST start
+
+#### Scenario: A spent Cursor plan pauses the run
+
+- GIVEN a Cursor turn whose process exits 1 with `You've hit your usage limit`
+  on stderr and no event
+- WHEN the conductor reads the turn
+- THEN the run MUST stop as `paused` with `host-quota`
 
 ### Requirement: Execution Mode Choice {#REQ-idd-032}
 
