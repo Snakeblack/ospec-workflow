@@ -1244,7 +1244,7 @@ test("adaptCursorHookInput maps beforeShellExecution and beforeReadFile shapes",
     ).input,
   );
   assert.equal(shell.tool_name, "Shell");
-  assert.equal(shell.tool_input.command, "npm install");
+  assert.deepEqual(shell.tool_input, { command: "npm install", cwd: "/repo" });
 
   const read = JSON.parse(
     adaptCursorHookInput(
@@ -1253,7 +1253,19 @@ test("adaptCursorHookInput maps beforeShellExecution and beforeReadFile shapes",
     ).input,
   );
   assert.equal(read.tool_name, "Read");
-  assert.equal(read.tool_input.file_path, "/repo/.env");
+  assert.deepEqual(read.tool_input, { file_path: "/repo/.env" });
+});
+
+// E1.111: preToolUse and beforeShellExecution see the same command, so an
+// approval's key matches both; beforeShellExecution never gets the timeout.
+test("adaptCursorHookInput gives preToolUse the input beforeShellExecution gets for the same command", () => {
+  const adapt = (payload) => JSON.parse(adaptCursorHookInput("pre-tool-use", JSON.stringify(payload)).input);
+  const pre = adapt({ hook_event_name: "preToolUse", tool_name: "Shell", tool_input: { command: "rm -rf build", cwd: "", timeout: 30000 }, cwd: "" });
+  const before = adapt({ hook_event_name: "beforeShellExecution", command: "rm -rf build", cwd: "", sandbox: false });
+  assert.deepEqual([pre.tool_name, pre.tool_input], ["Shell", { command: "rm -rf build", cwd: "" }]);
+  assert.deepEqual([before.tool_name, before.tool_input], [pre.tool_name, pre.tool_input]);
+  const read = adapt({ hook_event_name: "preToolUse", tool_name: "Read", tool_input: { file_path: "/repo/.env" } });
+  assert.deepEqual(read.tool_input, { file_path: "/repo/.env" }, "another tool keeps its input");
 });
 
 test("normalizeCursorHookOutput degrades ask to allow and maps deny", () => {

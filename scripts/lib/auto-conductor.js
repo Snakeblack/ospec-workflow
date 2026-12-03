@@ -459,12 +459,16 @@ async function drive(root, run, deps, firstMessage = null, approvals = []) {
   return run;
 }
 
-function requireHost(deps) {
+// A host whose ospec guard may not apply the run's permission policy checks it
+// before the run goes on (E1.111): a run never starts without it.
+function requireHost(deps, root) {
   try {
     deps.host.resolve();
   } catch (error) {
     throw new AutoError("host-not-found", `the ${deps.host.name} host cannot run: ${error.message}`, "install it and sign in, then run again");
   }
+  const refusal = deps.host.guardRefusal ? deps.host.guardRefusal(root) : null;
+  if (refusal) throw new AutoError("host-guard", `ospec's guard in ${deps.host.name} does not stop a critical call for the user: ${refusal.reason}`, refusal.fix);
 }
 
 // The cost cap takes a host that reports its cost, the token cap one that
@@ -528,7 +532,7 @@ async function startRun({ root, items, host, model = null, maxTurns, maxCostUsd,
   if (defaultBranches(deps.git).includes(branch)) throw new AutoError("default-branch", `${branch} is the default branch: the run commits each change, and never there`, "create a branch for the run first: git switch -c <type>/<name>");
   const dirty = treeStatus(deps.git);
   if (dirty.length > 0) throw new AutoError("dirty-tree", `the working tree has ${dirty.length} uncommitted ${dirty.length === 1 ? "path" : "paths"}: each change of the run starts clean`, "commit or stash them first");
-  requireHost(deps);
+  requireHost(deps, root);
   const failing = deps.failingCheck();
   if (failing) throw new AutoError("checks-failing", `check ${failing.name} fails on HEAD (${failing.command}): the run starts from green checks`, "fix it first, as its own change");
 
@@ -583,7 +587,7 @@ async function resumeRun({ root, id, answer, allow = false, maxTurns, maxCostUsd
       throw new AutoError("still-blocked", `gate ${step.gate} of ${item.change} is still open: the run waits for the user's answer`, `answer with ospec auto resume --answer "<your answer>"${item.session_id && deps.host.resumeCommand ? `, or in the session: ${deps.host.resumeCommand(item.session_id)}` : ""}`);
     }
   }
-  requireHost(deps);
+  requireHost(deps, root);
   let message = answer === undefined ? null : answer;
   let approvals = [];
   if (requests && allow) {

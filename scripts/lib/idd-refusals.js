@@ -43,6 +43,7 @@ const REFUSALS = Object.freeze({
   "detached-head": NEW_BRANCH,
   "dirty-tree": "commit or stash the paths git status lists, then start the run again",
   "git-failed": "run git status in the project to see the error, fix it and run the command again",
+  "host-guard": "install or update the host's copy of ospec (npm run setup:<host>) so its guard stops a critical call for the user, then run the command again",
   "host-not-found": "install the host's CLI and sign in to it, then run the command again",
   "host-unavailable": "pass --host with a host ospec auto drives (ospec --help lists them), or leave it out for claude",
   "invalid-allow": "--allow approves only the calls of a permission block: resume without it, or pass the user's reply with --answer",

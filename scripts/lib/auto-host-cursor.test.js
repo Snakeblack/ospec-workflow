@@ -8,7 +8,25 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { createCursorHost, cursorTurnArgs, summarizeCursorTurn } = require("./auto-host-cursor.js");
+const { createCursorHost, cursorGuardRefusal, cursorTurnArgs, ospecGuardCommands, summarizeCursorTurn } = require("./auto-host-cursor.js");
+
+const LAUNCHER = path.join(__dirname, "..", "hooks", "ospec-hooks-launch.js");
+
+// A Cursor hook file whose preToolUse runs `script` the way an ospec install writes it.
+function hookFile(dir, script) {
+  fs.mkdirSync(path.join(dir, ".cursor"), { recursive: true });
+  const file = path.join(dir, ".cursor", "hooks.json");
+  fs.writeFileSync(file, JSON.stringify({ version: 1, hooks: { preToolUse: [{ command: "echo third-party" }, { command: `node "${script}" pre-tool-use` }] } }));
+  return file;
+}
+
+// An ospec launcher that answers `answer` and leaves no request.
+function stubLauncher(dir, answer) {
+  const script = path.join(dir, "scripts", "hooks", "ospec-hooks-launch.js");
+  fs.mkdirSync(path.dirname(script), { recursive: true });
+  fs.writeFileSync(script, `process.stdin.resume(); process.stdin.on("end", () => console.log(${JSON.stringify(JSON.stringify(answer))}));\n`);
+  return script;
+}
 
 const lines = (...events) => events.map((event) => JSON.stringify(event)).join("\n");
 
@@ -45,4 +63,64 @@ test("[REQ-idd-031] a Cursor turn takes the prompt on stdin, without the run's m
   assert.deepEqual([host.name, host.reportsCost, host.reviewsActions, host.countsTurnEnds, host.resumeCommand("c-9")], ["cursor", false, true, false, "cursor-agent --resume c-9"]);
   const failed = await host.turn({ cwd: dir, prompt: "x", transcriptPath: path.join(dir, "2.jsonl") });
   assert.deepEqual([failed.is_error, failed.error], [true, "exit 1: Not authenticated"]);
+});
+
+test("[REQ-idd-031] a run on Cursor starts only once ospec's preToolUse hook stops a critical call for the user", (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-cursor-guard-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const home = path.join(base, "home");
+  const root = path.join(base, "repo");
+  fs.mkdirSync(home);
+  fs.mkdirSync(root);
+  const baseEnv = { ...process.env, DISABLE_TOKEN_ADVISOR: "true", DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
+  const refusal = () => cursorGuardRefusal({ root, home, baseEnv });
+
+  const none = refusal();
+  assert.match(none.reason, /no hook file of Cursor .* runs ospec's preToolUse hook/);
+  assert.equal(none.fix, "install or update ospec in Cursor (npm run setup:cursor), then run again");
+
+  // An install older than the policy lets the call run with an advisory.
+  const userFile = hookFile(home, stubLauncher(path.join(home, ".cursor"), { permission: "allow", agent_message: "[ospec advisory] Recursive forced deletion requires user approval." }));
+  assert.deepEqual(ospecGuardCommands([userFile]).map(({ command }) => command.endsWith(" pre-tool-use")), [true]);
+  assert.match(refusal().reason, /ospec's preToolUse hook in .*home[\\/]\.cursor[\\/]hooks\.json lets it run, as one older than the run's permission policy does$/);
+  // A denial counts only with the request the run stops for.
+  stubLauncher(path.join(home, ".cursor"), { permission: "deny", agent_message: "Blocked." });
+  assert.match(refusal().reason, /lets it run/);
+
+  // The repository's hooks run too: ospec's guard there stops the call.
+  hookFile(root, LAUNCHER);
+  assert.equal(refusal(), null);
+  assert.deepEqual(fs.readdirSync(root), [".cursor"], "the probe leaves nothing in the repository");
+  const host = createCursorHost({ baseEnv, home, resolveExecutable: () => "/usr/bin/cursor-agent" });
+  assert.equal(host.guardRefusal(root), null);
+});
+
+test("[REQ-idd-031] Cursor's guard check reads only regular hook files it can parse", { skip: process.platform === "win32" }, (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-cursor-guard-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const fifo = path.join(base, "fifo.json");
+  require("node:child_process").execFileSync("mkfifo", [fifo]);
+  const broken = path.join(base, "broken.json");
+  fs.writeFileSync(broken, "{");
+  const list = path.join(base, "list.json");
+  fs.writeFileSync(list, JSON.stringify({ hooks: { preToolUse: { command: `node "${LAUNCHER}" pre-tool-use` } } }));
+  assert.deepEqual(ospecGuardCommands([fifo, broken, list, base, path.join(base, "missing.json")]), []);
+});
+
+// cursor-agent 2026.11.22 reports a spent plan on stderr, exits 1 and writes no event.
+test("[REQ-idd-031] a Cursor turn whose plan is spent reports the quota, so the run pauses", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-cursor-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let stderr = "ActionRequiredError: You've hit your usage limit Get Cursor Pro for more Agent usage, unlimited Tab, and more.\n";
+  const run = async (options) => {
+    fs.writeFileSync(options.stdoutPath, "");
+    return { code: 1, error: null, timedOut: false, aborted: false, stderr, wall_ms: 3 };
+  };
+  const host = createCursorHost({ baseEnv: { PATH: "/bin" }, resolveExecutable: () => "/usr/bin/cursor-agent", run });
+  const spent = await host.turn({ cwd: dir, prompt: "x", transcriptPath: path.join(dir, "1.jsonl") });
+  assert.deepEqual([spent.is_error, spent.quota_exhausted], [true, true]);
+  assert.match(spent.error, /You've hit your usage limit/);
+  stderr = "Not authenticated\n";
+  const other = await host.turn({ cwd: dir, prompt: "x", transcriptPath: path.join(dir, "2.jsonl") });
+  assert.deepEqual([other.is_error, other.quota_exhausted], [true, false]);
 });
