@@ -3915,7 +3915,18 @@ repository (`.cursor/hooks.json`), read only as a regular file, runs ospec's
 `preToolUse` hook, or when none of those hooks, run as Cursor runs a hook with
 a critical command of a marked turn in a temporary directory, denies it and
 leaves its request (REQ-hooks-035), as one older than the permission policy
-does. Before each later item the tree MUST be
+does. On OpenCode, `host-guard` MUST refuse `start` and `resume` when no
+directory OpenCode loads plugins from (the user's `opencode` directory under
+`$XDG_CONFIG_HOME` or `~/.config`, `OPENCODE_CONFIG_DIR` when set and the
+repository's `.opencode`) holds ospec's plugin, `ospec.js` in `plugin/` or
+`plugins/` read only as a regular file, when one of those copies is not the
+plugin ospec generates for OpenCode 2.x (its `setup` entry point and its
+`execute.before` hook), when one has no `ospec-hooks` binary of its own, found as the plugin finds it from the copy's
+path and from its real path, without the plugin's fallback to the `PATH`, or
+when one of those binaries, run as the plugin runs it with a critical command
+of a marked turn in a temporary directory, does not deny it and leave its
+request: OpenCode 2.0.32 applies a single copy, the user's when there is one,
+so every copy must stop it. Before each later item the tree MUST be
 clean and no change open, or the run MUST fail on that item.
 
 On a host whose end-of-turn hook does not run headless (Cursor), runs there
@@ -4068,6 +4079,20 @@ exit 0 only when the run is `done`.
   with no run written
 - AND once a hook file runs an ospec hook that denies that call and leaves its
   request, the run MUST start
+
+#### Scenario: OpenCode runs only with every ospec copy stopping critical calls
+
+- GIVEN `~/.config/opencode/plugins/ospec.js` whose `ospec-hooks` binary
+  answers a critical call with an `ask`, as one older than the permission
+  policy does
+- WHEN `ospec auto start --host opencode` runs
+- THEN it MUST be refused with `host-guard` and how to update ospec in
+  OpenCode, with no run written
+- AND once that copy denies the call and leaves its request, a copy in the
+  repository's `.opencode/plugins/` that answers it with an `ask`, that has
+  no `ospec-hooks` of its own while one that denies is on the `PATH`, or whose
+  `ospec.js` lacks OpenCode 2.x's `setup` entry point, MUST still refuse the
+  run
 
 #### Scenario: A spent Cursor plan pauses the run
 

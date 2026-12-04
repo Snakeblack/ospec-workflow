@@ -11,8 +11,10 @@
 // live; any other names why it cannot run.
 
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
+const { REQUESTS_FILE, SESSION_ENV } = require("./auto-permission.js");
 const { resolveBinFromPath, isWindowsInteropPath } = require("./claude-bin.js");
 const { resolveClaudeExecutable, runProcess, summarizeTurn } = require("./headless-session.js");
 
@@ -35,6 +37,33 @@ const SESSION_MARKERS = Object.freeze([
 /** The session's environment: `baseEnv` without those markers, plus the turn's own `vars`. */
 function sessionEnv(baseEnv, vars = {}) {
   return { ...Object.fromEntries(Object.entries(baseEnv).filter(([key]) => !SESSION_MARKERS.some((pattern) => pattern.test(key)))), ...vars };
+}
+
+// A critical call a host's guard check hands to ospec's guard, which never runs it.
+const PROBE_COMMAND = "rm -rf ospec-auto-guard-probe";
+
+/**
+ * True when `denies(marks)`, ospec's guard of a host run on PROBE_COMMAND in
+ * a turn marked with `marks`, whose directory is a temporary one, denies the
+ * call and leaves its request there, as the guard of the run's permission
+ * policy does (REQ-hooks-035).
+ */
+function stopsProbe(denies) {
+  const session = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-guard-"));
+  try {
+    if (!denies({ [SESSION_ENV]: session })) return false;
+    const requests = path.join(session, REQUESTS_FILE);
+    if (!fs.existsSync(requests)) return false;
+    return fs.readFileSync(requests, "utf8").split("\n").some((line) => {
+      try {
+        return JSON.parse(line).input.command === PROBE_COMMAND;
+      } catch {
+        return false;
+      }
+    });
+  } finally {
+    fs.rmSync(session, { recursive: true, force: true });
+  }
 }
 
 /** Why `name` cannot drive a run, or null when it can. */
@@ -116,4 +145,4 @@ function createHost(name, options) {
   return null;
 }
 
-module.exports = { HOSTS, UNAVAILABLE, claudeTurnArgs, createClaudeHost, createHost, headlessTurn, resolveCli, sessionEnv, unavailableReason };
+module.exports = { HOSTS, PROBE_COMMAND, UNAVAILABLE, claudeTurnArgs, createClaudeHost, createHost, headlessTurn, resolveCli, sessionEnv, stopsProbe, unavailableReason };
