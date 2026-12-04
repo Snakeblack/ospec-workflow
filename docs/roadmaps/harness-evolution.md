@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.191.0, 2026-11-27.
+> **Versión de referencia:** v2.192.0, 2026-12-04.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -281,7 +281,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E5.13** | `progress-snapshot-v4` (`ospec snapshot --schema-version 4` exporta el v3 más la documentación del proyecto para el cliente: el problema, los objetivos, lo que incluye y lo que no, los entregables y las decisiones de sus ADRs aceptados o sustituidos, con el motivo para el cliente del fichero de avance y las fases de la columna `ADRs` del roadmap; el v1, el v2 y el v3 no cambian; en v2.163.0) | feature |
 | `done` | **E5.14** | `delivery-integration-branch` (#458: `delivery` declara una rama de integración aparte de producción; las ramas de trabajo salen de ella, la versión se propone al promover a producción o al cortar `release/x.y`, `next`, `team` y `close` dan sus reglas sin leer git, y sin declararla nada cambia; en v2.168.0) | feature |
 | `pending` | **E5.15** | `registry-plugin-skills` (#503: el registro lista también las skills y las convenciones del proyecto y las de los plugins activos, para que las fases de SDD las reciban; fuera del orden ▶) | feature |
-| `pending` | **E5.16** | `content-export` (`ospec content` exporta las secciones de `docs/` marcadas con `<!-- ospec:section <id> -->` y los ADR aceptados o sustituidos como contenido v1 de retama-docs, y la foundation escribe las marcas; encargo de otra sesión, por delante del tramo 5 de E1.111) | feature |
+| `done` | **E5.16** | `content-export` (`ospec content` exporta las secciones de `docs/` marcadas con `<!-- ospec:section <id> -->` y los ADR aceptados o sustituidos como contenido v1 de retama-docs, y la foundation escribe las marcas; encargo de otra sesión, por delante del tramo 5 de E1.111; en v2.192.0) | feature |
 | `pending` | **E5.x** | Plataforma por demanda | según ítem |
 
 **▶ SIGUIENTE:** el orden que sale de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
@@ -2573,6 +2573,7 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
 - **Targets:** los 7, por el CLI común; ningún adaptador cambia.
 - **Hecho cuando:** sobre un proyecto con secciones marcadas y ADR, la orden emite un JSON que cumple el esquema v1, el validador acepta y rechaza los mismos ejemplos que el de retama-docs, y lo que el contrato no admite termina con código 1, el fichero y la línea, sin escribir nada.
 - **Decidido en el gate `open-facts`** (2026-12-04, todas las recomendadas): la marca `<!-- ospec:section <id> -->` va sola en la línea justo antes de un título y la sección llega hasta el siguiente de su nivel o superior; los ADR aceptados o sustituidos salen enteros como `adr.NNNN`; la foundation fija `brief.problem`, `brief.users`, `brief.goals`, `scope.actors`, `scope.capabilities`, `scope.journeys`, `scope.exclusions` y `glossary`, y los de la base técnica esperan al PSA (M3); la orden es `ospec content [--schema-version 1] [--out <fichero>]`, con el idioma de `delivery.language`; un enlace que no es `https` conserva su texto; una imagen sola en su párrafo es una figura si es un PNG o un JPEG del proyecto de 2 MiB como mucho; lo que el contrato no admite es un error con su línea, nunca un recorte, y salen todos los errores hasta 50. Entrega en una cadena de tres PR (validador, conversor y orden), con la release en la última.
+- **Entregado en v2.192.0:** `scripts/lib/content-contract.js` valida el contrato v1 con las reglas del validador de retama-docs y sus ejemplos, `content-inline.js` y `content-markdown.js` pasan el Markdown a bloques y tramos, y `content-export.js` lee las marcas y los ADR y devuelve cada fallo a su fichero y su línea. REQ-idd-033 lo fija. La versión publica también los tramos 1 a 4 de E1.111 y E1.116. Hecho con IDD (`idd/archive/2026-12-04-content-export/`).
 
 ## Aparcado (con criterio de reapertura)
 
