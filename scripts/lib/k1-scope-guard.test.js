@@ -258,6 +258,9 @@ const SUCCESSOR_K2_EXACT = new Set([
   // E5.16 the content export, in version 1 of the content contract.
   "scripts/lib/content-contract.js",
   "scripts/lib/content-contract.test.js",
+  "scripts/lib/content-inline.js",
+  "scripts/lib/content-markdown.js",
+  "scripts/lib/content-markdown.test.js",
   "scripts/lib/idd-catalog.js",
   "scripts/lib/idd-catalog.test.js",
   // E1.7 (a) ospec doctor and the read-only Engram detection it shares with
