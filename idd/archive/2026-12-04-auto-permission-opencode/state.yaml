@@ -1,0 +1,927 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-permission-opencode",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-03T23:38:36.058Z",
+    "kind": "bug",
+    "summary": "En la ejecución automática sobre OpenCode una orden crítica corre sin parar la ejecución: OpenCode 2.0.32 aplica una sola copia del plugin de ospec por id (la global si existe), y una instalación anterior a la política responde ask, que --auto aprueba; la ejecución arranca sin comprobar que la copia aplicada pare una orden crítica",
+    "acceptance": "Con opencode run --auto y la marca de la ejecución, una orden normal corre, un ask crítico deja su petición y para la ejecución como blocked at permission, un deny se bloquea y, tras ospec auto resume --allow, la orden aprobada corre; la ejecución no arranca (host-guard) cuando la copia de ospec en OpenCode no para una orden crítica de prueba; un test por caso, y docs/target-capabilities.md lo dice para OpenCode con la versión verificada"
+  },
+  "facts": {
+    "open": [
+      "OpenCode 2.0.32 carga un solo plugin por id: con una copia global de ospec (~/.config/opencode o $XDG_CONFIG_HOME/opencode) y otra del repositorio (.opencode/plugins/ospec.js), solo aplica la global (verificado en vivo). ¿La comprobación previa exige que toda copia de ospec encontrada pare la orden crítica de prueba, o solo la que OpenCode aplica (la global si existe, si no la del repositorio)?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-host-cursor.js",
+      "scripts/lib/auto-host-opencode.js",
+      "scripts/lib/auto-host-opencode.test.js",
+      "scripts/lib/auto-hosts.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Antes del primer turno en OpenCode, y al reanudar, el conductor prueba cada copia de ospec que OpenCode carga: ospec.js en plugin/ y plugins/ del directorio del usuario ($XDG_CONFIG_HOME/opencode o ~/.config/opencode), de OPENCODE_CONFIG_DIR y de .opencode/ del repositorio, leído solo como fichero regular. Toda copia debe denegar la orden crítica de prueba dejando su petición (respuesta del usuario: a), aunque OpenCode 2.0.32 aplique solo la del usuario; si no hay copia o alguna no la para, la ejecución se niega con host-guard.",
+      "La prueba ejecuta el binario ospec-hooks de cada copia, encontrado como lo encuentra resolveBinary del plugin (plugins/../release/dist, plugins/../../release/dist, PATH), con la entrada que el plugin le da a una orden de OpenCode (shell con {command}) y OSPEC_OUTPUT_REDACTION=1; no carga el módulo del plugin. Una instalación que lleva el binario con la política lleva también un plugin para OpenCode 2.x.",
+      "La prueba común (PROBE_COMMAND y stopsProbe: directorio temporal con la marca, denegación y petición registrada) pasa a scripts/lib/auto-hosts.js, y Cursor y OpenCode la comparten; cada host solo aporta cómo ejecuta su guard.",
+      "Tras la revisión de confianza (F-bb40dca0aadde095): la prueba ejecuta los binarios ospec-hooks propios de cada copia, buscados desde la ruta del plugin y desde su ruta real (el plugin resuelve su directorio desde import.meta.url, que puede seguir un enlace), y todos deben denegar; una copia sin binario propio no cuenta y la ejecución se niega, porque el plugin usaría el ospec-hooks del PATH, que no viaja con esa copia.",
+      "Tras la validación de la corrección: un mismo binario alcanzado por la ruta del plugin y por su ruta real (como bajo un directorio temporal enlazado, /var → /private/var en macOS) se prueba una vez, deduplicado por su ruta real; y cada ospec.js debe ser el plugin que ospec genera para OpenCode 2.x (contiene setup: setupOspecWorkflow y ctx.tool.hook(\"execute.before\", leído hasta 1 MiB), porque OpenCode 2.x no aplica uno sin ese punto de entrada y su binario no guardaría nada. Un test comprueba que PLUGIN_SOURCE lleva esas marcas."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 845
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 845
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 845
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 848
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: scripts/lib/auto-host-cursor.js adds composed shell command (CWE-78)",
+      "source": "diff",
+      "recorded_turn": 848
+    }
+  ],
+  "retracted": [
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/auto-host-cursor.js imports scripts/lib/headless-session.js, which uses writeFile",
+      "source": "diff",
+      "retract_reason": "La señal sale de que los módulos tocados importan headless-session.js, que ya escribía el transcript de cada turno y este cambio no toca; lo único nuevo que escribe es el directorio temporal de la prueba, creado en el temporal del sistema y borrado al terminar",
+      "confirmed_by": "persistent data: scripts/lib/auto-host-cursor.js imports scripts/lib/headless-session.js, which uses writeFile",
+      "hits": [
+        "scripts/lib/auto-host-cursor.js imports scripts/lib/headless-session.js, which uses writeFile: const out = stdoutPath ? fs.createWriteStream(stdoutPath) : null;",
+        "scripts/lib/auto-host-opencode.js imports scripts/lib/headless-session.js, which uses writeFile: const out = stdoutPath ? fs.createWriteStream(stdoutPath) : null;",
+        "scripts/lib/auto-hosts.js imports scripts/lib/headless-session.js, which uses writeFile: const out = stdoutPath ? fs.createWriteStream(stdoutPath) : null;"
+      ],
+      "answer": "1.A",
+      "answer_source": "user",
+      "resolved_at": "2026-12-04T00:02:26.307Z",
+      "recorded_turn": 848,
+      "resolved_turn": 849
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La comprobación previa de OpenCode la decide el conductor del CLI (scripts/lib/auto-host-opencode.js) con tests en auto-host-opencode.test.js; ninguna skill la describe"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "No toca el cierre ni su evidencia: solo decide si una ejecución automática arranca o se reanuda"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas: la prueba usa los módulos de Node y el binario ospec-hooks que ya instala la copia de OpenCode"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No cambia las respuestas delegadas ni OSPEC_AUTO_RUN; la prueba solo lleva la marca OSPEC_AUTO_SESSION de un directorio temporal"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "resume repite la misma comprobación que start, sobre las copias en disco, sin estado de la conversación"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La prueba ejecuta el binario local con una orden que nunca corre; no añade llamadas de red al CLI, los hooks ni las skills"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La regla nueva (opencodeGuardRefusal, ospecPluginCopies, pluginBinary) está en scripts/lib/auto-host-opencode.js con tests en scripts/lib/auto-host-opencode.test.js; ninguna skill describe la comprobación",
+      "recorded_at": "2026-12-03T23:47:10.275Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "La comprobación de OpenCode solo lee ficheros locales y ejecuta el ospec-hooks local con spawnSync; sin red, sin memoria; next, check y close no cambian",
+      "recorded_at": "2026-12-03T23:47:10.427Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "withdrawn",
+      "evidence": [],
+      "withdrawn_reason": "La señal sale de que los módulos tocados importan headless-session.js, que ya escribía el transcript de cada turno y este cambio no toca; lo único nuevo que escribe es el directorio temporal de la prueba, creado en el temporal del sistema y borrado al terminar"
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 845,
+      "answer": "a",
+      "source": "user",
+      "resolved_at": "2026-12-03T23:43:01.888Z",
+      "resolved_turn": 846
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-03T23:45:46.684Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-03T23:52:04.012Z",
+      "detail": {
+        "tree": "sha256:6f87928102173930a6c66f3359203fd21ed8edab4d981278d03c7d158907e189",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-03T23:52:04.012Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6f87928102173930a6c66f3359203fd21ed8edab4d981278d03c7d158907e189",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-04T00:11:18.166Z",
+      "detail": {
+        "lineage_id": "sha256:47c84140952559d2be7eda9fc4f4c2f1e1d3fb20a93facd5a4b28d00b71f6efd",
+        "candidate_id": "sha256:b4355f83c9314a726735ca1b6713d576d8e2b2ea4785e546e6f957d787a1d93a",
+        "candidate_tree": "89656043728de182e7c67a24bf8f2079f547d69d",
+        "findings_digest": "sha256:2805e06f6d8e65654f67592a36ba5fb4f241427c481808765c9b56e5870c4b29",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-04T00:11:03.203Z",
+          "result_digest": "sha256:f71d715a1d1c42858d1139fe1dbbf1df5a337aac9b4be48fffc47b987c466fb8"
+        }
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-04T00:14:38.335Z",
+      "detail": {
+        "tree": "sha256:7f13535e4b833d38f50aa92aa56a2cadec1f5a17f10266d93f78e749ea00d87f",
+        "runs": [
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-04T00:14:38.335Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:7f13535e4b833d38f50aa92aa56a2cadec1f5a17f10266d93f78e749ea00d87f",
+        "fitness": [
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-04T00:26:27.267Z",
+      "detail": {
+        "lineage_id": "sha256:f6ad7fa5d246b97572461ef6d460ecf22f23d07b3b06083932d3399540c37dba",
+        "candidate_id": "sha256:1d13bec9ac37790243e60d7b9b0dca3a8aea896cac4b4fe048a9139a49680d67",
+        "candidate_tree": "8bb98c32269f1a68114dd5f1d543dc2db4efeb36",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-04T00:26:21.152Z",
+          "result_digest": "sha256:184af1b4f4e875a21de4e2da8bfc5c6e300cca8d537f7e6904b32c1c50e6ddbe"
+        }
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-04T00:28:08.022Z",
+      "detail": {
+        "tree": "sha256:9dbea6ad19869fbf88c3d1a2cdf1cfdfcee51c58bfede7c466d2f658c3c7f618",
+        "runs": [
+          "run-17"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-04T00:28:08.022Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:9dbea6ad19869fbf88c3d1a2cdf1cfdfcee51c58bfede7c466d2f658c3c7f618",
+        "fitness": [
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-04T00:28:08.367Z"
+    }
+  ],
+  "base": "80e1d8c4399d9a34ec2093813c611d2a11219ede",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/auto-host-opencode.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:47b3d77cd2c72af6efe20671b8179d3017cf2539ae94e031ea63cc0fab150b91",
+      "tree": "sha256:9162b8df2276c35fe398b1ad34aa87e18dbdb47b33b3d93b5645b32fcb8ed97d",
+      "recorded_at": "2026-12-03T23:44:36.385Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/auto-host-opencode.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2dc3456827a59684fe615ede6b304e683ad3b261bff0dabe652b1b7ffd0f001c",
+      "tree": "sha256:96d0dc1bb8d706d0604ccb7b88990ca5e3eeefacbbadfaebacbbe39ce162f16b",
+      "recorded_at": "2026-12-03T23:45:46.684Z",
+      "tests": 6,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "80e1d8c4399d9a34ec2093813c611d2a11219ede",
+      "mount": "sha256:4300e97e445190eb88d3566539f688408771b2498c0ca955110be9b945a7d2db",
+      "command": "node --test scripts/lib/auto-host-opencode.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7a2e1951f80ed1e1cefb90f5710a435e14de66bc166abcdd66452239fbb1ba68",
+      "tree": "sha256:96d0dc1bb8d706d0604ccb7b88990ca5e3eeefacbbadfaebacbbe39ce162f16b",
+      "recorded_at": "2026-12-03T23:45:46.684Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "80e1d8c4399d9a34ec2093813c611d2a11219ede",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/lib/auto-host-opencode.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8ffa823fe95a5a8ca242e2fe237f76e92caae39ba3c0c3c0c4b1b13d87b20571",
+      "tree": "sha256:96d0dc1bb8d706d0604ccb7b88990ca5e3eeefacbbadfaebacbbe39ce162f16b",
+      "recorded_at": "2026-12-03T23:45:46.684Z",
+      "tests": 4
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:444d81eaca8072ed3b532ff279869e2e4839af934734681c12a9fac8bbd27105",
+      "tree": "sha256:6f87928102173930a6c66f3359203fd21ed8edab4d981278d03c7d158907e189",
+      "recorded_at": "2026-12-03T23:52:04.012Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:16da5fb814a01ab2c3aca1a7eb7d67abc5e9a74a2fa8f54b3c8579e9ee976468",
+      "tree": "sha256:6f87928102173930a6c66f3359203fd21ed8edab4d981278d03c7d158907e189",
+      "recorded_at": "2026-12-03T23:52:04.012Z",
+      "tests": 21
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6f87928102173930a6c66f3359203fd21ed8edab4d981278d03c7d158907e189",
+      "recorded_at": "2026-12-03T23:52:04.012Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c5e979e8ab4a70e48feabae915fe17876b147095c6d4d2ea916ef1a2d646e80d",
+      "tree": "sha256:6f87928102173930a6c66f3359203fd21ed8edab4d981278d03c7d158907e189",
+      "recorded_at": "2026-12-03T23:52:04.012Z",
+      "tests": 26
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3886a9062a67d9688365f728c686656e23c88a9098619800852acd91cbdaf628",
+      "tree": "sha256:6f87928102173930a6c66f3359203fd21ed8edab4d981278d03c7d158907e189",
+      "recorded_at": "2026-12-03T23:52:04.012Z",
+      "tests": 67
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:76c3203cdccdf3a891c6c88442bc5b54ff7e59749d9228a469f8eebf79ad556a",
+      "tree": "sha256:6f87928102173930a6c66f3359203fd21ed8edab4d981278d03c7d158907e189",
+      "recorded_at": "2026-12-03T23:52:04.012Z",
+      "tests": 60
+    },
+    {
+      "id": "run-11",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:af5871037ada904407fa1d539f75736c6c51b4e56f66475a2116aeda319aa8c2",
+      "tree": "sha256:7f13535e4b833d38f50aa92aa56a2cadec1f5a17f10266d93f78e749ea00d87f",
+      "recorded_at": "2026-12-04T00:14:38.335Z"
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ae8c3dbb16214a49dcc6efe513cc6b87872588050c7fa936dec0707b904b69c4",
+      "tree": "sha256:7f13535e4b833d38f50aa92aa56a2cadec1f5a17f10266d93f78e749ea00d87f",
+      "recorded_at": "2026-12-04T00:14:38.335Z",
+      "tests": 21
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:7f13535e4b833d38f50aa92aa56a2cadec1f5a17f10266d93f78e749ea00d87f",
+      "recorded_at": "2026-12-04T00:14:38.335Z"
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bac37ab9cb9709e79f7c21091f138e09e75ae68d643a26e605acd593552de303",
+      "tree": "sha256:7f13535e4b833d38f50aa92aa56a2cadec1f5a17f10266d93f78e749ea00d87f",
+      "recorded_at": "2026-12-04T00:14:38.335Z",
+      "tests": 26
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c5e8e92913bca547ad0d1464dd82c051c9d6e655849871f172cf1e5dbc360a4f",
+      "tree": "sha256:7f13535e4b833d38f50aa92aa56a2cadec1f5a17f10266d93f78e749ea00d87f",
+      "recorded_at": "2026-12-04T00:14:38.335Z",
+      "tests": 67
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2dd9ce7a1c434b17a63c72d22b5403e6ccad6afe9f78cb252034303c234f99be",
+      "tree": "sha256:7f13535e4b833d38f50aa92aa56a2cadec1f5a17f10266d93f78e749ea00d87f",
+      "recorded_at": "2026-12-04T00:14:38.335Z",
+      "tests": 60
+    },
+    {
+      "id": "run-17",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ffedaf9a4e06b109950cb92e9490ade93be50b458912dbfadaec68cb1978db0a",
+      "tree": "sha256:9dbea6ad19869fbf88c3d1a2cdf1cfdfcee51c58bfede7c466d2f658c3c7f618",
+      "recorded_at": "2026-12-04T00:28:08.022Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:241efcbd1b617198845c19e178e11aff3cac492689338b167ae88d20eeee30a0",
+      "tree": "sha256:9dbea6ad19869fbf88c3d1a2cdf1cfdfcee51c58bfede7c466d2f658c3c7f618",
+      "recorded_at": "2026-12-04T00:28:08.022Z",
+      "tests": 21
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:9dbea6ad19869fbf88c3d1a2cdf1cfdfcee51c58bfede7c466d2f658c3c7f618",
+      "recorded_at": "2026-12-04T00:28:08.022Z"
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b0451761d5892e685822c36c283f14ba6eea1ef9bc6baed2e4816f9eaa8ad9b5",
+      "tree": "sha256:9dbea6ad19869fbf88c3d1a2cdf1cfdfcee51c58bfede7c466d2f658c3c7f618",
+      "recorded_at": "2026-12-04T00:28:08.022Z",
+      "tests": 26
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7084c8cbfbddad2d7a473ff477ed0ba83b710c62a69a7db00289aeb84178471d",
+      "tree": "sha256:9dbea6ad19869fbf88c3d1a2cdf1cfdfcee51c58bfede7c466d2f658c3c7f618",
+      "recorded_at": "2026-12-04T00:28:08.022Z",
+      "tests": 67
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:84a6f055b2f804b02bbdeb3b115b292e4c65f3223a4dd12f396fcc0d8b414422",
+      "tree": "sha256:9dbea6ad19869fbf88c3d1a2cdf1cfdfcee51c58bfede7c466d2f658c3c7f618",
+      "recorded_at": "2026-12-04T00:28:08.022Z",
+      "tests": 60
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:47c84140952559d2be7eda9fc4f4c2f1e1d3fb20a93facd5a4b28d00b71f6efd",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "461156fdd766ec26de9573b6e9ad4c9e4f0cf984",
+          "candidate_tree": "89656043728de182e7c67a24bf8f2079f547d69d",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "openspec/specs/idd/spec.md",
+            "scripts/lib/auto-host-cursor.js",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/auto-host-opencode.test.js",
+            "scripts/lib/auto-hosts.js"
+          ],
+          "diff_hash": "sha256:a718423dbba104f305d180b560f9bb998646270b26b9c5354f41f9dad4001d06",
+          "paths_digest": "sha256:edac3d6cf7dc39d3adc8732069e0a857dce39d7b04a27b2733f465f423ddbed5",
+          "authored_lines": 216,
+          "original_changed_lines": 247
+        },
+        "candidate_id": "sha256:b4355f83c9314a726735ca1b6713d576d8e2b2ea4785e546e6f957d787a1d93a",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/auto-host-cursor.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/auto-host-opencode.test.js",
+          "scripts/lib/auto-hosts.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "89656043728de182e7c67a24bf8f2079f547d69d",
+        "original_changed_lines": 247,
+        "authored_lines": 216
+      },
+      "current_candidate_id": "sha256:b4355f83c9314a726735ca1b6713d576d8e2b2ea4785e546e6f957d787a1d93a",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "461156fdd766ec26de9573b6e9ad4c9e4f0cf984",
+        "candidate_tree": "89656043728de182e7c67a24bf8f2079f547d69d",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/auto-host-cursor.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/auto-host-opencode.test.js",
+          "scripts/lib/auto-hosts.js"
+        ],
+        "diff_hash": "sha256:a718423dbba104f305d180b560f9bb998646270b26b9c5354f41f9dad4001d06",
+        "paths_digest": "sha256:edac3d6cf7dc39d3adc8732069e0a857dce39d7b04a27b2733f465f423ddbed5",
+        "authored_lines": 216,
+        "original_changed_lines": 247
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "auto-permission-opencode:lens-start:1:0",
+          "result_digest": "sha256:a53e0d3c3205c691f475a941806ae76844afd5b360e311e93124ac29e8092f36",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "auto-host-opencode.js:73-77 builds each copy's ospec-hooks path from path.dirname(plugin), with no symlink resolution, and falls back to a bare `ospec-hooks` on PATH. Lines 84-94 then probe only that binary, never the module OpenCode applies. So host-guard can pass while the copy OpenCode applies still lets a critical call through. (1) The plugin finds its binary from dirname(fileURLToPath(import.meta.url)) (opencode-plugin.js:58,62-73), which Node, and by default Bun, resolve through symlinks. If plugins/ or ospec.js is a symlink, OpenCode may run the binary in the real directory's release/dist, a stale one answering ask, which --auto approves, while the probe gets a deny from the binary next to the link. (2) When a copy has no binary in its own tree, the PATH binary does not ship with that copy, so decision 2's premise fails. An ospec.js that OpenCode 2.x rejects (opencode-plugin.js:21-23) passes the check, as the test's stub does (test:20,106-107).",
+                "acceptance_criteria": "`ospec auto start` and `resume --host opencode` are refused with host-guard in two cases. (a) A copy's plugins/ospec.js or plugins/ directory is a symlink into a directory whose ../release/dist/ospec-hooks answers ask, while the ../release/dist/ospec-hooks next to the link denies. (b) A copy has no ospec-hooks in its own tree and its ospec.js is not a module OpenCode 2.x applies as a guard, even when an ospec-hooks that denies is on PATH. A copy from the managed install (regular files, binary in release/dist) that denies still lets the run start. A test covers each case.",
+                "location": "scripts/lib/auto-host-opencode.js:76"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "auto-permission-opencode:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-bb40dca0aadde095",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "auto-host-opencode.js:73-77 builds each copy's ospec-hooks path from path.dirname(plugin), with no symlink resolution, and falls back to a bare `ospec-hooks` on PATH. Lines 84-94 then probe only that binary, never the module OpenCode applies. So host-guard can pass while the copy OpenCode applies still lets a critical call through. (1) The plugin finds its binary from dirname(fileURLToPath(import.meta.url)) (opencode-plugin.js:58,62-73), which Node, and by default Bun, resolve through symlinks. If plugins/ or ospec.js is a symlink, OpenCode may run the binary in the real directory's release/dist, a stale one answering ask, which --auto approves, while the probe gets a deny from the binary next to the link. (2) When a copy has no binary in its own tree, the PATH binary does not ship with that copy, so decision 2's premise fails. An ospec.js that OpenCode 2.x rejects (opencode-plugin.js:21-23) passes the check, as the test's stub does (test:20,106-107).",
+          "acceptance_criteria": "`ospec auto start` and `resume --host opencode` are refused with host-guard in two cases. (a) A copy's plugins/ospec.js or plugins/ directory is a symlink into a directory whose ../release/dist/ospec-hooks answers ask, while the ../release/dist/ospec-hooks next to the link denies. (b) A copy has no ospec-hooks in its own tree and its ospec.js is not a module OpenCode 2.x applies as a guard, even when an ospec-hooks that denies is on PATH. A copy from the managed install (regular files, binary in release/dist) that denies still lets the run start. A test covers each case.",
+          "location": "scripts/lib/auto-host-opencode.js:76",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:2805e06f6d8e65654f67592a36ba5fb4f241427c481808765c9b56e5870c4b29",
+      "correction_budget": {
+        "limit_lines": 124,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:f6ad7fa5d246b97572461ef6d460ecf22f23d07b3b06083932d3399540c37dba",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:47c84140952559d2be7eda9fc4f4c2f1e1d3fb20a93facd5a4b28d00b71f6efd",
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "461156fdd766ec26de9573b6e9ad4c9e4f0cf984",
+          "candidate_tree": "8bb98c32269f1a68114dd5f1d543dc2db4efeb36",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "openspec/specs/idd/spec.md",
+            "scripts/lib/auto-host-cursor.js",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/auto-host-opencode.test.js",
+            "scripts/lib/auto-hosts.js"
+          ],
+          "diff_hash": "sha256:8512f80d65820981ee23cb1c0874adc8850b7ce841de3c89a8599774008f495f",
+          "paths_digest": "sha256:edac3d6cf7dc39d3adc8732069e0a857dce39d7b04a27b2733f465f423ddbed5",
+          "authored_lines": 339,
+          "original_changed_lines": 370
+        },
+        "candidate_id": "sha256:1d13bec9ac37790243e60d7b9b0dca3a8aea896cac4b4fe048a9139a49680d67",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/auto-host-cursor.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/auto-host-opencode.test.js",
+          "scripts/lib/auto-hosts.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "8bb98c32269f1a68114dd5f1d543dc2db4efeb36",
+        "original_changed_lines": 370,
+        "authored_lines": 339
+      },
+      "current_candidate_id": "sha256:1d13bec9ac37790243e60d7b9b0dca3a8aea896cac4b4fe048a9139a49680d67",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "461156fdd766ec26de9573b6e9ad4c9e4f0cf984",
+        "candidate_tree": "8bb98c32269f1a68114dd5f1d543dc2db4efeb36",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/auto-host-cursor.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/auto-host-opencode.test.js",
+          "scripts/lib/auto-hosts.js"
+        ],
+        "diff_hash": "sha256:8512f80d65820981ee23cb1c0874adc8850b7ce841de3c89a8599774008f495f",
+        "paths_digest": "sha256:edac3d6cf7dc39d3adc8732069e0a857dce39d7b04a27b2733f465f423ddbed5",
+        "authored_lines": 339,
+        "original_changed_lines": 370
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "auto-permission-opencode:lens-start:2:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "auto-permission-opencode:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 185,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:47c84140952559d2be7eda9fc4f4c2f1e1d3fb20a93facd5a4b28d00b71f6efd",
+      "status": "failed",
+      "finding_ids": [
+        "F-bb40dca0aadde095"
+      ],
+      "paths": [
+        "docs/target-capabilities.md",
+        "openspec/specs/idd/spec.md",
+        "scripts/lib/auto-host-opencode.js",
+        "scripts/lib/auto-host-opencode.test.js"
+      ],
+      "changed_lines": 119,
+      "candidate_tree": "6c01fd7f2ff7431d8121751e0822b4a6a955b2f7",
+      "diff_hash": "sha256:1619d4d46eda4c8db9b5d56fbd226be88006c8c2935445a4d94f7264fe859a02",
+      "recorded_at": "2026-12-04T00:14:43.416Z",
+      "validation": {
+        "recorded_at": "2026-12-04T00:18:13.828Z",
+        "outcomes": [
+          {
+            "id": "F-bb40dca0aadde095",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": true,
+          "evidence": [
+            "Tests were not run (read-only) and no test results came with the request. This is a trace of the code only.",
+            "Case (a) is met. pluginBinaries (auto-host-opencode.js:79-88) checks the binary from dirname(plugin) and from dirname(realpath(plugin)), in the same order as resolveBinary in opencode-plugin.js:62-71. Every binary it finds must deny (line 121). In the test, plugins/ links to a stale copy that answers ask while the binary next to the link denies, and the run is refused (test:161-167). The reverse is refused too (168-171). With both denying, the run starts (172-173).",
+            "Case (b) is met. A copy with no binary of its own is refused before any probe; the PATH is never read (auto-host-opencode.js:120). In the test, a stub ospec.js OpenCode 2.x rejects, with a denying ospec-hooks on PATH, gets 'has no ospec-hooks binary of its own' (test:175-181). Managed installs that deny still start: global at test:106-107, global plus repo at 114-118 with host.guardRefusal. start (auto-conductor.js:535) and resume (590) reach it via requireHost (464-471).",
+            "The correction breaks one test on macOS. test:84-87 creates root with mkdtempSync(os.tmpdir()) without realpath, and test:112 expects pluginBinaries(repoPlugin) to return exactly one path. On macOS the temp directory sits under /var, a link to /private/var. The new realpath branch (auto-host-opencode.js:83,88) then finds the same binary under two path strings, so the call returns two entries and line 112 fails.",
+            "That test is skipped only on win32 (test:83), and .github/workflows/validate-harness.yml:39-44 runs the Node tests on macos-latest, so the macOS CI shard is expected to fail. Ubuntu should pass because /tmp is not a link there. Either fix works: wrap the test base in fs.realpathSync, as scripts/setup-git-hooks.test.js:27 does, or dedupe the binaries by their real path. Guard behavior at run time is not affected: both entries name the same binary, which must deny."
+          ]
+        },
+        "follow_ups": [
+          {
+            "owner": "trust",
+            "summary": "The check never confirms that a copy's ospec.js is a module OpenCode 2.x applies (a default export with id and setup, opencode-plugin.js:21-27). A copy with its own denying binary but a stale or stub ospec.js still passes, and the tests use such a stub, `export default { id: \"ospec\" }` (test:20). This case is outside the frozen criteria, which cover only copies without their own binary."
+          },
+          {
+            "owner": "trust",
+            "summary": "Case (a) where plugins/ospec.js is itself a link is only tested with an injected realpath (test:141-144). A real-filesystem test with fs.symlinkSync on ospec.js would cover the statSync and realpathSync path from start to end, as test:161-167 does for a linked plugins/ directory."
+          },
+          {
+            "owner": "efficiency",
+            "summary": "pluginBinaries dedupes by path string (auto-host-opencode.js:88), so a binary reached through a linked parent directory is started twice, once per path. Deduping by fs.realpathSync of each binary would avoid the duplicate probe and also fix the macOS failure at test:112."
+          },
+          {
+            "owner": "evolution",
+            "summary": "idd/auto-permission-opencode/change.md:35 still says the check finds binaries the way resolveBinary does, including PATH. Line 37, the decision taken after the review, replaces this with no PATH fallback. A note on line 35 pointing to line 37 would leave only one way to read it."
+          }
+        ]
+      }
+    }
+  ],
+  "completes": "auto-run-permission-policy",
+  "closed_at": "2026-12-04T00:28:08.367Z"
+}

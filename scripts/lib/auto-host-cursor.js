@@ -15,17 +15,14 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const { headlessTurn, resolveCli, sessionEnv } = require("./auto-hosts.js");
+const { PROBE_COMMAND, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
-const { REQUESTS_FILE, SESSION_ENV } = require("./auto-permission.js");
 
 const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const USAGE_KEYS = Object.freeze(["inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens"]);
 const QUOTA = /rate limit|usage limit|quota|out of (credits|requests)/i;
 // The command an ospec install writes for Cursor's preToolUse event.
 const OSPEC_GUARD = /ospec-hooks-launch\.js["']*\s+pre-tool-use$/;
-// A critical call the probe hands to the guard, which never runs it.
-const PROBE_COMMAND = "rm -rf ospec-auto-guard-probe";
 const PROBE_TIMEOUT_MS = 30 * 1000;
 const UPDATE = "install or update ospec in Cursor (npm run setup:cursor), then run again";
 
@@ -84,29 +81,16 @@ function ospecGuardCommands(files) {
  * the run's permission policy does.
  */
 function stopsCriticalCall(command, { root, baseEnv }) {
-  const session = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-guard-"));
-  try {
+  return stopsProbe((marks) => {
     const input = JSON.stringify({ conversation_id: "ospec-auto-guard", generation_id: "ospec-auto-guard", hook_event_name: "preToolUse", cursor_version: "ospec-auto-guard", tool_name: "Shell", tool_input: { command: PROBE_COMMAND, cwd: "" }, cwd: "", workspace_roots: [root] });
-    const result = spawnSync(command, { shell: true, cwd: root, input, env: sessionEnv(baseEnv, { [SESSION_ENV]: session }), encoding: "utf8", timeout: PROBE_TIMEOUT_MS });
+    const result = spawnSync(command, { shell: true, cwd: root, input, env: sessionEnv(baseEnv, marks), encoding: "utf8", timeout: PROBE_TIMEOUT_MS });
     const answer = String(result.stdout || "").trim().split(/\r?\n/).pop();
-    let permission = null;
     try {
-      permission = JSON.parse(answer).permission;
+      return JSON.parse(answer).permission === "deny";
     } catch {
       return false;
     }
-    const requests = path.join(session, REQUESTS_FILE);
-    if (permission !== "deny" || !fs.existsSync(requests)) return false;
-    return fs.readFileSync(requests, "utf8").split("\n").some((line) => {
-      try {
-        return JSON.parse(line).input.command === PROBE_COMMAND;
-      } catch {
-        return false;
-      }
-    });
-  } finally {
-    fs.rmSync(session, { recursive: true, force: true });
-  }
+  });
 }
 
 /**
