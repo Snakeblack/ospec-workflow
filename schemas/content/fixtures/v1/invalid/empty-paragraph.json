@@ -1,0 +1,15 @@
+{
+  "contract": 1,
+  "language": "es",
+  "sections": {
+    "brief.problema": {
+      "title": "El problema",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "content": []
+        }
+      ]
+    }
+  }
+}
