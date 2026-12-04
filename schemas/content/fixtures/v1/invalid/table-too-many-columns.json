@@ -1,0 +1,62 @@
+{
+  "contract": 1,
+  "language": "es",
+  "sections": {
+    "brief.problema": {
+      "title": "El problema",
+      "blocks": [
+        {
+          "type": "table",
+          "header": [
+            [
+              {
+                "text": "Columna 1"
+              }
+            ],
+            [
+              {
+                "text": "Columna 2"
+              }
+            ],
+            [
+              {
+                "text": "Columna 3"
+              }
+            ],
+            [
+              {
+                "text": "Columna 4"
+              }
+            ],
+            [
+              {
+                "text": "Columna 5"
+              }
+            ],
+            [
+              {
+                "text": "Columna 6"
+              }
+            ],
+            [
+              {
+                "text": "Columna 7"
+              }
+            ],
+            [
+              {
+                "text": "Columna 8"
+              }
+            ],
+            [
+              {
+                "text": "Columna 9"
+              }
+            ]
+          ],
+          "rows": [[[], [], [], [], [], [], [], [], []]]
+        }
+      ]
+    }
+  }
+}

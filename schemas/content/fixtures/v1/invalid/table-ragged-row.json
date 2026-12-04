@@ -1,0 +1,211 @@
+{
+  "contract": 1,
+  "language": "es",
+  "sections": {
+    "brief.problema": {
+      "title": "El problema",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "text": "La tienda recibe los pedidos por teléfono y los apunta en "
+            },
+            {
+              "text": "una hoja compartida",
+              "marks": ["emphasis"]
+            },
+            {
+              "text": ". Cada semana se pierde "
+            },
+            {
+              "text": "algún pedido",
+              "marks": ["strong"]
+            },
+            {
+              "text": ". La guía del proveedor está en "
+            },
+            {
+              "text": "su web",
+              "link": "https://example.com/guia?seccion=pedidos#inicio"
+            },
+            {
+              "text": " y el estado se guarda en el campo "
+            },
+            {
+              "text": "estado_pedido",
+              "marks": ["code", "strong"]
+            },
+            {
+              "text": "."
+            }
+          ]
+        },
+        {
+          "type": "subsection",
+          "title": "A quién afecta",
+          "blocks": [
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                {
+                  "content": [
+                    {
+                      "text": "Al personal de la tienda"
+                    }
+                  ],
+                  "list": {
+                    "ordered": true,
+                    "items": [
+                      {
+                        "content": [
+                          {
+                            "text": "Turno de mañana"
+                          }
+                        ],
+                        "list": {
+                          "ordered": false,
+                          "items": [
+                            {
+                              "content": [
+                                {
+                                  "text": "Caja"
+                                }
+                              ]
+                            },
+                            {
+                              "content": [
+                                {
+                                  "text": "Almacén"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "content": [
+                          {
+                            "text": "Turno de tarde"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "content": [
+                    {
+                      "text": "A los clientes que esperan su pedido"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "subsection",
+              "title": "En la tienda",
+              "blocks": [
+                {
+                  "type": "subsection",
+                  "title": "En el almacén",
+                  "blocks": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "text": "El almacén prepara los pedidos de la hoja al final del día."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "adr.0002": {
+      "title": "0002. Los pedidos se guardan en una base de datos",
+      "blocks": [
+        {
+          "type": "table",
+          "caption": "Opciones comparadas",
+          "header": [
+            [
+              {
+                "text": "Opción"
+              }
+            ],
+            [
+              {
+                "text": "Coste"
+              }
+            ],
+            [
+              {
+                "text": "Notas"
+              }
+            ]
+          ],
+          "rows": [
+            [
+              [
+                {
+                  "text": "Hoja compartida"
+                }
+              ],
+              [
+                {
+                  "text": "0 €"
+                }
+              ],
+              []
+            ],
+            [
+              [
+                {
+                  "text": "Base de datos"
+                }
+              ],
+              [
+                {
+                  "text": "5 € al mes"
+                }
+              ]
+            ]
+          ]
+        },
+        {
+          "type": "code",
+          "language": "sql",
+          "text": "SELECT id, estado\nFROM pedidos\n\tWHERE estado = 'pendiente';"
+        },
+        {
+          "type": "code",
+          "text": "pedidos/\n  2026-12-01.csv"
+        }
+      ]
+    },
+    "functional-scope.pantallas": {
+      "title": "Pantallas",
+      "blocks": [
+        {
+          "type": "figure",
+          "format": "png",
+          "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAMAAACeL25MAAAAA1BMVEXoXQQI81vCAAAAC0lEQVQI12NgwAQAABQAAeWGsEoAAAAASUVORK5CYII=",
+          "alt": "Cuadrado naranja de muestra que ocupa el lugar de la pantalla de pedidos.",
+          "caption": "Pantalla de pedidos"
+        },
+        {
+          "type": "figure",
+          "format": "jpeg",
+          "data": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAEAAQDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABf/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIuAYHP/2Q==",
+          "alt": "Cuadrado azul oscuro de muestra."
+        }
+      ]
+    }
+  }
+}

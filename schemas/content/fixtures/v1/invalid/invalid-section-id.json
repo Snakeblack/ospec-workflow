@@ -1,0 +1,19 @@
+{
+  "contract": 1,
+  "language": "es",
+  "sections": {
+    "Brief Problema": {
+      "title": "El problema",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "text": "Los pedidos se apuntan a mano en una hoja."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

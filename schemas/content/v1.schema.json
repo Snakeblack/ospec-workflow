@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ospec://schemas/content/v1",
+  "title": "Contenido de retama-docs, versión 1 del contrato",
+  "description": "El contenido que exporta ospec: las secciones del proyecto, cada una con su identificador estable y sus bloques. La documentación está en README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "language", "sections"],
+  "properties": {
+    "contract": { "description": "La versión del contrato.", "const": 1 },
+    "language": { "description": "El idioma del contenido. La plantilla solo tiene textos en español.", "const": "es" },
+    "sections": {
+      "description": "Las secciones, por su identificador.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/sectionId" },
+      "additionalProperties": { "$ref": "#/$defs/section" }
+    }
+  },
+  "$defs": {
+    "sectionId": {
+      "description": "Minúsculas sin acento y cifras, en grupos separados por un punto o un guion, empezando por una letra.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "blocks"],
+      "properties": {
+        "title": { "$ref": "#/$defs/title" },
+        "blocks": { "$ref": "#/$defs/blocks0" }
+      }
+    },
+    "blocks0": {
+      "description": "Los bloques de una sección.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "anyOf": [{ "$ref": "#/$defs/leaf" }, { "$ref": "#/$defs/subsection1" }] }
+    },
+    "subsection1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title", "blocks"],
+      "properties": {
+        "type": { "const": "subsection" },
+        "title": { "$ref": "#/$defs/title" },
+        "blocks": { "$ref": "#/$defs/blocks1" }
+      }
+    },
+    "blocks1": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "anyOf": [{ "$ref": "#/$defs/leaf" }, { "$ref": "#/$defs/subsection2" }] }
+    },
+    "subsection2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title", "blocks"],
+      "properties": {
+        "type": { "const": "subsection" },
+        "title": { "$ref": "#/$defs/title" },
+        "blocks": { "$ref": "#/$defs/blocks2" }
+      }
+    },
+    "blocks2": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "anyOf": [{ "$ref": "#/$defs/leaf" }, { "$ref": "#/$defs/subsection3" }] }
+    },
+    "subsection3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title", "blocks"],
+      "properties": {
+        "type": { "const": "subsection" },
+        "title": { "$ref": "#/$defs/title" },
+        "blocks": { "$ref": "#/$defs/blocks3" }
+      }
+    },
+    "blocks3": {
+      "description": "Los bloques de una subsección del tercer nivel, que ya no admiten otra subsección.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/leaf" }
+    },
+    "leaf": {
+      "anyOf": [
+        { "$ref": "#/$defs/paragraph" },
+        { "$ref": "#/$defs/list" },
+        { "$ref": "#/$defs/table" },
+        { "$ref": "#/$defs/code" },
+        { "$ref": "#/$defs/figure" }
+      ]
+    },
+    "paragraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "content"],
+      "properties": {
+        "type": { "const": "paragraph" },
+        "content": { "$ref": "#/$defs/inline" }
+      }
+    },
+    "list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "ordered", "items"],
+      "properties": {
+        "type": { "const": "list" },
+        "ordered": { "type": "boolean" },
+        "items": { "$ref": "#/$defs/items1" }
+      }
+    },
+    "items1": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["content"],
+        "properties": {
+          "content": { "$ref": "#/$defs/inline" },
+          "list": { "$ref": "#/$defs/list2" }
+        }
+      }
+    },
+    "list2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordered", "items"],
+      "properties": {
+        "ordered": { "type": "boolean" },
+        "items": { "$ref": "#/$defs/items2" }
+      }
+    },
+    "items2": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["content"],
+        "properties": {
+          "content": { "$ref": "#/$defs/inline" },
+          "list": { "$ref": "#/$defs/list3" }
+        }
+      }
+    },
+    "list3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordered", "items"],
+      "properties": {
+        "ordered": { "type": "boolean" },
+        "items": { "$ref": "#/$defs/items3" }
+      }
+    },
+    "items3": {
+      "description": "Los elementos de una lista del tercer nivel, que ya no admiten otra lista.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["content"],
+        "properties": {
+          "content": { "$ref": "#/$defs/inline" }
+        }
+      }
+    },
+    "table": {
+      "description": "Una fila de cabecera y una o más filas, todas con el mismo número de celdas, de 1 a 8.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "header", "rows"],
+      "properties": {
+        "type": { "const": "table" },
+        "caption": { "$ref": "#/$defs/caption" },
+        "header": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/inline" } },
+        "rows": { "type": "array", "minItems": 1, "items": { "type": "array", "items": { "$ref": "#/$defs/cell" } } }
+      },
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "header": { "type": "array", "minItems": 1, "maxItems": 1 },
+            "rows": { "type": "array", "items": { "type": "array", "minItems": 1, "maxItems": 1 } }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "header": { "type": "array", "minItems": 2, "maxItems": 2 },
+            "rows": { "type": "array", "items": { "type": "array", "minItems": 2, "maxItems": 2 } }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "header": { "type": "array", "minItems": 3, "maxItems": 3 },
+            "rows": { "type": "array", "items": { "type": "array", "minItems": 3, "maxItems": 3 } }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "header": { "type": "array", "minItems": 4, "maxItems": 4 },
+            "rows": { "type": "array", "items": { "type": "array", "minItems": 4, "maxItems": 4 } }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "header": { "type": "array", "minItems": 5, "maxItems": 5 },
+            "rows": { "type": "array", "items": { "type": "array", "minItems": 5, "maxItems": 5 } }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "header": { "type": "array", "minItems": 6, "maxItems": 6 },
+            "rows": { "type": "array", "items": { "type": "array", "minItems": 6, "maxItems": 6 } }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "header": { "type": "array", "minItems": 7, "maxItems": 7 },
+            "rows": { "type": "array", "items": { "type": "array", "minItems": 7, "maxItems": 7 } }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "header": { "type": "array", "minItems": 8, "maxItems": 8 },
+            "rows": { "type": "array", "items": { "type": "array", "minItems": 8, "maxItems": 8 } }
+          }
+        }
+      ]
+    },
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "text"],
+      "properties": {
+        "type": { "const": "code" },
+        "language": { "type": "string", "pattern": "^[a-z0-9][a-z0-9+#.-]{0,29}$" },
+        "text": {
+          "description": "Admite saltos de línea (\\n) y tabuladores, pero ningún otro carácter de control.",
+          "type": "string",
+          "pattern": "^[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F\\p{Cs}]+$"
+        }
+      }
+    },
+    "figure": {
+      "description": "Una imagen PNG o JPEG en base64, de 2 MiB como mucho, con su texto alternativo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "format", "data", "alt"],
+      "properties": {
+        "type": { "const": "figure" },
+        "format": { "enum": ["png", "jpeg"] },
+        "data": { "$ref": "#/$defs/base64" },
+        "alt": { "$ref": "#/$defs/alt" },
+        "caption": { "$ref": "#/$defs/caption" }
+      },
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["format"], "properties": { "format": { "const": "png" } } },
+          "then": { "type": "object", "properties": { "data": { "type": "string", "pattern": "^iVBORw0KGg[o-r]" } } }
+        },
+        {
+          "if": { "type": "object", "required": ["format"], "properties": { "format": { "const": "jpeg" } } },
+          "then": { "type": "object", "properties": { "data": { "type": "string", "pattern": "^/9j/" } } }
+        }
+      ]
+    },
+    "base64": {
+      "description": "Base64 estándar (RFC 4648), con relleno y sin saltos de línea. 2 796 204 caracteres son 2 MiB solo si terminan en =.",
+      "type": "string",
+      "maxLength": 2796204,
+      "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+      "anyOf": [{ "type": "string", "maxLength": 2796203 }, { "type": "string", "pattern": "=$" }]
+    },
+    "inline": {
+      "description": "Uno o más tramos de texto.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/run" }
+    },
+    "cell": {
+      "description": "Una celda: ningún tramo, si está vacía, o varios.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/run" }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "pattern": "^[^\\p{Cc}\\p{Cs}]+$" },
+        "marks": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["strong", "emphasis", "code"] }
+        },
+        "link": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^https://[^\\s/?#\\p{Cc}\\p{Cs}]+(?:[/?#][^\\s\\p{Cc}\\p{Cs}]*)?$"
+        }
+      }
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "allOf": [{ "$ref": "#/$defs/noControl" }, { "$ref": "#/$defs/notBlank" }]
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "allOf": [{ "$ref": "#/$defs/noControl" }, { "$ref": "#/$defs/notBlank" }]
+    },
+    "alt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "allOf": [{ "$ref": "#/$defs/noControl" }, { "$ref": "#/$defs/notBlank" }]
+    },
+    "noControl": { "type": "string", "pattern": "^[^\\p{Cc}\\p{Cs}]*$" },
+    "notBlank": { "type": "string", "pattern": "\\S" }
+  }
+}
