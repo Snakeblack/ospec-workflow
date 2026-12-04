@@ -1,0 +1,481 @@
+{
+  "schema": "idd-state/v1",
+  "change": "content-export",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Encargo de retama-docs (M1a): un comando de ospec que exporte el contenido de un proyecto con el contrato de contenido v1 de retama-docs. ospec exporta las fuentes del proyecto sin conocer los documentos de Retama, y retama-docs elige las secciones permitidas de cada documento por su identificador. Identificadores: una marca en el Markdown, un comentario HTML junto al título de la sección con su identificador, por ejemplo <!-- ospec:section brief.problem --> antes de ## Problema. ospec solo exporta las secciones marcadas de docs/. Los ADR no llevan marca: su identificador sale del número, adr.0002. La foundation escribe las marcas al crear el brief, el alcance y el glosario. Los textos escritos solo para los documentos del cliente van en docs/client/ del proyecto, con las mismas marcas.",
+    "requested_at": "2026-12-04T12:33:41.577Z",
+    "kind": "feature",
+    "summary": "Nueva orden de ospec que exporta las secciones marcadas de docs/ y los ADR de un proyecto como contenido JSON del contrato de contenido v1 de retama-docs, y la foundation escribe las marcas al crear el brief, el alcance y el glosario",
+    "acceptance": "Sobre un proyecto con secciones marcadas y ADR, la orden emite un JSON que cumple el esquema v1 y admite y rechaza los mismos ejemplos que retama-docs; lo que el contrato no admite termina con código 1, fichero:línea y nada escrito"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué se lee y cómo se marca? Propuesta: los .md de docs/ en recursivo sin seguir enlaces simbólicos; la marca <!-- ospec:section <id> --> en su propia línea justo antes de un título ATX (# a ######); la sección acaba en el siguiente título de igual o mayor nivel o al final del fichero; los ADR aceptados o sustituidos salen enteros como adr.NNNN, y los propuestos, inferidos, rechazados u obsoletos no"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Qué identificadores fija la foundation y qué pasa con un repetido? Propuesta: los 8 provisionales de retama-docs (brief.problem, brief.users, brief.goals con las medidas de éxito, scope.actors, scope.capabilities, scope.journeys, scope.exclusions y glossary, este en el título del fichero) y los de la base técnica cuando llegue el PSA (M3); un id repetido, una marca dentro de otra sección marcada o dentro de un ADR es un error con las dos posiciones; el título es el del encabezado sin Markdown"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Nombre, opciones y salida? Propuesta: ospec content [--schema-version 1] [--out <fichero>]: stdout sin --out, escritura atómica con --out y nada escrito si falla; el idioma sale de delivery.language de idd/config.yaml y debe ser es, y sin la clave es un error que la nombra"
+      },
+      {
+        "category": "copy",
+        "question": "¿Cómo pasa el Markdown a bloques? Propuesta: párrafos, listas de hasta 3 niveles, tablas GFM de hasta 8 columnas, código con valla o sangrado y títulos internos como subsecciones relativas de hasta 3 niveles; negrita, cursiva, código y enlaces https; el texto va tal cual salvo los saltos de línea, que pasan a espacio; un enlace relativo, de ancla, http o mailto deja su texto sin enlace; los comentarios HTML y las líneas horizontales se omiten; el lenguaje de una valla que no cumple el patrón del contrato se omite"
+      },
+      {
+        "category": "url-state",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 216
+        }
+      },
+      {
+        "category": "accessibility",
+        "question": "¿Imágenes por ruta? Propuesta: ![alt](ruta) sola en su párrafo pasa a figura si la ruta, relativa al .md, queda dentro del proyecto sin salir por un enlace simbólico, es PNG o JPEG por su firma, pesa 2 MiB como mucho y tiene alt; su título entre comillas es el pie; una imagen remota, SVG, sin alt o en medio de un texto es un error"
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué pasa con lo que el contrato no admite? Propuesta: error con fichero:línea, nunca un recorte ni un cambio silencioso: citas (>), HTML que no sea un comentario, títulos setext, tachado, notas al pie, listas de tareas, un elemento de lista con más de un párrafo o con código, más de 3 niveles, más de 8 columnas, un texto fuera de sus límites, una sección sin bloques o ninguna sección; salen todos los errores hasta 50, con código 1"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/README.md",
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/entrega.md",
+      "openspec/specs/idd/spec.md",
+      "schemas/content/v1.schema.json",
+      "scripts/lib/content-contract.js",
+      "scripts/lib/content-contract.test.js",
+      "scripts/lib/content-export.js",
+      "scripts/lib/content-export.test.js",
+      "scripts/lib/content-inline.js",
+      "scripts/lib/content-markdown.js",
+      "scripts/lib/content-markdown.test.js",
+      "scripts/lib/idd-refusals.js",
+      "scripts/lib/idd-refusals.test.js",
+      "scripts/lib/k1-scope-guard.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.output.test.js",
+      "scripts/ospec.test.js",
+      "skills/foundation/SKILL.md"
+    ],
+    "work_units": 3,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El validador del contrato v1 es un port a JS del validador propio de retama-docs (src/contract/v1.ts), sin dependencias (ADR 0010); el esquema se copia en schemas/content/v1.schema.json con el $id ospec://schemas/content/v1 y los ejemplos de retama-docs en schemas/content/fixtures/v1/, y la prueba exige el mismo fallo único por ejemplo que exige retama-docs",
+      "El validador es la última guarda: los límites del contrato (longitudes, niveles, columnas, bloques vacíos) solo los comprueba él, y cada problema se devuelve a su fichero:línea siguiendo el JSON Pointer hasta el valor más profundo con línea en un WeakMap que rellena el conversor",
+      "El conversor se parte en content-inline.js (tramos, con el algoritmo de delimitadores de CommonMark) y content-markdown.js (bloques); content-export.js lee docs/, las marcas y los ADR, y reutiliza readAdrs del snapshot v4 para el estado de cada ADR",
+      "Los rechazos usan SnapshotError con los códigos content-invalid y content-language en la tabla de idd-refusals, como los del snapshot",
+      "Los ids adr, adr.* y adr-* quedan reservados a los ADR, y una marca dentro de un fichero ADR es un error",
+      "delivery.language vale si su subetiqueta principal es es (es, es-ES); el JSON sale con dos espacios de sangría y salto final, como el snapshot"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 859
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared 3 work units",
+      "source": "declaration",
+      "recorded_turn": 859
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 859
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0009, 0010, 0012 and quality scenario contract-compatibility, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 859
+    }
+  ],
+  "retracted": [
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js uses writeFile",
+      "source": "diff",
+      "retract_reason": "La orden solo escribe el JSON que pide --out, como ospec snapshot; las escrituras que dispararon la señal son de ospec.js y de módulos que el diff no toca, y ningún formato guardado cambia",
+      "confirmed_by": "persistent data: scripts/ospec.js uses writeFile",
+      "hits": [
+        "scripts/ospec.js uses writeFile: if (rendered !== text) fs.writeFileSync(file, rendered);",
+        "scripts/ospec.js uses writeFile: if (replaced.written) fs.writeFileSync(target, replaced.text);",
+        "scripts/ospec.js uses writeFile: fs.writeFileSync(target, added.text);",
+        "scripts/ospec.js imports scripts/lib/atomic-write.js, which uses writeFile: await handle.writeFile(content, \"utf8\");",
+        "scripts/ospec.js imports scripts/lib/auto-run.js, which uses writeFile: fs.writeFileSync(stopPath(root, id), `${new Date().toISOString()}\\n`);",
+        "scripts/ospec.js imports scripts/lib/claude-router.js, which uses writeFile: fs.writeFileSync(temp, content, \"utf8\");",
+        "scripts/ospec.js imports scripts/lib/idd-exec.js, which uses writeFile: fs.writeFileSync(path.join(dir, `${runId}.log`), output);",
+        "scripts/ospec.js imports scripts/lib/idd-store.js, which uses writeFile: await fs.writeFile(file, livingDocTemplate(state), { encoding: \"utf8\", flag: \"wx\" });",
+        "scripts/ospec.js imports scripts/lib/idd-store.js, which uses writeFile: if (rendered !== text) await writeFile(file, rendered);",
+        "scripts/ospec.js imports scripts/lib/idd-store.js, which uses writeFile: await writeFile(file, serializeState(result.state));",
+        "scripts/ospec.js imports scripts/lib/idd-workspace.js, which uses writeFile: if (rebased !== text) fs.writeFileSync(file, Buffer.from(rebased, \"latin1\"));",
+        "scripts/ospec.js imports scripts/lib/ospec-state.js, which uses writeFile: await fs.writeFile(temporaryPath, summary, \"utf8\");",
+        "scripts/ospec.js imports scripts/lib/ospec-state.js, which uses writeFile: await handle.writeFile(token, \"utf8\");",
+        "scripts/ospec.js imports scripts/lib/ospec-state.js, which uses writeFile: fs.appendFile(eventPath, `${JSON.stringify(serializedEvent)}\\n`, \"utf8\"),",
+        "scripts/ospec.js imports scripts/lib/ospec-state.js, which uses writeFile: await fs.appendFile(filePath, `${JSON.stringify(record)}\\n`, \"utf8\");",
+        "scripts/ospec.js imports scripts/lib/ospec-state.js, which uses writeFile: await withFileLock(filePath, () => fs.appendFile(filePath, line, \"utf8\"));"
+      ],
+      "answer": "A",
+      "answer_source": "user",
+      "resolved_at": "2026-12-04T13:12:38.602Z",
+      "recorded_turn": 861,
+      "resolved_turn": 862
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La conversión del Markdown, la lectura de las marcas y la validación del contrato viven en el CLI (scripts/lib/content-*.js); la skill foundation solo escribe las marcas"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No lee ni escribe memoria entre sesiones"
+    },
+    {
+      "kind": "adr",
+      "id": "0009",
+      "impact": "conforms",
+      "reason": "El contenido declara su versión en contract y tiene su esquema versionado en schemas/content/v1.schema.json con el $id ospec://schemas/content/v1, como enmienda el ADR 0012"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias: el validador del contrato y el conversor de Markdown se escriben con la biblioteca estándar de Node"
+    },
+    {
+      "kind": "adr",
+      "id": "0012",
+      "impact": "conforms",
+      "reason": "El contenido es un documento exportado con formato cerrado: declara solo su versión (contract: 1), su nombre es el $id de su esquema y la orden lo valida antes de emitirlo"
+    },
+    {
+      "kind": "scenario",
+      "id": "contract-compatibility",
+      "impact": "conforms",
+      "reason": "La versión 1 queda fijada por la copia del esquema y los ejemplos de su consumidor; una versión nueva se añadiría con --schema-version sin cambiar la 1"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "No escribe estado de cambios ni afecta a la reanudación"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Lee solo ficheros locales del proyecto y no usa la red"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "La exportación es una orden bajo demanda y no cambia cómo se derivan señales ni obligaciones"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "La exportación no registra evidencia ni interviene en el cierre de un cambio"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "Solo lee docs/ e idd/config.yaml; no lee ni escribe openspec/changes/"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas ni la ejecución automática"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "withdrawn",
+      "evidence": [],
+      "withdrawn_reason": "La orden solo escribe el JSON que pide --out, como ospec snapshot; las escrituras que dispararon la señal son de ospec.js y de módulos que el diff no toca, y ningún formato guardado cambia"
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 859,
+      "answer": "todas las recomendadas",
+      "source": "user",
+      "resolved_at": "2026-12-04T12:37:44.385Z",
+      "resolved_turn": 860
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "detail": {
+        "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "detail": {
+        "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md",
+          "schemas/content/v1.schema.json"
+        ],
+        "tests": [
+          "scripts/lib/content-contract.test.js",
+          "scripts/lib/content-export.test.js",
+          "scripts/lib/content-markdown.test.js",
+          "scripts/lib/idd-refusals.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0006 none",
+          "adr:0009 conforms",
+          "adr:0010 conforms",
+          "adr:0012 conforms",
+          "scenario:contract-compatibility conforms",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0011 conforms",
+          "adr:0013 none"
+        ],
+        "records": [],
+        "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-04T13:12:53.939Z"
+    }
+  ],
+  "base": "2cfdde01e7a8a17f1c3c647641c83ed908de4557",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:be805cf4facc685dbf48960d28b6de4dfae0d4101c22a94b2f2918486a94baf2",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:861a8e3cf12e7d0b8ccdbc18654d8861839a2a8f8196fb546637ef122dfd1079",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 2
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0009",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d765cb9dda70ca1d57e0f7f196fd3f3f28e3b3aebc02867bcd262ad47046454a",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 32
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4681de1719f6212a75e2fa727fd850f60c0789c4e4def6805218a5f45dd34036",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 26
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0012",
+      "command": "node --test scripts/lib/progress-snapshot.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6f1a6843ac20a6e9ebec311e952261d842d09fbc4b7a92d6053e58b5f67eadd0",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 10
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:contract-compatibility",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:da7588fd09d14fe3dfca91c8bd6ef74c233dd302f4ccbe2156a770a19bba3e1a",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 32
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d9fa5382413f741deb4040daf8693d92c712dc0e4eaab894910d75f6c9f6901b",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 60
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:342c5e6ee55c36b5751eb4653a92a073263489fdeab3262307a0ee96b50784a2",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 63
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3551931b6124f75c9361f19112e2cde851e77a89acbd9c1a9c0d5d551b98ad33",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 21
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0c93aa2572389848f6f3b2747c07acf998699f78b48f5091acf89124f7abd44b",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 101
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d4f736a20eedd38dc0676545fd44e889a032668e8a533309b54d241279303f70",
+      "tree": "sha256:d87774d6dcf14acbfc1e03a0f71e99f5eeba57db29381b84f2067eb0e242f74b",
+      "recorded_at": "2026-12-04T12:56:04.574Z",
+      "tests": 67
+    }
+  ],
+  "closed_at": "2026-12-04T13:12:53.939Z"
+}

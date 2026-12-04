@@ -4163,3 +4163,88 @@ output MUST print the `queue:`, `mode:` and `automatic:` lines and the `how`.
 - WHEN `ospec next` runs without an open change
 - THEN it MUST succeed with a warning naming the file and the line and no
   `execution_mode`
+
+### Requirement: On-Demand Content Export {#REQ-idd-033}
+
+`ospec content` MUST export the content of the project in version 1 of the
+content contract, `{ "contract": 1, "language": "es", "sections": {...} }`,
+with `schemas/content/v1.schema.json` as its schema: a copy of the contract
+that its consumer, retama-docs, publishes, with the `$id` of ospec.
+`--schema-version` takes only `1`, the default. It MUST run only when invoked,
+like `ospec snapshot` (REQ-idd-026), write nothing but the content and need no
+git work tree. ospec MUST NOT know which document takes which section: the
+consumer chooses them by id.
+
+The sections MUST come from the Markdown files of `docs/`, read recursively
+in path order without following a symbolic link. A section is marked with
+`<!-- ospec:section <id> -->` alone on the line right before an ATX heading,
+outside code fences; it holds the lines after that heading up to the next
+heading of its level or above, less the mark of the section that follows, or
+the end of the file, and its title is the heading without its inline
+Markdown. The id has 1 to 100 characters, a letter first, then lowercase
+letters without accents and digits, in groups joined by a dot or a hyphen.
+Each accepted or superseded ADR of `docs/architecture/decisions/` MUST also
+be a section, whole, with the id `adr.NNNN` and its `#` heading as title; a
+proposed, inferred, rejected or deprecated one is not. A malformed mark, a
+mark that is not right before a heading, one inside another marked section,
+one inside an ADR, an id `adr`, `adr.*` or `adr-*`, an id marked twice and an
+export without any section MUST be refused with `content-invalid`, naming the
+file and the line, and the second position of a repeated id or a nesting
+section.
+
+The Markdown of a section MUST become these blocks: a paragraph, a list with
+its nested lists, a GFM table with the header and the body rows (a short row
+gets empty cells, the cells beyond the header are left out, as GFM shows
+them), code from a fence or an indentation, whose language is the first word
+of the info string in lower case when it meets the contract and is otherwise
+left out, a figure, and each inner heading as a subsection nested by its
+order under the headings above it. Its inline Markdown MUST become text runs
+with the marks `strong`, `emphasis` and `code`, by the delimiter rules of
+CommonMark, and links only to `https://`; a link to anything else keeps its
+text without the link. A line break and a tab in a text become a space, and
+the text is otherwise as written. A thematic break and an HTML comment are
+left out. An image alone in its paragraph MUST be a figure when its path,
+relative to its file or to the project root with a leading `/`, stays inside
+the project without a symbolic link and holds a PNG or a JPEG by its
+signature of at most 2 MiB: its alt text is the alt of the figure and its
+title the caption. A blockquote, HTML that is not a comment, a setext
+heading, a footnote, a reference definition, strikethrough, a task list, a
+list item with more than one paragraph or with code, an image inside a text,
+a remote image and an image that does not meet those rules MUST be refused
+with `content-invalid` at their line; nothing is cut or dropped in silence.
+
+The content MUST meet its contract before it is emitted, and each value the
+contract refuses (a title, caption, alt text or link over its length, more
+than 3 levels of subsections or lists, more than 8 columns, a section or a
+subsection without blocks, a control character) MUST be refused with
+`content-invalid`, naming the file and the line of its source and the JSON
+Pointer of the value. A refusal MUST list every problem found, up to 50, and
+then how many more there are. The language MUST come from `delivery.language`
+of `idd/config.yaml`, and one whose primary subtag is not `es`, or none, MUST
+be refused with `content-language`. The output follows REQ-idd-026: stdout
+holds the content alone, with `--json` too; with `--out <file>` it is written
+whole and stdout reports the sections and the bytes; a refusal exits 1 and
+writes nothing. The content declares only its version (ADR 0012).
+
+#### Scenario: Marked sections and ADRs are exported
+
+- GIVEN `docs/product/brief.md` with `<!-- ospec:section brief.problem -->`
+  right before `## Problema`, and an accepted and a proposed ADR
+- WHEN `ospec content` runs
+- THEN stdout MUST hold the content with `brief.problem`, titled `Problema`,
+  with its blocks up to the next `##`, and the accepted ADR as `adr.NNNN`
+- AND the proposed ADR and the unmarked text MUST NOT be in it
+
+#### Scenario: What the contract cannot hold is refused at its line
+
+- GIVEN a marked section that holds a blockquote, or a table of 9 columns
+- WHEN `ospec content --out content.json` runs
+- THEN it MUST exit 1 with `content-invalid`, naming the file and the line
+- AND it MUST NOT write `content.json`
+
+#### Scenario: An image outside the project is refused
+
+- GIVEN a marked section with an image whose path leaves the project or goes
+  through a symbolic link
+- WHEN `ospec content` runs
+- THEN it MUST exit 1 with `content-invalid` at the line of the image

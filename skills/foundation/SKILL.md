@@ -131,13 +131,22 @@ Read each file before writing and update it; never discard what the user wrote.
 | File | Content |
 | --- | --- |
 | `docs/product/brief.md` | Problem, users, goals, success measures, non-goals |
-| `docs/product/functional-scope.md` | Actors, journeys, first slice, exclusions |
+| `docs/product/functional-scope.md` | Actors, capabilities, journeys, first slice, exclusions |
 | `docs/product/glossary.md` | Domain terms |
 | `docs/architecture/technical-baseline.md` | Context and boundaries, components and data ownership, integrations, quality scenarios, constraints, test strategy by risk, technology record |
 | `docs/architecture/decisions/NNNN-<title>.md` | One ADR per structural decision |
 | `docs/roadmap.md` | The first slice as a walking skeleton, then milestones, in a table whose rows start `<ID>. <title>`, one per milestone; deferred decisions with their last responsible moment |
 | `docs/architecture/knowledge-map.yaml` | The knowledge map and its open gaps |
 | `docs/architecture/component-map.yaml` | Brownfield only: the recovered components, boundaries, dependencies and divergences |
+
+Mark the sections a client document may take with `<!-- ospec:section <id> -->`
+alone on the line right before their heading, so `ospec content` exports them
+whatever their title or language: `brief.problem`, `brief.users` and
+`brief.goals` (with the success measures) in the brief; `scope.actors`,
+`scope.capabilities`, `scope.journeys` and `scope.exclusions` in the
+functional scope; and `glossary` before the title of the glossary. A marked
+section holds only paragraphs, lists, tables and code: keep internal notes
+outside it.
 
 Every ADR holds its context and drivers, at least two considered options, the
 decision, its consequences (including what gets harder), a fitness function or
