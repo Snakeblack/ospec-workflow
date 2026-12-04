@@ -15,7 +15,8 @@
 // decides and the delivery options, with their reasons (REQ-idd-023). `close`
 // writes the changelog entry and proposes the release they declare
 // (REQ-idd-025). `snapshot` exports the progress snapshot of the project on
-// demand; no IDD or SDD step runs it (REQ-idd-026). `router` installs,
+// demand; no IDD or SDD step runs it (REQ-idd-026), and `content` exports the
+// marked sections of docs/ and the ADRs the same way (REQ-idd-033). `router` installs,
 // turns off, removes and reports the Claude Code router (claude-router.js).
 //
 // Exit codes: 0 ok, 1 refused by the IDD contract (or doctor found an error),
@@ -101,6 +102,7 @@ const { DEFAULT_ROADMAP, SnapshotError, buildSnapshot } = require("./lib/progres
 const { DEFAULT_PROGRESS, buildSnapshotV2 } = require("./lib/progress-snapshot-v2.js");
 const { buildSnapshotV3 } = require("./lib/progress-snapshot-v3.js");
 const { buildSnapshotV4 } = require("./lib/progress-snapshot-v4.js");
+const { buildContent } = require("./lib/content-export.js");
 const { DecisionGapError, nextRound, recordAnswer } = require("./lib/decision-gap.js");
 const { DoctorUsageError, renderDoctor, runDoctor } = require("./lib/ospec-doctor.js");
 const { RegistryError, renderRegistry, runRegistry } = require("./lib/ospec-registry.js");
@@ -214,6 +216,9 @@ const USAGE = `Usage:
   ospec router status [--json]
   ospec team [--mode <idd|sdd>] [--json]
   ospec snapshot [--schema-version <1|2|3|4>] [--roadmap <path>] [--progress <path>] [--out <file>] [--json]
+  ospec content [--schema-version 1] [--out <file>] [--json]
+                exports the sections of docs/ marked with <!-- ospec:section <id> --> right before their heading,
+                and the accepted or superseded ADRs as adr.NNNN, in version 1 of the content contract
   ospec foundation next [--profile <id>] [--map <path>] [--json]
   ospec foundation record --slot <id> --state <confirmed|assumed|n/a|deferred>
                           [--source-kind <user|document|repository>] [--source-ref <text>]
@@ -229,10 +234,10 @@ Options:
   --schema-version <1|2|3|4>
                 snapshot: the version to emit (default: 1); the v3 reads the changelog
                 that delivery.changelog declares in idd/config.yaml, and the v4 also
-                the ADRs of docs/architecture/decisions/
+                the ADRs of docs/architecture/decisions/; content: only 1
   --roadmap     snapshot: the roadmap to read (default: ${DEFAULT_ROADMAP})
   --progress    snapshot v2, v3 and v4: the progress file to read (default: ${DEFAULT_PROGRESS}, when it exists)
-  --out <file>  snapshot: write the snapshot to this file instead of stdout
+  --out <file>  snapshot and content: write the document to this file instead of stdout
 `;
 
 // E1.45 (B5): a usage error prints the entries of its subcommand, each with
@@ -1892,6 +1897,7 @@ async function run(command, positionals, values) {
   if (command === "foundation") return foundation(root, positionals, values);
   if (command === "team") return readTeam(root, values.mode ?? null);
   if (command === "snapshot") return snapshot(root, values);
+  if (command === "content") return content(root, values);
   if (command === "record") {
     const [type] = positionals;
     // A change opens only inside a project (E4.8); the other records act on
@@ -2240,6 +2246,21 @@ async function snapshot(root, values) {
   return version === "3" ? v3 : { ...v3, decisions: built.decisions };
 }
 
+// The content of the project in version 1 of the content contract, on stdout
+// or written whole to --out; a project with any problem is refused before
+// anything is written (REQ-idd-033).
+async function content(root, values) {
+  const version = values["schema-version"] ?? "1";
+  if (version !== "1") throw new UsageError(`content --schema-version takes 1, got ${JSON.stringify(version)}`);
+  for (const option of ["roadmap", "progress"]) {
+    if (values[option] !== undefined) throw new UsageError(`content takes no --${option}`);
+  }
+  const { content: document, text } = buildContent({ root });
+  if (values.out === undefined) return { text };
+  await writeFileAtomic(path.resolve(root, values.out), text);
+  return { schema_version: 1, out: values.out, sections: Object.keys(document.sections).length, bytes: Buffer.byteLength(text) };
+}
+
 async function foundation(root, positionals, values) {
   const action = positionals[0];
   const map = values.map ?? null;
@@ -2317,6 +2338,7 @@ function describe(command, result) {
     const from = sources.length > 1 ? `${sources.slice(0, -1).join(", ")} and ${sources.at(-1)}` : sources[0];
     return `${head}: ${result.phases} phases from ${from} written to ${result.out} (${result.bytes} bytes)`;
   }
+  if (command === "content") return `content v${result.schema_version}: ${result.sections} sections written to ${result.out} (${result.bytes} bytes)`;
   if (command === "status") {
     if (result.changes.length === 0) return "No IDD changes.";
     return result.changes
@@ -2417,8 +2439,9 @@ async function main(argv = process.argv.slice(2)) {
     command = positionals[0];
     requireEveryArgument(positionals, tokens);
     const result = await run(command, positionals.slice(1), values);
-    // The snapshot is JSON already: stdout holds it alone, with or without --json.
-    if (command === "snapshot" && "text" in result) process.stdout.write(result.text);
+    // The snapshot and the content are JSON already: stdout holds them alone,
+    // with or without --json.
+    if ((command === "snapshot" || command === "content") && "text" in result) process.stdout.write(result.text);
     else if (wantsJson) process.stdout.write(jsonOf(command, { ok: true, command, ...result }));
     else process.stdout.write(`${describe(command, result)}\n`);
     return command === "doctor" || command === "auto" ? result.exit_code : 0;

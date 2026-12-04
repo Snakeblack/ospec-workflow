@@ -63,6 +63,8 @@ const REFUSALS = Object.freeze({
   "cite-unresolved": "cite path:line of a file inside the project, from the documentation or the code that settles the category, or ask it as an --open-fact",
   "close-refused": "settle what the message lists, run ospec check --change <id>, then ospec close --change <id> again",
   "config-invalid": "fix idd/config.yaml as the message says (JSON text, valid YAML 1.2), keeping its other keys, then run the command again",
+  "content-invalid": "fix each file:line the message names (the section mark, the Markdown or the ADR), then run ospec content again",
+  "content-language": "declare delivery.language: es in idd/config.yaml, keeping its other keys: version 1 of the content contract takes only es",
   "counterproof-unmounted": { byDesign: "the CLI skips that counterproof with this reason, marked in the evidence and warned by run, check and close (E1.48); it never refuses a command" },
   "delegation-refused": `the gate waits for the user: end your turn with its questions and record their answer with ospec record gate --change <id> --gate <gate> --resolve ${ANSWER}; only an automatic run answers open-facts with --source delegated, once a turn ended and every question has a recommendation`,
   "decisions-invalid":

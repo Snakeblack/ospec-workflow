@@ -76,6 +76,58 @@ test("[REQ-idd-026] snapshot refuses an unusable roadmap with exit 1 and writes 
   assert.ok(!fs.existsSync(path.join(root, "snapshot.json")));
 });
 
+// ospec content (REQ-idd-033): the marked sections of docs/ and the ADRs, on demand only.
+const CONTENT_FILES = {
+  "idd/config.yaml": "delivery:\n  language: es\n",
+  "docs/product/brief.md": "# Brief\n\n<!-- ospec:section brief.problem -->\n## Problema\n\nLos pedidos se apuntan a mano.\n",
+};
+
+test("[REQ-idd-033] content prints the bare content on stdout, with or without --json, outside git too", (t) => {
+  const root = plainRoot(t);
+  for (const [file, text] of Object.entries(CONTENT_FILES)) writeFile(root, file, text);
+  const expected = {
+    contract: 1,
+    language: "es",
+    sections: { "brief.problem": { title: "Problema", blocks: [{ type: "paragraph", content: [{ text: "Los pedidos se apuntan a mano." }] }] } },
+  };
+  for (const args of [["content"], ["content", "--json"], ["content", "--schema-version", "1"]]) {
+    const result = ospec(root, ...args);
+    assert.strictEqual(result.code, 0, result.stderr);
+    assert.strictEqual(result.stdout, `${JSON.stringify(expected, null, 2)}\n`);
+  }
+});
+
+test("[REQ-idd-033] content --out writes the file and reports it; a refusal writes nothing", (t) => {
+  const root = plainRoot(t);
+  for (const [file, text] of Object.entries(CONTENT_FILES)) writeFile(root, file, text);
+  const result = ospec(root, "content", "--out", "out/content.json");
+  assert.strictEqual(result.code, 0, result.stderr);
+  const text = fs.readFileSync(path.join(root, "out", "content.json"), "utf8");
+  assert.strictEqual(result.stdout, `content v1: 1 sections written to out/content.json (${Buffer.byteLength(text)} bytes)\n`);
+  assert.deepStrictEqual(ospec(root, "content", "--out", "out/content.json", "--json").json, {
+    ok: true,
+    command: "content",
+    schema_version: 1,
+    out: "out/content.json",
+    sections: 1,
+    bytes: Buffer.byteLength(text),
+  });
+  writeFile(root, "docs/product/brief.md", "<!-- ospec:section brief.problem -->\n## Problema\n\n> Una cita\n");
+  const refused = ospec(root, "content", "--out", "out/other.json");
+  assert.strictEqual(refused.code, 1);
+  assert.strictEqual(
+    refused.stderr,
+    "ospec: docs/product/brief.md:4: a blockquote does not fit in the content: write it as a paragraph (content-invalid)\n" +
+      "fix each file:line the message names (the section mark, the Markdown or the ADR), then run ospec content again\n",
+  );
+  assert.ok(!fs.existsSync(path.join(root, "out", "other.json")));
+  for (const args of [["--schema-version", "2"], ["--roadmap", "docs/roadmap.md"]]) {
+    const usage = ospec(root, "content", ...args);
+    assert.strictEqual(usage.code, 2, args.join(" "));
+    assert.match(usage.stderr, /^ospec: content /);
+  }
+});
+
 // E5.11 the v2: groups from the roadmap and client texts from the progress file.
 const SNAPSHOT_V2_ROADMAP = [
   "## S1. Base",

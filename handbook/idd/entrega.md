@@ -133,7 +133,32 @@ Un roadmap ausente o inválido termina con código 1 y un mensaje con el fichero
 
 ---
 
+## El contenido para los documentos del cliente
+
+`ospec content` exporta bajo demanda las secciones de `docs/` que marques, y los ADR, como el JSON del contrato de contenido v1 que lee retama-docs para generar los PDF del cliente. Igual que el snapshot, ningún paso de IDD, ningún hook y ningún check la ejecutan.
+
+```bash
+ospec content --out contenido.json
+```
+
+- **Las secciones**: marca cada una con un comentario en la línea justo antes de su título. GitHub no lo muestra, y el identificador no depende del título ni del idioma:
+
+  ```markdown
+  <!-- ospec:section brief.problem -->
+  ## Problema
+  ```
+
+  La sección llega hasta el siguiente título de su nivel o superior. Los textos escritos solo para el cliente van en `docs/client/`, con las mismas marcas. La foundation marca `brief.problem`, `brief.users`, `brief.goals`, `scope.actors`, `scope.capabilities`, `scope.journeys`, `scope.exclusions` y `glossary`.
+- **Los ADR** aceptados o sustituidos salen enteros, sin marca, como `adr.0002`. Los propuestos, inferidos, rechazados u obsoletos no salen.
+- **El Markdown** pasa a párrafos, listas de hasta 3 niveles, tablas de hasta 8 columnas, código, figuras y subsecciones, con negrita, cursiva, código y enlaces `https`. Un enlace relativo conserva su texto, sin el enlace. Una imagen sola en su párrafo es una figura si es un PNG o un JPEG del proyecto de 2 MiB como mucho y tiene texto alternativo.
+- **Lo que el contrato no admite** (citas, HTML, tachado, notas al pie, listas de tareas, un elemento de lista con dos párrafos, más niveles o columnas de la cuenta) termina con código 1 y todos los fallos, hasta 50, con su fichero y su línea, sin escribir nada. Nada se recorta en silencio.
+- **El idioma** sale de `delivery.language` en `idd/config.yaml`, que tiene que ser `es`.
+
+El esquema está en [`schemas/content/v1.schema.json`](https://github.com/snakeblack/ospec-workflow/blob/main/schemas/content/v1.schema.json), copiado del de retama-docs.
+
+---
+
 ## Fuentes
 
-- [Contrato IDD](https://github.com/snakeblack/ospec-workflow/blob/main/openspec/specs/idd/spec.md): REQ-idd-023 (perfil de equipo y ramas), REQ-idd-025 (CHANGELOG y versión al cerrar) y REQ-idd-026 (snapshot).
+- [Contrato IDD](https://github.com/snakeblack/ospec-workflow/blob/main/openspec/specs/idd/spec.md): REQ-idd-023 (perfil de equipo y ramas), REQ-idd-025 (CHANGELOG y versión al cerrar), REQ-idd-026 (snapshot) y REQ-idd-033 (contenido).
 - [Documentación técnica](https://github.com/snakeblack/ospec-workflow/blob/main/docs/README.md): el formato completo del fichero de avance.
