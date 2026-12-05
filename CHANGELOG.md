@@ -7,12 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.192.1] - 2026-12-05
+
 ### Changed
 - El roadmap adelanta Antigravity como tramo 5 de E1.111, coloca #580 detrás como E1.121 y pasa E1.112 a E1.114 por delante de los tramos de Codex y Copilot (roadmap-order-by-subscription)
 - El roadmap coloca #583 como E1.123 detrás de E1.114 y #581 como E1.122 justo antes del tramo 7 de E1.111 (Copilot) (roadmap-place-host-issues)
 
 ### Fixed
-- Un fichero de producto que solo cambia comentarios o líneas en blanco ya no deriva untested-product ni da kind-mismatch en un cambio docs (comment-only-product)
+- **Un fichero de producto que solo cambia comentarios o líneas en blanco ya no cuenta como código de producto** (comment-only-product, E1.124).
+  - **Qué pasaba**: `untested-product` y el `kind-mismatch` de un cambio `docs` decidían por la ruta si un fichero era código de producto. Un cambio que solo corregía un comentario pedía una prueba (`boundary-tests`) como `feature` o `bug`, y se rechazaba como `docs`. Lo encontró la sesión de retama-docs.
+  - **Ahora**: `readGitDiff` reconstruye desde los hunks del diff las líneas de la base de cada fuente que cambia en su sitio, y `codeLines` (`scripts/lib/idd-sinks.js`) deja de un fichero solo su código, sin líneas en blanco ni comentarios en la sintaxis de su lenguaje. Los bloques de varias líneas, como un JSDoc, cuentan como comentario, y un `/*` suelto que comenta código cambia el código. Las directivas escritas como comentario (shebang, comentarios mágicos de Python y Ruby, directivas de Go y cgo, triple barra de TypeScript, pragmas de JSX, `#__PURE__`, comentarios mágicos de webpack, `sourceMappingURL` y `#Requires`) cuentan como código. Un fichero creado, borrado, renombrado o con el modo cambiado cuenta siempre.
+  - **Sin cambios**: las señales por ruta y el `kind-mismatch` de un `refactor` que quita una línea de un documento de contrato.
+
+**Verificación directa**: `node scripts/check.js` (5295 tests pasando, 0 fallos y 5 omitidos), 467 de ellos en la fase serie, con los tests de Python OK y los siete targets generados y validados. El E2E de `claude plugin validate` corrió con Claude Code 2.1.309, la versión del CI: con 2.1.336 falla también en `main` (#590). El cambio no tocaba Go ni derivó revisión de confianza.
 
 ## [2.192.0] - 2026-12-04
 
