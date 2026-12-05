@@ -291,6 +291,15 @@ for (const target of Object.keys(ROUTERS)) {
     assert.match(text, /refused with `invalid-source`/, `${target}: an unknown source is refused`);
   });
 
+  // E1.126 (#594): the CLI and the hooks answer in English, so the skills that
+  // drive a long loop with them keep the conversation in the user's language.
+  test(`${target}: IDD and foundation talk to the user in their language, whatever the CLI and the hooks answer in`, (t) => {
+    const { byPath } = generate(t, target);
+    const rule = /Talk to the user in their language, even when the CLI and hooks use English\./;
+    assert.match(byPath.get(PROTOCOL).replace(/\s+/g, " "), rule, `${target}: the protocol sets the conversation language`);
+    assert.match(byPath.get(FOUNDATION).replace(/\s+/g, " "), rule, `${target}: foundation sets the conversation language`);
+  });
+
   test(`${target}: only the IDD protocol, the foundation and registry skills and the SDD handlers carry the runtime marker`, (t) => {
     const { byPath } = generate(t, target);
     // The `_shared` SDD handlers ship without --with-sdd too (PR4c names the runtime there).

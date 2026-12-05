@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.192.2] - 2026-12-05
+
 ### Fixed
-- El E2E de `claude plugin validate` acepta solo el aviso de `bin/` que da Claude Code desde la 2.1.336, el CI pasa a la 2.1.337 y las guías validan sin `--strict` (#590) (claude-bin-warning)
+- **Las skills `idd` y `foundation` piden hablar al usuario en su idioma aunque el CLI y los hooks respondan en inglés** (conversation-language, E1.126, #594).
+  - **Qué pasaba**: en un bucle largo de IDD, tras mucha salida del CLI y de los hooks en inglés, el agente respondía en inglés a un usuario que escribía en español, también en sus preguntas. La skill `idd` solo fijaba el idioma de los artefactos y `foundation` no decía nada.
+  - **Ahora**: las dos skills piden hablar al usuario en su idioma aunque el CLI y los hooks usen inglés, y un test lo comprueba en los siete targets. La skill `idd` no crece: la frase se paga quitando repeticiones, como la línea de `open-facts` de los gates, que repetía la regla 2, y los techos de contexto bajan 4 bytes por target. Las skills de SDD no cambian, porque ya reenvían el idioma a cada fase.
+- **El E2E de `claude plugin validate` acepta solo el aviso de `bin/` que da Claude Code desde la 2.1.336** (claude-bin-warning, E1.125, #590).
+  - **Qué pasaba**: con Claude Code 2.1.336, `claude plugin validate --strict` falla porque el plugin lleva `bin/ospec` y `bin/ospec.cmd`, y con él fallaban el E2E y el pre-commit en local. El CI seguía en verde porque fijaba la 2.1.309.
+  - **Ahora**: el plugin mantiene `bin/`, que Claude Code pone en el PATH de la sesión. El E2E lee el informe de `--json` y acepta solo los avisos sobre `bin`, y cualquier otro aviso o error lo sigue haciendo fallar. El CI pasa a la 2.1.337, un test exige que fije la 2.1.336 o una posterior, y las guías de instalación validan sin `--strict` y explican el aviso.
+
+**Verificación directa**: `node scripts/check.js` (5304 tests pasando, 0 fallos y 5 omitidos), 467 de ellos en la fase serie, con los tests de Python OK, los siete targets generados y validados y el E2E de `claude plugin validate` con Claude Code 2.1.336. El cambio no tocaba Go ni derivó revisión de confianza.
 
 ## [2.192.1] - 2026-12-05
 

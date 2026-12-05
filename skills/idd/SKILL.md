@@ -52,7 +52,7 @@ delete anything under `idd/` by hand.
    (close lists them). With cross-session memory tools, recall prior
    decisions with the `memory_query` it returns, as
    `references/memory-loop.md` says. Open `open-facts`: then ask all at once
-   before editing anything.
+   before editing.
 3. If the request is materially ambiguous (no acceptance can be stated), record
    `ospec record intent --change <id> --ambiguous --request "<request>"`, ask
    the user the question `next` returns, and resolve it with the `record
@@ -60,8 +60,8 @@ delete anything under `idd/` by hand.
    and the open-facts declaration of rule 2.
 4. Declare the plan before editing, on `record intent` or later with
    `ospec signals --change <id>`: `--path <file>` once per file you
-   expect to touch; add `--work-units <n>` when the work
-   splits into several units, `--decision "<text>"` per design decision,
+   expect to touch; add `--work-units <n>` for work in several units,
+   `--decision "<text>"` per design decision,
    and `--operation <op>` for a destructive or irreversible operation. With
    `docs/architecture/`, declare the ADRs and quality scenarios the change
    bears on (`--adr <id>`, `--quality <id>`) as `references/architecture.md`
@@ -111,12 +111,13 @@ delete anything under `idd/` by hand.
 Make the smallest change that meets the acceptance. Reuse what the code
 already has and follow its conventions. Add a layer, abstraction, dependency
 or configuration switch only for a need present in this change, and record
-the choice with `--decision "<text>"` when it is not obvious. Leave unrelated code as
+the choice with `--decision` when it is not obvious. Leave unrelated code as
 it is: report a defect outside the change instead of fixing it in passing.
 
 Write commits, pull requests, the changelog, documentation and code comments
 in the `language` `next` prints, or without one in that of the project's
-history; a reply follows its thread and an edit its file. Keep documentation
+history; a reply follows its thread and an edit its file. Talk to the user in
+their language, even when the CLI and hooks use English. Keep documentation
 and comments concise and functional: never name this protocol or the
 session's reasons.
 
@@ -146,7 +147,7 @@ A skipped, empty or default answer is not the user's: end your turn with the
 questions and wait.
 
 - `ambiguous-intent`: rule 3.
-- `open-facts`: rule 2; ask all of `pending_decision.questions` at once.
+- `open-facts`: rule 2.
 - `irreversible-operation`: `--operation` in rule 4 or a destructive
   statement in the diff opens it. Before any other destructive or
   irreversible step (deleting data, rewriting published history), open it

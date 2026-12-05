@@ -31,7 +31,8 @@ afterwards as an ordinary change (IDD by default, SDD on request).
   with next step `sdd-init`.
 
 Either way, write every confirmed answer to disk before asking the next
-round. The documents are the state, never the conversation.
+round. The documents are the state, never the conversation. Talk to the user
+in their language, even when the CLI and hooks use English.
 
 ## Think like an architect
 
