@@ -231,7 +231,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.108** | `auto-conductor` (`ospec auto start`, `status`, `resume` y `stop` trabajan una cola explícita de peticiones con una sesión de Claude Code sin interfaz nueva por cambio, en el modo de permisos `auto`: el conductor responde `open-facts` con la fuente `delegated`, para en el resto de gates, solo avanza con el `close` en disco, hace el commit de cada cambio y respeta sus topes; la respuesta delegada exige la ejecución registrada en `.ospec/auto/`; Antigravity pasa a E1.110; absorbe E5.5; en v2.189.0) | feature |
 | `done` | **E1.109** | `execution-mode-choice` (con dos o más fases pendientes en `docs/roadmap.md`, `ospec next` sin cambio abierto y `ospec close` devuelven `execution_mode` con la cola y la orden `ospec auto start`; las skills `idd` y `foundation` preguntan interactivo, el de por defecto, o automático, y al elegir automático la sesión lanza el conductor y recibe su final y sus bloqueos; en v2.190.0) | feature |
 | `done` | **E1.110** | `auto-conductor-hosts` (el conductor de E1.108 en Antigravity, Codex, OpenCode, Copilot CLI y Cursor, cada uno tras verificarlo en vivo; el host que no puede queda `unavailable` con su motivo; topes de gasto opcionales; en v2.191.0) | feature |
-| `pending` | **E1.111** | `auto-run-permission-policy` (en la ejecución automática, una orden de `DENY_RULES` nunca corre, una de `ASK_RULES` o la lectura de un secreto para la ejecución para el usuario como un gate, y el resto corre sin preguntar, igual en todos los hosts; en cadena: la política en los hooks y el conductor, E1.116 y un tramo por host) | feature |
+| `pending` | **E1.111** | `auto-run-permission-policy` (en la ejecución automática, una orden de `DENY_RULES` nunca corre, una de `ASK_RULES` o la lectura de un secreto para la ejecución para el usuario como un gate, y el resto corre sin preguntar, igual en todos los hosts; en cadena: la política en los hooks y el conductor, E1.116 y un tramo por host; quedan Antigravity como tramo 5 y, detrás de E1.121 y E1.112 a E1.114, Codex y Copilot como tramos 6 y 7) | feature |
 | `pending` | **E1.112** | `stop-nudge-waits` (el nudge del hook `Stop` calla mientras el agente espera una tarea en segundo plano o la respuesta del usuario a una pregunta fuera del catálogo de gates; #569) | feature |
 | `pending` | **E1.113** | `check-declarations-first` (`ospec check` pide las declaraciones que salen del diff, como el impacto sobre un ADR nuevo, antes de correr los checks, para no correr la batería dos veces; #570) | feature |
 | `pending` | **E1.114** | `check-evidence-reuse` (la entrega no repite la batería completa cuando, desde la evidencia de `ospec check`, solo cambió lo que escribe `ospec close`; #571) | feature |
@@ -241,6 +241,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.118** | `cites-checked-at-record` (`record intent` rechaza una cita de código fuera del plan, y `check` avisa de una cita cuya línea cambió; #575) | feature |
 | `pending` | **E1.119** | `attribution-body-same-command` (el guard de atribución explica cómo seguir, o comprueba el texto, cuando la misma orden genera el `--body-file` que usa; #576) | feature |
 | `pending` | **E1.120** | `changelog-code-spans` (la línea del changelog conserva los espacios dentro de un bloque de código y no repite el `(<cambio>)` que ya trae; #577) | bugfix |
+| `pending` | **E1.121** | `opencode-install-discovery` (#580: OpenCode no carga parte de lo que instala ospec aunque el doctor lo dé por bueno: el glob relativo de las instrucciones globales, las skills del proyecto fuera de su sitio, `opencode.json` sobrescrito, el formato 2.x y la carpeta de configuración fija; detrás del tramo 5 de E1.111) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -338,6 +339,8 @@ E1.112 a E1.120 entraron el 2026-11-27, al terminar E1.110: son las fricciones c
 El 2026-11-27, al verificar en vivo el tramo 1 de E1.111, el usuario adelantó E1.116 como tramo 2 de esa cadena, por delante de los tramos por host: en la ejecución automática, una orden de ospec que cita una orden crítica en su `--request` o en una recomendación se deniega y para la ejecución con una petición que no es la orden.
 
 E5.16 `content-export` entró el 2026-12-04, un encargo de la sesión de retama-docs (su M1a): retama-docs genera los PDF de los documentos del cliente con un contrato de contenido versionado y no puede seguir su roadmap sin la exportación de ospec. El usuario lo colocó por delante del tramo 5 de E1.111, que espera a que inicie sesión en Codex, Copilot y Antigravity, y aceptó que su versión publique también lo que haya en `[Unreleased]`: los tramos 1 a 4 de E1.111 y E1.116. Se entrega en una cadena de tres PR.
+
+El 2026-12-05, con el tramo 5 de E1.111 por empezar, el usuario cambió el orden según los hosts a los que tiene acceso: suscripción en Claude Code y Antigravity, modelos gratuitos en OpenCode y uso limitado en Codex, Copilot y Cursor. Antigravity pasa a tramo 5, porque se puede verificar entero y es el único host con un fallo conocido en las reglas `ask`. Detrás va E1.121 `opencode-install-discovery` (#580), que se verifica con los modelos gratuitos de OpenCode, y después E1.112, E1.113 y E1.114, que se hacen enteros con Claude y bajan lo que cuesta cada cambio. Codex y Copilot quedan como tramos 6 y 7, con una sola prueba en vivo corta con la cuota gratuita, y detrás siguen E1.115 y E1.117 a E1.120, por delante de E1.79.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -479,7 +482,7 @@ A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 �
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 ─ E1.116 ─ E1.112 ─ E1.113 ─ E1.114 ─ E1.115 ─ E1.117 ─ E1.118 ─ E1.119 ─ E1.120 ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 4, con E1.116 como tramo 2) ─ E1.111 (tramo 5, Antigravity) ─ E1.121 ─ E1.112 ─ E1.113 ─ E1.114 ─ E1.111 (tramos 6 y 7, Codex y Copilot) ─ E1.115 ─ E1.117 ─ E1.118 ─ E1.119 ─ E1.120 ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
    ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ PR5…PR8 ─ E1.52 ─ E1.59 ─ E1.60 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7
 D: E4.14 ─ E4.6 (corrida de validación) ─ E4.18 ─ E4.4 ─ E4.13 ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E1.28 espera a que E1.30 cumpla su criterio de hecho: su plazo del 2026-10-29 quedó fallido el 2026-10-26.
@@ -498,7 +501,8 @@ Fuera del orden ▶: E1.88 (R13), E1.89, E1.90, E1.91 y E5.9 (con R10)
 
 Modo automático (2026-11-24, por delante de E1.79):
 E1.107 ─ E1.108 ─┬─ E1.109
-                 └─ E1.110 ─ E1.111 (con E1.116 como tramo 2) ─ E1.112 … E1.120 (fricciones del harness)
+                 └─ E1.110 ─ E1.111 tramos 1 a 5 (con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.113 ─ E1.114
+                    ─ E1.111 tramos 6 y 7 ─ E1.115 … E1.120 (fricciones del harness)
 ```
 
 E2.1 y E2.2 pueden empezar antes de E1.2 si E1 se retrasa, guardando su estado con escrituras atómicas propias hasta que `record` exista.
@@ -1874,11 +1878,12 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Tramo 2:** E1.116, para que una orden de `ospec` que solo cita una orden crítica no pare la ejecución.
 - **Tramo 3 (Cursor):** en vivo (2026.11.22), `cursor-agent -p --trust` ejecuta los hooks del usuario y del repositorio con la marca: una orden normal corrió, `rm -rf` se denegó dejando su petición y el push forzado quedó bloqueado. Pero tras aprobar, la orden se volvía a parar: Cursor pasa cada orden por `preToolUse` y `beforeShellExecution`, y cada lectura por `preToolUse` y `beforeReadFile`, y el lanzador adaptaba cada forma a una entrada distinta, así que la clave solo casaba con una. El usuario eligió las recomendaciones: los dos hooks reciben la misma llamada (la orden y su directorio, sin el `timeout`; la ruta leída), y la ejecución no arranca (`host-guard`) si ningún hook `preToolUse` de ospec en Cursor para una orden crítica de prueba, como pasaba con su instalación 2.190.0. En la prueba se agotó el plan de Cursor, que `cursor-agent` solo comunica por stderr con salida 1: la ejecución fallaba en vez de pararse como `paused`, y eso también queda arreglado. La ejecución completa tras `--allow` queda sin verificar en vivo hasta que haya plan.
 - **Tramo 4 (OpenCode):** en vivo (2.0.32, modelo gratuito `deepseek-v4.1-flash-free`), con la marca el plugin de ospec deniega `rm -rf` dejando su petición, bloquea el push forzado y deja correr el resto. La ejecución paró como `blocked at permission` y, tras `--allow`, corrieron las órdenes aprobadas y cerró el cambio con su commit en 2 turnos. OpenCode aplica una sola copia de ospec por `id`, la del usuario cuando la hay, y con la instalación del usuario (2.190.0), anterior a la política, el `ask` de `rm -rf` pasaba al permiso de OpenCode y `--auto` lo aprobaba. El usuario eligió que toda copia de ospec que carga OpenCode (la del usuario, la de `OPENCODE_CONFIG_DIR` y la del repositorio) pare una orden crítica de prueba antes del primer turno y al reanudar; si no, la ejecución no arranca (`host-guard`).
+- **Tramos que faltan (orden del 2026-12-05):** el 5 es Antigravity, el único host con un fallo conocido en las reglas `ask`: sin `--mode auto`, una orden de `ASK_RULES` se ejecuta sin preguntar. Detrás van E1.121, E1.112, E1.113 y E1.114, y después el 6, Codex, con los hooks aprobados y sin aprobar, y el 7, Copilot. En esos dos, el código y los tests de contrato no necesitan el host, y la prueba en vivo es una sola y corta con la cuota gratuita; si se agota, esa parte queda aparcada y `docs/target-capabilities.md` lo dice, como en Cursor. Cada tramo que falta publica su propia versión.
 
 ### E1.112 — `stop-nudge-waits`
 
 - **Problema:** El hook `Stop` bloquea el fin de turno cuando hay un cambio abierto con un paso pendiente y ningún gate abierto (`stopNudge` de `scripts/hooks/lib/idd-nudge.js` y `iddnudge.go`). No distingue esperar una tarea en segundo plano, como las pruebas en vivo de E1.110, de una pregunta al usuario fuera del catálogo de gates, como ampliar permisos de Copilot. En la entrega costó unos seis turnos de más.
-- **Depende de:** E1.111, por orden del usuario.
+- **Depende de:** el tramo 5 de E1.111 y E1.121, por orden del usuario del 2026-12-05; va por delante de los tramos 6 y 7.
 - **Alcance:** Un gate genérico para una pregunta fuera del catálogo, con el que el nudge calla, y una forma de declarar la espera de una tarea en segundo plano, con caducidad; paridad entre Node y Go.
 - **Hecho cuando:** una pregunta registrada fuera de los gates y la espera de una tarea en segundo plano no reciben el nudge, con tests en Node y Go.
 - **Issue:** #569.
@@ -1886,7 +1891,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.113 — `check-declarations-first`
 
 - **Problema:** `ospec check` corre la batería entera y solo después pide las declaraciones que salen del diff. En `auto-host-copilot` pidió el impacto sobre los ADR 0004 y 0011 tras unos seis minutos de checks, y su evidencia exigió otro `check` completo.
-- **Depende de:** E1.111, por orden del usuario.
+- **Depende de:** E1.112, por orden del usuario del 2026-12-05; va por delante de los tramos 6 y 7 de E1.111.
 - **Alcance:** Calcular primero las señales y las declaraciones que faltan, y parar sin correr los checks dando sus órdenes; o enseñarlas en `ospec next` a partir del diff.
 - **Hecho cuando:** un diff con un ADR nuevo sin declarar hace que `ospec check` lo pida sin correr los checks, y tras declararlo basta un `check`.
 - **Issue:** #570.
@@ -1894,7 +1899,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.114 — `check-evidence-reuse`
 
 - **Problema:** En cada tramo de E1.110 la batería completa corrió dos o tres veces sobre casi el mismo árbol: `ospec check`, y después, por la regla 5 de AGENTS.md, antes del push, aunque `ospec close` solo añadió el archivo del cambio y la línea del changelog.
-- **Depende de:** E1.111, por orden del usuario.
+- **Depende de:** E1.113, por orden del usuario del 2026-12-05; va por delante de los tramos 6 y 7 de E1.111.
 - **Alcance:** Que `ospec close` diga qué evidencia cubre el árbol final cuando el diff desde ella solo toca lo que escribe `close`, y que AGENTS.md la acepte; o una caché de la batería por fase y por hash de lo que lee.
 - **Hecho cuando:** tras `check` y `close`, el push no exige otra batería cuando solo cambió lo que escribe `close`, con un test de cuándo sigue valiendo la evidencia.
 - **Issue:** #571.
@@ -1953,6 +1958,15 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Alcance:** Colapsar los saltos de línea pero conservar los espacios dentro de un bloque de código, y no añadir `(<cambio>)` cuando la línea ya termina con él, o rechazarlo en `record changelog`.
 - **Hecho cuando:** una línea con un bloque de código de espacios dobles llega igual al changelog, y una que ya termina con `(<cambio>)` no lo repite, con tests.
 - **Issue:** #577.
+
+### E1.121 — `opencode-install-discovery`
+
+- **Problema:** con ospec instalado en OpenCode, `validate-opencode.js` y `ospec doctor` no dan errores, pero OpenCode no carga parte de lo instalado (#580, auditado contra v2.191.0 y comprobado en el código el 2026-12-05). El instalador global añade a `~/.config/opencode/opencode.json` el glob relativo `instructions/*.md` (`scripts/configure/install-global-opencode.js`), que según #580 OpenCode resuelve desde el proyecto, así que dentro de un repositorio no carga el router ni la regla de atribución; `ospec doctor` lo da por bueno (`OPENCODE_INSTRUCTIONS` en `scripts/lib/ospec-doctor-hosts.js`). La instalación en el proyecto deja las skills en `skills/` de la raíz, donde OpenCode no las descubre, y copia `opencode.json` encima del que hubiera. Los servidores MCP salen en el formato 1.x (`mcp.<nombre>` con `enabled`), `opencode.jsonc` se ignora y los agentes llevan el mapa `tools:`. El instalador global fija `~/.config/opencode` sin mirar `XDG_CONFIG_HOME` ni `OPENCODE_CONFIG_DIR`; el doctor ya respeta `XDG_CONFIG_HOME`.
+- **Depende de:** el tramo 5 de E1.111, por orden del usuario del 2026-12-05.
+- **Alcance:** que OpenCode cargue las instrucciones globales dentro de un proyecto (un bloque marcado en `~/.config/opencode/AGENTS.md` con `scripts/configure/instruction-block.js`, como en Codex, o rutas absolutas), que descubra las skills del proyecto, que `opencode.json` se fusione en vez de sobrescribirse, el formato 2.x y `opencode.jsonc`, y la carpeta de `XDG_CONFIG_HOME` y `OPENCODE_CONFIG_DIR`; `ospec doctor` y `validate-opencode.js` comprueban lo nuevo.
+- **Targets:** OpenCode.
+- **Hecho cuando:** en OpenCode 2.x, dentro de un proyecto, la sesión carga el router y la regla de atribución y lista las skills de ospec, verificado en vivo con un modelo gratuito, y `ospec doctor` da error con la instalación anterior, con tests de cada defecto.
+- **Issue:** #580.
 
 ### E1.99 — `own-stack-skills`
 

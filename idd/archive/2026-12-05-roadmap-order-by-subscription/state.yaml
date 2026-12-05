@@ -1,0 +1,71 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-order-by-subscription",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "si, hazlo como recomiendas",
+    "requested_at": "2026-12-05T09:06:41.455Z",
+    "kind": "docs",
+    "summary": "El roadmap adelanta Antigravity como tramo 5 de E1.111, coloca #580 detrás como E1.121 y pasa E1.112 a E1.114 por delante de los tramos de Codex y Copilot",
+    "acceptance": "docs/roadmaps/harness-evolution.md tiene Antigravity como tramo 5 de E1.111, E1.121 (#580, con la etiqueta roadmap:E1.121) con fila, ficha y lugar justo detrás, E1.112 a E1.114 después, Codex y Copilot como tramos 6 y 7, y E1.115 a E1.120 detrás de ellos"
+  },
+  "facts": {
+    "basis": "Es documentación del roadmap: el usuario aceptó el orden recomendado (Antigravity, #580, E1.112 a E1.114, Codex y Copilot) y cada defecto de #580 se comprobó en el código antes de escribirlo"
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 872
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-05T09:10:01.553Z",
+      "detail": {
+        "tree": "sha256:da6b4e55d5a1a7a5162559e96553bda206254b7daa5d50ac590cb37ec6b2753d",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "52fc864162fcaa67dcb4fdd516f0053b85d7531f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b52bdace1a8b3a216e932861ceb521d27bedcfea526cbfdc55981f2df4976330",
+      "tree": "sha256:da6b4e55d5a1a7a5162559e96553bda206254b7daa5d50ac590cb37ec6b2753d",
+      "recorded_at": "2026-12-05T09:10:01.553Z"
+    }
+  ],
+  "closed_at": "2026-12-05T09:10:01.627Z"
+}
