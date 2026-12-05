@@ -344,7 +344,7 @@ Generate from the actual repository root without external CLIs:
 
 Drive the real `claude` CLI (self-skips when not installed):
 
-- The `claude plugin validate --strict` command MUST exit 0 against a freshly generated claude plugin tree.
+- The `claude plugin validate --strict --json` command against a freshly generated claude plugin tree MUST report no error and no warning other than the one whose `path` is `bin`, and MUST exit 0 or fail only because of that warning. Claude Code 2.1.336 and later warn that claude.ai refuses a plugin with files in `bin/`; the plugin keeps `bin/ospec` because Claude Code puts `bin/` on the session PATH, where `! ospec router install` runs (#590).
 
 The E2E suite uses the same binary probe order as `resolveClaudeBin` (`claude`, `claude.cmd`, `claude.exe`).
 

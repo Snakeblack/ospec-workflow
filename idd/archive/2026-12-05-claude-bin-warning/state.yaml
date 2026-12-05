@@ -1,0 +1,442 @@
+{
+  "schema": "idd-state/v1",
+  "change": "claude-bin-warning",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (issue #590: Claude Code 2.1.336 rechaza el plugin en plugin validate --strict porque bin/ tiene ficheros; el usuario eligió mantener bin/: el E2E valida con --json y acepta solo ese aviso, y se sube la versión fijada en el CI)",
+    "requested_at": "2026-12-05T17:21:25.860Z",
+    "kind": "bug",
+    "summary": "El E2E de claude plugin validate acepta solo el aviso de bin/ que da Claude Code 2.1.336, y el CI fija una versión actual",
+    "acceptance": "Con Claude Code 2.1.336 y con la versión fijada en el CI, el E2E 'the real claude CLI validates the generated claude plugin tree' pasa sobre el árbol de Claude con bin/ospec y bin/ospec.cmd; cualquier otro aviso o error de validate --strict lo sigue haciendo fallar"
+  },
+  "facts": {
+    "open": [
+      "¿Qué aviso se acepta: cualquiera con path 'bin' en el informe JSON (recomendado, no depende del texto), o además uno cuyo mensaje nombre bin/?",
+      "¿A qué versión de Claude Code se sube el CI: 2.1.336, la instalada aquí y con la que se encontró el fallo, o 2.1.337, la última publicada?",
+      "Las guías de instalación (EN/ES) mandan ejecutar 'claude plugin validate --strict dist/claude', que ahora falla por ese aviso: ¿pasan a 'claude plugin validate' sin --strict con una nota de que el único aviso esperado es el de bin/ (recomendado), o mantienen --strict con esa nota?",
+      "Los README dicen que 'claude plugin validate --strict' da 0/0 en local y que Validate Harness no ejecuta el CLI de Claude, falso desde que el job de Ubuntu lo instala y el E2E lo corre (1d2f2597): ¿se corrige en este cambio, con el test de docs-lint que exige 'locally' (recomendado), o solo se quita el 0/0?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      ".github/workflows/validate-harness.yml",
+      "README.es.md",
+      "README.md",
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/install/spec.md",
+      "scripts/configure/e2e.test.js",
+      "scripts/docs-lint.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Se mantiene bin/ en el plugin de Claude: Claude Code lo mete en el PATH de la sesión y de eso depende '! ospec router install'; el directorio de claude.ai no es un canal de ospec",
+      "El E2E lee el informe de --strict --json y acepta los avisos con path 'bin' sin mirar su texto: el mensaje puede cambiar entre versiones de Claude Code; un error, aunque sea de bin, sigue fallando",
+      "Un test exige que Validate Harness fije Claude Code 2.1.336 o posterior, para que el CI siga cubriendo la aceptación del aviso de bin/ (respuesta del usuario: opción 1, ante el bloqueo de repro-test por la contraprueba)",
+      "docs-lint reconoce que un workflow ejecuta la validación de Claude cuando instala el CLI antes de check.js, cuyo E2E la corre"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 882
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 882
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 882
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 882
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El árbol de Claude sigue saliendo de la transformación de la fuente común, con bin/ como en los demás targets; solo cambia cómo el E2E juzga el informe de claude plugin validate sobre ese árbol generado"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "No cambia el runtime ni sus dependencias: el CLI de Claude Code solo lo instala el CI para el E2E"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "No añade llamadas de red al CLI, los hooks ni las skills: el cambio está en un test E2E, el CI y la documentación"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "none",
+      "reason": "No cambia el generador ni los fixtures golden: todos los targets siguen llevando bin/ospec"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 882,
+      "answer": "todas las recomendadas (1: aceptar el aviso por path 'bin' sin mirar el texto; 2: subir el CI a 2.1.337 tras verificarla en local; 3: las guías pasan a 'claude plugin validate' sin --strict con una nota sobre el aviso de bin/; 4: corregir en este cambio los README y el test de docs-lint)",
+      "source": "user",
+      "resolved_at": "2026-12-05T17:22:48.825Z",
+      "resolved_turn": 883
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-05T17:23:52.665Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data or documentation, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-05T17:28:19.392Z",
+      "detail": {
+        "tree": "sha256:51d48b3d7be45508f1931adeb570dd6ac527510cdb3b813b9d25e72c109fc467",
+        "runs": [
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-05T17:28:19.392Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity none"
+        ],
+        "records": [],
+        "tree": "sha256:51d48b3d7be45508f1931adeb570dd6ac527510cdb3b813b9d25e72c109fc467",
+        "fitness": [
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-05T17:30:33.649Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-10",
+        "counterproof_skipped": "check test fails on the base without the tests of the diff (counterproof run-13): the worktree lacks something the tests need, such as a build or a dependency it does not link, so the red proves nothing"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-05T17:33:06.718Z",
+      "detail": {
+        "tree": "sha256:3e9878491ee8dbb836aa11443a6104c1a2ff3bdd43997ca2093986af1b73be4c",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-05T17:33:06.718Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity none"
+        ],
+        "records": [],
+        "tree": "sha256:3e9878491ee8dbb836aa11443a6104c1a2ff3bdd43997ca2093986af1b73be4c",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-05T17:33:06.833Z"
+    }
+  ],
+  "base": "6ca7f8eba67ed2b5cff98c402ed7134556a42de6",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"claude plugin\" scripts/configure/e2e.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:3b9bf59431ed04345d88629b6922c6091adce5946789d4db1bc1b7b0ca9d4211",
+      "tree": "sha256:0b13e3eef71780cdc16743330a11e566648501469c09a73481b43e6eb4e5c978",
+      "recorded_at": "2026-12-05T17:23:29.058Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"claude plugin\" scripts/configure/e2e.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c2be731ee8b741d59e4918850f6d2d76033b337574fafdc8699657e092c51a66",
+      "tree": "sha256:54e0bf54e2c1ae32f9bd99c9952445999ca9659aac8f775d8fe37e0331b9527f",
+      "recorded_at": "2026-12-05T17:23:52.665Z",
+      "tests": 2
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bd1a323631586b53d4dc4ba02c0a8299585750e3e2c39f35ff5276831048ca21",
+      "tree": "sha256:51d48b3d7be45508f1931adeb570dd6ac527510cdb3b813b9d25e72c109fc467",
+      "recorded_at": "2026-12-05T17:28:19.392Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dc64ac13e5cfed03d37f8566afc74b102ec1eb31c060094a485efd83a2a11b79",
+      "tree": "sha256:51d48b3d7be45508f1931adeb570dd6ac527510cdb3b813b9d25e72c109fc467",
+      "recorded_at": "2026-12-05T17:28:19.392Z",
+      "tests": 48
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:51d48b3d7be45508f1931adeb570dd6ac527510cdb3b813b9d25e72c109fc467",
+      "recorded_at": "2026-12-05T17:28:19.392Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:68ecf157b0010a5c1fe8648ad1820f55f24f4732b30d9cc2b344ba5a51d28b0e",
+      "tree": "sha256:51d48b3d7be45508f1931adeb570dd6ac527510cdb3b813b9d25e72c109fc467",
+      "recorded_at": "2026-12-05T17:28:19.392Z",
+      "tests": 26
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0a4abfe2596fec9bd1640f986f0f77e2f06ef6d2ab05903b190adb7469c5723a",
+      "tree": "sha256:51d48b3d7be45508f1931adeb570dd6ac527510cdb3b813b9d25e72c109fc467",
+      "recorded_at": "2026-12-05T17:28:19.392Z",
+      "tests": 48
+    },
+    {
+      "id": "run-8",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"claude plugin\" scripts/configure/e2e.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:98523a8c4b05ec834b8e61094c000436519cbb164b4fcbfcd7c6525a76907e3b",
+      "tree": "sha256:af8b5e8112d2fa6020c013e04867ed86141a870eae5db46871d2778c3b1a862f",
+      "recorded_at": "2026-12-05T17:28:58.610Z",
+      "tests": 2,
+      "counterproof": [
+        "run-9"
+      ]
+    },
+    {
+      "id": "run-9",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "6ca7f8eba67ed2b5cff98c402ed7134556a42de6",
+      "mount": "sha256:6c9f68e35cbb59342d538d7221ef6d72de78301093d3fd1900b7ea66f31b62e6",
+      "command": "node --test --test-name-pattern=\"claude plugin\" scripts/configure/e2e.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5dea59dac2270829caa22be3821b52b9894a1e79bcd3f7dd8f5e83fda196d477",
+      "tree": "sha256:af8b5e8112d2fa6020c013e04867ed86141a870eae5db46871d2778c3b1a862f",
+      "recorded_at": "2026-12-05T17:28:58.610Z",
+      "tests": 2
+    },
+    {
+      "id": "run-10",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"claude plugin\" scripts/configure/e2e.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:032f122a1816d4808edc4e41fef409630c35ad74ed07a4658c2020de4ff3e626",
+      "tree": "sha256:eb7c65813909de9e18dac58528ea82f794de30ccf5d37a4bf04e88d8425b16ae",
+      "recorded_at": "2026-12-05T17:30:33.649Z",
+      "tests": 3
+    },
+    {
+      "id": "run-11",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "6ca7f8eba67ed2b5cff98c402ed7134556a42de6",
+      "mount": "sha256:6bfa0394075171d4941e15c3df19edf57666ae3b769597a414880465181630cc",
+      "command": "node --test --test-name-pattern=\"claude plugin\" scripts/configure/e2e.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:062abc1ac08e69e4ac13bf24a96008d0bde75df30883da4a8ba06b0f60f83df1",
+      "tree": "sha256:eb7c65813909de9e18dac58528ea82f794de30ccf5d37a4bf04e88d8425b16ae",
+      "recorded_at": "2026-12-05T17:30:33.649Z"
+    },
+    {
+      "id": "run-12",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "6ca7f8eba67ed2b5cff98c402ed7134556a42de6",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=\"claude plugin\" scripts/configure/e2e.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:9a3a2221f7ccd10c3ed94c0f0f20ae29895d177472653ef83bdfab39d9c54548",
+      "tree": "sha256:eb7c65813909de9e18dac58528ea82f794de30ccf5d37a4bf04e88d8425b16ae",
+      "recorded_at": "2026-12-05T17:30:33.649Z"
+    },
+    {
+      "id": "run-13",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "name": "test",
+      "base": "6ca7f8eba67ed2b5cff98c402ed7134556a42de6",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:0e99bbdfd42da851acbb7097274936002b40ff6a1fad1965b7af58eb1e3a7198",
+      "tree": "sha256:eb7c65813909de9e18dac58528ea82f794de30ccf5d37a4bf04e88d8425b16ae",
+      "recorded_at": "2026-12-05T17:30:33.649Z"
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:909d5e113e0e65b62daa90c83700aad68bee90f95188a462c1d5aa0c355ccac3",
+      "tree": "sha256:3e9878491ee8dbb836aa11443a6104c1a2ff3bdd43997ca2093986af1b73be4c",
+      "recorded_at": "2026-12-05T17:33:06.718Z"
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4fd5c2e9e250119f61becf2d5eb15c90b78324d4db6e6ab2d335d6fb1deacfac",
+      "tree": "sha256:3e9878491ee8dbb836aa11443a6104c1a2ff3bdd43997ca2093986af1b73be4c",
+      "recorded_at": "2026-12-05T17:33:06.718Z",
+      "tests": 48
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:3e9878491ee8dbb836aa11443a6104c1a2ff3bdd43997ca2093986af1b73be4c",
+      "recorded_at": "2026-12-05T17:33:06.718Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:34ed1903c62cd7d1f1399bd580d20428e1dbcab99e9470aff8abdb5bff22f61a",
+      "tree": "sha256:3e9878491ee8dbb836aa11443a6104c1a2ff3bdd43997ca2093986af1b73be4c",
+      "recorded_at": "2026-12-05T17:33:06.718Z",
+      "tests": 26
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6fa7412bb3999130a53d74426622665daa494a8417fc39822a0b187afa0c17b5",
+      "tree": "sha256:3e9878491ee8dbb836aa11443a6104c1a2ff3bdd43997ca2093986af1b73be4c",
+      "recorded_at": "2026-12-05T17:33:06.718Z",
+      "tests": 48
+    }
+  ],
+  "closed_at": "2026-12-05T17:33:06.833Z"
+}
