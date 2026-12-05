@@ -22,7 +22,7 @@ function build(target, options = {}) {
 }
 
 function extrasIn(paths) {
-  return EXTRA_SKILLS.filter((name) => paths.some((p) => p.startsWith(`skills/${name}/`)));
+  return EXTRA_SKILLS.filter((name) => paths.some((p) => p.startsWith(`skills/${name}/`) || p.startsWith(`.opencode/skills/${name}/`)));
 }
 
 test("the extras package lists the six skills of the audit, each present in the source", () => {

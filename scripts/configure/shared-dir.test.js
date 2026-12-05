@@ -55,8 +55,9 @@ test("every target's orchestrator names its _shared handlers through the install
     const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const named = [...text.matchAll(new RegExp(`${escaped}([A-Za-z0-9][A-Za-z0-9._-]*\\.md)`, "g"))].map((m) => m[1]);
     assert.ok(new Set(named).size >= 13, `${target}: expected the pointer table and conventions, got ${named.length}`);
+    const sharedBase = target === "opencode" ? path.join(out, ".opencode", "skills", "_shared") : path.join(out, "skills", "_shared");
     for (const name of new Set(named)) {
-      assert.ok(fs.existsSync(path.join(out, "skills", "_shared", name)), `${target}: ${name} is not shipped`);
+      assert.ok(fs.existsSync(path.join(sharedBase, name)), `${target}: ${name} is not shipped`);
     }
     if (target === "claude") assert.ok(!text.includes(SHARED_DIR_MARKER), "claude needs no install-time marker");
   }
@@ -283,18 +284,20 @@ test("setup:vscode keeps the previous dist tree when preparing the new build fai
 });
 
 for (const target of ["opencode", "github-copilot"]) {
-  test(`install-target ${target} names the repository's skills/_shared, relative to the repository root`, (t) => {
+  test(`install-target ${target} names the repository's _shared dir, relative to the repository root`, (t) => {
     const sourceDir = stageRealSource(t);
     const repo = tmpDir(t, "ospec-shared-repo-");
     const io = quiet();
     const exitCodeTarget = {};
     const { main } = require("./install-target.js");
-    main([target, repo, "--source", sourceDir, "--no-validate", "--with-sdd"], { ...io, exitCodeTarget });
+    main([target, repo, "--source", sourceDir, "--no-validate", "--with-sdd"], { ...io, env: {}, exitCodeTarget });
     assert.equal(exitCodeTarget.exitCode, undefined, io.stderr.chunks.join(""));
     const orchestratorRel = target === "opencode" ? ".opencode/agents/ospec-workflow.md" : ".github/agents/sdd-orchestrator.agent.md";
-    assertRendered(path.join(repo, orchestratorRel), path.join(sourceDir, "dist", target, orchestratorRel), "skills/_shared");
-    assert.ok(fs.existsSync(path.join(repo, "skills", "_shared", "gate-4r-review.md")));
-    assertRuntime(repo, ".", path.join(repo, "scripts", "ospec.js"));
+    const expectedShared = target === "opencode" ? ".opencode/skills/_shared" : "skills/_shared";
+    assertRendered(path.join(repo, orchestratorRel), path.join(sourceDir, "dist", target, orchestratorRel), expectedShared);
+    assert.ok(fs.existsSync(path.join(repo, ...expectedShared.split("/"), "gate-4r-review.md")));
+    const skillsRoot = target === "opencode" ? path.join(repo, ".opencode") : repo;
+    assertRuntime(skillsRoot, ".", path.join(repo, "scripts", "ospec.js"));
   });
 }
 

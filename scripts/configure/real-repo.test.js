@@ -355,14 +355,14 @@ test("real repo: opencode output passes its own validator", (t) => {
   assert.deepEqual(result.errors, [], `validator errors:\n${result.errors.join("\n")}`);
 });
 
-test("real repo: opencode ships every source skill file the agents read by path", (t) => {
+test("real repo: opencode ships every source skill file under .opencode/skills", (t) => {
   const out = tmpOut(t);
   runConfigure({ sourceDir: ROOT, target: "opencode", outDir: out, validate: false, withSdd: true });
 
   const sourceSkills = walk(ROOT, "skills").filter((rel) => rel.endsWith(".md") && !isExtraSkillPath(rel));
   assert.ok(sourceSkills.length > 0, "source must contain skills to test");
   for (const rel of sourceSkills) {
-    assert.ok(fs.existsSync(path.join(out, rel)), `skill dropped from opencode output: ${rel}`);
+    assert.ok(fs.existsSync(path.join(out, ".opencode", rel)), `skill dropped from opencode output: .opencode/${rel}`);
   }
 });
 
@@ -444,11 +444,10 @@ test("real repo: sdd-clarify agent propagates to all four targets", (t) => {
 });
 
 test("real repo: sdd-clarify skill propagates to opencode and github-copilot", (t) => {
-  const skillRel = "skills/sdd-clarify/SKILL.md";
-
   for (const target of ["opencode", "github-copilot"]) {
     const out = tmpOut(t);
     runConfigure({ sourceDir: ROOT, target, outDir: out, validate: false, withSdd: true });
+    const skillRel = target === "opencode" ? ".opencode/skills/sdd-clarify/SKILL.md" : "skills/sdd-clarify/SKILL.md";
     assert.ok(
       fs.existsSync(path.join(out, skillRel)),
       `sdd-clarify SKILL.md missing from ${target} output`
@@ -487,8 +486,9 @@ test("real repo: all six targets preserve the signal-driven clarify gate", (t) =
     );
     assert.doesNotMatch(orchestrator, /validate-phase\.js[^\n]*sdd-clarify/i);
 
+    const skillsBase = target === "opencode" ? path.join(out, ".opencode", "skills") : path.join(out, "skills");
     const handler = fs.readFileSync(
-      path.join(out, "skills", "_shared", "clarify-routing.md"),
+      path.join(skillsBase, "_shared", "clarify-routing.md"),
       "utf8",
     );
     assert.match(handler, /function shouldRunClarify\(signals\)/, `${target}: predicate missing`);
@@ -545,14 +545,15 @@ test("real repo: the handbook skill and its web scaffold ship in every install; 
 
   for (const [target, expectedPath] of Object.entries(targetPaths)) {
     const plain = tmpOut(t);
+    const skillsBase = target === "opencode" ? path.join(plain, ".opencode", "skills") : path.join(plain, "skills");
     runConfigure({ sourceDir: ROOT, target, outDir: plain, validate: false });
-    assert.ok(fs.existsSync(path.join(plain, "skills", "handbook", "SKILL.md")), `${target}: the handbook skill ships in every install`);
+    assert.ok(fs.existsSync(path.join(skillsBase, "handbook", "SKILL.md")), `${target}: the handbook skill ships in every install`);
     assert.ok(
-      fs.existsSync(path.join(plain, "skills", "handbook", "assets", "web-doc-template", "scripts", "sync-handbook.mjs")),
+      fs.existsSync(path.join(skillsBase, "handbook", "assets", "web-doc-template", "scripts", "sync-handbook.mjs")),
       `${target}: the web scaffold ships with the handbook skill`
     );
     assert.ok(!fs.existsSync(path.join(plain, expectedPath)), `${target}: the handbook agent is the SDD orchestrator's delegate`);
-    assert.ok(!fs.existsSync(path.join(plain, "skills", "sdd-document")), `${target}: sdd-document is gone`);
+    assert.ok(!fs.existsSync(path.join(skillsBase, "sdd-document")), `${target}: sdd-document is gone`);
 
     const out = tmpOut(t);
     runConfigure({ sourceDir: ROOT, target, outDir: out, validate: false, withSdd: true });
@@ -571,8 +572,9 @@ test("real repo: foundation runs without SDD; its delegate agent ships with SDD 
 
   for (const [target, expectedPath] of Object.entries(targetPaths)) {
     const plain = tmpOut(t);
+    const skillsBase = target === "opencode" ? path.join(plain, ".opencode", "skills") : path.join(plain, "skills");
     runConfigure({ sourceDir: ROOT, target, outDir: plain, validate: false });
-    assert.ok(fs.existsSync(path.join(plain, "skills", "foundation", "SKILL.md")), `${target}: the foundation skill ships in every install`);
+    assert.ok(fs.existsSync(path.join(skillsBase, "foundation", "SKILL.md")), `${target}: the foundation skill ships in every install`);
     assert.ok(!fs.existsSync(path.join(plain, expectedPath)), `${target}: the foundation agent is the SDD orchestrator's delegate`);
 
     const out = tmpOut(t);

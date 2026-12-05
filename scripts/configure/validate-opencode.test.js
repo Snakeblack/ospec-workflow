@@ -78,7 +78,7 @@ test("validate rejects a malformed opencode.json (bad mcp server, non-array inst
   fs.writeFileSync(
     path.join(out, "opencode.json"),
     JSON.stringify(
-      { $schema: "https://opencode.ai/config.json", mcp: { bad: { type: "local" } }, instructions: "x" },
+      { $schema: "https://opencode.ai/config.json", mcp: { servers: { bad: { type: "local" } } }, instructions: "x" },
       null,
       2,
     ),
@@ -218,15 +218,15 @@ test("validate fails when the plugin does not count the end of a turn (E1.49)", 
   }
 });
 
-test("validate requires the skills tree so agent skill references resolve", (t) => {
+test("validate requires the .opencode/skills tree so agent skill references resolve", (t) => {
   const out = tmpOut(t);
   runConfigure({ sourceDir: SOURCE, target: "opencode", outDir: out, validate: false, withSdd: true });
   assert.equal(validate(out).errors.length, 0);
-  fs.rmSync(path.join(out, "skills"), { recursive: true, force: true });
+  fs.rmSync(path.join(out, ".opencode", "skills"), { recursive: true, force: true });
 
   const result = validate(out);
 
-  assert.ok(result.errors.some((error) => error.includes("missing required path: skills")));
+  assert.ok(result.errors.some((error) => error.includes("missing required path: .opencode/skills")));
 });
 
 test("validate rejects residual ${input: placeholder in opencode.json", (t) => {
@@ -234,8 +234,9 @@ test("validate rejects residual ${input: placeholder in opencode.json", (t) => {
   runConfigure({ sourceDir: SOURCE, target: "opencode", outDir: out, validate: false, withSdd: true });
   // Poison the generated opencode.json with an unresolved input placeholder.
   const cfg = JSON.parse(fs.readFileSync(path.join(out, "opencode.json"), "utf8"));
-  cfg.mcp = cfg.mcp || {};
-  cfg.mcp.svc = { type: "local", command: ["npx"], enabled: true, environment: { ["RESIDUAL_KEY"]: "${input:RESIDUAL_KEY}" } };
+  cfg.mcp = cfg.mcp || { servers: {} };
+  cfg.mcp.servers = cfg.mcp.servers || {};
+  cfg.mcp.servers.svc = { type: "local", command: ["npx"], environment: { ["RESIDUAL_KEY"]: "${input:RESIDUAL_KEY}" } };
   fs.writeFileSync(path.join(out, "opencode.json"), JSON.stringify(cfg, null, 2));
 
   const result = validate(out);

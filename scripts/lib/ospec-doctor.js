@@ -872,7 +872,7 @@ async function runDoctor({
 
   const claudeDir = claudeConfigDir({ env, homedir: () => home });
   const claude = detectClaude(claudeDir);
-  const others = hosts.detectHosts({ home, env, platform, parseJsonc });
+  const others = hosts.detectHosts({ home, env, platform, root, parseJsonc });
   const checkout = checkoutVersion(root);
   const hooks = gitHooksDir(root, spawn);
   if (checkout) checkoutChecks(root, hooks, checkout, claude, others, adder("checkout"));
@@ -909,7 +909,7 @@ async function runDoctor({
   sessionDirCheck(root, spawn, project);
   hookGuardCheck(env, project);
   hosts.codexRepoCheck(root, others, project);
-  hosts.opencodeRepoCheck(root, others, { home, env, platform }, project);
+  hosts.opencodeRepoCheck(root, others, { home, env, platform, root, parseJsonc }, project);
 
   const engramSpawn = sharedEngramSpawn(spawn);
   if (target ? target === "claude" : claude) {
@@ -937,6 +937,8 @@ async function runDoctor({
     home,
     env,
     platform,
+    root,
+    parseJsonc,
     spawn,
     execPath,
     budgetBytes: ALWAYS_ON_BUDGET_BYTES,

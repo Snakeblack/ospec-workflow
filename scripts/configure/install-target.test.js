@@ -354,6 +354,7 @@ test("main: an opencode install warns when a global ospec plugin shadows the pro
     main(["opencode", destination, "--source", sourceDir, ...args], {
       runConfigure,
       homedir: () => home,
+      env: {},
       stdout: { write() {} },
       stderr: { write(chunk) { err.push(chunk); } },
       exitCodeTarget: exitObj,

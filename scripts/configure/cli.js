@@ -263,6 +263,12 @@ function pruneStale(outDir, managedRoots, desired, operationObserver = () => {},
       }
     }
     pruneEmptyDirs(absRoot);
+    if (fs.readdirSync(absRoot).length === 0) {
+      mutate("prune", absRoot, () => {
+        observe(operationObserver, { phase, operation: "prune", path: absRoot });
+        fs.rmdirSync(absRoot);
+      });
+    }
   }
 }
 

@@ -444,7 +444,8 @@ test("the handbook agent and the route handler generate for every target with SD
     const result = runConfigure({ sourceDir: ROOT_DIR, target, outDir: out, validate: false, withSdd: true });
     assert.equal(result.exitCode, 0, target);
     assert.ok(fsSync.existsSync(path.join(out, agentPath)), `${target}: ${agentPath}`);
-    assert.ok(fsSync.existsSync(path.join(out, "skills", "_shared", "route-handbook.md")), `${target}: route-handbook.md`);
+    const routePath = target === "opencode" ? path.join(out, ".opencode", "skills", "_shared", "route-handbook.md") : path.join(out, "skills", "_shared", "route-handbook.md");
+    assert.ok(fsSync.existsSync(routePath), `${target}: route-handbook.md`);
   }
 });
 

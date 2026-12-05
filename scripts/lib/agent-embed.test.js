@@ -107,7 +107,8 @@ for (const [target, profile] of Object.entries(PROFILES)) {
         assert.ok(embedded.has(id), `${target}/${name}: «${id}» is referenced but not embedded`);
       }
 
-      const skill = byPath.get(`skills/${name}/SKILL.md`);
+      const skillPrefix = profile.skillDir ? `${profile.skillDir}/` : "skills/";
+      const skill = byPath.get(`${skillPrefix}${name}/SKILL.md`);
       assert.ok(skill, `${target}/${name}: generated skill missing`);
       for (const line of rulesLines(skill)) {
         assert.ok(text.includes(line), `${target}/${name}: hard rule missing: "${line.slice(0, 80)}"`);
@@ -144,7 +145,8 @@ for (const [target, profile] of Object.entries(PROFILES)) {
     }
     // The canonical support file remains available for optional SDD; its
     // body and the correction validator's exact payload are not rewritten.
-    for (const filePath of ["skills/_shared/sdd-phase-common.md", "skills/review-correction/SKILL.md"]) {
+    const skillPrefix = profile.skillDir ? `${profile.skillDir}/` : "skills/";
+    for (const filePath of [`${skillPrefix}_shared/sdd-phase-common.md`, `${skillPrefix}review-correction/SKILL.md`]) {
       const [idd, sdd] = modes.map((files) => files.find((file) => file.path === filePath));
       assert.ok(idd && sdd, filePath);
       assert.equal(idd.content, sdd.content);

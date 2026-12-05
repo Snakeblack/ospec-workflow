@@ -3,19 +3,20 @@
 // Declarative opencode (opencode.ai / SST) target profile. Consumed by
 // target-transform.js. Like github-copilot this is NOT a .claude-plugin bundle:
 // opencode loads customization from the repo's .opencode/ tree plus a root
-// opencode.json. Verified formats (https://opencode.ai/docs):
+// opencode.json. Verified formats (https://opencode.ai/docs, OpenCode 2.x):
 //   - agents  -> .opencode/agents/<name>.md  (frontmatter: description, mode,
-//     model, tools MAP, ...; filename is the agent id)
+//     model, permission MAP with "*": deny + allowed V2 actions; filename is the
+//     agent id and display name, so `name:` is stripped)
 //   - commands-> .opencode/commands/<name>.md (keeps `agent:` routing; args use
 //     $ARGUMENTS / positional $1 $2, not named ${input:...})
 //   - rules   -> .opencode/instructions/<name>.md, referenced from opencode.json
-//     "instructions": ["..."]. Those are always applied and opencode has no path
-//     scope, so only global rules go there; scoped ones join the orchestrator (E0.2)
-//   - skills  -> shipped at repo-relative skills/ (read by each phase agent as a
-//     file, exactly as for github-copilot; opencode's native skill discovery is
-//     not relied upon since agents reference skills/<phase>/SKILL.md by path)
-//   - mcp     -> folded INTO opencode.json "mcp" (opencode does NOT read .mcp.json;
-//     its schema is {type:"local"|"remote", command:[...], environment, enabled})
+//     "instructions": ["..."] in repo installs (global installs write them into
+//     a marked block of <configDir>/AGENTS.md). Opencode has no path scope, so
+//     only global rules go there; scoped ones join the orchestrator (E0.2)
+//   - skills  -> .opencode/skills/<name>/SKILL.md (natively discovered by
+//     OpenCode 1.x and 2.x in projects; global installs remap to <configDir>/skills)
+//   - mcp     -> folded INTO opencode.json "mcp.servers" (OpenCode V2 schema:
+//     {type:"local"|"remote", command:[...]|url, environment|headers, disabled?})
 //   - hooks   -> opencode has no shell hooks; the runtime is bridged through a
 //     JS plugin at .opencode/plugins/ospec.js (see opencode-plugin.js)
 
@@ -35,6 +36,7 @@ module.exports = {
   agentDir: ".opencode/agents",
   commandFile: { from: ".prompt.md", to: ".md" },
   commandDir: ".opencode/commands",
+  skillDir: ".opencode/skills",
 
   // Global rules/*.instructions.md -> standalone files under .opencode/instructions/,
   // wired in via opencode.json "instructions" glob (always applied). Scoped rules
@@ -48,19 +50,29 @@ module.exports = {
     location: "opencode.json",
     schema: "https://opencode.ai/config.json",
     mcpFrom: ".mcp.json",
+    mcpFormat: "v2",
     instructionsGlob: ".opencode/instructions/*.md",
   },
 
   // The plugin shim that replaces hooks.json (opencode has no shell hooks).
   plugin: { location: ".opencode/plugins/ospec.js", source: PLUGIN_SOURCE },
 
-  // Agents declare tools as a MAP (tool -> bool), not an array; mode is derived
-  // from user-invocable (primary entry vs. subagent worker).
-  toolsAsMap: true,
+  // Agents declare least-privilege permissions as a YAML map (`"*": deny` plus
+  // each allowed V2 action as `allow`); mode is derived from user-invocable.
+  toolsAsPermissionMap: true,
   agentMode: { primary: "primary", subagent: "subagent" },
 
-  // Abstract source tools -> opencode built-in tool names. read/grep/glob/edit/
-  // write/bash/task/question are all real opencode tools.
+  // Abstract source tools -> OpenCode V2 permission action names.
+  permissionMap: {
+    read: "read",
+    search: ["grep", "glob"],
+    edit: "edit",
+    execute: "shell",
+    agent: "subagent",
+    "vscode/askQuestions": "question",
+  },
+
+  // Abstract source tools -> opencode tool names for prose substitution.
   toolMap: {
     read: "read",
     search: ["grep", "glob"],
@@ -70,13 +82,12 @@ module.exports = {
     "vscode/askQuestions": "question",
   },
 
-  // Strip VS Code/plugin-only keys; mode replaces user-invocable, and the
-  // `agents:` delegation allowlist has no opencode equivalent (subagents are
-  // reached via the task tool). Commands keep `agent:` (opencode routes on it) and
-  // `description:`, but drop `name` (filename is the id) plus the VS Code-only
-  // `tools:`/`argument-hint:` (not valid opencode command fields).
+  // Strip VS Code/plugin-only keys and `name` (filename is the agent id and
+  // display name in OpenCode); mode replaces user-invocable, and `agents:` has
+  // no opencode equivalent. Commands keep `agent:` and `description:`, dropping
+  // `name` and VS Code-only `tools:`/`argument-hint:`.
   frontmatter: {
-    stripKeys: ["target", "user-invocable", "disable-model-invocation", "agents"],
+    stripKeys: ["name", "target", "user-invocable", "disable-model-invocation", "agents"],
     commandStripKeys: ["target", "name", "tools", "argument-hint"],
   },
 
@@ -91,6 +102,8 @@ module.exports = {
   // Drop the Claude plugin manifest, the Claude/Copilot hooks.json (replaced by the
   // plugin), and the standalone .mcp.json (consumed into opencode.json).
   drop: [".claude-plugin/", "hooks/hooks.json", ".mcp.json"],
+  // Prune legacy root skills/ left in dist/opencode/ by pre-E1.121 builds.
+  managedRoots: ["skills"],
 
   // argv form, spawned with shell:false (see github-copilot profile).
   validate: ["node", "scripts/configure/validate-opencode.js", "{out}"],

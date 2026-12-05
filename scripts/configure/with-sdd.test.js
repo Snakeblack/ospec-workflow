@@ -234,7 +234,8 @@ test("cli: a default build has no SDD package and keeps IDD and review; --with-s
       const sdd = (paths) => paths.filter(hasSddPath);
       assert.deepEqual(sdd(lean), [], `${target}: the default build ships SDD files`);
       assert.ok(!lean.some((p) => /sdd-orchestrator|(^|\/)ospec-workflow\.md$/.test(p) && !p.startsWith("scripts/")), `${target}: the default build ships the orchestrator`);
-      assert.ok(lean.includes("skills/idd/SKILL.md"), `${target}: IDD is in the default build`);
+      const iddPath = target === "opencode" ? ".opencode/skills/idd/SKILL.md" : "skills/idd/SKILL.md";
+      assert.ok(lean.includes(iddPath), `${target}: IDD is in the default build`);
       assert.ok(lean.some((p) => p.includes("review-trust")), `${target}: IDD's trust reviewer is in the default build`);
       assert.ok(sdd(full).some((p) => p.includes("sdd-apply")), `${target}: --with-sdd ships the phases`);
       assert.ok(full.some((p) => p.includes("sdd-orchestrator") || /(^|\/)ospec-workflow\.md$/.test(p)), `${target}: --with-sdd ships the orchestrator`);
