@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - El roadmap adelanta Antigravity como tramo 5 de E1.111, coloca #580 detrás como E1.121 y pasa E1.112 a E1.114 por delante de los tramos de Codex y Copilot (roadmap-order-by-subscription)
 - El roadmap coloca #583 como E1.123 detrás de E1.114 y #581 como E1.122 justo antes del tramo 7 de E1.111 (Copilot) (roadmap-place-host-issues)
 
+### Fixed
+- Un fichero de producto que solo cambia comentarios o líneas en blanco ya no deriva untested-product ni da kind-mismatch en un cambio docs (comment-only-product)
+
 ## [2.192.0] - 2026-12-04
 
 ### Added

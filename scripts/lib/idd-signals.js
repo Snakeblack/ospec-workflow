@@ -14,7 +14,7 @@ const { classifyContractPaths } = require("./idd-contracts.js");
 const { IMPACT_SIGNALS, isBuildScript, isExcluded, matchImpact, normalizePath } = require("./idd-impact.js");
 const { IRREVERSIBLE_PREFIX, IddRecordError, recordGate, recordPlan, recordReferences, recordSignal } = require("./idd-record.js");
 const { derivedReferences, resolveReferences } = require("./idd-knowledge.js");
-const { sinkOf } = require("./idd-sinks.js");
+const { codeLines, sinkOf } = require("./idd-sinks.js");
 
 // K1 hard-floor evidence key → IDD signal. mechanical_no_behavior has no
 // signal: a mechanical change only lowers the floor.
@@ -385,10 +385,23 @@ function addedTests(diff) {
   );
 }
 
+// Whether the diff changes the code of a product file, not only its comments
+// and blank lines: without the file's lines at the base and now, it does.
+function changesCode(diff, file) {
+  const source = diff.sources?.[file];
+  if (!source?.base) return true;
+  const [before, after] = [source.base, source.lines].map((lines) => codeLines(file, lines));
+  return before.length !== after.length || before.some((line, index) => line !== after[index]);
+}
+
+// The product files whose code the diff changes.
+function changedProduct(diff) {
+  return (diff.paths || []).filter((file) => classifyPath(file) === "product" && changesCode(diff, file));
+}
+
 function untestedProduct(intent, diff) {
   if (!["feature", "bug"].includes(intent.kind)) return null;
-  const paths = diff.paths || [];
-  const product = paths.filter((file) => classifyPath(file) === "product");
+  const product = changedProduct(diff);
   if (product.length === 0 || addedTests(diff).length > 0) return null;
   const more = product.length > 1 ? ` and ${product.length - 1} more` : "";
   return `product code without a test: touches ${product[0]}${more}`;
@@ -433,15 +446,15 @@ function removedLineReason({ file, line }) {
 
 /**
  * Why the diff contradicts the declared kind (B9), with the kinds that may
- * replace it, or null: a docs change touches product code, a refactor removes
- * a line of a contract. The kind may only rise. Documentation lines that only
- * read like a contract stop counting once a resolved contract-removal entry
- * of `gates` saw every one of them; until then the mismatch is `answerable`,
- * with the `hits` the user's answer would cover.
+ * replace it, or null: a docs change changes the code of a product file, a
+ * refactor removes a line of a contract. The kind may only rise.
+ * Documentation lines that only read like a contract stop counting once a
+ * resolved contract-removal entry of `gates` saw every one of them; until then
+ * the mismatch is `answerable`, with the `hits` the user's answer would cover.
  */
 function kindMismatch(intent, diff, contractPatterns, gates = []) {
   if (intent?.kind === "docs") {
-    const product = (diff.paths || []).filter((file) => classifyPath(file) === "product");
+    const product = changedProduct(diff);
     if (product.length === 0) return null;
     const more = product.length > 1 ? ` and ${product.length - 1} more` : "";
     return { reason: `kind docs, but the diff changes product code: ${product[0]}${more}`, kinds: ["refactor", "bug", "feature"] };
@@ -579,7 +592,7 @@ function floorOf(intent, signalIds) {
  *   declaration?: {paths?: string[], workUnits?: number, nonObviousDecision?: boolean, operations?: string[],
  *                  adrs?: string[], scenarios?: string[], security?: boolean},   security: --security (E1.50)
  *   diff?: {paths?: string[], addedLines?: Record<string, string[]>,
- *          sources?: Record<string, {lines: string[], imports: Record<string, string[]>}>},
+ *          sources?: Record<string, {lines: string[], imports: Record<string, string[]>, base?: string[]}>},
  *   patterns: object,                resolvePatterns() of idd-impact.js
  *   knowledge?: {map: object|null, sources: object},   readKnowledgeSources() of idd-workspace.js
  *   retracted?: object[],            the state's retracted signals

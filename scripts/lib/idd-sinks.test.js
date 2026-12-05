@@ -9,7 +9,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { LANGUAGES, WEAKNESSES, isCommentOnly, sinkOf } = require("./idd-sinks.js");
+const { LANGUAGES, WEAKNESSES, codeLines, isCommentOnly, sinkOf } = require("./idd-sinks.js");
 
 // [file, added line, expected sink]
 const SINKS = [
@@ -629,6 +629,77 @@ test("each template language skips only the comments of its own syntax", () => {
   // A server template renders what an HTML comment holds.
   assert.strictEqual(isCommentOnly("app/views/a.html.erb", "<!-- <%== x %> -->"), false);
   assert.strictEqual(sinkOf("app/views/a.html.erb", "<!-- <%== x %> -->"), XSS);
+});
+
+// ---------------------------------------------------------------------------
+// The code lines of a file: what is left without its comments and blank lines
+// ---------------------------------------------------------------------------
+
+test("codeLines drops blank lines, line comments and block comments in the syntax of each language", () => {
+  const ts = ["// note", "", "/**", " * Doc.", " *", " */", "export const ids = [];", "/* one line */", "/* a */ run();", "foo(); /* trailing */"];
+  assert.deepStrictEqual(codeLines("src/a.ts", ts), ["export const ids = [];", "/* a */ run();", "foo(); /* trailing */"]);
+  assert.deepStrictEqual(codeLines("src/a.go", ["/*", "  doc", "*/ x := 1", "y := 2"]), ["*/ x := 1", "y := 2"], "code after the close of a block");
+  assert.deepStrictEqual(codeLines("app/a.py", ["# note", "x = 1", "  # indented", "y = '#'"]), ["x = 1", "y = '#'"]);
+  assert.deepStrictEqual(codeLines("a.lua", ["-- note", "--", "x = 1"]), ["x = 1"]);
+  assert.deepStrictEqual(codeLines("src/App.vue", ["<!-- note -->", "<!--", "  more", "-->", "<p>{{ x }}</p>", "// script note"]), ["<p>{{ x }}</p>"]);
+  assert.deepStrictEqual(codeLines("Views/A.cshtml", ["@* note *@", "<p>@x</p>"]), ["<p>@x</p>"]);
+  assert.deepStrictEqual(codeLines("views/a.hbs", ["{{!-- note --}}", "{{! short }}", "{{x}}"]), ["{{x}}"]);
+  assert.deepStrictEqual(codeLines("templates/a.twig", ["{# note #}", "{{ x }}"]), ["{{ x }}"]);
+});
+
+test("codeLines keeps every line a comment marker could hide code in", () => {
+  // A continuation line out of a block is code: Java breaks before an operator.
+  assert.deepStrictEqual(codeLines("src/A.java", ["int total = price", "    * quantity;"]), ["int total = price", "    * quantity;"]);
+  // A marker counts only in the languages that use it.
+  assert.deepStrictEqual(codeLines("src/a.c", ["#include <stdio.h>", "#define MAX 10"]), ["#include <stdio.h>", "#define MAX 10"]);
+  assert.deepStrictEqual(codeLines("src/a.rs", ["#[derive(Debug)]"]), ["#[derive(Debug)]"]);
+  assert.deepStrictEqual(codeLines("src/a.ts", ["#count = 0;", "--x;"]), ["#count = 0;", "--x;"]);
+  assert.deepStrictEqual(codeLines("src/a.py", ["// 2"]), ["// 2"]);
+  // A C comment that ends in a backslash joins the next line.
+  assert.deepStrictEqual(codeLines("src/a.c", ["// note \\", "int x = 1;"]), ["// note \\", "int x = 1;"]);
+  // A Lua block, a Haskell operator and PowerShell's block close.
+  assert.deepStrictEqual(codeLines("a.lua", ["--[[ note ]] x = 1"]), ["--[[ note ]] x = 1"]);
+  assert.deepStrictEqual(codeLines("A.hs", ["-->"]), ["-->"]);
+  assert.deepStrictEqual(codeLines("a.ps1", ["<#", "#>"]), ["<#", "#>"]);
+  // A server template renders its HTML comments; CSS and unknown languages keep every line.
+  assert.deepStrictEqual(codeLines("templates/post.html", ["<!-- {{ x }} -->"]), ["<!-- {{ x }} -->"]);
+  assert.deepStrictEqual(codeLines("src/a.css", ["/* note */", "a { color: red; }"]), ["/* note */", "a { color: red; }"]);
+  assert.deepStrictEqual(codeLines("src/a.ex", ["# note"]), ["# note"]);
+  // cgo compiles the comment above import "C".
+  const cgo = ["// #include <stdio.h>", 'import "C"', "// note"];
+  assert.deepStrictEqual(codeLines("src/a.go", cgo), cgo);
+});
+
+test("codeLines keeps a directive written as a comment, and drops lint, type and coverage pragmas", () => {
+  const directives = [
+    ["bin/run.sh", "#!/bin/sh"],
+    ["src/a.js", "#!/usr/bin/env node"],
+    ["app/a.py", "# -*- coding: latin-1 -*-"],
+    ["app/a.py", "# vim: set fileencoding=utf-8 :"],
+    ["lib/a.rb", "# frozen_string_literal: true"],
+    ["a.ps1", "#Requires -Version 7"],
+    ["src/a.go", "//go:build linux"],
+    ["src/a.go", "//go:embed static"],
+    ["src/a.go", "// +build linux"],
+    ["src/a.go", "//export Add"],
+    ["src/a.ts", '/// <reference types="node" />'],
+    ["src/a.jsx", "/** @jsx h */"],
+    ["src/a.tsx", "// @jsxImportSource preact"],
+    ["src/a.js", "/*#__PURE__*/"],
+    ["src/a.js", "/* @__NO_SIDE_EFFECTS__ */"],
+    ["src/a.js", '/* webpackChunkName: "admin" */'],
+    ["src/a.js", "//# sourceMappingURL=a.js.map"],
+  ];
+  for (const [file, line] of directives) assert.deepStrictEqual(codeLines(file, [line]), [line], `${file}: ${line}`);
+  assert.deepStrictEqual(codeLines("src/a.jsx", ["/**", " * @jsx h", " */"]), [" * @jsx h"], "a pragma inside a block");
+  const pragmas = [
+    ["src/a.ts", "// @ts-ignore"],
+    ["src/a.ts", "/* eslint-disable no-console */"],
+    ["app/a.py", "# noqa: E501"],
+    ["app/a.py", "# type: ignore"],
+    ["src/a.js", "/* istanbul ignore next */"],
+  ];
+  for (const [file, line] of pragmas) assert.deepStrictEqual(codeLines(file, [line]), [], `${file}: ${line}`);
 });
 
 test("each rule names known languages and each language maps to its extensions only", () => {
