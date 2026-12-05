@@ -1,0 +1,71 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-place-host-issues",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "buscales un sitio a esos issues",
+    "requested_at": "2026-12-05T09:15:51.710Z",
+    "kind": "docs",
+    "summary": "El roadmap coloca #583 como E1.123 detrás de E1.114 y #581 como E1.122 justo antes del tramo 7 de E1.111 (Copilot)",
+    "acceptance": "docs/roadmaps/harness-evolution.md tiene fila, ficha y lugar en el orden para E1.122 (#581, antes del tramo 7 de E1.111) y E1.123 (#583, detrás de E1.114), y cada issue lleva la etiqueta roadmap:<ID>"
+  },
+  "facts": {
+    "basis": "Es documentación del roadmap: el usuario pidió colocar #581 y #583, y cada defecto se comprobó en el código antes de escribirlo"
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 873
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-05T09:18:06.613Z",
+      "detail": {
+        "tree": "sha256:27dba7ac8bbebfdb61c111f0b0b265a697619913c4d146ece959f51a72570f33",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "af53eb8732c4733ad3688f09082facfb58dcaef9",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:04d43a68aafe0bfc6a7adfb04f6ddfa090cd6ea6521457bd005b96ff47b790b2",
+      "tree": "sha256:27dba7ac8bbebfdb61c111f0b0b265a697619913c4d146ece959f51a72570f33",
+      "recorded_at": "2026-12-05T09:18:06.613Z"
+    }
+  ],
+  "closed_at": "2026-12-05T09:18:06.693Z"
+}
