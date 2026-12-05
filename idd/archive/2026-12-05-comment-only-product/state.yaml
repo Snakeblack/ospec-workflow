@@ -1,0 +1,459 @@
+{
+  "schema": "idd-state/v1",
+  "change": "comment-only-product",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Informe de retama-docs-d6: un fichero de producto cuyas líneas añadidas y quitadas son todas comentarios o líneas en blanco no cuenta como cambio de producto. No debería derivar untested-product ni dar kind-mismatch con docs. Necesito que el arreglo valga al menos para feature; si además lo aceptan docs y refactor, mejor.",
+    "requested_at": "2026-12-05T12:40:21.936Z",
+    "kind": "bug",
+    "summary": "Un fichero de producto que solo cambia comentarios o líneas en blanco ya no deriva untested-product ni da kind-mismatch en un cambio docs",
+    "acceptance": "ospec check no deriva untested-product en un feature o bug ni rechaza con kind-mismatch un docs cuando cada fichero de producto del diff solo cambia comentarios o líneas en blanco; un cambio de código, de una directiva escrita como comentario o de qué líneas quedan comentadas sigue contando como producto"
+  },
+  "facts": {
+    "open": [
+      "¿Qué cuenta como «solo comentarios»: (A) cada línea añadida o quitada juzgada sola, válida si es un comentario de línea de su lenguaje o un bloque que abre y cierra en ella, de modo que un JSDoc de varias líneas sigue contando como código, o (B) el código del fichero antes y después comparado sin comentarios ni líneas en blanco, con la base reconstruida desde el diff, que cubre también los bloques de varias líneas y ve un /* suelto que comenta código?",
+      "¿Cuentan como código los comentarios que cambian lo que hace el programa (shebang, comentarios mágicos de Python y Ruby como coding o frozen_string_literal, directivas de Go //go: y // +build y el preámbulo de cgo, la triple barra de TypeScript, los pragmas de JSX, las anotaciones de bundler #__PURE__ y webpack…:, sourceMappingURL y #Requires de PowerShell), mientras los de lint, tipos y cobertura (eslint-disable, @ts-ignore, # noqa) siguen siendo comentarios?",
+      "¿Un cambio solo de comentarios en una ruta de impact (por ejemplo src/publish.ts en public_contract) sigue derivando la señal de esa ruta, como hoy?",
+      "¿La excepción vale solo para untested-product (feature y bug) y para el kind-mismatch de docs, y el kind-mismatch de refactor por quitar una línea de un documento de contrato (B9) se queda como está?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "README.es.md",
+      "README.md",
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-signals.js",
+      "scripts/lib/idd-signals.test.js",
+      "scripts/lib/idd-sinks.js",
+      "scripts/lib/idd-sinks.test.js",
+      "scripts/lib/idd-workspace.js",
+      "scripts/lib/idd-workspace.test.js",
+      "scripts/ospec.impact.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Un fichero de producto cambia código salvo que su código, sin líneas en blanco ni comentarios de su lenguaje, sea el mismo antes y después; la versión de la base se reconstruye desde los hunks del diff y el contenido actual, sin otra llamada a git",
+      "Las directivas escritas como comentario cuentan como código (shebang, comentarios mágicos de Python y Ruby, directivas de Go y preámbulo de cgo, triple barra de TypeScript, pragmas de JSX, #__PURE__, comentarios mágicos de webpack, sourceMappingURL y #Requires); las de lint, tipos y cobertura son comentarios",
+      "Las señales por ruta no cambian: un comentario en una ruta de impact sigue derivándolas",
+      "La excepción vale para untested-product y el kind-mismatch de docs; el kind-mismatch de refactor (B9) no cambia"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 876
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 876
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component idd-engine: ADR 0003, 0004, 0005, 0011, 0013 and quality scenario deterministic-resume",
+      "source": "declaration",
+      "recorded_turn": 876
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 877
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: openspec/specs/idd/spec.md adds selector",
+      "source": "diff",
+      "recorded_turn": 877
+    }
+  ],
+  "retracted": [
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/idd-workspace.js uses writeFile",
+      "source": "diff",
+      "retract_reason": "idd-workspace.js ya escribía antes del cambio: rebaseFileContent reescribe rutas en la copia temporal que monta la contraprueba, no datos persistentes",
+      "confirmed_by": "persistent data: scripts/lib/idd-workspace.js uses writeFile",
+      "hits": [
+        "scripts/lib/idd-workspace.js uses writeFile: if (rebased !== text) fs.writeFileSync(file, Buffer.from(rebased, \"latin1\"));"
+      ],
+      "answer": "lo recomendado",
+      "answer_source": "user",
+      "resolved_at": "2026-12-05T16:59:05.460Z",
+      "recorded_turn": 877,
+      "resolved_turn": 878
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La regla que separa comentarios de código se calcula en idd-signals.js e idd-sinks.js con tests; el handbook la describe sin reimplementarla en una skill"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "Un fichero de producto que solo cambia comentarios deja de pedir boundary-tests y de contradecir un cambio docs; el código que cambia sigue derivando las mismas obligaciones"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre sigue exigiendo la evidencia registrada de cada obligación; el cambio solo decide qué diff deriva untested-product"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "Solo cambia cómo IDD lee el diff; no toca el estado en disco de IDD ni de SDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca los gates ni las respuestas delegadas"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Las señales siguen saliendo solo del diff y del árbol en disco: la base se reconstruye del mismo diff, así que una sesión nueva deriva lo mismo"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "withdrawn",
+      "evidence": [],
+      "withdrawn_reason": "idd-workspace.js ya escribía antes del cambio: rebaseFileContent reescribe rutas en la copia temporal que monta la contraprueba, no datos persistentes"
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 876,
+      "answer": "todo lo recomendado",
+      "source": "user",
+      "resolved_at": "2026-12-05T16:46:15.071Z",
+      "resolved_turn": 877
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-05T16:51:02.637Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-05T16:58:37.161Z",
+      "detail": {
+        "tree": "sha256:75c777a543df5a2e8efe0e41995caebd5af3ad69c07de91593819b2735c744b6",
+        "runs": [
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-05T16:58:37.161Z",
+      "detail": {
+        "tree": "sha256:75c777a543df5a2e8efe0e41995caebd5af3ad69c07de91593819b2735c744b6",
+        "check": "ev-2",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-signals.test.js",
+          "scripts/lib/idd-sinks.test.js",
+          "scripts/lib/idd-workspace.test.js",
+          "scripts/ospec.impact.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-05T16:58:37.161Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms"
+        ],
+        "records": [],
+        "tree": "sha256:75c777a543df5a2e8efe0e41995caebd5af3ad69c07de91593819b2735c744b6",
+        "fitness": [
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-05T16:59:09.817Z"
+    }
+  ],
+  "base": "9ea238bfcd7b6f379a87f8ce325e36498c291816",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"comment-only-product\" scripts/ospec.impact.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:3b3f2a448c03c41bfc9f8f0abf2da85a81846226ff29fd934484896cd203d028",
+      "tree": "sha256:cc38efe2176bbed760bd56914d11dfe8057cb52e90dd07b34b3689142f83a6f3",
+      "recorded_at": "2026-12-05T16:48:53.027Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"comment-only-product\" scripts/ospec.impact.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9aab982931403463522221a749997517e5225193dd595083ce0840fcb165607a",
+      "tree": "sha256:bea2be14d5b16cc741dae333340ed97e7ab60b0f9c2e3e0cf3faa2d6f5a1f6a8",
+      "recorded_at": "2026-12-05T16:51:02.637Z",
+      "tests": 2,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "9ea238bfcd7b6f379a87f8ce325e36498c291816",
+      "mount": "sha256:36f00d5b433880a15bd65db6f69172d61fabf26da6bf43918abf54ba89b714cc",
+      "command": "node --test --test-name-pattern=\"comment-only-product\" scripts/ospec.impact.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b93b0fec45a79220c05b05309255a682909a5663f4bf40b7be863cfde7699515",
+      "tree": "sha256:bea2be14d5b16cc741dae333340ed97e7ab60b0f9c2e3e0cf3faa2d6f5a1f6a8",
+      "recorded_at": "2026-12-05T16:51:02.637Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "9ea238bfcd7b6f379a87f8ce325e36498c291816",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=\"comment-only-product\" scripts/ospec.impact.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0901b57b58f14d4455c07cb78ca36397ddc767c1a913d990463d391294934ef3",
+      "tree": "sha256:bea2be14d5b16cc741dae333340ed97e7ab60b0f9c2e3e0cf3faa2d6f5a1f6a8",
+      "recorded_at": "2026-12-05T16:51:02.637Z",
+      "tests": 1
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:353ff5c18ae7ca115a83b097019c603ec4539030d3404a2c40ab19c6fc973c06",
+      "tree": "sha256:8bed89d5c1ed2793152dbe84eb7410ab8aa3214601ffb15610782736132354ff",
+      "recorded_at": "2026-12-05T16:55:17.342Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c9cdfcfa1f21531cccffca2682cd6edd61e88d56044d69ec3ec86cba6c64cef2",
+      "tree": "sha256:8bed89d5c1ed2793152dbe84eb7410ab8aa3214601ffb15610782736132354ff",
+      "recorded_at": "2026-12-05T16:55:17.342Z",
+      "tests": 64
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dffea13f559872140967c66dbbcbb90bfab96c32a5623d7db8914415a6240b14",
+      "tree": "sha256:8bed89d5c1ed2793152dbe84eb7410ab8aa3214601ffb15610782736132354ff",
+      "recorded_at": "2026-12-05T16:55:17.342Z",
+      "tests": 21
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:31d7ec1a081ce7d05a141d4d8fe2fb520d72121850db15dba67b8b36454c3d8e",
+      "tree": "sha256:8bed89d5c1ed2793152dbe84eb7410ab8aa3214601ffb15610782736132354ff",
+      "recorded_at": "2026-12-05T16:55:17.342Z",
+      "tests": 101
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eab2022f6bead0967e13156ec4136953f362d2094c47d10cde6605578567279d",
+      "tree": "sha256:8bed89d5c1ed2793152dbe84eb7410ab8aa3214601ffb15610782736132354ff",
+      "recorded_at": "2026-12-05T16:55:17.342Z",
+      "tests": 67
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c549f4b47c0cf1ac14924ef33367c33beaf85205de7696f98d337b017dbc1960",
+      "tree": "sha256:8bed89d5c1ed2793152dbe84eb7410ab8aa3214601ffb15610782736132354ff",
+      "recorded_at": "2026-12-05T16:55:17.342Z",
+      "tests": 60
+    },
+    {
+      "id": "run-11",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f45d7b69c4d18ead96ac4dd256dbc6459060a07d59e25f124b56e01d798c6726",
+      "tree": "sha256:75c777a543df5a2e8efe0e41995caebd5af3ad69c07de91593819b2735c744b6",
+      "recorded_at": "2026-12-05T16:58:37.161Z"
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:20d3045fe07a75e9ced1ea44e40b17fca24d41063dafce8d94622473e182c0e9",
+      "tree": "sha256:75c777a543df5a2e8efe0e41995caebd5af3ad69c07de91593819b2735c744b6",
+      "recorded_at": "2026-12-05T16:58:37.161Z",
+      "tests": 64
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dc168c3e10356a63e1c62f35fcb6567a32d9f1e26c944523740b0e4adc803933",
+      "tree": "sha256:75c777a543df5a2e8efe0e41995caebd5af3ad69c07de91593819b2735c744b6",
+      "recorded_at": "2026-12-05T16:58:37.161Z",
+      "tests": 21
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c5bc6fdd07ce62a6e8fcc43f56db74371fef873300fbd5088db632f831147535",
+      "tree": "sha256:75c777a543df5a2e8efe0e41995caebd5af3ad69c07de91593819b2735c744b6",
+      "recorded_at": "2026-12-05T16:58:37.161Z",
+      "tests": 101
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:693fdfce34f1c84f8b6ae3b98426d5a03208bf428fe3c0ed4ea5f6206418e3ee",
+      "tree": "sha256:75c777a543df5a2e8efe0e41995caebd5af3ad69c07de91593819b2735c744b6",
+      "recorded_at": "2026-12-05T16:58:37.161Z",
+      "tests": 67
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e63fc027b5e798eaa13ed8b374f9f769b797a1a402f11d7401ec8ab11d8880a5",
+      "tree": "sha256:75c777a543df5a2e8efe0e41995caebd5af3ad69c07de91593819b2735c744b6",
+      "recorded_at": "2026-12-05T16:58:37.161Z",
+      "tests": 60
+    }
+  ],
+  "assumptions": [
+    "Un fichero de producto que el diff crea, borra, renombra o cambia de modo, un enlace simbólico y uno que no se puede leer o pasa del tamaño máximo siguen contando como producto.",
+    "Un cambio solo de espacios en una línea de código cuenta como código (la sangría de Python es sintaxis); las líneas en blanco no cuentan.",
+    "Una línea que parece comentario dentro de una cadena de varias líneas (un docstring de Python, un template literal o un heredoc) no se distingue de un comentario: es el mismo límite que ya tienen las señales por contenido."
+  ],
+  "closed_at": "2026-12-05T16:59:09.817Z"
+}

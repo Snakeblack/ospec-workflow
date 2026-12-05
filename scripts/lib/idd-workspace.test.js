@@ -154,6 +154,34 @@ test("each added line of a tracked file carries its number in the new file", (t)
   assert.strictEqual(diff.addedLineNumbers["src/new.js"], undefined, "an untracked file adds all its lines");
 });
 
+test("[comment-only-product] a product file changed in place holds its lines at the base; a new, renamed or re-moded one does not", (t) => {
+  const root = gitRepo(t);
+  const before = "one\ntwo\nthree\nfour\nfive\nsix";
+  const moved = "a\nb\nc\nd\ne\nf\ng\nh\n";
+  write(root, "src/a.js", before);
+  write(root, "src/old.js", moved);
+  write(root, "bin/run.sh", "#!/bin/sh\n# run\necho hi\n");
+  commitAll(root, "base");
+
+  // A line added at the top, one changed, one removed, and the end changed.
+  write(root, "src/a.js", "zero\none\nTWO\nthree\nfive\nsix\nseven\n");
+  git(root, "mv", "src/old.js", "src/new.js");
+  write(root, "src/new.js", moved.replace("h\n", "H\n"));
+  write(root, "bin/run.sh", "#!/bin/sh\n# run it\necho hi\n");
+  // The working tree carries the mode, and the index does where git ignores it.
+  fs.chmodSync(path.join(root, "bin/run.sh"), 0o755);
+  git(root, "update-index", "--chmod=+x", "bin/run.sh");
+  write(root, "src/added.js", "// new\n");
+
+  const { sources } = readGitDiff(root);
+  assert.deepStrictEqual(sources["src/a.js"].base, before.split("\n"));
+  assert.deepStrictEqual(sources["src/a.js"].lines, ["zero", "one", "TWO", "three", "five", "six", "seven"]);
+  for (const file of ["src/new.js", "bin/run.sh", "src/added.js"]) {
+    assert.ok(sources[file], file);
+    assert.strictEqual(sources[file].base, undefined, file);
+  }
+});
+
 // A value split by the formatter goes on in the line below it in the file,
 // changed or not, never in the next added line of another hunk.
 test("a sink's value goes on with the line below it in the file, not with the next added line of another hunk", (t) => {

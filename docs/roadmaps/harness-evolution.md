@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.192.0, 2026-12-04.
+> **Versión de referencia:** v2.192.1, 2026-12-05.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -244,6 +244,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.121** | `opencode-install-discovery` (#580: OpenCode no carga parte de lo que instala ospec aunque el doctor lo dé por bueno: el glob relativo de las instrucciones globales, las skills del proyecto fuera de su sitio, `opencode.json` sobrescrito, el formato 2.x y la carpeta de configuración fija; detrás del tramo 5 de E1.111) | bugfix |
 | `pending` | **E1.122** | `copilot-install-discovery` (#581: Copilot CLI no carga parte de lo que instala ospec aunque el validador lo dé por bueno: `_shared` como skill con un nombre que rechaza, las órdenes de SDD como `.prompt.md`, las skills del proyecto fuera de su sitio, `.mcp.json` sobrescrito y `COPILOT_HOME` sin mirar; justo antes del tramo 7 de E1.111) | bugfix |
 | `pending` | **E1.123** | `cursor-hooks-quoting` (#583: el instalador de Cursor entrecomilla dos veces la ruta de los hooks, y con espacios en la home ningún hook de ospec corre; detrás de E1.114) | bugfix |
+| `done` | **E1.124** | `comment-only-product` (un fichero de producto que solo cambia comentarios o líneas en blanco ya no deriva `untested-product` ni da `kind-mismatch` en un cambio `docs`; fallo encontrado por la sesión de retama-docs, por delante del tramo 5 de E1.111; en v2.192.1) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -343,6 +344,8 @@ El 2026-11-27, al verificar en vivo el tramo 1 de E1.111, el usuario adelantó E
 E5.16 `content-export` entró el 2026-12-04, un encargo de la sesión de retama-docs (su M1a): retama-docs genera los PDF de los documentos del cliente con un contrato de contenido versionado y no puede seguir su roadmap sin la exportación de ospec. El usuario lo colocó por delante del tramo 5 de E1.111, que espera a que inicie sesión en Codex, Copilot y Antigravity, y aceptó que su versión publique también lo que haya en `[Unreleased]`: los tramos 1 a 4 de E1.111 y E1.116. Se entrega en una cadena de tres PR.
 
 El 2026-12-05, con el tramo 5 de E1.111 por empezar, el usuario cambió el orden según los hosts a los que tiene acceso: suscripción en Claude Code y Antigravity, modelos gratuitos en OpenCode y uso limitado en Codex, Copilot y Cursor. Antigravity pasa a tramo 5, porque se puede verificar entero y es el único host con un fallo conocido en las reglas `ask`. Detrás va E1.121 `opencode-install-discovery` (#580), que se verifica con los modelos gratuitos de OpenCode, y después E1.112, E1.113 y E1.114, que se hacen enteros con Claude y bajan lo que cuesta cada cambio. Codex y Copilot quedan como tramos 6 y 7, con una sola prueba en vivo corta con la cuota gratuita, y detrás siguen E1.115 y E1.117 a E1.120, por delante de E1.79. El mismo día colocó los dos issues de instalación que quedaban sin sitio. E1.123 `cursor-hooks-quoting` (#583) va detrás de E1.114: se arregla y se prueba sin Cursor, y hoy, con espacios en la home, ningún hook de ospec corre en Cursor. E1.122 `copilot-install-discovery` (#581) va justo antes del tramo 7, para que su prueba en vivo encuentre las skills de ospec, y se comprueba con `copilot skill list`, sin lanzar ningún turno del modelo.
+
+E1.124 `comment-only-product` entró el 2026-12-05: la sesión de retama-docs no podía cerrar un cambio que solo corregía un comentario de `src/compose/documents.ts` y el texto de sus documentos. Como `feature` pedía una prueba de un comentario, como `docs` daba `kind-mismatch` y como `refactor` también, por la línea de un documento de contrato. El usuario lo colocó por delante del tramo 5 de E1.111.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -478,6 +481,7 @@ E5.12 (aceptado por el usuario el 2026-10-27, detrás de E1.55 y por delante de 
 E5.13 (aceptado por el usuario el 2026-10-27, por delante de E4.3)
 E5.14 (aceptado por el usuario el 2026-10-30, por delante de E1.50)
 E5.16 (aceptado por el usuario el 2026-12-04, por delante del tramo 5 de E1.111)
+E1.124 (aceptado por el usuario el 2026-12-05, por delante del tramo 5 de E1.111)
 
 Auditoría del 2026-10-25 (un change por sesión, en este orden):
 A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 ─ E1.55 ─ E4.10
@@ -1987,6 +1991,13 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Targets:** Cursor.
 - **Hecho cuando:** un test del instalador con una home con espacios ejecuta por la shell la orden instalada y llega al lanzador, y otro comprueba que no lleva `""`; no hace falta plan de Cursor.
 - **Issue:** #583.
+
+### E1.124 — `comment-only-product`
+
+- **Origen:** fallo que encontró la sesión de retama-docs el 2026-12-05 en su M1c, con ospec 2.192.0.
+- **Problema:** `untestedProduct` y la rama `docs` de `kindMismatch` (`scripts/lib/idd-signals.js`) decidían por la ruta si un fichero era código de producto, sin mirar sus líneas. Un cambio que solo tocaba un comentario derivaba `untested-product`, y con él `boundary-tests`, en un `feature` o un `bug`, y daba `kind-mismatch` en un `docs`.
+- **Decidido en el gate `open-facts`** (2026-12-05, todo lo recomendado): se compara el código del fichero en la base y ahora, sin líneas en blanco ni comentarios en la sintaxis de su lenguaje, con la base reconstruida desde los hunks del diff; las directivas escritas como comentario cuentan como código y los pragmas de lint, tipos y cobertura no; las señales por ruta no cambian; y el `kind-mismatch` de `refactor` por quitar una línea de un documento de contrato (B9) se queda como está.
+- **Entregado en v2.192.1:** `readGitDiff` añade a cada fuente que el diff cambia en su sitio sus líneas en la base (`base`), `codeLines` (`scripts/lib/idd-sinks.js`) deja el código de un fichero y `untested-product` y el `kind-mismatch` de `docs` solo cuentan los ficheros de producto cuyo código cambia. REQ-idd-012 lo fija. Hecho con IDD (`idd/archive/2026-12-05-comment-only-product/`).
 
 ### E1.99 — `own-stack-skills`
 

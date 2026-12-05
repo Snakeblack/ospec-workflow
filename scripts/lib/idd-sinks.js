@@ -6,7 +6,9 @@
 // matches a security pattern. A sink is an API call or a setting that switches
 // a protection off or hands composed input to an interpreter, never a word that
 // merely sounds risky, and each rule applies only to the languages where its
-// API exists. Pure: idd-signals.js decides which files and lines count.
+// API exists. The comment syntax of each language also tells which lines of a
+// file hold code (codeLines). Pure: idd-signals.js decides which files and
+// lines count.
 
 // The source extensions of each language a rule can name.
 const LANGUAGES = Object.freeze({
@@ -733,6 +735,74 @@ function isCommentOnly(file, line) {
   return (BLOCK_COMMENTS[style] || []).some((block) => isBlockComment(text, block));
 }
 
+// Comments that a compiler, interpreter or bundler reads, so they change what
+// the program does: a shebang, the magic comments of Python and Ruby,
+// PowerShell's #Requires, Go directives, TypeScript's triple-slash directives,
+// JSX pragmas, bundler annotations and webpack's magic comments, and a source
+// map URL. Lint, type and coverage pragmas change nothing the program does.
+const DIRECTIVES = Object.freeze([
+  /^#!/,
+  /^#.*(?:-\*-.*-\*-|coding[:=]|\bfrozen_string_literal\s*:|\bwarn_indent\s*:|\bshareable_constant_value\s*:)/i,
+  /^#requires\b/i,
+  /^\/\/(?:go:|line |export |extern )|^\/\/\s*\+build\b/,
+  /^\/\/\/\s*<(?:reference|amd-module|amd-dependency)\b/,
+  /@jsx(?:ImportSource|Runtime|Frag)?\b/,
+  /[#@]__(?:PURE|NO_SIDE_EFFECTS)__/,
+  /\bwebpack[A-Z]\w*\s*:/,
+  /[#@]\s*sourceMappingURL=/,
+]);
+// The block comments that may open a line, by comment style: JS comments as
+// well in the scripts of a web file.
+const LINE_BLOCKS = Object.freeze({ ...BLOCK_COMMENTS, slash: [["/*", "*/"]], web: [...BLOCK_COMMENTS.web, ["/*", "*/"]] });
+// cgo compiles the comment above `import "C"` as C.
+const CGO_IMPORT = /^(?:import\s+)?"C"\s*(?:\/\/.*)?$/;
+
+// A comment that fills the line. `#` opens neither a shebang nor PowerShell's
+// `#>`, `--` followed by a symbol is a Lua block or a Haskell operator, and a
+// `//` comment that ends in `\` joins the next line in C.
+function isLineComment(style, text) {
+  if (style === "hash") return /^#(?![!>])/.test(text);
+  if (style === "dash") return /^--+(?:\s|$)/.test(text);
+  if (style === "slash" || style === "web") return text.startsWith("//") && !text.endsWith("\\");
+  return false;
+}
+
+/**
+ * The lines of `lines` that hold code in the language of `file`, in order.
+ * Blank lines go, and so do the comments that fill a line and the block
+ * comments that open a line, up to the line that closes them with nothing
+ * after. A directive written as a comment stays, as does every line of a file
+ * whose language has no comment style here, of an HTML file and of a cgo file.
+ */
+function codeLines(file, lines) {
+  const extension = extensionOf(file);
+  const cgo = extension === ".go" && lines.some((line) => CGO_IMPORT.test(line.trim()));
+  const style = cgo ? null : COMMENT_STYLE.get(extension);
+  const code = [];
+  let closes = null;
+  for (const line of lines) {
+    const text = line.trim();
+    if (text === "") continue;
+    let comment = false;
+    if (closes) {
+      const at = text.indexOf(closes);
+      comment = at < 0 || text.slice(at + closes.length).trim() === "";
+      if (at >= 0) closes = null;
+    } else {
+      const block = (LINE_BLOCKS[style] || []).find(([opens]) => text.startsWith(opens));
+      if (block) {
+        const at = text.indexOf(block[1], block[0].length);
+        comment = at < 0 || text.slice(at + block[1].length).trim() === "";
+        if (at < 0) closes = block[1];
+      } else {
+        comment = isLineComment(style, text);
+      }
+    }
+    if (!comment || DIRECTIVES.some((pattern) => pattern.test(text))) code.push(line);
+  }
+  return code;
+}
+
 /**
  * The label of the first sink of `line` for the language of `file`, or null.
  * `next` is the added line that follows it in the file, if any.
@@ -745,4 +815,4 @@ function sinkOf(file, line, next = "") {
   return null;
 }
 
-module.exports = { LANGUAGES, WEAKNESSES, isCommentOnly, sinkOf };
+module.exports = { LANGUAGES, WEAKNESSES, codeLines, isCommentOnly, sinkOf };

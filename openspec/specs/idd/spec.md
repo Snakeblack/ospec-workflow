@@ -1245,7 +1245,21 @@ Perl, R, Zig, shell, PowerShell and batch files (E1.53), and the server
 templates of Razor, ERB, EJS, Handlebars, Jinja and Twig (E1.102). Documentation, manifests
 and tests are not. Documentation is Markdown, MDX, reStructuredText and
 AsciiDoc anywhere and everything under the top-level `docs/`; under a nested
-`docs/`, a source file is product code (E1.53).
+`docs/`, a source file is product code (E1.53). A diff changes product code
+when it changes the code of a product file: what is left of the file, at the
+base and in the working tree, without its blank lines and its comments in the
+syntax of its language. A comment is a line comment that fills the line (`#`,
+`--` or `//`, each only in the languages that use it; `#!` and PowerShell's
+`#>` are none, and a `//` comment that ends in `\` joins the next line in C)
+or a block comment that opens a line, up to the line that closes it with
+nothing after. A directive written as a comment is code: a shebang, the magic
+comments of Python and Ruby, PowerShell's `#Requires`, Go directives,
+TypeScript's triple-slash directives, JSX pragmas, `#__PURE__` and
+`@__NO_SIDE_EFFECTS__`, webpack's magic comments and a source map URL; lint,
+type and coverage pragmas are comments. A file of a language without a comment
+syntax there, an HTML file and a cgo file keep every line, and a product file
+the diff creates, deletes, renames or changes the mode of, or one that cannot
+be read, changes product code. The path-driven signals read the path alone.
 No other derivation MAY open a gate. `--adr`
 and `--quality` declare the architecture references of REQ-idd-020. The
 path-driven signals and `bug-fix` MUST map one to one onto the K1 hard floors
@@ -1363,6 +1377,16 @@ irreversible operation no entry lists opens its own (REQ-idd-008). While
 - THEN each file MUST count as product code and `untested-product` MUST derive
 - AND `src/PageTests.java`, `spec/support/helpers.js` and
   `engines/billing/spec/support/factories.rb` MUST count as tests
+
+#### Scenario: A product file whose diff changes only its comments is no product code
+
+- GIVEN a docs change and a feature whose diffs change only the comments, a
+  JSDoc block among them, and the blank lines of `src/compose/documents.ts`
+- WHEN `check` runs
+- THEN the docs change MUST keep its kind and the feature MUST NOT derive
+  `untested-product`
+- AND a changed line of code, a block comment left open over the code or a
+  changed directive such as `/** @jsx h */` MUST count as product code
 
 #### Scenario: HTML written without escaping counts unless the line shows it safe
 
@@ -1727,7 +1751,8 @@ answer; outside a git work tree it MUST be refused with `not-a-git-repo`
 What the model declares MUST NOT lower the ceremony (E1.44). Before it runs
 anything, `check` MUST contrast the declaration with the diff and refuse:
 
-- with `kind-mismatch` a `docs` change whose diff changes product code, and a
+- with `kind-mismatch` a `docs` change whose diff changes product code
+  (REQ-idd-012), and a
   `refactor` whose diff removes a non-blank line of a contract document
   (`contracts.documents`, REQ-idd-015), unless the same text comes back in a
   contract document or in documentation; its `how` MUST name the

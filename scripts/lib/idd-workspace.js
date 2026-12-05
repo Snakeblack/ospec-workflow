@@ -240,20 +240,28 @@ function headerPath(line, prefix) {
 // The added lines of each file by its new path, with the number each one has
 // in the new file, and the removed ones by its old path (B9). Headers come
 // before the first hunk of a file, so a `+++` or `---` inside a hunk is an
-// added `++` or a removed `--` line.
+// added `++` or a removed `--` line. A file changed in place, keeping its path
+// and its mode, also gives its hunks: where each starts in the new file (from
+// 0), with the lines it adds and removes.
 function changedLinesByFile(patch) {
   const added = {};
   const addedNumbers = {};
   const removed = {};
+  const hunks = {};
   let oldPath = null;
   let newPath = null;
+  let modeChanged = false;
   let inHunk = false;
+  let hunk = null;
   let newLine = 0;
   for (const line of patch.split("\n")) {
     if (line.startsWith("diff --git ")) {
       oldPath = null;
       newPath = null;
+      modeChanged = false;
       inHunk = false;
+    } else if (!inHunk && line.startsWith("old mode ")) {
+      modeChanged = true;
     } else if (!inHunk && line.startsWith("--- ")) {
       oldPath = headerPath(line, "a/");
     } else if (!inHunk && line.startsWith("+++ ")) {
@@ -264,17 +272,42 @@ function changedLinesByFile(patch) {
       }
     } else if (line.startsWith("@@")) {
       inHunk = true;
-      newLine = Number(/^@@ -\d+(?:,\d+)? \+(\d+)/.exec(line)?.[1] ?? 0);
+      const [, start = "0", count = "1"] = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))?/.exec(line) ?? [];
+      newLine = Number(start);
+      hunk = null;
+      if (newPath && newPath === oldPath && !modeChanged) {
+        // A hunk that adds nothing goes after line `start`.
+        hunk = { start: Number(count) === 0 ? newLine : newLine - 1, added: [], removed: [] };
+        (hunks[newPath] ||= []).push(hunk);
+      }
     } else if (inHunk && newPath && line.startsWith("+")) {
-      added[newPath].push(line.slice(1).replace(/\r$/, ""));
+      const text = line.slice(1).replace(/\r$/, "");
+      added[newPath].push(text);
       addedNumbers[newPath].push(newLine++);
+      hunk?.added.push(text);
     } else if (inHunk && oldPath && line.startsWith("-")) {
-      (removed[oldPath] ||= []).push(line.slice(1).replace(/\r$/, ""));
+      const text = line.slice(1).replace(/\r$/, "");
+      (removed[oldPath] ||= []).push(text);
+      hunk?.removed.push(text);
     } else if (inHunk && line.startsWith(" ")) {
       newLine++;
     }
   }
-  return { added, addedNumbers, removed };
+  return { added, addedNumbers, removed, hunks };
+}
+
+// The lines a file held at the base: its lines now with each hunk undone, or
+// null when they do not hold what the hunks added.
+function baseLines(lines, hunks) {
+  const base = [];
+  let at = 0;
+  for (const { start, added, removed } of hunks) {
+    if (start < at || start + added.length > lines.length) return null;
+    if (added.some((line, index) => lines[start + index] !== line)) return null;
+    base.push(...lines.slice(at, start), ...removed);
+    at = start + added.length;
+  }
+  return [...base, ...lines.slice(at)];
 }
 
 // git's own test for a binary file: a NUL byte in its first 8000 bytes. A
@@ -447,7 +480,8 @@ function untrackedMoves(root, untracked, deleted) {
  * untracked), relative to `root`, with the lines each one adds, the number
  * of each in the tracked file it changes (`addedLineNumbers`; an untracked
  * file adds all its lines and has none) and the sources of the product files
- * among them. A rename counts by both its paths
+ * among them; a source the diff changes in place, keeping its path and mode,
+ * also holds its lines at the base (`base`). A rename counts by both its paths
  * and brings only the lines it changes; one that keeps the content, staged,
  * committed or moved without git add, brings no lines and no sources.
  */
@@ -472,13 +506,14 @@ function readGitDiff(root, { base = "HEAD" } = {}) {
   // over -diff, binary and textconv attributes.
   const patch = git(root, ["diff", "--relative", "--find-renames", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--src-prefix=a/", "--dst-prefix=b/", "--unified=0", base, "--"]);
 
-  const { added: addedLines, addedNumbers: addedLineNumbers, removed: removedLines } = changedLinesByFile(patch);
+  const { added: addedLines, addedNumbers: addedLineNumbers, removed: removedLines, hunks } = changedLinesByFile(patch);
   // A binary file read as text has no lines, as an untracked one has none.
   for (const file of new Set([...Object.keys(addedLines), ...Object.keys(removedLines)])) {
     if (isBinaryFile(root, file) || [addedLines[file], removedLines[file]].some((lines) => lines?.some((line) => line.includes("\0")))) {
       delete addedLines[file];
       delete addedLineNumbers[file];
       delete removedLines[file];
+      delete hunks[file];
     }
   }
   const moves = untrackedMoves(root, untracked, deleted);
@@ -496,7 +531,12 @@ function readGitDiff(root, { base = "HEAD" } = {}) {
       if (!paths.includes(file)) delete lines[file];
     }
   }
-  return { paths, addedLines, addedLineNumbers, removedLines, sources: readSources(root, paths.filter((file) => !pureRenames.has(file))) };
+  const sources = readSources(root, paths.filter((file) => !pureRenames.has(file)));
+  for (const [file, source] of Object.entries(sources)) {
+    const base = hunks[file] ? baseLines(source.lines, hunks[file]) : null;
+    if (base) source.base = base;
+  }
+  return { paths, addedLines, addedLineNumbers, removedLines, sources };
 }
 
 // What to do when there is no project to work in (E4.8): IDD needs a git work

@@ -708,6 +708,51 @@ test("[E1.44 B9] a docs change that touches product code is refused until its ki
   assert.strictEqual(ospec(root, "close", "--change", "fix-readme", "--json").json.error?.code, "kind-mismatch");
 });
 
+// A TypeScript module whose comments, line and block, change apart from its code.
+function documentsModule({ note = "Los identificadores son provisionales.", doc = "Las marcas del documento.", ids = "'a', 'b'", blank = false } = {}) {
+  return [`// ${note}`, "/**", ` * ${doc}`, " */", ...(blank ? [""] : []), `export const ids = [${ids}];`, ""].join("\n");
+}
+
+function commitDocumentsModule(t) {
+  const { root, git } = project(t);
+  writeFile(root, "src/compose/documents.ts", documentsModule());
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "documents");
+  return root;
+}
+
+const COMMENTS_ONLY = { note: "Los identificadores son las marcas que escribe la foundation.", doc: "Las marcas que escribe la foundation.", blank: true };
+
+test("[comment-only-product] a docs change whose product file changes only comments keeps its kind", (t) => {
+  const root = commitDocumentsModule(t);
+  ospec(root, ...OPEN_DOCS);
+  writeFile(root, "src/pages.txt", "2");
+  writeFile(root, "src/compose/documents.ts", documentsModule(COMMENTS_ONLY));
+  const checked = ospec(root, "check", "--change", "fix-readme", "--json");
+  assert.strictEqual(checked.code, 0, checked.stdout);
+  assert.strictEqual(checked.json.verdict, "ready", JSON.stringify(checked.json));
+
+  writeFile(root, "src/compose/documents.ts", documentsModule({ ...COMMENTS_ONLY, ids: "'a', 'c'" }));
+  const refused = ospec(root, "check", "--change", "fix-readme", "--json");
+  assert.strictEqual(refused.json.error?.code, "kind-mismatch", refused.stdout);
+  assert.match(refused.json.error.message, /src\/compose\/documents\.ts/);
+});
+
+test("[comment-only-product] a feature whose product file changes only comments owes no boundary test", (t) => {
+  const root = commitDocumentsModule(t);
+  openFeature(root, "record", "intent", "--change", "foundation-ids", "--kind", "feature", "--summary", "Name the ids.", "--acceptance", "Same ids.", ...FEATURE_COVER);
+  writeFile(root, "src/pages.txt", "2");
+  writeFile(root, "src/compose/documents.ts", documentsModule(COMMENTS_ONLY));
+  const checked = ospec(root, "check", "--change", "foundation-ids", "--json");
+  assert.strictEqual(checked.code, 0, checked.stdout);
+  assert.ok(!stateOf(root, "foundation-ids").signals.some((signal) => signal.id === "untested-product"), JSON.stringify(checked.json));
+
+  writeFile(root, "src/compose/documents.ts", documentsModule({ ...COMMENTS_ONLY, ids: "'a', 'c'" }));
+  ospec(root, "check", "--change", "foundation-ids", "--json");
+  const signal = stateOf(root, "foundation-ids").signals.find((entry) => entry.id === "untested-product");
+  assert.strictEqual(signal?.reason, "product code without a test: touches src/compose/documents.ts");
+});
+
 test("[E1.44 B9] a refactor that removes a line of a contract is refused until it is a bug or a feature", (t) => {
   const { root, git } = project(t);
   writeFile(root, "api/openapi.yaml", "openapi: 3.1.0\npaths:\n  /orders: {}\n  /pages: {}\n");

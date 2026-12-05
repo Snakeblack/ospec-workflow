@@ -775,6 +775,33 @@ test("a docs change that touches product code contradicts its kind; tests and ma
   for (const kind of ["bug", "feature"]) assert.strictEqual(kindMismatch({ kind }, { paths: ["src/a.js"] }, CONTRACTS), null, kind);
 });
 
+test("[comment-only-product] a product file whose code stays the same is no product change for untested-product and a docs kind", () => {
+  const file = "src/compose/documents.ts";
+  const base = ["// Provisional ids.", "/**", " * The marks of a document.", " */", "export const ids = ['a'];"];
+  const diffOf = (lines, source = { lines, imports: {}, base }) => ({ paths: [file], addedLines: { [file]: lines }, sources: { [file]: source } });
+  const untested = (diff, kind = "feature") => deriveSignals({ intent: { kind }, diff, patterns: patternsFor() }).signals.some((signal) => signal.id === "untested-product");
+  const docs = (diff) => kindMismatch({ kind: "docs" }, diff, CONTRACTS);
+
+  const comments = diffOf(["// The ids the foundation writes.", "", "/**", " * The marks the foundation writes.", " *", " */", "export const ids = ['a'];"]);
+  for (const kind of ["feature", "bug"]) assert.strictEqual(untested(comments, kind), false, kind);
+  assert.strictEqual(docs(comments), null);
+
+  const changed = {
+    "a line of code": [...base.slice(0, 4), "export const ids = ['b'];"],
+    "its indentation": [...base.slice(0, 4), "  export const ids = ['a'];"],
+    "a block that comments the code out": [...base.slice(0, 4), "/*", "export const ids = ['a'];"],
+    "a block left open by removing its close": [...base.slice(0, 3), "export const ids = ['a'];"],
+    "a directive written as a comment": ["/** @jsx h */", ...base],
+  };
+  for (const [what, lines] of Object.entries(changed)) {
+    assert.strictEqual(untested(diffOf(lines)), true, what);
+    assert.match(docs(diffOf(lines))?.reason ?? "", /changes product code: src\/compose\/documents\.ts/, what);
+  }
+  const unknownBase = diffOf(comments.sources[file].lines, { lines: comments.sources[file].lines, imports: {} });
+  assert.strictEqual(untested(unknownBase), true, "without the lines at the base the file counts");
+  assert.notStrictEqual(docs(unknownBase), null);
+});
+
 test("a refactor that removes a contract line contradicts its kind, a moved or blank line does not", () => {
   const refactor = { kind: "refactor" };
   const diff = (removedLines, addedLines = {}) => ({ paths: [...new Set([...Object.keys(removedLines), ...Object.keys(addedLines)])], removedLines, addedLines });
