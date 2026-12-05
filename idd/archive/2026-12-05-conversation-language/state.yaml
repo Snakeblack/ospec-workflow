@@ -1,0 +1,465 @@
+{
+  "schema": "idd-state/v1",
+  "change": "conversation-language",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "#594: la skill idd no dice en qué idioma se habla al usuario, y el agente se pasa al inglés en el bucle. El usuario la colocó como E1.126 por delante del tramo 5 de E1.111 y #592 como E1.127 detrás de E1.114",
+    "requested_at": "2026-12-05T17:56:32.794Z",
+    "kind": "bug",
+    "summary": "La skill idd pide hablar al usuario en su idioma, aunque la salida del CLI y de los hooks sea en inglés",
+    "acceptance": "skills/idd/SKILL.md, en cada target generado y dentro de su presupuesto de 12 KB, dice que los mensajes, las preguntas y los resúmenes al usuario van en su idioma aunque el CLI y los hooks hablen en inglés, y que los artefactos siguen el language de next; un test del protocolo lo comprueba"
+  },
+  "facts": {
+    "open": [
+      "¿La misma frase va también en la skill foundation, que no dice nada del idioma de la conversación y también pasa por salidas largas del CLI en inglés, o solo en idd como pide #594?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/configure/idd-protocol.test.js",
+      "scripts/fixtures/context-baseline.json",
+      "skills/foundation/SKILL.md",
+      "skills/idd/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Una sola frase junto a la regla del idioma de los artefactos, para no pasar del presupuesto de 12 KB",
+      "SDD no cambia: rules/sdd-common.instructions.md y el orquestador ya fijan y reenvían el idioma de la conversación",
+      "El roadmap coloca #594 como E1.126 por delante del tramo 5 de E1.111 y #592 como E1.127 detrás de E1.114, decisión del usuario del 2026-12-05",
+      "La frase va en idd y en foundation (respuesta del usuario a la pregunta 1: la recomendada, A)",
+      "E1.126 lleva solo las frases y su test; si el desvío sigue, el recordatorio espaciado del hook PostToolUse entra en el roadmap como otro ítem (respuesta del usuario a la pregunta 2: la recomendada, A)",
+      "La frase es corta y la skill idd no crece: se quitan la línea de open-facts de los gates (repetía la regla 2), el \"<text>\" de --decision que la regla 4 ya da y una perífrasis de --work-units, porque el flujo con memoria de cuatro targets pasaba del tope fijo de 18 000 bytes; los techos de contexto bajan 4 bytes por target"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 889
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 889
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 889
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components generator, skills: ADR 0001, 0003, 0006, 0010 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 889
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La frase vive solo en las fuentes skills/idd/SKILL.md y skills/foundation/SKILL.md y el generador la lleva a cada target; el test la comprueba en todos"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "none",
+      "reason": "La frase fija el idioma de la conversación; no describe ninguna regla de cálculo que decida el CLI"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No toca la memoria entre sesiones ni lo que se lee de ella"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "No añade dependencias ni código al runtime: solo texto de dos skills"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "Solo texto de dos skills: no añade llamadas de red al CLI, los hooks ni las skills"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La misma frase sale en la skill idd y en foundation de los siete targets, y el test lo comprueba por target"
+    },
+    {
+      "kind": "adr",
+      "id": "0009",
+      "impact": "none",
+      "reason": "No cambia ningún esquema ni contrato versionado"
+    },
+    {
+      "kind": "scenario",
+      "id": "contract-compatibility",
+      "impact": "none",
+      "reason": "No cambia ningún contrato"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 889,
+      "answer": "todas las recomendadas",
+      "source": "user",
+      "resolved_at": "2026-12-05T17:57:22.354Z",
+      "resolved_turn": 890
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-05T17:57:52.008Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data or documentation, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-05T17:59:42.131Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 none",
+          "adr:0006 none",
+          "adr:0010 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms",
+          "adr:0009 none",
+          "scenario:contract-compatibility none"
+        ],
+        "records": [],
+        "tree": "sha256:4e3263e5edd053691cc604568584884c4177b7ce70243555a55fe81bae0e13b7",
+        "fitness": [
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-05T18:02:41.170Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-11",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data or documentation, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-05T18:04:26.641Z",
+      "detail": {
+        "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-05T18:04:26.641Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 none",
+          "adr:0006 none",
+          "adr:0010 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms",
+          "adr:0009 none",
+          "scenario:contract-compatibility none"
+        ],
+        "records": [],
+        "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-05T18:04:26.752Z"
+    }
+  ],
+  "base": "c8ddaa412740ee784b0423053de85c3fbb03b648",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"talk to the user in their language\" scripts/configure/idd-protocol.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:beb5a77aad9ca08aec870d0fc89fe216c55a612516a97751d14b7e0ede8a3464",
+      "tree": "sha256:d3f0c94ad350d8140d40bf787a817ae8b0ee6ef092eff6fa8895b350a85156d7",
+      "recorded_at": "2026-12-05T17:57:44.216Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"talk to the user in their language\" scripts/configure/idd-protocol.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d444897d363dfad11b25f0b94a285361ef7f9b45c7627b03e11a55e7bc232f07",
+      "tree": "sha256:bed043469b19d9cd9113dd5e3502ff223e42a376e2138819daa64fcd02872844",
+      "recorded_at": "2026-12-05T17:57:52.008Z",
+      "tests": 7
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:aa37f3955187fb097fa5aa8cf673ddbc1a689f1a35362749b8a886f27435539d",
+      "tree": "sha256:4e3263e5edd053691cc604568584884c4177b7ce70243555a55fe81bae0e13b7",
+      "recorded_at": "2026-12-05T17:59:42.131Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2438d5a4858fbb1befd5dd35412e3972b643ae2e2bae42ec4044df10eeac8457",
+      "tree": "sha256:4e3263e5edd053691cc604568584884c4177b7ce70243555a55fe81bae0e13b7",
+      "recorded_at": "2026-12-05T17:59:42.131Z",
+      "tests": 48
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:394d65e8015d9fe9b846b4025a371caff1aecd576e3d3c228c34599a0d68d3ef",
+      "tree": "sha256:4e3263e5edd053691cc604568584884c4177b7ce70243555a55fe81bae0e13b7",
+      "recorded_at": "2026-12-05T17:59:42.131Z",
+      "tests": 2
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:4e3263e5edd053691cc604568584884c4177b7ce70243555a55fe81bae0e13b7",
+      "recorded_at": "2026-12-05T17:59:42.131Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:569b4eaedab36397e12c7b05072a978c1a164ef5f529efd92a7f9ece4bfc2a3c",
+      "tree": "sha256:4e3263e5edd053691cc604568584884c4177b7ce70243555a55fe81bae0e13b7",
+      "recorded_at": "2026-12-05T17:59:42.131Z",
+      "tests": 26
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9f9d9018a6ed8b522891c5b7be97cf007ef47b66ff4a3029b8ad7abd1a17d783",
+      "tree": "sha256:4e3263e5edd053691cc604568584884c4177b7ce70243555a55fe81bae0e13b7",
+      "recorded_at": "2026-12-05T17:59:42.131Z",
+      "tests": 48
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0009",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8292fce385a1ae5c0774645ec5ca9e2c69aaa96ad7433b2b613701929c19476f",
+      "tree": "sha256:4e3263e5edd053691cc604568584884c4177b7ce70243555a55fe81bae0e13b7",
+      "recorded_at": "2026-12-05T17:59:42.131Z",
+      "tests": 32
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:contract-compatibility",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8c312decee3414d8cb55f545bb1819eda9f6734c4c53dc4c22969ab7318e7209",
+      "tree": "sha256:4e3263e5edd053691cc604568584884c4177b7ce70243555a55fe81bae0e13b7",
+      "recorded_at": "2026-12-05T17:59:42.131Z",
+      "tests": 32
+    },
+    {
+      "id": "run-11",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"talk to the user in their language\" scripts/configure/idd-protocol.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d92599d422be69ce6a3f598f2715780241df3d4a7391645d49ff862abc286aee",
+      "tree": "sha256:db75305e60608637e57aeb05920165b3dafa685270a2a61bac0af79bb6afa19c",
+      "recorded_at": "2026-12-05T18:02:41.170Z",
+      "tests": 7
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c7a31ae652e9addc70b7e474e80e24382ba31a1a295aaa93aa4ba43376d9b238",
+      "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+      "recorded_at": "2026-12-05T18:04:26.641Z"
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a73fe60dea00e71118f853b932565b4d2df25f1dcbbcf8718b2b583bc8b284f9",
+      "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+      "recorded_at": "2026-12-05T18:04:26.641Z",
+      "tests": 48
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6ff679e06c7c97bfcd813a2f79325652fad683e2fc72aeb247f5c378e675a1bd",
+      "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+      "recorded_at": "2026-12-05T18:04:26.641Z",
+      "tests": 2
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+      "recorded_at": "2026-12-05T18:04:26.641Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:193c8afe385fad5412b00b4b55906220b77e3b0ac84c303043dbf6f5ff2d2db0",
+      "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+      "recorded_at": "2026-12-05T18:04:26.641Z",
+      "tests": 26
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a2449c3593c55e1cd3a4aeb235b2500486eecbe6857c43ea3d6839601484341f",
+      "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+      "recorded_at": "2026-12-05T18:04:26.641Z",
+      "tests": 48
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0009",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:da6f934c3e7a835be0cc0ea243ebed882d962b65a4eb9185fde07f6c5daed0bf",
+      "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+      "recorded_at": "2026-12-05T18:04:26.641Z",
+      "tests": 32
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:contract-compatibility",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:406f31efcbb8cc80a65469f012182ce69cc019bad79a8bbcb9a16bb480531fe9",
+      "tree": "sha256:9fc8d526e0116b216acc45a39776189995da4aae7a1e63c69a8cba28ab272f37",
+      "recorded_at": "2026-12-05T18:04:26.641Z",
+      "tests": 32
+    }
+  ],
+  "closed_at": "2026-12-05T18:04:26.752Z"
+}

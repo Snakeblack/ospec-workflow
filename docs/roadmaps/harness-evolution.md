@@ -231,7 +231,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.108** | `auto-conductor` (`ospec auto start`, `status`, `resume` y `stop` trabajan una cola explícita de peticiones con una sesión de Claude Code sin interfaz nueva por cambio, en el modo de permisos `auto`: el conductor responde `open-facts` con la fuente `delegated`, para en el resto de gates, solo avanza con el `close` en disco, hace el commit de cada cambio y respeta sus topes; la respuesta delegada exige la ejecución registrada en `.ospec/auto/`; Antigravity pasa a E1.110; absorbe E5.5; en v2.189.0) | feature |
 | `done` | **E1.109** | `execution-mode-choice` (con dos o más fases pendientes en `docs/roadmap.md`, `ospec next` sin cambio abierto y `ospec close` devuelven `execution_mode` con la cola y la orden `ospec auto start`; las skills `idd` y `foundation` preguntan interactivo, el de por defecto, o automático, y al elegir automático la sesión lanza el conductor y recibe su final y sus bloqueos; en v2.190.0) | feature |
 | `done` | **E1.110** | `auto-conductor-hosts` (el conductor de E1.108 en Antigravity, Codex, OpenCode, Copilot CLI y Cursor, cada uno tras verificarlo en vivo; el host que no puede queda `unavailable` con su motivo; topes de gasto opcionales; en v2.191.0) | feature |
-| `pending` | **E1.111** | `auto-run-permission-policy` (en la ejecución automática, una orden de `DENY_RULES` nunca corre, una de `ASK_RULES` o la lectura de un secreto para la ejecución para el usuario como un gate, y el resto corre sin preguntar, igual en todos los hosts; en cadena: la política en los hooks y el conductor, E1.116 y un tramo por host; quedan Antigravity como tramo 5, Codex como tramo 6 detrás de E1.121, E1.112 a E1.114 y E1.123, y Copilot como tramo 7 detrás de E1.122) | feature |
+| `pending` | **E1.111** | `auto-run-permission-policy` (en la ejecución automática, una orden de `DENY_RULES` nunca corre, una de `ASK_RULES` o la lectura de un secreto para la ejecución para el usuario como un gate, y el resto corre sin preguntar, igual en todos los hosts; en cadena: la política en los hooks y el conductor, E1.116 y un tramo por host; quedan Antigravity como tramo 5 detrás de E1.126, Codex como tramo 6 detrás de E1.121, E1.112 a E1.114, E1.127 y E1.123, y Copilot como tramo 7 detrás de E1.122) | feature |
 | `pending` | **E1.112** | `stop-nudge-waits` (el nudge del hook `Stop` calla mientras el agente espera una tarea en segundo plano o la respuesta del usuario a una pregunta fuera del catálogo de gates; #569) | feature |
 | `pending` | **E1.113** | `check-declarations-first` (`ospec check` pide las declaraciones que salen del diff, como el impacto sobre un ADR nuevo, antes de correr los checks, para no correr la batería dos veces; #570) | feature |
 | `pending` | **E1.114** | `check-evidence-reuse` (la entrega no repite la batería completa cuando, desde la evidencia de `ospec check`, solo cambió lo que escribe `ospec close`; #571) | feature |
@@ -243,9 +243,11 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.120** | `changelog-code-spans` (la línea del changelog conserva los espacios dentro de un bloque de código y no repite el `(<cambio>)` que ya trae; #577) | bugfix |
 | `pending` | **E1.121** | `opencode-install-discovery` (#580: OpenCode no carga parte de lo que instala ospec aunque el doctor lo dé por bueno: el glob relativo de las instrucciones globales, las skills del proyecto fuera de su sitio, `opencode.json` sobrescrito, el formato 2.x y la carpeta de configuración fija; detrás del tramo 5 de E1.111) | bugfix |
 | `pending` | **E1.122** | `copilot-install-discovery` (#581: Copilot CLI no carga parte de lo que instala ospec aunque el validador lo dé por bueno: `_shared` como skill con un nombre que rechaza, las órdenes de SDD como `.prompt.md`, las skills del proyecto fuera de su sitio, `.mcp.json` sobrescrito y `COPILOT_HOME` sin mirar; justo antes del tramo 7 de E1.111) | bugfix |
-| `pending` | **E1.123** | `cursor-hooks-quoting` (#583: el instalador de Cursor entrecomilla dos veces la ruta de los hooks, y con espacios en la home ningún hook de ospec corre; detrás de E1.114) | bugfix |
+| `pending` | **E1.123** | `cursor-hooks-quoting` (#583: el instalador de Cursor entrecomilla dos veces la ruta de los hooks, y con espacios en la home ningún hook de ospec corre; detrás de E1.127) | bugfix |
 | `done` | **E1.124** | `comment-only-product` (un fichero de producto que solo cambia comentarios o líneas en blanco ya no deriva `untested-product` ni da `kind-mismatch` en un cambio `docs`; fallo encontrado por la sesión de retama-docs, por delante del tramo 5 de E1.111; en v2.192.1) | bugfix |
 | `done` | **E1.125** | `claude-bin-warning` (#590: desde Claude Code 2.1.336, `claude plugin validate --strict` falla porque el plugin lleva ficheros en `bin/`; el plugin mantiene `bin/`, el E2E acepta solo ese aviso y el CI fija 2.1.337; por delante del tramo 5 de E1.111, sin versión) | bugfix |
+| `done` | **E1.126** | `conversation-language` (#594: las skills `idd` y `foundation` piden hablar al usuario en su idioma aunque el CLI y los hooks respondan en inglés; por delante del tramo 5 de E1.111; en v2.192.2) | bugfix |
+| `pending` | **E1.127** | `counterproof-ci-paths` (#592: un workflow de CI en el diff hace correr la contraprueba de un arreglo que solo toca tests y documentación, y `repro-test` se rechaza sin rojo posible; detrás de E1.114) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -349,6 +351,8 @@ El 2026-12-05, con el tramo 5 de E1.111 por empezar, el usuario cambió el orden
 E1.124 `comment-only-product` entró el 2026-12-05: la sesión de retama-docs no podía cerrar un cambio que solo corregía un comentario de `src/compose/documents.ts` y el texto de sus documentos. Como `feature` pedía una prueba de un comentario, como `docs` daba `kind-mismatch` y como `refactor` también, por la línea de un documento de contrato. El usuario lo colocó por delante del tramo 5 de E1.111.
 
 E1.125 `claude-bin-warning` (#590) entró el mismo día, al entregar E1.124: con Claude Code 2.1.336 el E2E de `claude plugin validate --strict` fallaba en local, también en `main`, y el pre-commit con él. El usuario lo puso por delante del tramo 5 de E1.111.
+
+E1.126 `conversation-language` (#594) y E1.127 `counterproof-ci-paths` (#592) entraron el mismo día, al entregar E1.125. En esa entrega el agente habló al usuario en inglés varias veces durante el bucle de IDD, y la skill `idd` solo fijaba el idioma de los artefactos. El usuario puso E1.126 por delante del tramo 5 de E1.111, porque es una frase y afecta a todas las sesiones, y E1.127 detrás de E1.114, con las fricciones que abaratan cada cambio y se hacen enteras con Claude.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -486,13 +490,14 @@ E5.14 (aceptado por el usuario el 2026-10-30, por delante de E1.50)
 E5.16 (aceptado por el usuario el 2026-12-04, por delante del tramo 5 de E1.111)
 E1.124 (aceptado por el usuario el 2026-12-05, por delante del tramo 5 de E1.111)
 E1.125 (aceptado por el usuario el 2026-12-05, por delante del tramo 5 de E1.111)
+E1.126 (aceptado por el usuario el 2026-12-05, por delante del tramo 5 de E1.111)
 
 Auditoría del 2026-10-25 (un change por sesión, en este orden):
 A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 ─ E1.55 ─ E4.10
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 4, con E1.116 como tramo 2) ─ E1.111 (tramo 5, Antigravity) ─ E1.121 ─ E1.112 ─ E1.113 ─ E1.114 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.115 ─ E1.117 ─ E1.118 ─ E1.119 ─ E1.120 ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 4, con E1.116 como tramo 2) ─ E1.111 (tramo 5, Antigravity) ─ E1.121 ─ E1.112 ─ E1.113 ─ E1.114 ─ E1.127 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.115 ─ E1.117 ─ E1.118 ─ E1.119 ─ E1.120 ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
    ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ PR5…PR8 ─ E1.52 ─ E1.59 ─ E1.60 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7
 D: E4.14 ─ E4.6 (corrida de validación) ─ E4.18 ─ E4.4 ─ E4.13 ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E1.28 espera a que E1.30 cumpla su criterio de hecho: su plazo del 2026-10-29 quedó fallido el 2026-10-26.
@@ -511,7 +516,7 @@ Fuera del orden ▶: E1.88 (R13), E1.89, E1.90, E1.91 y E5.9 (con R10)
 
 Modo automático (2026-11-24, por delante de E1.79):
 E1.107 ─ E1.108 ─┬─ E1.109
-                 └─ E1.110 ─ E1.111 tramos 1 a 5 (con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.113 ─ E1.114 ─ E1.123
+                 └─ E1.110 ─ E1.111 tramos 1 a 5 (con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.113 ─ E1.114 ─ E1.127 ─ E1.123
                     ─ E1.111 tramo 6 ─ E1.122 ─ E1.111 tramo 7 ─ E1.115 … E1.120 (fricciones del harness)
 ```
 
@@ -1888,7 +1893,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Tramo 2:** E1.116, para que una orden de `ospec` que solo cita una orden crítica no pare la ejecución.
 - **Tramo 3 (Cursor):** en vivo (2026.11.22), `cursor-agent -p --trust` ejecuta los hooks del usuario y del repositorio con la marca: una orden normal corrió, `rm -rf` se denegó dejando su petición y el push forzado quedó bloqueado. Pero tras aprobar, la orden se volvía a parar: Cursor pasa cada orden por `preToolUse` y `beforeShellExecution`, y cada lectura por `preToolUse` y `beforeReadFile`, y el lanzador adaptaba cada forma a una entrada distinta, así que la clave solo casaba con una. El usuario eligió las recomendaciones: los dos hooks reciben la misma llamada (la orden y su directorio, sin el `timeout`; la ruta leída), y la ejecución no arranca (`host-guard`) si ningún hook `preToolUse` de ospec en Cursor para una orden crítica de prueba, como pasaba con su instalación 2.190.0. En la prueba se agotó el plan de Cursor, que `cursor-agent` solo comunica por stderr con salida 1: la ejecución fallaba en vez de pararse como `paused`, y eso también queda arreglado. La ejecución completa tras `--allow` queda sin verificar en vivo hasta que haya plan.
 - **Tramo 4 (OpenCode):** en vivo (2.0.32, modelo gratuito `deepseek-v4.1-flash-free`), con la marca el plugin de ospec deniega `rm -rf` dejando su petición, bloquea el push forzado y deja correr el resto. La ejecución paró como `blocked at permission` y, tras `--allow`, corrieron las órdenes aprobadas y cerró el cambio con su commit en 2 turnos. OpenCode aplica una sola copia de ospec por `id`, la del usuario cuando la hay, y con la instalación del usuario (2.190.0), anterior a la política, el `ask` de `rm -rf` pasaba al permiso de OpenCode y `--auto` lo aprobaba. El usuario eligió que toda copia de ospec que carga OpenCode (la del usuario, la de `OPENCODE_CONFIG_DIR` y la del repositorio) pare una orden crítica de prueba antes del primer turno y al reanudar; si no, la ejecución no arranca (`host-guard`).
-- **Tramos que faltan (orden del 2026-12-05):** el 5 es Antigravity, el único host con un fallo conocido en las reglas `ask`: sin `--mode auto`, una orden de `ASK_RULES` se ejecuta sin preguntar. Detrás van E1.121, E1.112, E1.113, E1.114 y E1.123; después el 6, Codex, con los hooks aprobados y sin aprobar, E1.122 y el 7, Copilot. En esos dos, el código y los tests de contrato no necesitan el host, y la prueba en vivo es una sola y corta con la cuota gratuita; si se agota, esa parte queda aparcada y `docs/target-capabilities.md` lo dice, como en Cursor. Cada tramo que falta publica su propia versión.
+- **Tramos que faltan (orden del 2026-12-05):** el 5 es Antigravity, el único host con un fallo conocido en las reglas `ask`: sin `--mode auto`, una orden de `ASK_RULES` se ejecuta sin preguntar. Detrás van E1.121, E1.112, E1.113, E1.114, E1.127 y E1.123; después el 6, Codex, con los hooks aprobados y sin aprobar, E1.122 y el 7, Copilot. En esos dos, el código y los tests de contrato no necesitan el host, y la prueba en vivo es una sola y corta con la cuota gratuita; si se agota, esa parte queda aparcada y `docs/target-capabilities.md` lo dice, como en Cursor. Cada tramo que falta publica su propia versión.
 
 ### E1.112 — `stop-nudge-waits`
 
@@ -1990,7 +1995,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.123 — `cursor-hooks-quoting`
 
 - **Problema:** `npm run setup:cursor` escribe en `~/.cursor/hooks.json` órdenes como `node ""/home/<usuario>/.cursor/scripts/hooks/ospec-hooks-launch.js"" pre-tool-use`. La plantilla de `dist/cursor/hooks.json` ya entrecomilla la ruta y `expandCursorHooksPlaceholder` (`scripts/configure/install-cursor.js`) la vuelve a envolver con `quoteCursorHookPath`, así que las dos comillas se anulan. Con espacios en la home, la shell parte la ruta, `node` no encuentra el lanzador y ningún hook de ospec corre en Cursor, tampoco el guard. `ospec auto` se niega a arrancar (`host-guard`), porque su prueba ejecuta el hook por la shell, pero la sesión interactiva corre sin guard.
-- **Depende de:** E1.114, por orden del usuario del 2026-12-05; va por delante del tramo 6 de E1.111.
+- **Depende de:** E1.127, por orden del usuario del 2026-12-05; va por delante del tramo 6 de E1.111.
 - **Alcance:** una sola capa de comillas, con la ruta escapada como hace `quoteCursorHookPath`, tanto si la plantilla la entrecomilla como si no.
 - **Targets:** Cursor.
 - **Hecho cuando:** un test del instalador con una home con espacios ejecuta por la shell la orden instalada y llega al lanzador, y otro comprueba que no lleva `""`; no hace falta plan de Cursor.
@@ -2010,6 +2015,23 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Decidido** (2026-12-05, todo lo recomendado): el plugin mantiene `bin/`, porque Claude Code lo pone en el PATH de la sesión y de eso depende `! ospec router install`; el directorio de claude.ai no es un canal de ospec. El E2E lee el informe de `--json` y acepta solo los avisos cuyo `path` es `bin`, sin mirar su texto. El CI pasa a la 2.1.337, y un test exige que fije la 2.1.336 o una posterior, para que siga cubriendo esa aceptación. Las guías de instalación validan sin `--strict` y explican el aviso. Los README dejan de decir que Validate Harness no ejecuta el CLI de Claude, porque su job de Ubuntu lo instala y el E2E lo corre, y el test de docs-lint lo reconoce.
 - **Hecho cuando:** el E2E pasa con 2.1.309, 2.1.336 y 2.1.337, y un aviso o error distinto del de `bin/` lo sigue haciendo fallar. Sin versión: no cambia lo que entrega el plugin.
 - **Issue:** #590.
+
+### E1.126 — `conversation-language`
+
+- **Origen:** #594, en la entrega de E1.125 el 2026-12-05.
+- **Problema:** el router ya pide responder en el idioma del usuario, pero la skill `idd`, que guía todo el bucle, solo fijaba el idioma de los artefactos, y `foundation` no decía nada. Tras tramos largos de salida en inglés del CLI y de los hooks, el agente pasaba al inglés, también en las preguntas al usuario.
+- **Decidido en el gate `open-facts`** (2026-12-05, todas las recomendadas): una frase en `idd`, junto a la regla del idioma de los artefactos, y la misma en `foundation`. SDD no cambia, porque `rules/sdd-common.instructions.md` y el orquestador ya fijan y reenvían el idioma. Si el desvío sigue, un recordatorio espaciado desde el hook `PostToolUse` irá en otro ítem.
+- **Entregado en v2.192.2:** las dos skills piden hablar al usuario en su idioma aunque el CLI y los hooks usen inglés, y un test lo comprueba en los siete targets. La skill `idd` no crece: la frase se paga con repeticiones que sobraban, como la línea de `open-facts` en los gates, que repetía la regla 2, y los techos de contexto de E4.3 bajan 4 bytes por target. La frase no garantiza que el modelo no se desvíe; se comprueba con una sesión larga en español. Hecho con IDD (`idd/archive/2026-12-05-conversation-language/`).
+- **Issue:** #594.
+
+### E1.127 — `counterproof-ci-paths`
+
+- **Origen:** #592, en la entrega de E1.125 el 2026-12-05.
+- **Problema:** `onlyTestsAndDocs` (`scripts/lib/idd-workspace.js`) solo da por no producto un test o un fichero que `classifyPath` clasifica como `docs`. Un workflow de CI sale como `other`, así que un diff con tests, documentación y un workflow cuenta como cambio de producto y la contraprueba corre. Un workflow no cambia lo que ven los tests en local, así que la contraprueba de un arreglo que solo toca un test pasa en la base y `repro-test` se rechaza.
+- **Depende de:** E1.114, por orden del usuario del 2026-12-05; va por delante de E1.123.
+- **Alcance:** decidir entre dar por no producto lo que no cambia lo que ejecutan los tests en local (`.github/workflows/`, `.github/actions/`, la configuración de Dependabot), igual que `AGENTS.md` deja el CI fuera de lo que publica una versión, o mantenerlo como producto y que el rechazo diga que el único producto del diff es CI. También el aviso de la contraprueba sin los tests del diff, que atribuye el fallo de la base a lo que le falta al worktree.
+- **Hecho cuando:** un diff de tests, documentación y un workflow ya no rechaza `repro-test` por una contraprueba sin rojo posible, o el rechazo lo explica, con tests.
+- **Issue:** #592.
 
 ### E1.99 — `own-stack-skills`
 
