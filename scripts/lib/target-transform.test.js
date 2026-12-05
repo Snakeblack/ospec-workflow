@@ -585,15 +585,16 @@ test("opencode remaps agents/commands under .opencode/ as flat .md", () => {
   assert.equal(find(out, "agents/sdd-apply.agent.md"), undefined, "no source-path residue");
 });
 
-test("opencode emits the tools grant as a YAML map and expands abstract tools", () => {
+test("opencode emits the permission map with '*': deny and expands abstract tools", () => {
   const out = transform({ files: makeSource(), profile: opencode, models: MODELS });
   const apply = find(out, ".opencode/agents/sdd-apply.md").content;
-  // read/search/edit/vscode/askQuestions -> read, grep, glob, edit, write, question
-  assert.match(apply, /tools:\n(?:\s{2}\w+: true\n)+/);
-  for (const tool of ["read", "grep", "glob", "edit", "write", "question"]) {
-    assert.match(apply, new RegExp(`\n {2}${tool}: true\n`), `tools map must enable ${tool}`);
+  // read/search/edit/vscode/askQuestions -> "*": deny + read, grep, glob, edit, question
+  assert.match(apply, /permission:\n  "\*": deny\n(?:\s{2}\w+: allow\n)+/);
+  for (const tool of ["read", "grep", "glob", "edit", "question"]) {
+    assert.match(apply, new RegExp(`\n {2}${tool}: allow\n`), `permission map must allow ${tool}`);
   }
-  assert.doesNotMatch(apply, /tools: \[/, "tools must be a map, not an array");
+  assert.doesNotMatch(apply, /\ntools:/, "tools map is replaced by permission map");
+  assert.doesNotMatch(apply, /\nname:/, "name is stripped (filename is id and display name)");
 });
 
 test("opencode derives mode from user-invocable (subagent worker vs primary entry)", () => {
@@ -626,16 +627,16 @@ test("opencode commands keep agent routing, drop name, and use positional/$ARGUM
   assert.doesNotMatch(cmd, /\$\{input/, "no VS Code input placeholders remain");
 });
 
-test("opencode renames orchestrator agent and substitutes its name in prose/frontmatter", () => {
+test("opencode renames orchestrator agent and substitutes its name in prose/commands", () => {
   const out = transform({ files: makeSource(), profile: opencode, models: MODELS });
   // check agent file renamed
   assert.ok(find(out, ".opencode/agents/ospec-workflow.md"), "orchestrator agent renamed");
   assert.ok(!find(out, ".opencode/agents/sdd-orchestrator.md"), "old orchestrator name removed");
   
-  // check frontmatter name updated
+  // check frontmatter omits name (filename is id and display name)
   const agentContent = find(out, ".opencode/agents/ospec-workflow.md").content;
   const fm = parse(agentContent).frontmatter;
-  assert.equal(getField(fm, "name").value, "ospec-workflow");
+  assert.equal(getField(fm, "name"), null);
 
   // check body prose substitution
   assert.match(agentContent, /Orchestrator body\. Delegate to each phase agent/);
@@ -647,11 +648,11 @@ test("opencode renames orchestrator agent and substitutes its name in prose/fron
   assert.equal(getField(cmdFm, "description").value, "desc");
 });
 
-test("opencode synthesizes opencode.json with mcp (from .mcp.json) and instructions glob", () => {
+test("opencode synthesizes opencode.json with V2 mcp.servers (from .mcp.json) and instructions glob", () => {
   const out = transform({ files: makeSource(), profile: opencode, models: MODELS });
   const cfg = JSON.parse(find(out, "opencode.json").content);
   assert.equal(cfg.$schema, "https://opencode.ai/config.json");
-  assert.deepEqual(cfg.mcp.context7, { type: "local", command: ["npx"], enabled: true });
+  assert.deepEqual(cfg.mcp.servers.context7, { type: "local", command: ["npx"] });
   assert.deepEqual(cfg.instructions, [".opencode/instructions/*.md"]);
   assert.equal(find(out, ".mcp.json"), undefined, ".mcp.json is consumed, not shipped");
 });
@@ -828,9 +829,9 @@ test("opencode rewrites MCP env/header placeholders to {env:NAME}", () => {
   ];
   const out = transform({ files, profile: opencode, models: MODELS });
   const cfg = JSON.parse(find(out, "opencode.json").content);
-  assert.equal(cfg.mcp.ctx.environment.API_KEY, "{env:API_KEY}");
-  assert.equal(cfg.mcp.ctx.environment.BARE, "{env:BARE}");
-  assert.equal(cfg.mcp.remote.headers.Authorization, "Bearer {env:TOKEN}");
+  assert.equal(cfg.mcp.servers.ctx.environment.API_KEY, "{env:API_KEY}");
+  assert.equal(cfg.mcp.servers.ctx.environment.BARE, "{env:BARE}");
+  assert.equal(cfg.mcp.servers.remote.headers.Authorization, "Bearer {env:TOKEN}");
   assert.doesNotMatch(find(out, "opencode.json").content, /\$\{/, "no VS Code ${...} placeholders remain");
 });
 
@@ -1662,7 +1663,8 @@ test("antigravity translates user-invocable:false to disable-slash-command:true 
   // None of the other 6 targets receive Antigravity-only frontmatter fields.
   for (const other of [claude, vscode, githubCopilot, opencode, codex, cursor]) {
     const out = transform({ files, profile: other, models: MODELS });
-    const shared = find(out, "skills/_shared/SKILL.md").content;
+    const sharedPath = other.skillDir ? `${other.skillDir}/_shared/SKILL.md` : "skills/_shared/SKILL.md";
+    const shared = find(out, sharedPath).content;
     const fm = parse(shared).frontmatter;
     assert.equal(getField(fm, "disable-slash-command"), null, `${other.id} must not get disable-slash-command`);
     assert.equal(getField(fm, "user-invocable")?.value, "false", `${other.id} keeps source user-invocable`);

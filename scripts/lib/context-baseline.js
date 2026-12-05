@@ -13,14 +13,14 @@ const frontmatter = require("./frontmatter.js");
 
 const SCHEMA = "ospec-context-baseline/v1";
 const BUDGET_SCHEMA = "ospec-context-budget/v1";
-const IDD_PROTOCOL = "skills/idd/SKILL.md";
-const MEMORY_LOOP = "skills/idd/references/memory-loop.md";
+const IDD_PROTOCOL = "idd/SKILL.md";
+const MEMORY_LOOP = "idd/references/memory-loop.md";
 const GLOBAL_APPLY_TO = new Set(["**", "**/*"]);
-const SKILL_REF = /skills\/([a-z0-9][a-z0-9-]*)\/SKILL\.md/g;
+const SKILL_REF = /(?:\.opencode\/)?skills\/([a-z0-9][a-z0-9-]*)\/SKILL\.md/g;
 const SHARED_REF = /_shared\/([A-Za-z0-9][A-Za-z0-9._-]*\.md)/g;
 const ORCHESTRATOR = /(^|\/)sdd-orchestrator(\/SKILL\.md|\.agent\.md|\.md|\.toml)$/;
 const AGENT_FILE = /(^|\/)agents\/([^/]+?)(\.agent\.md|\.md|\.toml)$/;
-const SKILL_FILE = /^skills\/(.+\/)?SKILL\.md$/;
+const SKILL_FILE = /^(?:\.opencode\/)?skills\/(.+\/)?SKILL\.md$/;
 const EMBEDDED_SECTION = /^## Embedded references$/m;
 const CEILING_METRICS = [
   "always_on_bytes", "orchestrator_bytes", "skills_installed", "skills_listed", "skill_listing_bytes",
@@ -68,13 +68,13 @@ function refs(text, pattern, toPath) {
   return [...String(text).matchAll(pattern)].map((match) => toPath(match[1]));
 }
 
-function measureAgent(content, byPath) {
+function measureAgent(content, byPath, skillPrefix = "skills/") {
   // Embedded files (E0.1) already count in the agent's bytes; what they name
   // in turn is not followed, as with references between `_shared` files.
   const own = content.split(EMBEDDED_SECTION)[0];
-  const skills = refs(own, SKILL_REF, (name) => `skills/${name}/SKILL.md`);
+  const skills = refs(own, SKILL_REF, (name) => `${skillPrefix}${name}/SKILL.md`);
   const sources = [own, ...skills.map((skill) => byPath.get(skill) ?? "")];
-  const shared = sources.flatMap((text) => refs(text, SHARED_REF, (name) => `skills/_shared/${name}`));
+  const shared = sources.flatMap((text) => refs(text, SHARED_REF, (name) => `${skillPrefix}_shared/${name}`));
   const wanted = [...new Set([...skills, ...shared])].sort();
   const reads = {};
   const missing = [];
@@ -96,6 +96,9 @@ function measureTarget(files) {
     || [...byPath.keys()].find((filePath) => AGENT_FILE.test(filePath) && field(byPath.get(filePath), "mode")?.value === "primary")
     || null;
 
+  const skillPrefix = [...byPath.keys()].some((filePath) => filePath.startsWith(".opencode/skills/"))
+    ? ".opencode/skills/"
+    : "skills/";
   const alwaysOnFiles = {};
   const agents = {};
   let skillsInstalled = 0;
@@ -105,18 +108,18 @@ function measureTarget(files) {
     if (isAlwaysOn(filePath, content, opencodeGlobs)) alwaysOnFiles[filePath] = bytes(content);
     if (SKILL_FILE.test(filePath)) {
       // Installed counts real skills only: not the `_shared` support package nor Codex's command skills.
-      if (!/^skills\/(_shared|commands)\//.test(filePath)) skillsInstalled += 1;
+      if (!/^(?:\.opencode\/)?skills\/(_shared|commands)\//.test(filePath)) skillsInstalled += 1;
       if (field(content, "disable-model-invocation")?.value !== "true") {
         skillsListed += 1;
         skillListingBytes += bytes(listingEntry(content));
       }
     }
     const agent = filePath.match(AGENT_FILE);
-    if (agent && filePath !== orchestratorPath) agents[agent[2]] = measureAgent(content, byPath);
+    if (agent && filePath !== orchestratorPath) agents[agent[2]] = measureAgent(content, byPath, skillPrefix);
   }
 
   const alwaysOnBytes = Object.values(alwaysOnFiles).reduce((sum, value) => sum + value, 0);
-  const iddProtocolBytes = bytes(byPath.get(IDD_PROTOCOL));
+  const iddProtocolBytes = bytes(byPath.get(`${skillPrefix}${IDD_PROTOCOL}`));
   return {
     always_on_bytes: alwaysOnBytes,
     always_on_files: alwaysOnFiles,
@@ -128,7 +131,7 @@ function measureTarget(files) {
     // memory loop the protocol reads after every close.
     idd_protocol_bytes: iddProtocolBytes,
     default_flow_bytes: alwaysOnBytes + iddProtocolBytes,
-    memory_flow_bytes: alwaysOnBytes + iddProtocolBytes + bytes(byPath.get(MEMORY_LOOP)),
+    memory_flow_bytes: alwaysOnBytes + iddProtocolBytes + bytes(byPath.get(`${skillPrefix}${MEMORY_LOOP}`)),
     agents,
   };
 }

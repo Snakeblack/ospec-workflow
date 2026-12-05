@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Corregir el descubrimiento de instrucciones globales, skills locales, configuración V2/JSONC, frontmatter de agentes y variables de configuración de OpenCode (E1.121, #580) (opencode-install-discovery)
+
 ## [2.192.3] - 2026-12-05
 
 ### Fixed

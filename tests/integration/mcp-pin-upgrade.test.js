@@ -45,7 +45,8 @@ test("OpenCode global reinstall converges the MarkItDown pin to a7 and preserves
   fs.writeFileSync(
     path.join(outDir, "opencode.json"),
     JSON.stringify({
-      mcp: { markitdown: { type: "local", command: ["uvx", "markitdown-mcp@0.0.1a7"], enabled: true } },
+      $schema: "https://opencode.ai/config.json",
+      mcp: { servers: { markitdown: { type: "local", command: ["uvx", "markitdown-mcp@0.0.1a7"] } } },
     }),
   );
 
@@ -60,8 +61,9 @@ test("OpenCode global reinstall converges the MarkItDown pin to a7 and preserves
   assert.equal(code, 0);
 
   const merged = JSON.parse(fs.readFileSync(path.join(globalDir, "opencode.json"), "utf8"));
-  assert.deepEqual(merged.mcp.markitdown.command, ["uvx", "markitdown-mcp@0.0.1a7"]);
-  assert.ok(merged.mcp["user-owned"], "the user-owned MCP server is preserved");
+  assert.deepEqual(merged.mcp.servers.markitdown.command, ["uvx", "markitdown-mcp@0.0.1a7"]);
+  assert.ok(merged.mcp.servers["user-owned"], "the user-owned MCP server is preserved");
+  assert.equal(merged.mcp["user-owned"], undefined, "V1 top-level entries are migrated into mcp.servers");
 });
 
 test("Cursor reinstall converges the MarkItDown pin to a7 and preserves user MCP entries", (t) => {

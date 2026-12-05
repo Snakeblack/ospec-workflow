@@ -39,7 +39,7 @@ Claude Code discovers plugins through a local marketplace registered with its CL
 
 ### 1.2 GitHub Copilot and OpenCode — Global Home and Repo Sync
 
-Copilot (`~/.copilot/` or `.github/`) and OpenCode (`~/.config/opencode/` or `.opencode/`) consume the workflow through structured folders. Global setups use `install-engine.js` with `.ospec-workflow-install.json` manifest tracking, subfolder prefix preservation, and stale file pruning.
+Copilot (`~/.copilot/` or `.github/`) and OpenCode (`OPENCODE_CONFIG_DIR` > `$XDG_CONFIG_HOME/opencode` > `~/.config/opencode/`, or `.opencode/`) consume the workflow through structured folders. Global setups use `install-engine.js` with `.ospec-workflow-install.json` manifest tracking, subfolder prefix preservation, and stale file pruning.
 
 **npm commands**
 
@@ -50,7 +50,7 @@ Copilot (`~/.copilot/` or `.github/`) and OpenCode (`~/.config/opencode/` or `.o
 | `npm run reload:copilot` | `scripts/configure/install-global-copilot.js` | Re-run global Copilot installation |
 | `npm run install:global:copilot` | `scripts/configure/install-global-copilot.js` | Alias for `setup:copilot` |
 | `npm run build:opencode` | `scripts/configure/cli.js --target opencode --out dist/opencode` | Build `dist/opencode/` only |
-| `npm run setup:opencode` | `scripts/configure/install-global-opencode.js` | Build + install into global OpenCode config (`~/.config/opencode/`) |
+| `npm run setup:opencode` | `scripts/configure/install-global-opencode.js` | Build + install into global OpenCode config (`OPENCODE_CONFIG_DIR` > `$XDG_CONFIG_HOME/opencode` > `~/.config/opencode/`) |
 | `npm run install:opencode -- <destRepo>` | `scripts/configure/install-target.js opencode <destRepo>` | Build + sync into destination repository |
 
 ### 1.3 Codex — Native Global Installation & Ownership
@@ -184,9 +184,9 @@ Given `node scripts/configure/install-target.js <target> <destRepo>`:
 5. Build into `dist/<target>/` via `runConfigure({ target, outDir, validate })`. Validation is enabled by default (pure-Node validators require no external CLI).
 6. If `exitCode !== 0`, write to stderr and return; nothing is synced.
 7. `fs.readdirSync(outDir)` — enumerate top-level entries.
-8. Unless `--dry-run`, sync those entries through `syncEntriesTransactional`: snapshot each destination entry into a temp backup, copy all entries, and on any failure roll back every mutated entry (restore backups or remove newly created paths) before exiting with code 2. Unrelated destination entries MUST NOT be included in the snapshot/rollback set.
+8. Unless `--dry-run`, sync those entries through `syncEntriesTransactional`: snapshot each destination entry into a temp backup, copy all entries (for `opencode`, merge `opencode.json` or existing `opencode.jsonc` in place in V2 format preserving user entries, migrating V1 MCP entries to `mcp.servers`, and deduplicating `instructions` rather than overwriting), and on any failure roll back every mutated entry (restore backups or remove newly created paths) before exiting with code 2. Unrelated destination entries MUST NOT be included in the snapshot/rollback set.
 9. If `--dry-run`, print preview lines but write nothing.
-10. For `opencode`, with or without `--dry-run`, when `~/.config/opencode/plugins/ospec.js` exists, write a warning to stderr and still exit 0. OpenCode 2.x loads one plugin per id, so the global plugin shadows the repository's `.opencode/plugins/ospec.js`, even when both files are identical: the global runtime and hooks are the ones that run. The warning MUST name both paths and the `npm run setup:opencode` action.
+10. For `opencode`, with or without `--dry-run`, when `<opencodeConfigDir>/plugins/ospec.js` exists (resolving `OPENCODE_CONFIG_DIR` > `$XDG_CONFIG_HOME/opencode` > `~/.config/opencode`), write a warning to stderr and still exit 0. OpenCode 2.x loads one plugin per id, so the global plugin shadows the repository's `.opencode/plugins/ospec.js`, even when both files are identical: the global runtime and hooks are the ones that run. The warning MUST name both paths and the `npm run setup:opencode` action.
 
 (Previously: step 8 used a best-effort per-entry `fs.cpSync` without transactional rollback.)
 
@@ -286,13 +286,13 @@ Root layout copied directly into `destRepo/`:
 ### 5.3 Opencode (`dist/opencode/`)
 
 Root layout copied directly into `destRepo/`:
-- `.opencode/agents/` — phase agent `.md` files
-- `.opencode/commands/` — slash-command `.md` files
-- `.opencode/instructions/`
+- `.opencode/agents/` — phase/reviewer agent `.md` files (no `name:`, least-privilege `permission:` map)
+- `.opencode/commands/` — slash-command `.md` files (with `--with-sdd`)
+- `.opencode/instructions/` — project instruction files referenced by `opencode.json`
 - `.opencode/plugins/ospec.js` — plugin bridge that references `scripts/hooks/pre-tool-use.js` and `scripts/hooks/session-start.js`
-- `opencode.json`
-- `scripts/hooks/`, `scripts/lib/`
-- `skills/`
+- `.opencode/skills/` — skills under OpenCode's native project discovery path (`setup:opencode` remaps these to `<opencodeConfigDir>/skills/`)
+- `opencode.json` — V2 config with `$schema`, `mcp.servers`, and `instructions`
+- `scripts/hooks/`, `scripts/lib/`, `bin/`, `schemas/`
 
 The opencode plugin bridge MUST reference both hook scripts at their relative paths, and both scripts MUST be present in the synced tree.
 
@@ -396,7 +396,7 @@ Given `<destRepo>` is an existing directory
 And `<destRepo>` is not the source repo root and not the filesystem root
 When `npm run install:opencode -- <destRepo>` is executed
 Then `dist/opencode/` is (re)built from the source tree
-And all top-level entries of `dist/opencode/` are copied recursively into `<destRepo>`, overwriting same-path files
+And all top-level entries of `dist/opencode/` are synced into `<destRepo>`, placing skills under `.opencode/skills/` and merging `opencode.json` (or existing `opencode.jsonc`) in V2 format without overwriting user settings
 And files in `<destRepo>` that are not part of the generated tree are left untouched
 And the process exits 0
 
@@ -1290,7 +1290,7 @@ Every target installer (`setup:claude`, `setup:vscode`, `setup:copilot`, `setup:
 
 ### Requirement: Router Installs As A Marked Block {#REQ-install-033}
 
-Where the router lands in a file the user also owns (`~/.codex/AGENTS.md` for `setup:codex`; `<destRepo>/AGENTS.md` for `install:codex -- <destRepo>`), the installer MUST write it between the `<!-- ospec-workflow:router:begin -->` and `<!-- ospec-workflow:router:end -->` markers (`scripts/configure/instruction-block.js`): a reinstall replaces only that block, the text around it is preserved, and a begin marker without its end marker fails the install instead of being guessed. An `AGENTS.md` that a pre-E0.4 install owned whole (listed in the ownership manifest, or carrying the `# SDD Orchestrator` heading without markers) MUST be replaced by the block, never pruned. `--no-router` MUST skip the router and remove a block an earlier install wrote, deleting the file only when nothing else is left. Claude Code gets a file of its own instead of a block (REQ-install-045): `setup:claude` installs it only after the plugin is installed or updated, never with `--build-only` or without the `claude` CLI, and takes out the block that earlier releases wrote in `~/.claude/CLAUDE.md`. The other targets install the router as one more global rule file, which their ownership manifests already prune.
+Where the router lands in a file the user also owns (`~/.codex/AGENTS.md` for `setup:codex`; `<destRepo>/AGENTS.md` for `install:codex -- <destRepo>`; `<opencodeConfigDir>/AGENTS.md` for `setup:opencode`), the installer MUST write it between the `<!-- ospec-workflow:router:begin -->` and `<!-- ospec-workflow:router:end -->` markers (`scripts/configure/instruction-block.js`): a reinstall replaces only that block, the text around it is preserved, and a begin marker without its end marker fails the install instead of being guessed. An `AGENTS.md` that a pre-E0.4 install owned whole (listed in the ownership manifest, or carrying the `# SDD Orchestrator` heading without markers) MUST be replaced by the block, never pruned. `--no-router` MUST skip the router and remove a block an earlier install wrote, deleting the file only when nothing else is left. Claude Code gets a file of its own instead of a block (REQ-install-045): `setup:claude` installs it only after the plugin is installed or updated, never with `--build-only` or without the `claude` CLI, and takes out the block that earlier releases wrote in `~/.claude/CLAUDE.md`. The other targets install the router as one more global rule file, which their ownership manifests already prune.
 
 #### Scenario: User text survives install and removal
 
@@ -1485,3 +1485,27 @@ A Claude Code plugin cannot carry always-on text, and installing it from the mar
 - GIVEN a user rules file edited by hand
 - WHEN `ospec router install` runs without `--force`
 - THEN it exits 1 with `router-modified` and the file is unchanged
+
+### Requirement: OpenCode Global And Project Discovery, V2 Config And Config Dir Precedence {#REQ-install-047}
+
+OpenCode resolves relative `instructions` globs against the active project workspace rather than its global config directory, discovers project-local skills under `.opencode/skills/` (not root `skills/`), prefers `opencode.jsonc` when present alongside `opencode.json`, enforces the V2 `mcp.servers.<name>` schema (without `enabled`), and resolves its global config directory via `OPENCODE_CONFIG_DIR` > `$XDG_CONFIG_HOME/opencode` (when absolute) > `~/.config/opencode`.
+
+- **Shared directory resolution (`scripts/lib/opencode-config.js`)**: `install-global-opencode.js` (unless `--dest` is given), `ospec-doctor-hosts.js`, `engram-detect.js`, and `install-target.js` (`warnGlobalPluginShadow`) MUST resolve the global OpenCode directory with the precedence `OPENCODE_CONFIG_DIR` > `$XDG_CONFIG_HOME/opencode` (absolute only) > `~/.config/opencode`.
+- **Global rules (`setup:opencode`)**: `install-global-opencode.js` MUST write the generated global rules (`no-model-attribution` and `ospec-router`) into a marked block of `<configDir>/AGENTS.md` via `instruction-block.js` (with rollback journal capture), stop copying global `instructions/*.md` (so upgrades prune stale `instructions/` entries from the prior manifest while never pruning `AGENTS.md`, `opencode.json`, or `opencode.jsonc`), strip the broken relative `"instructions/*.md"` entry from `opencode.json(c)` (and from sibling `opencode.json` when `opencode.jsonc` is primary) while preserving every user instruction entry, and remap `.opencode/skills/` into `<configDir>/skills/`.
+- **V2 MCP & JSONC merge**: both `setup:opencode` and `install-target opencode` MUST edit `opencode.jsonc` via `mergeJsoncFile` when it exists (else `opencode.json`), preserve `$schema` and unrelated user keys, merge MCP entries in V2 format under `mcp.servers.<name>` (omitting `enabled`, keeping `disabled: true` only when disabled), and migrate pre-existing V1 `mcp.<name>` entries into `mcp.servers` so schemas are never mixed. `engram-detect.js` and `mcp-prereqs.js` MUST recognize both V1 and V2 MCP shapes.
+
+#### Scenario: Global upgrade replaces broken instructions glob with AGENTS.md block
+
+- GIVEN a prior OpenCode global install with `instructions/*.md` in `opencode.json`, files under `instructions/`, a user instruction `"docs/custom.md"`, and V1 `mcp.mytool` with `enabled: false`
+- WHEN `setup:opencode` runs
+- THEN `<configDir>/AGENTS.md` MUST contain the marked router block with both `ospec-router` and `no-model-attribution`
+- AND `opencode.json` MUST NOT list `"instructions/*.md"`, MUST keep `"docs/custom.md"`, and MUST hold `mcp.servers.mytool` with `disabled: true` and no `enabled` key
+- AND prior `instructions/*.md` files listed in the manifest MUST be pruned
+
+#### Scenario: Project install preserves opencode.jsonc and exposes .opencode/skills
+
+- GIVEN a destination repository containing `opencode.jsonc` with comments, user settings, and a V1 MCP entry
+- WHEN `install:opencode -- <repo>` runs
+- THEN skills MUST be installed under `<repo>/.opencode/skills/` and NOT under `<repo>/skills/`
+- AND `<repo>/opencode.jsonc` MUST be updated in place with user settings preserved, V1 MCP entries migrated to `mcp.servers`, and `.opencode/instructions/*.md` added without duplicates
+- AND `<repo>/opencode.json` MUST NOT be created alongside `opencode.jsonc`

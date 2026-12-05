@@ -1,11 +1,11 @@
 ---
-name: ospec-workflow
 description: Coordinates the SDD workflow and delegates phase work.
-tools:
-  read: true
-  grep: true
-  glob: true
 mode: primary
+permission:
+  "*": deny
+  read: allow
+  grep: allow
+  glob: allow
 model: openai/gpt-5.6-luna
 ---
 

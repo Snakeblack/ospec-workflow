@@ -21,9 +21,10 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { runConfigure } = require("./cli.js");
 const { prepareUserModels } = require("../lib/user-models.js");
-const { mutateFs } = require("./install-engine.js");
+const { mutateFs, mergeJsonFile, mergeJsoncFile } = require("./install-engine.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd, sddKeptNote } = require("./sdd-package.js");
 const { renderRuntimeDir, renderSharedDir, sharedDirValue } = require("./shared-dir.js");
+const { mergeOpencodeConfigDoc, opencodeConfigDir, opencodeConfigFile } = require("../lib/opencode-config.js");
 
 const TARGETS = new Set(["opencode", "github-copilot"]);
 
@@ -208,8 +209,10 @@ function parseArgs(argv) {
 }
 
 // `removals` are POSIX-relative destination files to delete after the copy;
-// their top-level entry is snapshotted too, so a rollback restores them.
-function syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions = {}, removals = []) {
+// `merges` are `{ entry, apply }` entries merged in place instead of overwritten.
+// Every touched top-level entry is snapshotted before the first mutation, so a
+// rollback restores them.
+function syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions = {}, removals = [], merges = []) {
   const backupRoot = fsImpl.mkdtempSync(path.join(os.tmpdir(), "ospec-target-sync-"));
   const manifest = [];
   let primaryError = null;
@@ -218,7 +221,12 @@ function syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions
   try {
     // Snapshot every destination entry before the first mutation. Unrelated
     // destination entries are deliberately absent from the manifest.
-    for (const entry of new Set([...entries, ...removals.map((file) => file.split("/")[0])])) {
+    const touched = new Set([
+      ...entries,
+      ...removals.map((file) => file.split("/")[0]),
+      ...merges.map((item) => item.entry.split("/")[0]),
+    ]);
+    for (const entry of touched) {
       const destination = path.join(destDir, entry);
       const existed = fsImpl.existsSync(destination);
       const backup = path.join(backupRoot, entry);
@@ -231,6 +239,9 @@ function syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions
     for (const entry of entries) {
       const destination = path.join(destDir, entry);
       mutateFs("copy entry", destination, () => fsImpl.cpSync(path.join(outDir, entry), destination, { recursive: true, force: true }), retryOptions);
+    }
+    for (const item of merges) {
+      item.apply();
     }
     for (const file of removals) {
       const destination = path.join(destDir, ...file.split("/"));
@@ -338,8 +349,8 @@ function assertSafeDest(destDir, sourceDir) {
 // OpenCode 2.x loads one plugin per id: a global ospec.js (setup:opencode)
 // wins over the repository's, which then never loads (`ospec doctor` reports
 // it too). The install still succeeds; the user decides which one to keep.
-function warnGlobalPluginShadow(destDir, homedir, fsImpl, stderr) {
-  const global = path.join(homedir(), ".config", "opencode", "plugins", "ospec.js");
+function warnGlobalPluginShadow(destDir, homedir, env, fsImpl, stderr) {
+  const global = path.join(opencodeConfigDir({ homedir, env, cwd: destDir }), "plugins", "ospec.js");
   if (!fsImpl.existsSync(global)) return;
   stderr.write(
     `\naviso: ${global} tiene el mismo id de plugin (ospec) que ${path.join(destDir, ".opencode", "plugins", "ospec.js")}; ` +
@@ -422,11 +433,37 @@ function main(argv, deps = {}) {
   }
 
   // Copy each top-level generated entry (including dotfiles) into the dest root,
-  // overwriting same-path files. force:true replaces; recursive walks dirs.
-  const entries = fsImpl.readdirSync(outDir);
+  // overwriting same-path files. For OpenCode, merge opencode.json / opencode.jsonc
+  // instead of overwriting existing repository settings.
+  const allEntries = fsImpl.readdirSync(outDir);
+  const merges = [];
+  const entries = allEntries.filter((entry) => {
+    if (args.target === "opencode" && entry === "opencode.json") {
+      const targetConfig = opencodeConfigFile(destDir, fsImpl);
+      const generatedConfigPath = path.join(outDir, "opencode.json");
+      const retryOptions = { target: args.target, ...(deps.retryOptions || {}) };
+      merges.push({
+        entry: targetConfig.filename,
+        apply() {
+          const generatedConfig = JSON.parse(fsImpl.readFileSync(generatedConfigPath, "utf8"));
+          const mergeTarget = targetConfig.isJsonc ? mergeJsoncFile : mergeJsonFile;
+          mergeTarget(
+            targetConfig.file,
+            (existingDoc) => mergeOpencodeConfigDoc(existingDoc, generatedConfig, { mode: "project" }),
+            { fs: fsImpl, retryOptions },
+          );
+        },
+      });
+      return false;
+    }
+    return true;
+  });
   stdout.write(`\n${args.dryRun ? "[dry-run] would sync" : "sync"} ${outDir} -> ${destDir}\n`);
   for (const entry of entries) {
     stdout.write(`  ${args.dryRun ? "·" : "+"} ${entry}\n`);
+  }
+  for (const item of merges) {
+    stdout.write(`  ${args.dryRun ? "·" : "~"} ${item.entry} (merge)\n`);
   }
   // The sync merges into the repository, so a binary an earlier install left
   // would still run ahead of the Node hooks this tree ships (REQ-install-042).
@@ -437,21 +474,22 @@ function main(argv, deps = {}) {
   for (const file of removals) {
     stdout.write(`  ${args.dryRun ? "[dry-run] would remove" : "- remove"} ${file}\n`);
   }
-  if (args.target === "opencode") warnGlobalPluginShadow(destDir, deps.homedir || os.homedir, fsImpl, stderr);
+  if (args.target === "opencode") warnGlobalPluginShadow(destDir, deps.homedir || os.homedir, deps.env || process.env, fsImpl, stderr);
 
   if (args.dryRun) {
     stdout.write("\n[dry-run] no files written.\n");
   } else {
     // E0.4 (b): the tree lands at the repository root, so the orchestrator
-    // names `skills/_shared` relative to it (the files are committed and shared).
-    const shared = renderSharedDir(outDir, sharedDirValue("skills", { relative: true }), fsImpl);
+    // names the repo's `_shared` directory relative to it (the files are committed and shared).
+    const skillsDirRel = args.target === "opencode" ? ".opencode/skills" : "skills";
+    const shared = renderSharedDir(outDir, sharedDirValue(skillsDirRel, { relative: true }), fsImpl);
     // E1.6 (a): the IDD protocol names the installed ospec CLI.
     const runtime = renderRuntimeDir(outDir, ".", fsImpl);
     try {
       syncEntriesTransactional(outDir, destDir, entries, fsImpl, {
         target: args.target,
         ...(deps.retryOptions || {}),
-      }, removals);
+      }, removals, merges);
     } catch (error) {
       stderr.write(`\nsync failed: ${error.message}\n`);
       exitCodeTarget.exitCode = 2;

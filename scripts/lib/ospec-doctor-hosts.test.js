@@ -62,7 +62,7 @@ const LAYOUTS = {
   codex: { root: [".codex"], runtime: "ospec-workflow/scripts/ospec.js", router: "AGENTS.md", hooks: "hooks.json", sdd: "agents/sdd-explore.toml", skills: [".agents", "skills"] },
   cursor: { root: [".cursor"], runtime: "scripts/ospec.js", router: "rules/ospec-router.mdc", hooks: "hooks.json", sdd: "agents/sdd-explore.md" },
   antigravity: { root: [".gemini", "config", "plugins", "ospec-workflow"], runtime: "scripts/ospec.js", router: "rules/ospec-router.instructions.md", hooks: "hooks.json", sdd: "agents/sdd-explore.agent.md" },
-  opencode: { root: [".config", "opencode"], runtime: "scripts/ospec.js", router: "instructions/ospec-router.instructions.md", hooks: "plugins/ospec.js", sdd: "agents/sdd-explore.md" },
+  opencode: { root: [".config", "opencode"], runtime: "scripts/ospec.js", router: "AGENTS.md", hooks: "plugins/ospec.js", sdd: "agents/sdd-explore.md" },
   "github-copilot": { root: [".copilot"], runtime: "scripts/ospec.js", router: "instructions/ospec-router.instructions.md", hooks: "hooks/hooks.json", sdd: "agents/sdd-explore.agent.md" },
 };
 const SCRIPTS = { codex: "setup:codex", cursor: "setup:cursor", antigravity: "setup:antigravity", opencode: "setup:opencode", "github-copilot": "setup:copilot", vscode: "setup:vscode" };
@@ -83,9 +83,9 @@ function install(home, target, { version = "2.0.0", runtime = true, shim = runti
   if (runtime) write(path.join(root, layout.runtime), "// ospec CLI\n");
   if (shim) writeShim(path.join(root, layout.runtime), { executable });
   if (router !== null) {
-    write(path.join(root, layout.router), target === "codex" ? `# Mine\n\n${BEGIN}\n${router.trim()}\n${END}\n` : router);
+    write(path.join(root, layout.router), target === "codex" || target === "opencode" ? `# Mine\n\n${BEGIN}\n${router.trim()}\n${END}\n` : router);
   }
-  if (target === "opencode") write(path.join(root, "opencode.json"), { instructions: ["instructions/*.md"] });
+  if (target === "opencode") write(path.join(root, "opencode.json"), { $schema: "https://opencode.ai/config.json" });
   if (target === "antigravity") write(path.join(root, ".antigravity-plugin", "plugin.json"), { name: "ospec-workflow", version });
   if (hooks) write(path.join(root, layout.hooks), "{}\n");
   write(path.join(root, "agents", target === "codex" ? "review-trust.toml" : "review-trust.md"), "reviewer\n");
@@ -198,7 +198,7 @@ test("a missing runtime, an unrendered marker or missing hooks is an error; a mi
     assert.equal(hooks.status, "error", `${target}/hooks`);
     assertActionable(hooks, target);
     const router = find(result, target, "router");
-    assert.equal(router.status, "warn", `${target}/router`);
+    assert.equal(router.status, target === "opencode" ? "error" : "warn", `${target}/router`);
     assertActionable(router, target);
     assert.equal(result.exit_code, 1, target);
   }
@@ -250,12 +250,15 @@ test("Codex honours CODEX_HOME", async (t) => {
   assert.equal(find(result, "codex", "install").status, "ok");
 });
 
-test("OpenCode without the instructions glob in opencode.json does not load the router", async (t) => {
+test("OpenCode with the legacy relative instructions/*.md glob reports an error", async (t) => {
   const env = setup(t);
-  const root = install(env.home, "opencode");
-  write(path.join(root, "opencode.json"), { instructions: [] });
-  const router = find(await doctor(env), "opencode", "router");
-  assert.equal(router.status, "warn");
+  const root = install(env.home, "opencode", { router: null });
+  write(path.join(root, "instructions", "ospec-router.instructions.md"), ROUTER);
+  write(path.join(root, "opencode.json"), { instructions: ["instructions/*.md"] });
+  const result = await doctor(env);
+  const router = find(result, "opencode", "router");
+  assert.equal(router.status, "error");
+  assert.equal(result.exit_code, 1);
   assertActionable(router, "opencode");
   assert.match(router.cause, /instructions\/\*\.md/);
 });

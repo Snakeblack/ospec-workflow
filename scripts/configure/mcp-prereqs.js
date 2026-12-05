@@ -14,11 +14,17 @@ const UVX_WARNING =
   "  Instala uv (incluye uvx): https://docs.astral.sh/uv/\n";
 
 // Command of every MCP server declared in a `.mcp.json`, an opencode.json
-// `mcp` map, a Cursor `mcpServers` map or a plain server map. Unknown shapes
-// yield [].
+// `mcp` / `mcp.servers` map, a Cursor `mcpServers` map or a plain server map.
+// Unknown shapes yield [].
 function commandNames(document) {
   if (!document || typeof document !== "object" || Array.isArray(document)) return [];
-  const servers = document.mcpServers || document.mcp || document;
+  const mcp = document.mcp && typeof document.mcp === "object" && !Array.isArray(document.mcp) ? document.mcp : null;
+  const servers =
+    document.mcpServers ||
+    (mcp && mcp.servers && typeof mcp.servers === "object" && !Array.isArray(mcp.servers) ? mcp.servers : null) ||
+    mcp ||
+    (document.servers && typeof document.servers === "object" && !Array.isArray(document.servers) ? document.servers : null) ||
+    document;
   if (!servers || typeof servers !== "object" || Array.isArray(servers)) return [];
   const names = [];
   for (const server of Object.values(servers)) {

@@ -11,6 +11,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { opencodeConfigDir, opencodeConfigFile: resolveOpencodeConfigFile } = require("./opencode-config.js");
 
 const BINARY_CANDIDATES = ["engram", "engram.exe"];
 // `claude mcp list` health-checks every server and `engram doctor` scans the whole
@@ -207,17 +208,27 @@ function codexConfigPath(homedir, env) {
   return codexHome ? path.join(codexHome, "config.toml") : path.join(homedir(), ".codex", "config.toml");
 }
 
-// OpenCode reads ~/.config/opencode on every platform, honoring XDG_CONFIG_HOME.
+// OpenCode reads OPENCODE_CONFIG_DIR > $XDG_CONFIG_HOME/opencode > ~/.config/opencode.
 function openCodeConfigFile(fsImpl, homedir, env) {
-  const xdg = env.XDG_CONFIG_HOME && String(env.XDG_CONFIG_HOME).trim();
-  const dir = xdg ? path.join(xdg, "opencode") : path.join(homedir(), ".config", "opencode");
-  const jsonc = path.join(dir, "opencode.jsonc");
-  try {
-    if (fsImpl.existsSync(jsonc)) return { dir, file: jsonc };
-  } catch {
-    // Fall through to opencode.json.
-  }
-  return { dir, file: path.join(dir, "opencode.json") };
+  const dir = opencodeConfigDir({ homedir, env });
+  const { file } = resolveOpencodeConfigFile(dir, fsImpl);
+  return { dir, file };
+}
+
+function hasOpencodeEngramMcp(content) {
+  const mcp = parseJsonc(content)?.mcp;
+  if (!mcp || typeof mcp !== "object" || Array.isArray(mcp)) return false;
+  if (mcp.servers && typeof mcp.servers === "object" && Object.hasOwn(mcp.servers, "engram")) return true;
+  return Object.hasOwn(mcp, "engram");
+}
+
+function probeOpencodeMcpJson(fsImpl, file) {
+  let blank = false;
+  const mcp = probeFile(fsImpl, file, (content) => {
+    blank = isBlank(content);
+    return !blank && hasOpencodeEngramMcp(content);
+  });
+  return blank ? { mcp, blankMcpFile: file } : { mcp };
 }
 
 function vscodeUserDir(homedir, env, platform) {
@@ -258,7 +269,7 @@ function probeHost(target, { spawn, hostBin, fs: fsImpl, homedir, env, platform,
       const { dir, file } = openCodeConfigFile(fsImpl, homedir, env);
       return {
         protocol: probeExists(fsImpl, path.join(dir, "plugins", "engram.ts")),
-        ...probeMcpJson(fsImpl, file, "mcp"),
+        ...probeOpencodeMcpJson(fsImpl, file),
       };
     }
     case "cursor": {

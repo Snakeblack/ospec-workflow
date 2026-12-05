@@ -36,7 +36,7 @@ function install() {
   const result = runConfigure({ sourceDir: ROOT, target: "opencode", outDir: out, validate: false });
   assert.equal(result.exitCode, 0);
   renderRuntimeDir(out, runtimeDirValue(out));
-  const word = DEFINITION.exec(fs.readFileSync(path.join(out, "skills", "idd", "SKILL.md"), "utf8"))?.[1];
+  const word = DEFINITION.exec(fs.readFileSync(path.join(out, ".opencode", "skills", "idd", "SKILL.md"), "utf8"))?.[1];
   assert.ok(word, "the protocol defines ospec");
   // A project root with a space too, outside any git work tree.
   const project = path.join(parent, "a project");
