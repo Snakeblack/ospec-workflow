@@ -3951,7 +3951,24 @@ path and from its real path, without the plugin's fallback to the `PATH`, or
 when one of those binaries, run as the plugin runs it with a critical command
 of a marked turn in a temporary directory, does not deny it and leave its
 request: OpenCode 2.0.32 applies a single copy, the user's when there is one,
-so every copy must stop it. Before each later item the tree MUST be
+so every copy must stop it. On Antigravity, `host-guard` MUST refuse `start`
+and `resume` when no enabled ospec `PreToolUse` hook is discovered across the
+user's global configuration (`~/.gemini/config`, both its native plugins under
+`plugins/` and loose `hooks.json`) and the repository's customization roots
+(`.agents`, `.agent`, `_agents`, `_agent`, both `plugins/` and loose
+`hooks.json`), read only as regular JSON files up to 1 MiB, when
+`~/.gemini/config/config.json` is unreadable or disables an ospec plugin, when
+an ospec plugin lacks a manifest (`plugin.json`, `.antigravity-plugin/plugin.json`
+or `.gemini-plugin/plugin.json`) or declares `disabled: true` without being
+enabled in `config.json`, when an ospec `PreToolUse` hook group is disabled,
+does not match all tools (`*` or `""`) or does not run an existing
+`ospec-antigravity-hook.js` with `node <script> pre-tool-use` (parsed without
+a shell and rejecting shell metacharacters), or when any discovered copy, run
+directly with Node from its `hooks.json` directory on a critical `run_command`
+of a marked turn in a temporary directory, does not emit `decision: "deny"` and
+leave its request: a workspace `ospec-workflow` plugin overrides the global one
+and `agy --print` without `--mode auto` runs `ask` and `force_ask` without
+prompting, so every discovered copy must stop it. Before each later item the tree MUST be
 clean and no change open, or the run MUST fail on that item.
 
 On a host whose end-of-turn hook does not run headless (Cursor), runs there

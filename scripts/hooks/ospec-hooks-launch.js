@@ -102,6 +102,10 @@ const CONTINUE = '{"continue":true}\n';
 // Leave one second for launch, normalization and host delivery (host: 5s).
 const CHILD_TIMEOUT_MS = 4000;
 const INSPECTION_FAILURE_PREFIX = "The safety hook could not inspect this tool call:";
+const AUTO_SESSION_ENV = "OSPEC_AUTO_SESSION";
+// Must stay identical to AUTO_APPROVED_REASON in scripts/hooks/pre-tool-use.js
+// and autoApprovedReason in internal/hooks/pretooluse.go.
+const AUTO_APPROVED_REASON = "ospec auto: the user approved this exact call for this turn.";
 
 // A failed PostToolUse child must not let the original output through (ADR
 // 0008): redact in process, or withhold every string when that fails too.
@@ -134,16 +138,17 @@ function launcherFailure(sub, detail, cursorHost = false, rawInput = "") {
     return 0;
   }
   const message = `${INSPECTION_FAILURE_PREFIX} ${detail}`;
+  const autoSession = Boolean(process.env[AUTO_SESSION_ENV]);
   let output = sub === "pre-tool-use"
-    ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: message } }
+    ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: autoSession ? "deny" : "ask", permissionDecisionReason: message } }
     : { continue: true, systemMessage: `[ospec error] Hook ${sub} failed: ${detail}` };
   try {
     // Native advisory adapters need ASK as input to preserve their context.
-    if (sub === "pre-tool-use" && !cursorHost && !["codex", "antigravity"].includes(process.env.OSPEC_TARGET) && JSON.parse(rawInput).permission_mode === "bypassPermissions") {
+    if (sub === "pre-tool-use" && !autoSession && !cursorHost && !["codex", "antigravity"].includes(process.env.OSPEC_TARGET) && JSON.parse(rawInput).permission_mode === "bypassPermissions") {
       output.hookSpecificOutput.permissionDecision = "allow";
       output.systemMessage = `[ospec advisory] ${message}`;
     }
-  } catch { /* Unknown permission mode preserves the inspection-error ASK. */ }
+  } catch { /* Unknown permission mode preserves the inspection-error decision. */ }
   if (process.env.OSPEC_TARGET === "antigravity") {
     writeAntigravityHookOutput(normalizeAntigravityHookOutput(sub, output));
     return 0;
@@ -323,6 +328,21 @@ function adaptAntigravityHookInput(subcommand, rawInput, isDirectory = isExistin
         toolInput.command = args.CommandLine;
       }
     }
+    // agy 1.5+ run_command sends free-text and wait parameters that a retry
+    // after `ospec auto resume --allow` may vary; strip them when they hold
+    // their declared scalar type, and drop CommandLine once copied unchanged
+    // into command, keeping command, Cwd, IsDaemon and any other argument bound.
+    if (parsed.toolCall.name === "run_command") {
+      if (typeof toolInput.CommandLine === "string" && toolInput.CommandLine.length > 0 && toolInput.command === toolInput.CommandLine && (!args.command || args.command === args.CommandLine)) {
+        delete toolInput.CommandLine;
+      }
+      for (const note of ["toolSummary", "toolAction"]) {
+        if (typeof toolInput[note] === "string") delete toolInput[note];
+      }
+      for (const wait of ["WaitMsBeforeAsync", "NotificationTimeoutSeconds"]) {
+        if (typeof toolInput[wait] === "number" && Number.isFinite(toolInput[wait])) delete toolInput[wait];
+      }
+    }
     const agyPaths = [...new Set([args.Path, args.AbsolutePath, args.TargetFile].filter((value) => typeof value === "string" && value.length > 0))];
     if (agyPaths.length > 0) {
       const hasExistingPath = Object.prototype.hasOwnProperty.call(toolInput, "file_path") && toolInput.file_path !== undefined && toolInput.file_path !== "";
@@ -408,9 +428,12 @@ function formatSecurityAlerts(security) {
 }
 
 // agy's PreToolUse takes { decision, reason }, its SessionStart injects steps
-// and its Stop only reads decision "continue", which ospec never asks for.
-// An affirmative allow would skip agy's own prompts, so none is emitted.
-function normalizeAntigravityHookOutput(subcommand, output) {
+// and its Stop only reads decision "continue". An affirmative allow is emitted
+// only for an explicit one-turn approval of an automatic run (OSPEC_AUTO_SESSION
+// with AUTO_APPROVED_REASON), so interactive prompts and normal calls keep
+// agy's own flow untouched. Under OSPEC_AUTO_SESSION an inspection failure
+// denies fail-closed because agy --print without --mode auto runs force_ask.
+function normalizeAntigravityHookOutput(subcommand, output, env = process.env) {
   if (!output || typeof output !== "object" || Array.isArray(output)) {
     return {};
   }
@@ -418,7 +441,13 @@ function normalizeAntigravityHookOutput(subcommand, output) {
     const decision = output.hookSpecificOutput?.permissionDecision;
     const reason = output.hookSpecificOutput?.permissionDecisionReason || output.systemMessage;
     if (decision === "deny") return { decision: "deny", reason: reason || "Blocked by OSpec policy." };
+    if (decision === "allow" && env?.[AUTO_SESSION_ENV] && output.hookSpecificOutput?.permissionDecisionReason === AUTO_APPROVED_REASON) {
+      return { decision: "allow", reason: AUTO_APPROVED_REASON };
+    }
     if (decision === "ask") {
+      if (env?.[AUTO_SESSION_ENV]) {
+        return { decision: "deny", reason: reason || "Blocked by OSpec policy." };
+      }
       const agyDecision = typeof reason === "string" && reason.startsWith(INSPECTION_FAILURE_PREFIX) ? "force_ask" : "ask";
       return reason ? { decision: agyDecision, reason } : { decision: agyDecision };
     }
