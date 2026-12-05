@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- El E2E de `claude plugin validate` acepta solo el aviso de `bin/` que da Claude Code desde la 2.1.336, el CI pasa a la 2.1.337 y las guías validan sin `--strict` (#590) (claude-bin-warning)
+
 ## [2.192.1] - 2026-12-05
 
 ### Changed

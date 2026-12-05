@@ -72,11 +72,12 @@ jobs:
           cache: true
 
       # With the claude CLI, check.js validates the generated claude target and
-      # the e2e runs `claude plugin validate --strict`; it needs no login. One
-      # job is enough: the target is the same on every runner.
+      # the e2e runs `claude plugin validate --strict --json`, which accepts only
+      # the warning about bin/ (#590); it needs no login. One job is enough: the
+      # target is the same on every runner.
       - name: Claude CLI
         if: runner.os == 'Linux'
-        run: npm install --global @anthropic-ai/claude-code@2.1.309
+        run: npm install --global @anthropic-ai/claude-code@2.1.337
 
       # The tests write many small files under the temp directory, which NTFS
       # makes slow: a ReFS Dev Drive cut the Windows test time by 40 %. If the

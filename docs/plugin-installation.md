@@ -101,8 +101,8 @@ node scripts/configure/cli.js --target claude --out dist/claude --no-validate
 | Target | Output | Validation |
 | --- | --- | --- |
 | `vscode` | Generates `dist/vscode/` with the source agent/command formats, resolved models, and runtime. `setup:vscode` registers that generated tree in `chat.pluginLocations`. | `scripts/configure/validate-vscode.js`, executed by profile validation and by `node scripts/check.js`. |
-| `claude` | Renames `*.agent.md`/`*.prompt.md` to `*.md`, restructures the manifest and the hooks, substitutes tool names, and bundles `rules/`. `${input}` and a single distinct `${input:name}` receive the full `$ARGUMENTS` string; several named inputs use `$name` with `arguments:`. With `--with-sdd`, emits the orchestrator as a **skill** (`skills/sdd-orchestrator/SKILL.md`). Generates `dist/claude/`, meant for temporary loading with `claude --plugin-dir`. | `claude plugin validate --strict dist/claude` |
-| `claude-marketplace` | Wraps the Claude tree into an installable local marketplace. Generates `dist/claude-marketplace/.claude-plugin/marketplace.json` and places the plugin in `dist/claude-marketplace/plugins/ospec-workflow/`. | `claude plugin validate dist/claude-marketplace` and `claude plugin validate --strict dist/claude-marketplace/plugins/ospec-workflow` |
+| `claude` | Renames `*.agent.md`/`*.prompt.md` to `*.md`, restructures the manifest and the hooks, substitutes tool names, and bundles `rules/`. `${input}` and a single distinct `${input:name}` receive the full `$ARGUMENTS` string; several named inputs use `$name` with `arguments:`. With `--with-sdd`, emits the orchestrator as a **skill** (`skills/sdd-orchestrator/SKILL.md`). Generates `dist/claude/`, meant for temporary loading with `claude --plugin-dir`. | `claude plugin validate dist/claude` |
+| `claude-marketplace` | Wraps the Claude tree into an installable local marketplace. Generates `dist/claude-marketplace/.claude-plugin/marketplace.json` and places the plugin in `dist/claude-marketplace/plugins/ospec-workflow/`. | `claude plugin validate dist/claude-marketplace` and `claude plugin validate dist/claude-marketplace/plugins/ospec-workflow` |
 | `codex` | Generates `AGENTS.md`, `.codex/agents/*.toml`, `skills/`, runtime `scripts/`, and a native `hooks.json`. The default build includes the review agents and IDD skill; with `--with-sdd`, adds the phase agents, command skills, and `sdd-orchestrator` skill. `setup:codex` installs them globally without using plugins or marketplace. | `scripts/configure/validate-codex.js`, executed by profile validation and by `node scripts/check.js`. |
 | `github-copilot` | Generates a `.github/` layout with agents, instructions, MCP, and hook runtime for GitHub Copilot CLI / coding agent; with `--with-sdd`, also emits the SDD prompts. | `scripts/configure/validate-github-copilot.js`, executed by profile validation and by `node scripts/check.js`. |
 | `opencode` | Generates a `.opencode/` layout (`agents/`, `instructions/`, `plugins/ospec.js`) plus `opencode.json` (schema + `mcp` + `instructions`) for opencode. With `--with-sdd`, adds `commands/` and renames the main agent `sdd-orchestrator` to `ospec-workflow` for native display. No shell hooks: the runtime is bridged with a JS plugin. | `scripts/configure/validate-opencode.js`, executed by profile validation and by `node scripts/check.js`. |
@@ -185,9 +185,11 @@ Use this path to validate the generated plugin without touching the global Claud
 
 ```powershell
 node scripts/configure/cli.js --target claude --out dist/claude
-claude plugin validate --strict dist/claude
+claude plugin validate dist/claude
 claude --plugin-dir dist/claude
 ```
+
+Since Claude Code 2.1.336 the validation shows one warning: claude.ai refuses a plugin with files in `bin/`. It is expected, and `--strict` turns it into a failure: Claude Code loads the plugin and puts its `bin/` on the session PATH, which is how `ospec` runs as one word there. Any other warning or error is a defect of the generated tree.
 
 Verification inside Claude Code:
 
@@ -216,8 +218,10 @@ Validate the marketplace and the included plugin:
 
 ```powershell
 claude plugin validate dist/claude-marketplace
-claude plugin validate --strict dist/claude-marketplace/plugins/ospec-workflow
+claude plugin validate dist/claude-marketplace/plugins/ospec-workflow
 ```
+
+The plugin shows the same expected warning about `bin/`.
 
 Add the marketplace with an explicit local path:
 

@@ -103,7 +103,9 @@ test("compact rules budget: no skill's compact_rules exceeds the hard cap", asyn
 // E1.32 (OSP-008): the READMEs must not promise `claude plugin validate
 // --strict` as a CI gate unless a workflow really runs it. Until then every
 // mention in the target table and its paragraph carries the local qualifier
-// ("locally" / "localmente"), the honest state of Validate Harness.
+// ("locally" / "localmente"), the honest state of Validate Harness. A workflow
+// runs it when it calls it, or when it installs the Claude CLI before
+// check.js, whose e2e runs it.
 // ---------------------------------------------------------------------------
 
 const README_LOCAL_TERM = new Map([
@@ -115,10 +117,10 @@ function workflowRunsClaudeValidate() {
   const dir = path.join(ROOT, ".github", "workflows");
   for (const entry of fs.readdirSync(dir)) {
     if (!/\.ya?ml$/.test(entry)) continue;
-    const lines = fs.readFileSync(path.join(dir, entry), "utf8").split(/\r?\n/);
-    if (lines.some((line) => !line.trimStart().startsWith("#") && line.includes("claude plugin validate"))) {
-      return true;
-    }
+    const lines = fs.readFileSync(path.join(dir, entry), "utf8").split(/\r?\n/).filter((line) => !line.trimStart().startsWith("#"));
+    if (lines.some((line) => line.includes("claude plugin validate"))) return true;
+    const installs = lines.findIndex((line) => line.includes("@anthropic-ai/claude-code"));
+    if (installs !== -1 && lines.slice(installs).some((line) => line.includes("scripts/check.js"))) return true;
   }
   return false;
 }
