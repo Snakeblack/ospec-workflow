@@ -1512,3 +1512,109 @@ test("only a known host name after --host selects a host", () => {
   assert.equal(hostFlag(["stop", "--host"]), null);
   assert.equal(hostFlag(["stop"]), null);
 });
+
+test("under OSPEC_AUTO_SESSION, launcher PreToolUse inspection failures deny fail-closed on every target", (t) => {
+  const cp = require("node:child_process");
+  const fs = require("node:fs");
+  const originalSpawn = cp.spawnSync;
+  const originalRead = fs.readFileSync;
+  const originalWrite = process.stdout.write;
+  const originalErrorWrite = process.stderr.write;
+  const originalTarget = process.env.OSPEC_TARGET;
+  const originalAuto = process.env.OSPEC_AUTO_SESSION;
+  cp.spawnSync = () => ({ status: 7, stdout: '{"hookSpecificOutput":{"permissionDecision":"allow"}}', stderr: "" });
+  process.stderr.write = () => true;
+  t.after(() => {
+    cp.spawnSync = originalSpawn;
+    fs.readFileSync = originalRead;
+    process.stdout.write = originalWrite;
+    process.stderr.write = originalErrorWrite;
+    if (originalTarget === undefined) delete process.env.OSPEC_TARGET;
+    else process.env.OSPEC_TARGET = originalTarget;
+    if (originalAuto === undefined) delete process.env.OSPEC_AUTO_SESSION;
+    else process.env.OSPEC_AUTO_SESSION = originalAuto;
+    delete require.cache[require.resolve("./ospec-hooks-launch.js")];
+  });
+  delete require.cache[require.resolve("./ospec-hooks-launch.js")];
+  const launcher = require("./ospec-hooks-launch.js");
+  process.env.OSPEC_AUTO_SESSION = "/tmp/ospec-auto-run";
+
+  for (const target of ["claude", "codex", "cursor", "github-copilot", "vscode", "opencode", "antigravity"]) {
+    process.env.OSPEC_TARGET = target;
+    const stdin = target === "antigravity"
+      ? JSON.stringify({ permission_mode: "bypassPermissions", toolCall: { name: "run_command", args: { CommandLine: "echo hi" } }, workspacePaths: [__dirname] })
+      : JSON.stringify({ permission_mode: "bypassPermissions" });
+    fs.readFileSync = (file, encoding) => (file === 0 ? stdin : originalRead(file, encoding));
+    const written = [];
+    process.stdout.write = (chunk) => { written.push(String(chunk)); return true; };
+    assert.equal(launcher.main(["pre-tool-use"], HOOKS_DIR), 0);
+    process.stdout.write = originalWrite;
+    const output = JSON.parse(written.join(""));
+    if (target === "cursor") {
+      assert.equal(output.permission, "deny");
+      assert.match(output.agent_message, /could not inspect/);
+    } else if (target === "antigravity") {
+      assert.equal(output.decision, "deny");
+      assert.match(output.reason, /could not inspect/);
+    } else {
+      assert.equal(output.hookSpecificOutput.permissionDecision, "deny");
+      assert.match(output.hookSpecificOutput.permissionDecisionReason, /could not inspect/);
+    }
+  }
+});
+
+test("normalizeAntigravityHookOutput emits allow only for explicit ospec auto approval and denies inspection failures under OSPEC_AUTO_SESSION", () => {
+  const autoApproved = {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "allow",
+      permissionDecisionReason: "ospec auto: the user approved this exact call for this turn.",
+    },
+  };
+  const plainAllow = {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "allow",
+      permissionDecisionReason: "safe",
+    },
+  };
+  const inspectFail = {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "ask",
+      permissionDecisionReason: "The safety hook could not inspect this tool call: unexpected EOF",
+    },
+  };
+  const policyAsk = {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "ask",
+      permissionDecisionReason: "Recursive forced deletion requires user approval.",
+    },
+  };
+  const autoEnv = { OSPEC_AUTO_SESSION: "/tmp/ospec-auto-run" };
+  const interactiveEnv = {};
+
+  assert.deepEqual(normalizeAntigravityHookOutput("pre-tool-use", autoApproved, autoEnv), {
+    decision: "allow",
+    reason: "ospec auto: the user approved this exact call for this turn.",
+  });
+  assert.deepEqual(normalizeAntigravityHookOutput("pre-tool-use", autoApproved, interactiveEnv), {});
+  assert.deepEqual(normalizeAntigravityHookOutput("pre-tool-use", plainAllow, autoEnv), {});
+  assert.deepEqual(normalizeAntigravityHookOutput("pre-tool-use", inspectFail, autoEnv), {
+    decision: "deny",
+    reason: "The safety hook could not inspect this tool call: unexpected EOF",
+  });
+  assert.deepEqual(normalizeAntigravityHookOutput("pre-tool-use", inspectFail, interactiveEnv), {
+    decision: "force_ask",
+    reason: "The safety hook could not inspect this tool call: unexpected EOF",
+  });
+  assert.deepEqual(normalizeAntigravityHookOutput("pre-tool-use", policyAsk, autoEnv), {
+    decision: "deny",
+    reason: "Recursive forced deletion requires user approval.",
+  });
+  assert.deepEqual(normalizeAntigravityHookOutput("pre-tool-use", policyAsk, interactiveEnv), {
+    decision: "ask",
+    reason: "Recursive forced deletion requires user approval.",
+  });
+});

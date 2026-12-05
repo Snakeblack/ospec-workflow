@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- En la ejecución automática sobre Antigravity una orden crítica o una lectura de secreto corre sin parar la ejecución: sin --mode auto, agy ejecuta tanto ask como force_ask, el conductor arranca sin comprobar que el guard de ospec en Antigravity pare una orden crítica, y el lanzador deja campos variables de run_command en la clave de aprobación (auto-permission-antigravity)
+
 ## [2.192.2] - 2026-12-05
 
 ### Fixed

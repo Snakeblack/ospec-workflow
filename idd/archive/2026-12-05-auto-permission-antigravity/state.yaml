@@ -1,0 +1,776 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-permission-antigravity",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-05T18:34:56.013Z",
+    "kind": "bug",
+    "summary": "En la ejecución automática sobre Antigravity una orden crítica o una lectura de secreto corre sin parar la ejecución: sin --mode auto, agy ejecuta tanto ask como force_ask, el conductor arranca sin comprobar que el guard de ospec en Antigravity pare una orden crítica, y el lanzador deja campos variables de run_command en la clave de aprobación",
+    "acceptance": "Con agy --print y la marca de la ejecución, una orden normal corre, un ask crítico (orden o lectura de secreto) deja su petición y para la ejecución como blocked at permission, un deny y un fallo de inspección se bloquean y, tras ospec auto resume --allow, la llamada aprobada corre aunque cambie el resumen o la espera; la ejecución no arranca (host-guard) cuando el guard de ospec en Antigravity falta, está desactivado o no para una orden crítica de prueba; tests de contrato con las entradas reales de agy 1.5.25 y docs/target-capabilities.md actualizado con la versión verificada"
+  },
+  "facts": {
+    "open": [
+      "En agy 1.5.25 (verificado en vivo), un plugin ospec-workflow del espacio de trabajo (.agents/plugins/ospec-workflow) sustituye al global (~/.gemini/config/plugins/ospec-workflow) en vez de mezclarse, y el plugin o su grupo ospec-pre-tool-use pueden estar desactivados en config.json o hooks.json. ¿La comprobación previa (host-guard) exige que toda copia habilitada de ospec encontrada en Antigravity (plugin global, hooks.json global legado y copias del repositorio en .agents/.agent/_agents/_agent) pare la orden crítica de prueba, igual que en OpenCode, o solo la copia de mayor prioridad?",
+      "En agy 1.5.25 (verificado en vivo), run_command envía toolSummary (texto libre que el modelo redacta distinto al reintentar) y WaitMsBeforeAsync (y opcionalmente NotificationTimeoutSeconds y toolAction) junto a CommandLine, y hoy todos entran en tool_input y en la clave de aprobación. ¿El lanzador (adaptAntigravityHookInput) quita esos campos variables de run_command (con su tipo esperado) y el CommandLine ya copiado a command, igual que Cursor quita timeout, manteniendo atados command, Cwd, IsDaemon y cualquier otro campo, o los mantenemos atados / añadimos solo toolSummary a SHELL_NOTES en JS y Go?",
+      "Hoy normalizeAntigravityHookOutput emite salida vacía para cualquier permissionDecision allow (REQ-hooks-026), lo que en cuentas sin --mode auto deja correr la orden pero con --mode auto permite que el clasificador de agy siga denegando una llamada aprobada con ospec auto resume --allow. ¿Emitimos {decision: \"allow\", reason} únicamente cuando OSPEC_AUTO_SESSION está activo y la respuesta es la aprobación explícita de ospec auto (conservando salida vacía en el resto de llamadas y sin la marca), o mantenemos salida vacía siempre?",
+      "En agy 1.5.25 sin --mode auto (verificado en vivo), {decision: \"force_ask\"} ejecuta la orden sin preguntar, así que un fallo de inspección del lanzador (launcherFailure) falla abierto durante una ejecución automática. Con OSPEC_AUTO_SESSION activo, ¿launcherFailure en pre-tool-use responde deny en todos los hosts (sin cambiar sesiones interactivas, donde sigue ask/force_ask), o solo en Antigravity?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/hooks/spec.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/hooks/ospec-hooks-launch.js",
+      "scripts/hooks/ospec-hooks-launch.test.js",
+      "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+      "scripts/lib/auto-host-antigravity.js",
+      "scripts/lib/auto-host-antigravity.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Antes del primer turno en Antigravity, y al reanudar, el conductor prueba toda copia habilitada del guard PreToolUse de ospec que Antigravity descubre (plugin global ~/.gemini/config/plugins/ospec-workflow/hooks.json si no está desactivado en ~/.gemini/config/config.json ni en su manifiesto, hooks.json global legado y copias del repositorio en .agents, .agent, _agents y _agent, tanto plugins/ospec-workflow/hooks.json como hooks.json, leídos solo como ficheros regulares). Cada copia habilitada debe denegar la orden crítica de prueba dejando su petición; si no hay ninguna o alguna falla, la ejecución se niega con host-guard.",
+      "En adaptAntigravityHookInput, para run_command se quitan de tool_input el texto libre (toolSummary, toolAction si son cadena), las esperas (WaitMsBeforeAsync, NotificationTimeoutSeconds si son número finito) y el CommandLine ya copiado sin cambios a command, manteniendo atados command, Cwd, IsDaemon y el resto de argumentos; así una llamada aprobada con --allow no se rebloquea si el modelo cambia el resumen o la espera al reintentar.",
+      "En normalizeAntigravityHookOutput, cuando OSPEC_AUTO_SESSION está definido y el guard responde permissionDecision allow con la razón de aprobación automática (AUTO_APPROVED_REASON), el lanzador emite {decision: \"allow\", reason} para que también las cuentas con --mode auto honren la aprobación del usuario; en el resto de llamadas y sin la marca sigue escribiendo salida vacía.",
+      "En launcherFailure, cuando OSPEC_AUTO_SESSION está definido y falla la inspección de pre-tool-use, el lanzador responde deny en todos los hosts en vez de ask/force_ask (que en agy --print sin --mode auto ejecuta la orden sin preguntar); sin la marca conserva ask/force_ask.",
+      "Tras la revisión de confianza (F-898ff47b8bb73dae y F-f0d9a2bbb2c91e3a, validada por review-correction): parseAntigravityHookScript solo expande ~/ cuando no lleva comillas en POSIX y rechaza %, ~ en Windows o entre comillas y metacaracteres sin comillas; normalizeAntigravityHookOutput falla cerrado a deny ante cualquier permissionDecision ask mientras OSPEC_AUTO_SESSION esté activo."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 894
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 894
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/ospec-hooks-launch.js and 2 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 894
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, hooks: ADR 0003, 0005, 0008, 0010, 0013 and quality scenario deterministic-resume, guard-fail-closed, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 894
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 895
+    }
+  ],
+  "retracted": [
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/hooks/ospec-hooks-launch.js imports scripts/lib/claude-router.js, which uses writeFile",
+      "source": "diff",
+      "retract_reason": "La señal sale de imports preexistentes que no cambian (claude-router.js y headless-session.js); la única escritura nueva es el directorio temporal de stopsProbe en os.tmpdir(), borrado al terminar",
+      "confirmed_by": "persistent data: scripts/hooks/ospec-hooks-launch.js imports scripts/lib/claude-router.js, which uses writeFile",
+      "hits": [
+        "scripts/hooks/ospec-hooks-launch.js imports scripts/lib/claude-router.js, which uses writeFile: fs.writeFileSync(temp, content, \"utf8\");",
+        "scripts/lib/auto-host-antigravity.js imports scripts/lib/headless-session.js, which uses writeFile: const out = stdoutPath ? fs.createWriteStream(stdoutPath) : null;"
+      ],
+      "answer": "opcion A",
+      "answer_source": "user",
+      "resolved_at": "2026-12-05T19:04:28.340Z",
+      "recorded_turn": 897,
+      "resolved_turn": 903
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La comprobación previa de Antigravity y la adaptación del lanzador viven en auto-host-antigravity.js y ospec-hooks-launch.js con sus tests; ninguna skill describe esta lógica."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "No toca el cierre ni su evidencia: solo decide si una ejecución automática en Antigravity arranca o se reanuda y cómo el lanzador adapta el guard."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "La ejecución en Antigravity no arranca si falta, está desactivada o falla cualquier copia del guard (host-guard); launcherFailure bajo OSPEC_AUTO_SESSION deniega en todos los hosts en vez de emitir force_ask; y la clave sigue atando command, Cwd, IsDaemon y cualquier campo inesperado."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo módulos node: (fs, os, path, child_process); sin dependencias nuevas ni red, y el analizador del comando del hook no abre ninguna shell."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No cambia las respuestas delegadas ni OSPEC_AUTO_RUN; la prueba previa usa solo OSPEC_AUTO_SESSION en un directorio temporal."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "resume repite antigravityGuardRefusal sobre las copias en disco y el lanzador estabiliza la clave de run_command sin estado de la conversación."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "config.json ilegible, plugin sin manifiesto o desactivado, matcher recortado, inyección de shell o fallo de inspección bajo OSPEC_AUTO_SESSION bloquean o impiden arrancar."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Ni el lanzador ni antigravityGuardRefusal añaden llamadas de red; todas las pruebas de contrato y de host corren sin red ni memoria."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Comprobado: ninguna skill fue tocada ni describe algoritmos de permiso; la lógica vive en auto-host-antigravity.js y ospec-hooks-launch.js con tests en auto-host-antigravity.test.js, pre-tool-use-auto-antigravity.test.js y ospec-hooks-launch.test.js.",
+      "recorded_at": "2026-12-05T18:45:46.022Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Comprobado: el diff no introduce llamadas de red ni dependencia de memoria en el CLI ni en los hooks; las pruebas de contrato y de host corren offline.",
+      "recorded_at": "2026-12-05T18:45:46.198Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "withdrawn",
+      "evidence": [],
+      "withdrawn_reason": "La señal sale de imports preexistentes que no cambian (claude-router.js y headless-session.js); la única escritura nueva es el directorio temporal de stopsProbe en os.tmpdir(), borrado al terminar"
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 894,
+      "answer": "todas las recomendadas",
+      "source": "user",
+      "resolved_at": "2026-12-05T18:37:26.713Z",
+      "resolved_turn": 895
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-05T18:43:37.835Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-05T18:49:02.375Z",
+      "detail": {
+        "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-05T18:49:02.375Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-05T18:57:27.041Z",
+      "detail": {
+        "lineage_id": "sha256:098f4d8fa3127717eee61a7459c50935875ecb9694359c4f30e68463921eb8d6",
+        "candidate_id": "sha256:c600814a22287f5ff2a795dbc72bfd0a3723903b19508eee6e3f1b72ec645919",
+        "candidate_tree": "bc1d776e01fd7681e66dc93550a8f63c97e8d97e",
+        "findings_digest": "sha256:18c34564c16d2f12949e16687897149f4c0ce203134117c8734cb7206c4e74c4",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-05T19:01:40.337Z",
+      "detail": {
+        "lineage_id": "sha256:098f4d8fa3127717eee61a7459c50935875ecb9694359c4f30e68463921eb8d6",
+        "candidate_id": "sha256:c600814a22287f5ff2a795dbc72bfd0a3723903b19508eee6e3f1b72ec645919",
+        "candidate_tree": "4a6a775c03cd48d3c202ada04a988a523a563d91",
+        "findings_digest": "sha256:18c34564c16d2f12949e16687897149f4c0ce203134117c8734cb7206c4e74c4",
+        "correction": "advisory",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-05T19:03:24.483Z",
+      "detail": {
+        "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-05T19:03:24.483Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-05T19:04:28.563Z"
+    }
+  ],
+  "base": "e2ec6dc744eddbc4da8c622406ddd52028c06577",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/hooks/pre-tool-use-auto-antigravity.test.js scripts/lib/auto-host-antigravity.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f90cd3234c1357395fd481c2a1ce69e7ca951561fe4a6c8bf597cd70488927c7",
+      "tree": "sha256:b8f9ff200b9590c97b5ee70e41d627f06452b3cb0c3da97a68d5517827bc4f65",
+      "recorded_at": "2026-12-05T18:40:11.998Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/hooks/pre-tool-use-auto-antigravity.test.js scripts/lib/auto-host-antigravity.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f71ab3cacb1af533b0f3fd2650da848045ae411089ee26446d40f46d80188767",
+      "tree": "sha256:fc8b4582d01cd7537ffae0c5f6c9b947f907d7727b2d8594cd26c10d863e0723",
+      "recorded_at": "2026-12-05T18:43:37.835Z",
+      "tests": 11,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "e2ec6dc744eddbc4da8c622406ddd52028c06577",
+      "mount": "sha256:4db55f5449170924661a6e082b4a23d733c9e368a9efa17e784d310e6b703469",
+      "command": "node --test scripts/hooks/pre-tool-use-auto-antigravity.test.js scripts/lib/auto-host-antigravity.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:aab340c618f63bb836e5edb24f032903439d900499defff00159e12e035d34d6",
+      "tree": "sha256:fc8b4582d01cd7537ffae0c5f6c9b947f907d7727b2d8594cd26c10d863e0723",
+      "recorded_at": "2026-12-05T18:43:37.835Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "e2ec6dc744eddbc4da8c622406ddd52028c06577",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/hooks/pre-tool-use-auto-antigravity.test.js scripts/lib/auto-host-antigravity.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c3255d33dfc9ed4c3167ec221d39ed6e6d940485341ac4add56018ddae80cbe0",
+      "tree": "sha256:fc8b4582d01cd7537ffae0c5f6c9b947f907d7727b2d8594cd26c10d863e0723",
+      "recorded_at": "2026-12-05T18:43:37.835Z",
+      "tests": 4
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ad91fff4a0c47d739c0a98bd06aa1ace8b44ab6f7d36fd6eab621b83fe6116c8",
+      "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+      "recorded_at": "2026-12-05T18:49:02.375Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e888d303bac149ed873f3b4cafde14e00d899412e478070daef425c4bbc5f526",
+      "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+      "recorded_at": "2026-12-05T18:49:02.375Z",
+      "tests": 21
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5b5e8db24cecce3d626345c369f38fc471262cb28930dbfa536d32cf9a2c9862",
+      "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+      "recorded_at": "2026-12-05T18:49:02.375Z",
+      "tests": 103
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+      "recorded_at": "2026-12-05T18:49:02.375Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8592f86362a0cca229a03ff73946b39e3d2540b7c13e9f9e36b3f198d0565db6",
+      "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+      "recorded_at": "2026-12-05T18:49:02.375Z",
+      "tests": 26
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:90ef8f69bfb9bfe152b5da3e449c90dee02e3dc83ec6f0dd79b1c3644f5de7ed",
+      "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+      "recorded_at": "2026-12-05T18:49:02.375Z",
+      "tests": 67
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a6b08eafe5ecfde3df1e36911cb08dae2bc40ff80609c608e1db4d7984d71149",
+      "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+      "recorded_at": "2026-12-05T18:49:02.375Z",
+      "tests": 60
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e6db98d76638ef916ed21c9ac5cbaafbd5595637a1949733747697f528addd53",
+      "tree": "sha256:51727aa1e21a12ab6cdfab87f122d45e4a7acc2deb0224cc148c4eb365748aa3",
+      "recorded_at": "2026-12-05T18:49:02.375Z",
+      "tests": 103
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8addc98c7ad27a5d54015e9114badba7e91d1384ef0b025bead1b3ea5ba3d61f",
+      "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+      "recorded_at": "2026-12-05T19:03:24.483Z"
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f201ca269cf9fbff5aadca809285f75f0e627ba3be2fa404842df983fe42ec8d",
+      "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+      "recorded_at": "2026-12-05T19:03:24.483Z",
+      "tests": 21
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:803e737be590693a531fd54ea6d41dc069277cba3a1af319e2729f13aae27486",
+      "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+      "recorded_at": "2026-12-05T19:03:24.483Z",
+      "tests": 103
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+      "recorded_at": "2026-12-05T19:03:24.483Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ed2522e7b5ef73048bf767fd0b551a62d3a90426e2eed0bb65f4203bfc0eab08",
+      "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+      "recorded_at": "2026-12-05T19:03:24.483Z",
+      "tests": 26
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ec48ec5d361c996e23f4602c15d66962f1f1b88295cbb2de00d5c036a2c43e04",
+      "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+      "recorded_at": "2026-12-05T19:03:24.483Z",
+      "tests": 67
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fd757004c77d78276edbc33d7c5064e1519cd557723babd1a06e221af2b3bdc8",
+      "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+      "recorded_at": "2026-12-05T19:03:24.483Z",
+      "tests": 60
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a826cbc0a3b01b1d197d78c844b7f663cacf83d3ebe6ca92c367de3ed770f52f",
+      "tree": "sha256:f7cf26b7aa7f404ab4746fc98b08bb861d830633ba4e5a119cbd7769092b32dc",
+      "recorded_at": "2026-12-05T19:03:24.483Z",
+      "tests": 103
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:098f4d8fa3127717eee61a7459c50935875ecb9694359c4f30e68463921eb8d6",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "eae089ded05badf6e79bfb949d1fd46dc7abe6b5",
+          "candidate_tree": "bc1d776e01fd7681e66dc93550a8f63c97e8d97e",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/idd/spec.md",
+            "scripts/hooks/ospec-hooks-launch.js",
+            "scripts/hooks/ospec-hooks-launch.test.js",
+            "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+            "scripts/lib/auto-host-antigravity.js",
+            "scripts/lib/auto-host-antigravity.test.js"
+          ],
+          "diff_hash": "sha256:b94f5eb4b970bd105abc387643d4bff23b446ad75d739c4c44459b68c2286780",
+          "paths_digest": "sha256:b9f40bef1ddec14c6957d3dbb5186d678931764a5698a4f87e06491e5791a0f2",
+          "authored_lines": 763,
+          "original_changed_lines": 785
+        },
+        "candidate_id": "sha256:c600814a22287f5ff2a795dbc72bfd0a3723903b19508eee6e3f1b72ec645919",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+          "scripts/lib/auto-host-antigravity.js",
+          "scripts/lib/auto-host-antigravity.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "bc1d776e01fd7681e66dc93550a8f63c97e8d97e",
+        "original_changed_lines": 785,
+        "authored_lines": 763
+      },
+      "current_candidate_id": "sha256:c600814a22287f5ff2a795dbc72bfd0a3723903b19508eee6e3f1b72ec645919",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "eae089ded05badf6e79bfb949d1fd46dc7abe6b5",
+        "candidate_tree": "bc1d776e01fd7681e66dc93550a8f63c97e8d97e",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+          "scripts/lib/auto-host-antigravity.js",
+          "scripts/lib/auto-host-antigravity.test.js"
+        ],
+        "diff_hash": "sha256:b94f5eb4b970bd105abc387643d4bff23b446ad75d739c4c44459b68c2286780",
+        "paths_digest": "sha256:b9f40bef1ddec14c6957d3dbb5186d678931764a5698a4f87e06491e5791a0f2",
+        "authored_lines": 763,
+        "original_changed_lines": 785
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "auto-permission-antigravity:lens-start:1:0",
+          "result_digest": "sha256:4a3f7d6d28a103783fcc935f3490b5d2a1e7c86ee26503a22fee02fc41557b18",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/auto-host-antigravity.js:94-108 (parseAntigravityHookScript): expands leading ~/ even for quoted script tokens (match[1]/match[2]) and on Windows, and allows unquoted shell characters (' \" \\ * ? [ ] %) in match[3]. Because stopsCriticalCall invokes node directly without a shell while Antigravity runs hooks.json commands via sh -c/cmd, a manually configured quoted ~/ or Windows ~/ hook passes the guard probe but fails tilde expansion at runtime.",
+                "acceptance_criteria": "parseAntigravityHookScript only expands ~/ when the script argument is unquoted on POSIX (or rejects ~/ inside quotes and on win32), rejects unquoted shell-active characters (' \" \\ * ? [ ] %) and Windows env expansion (%) in the script token, and unit tests in scripts/lib/auto-host-antigravity.test.js verify those cases return null while standard quoted, relative, and absolute paths still resolve."
+              },
+              {
+                "severity": "SUGGESTION",
+                "summary": "scripts/hooks/ospec-hooks-launch.js:447-453 (normalizeAntigravityHookOutput): under OSPEC_AUTO_SESSION, permissionDecision === \"ask\" only fails closed to \"deny\" when reason starts with INSPECTION_FAILURE_PREFIX; any other \"ask\" emits { decision: \"ask\" }. While current pre-tool-use.js, pretooluse.go, launcherFailure, and antigravityGuardRefusal prevent ask under OSPEC_AUTO_SESSION, failing closed on all \"ask\" decisions whenever env?.[AUTO_SESSION_ENV] is set enforces the boundary at the Antigravity adapter itself.",
+                "acceptance_criteria": "In normalizeAntigravityHookOutput(\"pre-tool-use\", output, env), any permissionDecision === \"ask\" while env?.[AUTO_SESSION_ENV] is truthy returns { decision: \"deny\", reason } (never \"ask\" or \"force_ask\"), verified by a unit test in scripts/hooks/ospec-hooks-launch.test.js."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "auto-permission-antigravity:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-898ff47b8bb73dae",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/auto-host-antigravity.js:94-108 (parseAntigravityHookScript): expands leading ~/ even for quoted script tokens (match[1]/match[2]) and on Windows, and allows unquoted shell characters (' \" \\ * ? [ ] %) in match[3]. Because stopsCriticalCall invokes node directly without a shell while Antigravity runs hooks.json commands via sh -c/cmd, a manually configured quoted ~/ or Windows ~/ hook passes the guard probe but fails tilde expansion at runtime.",
+          "acceptance_criteria": "parseAntigravityHookScript only expands ~/ when the script argument is unquoted on POSIX (or rejects ~/ inside quotes and on win32), rejects unquoted shell-active characters (' \" \\ * ? [ ] %) and Windows env expansion (%) in the script token, and unit tests in scripts/lib/auto-host-antigravity.test.js verify those cases return null while standard quoted, relative, and absolute paths still resolve.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-f0d9a2bbb2c91e3a",
+          "owner": "trust",
+          "severity": "SUGGESTION",
+          "summary": "scripts/hooks/ospec-hooks-launch.js:447-453 (normalizeAntigravityHookOutput): under OSPEC_AUTO_SESSION, permissionDecision === \"ask\" only fails closed to \"deny\" when reason starts with INSPECTION_FAILURE_PREFIX; any other \"ask\" emits { decision: \"ask\" }. While current pre-tool-use.js, pretooluse.go, launcherFailure, and antigravityGuardRefusal prevent ask under OSPEC_AUTO_SESSION, failing closed on all \"ask\" decisions whenever env?.[AUTO_SESSION_ENV] is set enforces the boundary at the Antigravity adapter itself.",
+          "acceptance_criteria": "In normalizeAntigravityHookOutput(\"pre-tool-use\", output, env), any permissionDecision === \"ask\" while env?.[AUTO_SESSION_ENV] is truthy returns { decision: \"deny\", reason } (never \"ask\" or \"force_ask\"), verified by a unit test in scripts/hooks/ospec-hooks-launch.test.js.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:18c34564c16d2f12949e16687897149f4c0ce203134117c8734cb7206c4e74c4",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:098f4d8fa3127717eee61a7459c50935875ecb9694359c4f30e68463921eb8d6",
+      "status": "passed",
+      "finding_ids": [
+        "F-898ff47b8bb73dae",
+        "F-f0d9a2bbb2c91e3a"
+      ],
+      "paths": [
+        "openspec/specs/hooks/spec.md",
+        "scripts/hooks/ospec-hooks-launch.js",
+        "scripts/hooks/ospec-hooks-launch.test.js",
+        "scripts/lib/auto-host-antigravity.js",
+        "scripts/lib/auto-host-antigravity.test.js"
+      ],
+      "changed_lines": 53,
+      "candidate_tree": "4a6a775c03cd48d3c202ada04a988a523a563d91",
+      "diff_hash": "sha256:494495c4a2d1661a569a81d0b9584a969cd60bbaeafe5eb4a83c3f2d813a5c3b",
+      "recorded_at": "2026-12-05T18:58:18.273Z",
+      "validation": {
+        "recorded_at": "2026-12-05T19:01:40.337Z",
+        "outcomes": [
+          {
+            "id": "F-898ff47b8bb73dae",
+            "status": "resolved"
+          },
+          {
+            "id": "F-f0d9a2bbb2c91e3a",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "Read-only inspection (tests not run; idd/auto-permission-antigravity/change.md Evidence empty): parseAntigravityHookScript (scripts/lib/auto-host-antigravity.js:37-40,95-114) preserves quoted relative/absolute paths and unquoted POSIX ~/ while returning null for quoted ~/, win32 ~/, %, and unquoted '\"\\*?[] (scripts/lib/auto-host-antigravity.test.js:210-228).",
+            "Read-only inspection of normalizeAntigravityHookOutput (scripts/hooks/ospec-hooks-launch.js:436-455) and callers (:133,153,919) confirms interactive ask/force_ask (:587,732-740,1608-1619), AUTO_APPROVED_REASON allow (:444-446,1598-1603), and advisory-only passthrough (:454,905) remain intact while any ask under OSPEC_AUTO_SESSION returns deny (:448-450,1604-1615), matching openspec/specs/hooks/spec.md:1888."
+          ]
+        },
+        "follow_ups": [
+          {
+            "owner": "runtime",
+            "summary": "scripts/hooks/ospec-hooks-launch.test.js:587,733 call normalizeAntigravityHookOutput without an explicit env argument, so those interactive-mode assertions inherit ambient process.env.OSPEC_AUTO_SESSION if tests execute inside an automatic session."
+          }
+        ]
+      }
+    }
+  ],
+  "closed_at": "2026-12-05T19:04:28.563Z"
+}
