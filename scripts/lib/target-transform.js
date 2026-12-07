@@ -143,18 +143,22 @@ function handleFile(file, profile, models, rulesContent, sources, withSdd) {
 
   // Passthrough (skills, shared docs). Tool names are still substituted so no
   // foreign namespace survives anywhere in the generated tree.
+  const outPath = profile.skillDir && path.startsWith("skills/")
+    ? remapDir(path, "skills/", profile.skillDir)
+    : path;
   if (path.endsWith(".md")) {
     if (profile.skillFrontmatter && isSkillFile(path)) {
-      return handleSkill(file, profile);
+      const handled = handleSkill(file, profile);
+      return { ...handled, path: outPath };
     }
     let content = file.content;
     if (profile.toolMap) {
       content = substituteProse(content, profile.toolMap);
     }
     content = substituteAgentNames(content, profile);
-    return { path, content };
+    return { path: outPath, content };
   }
-  return { path, content: file.content };
+  return { path: outPath, content: file.content };
 }
 
 // --- dispatch helpers ------------------------------------------------------
@@ -790,9 +794,11 @@ function handleAgent(file, profile, models) {
   }
 
   if (profile.toolMap) {
-    frontmatter = profile.toolsAsMap
-      ? mapToolsFrontmatterAsMap(frontmatter, profile.toolMap, profile.dropTools)
-      : mapToolsFrontmatter(frontmatter, profile.toolMap, profile.dropTools);
+    frontmatter = profile.toolsAsPermissionMap
+      ? mapToolsFrontmatterAsPermissionMap(frontmatter, profile.permissionMap || profile.toolMap, profile.dropTools)
+      : profile.toolsAsMap
+        ? mapToolsFrontmatterAsMap(frontmatter, profile.toolMap, profile.dropTools)
+        : mapToolsFrontmatter(frontmatter, profile.toolMap, profile.dropTools);
     body = substituteProse(body, profile.toolMap);
   }
 
@@ -1242,6 +1248,38 @@ function mapToolsFrontmatterAsMap(frontmatter, toolMap, dropTools) {
   return setBlockMap(frontmatter, "tools", entries);
 }
 
+// Replaces `tools:` with an OpenCode `permission:` block map starting with
+// `"*": deny` followed by each allowed V2 action mapped to `allow`, enforcing
+// read-only and least-privilege agent boundaries in OpenCode 1.x and 2.x.
+function mapToolsFrontmatterAsPermissionMap(frontmatter, permissionMap, dropTools) {
+  const field = getField(frontmatter, "tools");
+  if (!field || !Array.isArray(field.value)) {
+    return frontmatter;
+  }
+
+  const drop = new Set(dropTools || []);
+  const seen = new Set();
+  const entries = [['"*"', "deny"]];
+  for (const tool of field.value) {
+    if (drop.has(tool)) {
+      continue;
+    }
+    const replacement = permissionMap[tool];
+    if (isDegradeMarker(replacement)) {
+      continue;
+    }
+    const names = replacement === undefined ? [tool] : Array.isArray(replacement) ? replacement : [replacement];
+    for (const name of names) {
+      if (!seen.has(name)) {
+        seen.add(name);
+        entries.push([name, "allow"]);
+      }
+    }
+  }
+
+  return setBlockMap(stripKeys(frontmatter, ["tools"]), "permission", entries);
+}
+
 // rules/<name>.instructions.md -> <profile.rules.dir>/<base>.mdc. A global
 // rule is alwaysApply; a path rule auto-attaches through its globs. applyTo
 // is dropped.
@@ -1373,9 +1411,10 @@ function synthesizeConfig(files, profile) {
   if (profile.config.mcpFrom) {
     const mcpFile = files.find((file) => file.path === profile.config.mcpFrom);
     if (mcpFile) {
-      const servers = transformMcpServers(parseJsonFile(mcpFile).mcpServers);
+      const format = profile.config.mcpFormat || "v1";
+      const servers = transformMcpServers(parseJsonFile(mcpFile).mcpServers, { format });
       if (Object.keys(servers).length > 0) {
-        config.mcp = servers;
+        config.mcp = format === "v2" ? { servers } : servers;
       }
     }
   }
@@ -1388,22 +1427,24 @@ function synthesizeConfig(files, profile) {
 }
 
 // .mcp.json {mcpServers:{name:{command,args,env}|{url,headers}}} -> opencode `mcp`
-// {name:{type:"local",command:[cmd,...args],environment,enabled}} or remote.
-function transformMcpServers(mcpServers) {
+// V2 ({servers:{name:{type:"local",command:[cmd,...args],environment}}}) or legacy
+// V1 ({name:{...,enabled:true}}).
+function transformMcpServers(mcpServers, { format = "v1" } = {}) {
   const out = {};
+  const isV2 = format === "v2";
   for (const [name, server] of Object.entries(mcpServers || {})) {
     if (!server || typeof server !== "object") {
       continue;
     }
     if (typeof server.url === "string" && server.url) {
-      const remote = { type: "remote", url: server.url, enabled: true };
+      const remote = isV2 ? { type: "remote", url: server.url } : { type: "remote", url: server.url, enabled: true };
       if (server.headers && Object.keys(server.headers).length > 0) {
         remote.headers = mapVarValues(server.headers);
       }
       out[name] = remote;
     } else if (typeof server.command === "string" && server.command) {
       const command = [server.command, ...(Array.isArray(server.args) ? server.args : [])];
-      const local = { type: "local", command, enabled: true };
+      const local = isV2 ? { type: "local", command } : { type: "local", command, enabled: true };
       if (server.env && Object.keys(server.env).length > 0) {
         local.environment = mapVarValues(server.env);
       }

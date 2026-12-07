@@ -9,17 +9,16 @@ const REQUIRED_PATHS = [
   { rel: ".opencode/agents", type: "directory" },
   { rel: ".opencode/instructions", type: "directory" },
   { rel: ".opencode/plugins/ospec.js", type: "file" },
+  { rel: ".opencode/skills", type: "directory" },
   { rel: "opencode.json", type: "file" },
   { rel: "scripts/hooks", type: "directory" },
   { rel: "scripts/lib", type: "directory" },
-  // Skills ship as readable files: every phase agent's "Skills to load before work"
-  // section reads skills/<phase>/SKILL.md, so the tree must be present.
-  { rel: "skills", type: "directory" },
 ];
 
-// opencode reads .opencode/ + opencode.json; the Claude/Copilot layouts and the
-// standalone .mcp.json (folded into opencode.json) must not leak through.
-const FORBIDDEN_PATHS = [".claude-plugin", ".github", "rules", "hooks/hooks.json", ".mcp.json"];
+// opencode reads .opencode/ + opencode.json; the Claude/Copilot layouts, root
+// skills/ (undiscovered in projects), and the standalone .mcp.json must not
+// leak through.
+const FORBIDDEN_PATHS = [".claude-plugin", ".github", "rules", "hooks/hooks.json", ".mcp.json", "skills"];
 
 const FORBIDDEN_TEXT = [
   { pattern: /vscode\//i, label: "vscode namespace residue" },
@@ -97,7 +96,7 @@ const ATTRIBUTION_SENTINELS = [
   { rel: "scripts/lib/review-gate-state.js", needles: ["attributionOverride", "attribution-override-invalid"] },
   { rel: "scripts/lib/review-lineage.js", needles: ["taxonomy mismatch: a schema v2 predecessor"] },
   { rel: "scripts/route-dispatch-run.js", needles: ["extractAttributionOverride"] },
-  { rel: "skills/_shared/gate-4r-review.md", needles: ["attribution_override"] },
+  { rel: ".opencode/skills/_shared/gate-4r-review.md", needles: ["attribution_override"] },
 ];
 
 function validateAttributionSentinels(root, errors) {
@@ -174,10 +173,14 @@ function validateAgents(root, errors) {
     if (!mode || !VALID_MODES.has(mode.value)) {
       addError(errors, `${file} must declare mode: primary|subagent|all`);
     }
-    for (const key of ["target", "user-invocable", "agents"]) {
+    for (const key of ["name", "tools", "target", "user-invocable", "agents"]) {
       if (getField(fm, key)) {
         addError(errors, `${file} must not include ${key} frontmatter`);
       }
+    }
+    const permission = getField(fm, "permission");
+    if (permission && !permission.rawLines.some((line) => /^\s+["']\*["']:\s*deny\s*$/.test(line))) {
+      addError(errors, `${file} permission map must start with "*": deny`);
     }
   }
 }
@@ -223,21 +226,38 @@ function validateConfig(root, errors) {
     if (!parsed.mcp || typeof parsed.mcp !== "object" || Array.isArray(parsed.mcp)) {
       addError(errors, `${rel} mcp must be an object`);
     } else {
-      for (const [name, server] of Object.entries(parsed.mcp)) {
-        if (!server || typeof server !== "object" || Array.isArray(server)) {
-          addError(errors, `${rel} mcp server ${name} must be an object`);
-          continue;
+      for (const key of Object.keys(parsed.mcp)) {
+        if (key !== "servers" && key !== "timeout") {
+          addError(errors, `${rel} mcp must declare servers under mcp.servers (found legacy top-level key ${key})`);
         }
-        if (server.type === "local") {
-          if (!Array.isArray(server.command) || server.command.length === 0) {
-            addError(errors, `${rel} mcp server ${name} (local) must have a non-empty command array`);
-          }
-        } else if (server.type === "remote") {
-          if (typeof server.url !== "string" || !server.url) {
-            addError(errors, `${rel} mcp server ${name} (remote) must have a url`);
-          }
+      }
+      if (parsed.mcp.servers !== undefined) {
+        if (!parsed.mcp.servers || typeof parsed.mcp.servers !== "object" || Array.isArray(parsed.mcp.servers)) {
+          addError(errors, `${rel} mcp.servers must be an object`);
         } else {
-          addError(errors, `${rel} mcp server ${name} must have type local or remote`);
+          for (const [name, server] of Object.entries(parsed.mcp.servers)) {
+            if (!server || typeof server !== "object" || Array.isArray(server)) {
+              addError(errors, `${rel} mcp server ${name} must be an object`);
+              continue;
+            }
+            if (Object.hasOwn(server, "enabled")) {
+              addError(errors, `${rel} mcp server ${name} must not use legacy enabled field (use disabled in V2)`);
+            }
+            if (server.disabled !== undefined && typeof server.disabled !== "boolean") {
+              addError(errors, `${rel} mcp server ${name} disabled must be a boolean`);
+            }
+            if (server.type === "local") {
+              if (!Array.isArray(server.command) || server.command.length === 0) {
+                addError(errors, `${rel} mcp server ${name} (local) must have a non-empty command array`);
+              }
+            } else if (server.type === "remote") {
+              if (typeof server.url !== "string" || !server.url) {
+                addError(errors, `${rel} mcp server ${name} (remote) must have a url`);
+              }
+            } else {
+              addError(errors, `${rel} mcp server ${name} must have type local or remote`);
+            }
+          }
         }
       }
     }
@@ -349,11 +369,11 @@ function validatePlugin(root, errors) {
 // Each phase agent's "Skills to load before work" section names skills/<...>.md
 // files it reads; a dropped skill leaves a dangling reference.
 function validateSkillReferences(root, errors) {
-  const refRe = /`(skills\/[^`]+\.md)`/g;
+  const refRe = /`(?:\.opencode\/)?(skills\/[^`]+\.md)`/g;
   for (const file of listMarkdown(root, ".opencode/agents", ".md")) {
     const text = readUtf8(root, file);
     for (const match of text.matchAll(refRe)) {
-      if (!exists(root, match[1])) {
+      if (!exists(root, `.opencode/${match[1]}`)) {
         addError(errors, `${file} references missing skill: ${match[1]}`);
       }
     }

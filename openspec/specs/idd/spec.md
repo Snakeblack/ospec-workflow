@@ -2560,16 +2560,20 @@ The checks MUST cover at least:
   `ospec router`'s job (REQ-install-045), never the doctor's.
 - `codex`, `cursor`, `antigravity`, `opencode` and `github-copilot`, each found
   by the `.ospec-workflow-install.json` its global installer writes (Codex
-  under `CODEX_HOME` when set): `install` (`error` when the manifest is not
-  readable or records no version or `0.0.0`, which only a stub install
-  writes), `runtime` (`error` when the installed `scripts/ospec.js` is missing,
-  or the shim beside it that the protocol runs, `bin/ospec.cmd` on Windows and
-  elsewhere `bin/ospec`, which is also `error` without its execute bit, E1.45),
-  `markers` (`error` naming the file when an installed skill or agent still
-  carries `__OSPEC_RUNTIME_DIR__`, `__OSPEC_SHARED_DIR__` or `{{ospec-cli}}`),
-  `router` (`warn` when the router file or the Codex `AGENTS.md` block is
-  missing, when that `AGENTS.md` still holds the pre-E0.4 orchestrator, or when
-  `opencode.json` does not list `instructions/*.md`), `budget` (as for
+  under `CODEX_HOME` when set; OpenCode under `OPENCODE_CONFIG_DIR` >
+  `$XDG_CONFIG_HOME/opencode` when absolute > `~/.config/opencode`): `install`
+  (`error` when the manifest is not readable or records no version or `0.0.0`,
+  which only a stub install writes), `runtime` (`error` when the installed
+  `scripts/ospec.js` is missing, or the shim beside it that the protocol runs,
+  `bin/ospec.cmd` on Windows and elsewhere `bin/ospec`, which is also `error`
+  without its execute bit, E1.45), `markers` (`error` naming the file when an
+  installed skill or agent still carries `__OSPEC_RUNTIME_DIR__`,
+  `__OSPEC_SHARED_DIR__` or `{{ospec-cli}}`), `router` (`warn` when the router
+  file or the Codex `AGENTS.md` block is missing, or when that `AGENTS.md` still
+  holds the pre-E0.4 orchestrator; for `opencode`, `error` when
+  `<configDir>/AGENTS.md` lacks the marked router block or when `opencode.json`
+  or `opencode.jsonc` still lists the broken relative glob `instructions/*.md`,
+  so previous broken installs fail the doctor check), `budget` (as for
   `claude`), `hooks` (`error` when the host's hook file is missing) and
   `engram` (as for `claude`, with that host's `engram setup` action; for
   `antigravity`, also `warn` when `~/.gemini/antigravity-cli/settings.json`
@@ -2602,8 +2606,11 @@ The checks MUST cover at least:
   global Codex install provides the IDD protocol, `info` when the global one
   does. It reports `opencode-plugin` when the project has
   `.opencode/plugins/ospec.js`: `warn` when a global
-  `~/.config/opencode/plugins/ospec.js` shadows it (OpenCode loads one plugin
-  per id), even when the files are identical, and `ok` otherwise.
+  `<opencodeConfigDir>/plugins/ospec.js` shadows it (OpenCode loads one plugin
+  per id), even when the files are identical, and `ok` otherwise. It also
+  reports `opencode-skills` (`error`) when the project has an OpenCode repo
+  install whose `idd` skill still lives in root `skills/idd/SKILL.md` without
+  `.opencode/skills/idd/SKILL.md` or configured `skills` in `opencode.json(c)`.
   `sdd-package` names every installed host without the SDD package.
 
 #### Scenario: Doctor writes nothing

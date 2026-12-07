@@ -66,11 +66,11 @@
       "memory_flow_bytes": 17637,
       "agent_read_bytes": {
         "review-change": 4752,
-        "review-correction": 5368,
-        "review-efficiency": 14544,
-        "review-evolution": 14750,
-        "review-runtime": 14612,
-        "review-trust": 14517
+        "review-correction": 5364,
+        "review-efficiency": 14540,
+        "review-evolution": 14747,
+        "review-runtime": 14611,
+        "review-trust": 14518
       }
     },
     "codex": {
@@ -1135,6 +1135,17 @@
         ]
       },
       "reason": "E1.109: el protocolo IDD manda llamar a ospec next antes de un ítem del roadmap y preguntar el execution_mode que devuelve con close (107 B)"
+    },
+    {
+      "version": "2.192.3",
+      "metric": "agent_read_bytes.review-trust",
+      "targets": {
+        "opencode": [
+          14517,
+          14518
+        ]
+      },
+      "reason": "E1.121: el mapa permission: con \"*\": deny en agentes de OpenCode suma 1 B neto en review-trust y baja 1-4 B en otros 4 revisores"
     }
   ]
 }

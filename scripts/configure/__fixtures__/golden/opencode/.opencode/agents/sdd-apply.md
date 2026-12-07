@@ -1,15 +1,14 @@
 ---
-name: sdd-apply
 description: Implement assigned SDD tasks under strict TDD.
-tools:
-  read: true
-  grep: true
-  glob: true
-  edit: true
-  write: true
-  bash: true
-  question: true
 mode: subagent
+permission:
+  "*": deny
+  read: allow
+  grep: allow
+  glob: allow
+  edit: allow
+  shell: allow
+  question: allow
 model: openai/gpt-5.6-luna
 ---
 

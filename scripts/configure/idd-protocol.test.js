@@ -15,15 +15,16 @@ const { runConfigure } = require("./cli.js");
 const { RUNTIME_DIR_MARKER, SHARED_DIR_MARKER } = require("./shared-dir.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const PROTOCOL = "skills/idd/SKILL.md";
-const FOUNDATION = "skills/foundation/SKILL.md";
-const REGISTRY = "skills/skill-registry/SKILL.md";
-const MEMORY_LOOP = "skills/idd/references/memory-loop.md";
-const REPOSITORY = "skills/idd/references/repository.md";
-const ARCHITECTURE = "skills/idd/references/architecture.md";
-const OPEN_FACTS = "skills/idd/references/open-facts.md";
-const APPROVALS = "skills/idd/references/approvals.md";
-const CHECKS = "skills/idd/references/checks.md";
+const skillPath = (target, rel) => `${target === "opencode" ? ".opencode/skills" : "skills"}/${rel}`;
+const PROTOCOL = (target) => skillPath(target, "idd/SKILL.md");
+const FOUNDATION = (target) => skillPath(target, "foundation/SKILL.md");
+const REGISTRY = (target) => skillPath(target, "skill-registry/SKILL.md");
+const MEMORY_LOOP = (target) => skillPath(target, "idd/references/memory-loop.md");
+const REPOSITORY = (target) => skillPath(target, "idd/references/repository.md");
+const ARCHITECTURE = (target) => skillPath(target, "idd/references/architecture.md");
+const OPEN_FACTS = (target) => skillPath(target, "idd/references/open-facts.md");
+const APPROVALS = (target) => skillPath(target, "idd/references/approvals.md");
+const CHECKS = (target) => skillPath(target, "idd/references/checks.md");
 const MAX_PROTOCOL_BYTES = 12 * 1024;
 // Measured with CRLF, as a Windows checkout has it, so an excess fails on
 // every platform and not only on the Windows runners.
@@ -78,14 +79,14 @@ test("the protocol budget counts the CRLF line endings a Windows checkout has", 
 for (const target of Object.keys(ROUTERS)) {
   test(`${target}: ships the IDD protocol skill within budget, naming the installed ospec CLI`, (t) => {
     const { out, byPath } = generate(t, target);
-    const protocol = byPath.get(PROTOCOL);
-    assert.ok(protocol, `${target}: ${PROTOCOL} missing`);
+    const protocol = byPath.get(PROTOCOL(target));
+    assert.ok(protocol, `${target}: ${PROTOCOL(target)} missing`);
     assert.ok(protocolBytes(protocol) <= MAX_PROTOCOL_BYTES, `${target}: protocol over 12 KB (${protocolBytes(protocol)} B)`);
     assert.doesNotMatch(protocol, /\{\{[a-z-]+\}\}/, `${target}: unresolved placeholder`);
 
     // E1.45 (B5): one word, the shim beside the runtime, never `node "<path>"`.
     const cli = target === "claude" ? "${CLAUDE_SKILL_DIR}/../../bin/ospec" : `${RUNTIME_DIR_MARKER}/bin/ospec`;
-    for (const skill of [PROTOCOL, FOUNDATION]) {
+    for (const skill of [PROTOCOL(target), FOUNDATION(target)]) {
       assert.ok(byPath.get(skill).includes(`\`ospec\` below means \`${cli}\``), `${target}: ${skill} must name ${cli}`);
       assert.doesNotMatch(byPath.get(skill), /node "/, `${target}: ${skill} must not run node "<path>"`);
     }
@@ -102,7 +103,7 @@ for (const target of Object.keys(ROUTERS)) {
 
     for (const skill of ["work-unit-commits", "branch-pr", "chained-pr"]) {
       assert.ok(protocol.includes(`\`${skill}\``), `${target}: protocol must name ${skill}`);
-      assert.ok(byPath.has(`skills/${skill}/SKILL.md`), `${target}: ${skill} is not shipped`);
+      assert.ok(byPath.has(skillPath(target, `${skill}/SKILL.md`)), `${target}: ${skill} is not shipped`);
     }
     for (const flag of ["--open-fact", "--no-open-facts", "--basis"]) {
       assert.ok(protocol.includes(flag), `${target}: protocol must declare open facts with ${flag}`);
@@ -158,10 +159,10 @@ for (const target of Object.keys(ROUTERS)) {
     );
     assert.match(router, /when unsure which it is, ask once/, `${target}: one question when the intent is unclear`);
 
-    const protocol = byPath.get(PROTOCOL).replace(/\s+/g, " ");
+    const protocol = byPath.get(PROTOCOL(target)).replace(/\s+/g, " ");
     assert.match(protocol, /`not-a-git-repo`[^.]*`references\/repository\.md`/, `${target}: protocol points to the repository setup`);
-    const setup = byPath.get(REPOSITORY);
-    assert.ok(setup, `${target}: ${REPOSITORY} is not shipped`);
+    const setup = byPath.get(REPOSITORY(target));
+    assert.ok(setup, `${target}: ${REPOSITORY(target)} is not shipped`);
     const text = setup.replace(/\s+/g, " ");
     for (const rule of [
       /`git init -b main` in the current directory/,
@@ -179,10 +180,10 @@ for (const target of Object.keys(ROUTERS)) {
 
   test(`${target}: after a change closes, the IDD protocol hands off the next roadmap item to a new session`, (t) => {
     const { byPath } = generate(t, target);
-    const protocol = byPath.get(PROTOCOL);
-    assert.ok(byPath.has(MEMORY_LOOP), `${target}: ${MEMORY_LOOP} is not shipped`);
+    const protocol = byPath.get(PROTOCOL(target));
+    assert.ok(byPath.has(MEMORY_LOOP(target)), `${target}: ${MEMORY_LOOP(target)} is not shipped`);
     assert.ok(protocol.includes("`references/memory-loop.md`"), `${target}: protocol must point to the memory loop`);
-    assertRoadmapHandoff(byPath.get(MEMORY_LOOP), target);
+    assertRoadmapHandoff(byPath.get(MEMORY_LOOP(target)), target);
     assert.doesNotMatch(byPath.get(ROUTERS[target]), /roadmap\/next-change/, `${target}: the always-on router stays out of the hand-off`);
   });
 
@@ -190,11 +191,11 @@ for (const target of Object.keys(ROUTERS)) {
   // default, or in an automatic run; the CLI says when to ask and how.
   test(`${target}: with a roadmap queue, IDD and foundation ask the execution mode the CLI returns`, (t) => {
     const { byPath } = generate(t, target);
-    const protocol = byPath.get(PROTOCOL).replace(/\s+/g, " ");
+    const protocol = byPath.get(PROTOCOL(target)).replace(/\s+/g, " ");
     // The rest of the question, its default and the run live in the `how` the
     // CLI returns, so the protocol stays within its context budget.
     assert.match(protocol, /Before a roadmap item, run `ospec next`; ask the `execution_mode` it or `close` returns as its `how` says\./, `${target}: the protocol asks the execution mode`);
-    const foundation = byPath.get(FOUNDATION).replace(/\s+/g, " ");
+    const foundation = byPath.get(FOUNDATION(target)).replace(/\s+/g, " ");
     assert.match(foundation, /milestones, in a table whose rows start `<ID>\. <title>`/, `${target}: the roadmap of foundation reads as a queue`);
     assert.match(foundation, /Once that commit exists, run `ospec next`: with an `execution_mode`, ask it as its `how` says before the first change\./, `${target}: foundation asks the execution mode`);
   });
@@ -204,9 +205,9 @@ for (const target of Object.keys(ROUTERS)) {
   // close records by topic; memory decides nothing.
   test(`${target}: the IDD memory loop recalls before asking the open facts and saves the close records`, (t) => {
     const { byPath } = generate(t, target);
-    const protocol = byPath.get(PROTOCOL).replace(/\s+/g, " ");
+    const protocol = byPath.get(PROTOCOL(target)).replace(/\s+/g, " ");
     assert.match(protocol, /With cross-session memory tools, recall prior decisions with the `memory_query` it returns, as `references\/memory-loop\.md` says\. Open `open-facts`: then ask/, `${target}: recall comes before asking the open facts`);
-    const loop = byPath.get(MEMORY_LOOP).replace(/\s+/g, " ");
+    const loop = byPath.get(MEMORY_LOOP(target)).replace(/\s+/g, " ");
     assert.match(loop, /right after `record intent` and before asking its open facts/, `${target}: recall once before asking the open facts`);
     assert.match(loop, /the `memory_query` it returns \(`memory query:` in its text\)/, `${target}: recall uses the query of record intent`);
     assert.match(loop, /Match any of its terms, not all of them/, `${target}: the query matches any term`);
@@ -227,13 +228,13 @@ for (const target of Object.keys(ROUTERS)) {
   // references/, so the protocol keeps its margin under the budget.
   test(`${target}: the protocol links the detail it moved to references`, (t) => {
     const { byPath } = generate(t, target);
-    const protocol = byPath.get(PROTOCOL).replace(/\s+/g, " ");
+    const protocol = byPath.get(PROTOCOL(target)).replace(/\s+/g, " ");
     assert.match(protocol, /A `feature` covers the categories of the template `ospec next` prints, as `references\/open-facts\.md` says/, `${target}: rule 2 links the categories`);
     assert.match(protocol, /`--quality <id>`\) as `references\/architecture\.md` says/, `${target}: rule 4 links the ADR declaration`);
     assert.match(protocol, /`adr-impact-declaration`: `ospec record impact`[^.]*`references\/architecture\.md`/, `${target}: the ADR obligation links its detail`);
 
-    const facts = byPath.get(OPEN_FACTS);
-    assert.ok(facts, `${target}: ${OPEN_FACTS} is not shipped`);
+    const facts = byPath.get(OPEN_FACTS(target));
+    assert.ok(facts, `${target}: ${OPEN_FACTS(target)} is not shipped`);
     for (const category of ["inputs", "uniqueness", "persistence", "copy", "url-state", "accessibility", "errors"]) {
       assert.ok(facts.includes(`- \`${category}\`:`), `${target}: open facts must name ${category}`);
     }
@@ -243,14 +244,14 @@ for (const target of Object.keys(ROUTERS)) {
     // E4.16: url-state and accessibility belong to a user interface.
     assert.match(facts.replace(/\s+/g, " "), /code and no UI file \([^)]*\) leaves out `url-state` and `accessibility`/, `${target}: the categories depend on the project`);
 
-    const architecture = byPath.get(ARCHITECTURE);
-    assert.ok(architecture, `${target}: ${ARCHITECTURE} is not shipped`);
+    const architecture = byPath.get(ARCHITECTURE(target));
+    assert.ok(architecture, `${target}: ${ARCHITECTURE(target)} is not shipped`);
     const text = architecture.replace(/\s+/g, " ");
     // E4.3: project checks and changes across repositories, read only sometimes.
     assert.match(protocol, /for `configure-checks`, propose a check command as `references\/checks\.md` says; without one no IDD change can close/, `${target}: the protocol links the checks setup`);
     assert.match(protocol, /`references\/repository\.md` says\. It also covers a change across several services or repositories/, `${target}: the protocol links the multi-repository rules`);
-    const checks = byPath.get(CHECKS);
-    assert.ok(checks, `${target}: ${CHECKS} is not shipped`);
+    const checks = byPath.get(CHECKS(target));
+    assert.ok(checks, `${target}: ${CHECKS(target)} is not shipped`);
     assert.ok(checks.includes("configure-checks"), `${target}: missing checks must have an actionable step`);
     assert.match(checks, /Ask for explicit approval by ending your turn with its question, and stop\s+until the user answers/, `${target}: configuration needs user approval`);
     // E1.49: the proposed command runs only after the user approves it.
@@ -258,7 +259,7 @@ for (const target of Object.keys(ROUTERS)) {
     assert.match(checks, /If the user declines, restore `idd\/config\.yaml` as it\s+was/, `${target}: a declined command leaves no configuration`);
     assert.match(checks, /preserve its other keys and\s+checks/, `${target}: a written command must retain existing configuration`);
     assert.match(checks, /Do not infer\s+consent from a manifest, lockfile or passing test/, `${target}: consent is never inferred`);
-    const repositories = byPath.get(REPOSITORY).replace(/\s+/g, " ");
+    const repositories = byPath.get(REPOSITORY(target)).replace(/\s+/g, " ");
     assert.match(repositories, /## Several services or repositories/, `${target}: the repository reference keeps the multi-repository rules`);
     assert.match(repositories, /one IDD change per repository, each closed on its own evidence/, `${target}: one change per repository`);
     assert.match(repositories, /extend the provider first, then migrate the consumers, and remove the old form last/, `${target}: a shared contract moves in order`);
@@ -280,10 +281,10 @@ for (const target of Object.keys(ROUTERS)) {
   // E1.29 (#343): the protocol says the CLI does not verify who answered.
   test(`${target}: the protocol states the limit of approval provenance`, (t) => {
     const { byPath } = generate(t, target);
-    const protocol = byPath.get(PROTOCOL).replace(/\s+/g, " ");
+    const protocol = byPath.get(PROTOCOL(target)).replace(/\s+/g, " ");
     assert.match(protocol, /`user-unverified` for a relayed answer\. The CLI cannot verify who answered: read `references\/approvals\.md` first/, `${target}: the gates link the provenance limit`);
-    const approvals = byPath.get(APPROVALS);
-    assert.ok(approvals, `${target}: ${APPROVALS} is not shipped`);
+    const approvals = byPath.get(APPROVALS(target));
+    assert.ok(approvals, `${target}: ${APPROVALS(target)} is not shipped`);
     const text = approvals.replace(/\s+/g, " ");
     assert.match(text, /`--answer`, `--source` and `--quote` are your declarations/, `${target}: the answer, source and quote are declared`);
     assert.match(text, /cannot tell whether a person answered/, `${target}: the CLI does not verify the user`);
@@ -296,15 +297,16 @@ for (const target of Object.keys(ROUTERS)) {
   test(`${target}: IDD and foundation talk to the user in their language, whatever the CLI and the hooks answer in`, (t) => {
     const { byPath } = generate(t, target);
     const rule = /Talk to the user in their language, even when the CLI and hooks use English\./;
-    assert.match(byPath.get(PROTOCOL).replace(/\s+/g, " "), rule, `${target}: the protocol sets the conversation language`);
-    assert.match(byPath.get(FOUNDATION).replace(/\s+/g, " "), rule, `${target}: foundation sets the conversation language`);
+    assert.match(byPath.get(PROTOCOL(target)).replace(/\s+/g, " "), rule, `${target}: the protocol sets the conversation language`);
+    assert.match(byPath.get(FOUNDATION(target)).replace(/\s+/g, " "), rule, `${target}: foundation sets the conversation language`);
   });
 
   test(`${target}: only the IDD protocol, the foundation and registry skills and the SDD handlers carry the runtime marker`, (t) => {
     const { byPath } = generate(t, target);
     // The `_shared` SDD handlers ship without --with-sdd too (PR4c names the runtime there).
-    const carriers = [...byPath].filter(([file, content]) => content.includes(RUNTIME_DIR_MARKER) && !file.startsWith("skills/_shared/")).map(([file]) => file);
-    assert.deepEqual(carriers, target === "claude" ? [] : [FOUNDATION, PROTOCOL, REGISTRY], target);
-    assert.ok(!byPath.get(PROTOCOL).includes(SHARED_DIR_MARKER), `${target}: protocol needs no _shared handler`);
+    const sharedPrefix = skillPath(target, "_shared/");
+    const carriers = [...byPath].filter(([file, content]) => content.includes(RUNTIME_DIR_MARKER) && !file.startsWith(sharedPrefix)).map(([file]) => file);
+    assert.deepEqual(carriers, target === "claude" ? [] : [FOUNDATION(target), PROTOCOL(target), REGISTRY(target)], target);
+    assert.ok(!byPath.get(PROTOCOL(target)).includes(SHARED_DIR_MARKER), `${target}: protocol needs no _shared handler`);
   });
 }

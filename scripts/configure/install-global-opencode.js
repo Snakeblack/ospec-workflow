@@ -1,9 +1,11 @@
 "use strict";
 
-// Idempotent installer to register the ospec-workflow globally under ~/.config/opencode/
-// directory. Builds the opencode target, copies agents, commands, instructions,
-// plugins, and skills to the global directories, merges the MCP config fail-closed,
-// tracks ownership manifest, and prunes stale files.
+// Idempotent installer to register ospec-workflow globally in OpenCode's
+// configuration directory (OPENCODE_CONFIG_DIR > $XDG_CONFIG_HOME/opencode >
+// ~/.config/opencode). Builds the opencode target, copies agents, commands,
+// plugins, skills, and runtime to the global directory, writes global rules
+// into a marked block of AGENTS.md, merges opencode.json(c) in V2 format
+// fail-closed, tracks the ownership manifest, and prunes stale files.
 //
 // Usage:
 //   node scripts/configure/install-global-opencode.js [--dry-run] [--no-validate] [--with-extras] [--with-sdd|--no-sdd] [--source <sourceRepo>] [--dest <targetDir>] [--verbose]
@@ -15,6 +17,7 @@ const os = require("node:os");
 const { runConfigure } = require("./cli.js");
 const { runEngramStep, withEngramStep } = require("./engram-setup.js");
 const { copyBinaryToTree } = require("./install-target.js");
+const { writeRouterBlock } = require("./instruction-block.js");
 const { warnIfUvxMissing } = require("./mcp-prereqs.js");
 const { renderRuntimeDir, renderSharedDir, runtimeDirValue, sharedDirValue } = require("./shared-dir.js");
 const {
@@ -26,8 +29,15 @@ const {
   writeOwnershipManifest,
   pruneStaleFiles,
   mergeJsonFile,
+  mergeJsoncFile,
   syncTargetTree,
 } = require("./install-engine.js");
+const {
+  BROKEN_GLOBAL_INSTRUCTIONS_GLOB,
+  mergeOpencodeConfigDoc,
+  opencodeConfigDir,
+  opencodeConfigFile,
+} = require("../lib/opencode-config.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd } = require("./sdd-package.js");
 const { DRY_RUN_ROW, PHASE_BUILD, PHASE_FILES, filesRow, packagesRow, reportAborted, reportBuildFailure, reportModels, reporterFor, restartHint } = require("./install-output.js");
 
@@ -72,6 +82,7 @@ function install(argv = process.argv.slice(2), deps = {}) {
   const args = parseArgs(argv);
   const cwd = deps.cwd || process.cwd();
   const fsImpl = deps.fs || fs;
+  const env = deps.env || process.env;
   const reporter = reporterFor("opencode", deps);
   const stderr = reporter.err;
   const homedir = deps.homedir || os.homedir;
@@ -84,7 +95,7 @@ function install(argv = process.argv.slice(2), deps = {}) {
   }
 
   const sourceDir = path.resolve(args.source || cwd);
-  const globalDir = path.resolve(args.dest || path.join(homedir(), ".config", "opencode"));
+  const globalDir = path.resolve(args.dest || opencodeConfigDir({ homedir, env, cwd }));
   const outDir = path.join(sourceDir, "dist", "opencode");
 
   try {
@@ -133,13 +144,17 @@ function install(argv = process.argv.slice(2), deps = {}) {
 
     const syncResult = { updated: [], unchanged: [], ownedFiles: [] };
 
-    // Remap .opencode/ subfolders into global root
+    // Remap .opencode/ subfolders into global root (global rules go to AGENTS.md,
+    // not global instructions/, because relative globs in opencode.json resolve
+    // against the project workspace in OpenCode).
+    const skillsSrc = fsImpl.existsSync(path.join(outDir, ".opencode", "skills"))
+      ? path.join(outDir, ".opencode", "skills")
+      : path.join(outDir, "skills");
     const remappings = [
       { src: path.join(outDir, ".opencode", "agents"), dest: path.join(globalDir, "agents"), destRel: "agents" },
       { src: path.join(outDir, ".opencode", "commands"), dest: path.join(globalDir, "commands"), destRel: "commands" },
-      { src: path.join(outDir, ".opencode", "instructions"), dest: path.join(globalDir, "instructions"), destRel: "instructions" },
       { src: path.join(outDir, ".opencode", "plugins"), dest: path.join(globalDir, "plugins"), destRel: "plugins" },
-      { src: path.join(outDir, "skills"), dest: path.join(globalDir, "skills"), destRel: "skills" },
+      { src: skillsSrc, dest: path.join(globalDir, "skills"), destRel: "skills" },
       { src: path.join(outDir, "scripts"), dest: path.join(globalDir, "scripts"), destRel: "scripts" },
       // E1.45: the ospec shims the IDD protocol names, beside scripts/.
       { src: path.join(outDir, "bin"), dest: path.join(globalDir, "bin"), destRel: "bin" },
@@ -155,11 +170,22 @@ function install(argv = process.argv.slice(2), deps = {}) {
     const shared = renderSharedDir(outDir, sharedDirValue(path.join(globalDir, "skills")), fsImpl);
     // E1.6 (a): the IDD protocol names the installed ospec CLI.
     const runtime = renderRuntimeDir(outDir, runtimeDirValue(globalDir), fsImpl);
+    let globalRulesBody = "";
     try {
       for (const remap of remappings) {
         if (fsImpl.existsSync(remap.src)) {
           syncTargetTree(remap.src, remap.dest, fsImpl, syncResult, new Set(), globalDir, journal, remap.destRel);
         }
+      }
+      const instructionsSrc = path.join(outDir, ".opencode", "instructions");
+      if (fsImpl.existsSync(instructionsSrc)) {
+        const files = fsImpl.readdirSync(instructionsSrc)
+          .filter((name) => name.endsWith(".md"))
+          .sort();
+        globalRulesBody = files
+          .map((name) => fsImpl.readFileSync(path.join(instructionsSrc, name), "utf8").trim())
+          .filter(Boolean)
+          .join("\n\n");
       }
     } finally {
       // Last rendered, first restored: one file can carry both markers.
@@ -167,30 +193,51 @@ function install(argv = process.argv.slice(2), deps = {}) {
       shared.restore();
     }
 
-    // Merge opencode.json configurations fail-closed
-    const globalConfigPath = path.join(globalDir, "opencode.json");
+    if (globalRulesBody) {
+      const agentsPath = path.join(globalDir, "AGENTS.md");
+      journal.captureDirectory(globalDir);
+      journal.capture(agentsPath);
+      writeRouterBlock(agentsPath, globalRulesBody, { fs: fsImpl });
+    }
+
+    // Merge opencode.json / opencode.jsonc configurations fail-closed in V2 format.
+    const targetConfig = opencodeConfigFile(globalDir, fsImpl);
     const generatedConfigPath = path.join(outDir, "opencode.json");
     let generatedConfig = {};
     if (fsImpl.existsSync(generatedConfigPath)) {
       generatedConfig = JSON.parse(fsImpl.readFileSync(generatedConfigPath, "utf8"));
     }
 
-    mergeJsonFile(
-      globalConfigPath,
-      (existingDoc) => {
-        const next = { ...existingDoc };
-        next.mcp = { ...(existingDoc.mcp || {}), ...(generatedConfig.mcp || {}) };
-        next.instructions = Array.isArray(existingDoc.instructions)
-          ? [...existingDoc.instructions]
-          : [];
-        const globalGlob = "instructions/*.md";
-        if (!next.instructions.includes(globalGlob)) {
-          next.instructions.push(globalGlob);
-        }
-        return next;
-      },
+    const mergeTarget = targetConfig.isJsonc ? mergeJsoncFile : mergeJsonFile;
+    mergeTarget(
+      targetConfig.file,
+      (existingDoc) => mergeOpencodeConfigDoc(existingDoc, generatedConfig, { mode: "global" }),
       { fs: fsImpl, journal },
     );
+
+    // If both opencode.jsonc and opencode.json exist, also strip a stale relative
+    // instructions/*.md entry from opencode.json so OpenCode never loads it.
+    if (targetConfig.isJsonc) {
+      const siblingJson = path.join(globalDir, "opencode.json");
+      if (fsImpl.existsSync(siblingJson)) {
+        const rawSibling = fsImpl.readFileSync(siblingJson, "utf8");
+        if (rawSibling.includes(BROKEN_GLOBAL_INSTRUCTIONS_GLOB)) {
+          mergeJsonFile(
+            siblingJson,
+            (existingDoc) => {
+              const next = { ...existingDoc };
+              if (Array.isArray(next.instructions)) {
+                const cleaned = next.instructions.filter((entry) => entry !== BROKEN_GLOBAL_INSTRUCTIONS_GLOB);
+                if (cleaned.length > 0) next.instructions = cleaned;
+                else delete next.instructions;
+              }
+              return next;
+            },
+            { fs: fsImpl, journal },
+          );
+        }
+      }
+    }
 
     let version = "0.0.0";
     try {
@@ -199,8 +246,19 @@ function install(argv = process.argv.slice(2), deps = {}) {
       // Stub fixtures may lack package.json
     }
 
-    const allOwned = Array.from(new Set([...syncResult.ownedFiles, "opencode.json", MANIFEST_FILENAME])).sort();
-    const pruneResult = pruneStaleFiles(globalDir, previousManifest, allOwned, fsImpl, journal);
+    // Never prune user-shared config or AGENTS.md even if a prior manifest listed them.
+    const protectedShared = new Set(["opencode.json", "opencode.jsonc", "AGENTS.md"]);
+    const prunableManifest = previousManifest
+      ? {
+          ...previousManifest,
+          files: Array.isArray(previousManifest.files)
+            ? previousManifest.files.filter((file) => !protectedShared.has(toPosix(file)))
+            : [],
+        }
+      : null;
+
+    const allOwned = Array.from(new Set([...syncResult.ownedFiles, targetConfig.filename, MANIFEST_FILENAME])).sort();
+    const pruneResult = pruneStaleFiles(globalDir, prunableManifest, allOwned, fsImpl, journal);
 
     const isIdentical =
       previousManifest &&
@@ -219,7 +277,7 @@ function install(argv = process.argv.slice(2), deps = {}) {
       journal,
     );
 
-    warnIfUvxMissing(generatedConfig.mcp, { stderr, spawnSync: deps.spawnSync });
+    warnIfUvxMissing(generatedConfig.mcp, { stderr, spawnSync: deps.spawnSync, env });
     reporter.set("Ficheros", filesRow({ updated: syncResult.updated.length, unchanged: syncResult.unchanged.length, pruned: pruneResult.deleted.length }));
     restartHint(reporter);
     return 0;

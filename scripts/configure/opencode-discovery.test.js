@@ -1,0 +1,390 @@
+"use strict";
+
+// Regresión y contrato de E1.121 (#580): descubrimiento real en OpenCode 2.x.
+// Cubre instrucciones globales en AGENTS.md, limpieza del glob relativo
+// instructions/*.md, skills locales en .opencode/skills/, fusión de
+// opencode.json/opencode.jsonc, esquema V2 mcp.servers, frontmatter permission:
+// sin name: y precedencia OPENCODE_CONFIG_DIR > XDG_CONFIG_HOME > ~/.config/opencode.
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+
+const { runConfigure } = require("./cli.js");
+const { main: installGlobal } = require("./install-global-opencode.js");
+const { main: installTarget } = require("./install-target.js");
+const { validate: validateOpencode } = require("./validate-opencode.js");
+const { BEGIN: ROUTER_BEGIN, END: ROUTER_END } = require("./instruction-block.js");
+const { commandNames } = require("./mcp-prereqs.js");
+const { runDoctor } = require("../lib/ospec-doctor.js");
+const { detectEngram } = require("../lib/engram-detect.js");
+const { parse, getField } = require("../lib/frontmatter.js");
+
+const ROOT = path.resolve(__dirname, "..", "..");
+const SOURCE_FIXTURE = path.join(__dirname, "__fixtures__", "source");
+
+function mkBox(t, prefix = "opencode-discovery-") {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
+function makeFakeBinary(sourceDir) {
+  const platform = process.platform;
+  const arch = process.arch === "x64" ? "amd64" : process.arch === "arm64" ? "arm64" : process.arch;
+  const goos = platform === "win32" ? "windows" : platform === "darwin" ? "darwin" : "linux";
+  const ext = platform === "win32" ? ".exe" : "";
+  const bin = path.join(sourceDir, "release", "dist", `ospec-hooks-${goos}-${arch}${ext}`);
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  fs.writeFileSync(bin, "stub-binary\n");
+  return bin;
+}
+
+function writeFile(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`, "utf8");
+}
+
+function runGlobalInstall(sourceDir, argv, deps = {}) {
+  return installGlobal(["--source", sourceDir, "--no-engram", ...argv], {
+    runConfigure: (options) => runConfigure({ ...options, sourceDir: ROOT, validate: false }),
+    copyBinaryToTree() {},
+    stdout: { write() {} },
+    stderr: { write() {} },
+    spawnSync: () => ({ status: 0 }),
+    ...deps,
+  });
+}
+
+test("setup:opencode escribe ambas reglas globales en AGENTS.md, limpia instructions/*.md y poda instructions/ previas", (t) => {
+  const box = mkBox(t);
+  const source = path.join(box, "source");
+  const dest = path.join(box, "dest");
+  fs.mkdirSync(source);
+  fs.mkdirSync(dest);
+
+  // Simula una instalación global anterior con texto propio en AGENTS.md,
+  // el glob relativo roto en opencode.json y ficheros viejos en instructions/.
+  writeFile(path.join(dest, "AGENTS.md"), "# Mis reglas personales\n\nNo tocar.\n");
+  writeFile(path.join(dest, "instructions", "ospec-router.instructions.md"), "router antiguo\n");
+  writeFile(path.join(dest, ".ospec-workflow-install.json"), {
+    version: "2.192.0",
+    target: "opencode",
+    files: ["instructions/ospec-router.instructions.md", "opencode.json", ".ospec-workflow-install.json"],
+  });
+  writeFile(path.join(dest, "opencode.json"), {
+    theme: "dark",
+    instructions: ["instructions/*.md", "/custom/global-rule.md"],
+    mcp: {
+      engram: { type: "local", command: ["engram", "mcp"], enabled: true },
+      disabledSrv: { type: "remote", url: "https://example.test/mcp", enabled: false },
+    },
+  });
+
+  const code = runGlobalInstall(source, ["--dest", dest]);
+  assert.equal(code, 0);
+
+  const agentsMd = fs.readFileSync(path.join(dest, "AGENTS.md"), "utf8");
+  assert.ok(agentsMd.includes("# Mis reglas personales"), "preserva las reglas propias en AGENTS.md");
+  assert.ok(agentsMd.includes(ROUTER_BEGIN) && agentsMd.includes(ROUTER_END), "envuelve el bloque entre marcadores");
+  assert.match(agentsMd, /go through IDD \(impact-driven development\) by default/, "incluye ospec-router");
+  assert.match(agentsMd, /No Model Attribution/i, "incluye no-model-attribution");
+
+  assert.equal(fs.existsSync(path.join(dest, "instructions", "ospec-router.instructions.md")), false, "poda el fichero viejo de instructions/");
+  assert.ok(fs.existsSync(path.join(dest, "skills", "idd", "SKILL.md")), "remapea las skills globales a <dest>/skills/");
+
+  const cfg = JSON.parse(fs.readFileSync(path.join(dest, "opencode.json"), "utf8"));
+  assert.equal(cfg.$schema, "https://opencode.ai/config.json", "preserva/añade $schema");
+  assert.equal(cfg.theme, "dark", "preserva claves ajenas del usuario");
+  assert.deepEqual(cfg.instructions, ["/custom/global-rule.md"], "retira solo instructions/*.md y conserva el resto");
+  assert.equal(cfg.mcp.engram, undefined, "no deja entradas V1 en el nivel superior de mcp");
+  assert.equal(cfg.mcp.disabledSrv, undefined, "no deja entradas V1 desactivadas en el nivel superior de mcp");
+  assert.deepEqual(cfg.mcp.servers.engram, { type: "local", command: ["engram", "mcp"] }, "migra V1 enabled:true a V2 sin enabled");
+  assert.deepEqual(cfg.mcp.servers.disabledSrv, { type: "remote", url: "https://example.test/mcp", disabled: true }, "migra V1 enabled:false a V2 disabled:true");
+  assert.ok(cfg.mcp.servers.context7 && cfg.mcp.servers.markitdown, "fusiona los MCP de ospec bajo mcp.servers");
+  assert.equal(cfg.mcp.servers.context7.enabled, undefined, "los MCP de ospec no llevan enabled");
+});
+
+test("setup:opencode edita opencode.jsonc cuando ya existe y conserva $schema en instalaciones limpias", (t) => {
+  const box = mkBox(t);
+  const source = path.join(box, "source");
+  const freshDest = path.join(box, "fresh");
+  const jsoncDest = path.join(box, "jsonc");
+  fs.mkdirSync(source);
+  fs.mkdirSync(freshDest);
+  fs.mkdirSync(jsoncDest);
+
+  // Instalación limpia: debe incluir $schema y sin instructions/*.md.
+  assert.equal(runGlobalInstall(source, ["--dest", freshDest]), 0);
+  const freshCfg = JSON.parse(fs.readFileSync(path.join(freshDest, "opencode.json"), "utf8"));
+  assert.equal(freshCfg.$schema, "https://opencode.ai/config.json");
+  assert.equal(freshCfg.instructions, undefined, "instalación limpia no escribe instructions vacío ni relativo");
+  assert.ok(freshCfg.mcp?.servers?.context7, "usa mcp.servers en instalación limpia");
+
+  // Instalación con opencode.jsonc existente (con comentarios y coma final): edita jsonc sin crear opencode.json.
+  writeFile(
+    path.join(jsoncDest, "opencode.jsonc"),
+    '{\n  // comentario de usuario\n  "theme": "nord",\n  "instructions": ["instructions/*.md", "/keep.md",],\n  "mcp": {\n    "servers": {\n      "custom": { "type": "local", "command": ["my-mcp"], },\n    },\n  },\n}\n',
+  );
+  assert.equal(runGlobalInstall(source, ["--dest", jsoncDest]), 0);
+  assert.equal(fs.existsSync(path.join(jsoncDest, "opencode.json")), false, "no crea un opencode.json paralelo cuando existe opencode.jsonc");
+  const merged = JSON.parse(fs.readFileSync(path.join(jsoncDest, "opencode.jsonc"), "utf8"));
+  assert.equal(merged.$schema, "https://opencode.ai/config.json");
+  assert.equal(merged.theme, "nord");
+  assert.deepEqual(merged.instructions, ["/keep.md"]);
+  assert.deepEqual(merged.mcp.servers.custom, { type: "local", command: ["my-mcp"] });
+  assert.ok(merged.mcp.servers.context7);
+});
+
+test("dist/opencode y install:opencode colocan skills en .opencode/skills/ y fusionan opencode.json/jsonc sin sobrescribir", (t) => {
+  const box = mkBox(t);
+  const source = path.join(box, "source");
+  const repo = path.join(box, "repo");
+  const repoJsonc = path.join(box, "repo-jsonc");
+  const fakeHome = path.join(box, "home");
+  fs.mkdirSync(source);
+  fs.mkdirSync(repo);
+  fs.mkdirSync(repoJsonc);
+  fs.mkdirSync(fakeHome);
+  makeFakeBinary(source);
+
+  // Repo con opencode.json preexistente.
+  writeFile(path.join(repo, "opencode.json"), {
+    theme: "solarized",
+    instructions: ["docs/local-rules.md"],
+    mcp: {
+      legacy: { type: "local", command: ["legacy-mcp"], enabled: true },
+    },
+  });
+
+  const exitObj = { exitCode: 0 };
+  installTarget(["opencode", repo, "--source", source, "--with-sdd"], {
+    runConfigure: (options) => runConfigure({ ...options, sourceDir: ROOT, validate: true }),
+    homedir: () => fakeHome,
+    env: {},
+    stdout: { write() {} },
+    stderr: { write() {} },
+    exitCodeTarget: exitObj,
+  });
+  assert.equal(exitObj.exitCode, 0);
+
+  assert.equal(fs.existsSync(path.join(repo, "skills")), false, "no deja skills/ en la raíz del proyecto");
+  assert.ok(fs.existsSync(path.join(repo, ".opencode", "skills", "idd", "SKILL.md")), "coloca skills en .opencode/skills/");
+  const orchestrator = fs.readFileSync(path.join(repo, ".opencode", "agents", "ospec-workflow.md"), "utf8");
+  assert.ok(orchestrator.includes(".opencode/skills/_shared/"), "renderiza _shared relativo a .opencode/skills/_shared");
+
+  const repoCfg = JSON.parse(fs.readFileSync(path.join(repo, "opencode.json"), "utf8"));
+  assert.equal(repoCfg.theme, "solarized", "preserva claves propias del repo");
+  assert.equal(repoCfg.$schema, "https://opencode.ai/config.json");
+  assert.deepEqual(repoCfg.instructions, ["docs/local-rules.md", ".opencode/instructions/*.md"]);
+  assert.deepEqual(repoCfg.mcp.servers.legacy, { type: "local", command: ["legacy-mcp"] }, "migra MCP V1 del repo a mcp.servers");
+  assert.ok(repoCfg.mcp.servers.context7, "añade MCP de ospec bajo mcp.servers");
+
+  // Repo con opencode.jsonc preexistente: fusiona en opencode.jsonc sin crear opencode.json.
+  writeFile(
+    path.join(repoJsonc, "opencode.jsonc"),
+    '{\n  /* config del repo */\n  "username": "dev",\n}\n',
+  );
+  const exitObj2 = { exitCode: 0 };
+  installTarget(["opencode", repoJsonc, "--source", source], {
+    runConfigure: (options) => runConfigure({ ...options, sourceDir: ROOT, validate: true }),
+    homedir: () => fakeHome,
+    env: {},
+    stdout: { write() {} },
+    stderr: { write() {} },
+    exitCodeTarget: exitObj2,
+  });
+  assert.equal(exitObj2.exitCode, 0);
+  assert.equal(fs.existsSync(path.join(repoJsonc, "opencode.json")), false, "no crea opencode.json si ya existe opencode.jsonc");
+  const jsoncCfg = JSON.parse(fs.readFileSync(path.join(repoJsonc, "opencode.jsonc"), "utf8"));
+  assert.equal(jsoncCfg.username, "dev");
+  assert.deepEqual(jsoncCfg.instructions, [".opencode/instructions/*.md"]);
+  assert.ok(jsoncCfg.mcp.servers.context7);
+});
+
+test("agentes de OpenCode omiten name: y tools:, emiten mapa permission: con \"*\": deny y validate-opencode lo exige", (t) => {
+  const out = mkBox(t, "opencode-agents-");
+  const built = runConfigure({ sourceDir: ROOT, target: "opencode", outDir: out, validate: true, withSdd: true });
+  assert.equal(built.exitCode, 0, built.validation?.stderr || "");
+
+  const trust = parse(fs.readFileSync(path.join(out, ".opencode", "agents", "review-trust.md"), "utf8")).frontmatter;
+  assert.equal(getField(trust, "name"), null, "review-trust omite name:");
+  assert.equal(getField(trust, "tools"), null, "review-trust omite tools:");
+  const trustPerm = getField(trust, "permission");
+  assert.ok(trustPerm, "review-trust declara permission:");
+  assert.deepEqual(trustPerm.rawLines, [
+    "permission:",
+    '  "*": deny',
+    "  read: allow",
+    "  grep: allow",
+    "  glob: allow",
+  ]);
+
+  const apply = parse(fs.readFileSync(path.join(out, ".opencode", "agents", "sdd-apply.md"), "utf8")).frontmatter;
+  assert.equal(getField(apply, "name"), null);
+  assert.equal(getField(apply, "tools"), null);
+  assert.deepEqual(getField(apply, "permission").rawLines, [
+    "permission:",
+    '  "*": deny',
+    "  read: allow",
+    "  grep: allow",
+    "  glob: allow",
+    "  edit: allow",
+    "  shell: allow",
+  ]);
+
+  const orch = parse(fs.readFileSync(path.join(out, ".opencode", "agents", "ospec-workflow.md"), "utf8")).frontmatter;
+  assert.ok(getField(orch, "permission").rawLines.includes("  subagent: allow"));
+  assert.ok(getField(orch, "permission").rawLines.includes("  question: allow"));
+
+  // El validador rechaza un agente legado con tools: o name: y una config V1 mcp.<name>.
+  const bad = mkBox(t, "opencode-bad-");
+  runConfigure({ sourceDir: SOURCE_FIXTURE, target: "opencode", outDir: bad, validate: false, withSdd: true });
+  writeFile(
+    path.join(bad, ".opencode", "agents", "legacy.md"),
+    "---\nname: legacy\nmode: subagent\ntools:\n  read: true\n---\nbody\n",
+  );
+  writeFile(path.join(bad, "opencode.json"), {
+    $schema: "https://opencode.ai/config.json",
+    mcp: { context7: { type: "local", command: ["npx"], enabled: true } },
+  });
+  const check = validateOpencode(bad);
+  assert.ok(check.errors.some((e) => /tools/i.test(e)), "validate-opencode rechaza tools:");
+  assert.ok(check.errors.some((e) => /name/i.test(e)), "validate-opencode rechaza name:");
+  assert.ok(check.errors.some((e) => /mcp\.servers|servers/i.test(e)), "validate-opencode rechaza mcp V1 fuera de mcp.servers");
+});
+
+test("ospec doctor da error con la instalación anterior de OpenCode y pasa con la nueva, respetando OPENCODE_CONFIG_DIR y XDG_CONFIG_HOME", async (t) => {
+  const box = mkBox(t);
+  const home = path.join(box, "home");
+  const xdg = path.join(box, "xdg");
+  const customDir = path.join(box, "custom-opencode");
+  const repo = path.join(box, "repo");
+  fs.mkdirSync(home);
+  fs.mkdirSync(repo);
+
+  const seedCommon = (root) => {
+    writeFile(path.join(root, ".ospec-workflow-install.json"), { version: "2.192.3", target: "opencode", files: [] });
+    writeFile(path.join(root, "scripts", "ospec.js"), "// cli\n");
+    const shim = path.join(root, "bin", process.platform === "win32" ? "ospec.cmd" : "ospec");
+    writeFile(shim, "#!/bin/sh\n");
+    if (process.platform !== "win32") fs.chmodSync(shim, 0o755);
+    writeFile(path.join(root, "plugins", "ospec.js"), "export default { id: 'ospec' };\n");
+    writeFile(path.join(root, "skills", "idd", "SKILL.md"), "---\nname: idd\ndescription: idd\n---\n");
+  };
+
+  // 1. Instalación anterior bajo XDG_CONFIG_HOME: sin AGENTS.md, solo instructions/*.md -> ERROR.
+  const oldRoot = path.join(xdg, "opencode");
+  seedCommon(oldRoot);
+  writeFile(path.join(oldRoot, "instructions", "ospec-router.instructions.md"), "# router\n");
+  writeFile(path.join(oldRoot, "opencode.json"), { instructions: ["instructions/*.md"] });
+
+  const oldRes = await runDoctor({
+    root: repo,
+    home,
+    env: { XDG_CONFIG_HOME: xdg },
+    target: "opencode",
+    spawn: () => ({ status: 1, stdout: "", stderr: "" }),
+  });
+  const oldRouter = oldRes.checks.find((c) => c.scope === "opencode" && c.id === "router");
+  assert.equal(oldRouter?.status, "error", "la instalación anterior con instructions/*.md debe dar error");
+  assert.equal(oldRes.exit_code, 1);
+
+  // 2. Instalación nueva bajo OPENCODE_CONFIG_DIR (prevalece sobre XDG_CONFIG_HOME) -> OK.
+  seedCommon(customDir);
+  writeFile(path.join(customDir, "AGENTS.md"), `${ROUTER_BEGIN}\n# ospec-workflow\n${ROUTER_END}\n`);
+  writeFile(path.join(customDir, "opencode.jsonc"), '{\n  // ok\n  "$schema": "https://opencode.ai/config.json",\n}\n');
+
+  const newRes = await runDoctor({
+    root: repo,
+    home,
+    env: { XDG_CONFIG_HOME: xdg, OPENCODE_CONFIG_DIR: customDir },
+    target: "opencode",
+    spawn: () => ({ status: 1, stdout: "", stderr: "" }),
+  });
+  const newRouter = newRes.checks.find((c) => c.scope === "opencode" && c.id === "router");
+  assert.equal(newRouter?.status, "ok", "la instalación nueva en OPENCODE_CONFIG_DIR pasa el check router");
+
+  // 3. Si queda instructions/*.md en opencode.jsonc junto al bloque de AGENTS.md -> ERROR.
+  writeFile(path.join(customDir, "opencode.jsonc"), '{\n  "instructions": ["instructions/*.md"]\n}\n');
+  const staleRes = await runDoctor({
+    root: repo,
+    home,
+    env: { XDG_CONFIG_HOME: xdg, OPENCODE_CONFIG_DIR: customDir },
+    target: "opencode",
+    spawn: () => ({ status: 1, stdout: "", stderr: "" }),
+  });
+  const staleRouter = staleRes.checks.find((c) => c.scope === "opencode" && c.id === "router");
+  assert.equal(staleRouter?.status, "error", "un instructions/*.md residual debe dar error");
+});
+
+test("OPENCODE_CONFIG_DIR y XDG_CONFIG_HOME en setup:opencode, detectEngram, mcp-prereqs y aviso de plugin global", (t) => {
+  const box = mkBox(t);
+  const source = path.join(box, "source");
+  const home = path.join(box, "home");
+  const xdg = path.join(box, "xdg");
+  const customDir = path.join(box, "custom");
+  const repo = path.join(box, "repo");
+  fs.mkdirSync(source);
+  fs.mkdirSync(home);
+  fs.mkdirSync(repo);
+  makeFakeBinary(source);
+
+  // setup:opencode sin --dest usa XDG_CONFIG_HOME/opencode.
+  assert.equal(runGlobalInstall(source, [], { homedir: () => home, env: { XDG_CONFIG_HOME: xdg } }), 0);
+  assert.ok(fs.existsSync(path.join(xdg, "opencode", "AGENTS.md")), "instala en $XDG_CONFIG_HOME/opencode");
+
+  // Con OPENCODE_CONFIG_DIR, prevalece sobre XDG_CONFIG_HOME.
+  assert.equal(
+    runGlobalInstall(source, [], { homedir: () => home, env: { XDG_CONFIG_HOME: xdg, OPENCODE_CONFIG_DIR: customDir } }),
+    0,
+  );
+  assert.ok(fs.existsSync(path.join(customDir, "AGENTS.md")), "OPENCODE_CONFIG_DIR prevalece sobre XDG_CONFIG_HOME");
+
+  // detectEngram lee mcp.servers.engram (V2) bajo OPENCODE_CONFIG_DIR.
+  writeFile(path.join(customDir, "opencode.json"), {
+    $schema: "https://opencode.ai/config.json",
+    mcp: { servers: { engram: { type: "local", command: ["engram", "mcp"] } } },
+  });
+  writeFile(path.join(customDir, "plugins", "engram.ts"), "export default {};\n");
+  const engram = detectEngram({
+    target: "opencode",
+    homedir: () => home,
+    env: { XDG_CONFIG_HOME: xdg, OPENCODE_CONFIG_DIR: customDir },
+    spawn: () => ({ status: 0, stdout: "engram 3.7.0\n", stderr: "" }),
+    includeDoctor: false,
+  });
+  assert.equal(engram.mcp, "registered", "detectEngram reconoce mcp.servers.engram en V2 bajo OPENCODE_CONFIG_DIR");
+  assert.equal(engram.protocol, "registered");
+
+  // mcp-prereqs reconoce uvx bajo mcp.servers (V2).
+  assert.deepEqual(
+    commandNames({ mcp: { servers: { markitdown: { type: "local", command: ["uvx", "markitdown-mcp"] } } } }),
+    ["uvx"],
+  );
+
+  // warnGlobalPluginShadow en install-target respeta OPENCODE_CONFIG_DIR.
+  const stderr = [];
+  const exitObj = { exitCode: 0 };
+  installTarget(["opencode", repo, "--source", source, "--dry-run"], {
+    runConfigure: (options) => runConfigure({ ...options, sourceDir: ROOT, validate: false }),
+    homedir: () => home,
+    env: { XDG_CONFIG_HOME: xdg, OPENCODE_CONFIG_DIR: customDir },
+    stdout: { write() {} },
+    stderr: { write: (chunk) => stderr.push(chunk) },
+    exitCodeTarget: exitObj,
+  });
+  assert.equal(exitObj.exitCode, 0);
+  assert.match(stderr.join(""), new RegExp(customDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "warnGlobalPluginShadow mira OPENCODE_CONFIG_DIR");
+});
+
+test("regenerar dist/opencode sobre un árbol anterior poda skills/ de la raíz y pasa validate-opencode", (t) => {
+  const out = mkBox(t, "opencode-upgrade-dist-");
+  writeFile(path.join(out, "skills", "idd", "SKILL.md"), "---\nname: idd\ndescription: legacy\n---\n");
+  const result = runConfigure({ sourceDir: SOURCE_FIXTURE, target: "opencode", outDir: out, validate: true, withSdd: true });
+  assert.equal(result.exitCode, 0, result.validation?.stderr || result.validation?.stdout || "");
+  assert.equal(fs.existsSync(path.join(out, "skills")), false, "skills/ heredado debe podarse al regenerar");
+  assert.ok(fs.existsSync(path.join(out, ".opencode", "skills")), ".opencode/skills/ debe generarse");
+});

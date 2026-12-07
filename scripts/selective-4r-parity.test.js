@@ -45,14 +45,15 @@ test("all six generated targets carry generalist, classifier, gate, audit, and c
     const generalist = fs.readFileSync(path.join(out, paths.generalist), "utf8");
     const correction = fs.readFileSync(path.join(out, paths.correction), "utf8");
     const orchestrator = fs.readFileSync(path.join(out, paths.orchestrator), "utf8");
-    const skill = fs.readFileSync(path.join(out, "skills/review-change/SKILL.md"), "utf8");
+    const skillRoot = target === "opencode" ? ".opencode/skills" : "skills";
+    const skill = fs.readFileSync(path.join(out, `${skillRoot}/review-change/SKILL.md`), "utf8");
     const classifier = fs.readFileSync(path.join(out, "scripts/lib/review-dimensions.js"), "utf8");
     const reducer = fs.readFileSync(path.join(out, "scripts/lib/review-gate-state.js"), "utf8");
     const lineage = fs.readFileSync(path.join(out, "scripts/lib/review-lineage.js"), "utf8");
     const k7Binding = fs.readFileSync(path.join(out, "scripts/lib/review-k7-binding.js"), "utf8");
     const graphProjector = fs.readFileSync(path.join(out, "scripts/lib/assurance-graph/projector.js"), "utf8");
-    const correctionSkill = fs.readFileSync(path.join(out, "skills/review-correction/SKILL.md"), "utf8");
-    const gate = fs.readFileSync(path.join(out, "skills/_shared/gate-4r-review.md"), "utf8");
+    const correctionSkill = fs.readFileSync(path.join(out, `${skillRoot}/review-correction/SKILL.md`), "utf8");
+    const gate = fs.readFileSync(path.join(out, `${skillRoot}/_shared/gate-4r-review.md`), "utf8");
     const models = fs.readFileSync(path.join(out, "models.yaml"), "utf8");
 
     assert.match(generalist + skill, /MUST NOT.*findings.*severity.*remediation/is, `${target} competence boundary`);
@@ -93,19 +94,20 @@ test("isolated mutations fail runtime and contract parity in every generated tar
     const generalist = targetPaths(target).generalist;
     assertProbe(out, generalist, 0, `${target} baseline`);
 
+    const skillRoot = target === "opencode" ? ".opencode/skills" : "skills";
     const mutations = [
       { name: "generalist", file: generalist, remove: true, diagnostic: "GENERALIST" },
       { name: "classifier-runtime", file: "scripts/lib/review-dimensions.js", remove: true, diagnostic: "RUNTIME" },
       { name: "reducer-runtime", file: "scripts/lib/review-gate-state.js", remove: true, diagnostic: "RUNTIME" },
       { name: "lineage-runtime", file: "scripts/lib/review-lineage.js", remove: true, diagnostic: "RUNTIME" },
       { name: "correction-agent", file: targetPaths(target).correction, remove: true, diagnostic: "CORRECTION" },
-      { name: "correction-skill", file: "skills/review-correction/SKILL.md", from: /MUST NOT/g, to: "MAY", diagnostic: "CORRECTION" },
-      { name: "competence-boundary", file: "skills/review-change/SKILL.md", from: /MUST NOT/g, to: "MAY", diagnostic: "BOUNDARY" },
+      { name: "correction-skill", file: `${skillRoot}/review-correction/SKILL.md`, from: /MUST NOT/g, to: "MAY", diagnostic: "CORRECTION" },
+      { name: "competence-boundary", file: `${skillRoot}/review-change/SKILL.md`, from: /MUST NOT/g, to: "MAY", diagnostic: "BOUNDARY" },
       { name: "union-cap", file: "scripts/lib/review-dimensions.js", from: "return QUALITY_DOMAINS.filter((id) => selected.has(id));", to: 'return ["efficiency"];', diagnostic: "SELECTION" },
       { name: "quality-canonical-order", file: "scripts/lib/review-dimensions.js", from: 'const { QUALITY_DOMAINS } = require("./review-taxonomy.js");', to: 'const { QUALITY_DOMAINS } = { QUALITY_DOMAINS: ["efficiency","trust","runtime","evolution"] };', diagnostic: "SELECTION" },
       { name: "router-reason-grammar", file: "scripts/lib/review-dimensions.js", from: 'if (typeof value.reason !== "string" || !ROUTER_REASON.test(value.reason)) errors.push("reason must use ambiguity=<codes>;added=<none|ids>");', to: 'if (false) errors.push("reason must use ambiguity=<codes>;added=<none|ids>");', diagnostic: "BOUNDARY" },
       { name: "ambiguous-block", file: "scripts/lib/review-gate-state.js", from: 'blocker_reason: "quality-review-ambiguity-unresolved"', to: 'blocker_reason: "contract-remediation"', diagnostic: "AUDIT" },
-      { name: "audit", file: "skills/_shared/gate-4r-review.md", from: /read-merge-write/g, to: "overwrite", diagnostic: "AUDIT" },
+      { name: "audit", file: `${skillRoot}/_shared/gate-4r-review.md`, from: /read-merge-write/g, to: "overwrite", diagnostic: "AUDIT" },
     ];
 
     for (const mutation of mutations) {
@@ -146,12 +148,13 @@ if (!fs.existsSync(path.join(root, generalist))) fail("GENERALIST", "missing gen
 const target = generalist.includes(".toml") ? "codex" : generalist.includes(".agent.md") ? (generalist.startsWith(".github") ? "github-copilot" : "vscode") : generalist.startsWith(".opencode") ? "opencode" : "claude";
 const correctionPath = { claude: "agents/review-correction.md", vscode: "agents/review-correction.agent.md", "github-copilot": ".github/agents/review-correction.agent.md", opencode: ".opencode/agents/review-correction.md", codex: ".codex/agents/review-correction.toml", cursor: "agents/review-correction.md" }[target];
 if (!fs.existsSync(path.join(root, correctionPath))) fail("CORRECTION", "missing targeted correction agent");
-const skill = fs.readFileSync(path.join(root, "skills/review-change/SKILL.md"), "utf8");
-const correctionSkill = fs.readFileSync(path.join(root, "skills/review-correction/SKILL.md"), "utf8");
+const skillRoot = target === "opencode" ? ".opencode/skills" : "skills";
+const skill = fs.readFileSync(path.join(root, skillRoot + "/review-change/SKILL.md"), "utf8");
+const correctionSkill = fs.readFileSync(path.join(root, skillRoot + "/review-correction/SKILL.md"), "utf8");
 if (!/MUST NOT[\s\S]*findings[\s\S]*severity[\s\S]*remediation/i.test(skill)) fail("BOUNDARY", "competence boundary drift");
 if (!/MUST NOT[\s\S]*new blocking/i.test(correctionSkill) || !/every frozen unresolved finding ID exactly once/i.test(correctionSkill)) fail("CORRECTION", "targeted-only boundary drift");
 if (!/ambiguity=[\s\S]*added=/i.test(skill) || !/not free-form/i.test(skill)) fail("BOUNDARY", "reason persistence boundary drift");
-const gate = fs.readFileSync(path.join(root, "skills/_shared/gate-4r-review.md"), "utf8");
+const gate = fs.readFileSync(path.join(root, skillRoot + "/_shared/gate-4r-review.md"), "utf8");
 if (!gate.includes("review-gate-state.js")) fail("RUNTIME", "gate does not consume reducer");
 if (!gate.includes("read-merge-write")) fail("AUDIT", "merge-safe audit marker missing");
 let classifier, reducer, lineage;

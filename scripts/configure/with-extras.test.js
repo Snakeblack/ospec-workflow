@@ -105,7 +105,7 @@ test("cli: runConfigure passes withExtras to the transform, and parseArgs accept
   try {
     const paths = (withExtras) =>
       cli.runConfigure({ sourceDir: root, target: "opencode", outDir: path.join(box.dest, String(withExtras)), validate: false, withExtras })
-        .summary.filter((p) => p.startsWith("skills/judgment-day/"));
+        .summary.filter((p) => p.startsWith(".opencode/skills/judgment-day/"));
     assert.ok(paths(true).length > 0);
     assert.deepEqual(paths(false), []);
   } finally {

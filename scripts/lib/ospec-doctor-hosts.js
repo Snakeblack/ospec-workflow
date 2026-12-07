@@ -11,6 +11,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { BROKEN_GLOBAL_INSTRUCTIONS_GLOB, opencodeConfigDir } = require("./opencode-config.js");
 const HOOK_PROBE_TIMEOUT_MS = 5000;
 
 // The label and the setup script of each host, as the installers name them.
@@ -35,7 +36,7 @@ const SDD_AGENT = /^sdd-[a-z0-9-]+\.(?:md|toml)$/;
 const LEGACY_ORCHESTRATOR = /^# SDD Orchestrator$/m;
 const ROUTER_BEGIN = "<!-- ospec-workflow:router:begin -->";
 const ROUTER_END = "<!-- ospec-workflow:router:end -->";
-const OPENCODE_INSTRUCTIONS = "instructions/*.md";
+const OPENCODE_INSTRUCTIONS = BROKEN_GLOBAL_INSTRUCTIONS_GLOB;
 
 function absEnv(env, name) {
   const value = env[name] && String(env[name]).trim();
@@ -65,9 +66,9 @@ const MANIFEST_HOSTS = {
     hooks: "hooks.json",
   },
   opencode: {
-    root: ({ home }) => path.join(home, ".config", "opencode"),
+    root: ({ home, env, root }) => opencodeConfigDir({ homedir: () => home, env, cwd: root || process.cwd() }),
     runtime: "scripts/ospec.js",
-    router: { file: "instructions/ospec-router.instructions.md", config: "opencode.json" },
+    router: { block: "AGENTS.md", rejectGlobalGlob: OPENCODE_INSTRUCTIONS },
     hooks: "plugins/ospec.js",
   },
   "github-copilot": {
@@ -340,29 +341,52 @@ function routerText(host) {
   return { file, text: readText(file) };
 }
 
-function routerChecks(host, add, budgetBytes) {
+function readJsonOrJsonc(file, parseJsonc) {
+  const text = readText(file);
+  if (text === null) return null;
+  try {
+    return parseJsonc ? parseJsonc(text) : JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function opencodeBrokenGlobFile(rootDir, parseJsonc) {
+  for (const name of ["opencode.jsonc", "opencode.json"]) {
+    const file = path.join(rootDir, name);
+    const doc = readJsonOrJsonc(file, parseJsonc);
+    if (Array.isArray(doc?.instructions) && doc.instructions.includes(OPENCODE_INSTRUCTIONS)) {
+      return file;
+    }
+  }
+  return null;
+}
+
+function routerChecks(host, add, budgetBytes, parseJsonc) {
   const { target } = host;
   const router = routerText(host);
+  const brokenGlobFile = host.spec.router.rejectGlobalGlob ? opencodeBrokenGlobFile(host.root, parseJsonc) : null;
   if (router.text === null) {
+    const status = host.spec.router.rejectGlobalGlob ? "error" : "warn";
     add({
       id: "router",
-      status: "warn",
-      cause: router.legacy
-        ? `${router.file} holds the pre-E0.4 orchestrator copy instead of the router block`
-        : `${router.file} has no ospec router, so IDD is not the default flow in ${label(target)}`,
+      status,
+      cause: brokenGlobFile
+        ? `${brokenGlobFile} lists the relative glob "${OPENCODE_INSTRUCTIONS}" and ${router.file} has no ospec router block, so ${label(target)} skips the global instructions inside project repositories`
+        : router.legacy
+          ? `${router.file} holds the pre-E0.4 orchestrator copy instead of the router block`
+          : `${router.file} has no ospec router, so IDD is not the default flow in ${label(target)}`,
       action: setupAction(target, "; it writes the router"),
     });
+  } else if (brokenGlobFile) {
+    add({
+      id: "router",
+      status: "error",
+      cause: `${brokenGlobFile} still lists the relative glob "${OPENCODE_INSTRUCTIONS}", which ${label(target)} resolves against the project repository instead of ${host.root}`,
+      action: setupAction(target, "; it cleans the broken relative instructions entry"),
+    });
   } else {
-    const config = host.spec.router.config && readJson(path.join(host.root, host.spec.router.config));
-    const loaded = !host.spec.router.config || (Array.isArray(config?.instructions) && config.instructions.includes(OPENCODE_INSTRUCTIONS));
-    add(loaded
-      ? { id: "router", status: "ok" }
-      : {
-          id: "router",
-          status: "warn",
-          cause: `${path.join(host.root, host.spec.router.config)} does not list "${OPENCODE_INSTRUCTIONS}" in instructions, so ${label(target)} never loads the router`,
-          action: setupAction(target, "; it merges the instructions entry"),
-        });
+    add({ id: "router", status: "ok" });
   }
   const bytes = router.text === null ? 0 : Buffer.byteLength(router.text);
   add(bytes > budgetBytes
@@ -538,7 +562,7 @@ function hostChecks(target, host, context, add) {
   }
   runtimeCheck(host, add, context.platform);
   markersCheck(host, add);
-  routerChecks(host, add, context.budgetBytes);
+  routerChecks(host, add, context.budgetBytes, context.parseJsonc);
   hooksCheck(host, add);
   if (target === "antigravity") {
     antigravityPluginChecks(host, add);
@@ -593,18 +617,36 @@ function codexRepoCheck(root, hosts, add) {
 function opencodeRepoCheck(root, hosts, context, add) {
   const project = path.join(root, ".opencode", "plugins", "ospec.js");
   if (!fs.existsSync(project)) return;
-  const global = path.join(MANIFEST_HOSTS.opencode.root(context), "plugins", "ospec.js");
+  const global = path.join(MANIFEST_HOSTS.opencode.root({ ...context, root }), "plugins", "ospec.js");
   if (!fs.existsSync(global)) {
     add({ id: "opencode-plugin", status: "ok", detail: project });
-    return;
+  } else {
+    const version = hosts.opencode?.version;
+    add({
+      id: "opencode-plugin",
+      status: "warn",
+      cause: `${global}${version ? ` (ospec-workflow ${version})` : ""} has the same plugin id, ospec, as ${project}; OpenCode loads only the global one, so this repository runs the global runtime and hooks`,
+      action: "Run `npm run setup:opencode` in the ospec-workflow checkout so the global install matches, or delete the global plugin if you only use repository installs.",
+    });
   }
-  const version = hosts.opencode?.version;
-  add({
-    id: "opencode-plugin",
-    status: "warn",
-    cause: `${global}${version ? ` (ospec-workflow ${version})` : ""} has the same plugin id, ospec, as ${project}; OpenCode loads only the global one, so this repository runs the global runtime and hooks`,
-    action: "Run `npm run setup:opencode` in the ospec-workflow checkout so the global install matches, or delete the global plugin if you only use repository installs.",
-  });
+  // E1.121 (#580): earlier local installs placed skills at <repo>/skills/ where
+  // OpenCode does not discover them unless .opencode/skills/ or config `skills` exists.
+  const dotSkill = path.join(root, ".opencode", "skills", "idd", "SKILL.md");
+  const legacySkill = path.join(root, "skills", "idd", "SKILL.md");
+  if (!fs.existsSync(dotSkill) && fs.existsSync(legacySkill)) {
+    const hasConfiguredSkills = ["opencode.jsonc", "opencode.json"].some((name) => {
+      const doc = readJsonOrJsonc(path.join(root, name), context.parseJsonc);
+      return Array.isArray(doc?.skills) && doc.skills.length > 0;
+    });
+    if (!hasConfiguredSkills) {
+      add({
+        id: "opencode-skills",
+        status: "error",
+        cause: `${path.join(root, "skills")} holds the repository skills outside .opencode/skills/ without a skills entry in opencode.json(c), so OpenCode discovers 0 project skills`,
+        action: "Run `npm run install:opencode -- <repo>` in the ospec-workflow checkout to move skills under .opencode/skills/.",
+      });
+    }
+  }
 }
 
 function hostsWithoutSdd(hosts) {

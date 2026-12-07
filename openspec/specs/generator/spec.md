@@ -13,6 +13,7 @@ The generator is the build pipeline that transforms the canonical source plugin 
 - `scripts/lib/target-profiles/github-copilot.js` — GitHub Copilot target profile
 - `scripts/lib/target-profiles/opencode.js` — opencode target profile
 - `scripts/lib/target-profiles/opencode-plugin.js` — opencode JS plugin source shim
+- `scripts/lib/opencode-config.js` — opencode config directory, JSON/JSONC selection, and V2 MCP merge helpers
 - `scripts/lib/frontmatter.js` — YAML-lite frontmatter parser / serializer
 - `scripts/lib/model-resolver.js` — model resolution from models.yaml data
 - `scripts/configure/validate-github-copilot.js` — GitHub Copilot output validator
@@ -161,9 +162,11 @@ Then:
 Given the opencode profile,
 When `synthesizeFiles` runs after the per-file pass,
 Then the generator MUST produce:
-1. `opencode.json` — containing `$schema`, `mcp` (transformed from `.mcp.json` entries into the opencode `{type, command, environment, enabled}` shape), and `instructions` (glob path referencing `.opencode/instructions/*.md`).
+1. `opencode.json` — containing `$schema`, `mcp.servers.<name>` (V2 format transformed from `.mcp.json` entries into `{type, command, environment}` for stdio or `{type, url, headers}` for remote, omitting `enabled` and setting `disabled: true` only when disabled), and `instructions` (glob path referencing `.opencode/instructions/*.md`).
 2. `.opencode/plugins/ospec.js` — the JS hook bridge shim (verbatim from `opencode-plugin.js`).
 And `.mcp.json` itself MUST be dropped from the opencode output (consumed by the config synthesizer).
+And skills MUST be emitted under `.opencode/skills/` (native project-local discovery in OpenCode 1.x and 2.x) instead of root `skills/`.
+And generated agent files under `.opencode/agents/*.md` MUST omit `name:` and `tools:`, emitting a least-privilege `permission:` block map starting with `"*": deny` followed by `allow` entries for the agent's mapped V2 tool permissions (`read`, `grep`, `glob`, `edit`, `shell`, `subagent`, `question`).
 
 ### Scenario 10: Stale artifact pruning
 

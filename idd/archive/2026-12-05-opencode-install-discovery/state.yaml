@@ -1,0 +1,440 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-install-discovery",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (E1.121 opencode-install-discovery, #580)",
+    "requested_at": "2026-12-05T19:36:18.732Z",
+    "kind": "bug",
+    "summary": "Corregir el descubrimiento de instrucciones globales, skills locales, configuración V2/JSONC, frontmatter de agentes y variables de configuración de OpenCode (E1.121, #580)",
+    "acceptance": "En OpenCode 2.x, dentro de un proyecto, una instalación global carga el router y la regla de atribución y lista las skills de ospec (verificado en vivo con un modelo gratuito); la instalación local deja skills descubribles y fusiona opencode.json/opencode.jsonc sin sobrescribirlo; la configuración emitida y los agentes son compatibles con V2; se respetan OPENCODE_CONFIG_DIR y XDG_CONFIG_HOME; y ospec doctor da error con la instalación anterior, con tests de cada defecto."
+  },
+  "facts": {
+    "open": [
+      "¿Cómo debe instalar setup:opencode las instrucciones globales (ospec-router y no-model-attribution) para que carguen dentro de un repositorio, y qué hacemos con el glob roto instructions/*.md al actualizar?",
+      "En la instalación local de proyecto (install:opencode), ¿movemos las skills a .opencode/skills/ o las dejamos en skills/ de la raíz registrando skills en opencode.json?",
+      "En opencode.json / opencode.jsonc, ¿emitimos y migramos MCP al formato V2 (mcp.servers.<nombre>, sin enabled y con disabled solo si estaba desactivado) editando opencode.jsonc cuando exista (con mergeJsoncFile, sin preservar comentarios), o mantenemos el formato V1 en ficheros ya existentes?",
+      "En el frontmatter de los agentes de OpenCode (.opencode/agents/*.md), ¿eliminamos name: y cambiamos tools: por el mapa permission: (\"*\": deny + herramientas permitidas allow) o por el array V2 permissions:?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/generator/spec.md",
+      "openspec/specs/idd/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/configure/install-global-opencode.js",
+      "scripts/configure/install-global-opencode.test.js",
+      "scripts/configure/install-target.js",
+      "scripts/configure/install-target.test.js",
+      "scripts/configure/mcp-prereqs.js",
+      "scripts/configure/opencode-discovery.test.js",
+      "scripts/configure/validate-opencode.js",
+      "scripts/configure/validate-opencode.test.js",
+      "scripts/lib/context-baseline.js",
+      "scripts/lib/engram-detect.js",
+      "scripts/lib/opencode-config.js",
+      "scripts/lib/ospec-doctor-hosts.js",
+      "scripts/lib/ospec-doctor-hosts.test.js",
+      "scripts/lib/target-profiles/opencode.js",
+      "scripts/lib/target-transform.js",
+      "scripts/lib/target-transform.test.js"
+    ],
+    "work_units": 3,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Instrucciones globales de OpenCode: setup:opencode escribe ospec-router y no-model-attribution en un bloque marcado de <configDir>/AGENTS.md (reutilizando instruction-block.js), retira el glob roto instructions/*.md de opencode.json(c) preservando entradas del usuario, deja de copiar instructions/ en global (podándolos vía manifiesto) y ospec doctor reporta error ante una instalación anterior sin bloque o con instructions/*.md.",
+      "Skills locales en proyecto: dist/opencode emite las skills bajo .opencode/skills/ para descubrimiento nativo en OpenCode 1.x y 2.x; setup:opencode las remapea a <configDir>/skills/ y install-target.js actualiza sharedDirValue a .opencode/skills y fusiona opencode.json(c) en lugar de sobrescribirlo.",
+      "Esquema V2 y JSONC: target-transform emite mcp.servers.<nombre> (sin enabled, con disabled solo si estaba desactivado) y conserva $schema; al fusionar se migran entradas V1 de mcp a mcp.servers, se edita opencode.jsonc con mergeJsoncFile si existe (sin preservar comentarios, ADR 0010), y engram-detect.js y mcp-prereqs.js aceptan V1 y V2.",
+      "Frontmatter de agentes OpenCode: se elimina name: (el fichero fija id y name) y se sustituye tools: por el mapa permission: (\"*\": deny más herramientas permitidas en allow, con shell/subagent) para hacer efectiva la restricción de solo lectura en OpenCode 2.x sin salir de los techos de context-baseline.json.",
+      "Resolución de directorio global OpenCode: precedencia unificada --dest > OPENCODE_CONFIG_DIR > $XDG_CONFIG_HOME/opencode > ~/.config/opencode en install-global-opencode.js, ospec-doctor-hosts.js, engram-detect.js e install-target.js (warnGlobalPluginShadow)."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 908
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 908
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared 3 work units",
+      "source": "declaration",
+      "recorded_turn": 908
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 908
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/configure/cli.js (matches scripts/configure/cli.js)",
+      "source": "diff",
+      "recorded_turn": 909
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/cli.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 909
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "OpenCode sigue generándose desde la fuente canónica mediante transformación pura en target-transform.js y su perfil declarativo con golden sincronizado."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "No se añaden dependencias externas; el soporte de opencode.jsonc reutiliza mergeJsoncFile de install-engine.js y la biblioteca estándar de Node."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El cambio solo modifica generación, instalación local/global, validador y doctor sobre disco; no añade llamadas de red al CLI, hooks ni skills."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Corrige la carga real de instrucciones, skills, configuración V2 y permisos de agentes en OpenCode sin afectar a los otros seis targets."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Comprobado en el diff de scripts/*.js y scripts/**/*.js: no se añaden llamadas de red ni módulos http/https/net/tls; solo se añaden operaciones locales en disco (opencode-config.js, instaladores, transform, validador y doctor), y ospec next/check/close operan solo con estado en disco sin red ni memoria.",
+      "recorded_at": "2026-12-05T20:00:14.726Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 908,
+      "recommendations": [
+        {
+          "question": "¿Cómo debe instalar setup:opencode las instrucciones globales (ospec-router y no-model-attribution) para que carguen dentro de un repositorio, y qué hacemos con el glob roto instructions/*.md al actualizar?",
+          "answer": "Escribir ambas reglas globales (ospec-router y no-model-attribution) en un bloque marcado de <configDir>/AGENTS.md con instruction-block.js (como Codex), retirar la entrada rota instructions/*.md de opencode.json(c) al actualizar preservando entradas del usuario, dejar de instalar instructions/ en global (podando las antiguas vía manifiesto) y hacer que ospec doctor dé error si falta el bloque o queda instructions/*.md."
+        },
+        {
+          "question": "En la instalación local de proyecto (install:opencode), ¿movemos las skills a .opencode/skills/ o las dejamos en skills/ de la raíz registrando skills en opencode.json?",
+          "answer": "Emitir las skills bajo .opencode/skills/ en dist/opencode (descubrimiento nativo en OpenCode 1.x y 2.x sin ensuciar la raíz ni tocar la clave skills de opencode.json; setup:opencode las remapea a <configDir>/skills/ y resolvePluginRoot() ya prioriza ../skills), actualizando install-target.js, validate-opencode.js, context-baseline.js y ospec doctor."
+        },
+        {
+          "question": "En opencode.json / opencode.jsonc, ¿emitimos y migramos MCP al formato V2 (mcp.servers.<nombre>, sin enabled y con disabled solo si estaba desactivado) editando opencode.jsonc cuando exista (con mergeJsoncFile, sin preservar comentarios), o mantenemos el formato V1 en ficheros ya existentes?",
+          "answer": "Emitir MCP en formato V2 (mcp.servers.<nombre>, sin enabled y con disabled solo si está desactivado) preservando $schema; al fusionar (global y proyecto), migrar entradas V1 existentes de mcp a mcp.servers para no mezclar esquemas, editar opencode.jsonc con mergeJsoncFile si ya existe (sin preservar comentarios por ADR 0010, y si no opencode.json), y aceptar ambos formatos en engram-detect.js y mcp-prereqs.js."
+        },
+        {
+          "question": "En el frontmatter de los agentes de OpenCode (.opencode/agents/*.md), ¿eliminamos name: y cambiamos tools: por el mapa permission: (\"*\": deny + herramientas permitidas allow) o por el array V2 permissions:?",
+          "answer": "Quitar name: del frontmatter de los agentes (el fichero ya da el id y el nombre) y sustituir tools: por el mapa permission: (\"*\": deny más cada herramienta permitida en allow), que aplica solo-lectura de verdad en OpenCode 2.0.32, es compatible con 1.x y 2.x y encaja en los techos actuales de context-baseline.json."
+        }
+      ],
+      "answer": "todas las recomendadas",
+      "source": "user",
+      "resolved_at": "2026-12-05T19:37:40.803Z",
+      "resolved_turn": 909
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-05T19:49:20.365Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-05T20:00:53.041Z",
+      "detail": {
+        "run": "run-6",
+        "tree": "sha256:75513b7d8a302979b4f26f4b2d0cc5775cd20f8ffa4c57148aed1bfec0116124",
+        "plan": "Migración idempotente y compatible con rollback en instalaciones de OpenCode: setup:opencode y install:opencode migran entradas MCP V1 (mcp.<nombre> con enabled) a formato V2 (mcp.servers.<nombre>, disabled:true solo si estaba desactivado), editan opencode.jsonc si existe preservando claves de usuario y $schema, retiran el glob relativo roto instructions/*.md conservando instrucciones del usuario, escriben el bloque marcado en AGENTS.md con diario de rollback, podan instructions/ globales heredadas y skills/ de la raíz en dist/opencode sin podar nunca AGENTS.md ni opencode.json(c); engram-detect.js y mcp-prereqs.js siguen leyendo V1 y V2; ante fallo en medio de la sincronización, createRollbackJournal y syncEntriesTransactional restauran el estado anterior."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-05T20:02:41.597Z",
+      "detail": {
+        "tree": "sha256:3ba59f20e6448783104e5605458ab0bbd969b373e95cc006272dcb1392760131",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-05T20:02:41.597Z",
+      "detail": {
+        "tree": "sha256:3ba59f20e6448783104e5605458ab0bbd969b373e95cc006272dcb1392760131",
+        "check": "ev-3",
+        "documents": [
+          "openspec/specs/generator/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/idd-protocol.test.js",
+          "scripts/configure/install-target.test.js",
+          "scripts/configure/opencode-discovery.test.js",
+          "scripts/configure/ospec-shim.test.js",
+          "scripts/configure/real-repo.test.js",
+          "scripts/configure/shared-dir.test.js",
+          "scripts/configure/validate-opencode.test.js",
+          "scripts/configure/with-extras.test.js",
+          "scripts/configure/with-sdd.test.js",
+          "scripts/handbook.test.js",
+          "scripts/lib/agent-embed.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/ospec-doctor-hosts.test.js",
+          "scripts/lib/skill-extras.test.js",
+          "scripts/lib/target-transform.test.js",
+          "scripts/selective-4r-parity.test.js",
+          "tests/integration/mcp-pin-upgrade.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-05T20:02:41.597Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:3ba59f20e6448783104e5605458ab0bbd969b373e95cc006272dcb1392760131",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-05T20:02:48.637Z"
+    }
+  ],
+  "base": "10dc3365a49268ac9326c69108ac32df3e612138",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:34964746a28181521ef4a847c55cf1e4885aabc859f08e0d47542b63f7a8d783",
+      "tree": "sha256:8a8376be6a938c33bca42ad11f3afe3458596084515faa0bb2229b84d52097cb",
+      "recorded_at": "2026-12-05T19:40:18.289Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:49679e1c8e333bd9526e1979ce8fafcfaea458f0c3281f4f625ba0af1ba31cf3",
+      "tree": "sha256:c3949b128846df23735aabd9a17487f13db9dfa68c654bb0066d6be601811931",
+      "recorded_at": "2026-12-05T19:49:20.365Z",
+      "tests": 6,
+      "counterproof": [
+        "run-3",
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "10dc3365a49268ac9326c69108ac32df3e612138",
+      "mount": "sha256:bb70706040c85b22f4a2ac9e71eeca2ef8379d6f8dd947fe787303f7b3f55784",
+      "command": "node --test scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:4057dda3920dc88052d8aa2bb80b08c6b80861daac065b690bd58c40c1b41975",
+      "tree": "sha256:c3949b128846df23735aabd9a17487f13db9dfa68c654bb0066d6be601811931",
+      "recorded_at": "2026-12-05T19:49:20.365Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "10dc3365a49268ac9326c69108ac32df3e612138",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ea1189e906b3c30dc0cab5867b4279d3e44493c758c369573d0bc60f9aca1862",
+      "tree": "sha256:c3949b128846df23735aabd9a17487f13db9dfa68c654bb0066d6be601811931",
+      "recorded_at": "2026-12-05T19:49:20.365Z",
+      "tests": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "name": "test",
+      "base": "10dc3365a49268ac9326c69108ac32df3e612138",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a7689e98e1ed4fb8a9b27eff8d2ed2ad65f95f155fa6df3575b5a5854ce1b435",
+      "tree": "sha256:c3949b128846df23735aabd9a17487f13db9dfa68c654bb0066d6be601811931",
+      "recorded_at": "2026-12-05T19:49:20.365Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/opencode-discovery.test.js tests/integration/mcp-pin-upgrade.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a8f627e0dc071f083df0a9fe82e205122fbfce4901d00df93e244667291eacb6",
+      "tree": "sha256:75513b7d8a302979b4f26f4b2d0cc5775cd20f8ffa4c57148aed1bfec0116124",
+      "recorded_at": "2026-12-05T20:00:53.041Z",
+      "tests": 10
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b73349f3ef71eb34a688dd2fc1959eb0cad68fe7013ab975bba2f1a5245bd160",
+      "tree": "sha256:3ba59f20e6448783104e5605458ab0bbd969b373e95cc006272dcb1392760131",
+      "recorded_at": "2026-12-05T20:02:41.597Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b9155e1744a7fc9997bc19594888737c9dc790a5b662079977f960839d58b131",
+      "tree": "sha256:3ba59f20e6448783104e5605458ab0bbd969b373e95cc006272dcb1392760131",
+      "recorded_at": "2026-12-05T20:02:41.597Z",
+      "tests": 48
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:3ba59f20e6448783104e5605458ab0bbd969b373e95cc006272dcb1392760131",
+      "recorded_at": "2026-12-05T20:02:41.597Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:da2d4b8496789d99335803edc82317cf7098d894bd5df45cbb7082fa9665c851",
+      "tree": "sha256:3ba59f20e6448783104e5605458ab0bbd969b373e95cc006272dcb1392760131",
+      "recorded_at": "2026-12-05T20:02:41.597Z",
+      "tests": 26
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3e2fda476ce8c93f8d0daa09e86f273a58b80cb4c114e48a1ac63b18d9120085",
+      "tree": "sha256:3ba59f20e6448783104e5605458ab0bbd969b373e95cc006272dcb1392760131",
+      "recorded_at": "2026-12-05T20:02:41.597Z",
+      "tests": 48
+    }
+  ],
+  "closed_at": "2026-12-05T20:02:48.637Z"
+}
