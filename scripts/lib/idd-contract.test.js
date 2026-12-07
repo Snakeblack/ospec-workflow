@@ -147,8 +147,8 @@ test("an abandoned state holds when and why, and the answer in its resolved aban
   invalid({ gates: [{ id: "open-facts", status: "open", superseded_by: "new-fix" }] }, "superseded_by names another change, and only in the abandon gate");
 });
 
-test("the spec names exactly the ten gates", () => {
-  assert.deepStrictEqual(contract.GATES, ["abandon", "ambiguous-intent", "kind-change", "open-facts", "adr-amend-or-contradict", "irreversible-operation", "review-limit", "checks-changed", "contract-removal", "base-moved"]);
+test("the spec names exactly the eleven gates", () => {
+  assert.deepStrictEqual(contract.GATES, ["abandon", "ambiguous-intent", "kind-change", "open-facts", "adr-amend-or-contradict", "irreversible-operation", "review-limit", "checks-changed", "contract-removal", "base-moved", "user-decision"]);
   const section = requirementSection(readSpec(), "REQ-idd-008");
   for (const gate of contract.GATES) {
     assert.ok(section.includes(`\`${gate}\``), `REQ-idd-008 must name ${gate}`);
@@ -813,5 +813,17 @@ test("[REQ-idd-003] completes is optional and names another change (#513)", () =
   assert.deepStrictEqual(contract.validateState(validState({ completes: "other-change" })), { ok: true, errors: [] });
   for (const bad of ["", 3, null, validState().change]) {
     assert.strictEqual(contract.validateState(validState({ completes: bad })).ok, false, JSON.stringify(bad));
+  }
+});
+
+test("[E1.112] every archived state still validates once user-decision joins the gates", () => {
+  const archive = path.join(ROOT, contract.ARCHIVE_ROOT);
+  const states = fs.readdirSync(archive, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(archive, entry.name, contract.STATE_FILE))
+    .filter((file) => fs.existsSync(file));
+  assert.ok(states.length > 0, "the repository keeps archived changes");
+  for (const file of states) {
+    assert.deepStrictEqual(contract.validateState(JSON.parse(fs.readFileSync(file, "utf8"))), { ok: true, errors: [] }, path.relative(ROOT, file));
   }
 });

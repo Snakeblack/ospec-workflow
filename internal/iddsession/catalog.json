@@ -106,7 +106,8 @@
     "review-limit",
     "checks-changed",
     "contract-removal",
-    "base-moved"
+    "base-moved",
+    "user-decision"
   ],
   "checks_required": [
     "checks-pass",

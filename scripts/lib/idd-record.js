@@ -28,6 +28,7 @@ const {
   SIGNALS,
   SIGNAL_SOURCES,
   STATE_SCHEMA,
+  USER_DECISION_GATE,
   USER_SOURCES,
   canWithdraw,
   currentRecommendations,
@@ -401,6 +402,7 @@ function recordGate(state, { id, action, reason, answer, source, recordedAt, run
 
   if (action === "open") {
     if (id === IRREVERSIBLE_GATE) return openIrreversible(state, reason);
+    if (id === USER_DECISION_GATE) return openUserDecision(state, reason);
     if (existing) return unchanged(state);
     const next = structuredClone(state);
     const gate = { id, status: "open" };
@@ -629,6 +631,21 @@ function openIrreversible(state, reason) {
   } else {
     next.gates.push({ id: IRREVERSIBLE_GATE, status: "open", reason, operations: [operation] });
   }
+  return { state: next, changed: true };
+}
+
+// user-decision asks the user one question no other gate asks (E1.112), its
+// reason: an open one asked again changes nothing, another question waits
+// until the user answers it, and an answered one opens a new entry.
+function openUserDecision(state, reason) {
+  requireText(reason, "reason-required", `gate ${USER_DECISION_GATE} needs the question it asks the user, as --reason`);
+  const open = state.gates.find((gate) => gate.id === USER_DECISION_GATE && gate.status === "open");
+  if (open) {
+    if (open.reason === reason) return unchanged(state);
+    refuse("gate-open", `gate ${USER_DECISION_GATE} already waits for the user's answer to: ${open.reason}`);
+  }
+  const next = structuredClone(state);
+  next.gates.push({ id: USER_DECISION_GATE, status: "open", reason });
   return { state: next, changed: true };
 }
 

@@ -165,6 +165,7 @@ const USAGE = `Usage:
                          it passes its whole ceremony and adds no changelog entry of its own
   ospec record signal --change <id> --signal <id> --reason <text> [--source declaration|diff]
   ospec record gate --change <id> --gate <id> (--open [--reason <text>] | --resolve --answer <text> --source user|user-unverified)
+                    --gate user-decision --open --reason <question> asks the user a question no other gate asks;
                     only an automatic run resolves open-facts with --resolve --source delegated, under
                     OSPEC_AUTO_RUN=<run>: its answer is the recommendation of each question, so no --answer
   ospec record recommendation --change <id> --gate <id> --question <n> (--answer <text> | --none)

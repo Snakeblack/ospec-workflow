@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- El nudge del hook Stop calla mientras el agente espera una tarea en segundo plano que el host informa, o la respuesta del usuario a una pregunta registrada con el gate nuevo user-decision (stop-nudge-waits)
+
 ## [2.192.4] - 2026-12-05
 
 ### Fixed

@@ -131,13 +131,17 @@ const EVIDENCE_KINDS = Object.freeze(OBLIGATIONS.map((obligation) => obligation.
 // before answering the categories of the feature it brings.
 // abandon (#409) asks first: the user may give up a change whatever else it
 // still asks.
-const GATES = Object.freeze(["abandon", "ambiguous-intent", "kind-change", "open-facts", "adr-amend-or-contradict", "irreversible-operation", "review-limit", "checks-changed", "contract-removal", "base-moved"]);
+const GATES = Object.freeze(["abandon", "ambiguous-intent", "kind-change", "open-facts", "adr-amend-or-contradict", "irreversible-operation", "review-limit", "checks-changed", "contract-removal", "base-moved", "user-decision"]);
 // base-moved asks before the base of a change moves to a descendant commit
 // (REQ-idd-014): `ospec record base` opens it and its answer moves the base.
 const BASE_GATE = "base-moved";
 // abandon asks before a change is archived as abandoned (REQ-idd-028):
 // `ospec abandon` opens it and its answer archives the change.
 const ABANDON_GATE = "abandon";
+// user-decision asks a question no other gate asks (E1.112): the agent opens
+// it with the question as its reason, and an open one keeps the Stop nudge
+// from asking to continue while the user has not answered.
+const USER_DECISION_GATE = "user-decision";
 
 // What each gate asks the user (REQ-idd-011): next shows it as the pending
 // decision, and a recommendation names one of its questions (REQ-idd-030).
@@ -155,6 +159,7 @@ const GATE_QUESTIONS = Object.freeze({
     "This refactor removes documentation lines that read like a contract (an HTTP route or a selector). Do they state no contract, no route, request, response or published API, so the kind stays refactor? If they do, raise the kind with ospec record intent.",
   "base-moved":
     "The base of this change moves to a later commit, so the commits in between and the paths they change leave its diff. Do they all belong to other changes? If not, withdraw the question with ospec record base --cancel.",
+  "user-decision": "The agent asked the user a question no other gate asks. Answer it.",
 });
 
 /**
@@ -168,6 +173,7 @@ function gateQuestions(state, gate) {
     return facts.open || (facts.coverage || []).flatMap((entry) => (entry.question ? [entry.question] : []));
   }
   if (gate.id === "contract-removal") return [...(gate.hits || [])];
+  if (gate.id === USER_DECISION_GATE) return [gate.reason];
   return [GATE_QUESTIONS[gate.id]];
 }
 
@@ -513,6 +519,7 @@ function validateState(state) {
     // abandon names why the change is given up and, when one does, the
     // change that replaces it.
     if (gate.id === ABANDON_GATE && !isText(gate.reason)) fail("gate abandon must name the reason the change is abandoned");
+    if (gate.id === USER_DECISION_GATE && !isText(gate.reason)) fail("gate user-decision must name the question it asks the user");
     if (gate.id === ABANDON_GATE && gate.status === "resolved" && state.status !== "abandoned") fail("a resolved abandon gate belongs to an abandoned change");
     if (gate.superseded_by !== undefined && !(gate.id === ABANDON_GATE && isReplacement(gate.superseded_by))) {
       fail("superseded_by names another change, and only in the abandon gate");
@@ -1037,6 +1044,7 @@ module.exports = {
   STATE_FIELDS,
   STATE_FILE,
   STATE_SCHEMA,
+  USER_DECISION_GATE,
   USER_SOURCES,
   canClose,
   canWithdraw,

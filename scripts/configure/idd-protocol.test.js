@@ -108,11 +108,14 @@ for (const target of Object.keys(ROUTERS)) {
     for (const flag of ["--open-fact", "--no-open-facts", "--basis"]) {
       assert.ok(protocol.includes(flag), `${target}: protocol must declare open facts with ${flag}`);
     }
-    for (const gate of ["ambiguous-intent", "open-facts", "irreversible-operation", "adr-amend-or-contradict"]) {
+    for (const gate of ["ambiguous-intent", "open-facts", "irreversible-operation", "adr-amend-or-contradict", "user-decision"]) {
       assert.ok(protocol.includes(`\`${gate}\``), `${target}: protocol must name the ${gate} gate`);
     }
-    // No derivation opens the ADR gate: resolving it unopened fails with gate-not-open.
-    assert.ok(protocol.includes("--gate adr-amend-or-contradict --open"), `${target}: protocol must say how to open the ADR gate`);
+    // No derivation opens the ADR gate nor user-decision (E1.112): resolving
+    // one unopened fails with gate-not-open, so the agent opens them itself.
+    assert.ok(protocol.includes('`ospec record gate --change <id> --gate <gate> --open --reason "<why>"`'), `${target}: protocol must say how to open a gate`);
+    assert.match(protocol, /`adr-amend-or-contradict`:[^\n]*(\n {2}[^\n]*)*open it\s+yourself/, `${target}: protocol must open the ADR gate for a departure`);
+    assert.match(protocol, /`user-decision`: open it with any other question for the user/, `${target}: protocol must open user-decision before asking`);
     assert.match(protocol, /`resolve-gate` comes first/, `${target}: an open gate is asked before the work it decides`);
     // #399: agy without a UI answers ask_question with "User Skipped".
     assert.match(protocol, /skipped, empty or\s+default answer is not the user's: end your turn with the\s+questions/, `${target}: a skipped answer ends the turn`);

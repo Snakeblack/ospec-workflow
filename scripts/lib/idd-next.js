@@ -238,6 +238,8 @@ function pendingDecision(state, gate) {
   }
   // The removed lines the answer covers: each one is the user's to judge.
   if (gate.id === "contract-removal") decision.questions = [...gate.hits];
+  // The agent's own question, as it asked it.
+  if (gate.id === "user-decision") decision.questions = [gate.reason];
   // The change that replaces the abandoned one, when the agent named one.
   if (gate.id === "abandon" && gate.superseded_by) decision.superseded_by = gate.superseded_by;
   // The move the user approves: nothing of it is the agent's to summarize.

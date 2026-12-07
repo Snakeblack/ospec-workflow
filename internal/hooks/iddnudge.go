@@ -66,6 +66,22 @@ func nudgeContinuation(input map[string]any) bool {
 	return ok && count > 0 && count == float64(int64(count))
 }
 
+// nudgeWakeKeys are what Claude Code says will wake the session again
+// (E1.112): the background work in flight and the wake-ups it scheduled, each
+// an empty list when none.
+var nudgeWakeKeys = []string{"background_tasks", "session_crons"}
+
+// nudgeAwaitingWake tells whether the host says the session pauses for work
+// that will wake it.
+func nudgeAwaitingWake(input map[string]any) bool {
+	for _, key := range nudgeWakeKeys {
+		if list, ok := input[key].([]any); ok && len(list) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func runNudgeGit(root string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), nudgeGitTimeout)
 	defer cancel()
@@ -291,7 +307,7 @@ func renderNudgeReason(entries []iddsession.Entry) string {
 	return strings.Join([]string{
 		"ospec: these open IDD changes have a next step to take:",
 		renderNudgeSteps(entries),
-		"Continue with them; a change is done only after `ospec close`. If you stopped to wait for the user's answer, say so and end your turn again. If a change was superseded or discarded, ask the user whether to abandon it with `ospec abandon --change <id> --reason \"<why>\"`.",
+		"Continue with them; a change is done only after `ospec close`. If you stopped to ask the user something no gate asks, record the question with `ospec record gate --change <id> --gate user-decision --open --reason \"<question>\"` and end your turn again. If a change was superseded or discarded, ask the user whether to abandon it with `ospec abandon --change <id> --reason \"<why>\"`.",
 	}, "\n")
 }
 
@@ -341,7 +357,7 @@ func sessionStartNudge(workspace string, input map[string]any, entries []iddsess
 // stopNudge is stopNudge of idd-nudge.js: a reason asks the agent to
 // continue, a warning says why it could not decide, neither asks nothing.
 func stopNudge(workspace string, input map[string]any, entries []iddsession.Entry) (reason, warning string) {
-	if nudgeDisabled() || len(entries) == 0 || nudgeContinuation(input) {
+	if nudgeDisabled() || len(entries) == 0 || nudgeContinuation(input) || nudgeAwaitingWake(input) {
 		return "", ""
 	}
 	var pending []iddsession.Entry

@@ -427,6 +427,39 @@ test("an irreversible entry recorded before the operations list approves the ope
   assert.deepStrictEqual(other.state.gates.map((entry) => entry.status), ["resolved", "open"]);
 });
 
+test("[E1.112] user-decision asks one question at a time, named by its reason", () => {
+  const gate = (reason) => ({ id: "user-decision", action: "open", reason });
+  assertCode(() => recordGate(opened(), { id: "user-decision", action: "open" }), "reason-required");
+  assertCode(() => recordGate(opened(), gate("  ")), "reason-required");
+
+  const open = recordGate(opened(), gate("Widen Copilot's permissions with --add-dir?"));
+  assert.strictEqual(open.changed, true);
+  assertValid(open.state);
+  assert.deepStrictEqual(open.state.gates, [{ id: "user-decision", status: "open", reason: "Widen Copilot's permissions with --add-dir?" }]);
+  // The same question again changes nothing; another one waits for the answer.
+  assert.strictEqual(recordGate(open.state, gate("Widen Copilot's permissions with --add-dir?")).changed, false);
+  assertCode(() => recordGate(open.state, gate("Split E1.111 per host?")), "gate-open");
+
+  const resolved = recordGate(open.state, { id: "user-decision", action: "resolve", answer: "Yes, only the repository.", source: "user" }).state;
+  assertValid(resolved);
+  // Once answered, the next question opens its own entry.
+  const again = recordGate(resolved, gate("Split E1.111 per host?"));
+  assert.strictEqual(again.changed, true);
+  assertValid(again.state);
+  assert.deepStrictEqual(again.state.gates.map(({ status, reason }) => [status, reason]), [
+    ["resolved", "Widen Copilot's permissions with --add-dir?"],
+    ["open", "Split E1.111 per host?"],
+  ]);
+  // No delegated answer: only the user answers it.
+  assertCode(() => recordGate(again.state, { id: "user-decision", action: "resolve", source: "delegated", run: "run-7", registered: true, turn: 4 }), "delegation-refused");
+});
+
+test("[E1.112] a user-decision entry without its question is invalid", () => {
+  const state = opened();
+  state.gates.push({ id: "user-decision", status: "open" });
+  assert.match(validateState(state).errors.join("\n"), /gate user-decision must name the question it asks the user/);
+});
+
 test("gate records reject unknown gates, unopened resolutions and the intent-owned gate", () => {
   const state = opened();
   assertCode(() => recordGate(state, { id: "size-review", action: "open" }), "unknown-gate");

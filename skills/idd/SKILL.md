@@ -144,19 +144,19 @@ Stop for the user at the gates: end your turn with the questions, not a
 question tool. A `user` answer given before a turn ends is kept
 `user-unverified`.
 A skipped, empty or default answer is not the user's: end your turn with the
-questions and wait.
+questions and wait. Open a gate yourself with
+`ospec record gate --change <id> --gate <gate> --open --reason "<why>"`.
 
 - `ambiguous-intent`: rule 3.
 - `open-facts`: rule 2.
 - `irreversible-operation`: `--operation` in rule 4 or a destructive
-  statement in the diff opens it. Before any other destructive or
-  irreversible step (deleting data, rewriting published history), open it
-  yourself: `ospec record gate --change <id> --gate irreversible-operation --open --reason "<operation>"`.
+  statement in the diff opens it. Open it yourself, naming the operation,
+  before any other destructive step (deleting data, rewriting published
+  history).
 - `adr-amend-or-contradict`: an impact `amends`, `supersedes` or
   `contradicts` opens it. Declare every one before asking, since the gate is
-  answered once. For a departure no declared reference covers, open it with
-  `ospec record gate --change <id> --gate adr-amend-or-contradict --open --reason "<ADR>: <how the change departs from it>"`.
-  A change that conforms opens nothing.
+  answered once. For a departure no declared reference covers, open it
+  yourself: `<ADR>: <how the change departs from it>`.
 - `review-limit`: `ospec check` opens it when the trust reviews run out.
 - `checks-changed`: `ospec check` opens it, running nothing, when the checks
   or the ceremony settings (`strict_tdd`, `impact`, `contracts`) differ from
@@ -164,6 +164,8 @@ questions and wait.
 - `contract-removal`: `ospec check` opens it, running nothing, when a
   refactor removes documentation lines that only read like a contract. The
   answer keeps the kind for those lines; otherwise raise the kind.
+- `user-decision`: open it with any other question for the user before you
+  end a turn to ask it.
 
 Resolve each one with `ospec record gate --change <id> --gate <id> --resolve --answer "<their words>" --source user`,
 or `user-unverified` for a relayed answer. The CLI cannot verify who answered:
