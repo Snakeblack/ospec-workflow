@@ -38,8 +38,9 @@ whether a person answered. This holds for every gate: `ambiguous-intent`,
 `checks-changed`, whose resolution approves only the checks and ceremony
 settings it lists, `contract-removal`, whose resolution keeps a refactor's
 kind only for the removed lines it lists, `base-moved`, whose resolution moves the base of the
-change past the commits and paths it lists, and `abandon`, whose resolution
-archives the change as abandoned.
+change past the commits and paths it lists, `abandon`, whose resolution
+archives the change as abandoned, and `user-decision`, whose resolution
+answers only the question of its reason.
 
 So the record is only as true as you make it:
 

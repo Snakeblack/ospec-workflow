@@ -84,7 +84,7 @@ Una señal que aparece en el diff se añade en el momento, con su obligación pe
 
 ---
 
-## Los diez gates
+## Los once gates
 
 El agente se detiene en estos gates y en ningún otro sitio. Cada gate abierto se pregunta antes del trabajo que decide.
 
@@ -100,6 +100,7 @@ El agente se detiene en estos gates y en ningún otro sitio. Cada gate abierto s
 | `checks-changed` | Los checks o los ajustes de ceremonia de `idd/config.yaml` difieren de los de la base del cambio, también la primera vez que se declaran. |
 | `contract-removal` | Un `refactor` borra de la documentación líneas que parecen un contrato (una ruta HTTP o un selector) y que no están en un documento de contrato. Te enseña cada línea; si dices que no son un contrato, el cambio sigue como `refactor` para esas líneas, y si lo son, el agente sube el kind. |
 | `base-moved` | El agente pide adelantar la base del cambio con `ospec record base`. Te enseña los commits y las rutas que saldrían de su diff y los cambios archivados en ese tramo; la base solo se mueve con tu respuesta. |
+| `user-decision` | El agente te hace una pregunta que no hace ningún otro gate, con `ospec record gate --gate user-decision --open --reason "<pregunta>"`. Hay una abierta a la vez, y mientras espera tu respuesta el aviso de fin de turno no le pide seguir. |
 
 ### Cuando otro cambio entra detrás de la apertura
 

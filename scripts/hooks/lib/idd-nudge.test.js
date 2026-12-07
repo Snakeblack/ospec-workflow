@@ -10,8 +10,12 @@ const path = require("node:path");
 const test = require("node:test");
 const { execFileSync } = require("node:child_process");
 
+const { recordGate, recordIntent } = require("../../lib/idd-record.js");
+const { serializeState, statePath } = require("../../lib/idd-store.js");
+const { readIddSession } = require("./idd-session.js");
 const {
   NUDGE_FILE,
+  awaitingWake,
   continuationActive,
   nudgeFingerprint,
   readRecord,
@@ -135,6 +139,45 @@ test("a turn that already continues one a hook asked for asks nothing", async (t
   }
   assert.ok((await stop(root, entries, { stop_hook_active: false, loop_count: 0 })).reason);
   assert.equal(continuationActive({ loop_count: "1" }), false);
+});
+
+test("[E1.112] work the host says will wake the session asks nothing and keeps the request", async (t) => {
+  const root = repo(t);
+  const entries = [entry("fix-a")];
+  await start(root, entries);
+  fs.writeFileSync(path.join(root, "a.txt"), "edit\n");
+  const task = { type: "shell", id: "b1", status: "running", description: "npm test" };
+  const cron = { id: "c1", cron: "*/5 * * * *", prompt: "check the deploy" };
+  for (const input of [{ background_tasks: [task], session_crons: [] }, { background_tasks: [], session_crons: [cron] }]) {
+    assert.equal(await stop(root, entries, input), null, JSON.stringify(input));
+  }
+  assert.deepEqual(readRecord(root).asked, [], "a wait burns no request");
+  assert.ok((await stop(root, entries, { background_tasks: [], session_crons: [] })).reason, "nothing in flight asks");
+});
+
+test("[E1.112] only a non-empty list of background work or wake-ups is a wait", () => {
+  assert.equal(awaitingWake({ background_tasks: [{}] }), true);
+  assert.equal(awaitingWake({ session_crons: [{}] }), true);
+  for (const input of [undefined, {}, { background_tasks: [] }, { background_tasks: "b1" }, { session_crons: { id: "c1" } }, { background_tasks: null }]) {
+    assert.equal(awaitingWake(input), false, JSON.stringify(input));
+  }
+});
+
+test("[E1.112] a user-decision question the user has not answered is a legitimate stop", async (t) => {
+  const root = repo(t);
+  const write = (state) => {
+    fs.mkdirSync(path.dirname(statePath(root, state.change)), { recursive: true });
+    fs.writeFileSync(statePath(root, state.change), serializeState(state));
+  };
+  const opened = recordIntent(null, { change: "fix-a", kind: "bug", summary: "Fix it.", acceptance: "It works.", noOpenFacts: true, basis: "The request fixes it." }).state;
+  write(opened);
+  await start(root, await readIddSession(root));
+  fs.writeFileSync(path.join(root, "a.txt"), "edit\n");
+  write(recordGate(opened, { id: "user-decision", action: "open", reason: "Widen Copilot's permissions with --add-dir?" }).state);
+  const asking = await readIddSession(root);
+  assert.equal(asking[0].gateOpen, true);
+  assert.equal(await stop(root, asking), null);
+  assert.deepEqual(readRecord(root).asked, []);
 });
 
 test("without the base of the session the first Stop records it and asks nothing", async (t) => {

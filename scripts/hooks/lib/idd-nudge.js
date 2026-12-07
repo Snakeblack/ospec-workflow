@@ -54,6 +54,15 @@ function continuationActive(input) {
     (Number.isInteger(input?.loop_count) && input.loop_count > 0);
 }
 
+// What Claude Code says will wake the session again (E1.112): the background
+// work in flight and the wake-ups it scheduled, each an empty list when none.
+const WAKE_KEYS = Object.freeze(["background_tasks", "session_crons"]);
+
+/** Whether the host says the session pauses for work that will wake it. */
+function awaitingWake(input) {
+  return WAKE_KEYS.some((key) => Array.isArray(input?.[key]) && input[key].length > 0);
+}
+
 function runGit(root, args) {
   return execFileSync("git", ["-C", root, "-c", "core.quotePath=false", ...args], {
     maxBuffer: GIT_MAX_BUFFER,
@@ -185,7 +194,7 @@ function renderReason(entries) {
   return [
     "ospec: these open IDD changes have a next step to take:",
     renderSteps(entries),
-    "Continue with them; a change is done only after `ospec close`. If you stopped to wait for the user's answer, say so and end your turn again. If a change was superseded or discarded, ask the user whether to abandon it with `ospec abandon --change <id> --reason \"<why>\"`.",
+    "Continue with them; a change is done only after `ospec close`. If you stopped to ask the user something no gate asks, record the question with `ospec record gate --change <id> --gate user-decision --open --reason \"<question>\"` and end your turn again. If a change was superseded or discarded, ask the user whether to abandon it with `ospec abandon --change <id> --reason \"<why>\"`.",
   ].join("\n");
 }
 
@@ -220,7 +229,7 @@ async function sessionStartNudge({ workspace, input, entries, target, env = proc
  * could not decide, null asks nothing.
  */
 async function stopNudge({ workspace, input, entries, env = process.env, run = runGit }) {
-  if (disabled(env) || entries.length === 0 || continuationActive(input)) return null;
+  if (disabled(env) || entries.length === 0 || continuationActive(input) || awaitingWake(input)) return null;
   if (entries.some(({ gateOpen }) => gateOpen)) return null;
   const pending = entries.filter(({ action }) => NUDGE_ACTIONS.has(action));
   if (pending.length === 0) return null;
@@ -258,6 +267,7 @@ module.exports = {
   DISABLE_ENV,
   NUDGE_ACTIONS,
   NUDGE_FILE,
+  awaitingWake,
   continuationActive,
   nudgeFingerprint,
   readRecord,

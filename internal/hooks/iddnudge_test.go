@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/snakeblack/ospec-workflow/internal/hooks"
@@ -176,6 +177,59 @@ func TestIddNudgeOpenGateAsksNothing(t *testing.T) {
 	writeNudgeFiles(t, root, map[string]string{"app.js": "module.exports = 2;\n"})
 	if got := dispatchNudge(t, "stop", map[string]any{"cwd": root, "session_id": "s1"}); got["continue"] != true || got["decision"] != nil {
 		t.Fatalf("an open gate is a legitimate stop, got %v", got)
+	}
+}
+
+// E1.112: a question of the agent that no other gate asks, recorded as an
+// open user-decision gate, waits for the user like any open gate.
+func TestIddNudgeUserDecisionAsksNothing(t *testing.T) {
+	c := readNudgeCase(t)
+	root := nudgeProject(t, c)
+	dir := filepath.Join(root, "idd", "s-gate")
+	copyTree(t, filepath.Join(iddSessionCases, "steps", "workspace", "idd", "s-gate"), dir)
+	raw, err := os.ReadFile(filepath.Join(dir, "state.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state map[string]any
+	if err := json.Unmarshal(raw, &state); err != nil {
+		t.Fatal(err)
+	}
+	state["gates"] = []any{map[string]any{"id": "user-decision", "status": "open", "reason": "Widen Copilot's permissions with --add-dir?"}}
+	out, _ := json.MarshalIndent(state, "", "  ")
+	if err := os.WriteFile(filepath.Join(dir, "state.yaml"), append(out, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	started := dispatchNudge(t, "session-start", map[string]any{"cwd": root, "session_id": "s1"})
+	context, _ := started["hookSpecificOutput"].(map[string]any)["additionalContext"].(string)
+	if !strings.Contains(context, "- `s-gate`: Resolve the `user-decision` gate with the user") {
+		t.Fatalf("the change stays open with its question as the next step, got %q", context)
+	}
+	writeNudgeFiles(t, root, map[string]string{"app.js": "module.exports = 2;\n"})
+	if got := dispatchNudge(t, "stop", map[string]any{"cwd": root, "session_id": "s1"}); got["continue"] != true || got["decision"] != nil {
+		t.Fatalf("an open user-decision gate is a legitimate stop, got %v", got)
+	}
+}
+
+// E1.112: only a non-empty list of background work or wake-ups is a wait;
+// any other value leaves the Stop to ask.
+func TestIddNudgeWaitNeedsANonEmptyList(t *testing.T) {
+	for _, wait := range []map[string]any{
+		{"background_tasks": nil},
+		{"background_tasks": map[string]any{"id": "b1"}},
+		{"session_crons": []any{}},
+	} {
+		c := readNudgeCase(t)
+		root := nudgeProject(t, c)
+		dispatchNudge(t, "session-start", map[string]any{"cwd": root, "session_id": "s1"})
+		writeNudgeFiles(t, root, map[string]string{"app.js": "module.exports = 2;\n"})
+		input := map[string]any{"cwd": root, "session_id": "s1"}
+		for key, value := range wait {
+			input[key] = value
+		}
+		if got := dispatchNudge(t, "stop", input); got["decision"] != "block" {
+			t.Fatalf("%v is no wait, so the Stop asks; got %v", wait, got)
+		}
 	}
 }
 

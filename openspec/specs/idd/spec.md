@@ -455,9 +455,9 @@ pass", without a recorded execution MUST NOT satisfy any obligation.
 - WHEN the model reports that the tests pass
 - THEN `checks-pass` MUST stay `pending`
 
-### Requirement: Only Ten Gates {#REQ-idd-008}
+### Requirement: Only Eleven Gates {#REQ-idd-008}
 
-IDD MUST stop for the user only at ten gates: `abandon` before a change is
+IDD MUST stop for the user only at eleven gates: `abandon` before a change is
 archived as abandoned (REQ-idd-028), `ambiguous-intent` when the
 intent is materially ambiguous, `kind-change` when a `bug` becomes a `feature`
 and so withdraws `repro-test` (REQ-idd-011), `open-facts` when behavior questions that
@@ -469,8 +469,9 @@ change are used up (REQ-idd-016), `checks-changed` when the checks or the
 ceremony settings (`strict_tdd`, `impact`, `contracts`) of `idd/config.yaml`
 differ from the ones of the change's base (REQ-idd-014), `contract-removal`
 when a `refactor` removes documentation lines that read like a contract
-(REQ-idd-014), and `base-moved` before the base of the change moves to a
-later commit (REQ-idd-014). No
+(REQ-idd-014), `base-moved` before the base of the change moves to a
+later commit (REQ-idd-014), and `user-decision` when the agent asks the user
+a question no other gate asks (E1.112). No
 other question MAY block progress. A gate MUST be
 resolved only by an explicit user answer, recorded with its source: `user`, or
 `user-unverified` for an answer relayed rather than given in the session, or,
@@ -489,7 +490,14 @@ Only `ospec check` MAY open `checks-changed` and `contract-removal`, and
 `record gate --open` MUST be refused with `gate-managed-by-check`. Only `ospec record base` MAY open
 `base-moved`, and `record gate --open` MUST be refused with
 `gate-managed-by-base`. Only `ospec abandon` MAY open `abandon`, and
-`record gate --open` MUST be refused with `gate-managed-by-abandon`. Each set of checks and settings MUST get
+`record gate --open` MUST be refused with `gate-managed-by-abandon`. The agent
+opens `user-decision` with `record gate --open` and the question as its
+reason: without one, or with a blank one, it MUST be refused with
+`reason-required`. One entry MUST be open at a time: the same question again
+changes nothing, another question while one is open MUST be refused with
+`gate-open`, and once answered the next question opens a new entry. `next`
+MUST show its question as the only one of `pending_decision.questions`, and
+`validateState` MUST refuse an entry without a reason. Each set of checks and settings MUST get
 its own entry, holding the `checks` and the `config` it approves, so an answer
 approves only what it was asked about. `irreversible-operation` MUST ask about
 each operation once: its entry MUST list in `operations` the operations it
@@ -625,6 +633,17 @@ leaves the review receipts.
   only its new operation
 - AND declaring `drop-column` again, or deriving the same `DROP COLUMN` in the
   same file, MUST change nothing
+
+#### Scenario: The agent asks one question of its own at a time
+
+- GIVEN an open change and `record gate --gate user-decision --open --reason
+  "Widen Copilot's permissions with --add-dir?"`
+- WHEN the same command runs again, and then with the reason "Split E1.111 per
+  host?"
+- THEN the first MUST change nothing and the second MUST be refused with
+  `gate-open`
+- AND once the first is resolved with the user's answer, the second MUST open
+  a new `user-decision` entry
 
 #### Scenario: Ambiguous intent stops before signals
 
@@ -1094,7 +1113,7 @@ there MUST be no suggestion and no error.
 - GIVEN an open change
 - WHEN `record gate --gate bogus --open --json` runs
 - THEN it MUST exit with 1 and the code `unknown-gate`, with a `how` that
-  lists the ten gates
+  lists the eleven gates
 
 #### Scenario: Next is deterministic for the reference fixtures
 

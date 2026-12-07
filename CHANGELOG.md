@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.193.0] - 2026-12-07
+
+### Added
+- El nudge del hook Stop calla mientras el agente espera una tarea en segundo plano que el host informa, o la respuesta del usuario a una pregunta registrada con el gate nuevo user-decision (stop-nudge-waits)
+  - **Qué pasaba**: el hook `Stop` pedía seguir con un cambio IDD abierto aunque el agente hubiera terminado el turno para esperar una tarea en segundo plano o la respuesta del usuario a una pregunta que no hace ningún gate; cada espera costaba un turno de más en el que el agente tenía que justificarse (#569).
+  - **Ahora**: `stopNudge` (`scripts/hooks/lib/idd-nudge.js` y `internal/hooks/iddnudge.go`) no pide seguir ni gasta su entrada de `asked` cuando el payload trae `background_tasks` o `session_crons` como lista no vacía, los campos con los que Claude Code avisa del trabajo en segundo plano en curso y de los despertares programados; cualquier otro valor cuenta como ausente. Antigravity ya avisaba con `fullyIdle: false`; Codex, Copilot, Cursor y OpenCode no lo informan. El gate nuevo `user-decision`, el undécimo, registra una pregunta al usuario fuera del catálogo: `ospec record gate --change <id> --gate user-decision --open --reason "<pregunta>"`. Exige la pregunta (`reason-required`), admite uno abierto a la vez (`gate-open` ante otra pregunta), no acepta respuesta delegada, `next` muestra la pregunta y el nudge calla hasta la respuesta, como con cualquier gate. El motivo del nudge pide abrirlo en vez de justificar la espera. REQ-idd-008 pasa a «Only Eleven Gates» y REQ-hooks-034 recoge las dos esperas; los casos compartidos de `internal/testdata/idd-nudge/` fijan la paridad entre Node y Go. La skill `idd` condensa su sección de gates y queda por debajo del techo de contexto.
+
+**Verificación directa**: `node scripts/check.js` (5326 tests pasando, 0 fallos y 5 omitidos), 469 de ellos en la fase serie, con los tests de Python OK y los siete targets generados y validados; la puerta de Go (`gofmt -l cmd internal`, `go vet ./...` y `go test ./...`) en verde. Dos revisiones de confianza sin hallazgos, y un test valida con el contrato nuevo los 289 estados archivados.
+
 ## [2.192.4] - 2026-12-05
 
 ### Fixed
