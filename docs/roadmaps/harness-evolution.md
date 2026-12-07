@@ -248,6 +248,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.125** | `claude-bin-warning` (#590: desde Claude Code 2.1.336, `claude plugin validate --strict` falla porque el plugin lleva ficheros en `bin/`; el plugin mantiene `bin/`, el E2E acepta solo ese aviso y el CI fija 2.1.337; por delante del tramo 5 de E1.111, sin versión) | bugfix |
 | `done` | **E1.126** | `conversation-language` (#594: las skills `idd` y `foundation` piden hablar al usuario en su idioma aunque el CLI y los hooks respondan en inglés; por delante del tramo 5 de E1.111; en v2.192.2) | bugfix |
 | `pending` | **E1.127** | `counterproof-ci-paths` (#592: un workflow de CI en el diff hace correr la contraprueba de un arreglo que solo toca tests y documentación, y `repro-test` se rechaza sin rojo posible; detrás de E1.114) | bugfix |
+| `pending` | **E1.128** | `context-cost-measure` (#599: un cambio llena hasta el 80 % de la ventana de contexto; medir qué la ocupa con un script sobre la transcripción y recortar lo que es de ospec; por delante de E1.113 y E1.114) | feature |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -353,6 +354,8 @@ E1.124 `comment-only-product` entró el 2026-12-05: la sesión de retama-docs no
 E1.125 `claude-bin-warning` (#590) entró el mismo día, al entregar E1.124: con Claude Code 2.1.336 el E2E de `claude plugin validate --strict` fallaba en local, también en `main`, y el pre-commit con él. El usuario lo puso por delante del tramo 5 de E1.111.
 
 E1.126 `conversation-language` (#594) y E1.127 `counterproof-ci-paths` (#592) entraron el mismo día, al entregar E1.125. En esa entrega el agente habló al usuario en inglés varias veces durante el bucle de IDD, y la skill `idd` solo fijaba el idioma de los artefactos. El usuario puso E1.126 por delante del tramo 5 de E1.111, porque es una frase y afecta a todas las sesiones, y E1.127 detrás de E1.114, con las fricciones que abaratan cada cambio y se hacen enteras con Claude.
+
+E1.128 `context-cost-measure` (#599) entró el 2026-12-07, al entregar E1.112. Un cambio que antes gastaba como mucho un 45 % de la ventana de contexto llegaba ya al 78-80 %, y la primera respuesta de una sesión al 17 %. La transcripción de E1.112 mostró que la salida de Bash ocupaba el 27 % de la ventana, sobre todo por leer ficheros con `sed` y `grep`, y que el CLI de ospec era un 5 % de esa salida. El usuario lo puso justo antes de E1.113 y E1.114, que también abaratan cada cambio, para medir antes de recortar. Lo que es del entorno (el playbook, los conectores MCP y la memoria) queda fuera del ítem; ese mismo día el playbook dejó de activarse fuera de sus repositorios, así que la línea base nueva se mide sin él.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -491,13 +494,14 @@ E5.16 (aceptado por el usuario el 2026-12-04, por delante del tramo 5 de E1.111)
 E1.124 (aceptado por el usuario el 2026-12-05, por delante del tramo 5 de E1.111)
 E1.125 (aceptado por el usuario el 2026-12-05, por delante del tramo 5 de E1.111)
 E1.126 (aceptado por el usuario el 2026-12-05, por delante del tramo 5 de E1.111)
+E1.128 (aceptado por el usuario el 2026-12-07, por delante de E1.113 y E1.114)
 
 Auditoría del 2026-10-25 (un change por sesión, en este orden):
 A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 ─ E1.55 ─ E4.10
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.113 ─ E1.114 ─ E1.127 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.115 ─ E1.117 ─ E1.118 ─ E1.119 ─ E1.120 ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.113 ─ E1.114 ─ E1.127 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.115 ─ E1.117 ─ E1.118 ─ E1.119 ─ E1.120 ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
    ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ PR5…PR8 ─ E1.52 ─ E1.59 ─ E1.60 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7
 D: E4.14 ─ E4.6 (corrida de validación) ─ E4.18 ─ E4.4 ─ E4.13 ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E1.28 espera a que E1.30 cumpla su criterio de hecho: su plazo del 2026-10-29 quedó fallido el 2026-10-26.
@@ -516,7 +520,7 @@ Fuera del orden ▶: E1.88 (R13), E1.89, E1.90, E1.91 y E5.9 (con R10)
 
 Modo automático (2026-11-24, por delante de E1.79):
 E1.107 ─ E1.108 ─┬─ E1.109
-                 └─ E1.110 ─ E1.111 tramos 1 a 5 (con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.113 ─ E1.114 ─ E1.127 ─ E1.123
+                 └─ E1.110 ─ E1.111 tramos 1 a 5 (con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.113 ─ E1.114 ─ E1.127 ─ E1.123
                     ─ E1.111 tramo 6 ─ E1.122 ─ E1.111 tramo 7 ─ E1.115 … E1.120 (fricciones del harness)
 ```
 
@@ -1894,7 +1898,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Tramo 3 (Cursor):** en vivo (2026.11.22), `cursor-agent -p --trust` ejecuta los hooks del usuario y del repositorio con la marca: una orden normal corrió, `rm -rf` se denegó dejando su petición y el push forzado quedó bloqueado. Pero tras aprobar, la orden se volvía a parar: Cursor pasa cada orden por `preToolUse` y `beforeShellExecution`, y cada lectura por `preToolUse` y `beforeReadFile`, y el lanzador adaptaba cada forma a una entrada distinta, así que la clave solo casaba con una. El usuario eligió las recomendaciones: los dos hooks reciben la misma llamada (la orden y su directorio, sin el `timeout`; la ruta leída), y la ejecución no arranca (`host-guard`) si ningún hook `preToolUse` de ospec en Cursor para una orden crítica de prueba, como pasaba con su instalación 2.190.0. En la prueba se agotó el plan de Cursor, que `cursor-agent` solo comunica por stderr con salida 1: la ejecución fallaba en vez de pararse como `paused`, y eso también queda arreglado. La ejecución completa tras `--allow` queda sin verificar en vivo hasta que haya plan.
 - **Tramo 4 (OpenCode):** en vivo (2.0.32, modelo gratuito `deepseek-v4.1-flash-free`), con la marca el plugin de ospec deniega `rm -rf` dejando su petición, bloquea el push forzado y deja correr el resto. La ejecución paró como `blocked at permission` y, tras `--allow`, corrieron las órdenes aprobadas y cerró el cambio con su commit en 2 turnos. OpenCode aplica una sola copia de ospec por `id`, la del usuario cuando la hay, y con la instalación del usuario (2.190.0), anterior a la política, el `ask` de `rm -rf` pasaba al permiso de OpenCode y `--auto` lo aprobaba. El usuario eligió que toda copia de ospec que carga OpenCode (la del usuario, la de `OPENCODE_CONFIG_DIR` y la del repositorio) pare una orden crítica de prueba antes del primer turno y al reanudar; si no, la ejecución no arranca (`host-guard`).
 - **Tramo 5 (Antigravity):** en vivo (`agy 1.5.25`, `gemini-4-carbon-low`), `OSPEC_AUTO_SESSION` y `OSPEC_AUTO_ALLOW` llegan a `PreToolUse`; con la instalación global 2.190.0 anterior a la política, `rm -rf` y `read_file` de `.env` se ejecutaban sin preguntar, igual que `{decision: "force_ask"}` en `--print` sin `--mode auto`, y un plugin del espacio de trabajo sustituye al global en vez de mezclarse. El usuario eligió todas las recomendaciones: `antigravityGuardRefusal` prueba toda copia habilitada de ospec en `~/.gemini/config` y en `.agents`, `.agent`, `_agents` y `_agent` del repositorio (verificando manifiesto, `config.json`, grupo habilitado, matcher total y el comando `ospec-antigravity-hook.js` sin shell) y niega `start`/`resume` con `host-guard` si falta o alguna falla; `adaptAntigravityHookInput` quita de `run_command` el texto libre (`toolSummary`, `toolAction`), las esperas (`WaitMsBeforeAsync`, `NotificationTimeoutSeconds`) y el `CommandLine` copiado a `command`, manteniendo atados `command`, `Cwd` e `IsDaemon`; `normalizeAntigravityHookOutput` emite `{decision: "allow", reason}` solo ante la aprobación explícita de `ospec auto` bajo `OSPEC_AUTO_SESSION`; y `launcherFailure` en `pre-tool-use` responde `deny` en todos los hosts bajo `OSPEC_AUTO_SESSION`. Tras `npm run setup:antigravity`, la verificación E2E en vivo en un repositorio de prueba ejecutó la orden normal, paró `rm -rf build` como `blocked at permission` con `{"command":"rm -rf build"}` y, tras `ospec auto resume --allow`, borró `build/`, cerró el cambio y lo commiteó en 2 turnos (117 753 tokens); en sonda previa se verificaron también el bloqueo de `git push --force` y de `read_file .env`.
-- **Tramos que faltan (orden del 2026-12-05):** siguen E1.121, E1.112, E1.113, E1.114, E1.127 y E1.123; después el 6, Codex, con los hooks aprobados y sin aprobar, E1.122 y el 7, Copilot. En esos dos, el código y los tests de contrato no necesitan el host, y la prueba en vivo es una sola y corta con la cuota gratuita; si se agota, esa parte queda aparcada y `docs/target-capabilities.md` lo dice, como en Cursor. Cada tramo que falta publica su propia versión.
+- **Tramos que faltan (orden del 2026-12-05):** siguen E1.121, E1.112, E1.128 (puesto el 2026-12-07), E1.113, E1.114, E1.127 y E1.123; después el 6, Codex, con los hooks aprobados y sin aprobar, E1.122 y el 7, Copilot. En esos dos, el código y los tests de contrato no necesitan el host, y la prueba en vivo es una sola y corta con la cuota gratuita; si se agota, esa parte queda aparcada y `docs/target-capabilities.md` lo dice, como en Cursor. Cada tramo que falta publica su propia versión.
 
 ### E1.112 — `stop-nudge-waits`
 
@@ -1909,7 +1913,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.113 — `check-declarations-first`
 
 - **Problema:** `ospec check` corre la batería entera y solo después pide las declaraciones que salen del diff. En `auto-host-copilot` pidió el impacto sobre los ADR 0004 y 0011 tras unos seis minutos de checks, y su evidencia exigió otro `check` completo.
-- **Depende de:** E1.112, por orden del usuario del 2026-12-05; va por delante de los tramos 6 y 7 de E1.111.
+- **Depende de:** E1.128, que el usuario puso el 2026-12-07 entre E1.112 y E1.113; va por delante de los tramos 6 y 7 de E1.111.
 - **Alcance:** Calcular primero las señales y las declaraciones que faltan, y parar sin correr los checks dando sus órdenes; o enseñarlas en `ospec next` a partir del diff.
 - **Hecho cuando:** un diff con un ADR nuevo sin declarar hace que `ospec check` lo pida sin correr los checks, y tras declararlo basta un `check`.
 - **Issue:** #570.
@@ -2035,6 +2039,15 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Alcance:** decidir entre dar por no producto lo que no cambia lo que ejecutan los tests en local (`.github/workflows/`, `.github/actions/`, la configuración de Dependabot), igual que `AGENTS.md` deja el CI fuera de lo que publica una versión, o mantenerlo como producto y que el rechazo diga que el único producto del diff es CI. También el aviso de la contraprueba sin los tests del diff, que atribuye el fallo de la base a lo que le falta al worktree.
 - **Hecho cuando:** un diff de tests, documentación y un workflow ya no rechaza `repro-test` por una contraprueba sin rojo posible, o el rechazo lo explica, con tests.
 - **Issue:** #592.
+
+### E1.128 — `context-cost-measure`
+
+- **Origen:** #599, al entregar E1.112 el 2026-12-07.
+- **Problema:** un cambio IDD en Claude Code llega al 78-80 % de la ventana de contexto, cuando antes gastaba como mucho un 45 %, y la primera respuesta de una sesión ya se lleva un 17 %. En E1.112, `/context` daba al terminar 321k de 400k tokens: 44,4k fijos al arrancar y 276,9k de mensajes, de ellos 109,8k de salida de Bash. En la transcripción, esa salida eran 309k caracteres: 137k de lecturas con `sed`, 60k de `grep` y unos 15k del CLI `ospec`.
+- **Depende de:** E1.112; va por delante de E1.113 y E1.114, por orden del usuario del 2026-12-07, porque los tres bajan el coste de cada cambio y conviene medir antes de recortar.
+- **Alcance:** un script que lea la transcripción de una sesión de Claude Code y reparta el contexto por origen (arranque, hooks, skills cargadas, salida de cada orden, CLI `ospec` y lo que escribe el agente), pasado sobre varios cambios. Con esos datos, recortar lo que es de ospec, por ejemplo que la skill `idd` pida leer por rangos en vez de volcar ficheros, salidas más cortas de `ospec next` y `ospec record intent` o un listado de skills sin las `stack-*`. Lo que es del entorno (playbook, conectores MCP y memoria) queda fuera.
+- **Hecho cuando:** el script da el reparto de una transcripción, con un test; la línea base de varios cambios queda en esta ficha, y una segunda medida tras los recortes dice cuánto bajó.
+- **Issue:** #599.
 
 ### E1.99 — `own-stack-skills`
 

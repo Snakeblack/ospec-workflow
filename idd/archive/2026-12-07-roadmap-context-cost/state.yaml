@@ -1,0 +1,71 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-context-cost",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "te paso las preguntas que se hicieron en la sesion anterior y ademas el /context, la respuesta es lo recomnedado",
+    "requested_at": "2026-12-07T23:14:46.990Z",
+    "kind": "docs",
+    "summary": "El roadmap coloca #599 como E1.128 context-cost-measure, justo antes de E1.113 y E1.114: medir qué ocupa la ventana de contexto en un cambio antes de recortar",
+    "acceptance": "docs/roadmaps/harness-evolution.md tiene fila, ficha y lugar en el orden para E1.128 (#599) por delante de E1.113 y E1.114, E1.113 depende de E1.128, y el issue #599 lleva la etiqueta roadmap:E1.128"
+  },
+  "facts": {
+    "basis": "Es documentación del roadmap: el usuario eligió lo recomendado (un ítem nuevo justo antes de E1.113 y E1.114 e issue abierto con las medidas, #599), y las medidas se tomaron de /context y de la transcripción de E1.112"
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 926
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-07T23:17:21.059Z",
+      "detail": {
+        "tree": "sha256:1e51dda15bec0c1833145a9cc1f048ec7be3f1af370eccd0c92c7aed672359d0",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "a1ee08f8ad881a1b7a6bdbc2054ca619a66259a6",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:308573525699cde556b8fb347abb26176944ffa761cf3b153cbe8cd1b87864a0",
+      "tree": "sha256:1e51dda15bec0c1833145a9cc1f048ec7be3f1af370eccd0c92c7aed672359d0",
+      "recorded_at": "2026-12-07T23:17:21.059Z"
+    }
+  ],
+  "closed_at": "2026-12-07T23:17:21.128Z"
+}
