@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- El roadmap coloca #599 como E1.128 context-cost-measure, justo antes de E1.113 y E1.114: medir qué ocupa la ventana de contexto en un cambio antes de recortar (roadmap-context-cost)
+
 ## [2.193.0] - 2026-12-07
 
 ### Added
