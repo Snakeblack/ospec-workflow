@@ -956,8 +956,10 @@ En cualquier error de parseo o evaluación: retornar `ask` explicando que el hoo
 
 Given a context compaction is about to occur,
 When the hook runs,
-Then it MUST always write `{"continue":true}` to stdout (errors include a
-`systemMessage` key but still set `continue: true`) and MUST NOT block compaction.
+Then it MUST exit 0 and MUST NOT block compaction. Without
+`OSPEC_SUMMARY_INSTRUCTIONS=1` it MUST write `{"continue":true}` to stdout
+(errors include a `systemMessage` key but still set `continue: true`); with it,
+it MUST write the summary instructions of REQ-hooks-037 instead.
 
 Given no active change and no open IDD change (§4.7) exist in the workspace,
 When the hook runs,
@@ -2067,3 +2069,17 @@ Reading a line MUST stay linear in its length.
 - GIVEN `git push --force`, `bash -c 'git push --force'`, `bash -euo pipefail -c 'git push --force'` or `bash -c "rm -rf /"` THEN the answer MUST be `deny`.
 - GIVEN the default branch and `echo "git commit"` THEN the git guard MUST NOT fire, and it MUST for `git commit -m x` and `bash -c 'git commit -m x'`.
 - GIVEN `echo "git reset --hard"` on Windows, or in `PowerShell`, `run_in_terminal` or an MCP tool such as `mcp__remote__run_command`, THEN the answer MUST be `ask`.
+
+### Requirement: The Claude Code PreCompact Gives Instructions For The Summary {#REQ-hooks-037}
+
+Claude Code uses the plain-text stdout of a PreCompact hook that exits 0 as instructions for the compaction summary, up to 10,000 characters per hook, and discards its `continue` and `systemMessage` fields. So the Claude Code build MUST pass `--summary-instructions` to its `pre-compact` command (REQ-hooks-runtime Hook Registration) and `scripts/hooks/ospec-hooks-launch.js` MUST then set `OSPEC_SUMMARY_INSTRUCTIONS=1` for the native or Node child. VS Code runs the same hook without the flag, and every other invocation MUST clear an inherited value. With it, `internal/hooks/precompact.go` and `scripts/hooks/pre-compact.js` MUST write the same bytes, which the shared `internal/testdata/idd-session/one-idd/compact-instructions.txt` fixes, and still write the session summaries of §4:
+
+- MUST write, as plain text and not JSON, the general instructions: the user's own instructions for the compaction come first; the summary follows the language of the conversation and keeps the user's instructions, preferences and answers word for word, the decisions with their reason, the task in progress (change, branch, pull request, CI, what is done and pending), the files changed, the questions and approvals still pending, the memory keys, issue and pull request numbers and commit hashes cited, the errors and their state, and the exact next step;
+- MUST add the transcript path when the payload's `transcript_path` is a string, and MUST name no memory tool;
+- MUST list each open IDD change (§4.7), in the order it reads them, with its next step and the portable path of its session summary, while the text stays within 9,000 bytes, and then count the changes left out with ``- <n> more open changes: `ospec status` lists them.``;
+- MUST NOT fail the compaction: an unreadable payload, a failure to write a summary or a failed child writes the general instructions, without the open changes, and the error to stderr.
+
+- GIVEN the `one-idd` workspace, the flag and `transcript_path` `/tmp/ospec-session.jsonl` THEN both hooks MUST write exactly the shared golden and the session summary of `fix-a`.
+- GIVEN no open change and a `transcript_path` that is not a string THEN the answer MUST be the general instructions alone and `.ospec/` MUST NOT be created.
+- GIVEN the same payload without the flag, even with `hook_event_name` `PreCompact`, THEN the answer MUST be `{"continue":true}`.
+- GIVEN the flag and a child that fails THEN the launcher MUST write the general instructions and exit 0.

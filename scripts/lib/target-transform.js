@@ -403,9 +403,12 @@ function reshapeManifest(file, profile) {
 // learns that a non-shell read of a secret reaches the model redacted. Its
 // SessionStart also keeps the Claude Code router (claude-router): VS Code runs
 // the same launcher with no router of its own, so only this build passes it.
+// Its PreCompact prints instructions for the compaction summary, which only
+// Claude Code reads from plain text; VS Code runs it unflagged.
 const CLAUDE_HOOK_FLAGS = {
   PreToolUse: [/ pre-tool-use$/, " pre-tool-use --output-redaction"],
   SessionStart: [/ session-start$/, " session-start --claude-router"],
+  PreCompact: [/ pre-compact$/, " pre-compact --summary-instructions"],
 };
 
 function withClaudeFlags(event, entry) {

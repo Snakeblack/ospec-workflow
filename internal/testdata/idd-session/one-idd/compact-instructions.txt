@@ -1,0 +1,16 @@
+These instructions come from the ospec PreCompact hook. If the user gave instructions of their own for this compaction, theirs come first.
+
+Write the summary in the language of the conversation and keep what the work cannot resume without:
+- The user's instructions, preferences and answers, quoted word for word, each with the question it answered.
+- Every decision taken with its reason, and the options the user turned down.
+- The task in progress: the change, branch, pull request and CI state, what is done and verified, and what is still pending.
+- The files created or changed, and what changed in each one.
+- The questions still waiting for the user, and the approvals still missing.
+- The memory keys, issue and pull request numbers and commit hashes cited.
+- The errors found, and how each one was solved or that it is still open.
+- The exact next step.
+
+The full transcript stays on disk at /tmp/ospec-session.jsonl: name that path in the summary, so details can be read back from it.
+
+Open IDD changes, whose state stays on disk; `ospec next --change <id>` resumes each one:
+- `fix-a`: Satisfy `repro-test` with repro-run-pair evidence: ospec run --change fix-a --obligation repro-test --command "<test>": once failing before the fix, again passing after it, with the test in a test file of the diff; it must also fail against the base product. (session summary: .ospec/session/fix-a/session-summary.md)

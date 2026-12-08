@@ -338,7 +338,7 @@ Hooks offload repetitive lifecycle-cycle tasks from the prompt and enforce secur
 | `SessionStart` | Tells the model each open IDD change and its next step, refreshes the compact skill cache, runs **AgentShield** security scans (alerts for exposed `.env` files or credentials in `.git/config`) and, when the project has OpenSpec, warns about spec drift (SDD mode). |
 | `PreToolUse` | Blocks or asks for confirmation for dangerous commands, evaluates **Token Budget Advisor** limits (limit of 50k tokens per request, 150k accumulated tokens only with an active SDD change) and implements **AgentShield** (blocking of SSH keys, `.npmrc`, `.git/config`, and interactive prompts for secrets). |
 | `PostToolUse` | Redacts secrets from tool output before the model sees it. |
-| `PreCompact` | Persists a recoverable summary before compacting context. |
+| `PreCompact` | Persists a recoverable summary before compacting context and, in Claude Code, gives instructions for the compaction summary. |
 | `SubagentStop` | Records telemetry (tokens and duration) per agent and, for the `sdd-*` agents of the active SDD change, persists their result in its `state.yaml`. It warns when skill resolution degrades and never blocks the turn. |
 | `Stop` | Counts the end of the turn in `.ospec/turns`, which fences the answers to the IDD gates and retractions (E1.49), unless it asks the agent to continue, and records minimal session continuity. When the session moved an open IDD change whose next step is to declare the plan, satisfy an obligation or close, and no gate is open, it asks the agent once to continue it (E1.51). |
 

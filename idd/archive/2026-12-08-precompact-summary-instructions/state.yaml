@@ -1,0 +1,512 @@
+{
+  "schema": "idd-state/v1",
+  "change": "precompact-summary-instructions",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "me gustaria que en el hook precompact engram recopile lo necesario para no perder contexto; hooks personales (siempre que no se pueda hacer desde el harness de ospec-workflow) + PR a engram; Instrucciones al resumen",
+    "requested_at": "2026-12-08T00:41:03.074Z",
+    "kind": "feature",
+    "summary": "El PreCompact de ospec en Claude Code da instrucciones al resumen de la compactación para no perder contexto",
+    "acceptance": "En Claude Code el hook PreCompact imprime texto plano de menos de 10.000 caracteres con instrucciones para el resumen (instrucciones y respuestas del usuario, decisiones con su porqué, cambio abierto y siguiente paso, rama, PR y CI, ficheros, preguntas pendientes, claves de memoria y ruta de la transcripción); en los hosts no elegidos la salida sigue siendo {\"continue\":true} y el session-summary.md en disco se escribe como hoy"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "\"¿En qué hosts y disparos se emiten las instrucciones? Propuesta: solo Claude Code (evento PreCompact, auto y /compact manual, también cuando /compact trae instrucciones propias, que mandan sobre las nuestras); Codex, Cursor y Antigravity siguen con {\\\"continue\\\":true}\""
+      },
+      {
+        "category": "uniqueness",
+        "question": "\"Con varios cambios IDD abiertos, ¿se listan todos, cada uno con su siguiente paso y la ruta de su session-summary.md, o solo el más reciente? Propuesta: todos, en el orden de idd-session\""
+      },
+      {
+        "category": "persistence",
+        "question": "\"¿Se emiten las instrucciones genéricas también en repos sin ospec o sin cambio abierto, ya que el plugin es global? Propuesta: sí, siempre; la parte de estado (cambios abiertos) solo cuando los hay. Lo que se escribe en disco no cambia\""
+      },
+      {
+        "category": "copy",
+        "question": "\"¿Idioma, tamaño y contenido? Propuesta: inglés como el resto de hooks, unos 2 KB, pedir que el resumen siga el idioma de la conversación y conserve literalmente instrucciones y respuestas del usuario, decisiones con su porqué, cambio, rama, PR y CI, ficheros tocados, preguntas pendientes, claves de memoria citadas, siguiente paso exacto y la ruta de la transcripción\""
+      },
+      {
+        "category": "url-state",
+        "cite": {
+          "kind": "path",
+          "path": "openspec/specs/hooks/spec.md",
+          "line": 951
+        }
+      },
+      {
+        "category": "accessibility",
+        "cite": {
+          "kind": "path",
+          "path": "handbook/proteccion/hooks.md",
+          "line": 8
+        }
+      },
+      {
+        "category": "errors",
+        "question": "\"Si falla leer el estado o escribir el resumen en disco, ¿se imprimen igual las instrucciones genéricas con el error a stderr, o se vuelve al JSON con systemMessage (que Claude descarta en PreCompact)? Propuesta: instrucciones genéricas igual y error a stderr\""
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "handbook/proteccion/hooks.md",
+      "internal/hooks/export_test.go",
+      "internal/hooks/precompact.go",
+      "internal/hooks/precompact_test.go",
+      "internal/testdata/idd-session/one-idd/compact-instructions.txt",
+      "openspec/specs/hooks-runtime/spec.md",
+      "openspec/specs/hooks/spec.md",
+      "scripts/configure/__fixtures__/golden/claude/hooks/hooks.json",
+      "scripts/hooks/ospec-hooks-launch.js",
+      "scripts/hooks/ospec-hooks-launch.test.js",
+      "scripts/hooks/pre-compact.js",
+      "scripts/hooks/pre-compact.test.js",
+      "scripts/lib/target-transform.js",
+      "scripts/lib/target-transform.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Las instrucciones las emite el handler (Go y su espejo JS) solo con hook_event_name PreCompact y sin OSPEC_TARGET de otro host; el lanzador ya pasa tal cual la salida que no es JSON",
+      "Corrige la decisión anterior: el build de Claude añade --summary-instructions a su PreCompact (CLAUDE_HOOK_FLAGS, como --claude-router y --output-redaction) y el lanzador lo pasa al handler como OSPEC_SUMMARY_INSTRUCTIONS=1; VS Code también ejecuta el PreCompact sin bandera de host, así que ni hook_event_name ni OSPEC_TARGET bastan para distinguir Claude",
+      "Go y JS comparan su salida con el mismo fichero de referencia (internal/testdata/idd-session/one-idd/compact-instructions.txt) para fijar la paridad",
+      "Si el hijo falla, el lanzador imprime las instrucciones generales del respaldo JS con la bandera, y el error va a stderr"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 939
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 939
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/pre-compact.js and 1 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 939
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 939
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/hooks/ospec-hooks-launch.js imports scripts/lib/claude-router.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 941
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "PreCompact solo informa: no es un guard de seguridad, nunca bloquea la compactación y ante un fallo sigue imprimiendo las instrucciones generales con el error a stderr (falla abierto como manda el ADR para lo que solo informa)"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Las instrucciones se generan con la biblioteca estándar en el binario Go y en su respaldo JS, con la misma salida en ambos"
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "none",
+      "reason": "No cambia ningún guard ni ninguna regla de denegación; solo la salida del PreCompact"
+    },
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La bandera --summary-instructions la añade la transformación pura del target claude (CLAUDE_HOOK_FLAGS) desde la fuente única hooks/hooks.json; ningún árbol generado se edita a mano"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Las instrucciones se generan del estado en disco, sin red ni herramienta de memoria; sin memoria el resumen solo pierde contexto, el cambio sigue en disco"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La bandera sale de la transformación del target claude; los demás targets se regeneran sin ella y un test fija que vscode ejecuta el PreCompact sin bandera"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisado el diff de precompact.go, pre-compact.js, ospec-hooks-launch.js y target-transform.js: la única dependencia nueva es require('./pre-compact.js') en el respaldo del lanzador, local; ninguna llamada de red, proceso ni herramienta de memoria. Las instrucciones salen del estado IDD en disco y next, check y close no cambian",
+      "recorded_at": "2026-12-08T00:53:30.096Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 939,
+      "answer": "todo lo recomendado (recomendaciones aceptadas: 1. solo Claude Code, auto y /compact manual, también con instrucciones propias que mandan; Codex, Cursor y Antigravity siguen con {\"continue\":true}; 2. todos los cambios IDD abiertos con su siguiente paso y la ruta de su session-summary.md, en el orden de idd-session; 3. instrucciones generales siempre, también sin ospec o sin cambio abierto, y la parte de estado solo con cambios abiertos; lo escrito en disco no cambia; 4. inglés, unos 2 KB, resumen en el idioma de la conversación, sin nombrar engram, con la lista propuesta; 5. ante un fallo, instrucciones generales igual y error a stderr)",
+      "source": "user",
+      "resolved_at": "2026-12-08T00:43:45.581Z",
+      "resolved_turn": 940
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-08T00:52:50.967Z",
+      "detail": {
+        "tree": "sha256:69940645e263825f4909d13cb18c87c30c77badfc2cbfe09fe21a4fa24c83477",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-08T00:52:50.967Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed none",
+          "adr:0001 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:69940645e263825f4909d13cb18c87c30c77badfc2cbfe09fe21a4fa24c83477",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-08T00:53:04.425Z",
+      "detail": {
+        "run": "run-8",
+        "tree": "sha256:b212651efe664ad8eab7f02c5cad6511b6e927eeb0f69dc5ff3e324ebe93a875",
+        "plan": "Compatibilidad: lo que el PreCompact escribe en disco no cambia; session-summary.md y latest.md siguen idénticos byte a byte a los golden de internal/testdata/idd-session (no modificados), tanto en Go como en JS. Rollback: revertir el commit; no hay datos que migrar"
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-08T00:54:55.562Z",
+      "detail": {
+        "lineage_id": "sha256:e4d9acb3ad594e6a8e5cac8709ccc9c1e3ed190e6be3de90198b9dd0379fda75",
+        "candidate_id": "sha256:203a5b38f406f68f0e755a0d0c52cfba8b8a44776df11ee96354b4abe04150b6",
+        "candidate_tree": "04a6324e6c482cfc313254f3eedaa2399020dd3c",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-08T00:54:45.936Z",
+          "result_digest": "sha256:27e9bba6fdd36ca0319741aec07f89bc59681d977ef592f82d89b7e578b72229"
+        }
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-08T00:55:05.239Z"
+    }
+  ],
+  "base": "185c72d15ea97ae9368dc5af5ed39b50aee9bc4f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:75d643763183424be29f659cc2dfec81d2fce89dc1197c04d7d749181abe388b",
+      "tree": "sha256:69940645e263825f4909d13cb18c87c30c77badfc2cbfe09fe21a4fa24c83477",
+      "recorded_at": "2026-12-08T00:52:50.967Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:54490bf5facffc8a6d4de75eb3a63635507e1addb885f96494b41946db737feb",
+      "tree": "sha256:69940645e263825f4909d13cb18c87c30c77badfc2cbfe09fe21a4fa24c83477",
+      "recorded_at": "2026-12-08T00:52:50.967Z",
+      "tests": 103
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:69940645e263825f4909d13cb18c87c30c77badfc2cbfe09fe21a4fa24c83477",
+      "recorded_at": "2026-12-08T00:52:50.967Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:899516a540d5712d5cbea1520310aa65758d3636d3c2215818a0840c096dfe53",
+      "tree": "sha256:69940645e263825f4909d13cb18c87c30c77badfc2cbfe09fe21a4fa24c83477",
+      "recorded_at": "2026-12-08T00:52:50.967Z",
+      "tests": 26
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1698d43a67290ba57cb53f41c16763cd70b0a0ba39dc20a0b7fd4b32b1b69bb6",
+      "tree": "sha256:69940645e263825f4909d13cb18c87c30c77badfc2cbfe09fe21a4fa24c83477",
+      "recorded_at": "2026-12-08T00:52:50.967Z",
+      "tests": 103
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:251af8ba5f8337d67854b663eed66fdf8deb320e851b3a3955227eb876f1f08a",
+      "tree": "sha256:69940645e263825f4909d13cb18c87c30c77badfc2cbfe09fe21a4fa24c83477",
+      "recorded_at": "2026-12-08T00:52:50.967Z",
+      "tests": 48
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f12157e0b759a2f77f63169ca30dad402cd39b5d9420d0831a2ebcf6418530bd",
+      "tree": "sha256:69940645e263825f4909d13cb18c87c30c77badfc2cbfe09fe21a4fa24c83477",
+      "recorded_at": "2026-12-08T00:52:50.967Z",
+      "tests": 48
+    },
+    {
+      "id": "run-8",
+      "purpose": "migration-test",
+      "command": "node --test scripts/hooks/idd-session.test.js scripts/hooks/pre-compact.test.js && go test -count=1 ./internal/hooks/ -run 'IddSession|PreCompact'",
+      "exit_code": 0,
+      "output_sha256": "sha256:a916bf5ac92d2d8216c48a27d34a8b0c2cafc993660f166ca48e61f8f74117f2",
+      "tree": "sha256:b212651efe664ad8eab7f02c5cad6511b6e927eeb0f69dc5ff3e324ebe93a875",
+      "recorded_at": "2026-12-08T00:53:04.425Z",
+      "tests": 24
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:e4d9acb3ad594e6a8e5cac8709ccc9c1e3ed190e6be3de90198b9dd0379fda75",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "07535a97786e788f504a80963eba84573df3d8f0",
+          "candidate_tree": "04a6324e6c482cfc313254f3eedaa2399020dd3c",
+          "paths": [
+            "handbook/proteccion/hooks.md",
+            "internal/hooks/export_test.go",
+            "internal/hooks/precompact.go",
+            "internal/hooks/precompact_test.go",
+            "internal/testdata/idd-session/one-idd/compact-instructions.txt",
+            "openspec/specs/hooks-runtime/spec.md",
+            "openspec/specs/hooks/spec.md",
+            "scripts/hooks/ospec-hooks-launch.js",
+            "scripts/hooks/ospec-hooks-launch.test.js",
+            "scripts/hooks/pre-compact.js",
+            "scripts/hooks/pre-compact.test.js",
+            "scripts/lib/target-transform.js",
+            "scripts/lib/target-transform.test.js"
+          ],
+          "diff_hash": "sha256:875d0761cf5c146558c73f3e52863c28c35b8948f4566f44bcf9296d9b246fae",
+          "paths_digest": "sha256:a7ede8263ead5d850d98dc97171bf61103113fcb618283652cb2b33da3cdb1d4",
+          "authored_lines": 451,
+          "original_changed_lines": 492
+        },
+        "candidate_id": "sha256:203a5b38f406f68f0e755a0d0c52cfba8b8a44776df11ee96354b4abe04150b6",
+        "paths": [
+          "handbook/proteccion/hooks.md",
+          "internal/hooks/export_test.go",
+          "internal/hooks/precompact.go",
+          "internal/hooks/precompact_test.go",
+          "internal/testdata/idd-session/one-idd/compact-instructions.txt",
+          "openspec/specs/hooks-runtime/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/pre-compact.js",
+          "scripts/hooks/pre-compact.test.js",
+          "scripts/lib/target-transform.js",
+          "scripts/lib/target-transform.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "04a6324e6c482cfc313254f3eedaa2399020dd3c",
+        "original_changed_lines": 492,
+        "authored_lines": 451
+      },
+      "current_candidate_id": "sha256:203a5b38f406f68f0e755a0d0c52cfba8b8a44776df11ee96354b4abe04150b6",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "07535a97786e788f504a80963eba84573df3d8f0",
+        "candidate_tree": "04a6324e6c482cfc313254f3eedaa2399020dd3c",
+        "paths": [
+          "handbook/proteccion/hooks.md",
+          "internal/hooks/export_test.go",
+          "internal/hooks/precompact.go",
+          "internal/hooks/precompact_test.go",
+          "internal/testdata/idd-session/one-idd/compact-instructions.txt",
+          "openspec/specs/hooks-runtime/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/pre-compact.js",
+          "scripts/hooks/pre-compact.test.js",
+          "scripts/lib/target-transform.js",
+          "scripts/lib/target-transform.test.js"
+        ],
+        "diff_hash": "sha256:875d0761cf5c146558c73f3e52863c28c35b8948f4566f44bcf9296d9b246fae",
+        "paths_digest": "sha256:a7ede8263ead5d850d98dc97171bf61103113fcb618283652cb2b33da3cdb1d4",
+        "authored_lines": 451,
+        "original_changed_lines": 492
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "precompact-summary-instructions:lens-start:1:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "precompact-summary-instructions:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "closed_at": "2026-12-08T00:55:05.239Z"
+}

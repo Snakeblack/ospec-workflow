@@ -4,8 +4,10 @@ package hooks_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -388,4 +390,92 @@ func TestPreCompact_Triangulate(t *testing.T) {
 			t.Errorf("summary missing blocker; got:\n%s", data)
 		}
 	})
+}
+
+// ── summary instructions (Claude Code: --summary-instructions) ─────────────────
+
+func dispatchPreCompactRaw(t *testing.T, stdin []byte) string {
+	t.Helper()
+	out, code := hooks.Dispatch([]string{"pre-compact"}, stdin)
+	if code != 0 {
+		t.Fatalf("pre-compact exited %d", code)
+	}
+	return string(out)
+}
+
+func TestPreCompact_SummaryInstructionsMatchTheSharedGolden(t *testing.T) {
+	t.Setenv("OSPEC_SUMMARY_INSTRUCTIONS", "1")
+	ws := t.TempDir()
+	copyTree(t, filepath.Join(iddSessionCases, "one-idd", "workspace"), ws)
+	stdin, _ := json.Marshal(map[string]any{"cwd": ws, "transcript_path": "/tmp/ospec-session.jsonl"})
+
+	got := dispatchPreCompactRaw(t, stdin)
+
+	want, err := os.ReadFile(filepath.Join(iddSessionCases, "one-idd", "compact-instructions.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Errorf("instructions differ from the golden:\n--- got\n%s\n--- want\n%s", got, want)
+	}
+	if _, err := os.Stat(filepath.Join(ws, ".ospec", "session", "fix-a", "session-summary.md")); err != nil {
+		t.Errorf("the session summary is still written: %v", err)
+	}
+}
+
+func TestPreCompact_SummaryInstructionsWithoutOpenChangesOrTranscript(t *testing.T) {
+	t.Setenv("OSPEC_SUMMARY_INSTRUCTIONS", "1")
+	ws := t.TempDir()
+	stdin, _ := json.Marshal(map[string]any{"cwd": ws, "transcript_path": 42})
+
+	got := dispatchPreCompactRaw(t, stdin)
+
+	if !strings.HasPrefix(got, "These instructions come from the ospec PreCompact hook.") || !strings.Contains(got, "- The exact next step.\n") {
+		t.Errorf("the general instructions are missing; got:\n%s", got)
+	}
+	for _, absent := range []string{"Open IDD changes", "The full transcript", `"continue"`} {
+		if strings.Contains(got, absent) {
+			t.Errorf("unexpected %q in:\n%s", absent, got)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(ws, ".ospec")); !os.IsNotExist(err) {
+		t.Errorf("no .ospec without an open change, stat err=%v", err)
+	}
+}
+
+func TestPreCompact_SummaryInstructionsSurviveUnreadableInput(t *testing.T) {
+	t.Setenv("OSPEC_SUMMARY_INSTRUCTIONS", "1")
+
+	got := dispatchPreCompactRaw(t, []byte("not json"))
+
+	if !strings.HasPrefix(got, "These instructions come from the ospec PreCompact hook.") || strings.Contains(got, "systemMessage") {
+		t.Errorf("a failure still prints the general instructions as plain text; got:\n%s", got)
+	}
+}
+
+func TestPreCompact_WithoutTheFlagKeepsTheJsonAnswer(t *testing.T) {
+	t.Setenv("OSPEC_SUMMARY_INSTRUCTIONS", "")
+	ws := t.TempDir()
+	copyTree(t, filepath.Join(iddSessionCases, "one-idd", "workspace"), ws)
+	stdin, _ := json.Marshal(map[string]any{"cwd": ws, "transcript_path": "/tmp/ospec-session.jsonl", "hook_event_name": "PreCompact"})
+
+	if got := dispatchPreCompactRaw(t, stdin); got != `{"continue":true}` {
+		t.Errorf("hosts without the flag keep {\"continue\":true}; got %q", got)
+	}
+}
+
+func TestPreCompact_SummaryInstructionsStayUnderTheHostLimit(t *testing.T) {
+	changes := make([][3]string, 60)
+	for i := range changes {
+		changes[i] = [3]string{fmt.Sprintf("change-%02d", i), strings.Repeat("next step ", 30), fmt.Sprintf(".ospec/session/change-%02d/session-summary.md", i)}
+	}
+
+	got := hooks.CompactInstructionsForTest("/tmp/ospec-session.jsonl", changes)
+
+	if len(got) >= 10000 {
+		t.Fatalf("instructions take %d bytes, the host limit is 10,000 characters", len(got))
+	}
+	if !strings.Contains(got, "- `change-00`: ") || !regexp.MustCompile("(?m)^- [0-9]+ more open changes: `ospec status` lists them\\.$").MatchString(got) {
+		t.Errorf("the first changes are listed and the rest counted; got:\n%s", got)
+	}
 }

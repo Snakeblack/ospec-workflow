@@ -62,6 +62,7 @@ Cuenta el turno y deja la traza"]
 ### 5. `PreCompact` (Protección ante Podado de Contexto)
 - Cuando la conversación con la IA se vuelve muy larga, los editores suelen borrar los primeros mensajes para ahorrar espacio en memoria.
 - Este hook escribe un resumen de sesión de cada cambio abierto (IDD y, en el modo SDD opcional, el cambio activo) en `.ospec/session/<cambio>/session-summary.md` antes de que la memoria se borre.
+- En Claude Code, además, da instrucciones al resumen de la compactación: que conserve literalmente tus instrucciones y respuestas, las decisiones con su porqué, la tarea en curso (cambio, rama, PR y CI), los ficheros tocados, las preguntas pendientes y el siguiente paso, y que cite la ruta de la transcripción completa, que sigue en disco. Lista también cada cambio IDD abierto con su siguiente paso. Si tú das instrucciones propias a `/compact`, mandan las tuyas. En los demás hosts no cambia nada.
 
 ### 6. `Stop` (Fin de Turno)
 - Se ejecuta al terminar cada turno del agente.
