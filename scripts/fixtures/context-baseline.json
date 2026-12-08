@@ -11,6 +11,7 @@
       "default_flow_bytes": 14794,
       "memory_flow_bytes": 17742,
       "agent_read_bytes": {
+        "idd-explorer": 2668,
         "idd-worker": 14046,
         "review-change": 4757,
         "review-correction": 5373,
@@ -30,6 +31,7 @@
       "default_flow_bytes": 15034,
       "memory_flow_bytes": 17982,
       "agent_read_bytes": {
+        "idd-explorer": 2810,
         "idd-worker": 14164,
         "review-change": 4754,
         "review-correction": 5370,
@@ -49,6 +51,7 @@
       "default_flow_bytes": 15034,
       "memory_flow_bytes": 17982,
       "agent_read_bytes": {
+        "idd-explorer": 2663,
         "idd-worker": 14017,
         "review-change": 4740,
         "review-correction": 5356,
@@ -68,6 +71,7 @@
       "default_flow_bytes": 14712,
       "memory_flow_bytes": 17660,
       "agent_read_bytes": {
+        "idd-explorer": 2676,
         "idd-worker": 14042,
         "review-change": 4752,
         "review-correction": 5364,
@@ -87,6 +91,7 @@
       "default_flow_bytes": 14715,
       "memory_flow_bytes": 17663,
       "agent_read_bytes": {
+        "idd-explorer": 2694,
         "idd-worker": 14035,
         "review-change": 4797,
         "review-correction": 5413,
@@ -106,6 +111,7 @@
       "default_flow_bytes": 15042,
       "memory_flow_bytes": 17990,
       "agent_read_bytes": {
+        "idd-explorer": 2629,
         "idd-worker": 13949,
         "review-change": 4706,
         "review-correction": 5322,
@@ -125,6 +131,7 @@
       "default_flow_bytes": 15044,
       "memory_flow_bytes": 17992,
       "agent_read_bytes": {
+        "idd-explorer": 2713,
         "idd-worker": 14044,
         "review-change": 4801,
         "review-correction": 5417,
@@ -1293,6 +1300,41 @@
         ]
       },
       "reason": "E4.13: agente nuevo que construye un cambio IDD; lee la skill idd"
+    },
+    {
+      "version": "2.195.0",
+      "metric": "agent_read_bytes.idd-explorer",
+      "targets": {
+        "claude": [
+          null,
+          2668
+        ],
+        "vscode": [
+          null,
+          2810
+        ],
+        "github-copilot": [
+          null,
+          2663
+        ],
+        "opencode": [
+          null,
+          2676
+        ],
+        "codex": [
+          null,
+          2694
+        ],
+        "cursor": [
+          null,
+          2629
+        ],
+        "antigravity": [
+          null,
+          2713
+        ]
+      },
+      "reason": "E1.129: el explorador de solo lectura que hace la lectura previa de la regla 1"
     }
   ]
 }

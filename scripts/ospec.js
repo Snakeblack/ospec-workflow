@@ -1695,7 +1695,8 @@ function nextTeamContext(root) {
 }
 
 // The `delegation` of idd/config.yaml, which decides whether ospec next hands
-// the build to the worker. A configuration that does not parse leaves it out,
+// the build to the worker, and the reading before a change to the explorer.
+// A configuration that does not parse leaves it out,
 // as it leaves out the team.
 function nextDelegation(root) {
   try {
@@ -1706,7 +1707,7 @@ function nextDelegation(root) {
   }
 }
 
-// Who builds the step, when ospec next delegates it.
+// Who works the step, when ospec next delegates it.
 function describeDelegation(next) {
   return next.delegation ? [`delegate: ${next.delegation.agent}: ${next.delegation.how}`] : [];
 }
@@ -1899,7 +1900,7 @@ async function run(command, positionals, values) {
       throw error;
     }
     if (next.change) return changeNext(root, states.find((state) => state.change === next.change));
-    const project = nextForProject(states, { projectFiles: FOUNDATION_STEPS.includes(next.next_step.action) ? readProjectFiles(root) : undefined });
+    const project = nextForProject(states, { projectFiles: FOUNDATION_STEPS.includes(next.next_step.action) ? readProjectFiles(root) : undefined, ...nextDelegation(root) });
     return project.next_step.action === "open-change" ? withExecutionMode(root, project) : project;
   }
   if (command === "signals") return signals(root, values);

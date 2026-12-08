@@ -65,7 +65,8 @@ module.exports = {
     withoutExecute: "off",
   },
 
-  // Read-only review subagents must not inherit user MCP tools.
+  // Read-only subagents, the reviewers and the IDD explorer, must not inherit
+  // user MCP tools.
   agentIsolatedMcp: {
     agents: [
       "review-change",
@@ -74,6 +75,7 @@ module.exports = {
       "review-runtime",
       "review-evolution",
       "review-efficiency",
+      "idd-explorer",
     ],
   },
 

@@ -37,12 +37,12 @@ delete anything under `idd/` by hand.
 
 ## Rules
 
-1. Read the code the request touches, then list its open facts: each behavior
-   that neither the request nor the code settles and that a careful engineer
-   would ask about. Look for defaults, invalid or edge input, error versus
-   silent handling, normalization (case, rounding, order), who may do it, and
-   whether existing behavior, output or a published API may change. Do not
-   decide them yourself.
+1. Run `ospec next`, then read the code the request touches and list its open
+   facts: behaviors neither the request nor the code settles that a careful
+   engineer would ask about. Look for defaults, invalid or edge input, error
+   versus silent handling, normalization (case, rounding, order), who may do
+   it and whether existing behavior, output or a published API may change.
+   Decide none yourself.
 2. Open the change: pick a short kebab-case id from the request and record
    the intent with `ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" --request "<the user's words>"`
    plus the open facts, one `--open-fact "<question>"` each, or

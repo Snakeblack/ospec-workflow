@@ -314,6 +314,21 @@ function delegationOf(state, nextStep, delegation) {
   };
 }
 
+// The reading of rule 1 before a change opens, handed under the same
+// `delegation: auto` to a read-only explorer with its own context window: it
+// gets the user's request and returns the paths, cites and candidate open
+// facts record intent takes. Without a change there is no kind or floor yet,
+// so the reading is handed over on every open-change step.
+const EXPLORER_AGENT = "idd-explorer";
+
+function explorationOf(delegation) {
+  if (delegation !== "auto") return null;
+  return {
+    agent: EXPLORER_AGENT,
+    how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill and hand the reading of rule 1 to the ${EXPLORER_AGENT} agent with only the user's request, word for word; open the change from its return, without rereading what it cites`,
+  };
+}
+
 function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation } = {}) {
   const pending = state.obligations
     .filter((obligation) => obligation.status === "pending")
@@ -409,6 +424,8 @@ function nextForProject(states, { change, ...context } = {}) {
     const feature = { command: featureCommand(categories), how: COVERAGE_RULES, categories };
     if (omitted.length > 0) Object.assign(feature, { omitted, reason });
     const result = { change: null, next_step: { action: "open-change", command: `ospec record intent --change <id> ${INTENT_FIELDS}`, feature } };
+    const exploration = explorationOf(context.delegation);
+    if (exploration) result.delegation = exploration;
     const foundation = foundationSuggestion(context.projectFiles);
     if (foundation) result.suggestions = [foundation];
     return result;

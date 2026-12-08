@@ -108,12 +108,15 @@ test("REQ-generator-005 duplicate YAML agent keys are rejected before overwrite"
   );
 });
 
-// The IDD worker builds what the main session would build: it ships without
-// SDD, in the session tier. It runs on the session model on every target
-// until the user assigns that tier a model, whatever the other tiers carry.
-test("the IDD worker ships in every install and carries a model only when the user assigns the session tier", t => {
+// The IDD worker builds what the main session would build, and the IDD
+// explorer reads what it would read before a change: both ship without SDD,
+// in the session tier. They run on the session model on every target until
+// the user assigns that tier a model, whatever the other tiers carry.
+const SESSION_AGENTS = { "idd-worker": /ospec next --change <id> --json/, "idd-explorer": /at most 80 lines/ };
+
+test("the IDD worker and explorer ship in every install and carry a model only when the user assigns the session tier", t => {
   const models = parseModels(MODELS_TEXT);
-  assert.equal(models.agents["idd-worker"], "session");
+  for (const agent of Object.keys(SESSION_AGENTS)) assert.equal(models.agents[agent], "session", agent);
   assert.equal(models.tiers.session.codex, undefined, "no reasoning effort for a model ospec does not choose");
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-worker-model-"));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -122,16 +125,21 @@ test("the IDD worker ships in every install and carries a model only when the us
     for (const [label, options] of Object.entries({ plain: {}, others: { userModels }, sdd: { withSdd: true, userModels }, session: { userModels: { ...userModels, session: "user-session" } } })) {
       const out = path.join(base, target, label);
       assert.equal(runConfigure({ sourceDir: ROOT, target, outDir: out, validate: false, ...options }).exitCode, 0);
-      const generated = outputPath(out, target, "idd-worker");
-      assert.equal(fs.existsSync(generated), true, `${target}:${label}`);
-      const content = fs.readFileSync(generated, "utf8");
-      const expected = label === "session" ? "user-session" : undefined;
-      if (target === "codex") {
-        assert.doesNotMatch(content, /^model_(reasoning_effort|verbosity)\s*=/m, `${target}:${label}`);
-        if (expected) assert.match(content, /^model = "user-session"$/m, `${target}:${label}`);
-        else assert.doesNotMatch(content, /^model\s*=/m, `${target}:${label}`);
-      } else assert.deepEqual(modelField(generated) ?? undefined, expected, `${target}:${label}`);
-      assert.match(content, /ospec next --change <id> --json/, `${target}:${label} keeps the contract`);
+      for (const [agent, contract] of Object.entries(SESSION_AGENTS)) {
+        const where = `${target}:${label}:${agent}`;
+        const generated = outputPath(out, target, agent);
+        assert.equal(fs.existsSync(generated), true, where);
+        const content = fs.readFileSync(generated, "utf8");
+        const expected = label === "session" ? "user-session" : undefined;
+        if (target === "codex") {
+          assert.doesNotMatch(content, /^model_(reasoning_effort|verbosity)\s*=/m, where);
+          if (expected) assert.match(content, /^model = "user-session"$/m, where);
+          else assert.doesNotMatch(content, /^model\s*=/m, where);
+        } else assert.deepEqual(modelField(generated) ?? undefined, expected, where);
+        assert.match(content, contract, `${where} keeps the contract`);
+      }
+      // The explorer only reads: Cursor marks it read-only, as the reviewers.
+      if (target === "cursor") assert.equal(getField(parse(fs.readFileSync(outputPath(out, target, "idd-explorer"), "utf8")).frontmatter, "readonly")?.value, "true", `${target}:${label}`);
     }
   }
 });

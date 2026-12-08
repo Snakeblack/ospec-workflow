@@ -15,7 +15,8 @@ host, y un tier sin modelo hereda el de la sesión.
    al `model_reasoning_effort` y el `model_verbosity` de Codex.
 
 El tier `session` es para el trabajo que la sesión principal entrega a un agente
-(hoy, `idd-worker`, que construye un cambio de IDD). No trae alias en ningún
+(hoy, `idd-worker`, que construye un cambio de IDD, e `idd-explorer`, que lee
+el código antes de abrirlo). No trae alias en ningún
 host ni effort de Codex: sus agentes usan el modelo de la sesión hasta que le
 asignes uno.
 

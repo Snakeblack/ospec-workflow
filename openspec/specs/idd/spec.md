@@ -1434,8 +1434,8 @@ changes, and IDD MUST NOT read its configuration from `openspec/`, whose
 absent every key takes its default. Its top-level keys MUST be only `mode`
 (`idd` or `sdd`, the project mode of REQ-idd-001; absent means none),
 `strict_tdd` (`true` or `false`; absent, the team profile decides it and,
-without a profile, `false`), `delegation` (`off` or `auto`, who builds a
-change, REQ-idd-034; absent means `off`), `team` (the team profile of
+without a profile, `false`), `delegation` (`off` or `auto`, who reads before a
+change and who builds it, REQ-idd-034; absent means `off`), `team` (the team profile of
 REQ-idd-023),
 `delivery` (the `branching`, `integration_branch` and `production_branch` of
 REQ-idd-023, the `changelog` and `release` of REQ-idd-025 and the `language`
@@ -4336,11 +4336,28 @@ the build to that agent with only the change id, and that a session that
 already is that worker builds where it is. The text output MUST print it as a
 `delegate:` line.
 
+The reading of the code before a change opens (rule 1 of the protocol) is
+handed over under the same key. With `delegation: auto`, `ospec next` without
+an open change, whose step is `open-change`, MUST carry a `delegation` block
+whatever the request, since no kind or floor exists yet. The block MUST hold
+`agent`, `idd-explorer`, and `how`, which MUST say that the main session,
+where the host has subagents, reads `references/delegation.md` of the `idd`
+skill, hands that reading to the agent with only the user's request word for
+word, and opens the change from its return without rereading what it cites.
+The explorer MUST be read-only: it reads and searches, and records, runs and
+edits nothing. It MUST return fixed sections in at most 80 lines (the
+candidate kind, the ambiguity, the paths, the cites per category, the
+candidate open facts and what stays out of scope) and MUST decide no open
+fact. Its return MUST NOT be persisted: only what the main session records
+with `record intent` counts, and the main session MUST read only the range
+of a cite `record intent` refuses. Where the host has no subagents or the
+explorer fails, the main session MUST do the reading itself.
+
 With `delegation: off` or absent, with a configuration that does not parse,
 for a `docs` change or one on the `direct` floor, and on every other step
 (`ask-open-facts`, `resolve-gate`, `declare-plan`, `configure-checks`, the
-`trust-review` and `living-doc` obligations, `close`, `abandon`, `none`), the
-result MUST NOT
+`trust-review` and `living-doc` obligations, `close`, `abandon`, `none`,
+`choose-change`), the result MUST NOT
 carry the block and MUST be the one it would be without this requirement.
 The block changes no obligation, gate or evidence: `delegation` MUST NOT be
 among the settings `checks-changed` compares (REQ-idd-014), and a change MUST
@@ -4351,6 +4368,14 @@ close with the same evidence whoever built it.
 - GIVEN `delegation: auto` and a bug whose plan is declared
 - WHEN `ospec next` runs
 - THEN it MUST return `delegation` with the agent `idd-worker` and its `how`
+- AND the rest of the result MUST be the one `delegation: off` gives
+
+#### Scenario: Next hands the reading before a change to the explorer
+
+- GIVEN `delegation: auto` and no open change
+- WHEN `ospec next` runs
+- THEN it MUST return `delegation` with the agent `idd-explorer` and its `how`
+- AND the text output MUST print it as a `delegate:` line
 - AND the rest of the result MUST be the one `delegation: off` gives
 
 #### Scenario: What the main session keeps
@@ -4369,5 +4394,6 @@ close with the same evidence whoever built it.
 #### Scenario: Off by default
 
 - GIVEN an `idd/config.yaml` without `delegation`
-- WHEN `ospec next` runs on a change with a pending obligation
+- WHEN `ospec next` runs on a change with a pending obligation, or without an
+  open change
 - THEN its result and its text output MUST be the ones of the previous version

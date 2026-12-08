@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Con delegation: auto, ospec next sin cambio abierto delega la lectura previa de la regla 1 en un explorador de solo lectura con ventana propia, que devuelve las rutas, las citas ruta:línea por categoría y los hechos abiertos candidatos que pide ospec record intent (intent-read-explorer)
+
 ## [2.195.0] - 2026-12-08
 
 ### Added

@@ -11,6 +11,7 @@ const path = require("node:path");
 
 const { answerSignalOf, foundationSuggestion, nextForChange, nextForProject, statusOf } = require("./idd-next.js");
 const { recordEvidence, recordGate, recordImpact, recordIntent, recordPlan, recordReferences, recordSignal } = require("./idd-record.js");
+const { FEATURE_CATEGORIES } = require("./idd-facts.js");
 
 const FIXTURES_DIR = path.join(__dirname, "..", "fixtures", "idd");
 const NO_OPEN_FACTS = Object.freeze({ noOpenFacts: true, basis: "The request fixes every behavior." });
@@ -734,6 +735,38 @@ test("[REQ-idd-034] a docs change, a gate, the plan, missing checks, the trust r
 
   // The worker builds up to the review and takes the build back after it.
   assert.strictEqual(auto({ ...bug, obligations: pending("boundary-tests", "trust-review", "checks-pass") }).delegation.agent, "idd-worker");
+});
+
+test("[REQ-idd-034] next hands the reading before a change to the explorer only under delegation: auto", () => {
+  const projectFiles = ["src/cli.js"];
+  const plain = nextForProject([], { projectFiles });
+  assert.strictEqual(plain.next_step.action, "open-change");
+  assert.ok(!("delegation" in plain));
+  assert.deepStrictEqual(nextForProject([], { projectFiles, delegation: "off" }), plain);
+
+  const result = nextForProject([], { projectFiles, delegation: "auto" });
+  assert.deepStrictEqual(Object.keys(result.delegation), ["agent", "how"]);
+  assert.strictEqual(result.delegation.agent, "idd-explorer");
+  for (const text of ["main session", "subagents", "references/delegation.md of the idd skill", "reading of rule 1", "only the user's request, word for word", "without rereading what it cites"]) {
+    assert.ok(result.delegation.how.includes(text), `how must say: ${text}`);
+  }
+  const { delegation, ...rest } = result;
+  assert.deepStrictEqual(rest, plain, "the block changes nothing else");
+  // The foundation suggestion of an empty project stays beside it.
+  assert.deepStrictEqual(nextForProject([], { delegation: "auto" }).suggestions, nextForProject([]).suggestions);
+
+  // With changes open there is nothing to explore: choosing one is not opening one.
+  const open = (change) => recordIntent(null, { change, kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }).state;
+  const choose = nextForProject([open("a-change"), open("b-change")], { delegation: "auto" });
+  assert.strictEqual(choose.next_step.action, "choose-change");
+  assert.ok(!("delegation" in choose));
+});
+
+test("[REQ-idd-034] the explorer agent asks for every category a feature covers", () => {
+  const explorer = fs.readFileSync(path.join(__dirname, "..", "..", "agents", "idd-explorer.agent.md"), "utf8");
+  for (const { id } of FEATURE_CATEGORIES) assert.ok(explorer.includes(`\`${id}\``), `the explorer names ${id}`);
+  assert.match(explorer, /^tools: \['read', 'search'\]$/m, "the explorer only reads and searches");
+  assert.match(explorer, /at most 80 lines/);
 });
 
 test("the check step closes in the same call only while the rest is check evidence or the living document (E4.15)", () => {

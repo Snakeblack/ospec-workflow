@@ -54,8 +54,10 @@ agents:
   review-efficiency: premium
 
   # Session:
-  # The IDD worker builds what the main session would build.
+  # The IDD worker builds what the main session would build, and the IDD
+  # explorer reads what it would read before opening a change.
   idd-worker: session
+  idd-explorer: session
 
   _default: premium
 
