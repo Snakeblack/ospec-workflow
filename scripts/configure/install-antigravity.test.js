@@ -244,7 +244,7 @@ test("main forwards validated --model tier aliases, prints Modelos, and rejects 
   });
   assert.equal(ok, 0, err.join(""));
   assert.deepEqual(seen, [{ cheap: "flash_lite" }]);
-  assert.match(out.join(""), /Modelos\s+premium alias por defecto · default alias por defecto · cheap flash_lite/);
+  assert.match(out.join(""), /Modelos\s+premium alias por defecto · default alias por defecto · cheap flash_lite · session heredado/);
   let called = false;
   assert.equal(main(["--dry-run", "--dest", path.join(root, "d"), "--model", "premium=gemini-4-neon-high"], { ...base, runConfigure: () => { called = true; return { exitCode: 0 }; } }), 2);
   assert.equal(called, false);

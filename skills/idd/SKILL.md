@@ -28,7 +28,7 @@ delete anything under `idd/` by hand.
   --change <id>` gives it in full when you resume. Its `next_step.how` tells
   how to proceed: run the command that records the evidence or, for
   `configure-checks`, propose a check command as `references/checks.md` says;
-  without one no IDD change can close. Follow it.
+  without one no IDD change can close. Follow it; `delegation.how` comes first.
 - An obligation is satisfied only by evidence the CLI records from a run it
   observes (`ospec run`, `ospec check`, `ospec review`). Saying that tests
   pass satisfies nothing.

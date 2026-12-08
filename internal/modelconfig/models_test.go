@@ -17,6 +17,7 @@ func TestResolveModelTier(t *testing.T) {
 	}{
 		{"sdd-design", "premium"},
 		{"sdd-apply", "default"},
+		{"idd-worker", "session"},
 	}
 
 	for _, tc := range cases {

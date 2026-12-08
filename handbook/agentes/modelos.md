@@ -5,11 +5,11 @@ sidebar:
 
 # Ruteo de modelos
 
-> **En pocas palabras:** cada agente de ospec pertenece a un tier (`cheap`, `default` o `premium`) según cuánto razonamiento necesita. ospec no trae nombres de modelo, salvo los alias de Claude: en el resto de herramientas eres tú quien asigna un modelo a cada tier, y un tier sin modelo usa el de tu sesión. En IDD casi todo lo hace el asistente principal con el modelo que tú elijas; los tiers solo afectan a los revisores y, en SDD, a los agentes de fase.
+> **En pocas palabras:** cada agente de ospec pertenece a un tier (`cheap`, `default` o `premium`) según cuánto razonamiento necesita, o al tier `session`, que usa el modelo de tu sesión. ospec no trae nombres de modelo, salvo los alias de Claude: en el resto de herramientas eres tú quien asigna un modelo a cada tier, y un tier sin modelo usa el de tu sesión. En IDD casi todo lo hace el asistente principal con el modelo que tú elijas; los tiers solo afectan a los revisores, al worker que construye y, en SDD, a los agentes de fase.
 
 ---
 
-## Los tres tiers
+## Los tiers
 
 ```mermaid
 flowchart LR
@@ -17,10 +17,12 @@ flowchart LR
     T e2@--> C["cheap\ntrabajo acotado\no mecánico"]
     T e3@--> D["default\ntrabajo frecuente\ncon razonamiento"]
     T e4@--> P["premium\ndecisiones poco\nfrecuentes y de alto impacto"]
+    T e5@--> S["session\nlo que construiría\nla sesión principal"]
     e1@{ animate: true }
     e2@{ animate: true }
     e3@{ animate: true }
     e4@{ animate: true }
+    e5@{ animate: true }
 ```
 
 | Tier | Agentes | Claude | Otras herramientas |
@@ -28,12 +30,15 @@ flowchart LR
 | `cheap` | En SDD: `sdd-init`, `sdd-explore`, `sdd-tasks`, `sdd-archive`, `sdd-onboard` y el agente `handbook` | `haiku` | El modelo que asignes, o el de la sesión |
 | `default` | En SDD: el orquestador, `sdd-spec`, `sdd-clarify`, `sdd-apply`, `sdd-reconcile` y `sdd-baseline` | `sonnet` | El modelo que asignes, o el de la sesión |
 | `premium` | Los seis revisores (`review-change`, `review-trust`, `review-correction`, `review-runtime`, `review-evolution` y `review-efficiency`); en SDD, `sdd-propose`, `sdd-design`, `sdd-verify`, `sdd-workspace` y el agente `foundation` | `opus` | El modelo que asignes, o el de la sesión |
+| `session` | `idd-worker`, que construye un cambio de IDD | El de la sesión, o el que asignes | El de la sesión, o el que asignes |
 
-En Codex, cada tier lleva además su esfuerzo de razonamiento (`high` en `premium` y `default`, `low` en `cheap`).
+En Codex, cada tier lleva además su esfuerzo de razonamiento (`high` en `premium` y `default`, `low` en `cheap`); `session` no lleva ninguno.
 
 ### En IDD
 
 IDD no tiene agentes de fase. El asistente principal, con el modelo de tu sesión, lleva el cambio y también ejecuta la skill `foundation`. Solo los revisores que delega usan su tier: `review-trust` y `review-correction`, ambos `premium`, porque la review es la última barrera antes de cerrar un cambio. En Claude corren con `opus`; en las demás herramientas, con el modelo que asignes a `premium`.
+
+El agente `idd-worker`, que construye el cambio cuando el proyecto declara `delegation: auto`, está en el tier `session`: usa el modelo de tu sesión en todas las herramientas, asignes lo que asignes a los otros tiers. Si quieres que construya con otro modelo, asígnaselo a ese tier (`--model session=<modelo>`). Dejarlo sin modelo es lo normal, así que el instalador no te lo pide.
 
 ---
 

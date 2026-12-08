@@ -10,7 +10,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { ANTIGRAVITY_MODEL_TIERS, KNOWN_TIERS } = require("./model-resolver.js");
+const { ANTIGRAVITY_MODEL_TIERS, KNOWN_TIERS, SESSION_TIER } = require("./model-resolver.js");
 
 const ASSIGNABLE_HOSTS = ["claude", "codex", "opencode", "cursor", "vscode", "github-copilot", "antigravity"];
 // A model name is free text, as the host spells it, but one line of at most
@@ -170,7 +170,8 @@ function parseModelFlags(argv) {
 }
 
 // One call per installer: persist the --model flags and read the assignment
-// for the host. `unassigned` lists the tiers whose agents inherit. With
+// for the host. `unassigned` lists the tiers whose agents inherit for want of
+// a model; the session tier inherits by design and is never listed. With
 // `persist: false` (a dry run) the flags apply to this run only.
 function prepareUserModels(argv, host, { persist = true, ...options } = {}) {
   const flags = parseModelFlags(argv);
@@ -207,7 +208,7 @@ function prepareUserModels(argv, host, { persist = true, ...options } = {}) {
     }
   }
   // Claude and Antigravity fall back to the stable aliases in models.yaml.
-  result.unassigned = host === "claude" || host === "antigravity" ? [] : KNOWN_TIERS.filter(tier => !result.userModels[tier]);
+  result.unassigned = host === "claude" || host === "antigravity" ? [] : KNOWN_TIERS.filter(tier => tier !== SESSION_TIER && !result.userModels[tier]);
   return result;
 }
 

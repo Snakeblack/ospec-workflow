@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- IDD delega la construcción de un cambio en un subagente worker con ventana de contexto propia; el hilo principal conserva la intención, los hechos abiertos, los gates, el review, el cierre y la entrega (worker-delegation)
+
 ## [2.194.0] - 2026-12-08
 
 ### Added

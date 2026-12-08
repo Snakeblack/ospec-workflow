@@ -13,7 +13,9 @@ const { BRANCHING_VALUES, CHANGELOG_NONE, RELEASE_VALUES, teamDefaults, validate
 const { isBlockScalarHeader, opaqueScalarLines } = require("./yaml-lite.js");
 
 const CONFIG_FILE = `${CHANGE_ROOT}/config.yaml`;
-const CONFIG_KEYS = Object.freeze(["mode", "strict_tdd", "team", "delivery", "checks", "impact", "contracts"]);
+const CONFIG_KEYS = Object.freeze(["mode", "strict_tdd", "delegation", "team", "delivery", "checks", "impact", "contracts"]);
+// Whether `ospec next` hands the build of a change to the worker agent.
+const DELEGATION_VALUES = Object.freeze(["off", "auto"]);
 const SECTION_KEYS = new Set(["team", "delivery", "checks", "impact", "contracts"]);
 
 class IddConfigError extends Error {
@@ -268,6 +270,8 @@ function parseIddConfig(text) {
   }
   // An explicit strict_tdd wins; without it the team profile decides (REQ-idd-023).
   const strictTdd = "strict_tdd" in raw ? parseBoolean("strict_tdd", raw.strict_tdd) : team ? teamDefaults(team).strict_tdd : false;
+  const delegation = raw.delegation ?? "off";
+  if (!DELEGATION_VALUES.includes(delegation)) throw new IddConfigError(`delegation must be ${DELEGATION_VALUES.join(" or ")}, got ${delegation || "nothing"}`);
   const delivery = raw.delivery ? parseDelivery(raw.delivery.lines) : { ...NO_DELIVERY };
   const checks = raw.checks ? parseChecks(raw.checks.lines) : [];
   const impact = raw.impact ? validateImpact(parseSection("impact", raw.impact.lines)) : {};
@@ -280,12 +284,13 @@ function parseIddConfig(text) {
       throw new IddConfigError(error.message);
     }
   }
-  return { mode, strictTdd, team, delivery, checks, impact, contracts };
+  return { mode, strictTdd, delegation, team, delivery, checks, impact, contracts };
 }
 
 module.exports = {
   CONFIG_FILE,
   CONFIG_KEYS,
+  DELEGATION_VALUES,
   IddConfigError,
   parseIddConfig,
 };

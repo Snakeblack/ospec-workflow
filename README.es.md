@@ -110,7 +110,7 @@ Desde un checkout del repositorio, usa Node.js 22+ y Go 1.26+:
 npm run setup:tui
 ```
 
-Elige un target, escribe el modelo de cada tier (`premium`, `default`, `cheap`) tal como lo nombra el host, revisa el resumen y activa **Install**. Usa las flechas para moverte entre tiers, Enter para continuar, Escape para volver atrás y Ctrl-C para cancelar; en la pantalla de modelos cualquier tecla imprimible forma parte del nombre. Volver atrás conserva lo escrito; cancelar antes de Install no escribe ficheros. Install guarda los modelos en tu configuración de usuario (`~/.config/ospec/models.yaml`, o `%APPDATA%\ospec\models.yaml` en Windows), igual que el `--model <tier>=<modelo>` de un instalador; un tier vacío hereda el modelo de la sesión (Claude usa sus alias). La disponibilidad de modelos y la autenticación del host quedan fuera de este flujo, y los binarios independientes quedan fuera del MVP.
+Elige un target, escribe el modelo de cada tier (`premium`, `default`, `cheap` y `session`, que lo normal es dejar vacío) tal como lo nombra el host, revisa el resumen y activa **Install**. Usa las flechas para moverte entre tiers, Enter para continuar, Escape para volver atrás y Ctrl-C para cancelar; en la pantalla de modelos cualquier tecla imprimible forma parte del nombre. Volver atrás conserva lo escrito; cancelar antes de Install no escribe ficheros. Install guarda los modelos en tu configuración de usuario (`~/.config/ospec/models.yaml`, o `%APPDATA%\ospec\models.yaml` en Windows), igual que el `--model <tier>=<modelo>` de un instalador; un tier vacío hereda el modelo de la sesión (Claude usa sus alias). La disponibilidad de modelos y la autenticación del host quedan fuera de este flujo, y los binarios independientes quedan fuera del MVP.
 
 ---
 

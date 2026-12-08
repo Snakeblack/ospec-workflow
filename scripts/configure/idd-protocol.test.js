@@ -25,6 +25,7 @@ const ARCHITECTURE = (target) => skillPath(target, "idd/references/architecture.
 const OPEN_FACTS = (target) => skillPath(target, "idd/references/open-facts.md");
 const APPROVALS = (target) => skillPath(target, "idd/references/approvals.md");
 const CHECKS = (target) => skillPath(target, "idd/references/checks.md");
+const DELEGATION = (target) => skillPath(target, "idd/references/delegation.md");
 const MAX_PROTOCOL_BYTES = 12 * 1024;
 // Measured with CRLF, as a Windows checkout has it, so an excess fails on
 // every platform and not only on the Windows runners.
@@ -262,6 +263,26 @@ for (const target of Object.keys(ROUTERS)) {
     assert.match(checks, /If the user declines, restore `idd\/config\.yaml` as it\s+was/, `${target}: a declined command leaves no configuration`);
     assert.match(checks, /preserve its other keys and\s+checks/, `${target}: a written command must retain existing configuration`);
     assert.match(checks, /Do not infer\s+consent from a manifest, lockfile or passing test/, `${target}: consent is never inferred`);
+    // The build handed to a worker (REQ-idd-034): the CLI decides it and the
+    // main session keeps the user, the review and the close.
+    // The protocol only says that the block comes first: its `how`, which the
+    // CLI writes, names the reference (the flow budget has no room for more).
+    assert.match(protocol, /without one no IDD change can close\. Follow it; `delegation\.how` comes first\./, `${target}: the protocol follows the delegation of next`);
+    const delegation = (byPath.get(DELEGATION(target)) || "").replace(/\s+/g, " ");
+    assert.ok(delegation, `${target}: ${DELEGATION(target)} is not shipped`);
+    for (const rule of [
+      /never delegate without the block, and never ask the user whether to/,
+      /with the change id as the whole task/,
+      /On a host without subagents, or when the agent cannot be launched, build in the main session/,
+      /every gate and the user's answers, the `trust-review` obligation, `ospec close`, the delivery/,
+      /Trust none of it as evidence: run `ospec next --change <id>` and act on what it says/,
+      /Hand the build back only when `next` returns `delegation` again/,
+      /Resume the same worker where the host can continue a subagent[^.]*; elsewhere launch a new one with the change id/,
+      /gets one more hand-over/,
+      /build the rest in the main session and tell the user the worker stopped twice/,
+    ]) {
+      assert.match(delegation, rule, `${target}: the delegation reference must keep ${rule}`);
+    }
     const repositories = byPath.get(REPOSITORY(target)).replace(/\s+/g, " ");
     assert.match(repositories, /## Several services or repositories/, `${target}: the repository reference keeps the multi-repository rules`);
     assert.match(repositories, /one IDD change per repository, each closed on its own evidence/, `${target}: one change per repository`);
@@ -304,12 +325,16 @@ for (const target of Object.keys(ROUTERS)) {
     assert.match(byPath.get(FOUNDATION(target)).replace(/\s+/g, " "), rule, `${target}: foundation sets the conversation language`);
   });
 
-  test(`${target}: only the IDD protocol, the foundation and registry skills and the SDD handlers carry the runtime marker`, (t) => {
+  test(`${target}: only the IDD protocol and its worker, the foundation and registry skills and the SDD handlers carry the runtime marker`, (t) => {
     const { byPath } = generate(t, target);
     // The `_shared` SDD handlers ship without --with-sdd too (PR4c names the runtime there).
     const sharedPrefix = skillPath(target, "_shared/");
     const carriers = [...byPath].filter(([file, content]) => content.includes(RUNTIME_DIR_MARKER) && !file.startsWith(sharedPrefix)).map(([file]) => file);
-    assert.deepEqual(carriers, target === "claude" ? [] : [FOUNDATION(target), PROTOCOL(target), REGISTRY(target)], target);
+    // The worker agent names the CLI it runs, as the protocol does.
+    const worker = [...byPath.keys()].find((file) => /(^|\/)idd-worker\.(agent\.md|md|toml)$/.test(file));
+    assert.ok(worker, `${target}: the IDD worker agent is not shipped`);
+    assert.deepEqual(carriers.sort(), target === "claude" ? [] : [FOUNDATION(target), PROTOCOL(target), REGISTRY(target), worker].sort(), target);
+    assert.ok(byPath.get(worker).includes(target === "claude" ? "${CLAUDE_PLUGIN_ROOT}/bin/ospec" : `${RUNTIME_DIR_MARKER}/bin/ospec`), `${target}: the worker names the installed ospec CLI`);
     assert.ok(!byPath.get(PROTOCOL(target)).includes(SHARED_DIR_MARKER), `${target}: protocol needs no _shared handler`);
   });
 }

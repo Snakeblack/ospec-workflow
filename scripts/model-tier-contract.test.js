@@ -108,6 +108,34 @@ test("REQ-generator-005 duplicate YAML agent keys are rejected before overwrite"
   );
 });
 
+// The IDD worker builds what the main session would build: it ships without
+// SDD, in the session tier. It runs on the session model on every target
+// until the user assigns that tier a model, whatever the other tiers carry.
+test("the IDD worker ships in every install and carries a model only when the user assigns the session tier", t => {
+  const models = parseModels(MODELS_TEXT);
+  assert.equal(models.agents["idd-worker"], "session");
+  assert.equal(models.tiers.session.codex, undefined, "no reasoning effort for a model ospec does not choose");
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-worker-model-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const userModels = { premium: "user-premium", default: "user-default", cheap: "user-cheap" };
+  for (const target of ["claude", "vscode", "github-copilot", "opencode", "codex", "cursor"]) {
+    for (const [label, options] of Object.entries({ plain: {}, others: { userModels }, sdd: { withSdd: true, userModels }, session: { userModels: { ...userModels, session: "user-session" } } })) {
+      const out = path.join(base, target, label);
+      assert.equal(runConfigure({ sourceDir: ROOT, target, outDir: out, validate: false, ...options }).exitCode, 0);
+      const generated = outputPath(out, target, "idd-worker");
+      assert.equal(fs.existsSync(generated), true, `${target}:${label}`);
+      const content = fs.readFileSync(generated, "utf8");
+      const expected = label === "session" ? "user-session" : undefined;
+      if (target === "codex") {
+        assert.doesNotMatch(content, /^model_(reasoning_effort|verbosity)\s*=/m, `${target}:${label}`);
+        if (expected) assert.match(content, /^model = "user-session"$/m, `${target}:${label}`);
+        else assert.doesNotMatch(content, /^model\s*=/m, `${target}:${label}`);
+      } else assert.deepEqual(modelField(generated) ?? undefined, expected, `${target}:${label}`);
+      assert.match(content, /ospec next --change <id> --json/, `${target}:${label} keeps the contract`);
+    }
+  }
+});
+
 // E4.12: no target gets a model name the user did not choose. Claude keeps
 // the alias of each tier; the rest inherit until the user assigns a model.
 const USER_MODELS = { premium: "user-premium", default: "user-default", cheap: "user-cheap" };

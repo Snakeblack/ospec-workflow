@@ -112,7 +112,7 @@ test("the summary shows each tier's model and says how to assign the rest", () =
   reportModels(reporter, { userModels: { cheap: "composer" }, unassigned: ["premium", "default"], warning: "se ignora x", file: "/h/.config/ospec/models.yaml" }, "cursor");
   reporter.finish(0);
   const text = out.join("");
-  assert.match(text, /Modelos\s+premium heredado · default heredado · cheap composer/);
+  assert.match(text, /Modelos\s+premium heredado · default heredado · cheap composer · session heredado/);
   assert.match(text, /Asigna un modelo a premium, default con --model <tier>=<modelo> o con npm run setup:tui; se guarda en \/h\/\.config\/ospec\/models\.yaml/);
   assert.match(text, /aviso: se ignora x/);
 });

@@ -1434,7 +1434,9 @@ changes, and IDD MUST NOT read its configuration from `openspec/`, whose
 absent every key takes its default. Its top-level keys MUST be only `mode`
 (`idd` or `sdd`, the project mode of REQ-idd-001; absent means none),
 `strict_tdd` (`true` or `false`; absent, the team profile decides it and,
-without a profile, `false`), `team` (the team profile of REQ-idd-023),
+without a profile, `false`), `delegation` (`off` or `auto`, who builds a
+change, REQ-idd-034; absent means `off`), `team` (the team profile of
+REQ-idd-023),
 `delivery` (the `branching`, `integration_branch` and `production_branch` of
 REQ-idd-023, the `changelog` and `release` of REQ-idd-025 and the `language`
 of REQ-idd-029; absent, the profile decides or recommends them, except the
@@ -4316,3 +4318,56 @@ writes nothing. The content declares only its version (ADR 0012).
   through a symbolic link
 - WHEN `ospec content` runs
 - THEN it MUST exit 1 with `content-invalid` at the line of the image
+
+### Requirement: Delegated Build {#REQ-idd-034}
+
+`ospec next` and the next step every command that writes a change returns
+MUST decide whether the build of that change is handed to a worker agent with
+its own context window, from the `delegation` of `idd/config.yaml`
+(REQ-idd-013) and the state alone; the agent MUST NOT be asked to judge it and
+the user MUST NOT be asked on each change. With `delegation: auto` the result
+MUST carry a `delegation` block when the next step is `satisfy-obligation`
+for an obligation other than `trust-review` and `living-doc`, which `close`
+confirms, the kind of the change is not `docs` and its ceremony floor is not
+`direct`. The block MUST hold `agent`,
+`idd-worker`, and `how`, which MUST say that the main session, where the host
+has subagents, reads `references/delegation.md` of the `idd` skill and hands
+the build to that agent with only the change id, and that a session that
+already is that worker builds where it is. The text output MUST print it as a
+`delegate:` line.
+
+With `delegation: off` or absent, with a configuration that does not parse,
+for a `docs` change or one on the `direct` floor, and on every other step
+(`ask-open-facts`, `resolve-gate`, `declare-plan`, `configure-checks`, the
+`trust-review` and `living-doc` obligations, `close`, `abandon`, `none`), the
+result MUST NOT
+carry the block and MUST be the one it would be without this requirement.
+The block changes no obligation, gate or evidence: `delegation` MUST NOT be
+among the settings `checks-changed` compares (REQ-idd-014), and a change MUST
+close with the same evidence whoever built it.
+
+#### Scenario: Next hands the build to the worker
+
+- GIVEN `delegation: auto` and a bug whose plan is declared
+- WHEN `ospec next` runs
+- THEN it MUST return `delegation` with the agent `idd-worker` and its `how`
+- AND the rest of the result MUST be the one `delegation: off` gives
+
+#### Scenario: What the main session keeps
+
+- GIVEN `delegation: auto` and a change with an open gate, or whose next
+  obligation is `trust-review` or `living-doc`, or with nothing pending
+- WHEN `ospec next` runs
+- THEN it MUST NOT return `delegation`
+
+#### Scenario: A docs change is built where it is
+
+- GIVEN `delegation: auto` and a change of kind `docs`
+- WHEN `ospec next` runs
+- THEN it MUST NOT return `delegation`
+
+#### Scenario: Off by default
+
+- GIVEN an `idd/config.yaml` without `delegation`
+- WHEN `ospec next` runs on a change with a pending obligation
+- THEN its result and its text output MUST be the ones of the previous version

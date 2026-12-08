@@ -16,14 +16,14 @@ function cleanHome(t) {
 test("the live plan offers every model tier on each assignable host, with no model name but Claude's and Antigravity's aliases", (t) => {
   const plan = buildPlan({ sourceDir: process.cwd(), userModelsOptions: cleanHome(t) });
   const expectedFallbacks = {
-    claude: ["opus", "sonnet", "haiku"],
-    antigravity: ["pro", "inherit", "flash"],
+    claude: ["opus", "sonnet", "haiku", "inherit"],
+    antigravity: ["pro", "inherit", "flash", "inherit"],
   };
   for (const id of ["claude", "codex", "opencode", "cursor", "vscode", "github-copilot", "antigravity"]) {
     const target = plan.targets.find(item => item.id === id);
-    assert.deepEqual(target.tiers.map(tier => tier.id), ["premium", "default", "cheap"], id);
+    assert.deepEqual(target.tiers.map(tier => tier.id), ["premium", "default", "cheap", "session"], id);
     assert.ok(target.tiers.every(tier => tier.value === "" && tier.agents.length > 0), id);
-    assert.deepEqual(target.tiers.map(tier => tier.fallback), expectedFallbacks[id] || ["", "", ""], id);
+    assert.deepEqual(target.tiers.map(tier => tier.fallback), expectedFallbacks[id] || ["", "", "", ""], id);
   }
 });
 

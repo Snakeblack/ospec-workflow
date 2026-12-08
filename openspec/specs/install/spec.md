@@ -841,7 +841,7 @@ When filesystem mutations fail or exhaust retries across any installer phase (in
 The system MUST provide a Go TUI that receives seven supported targets from its
 adapter and schedules exactly one target per run. An assignable target (Claude,
 Codex, OpenCode, Cursor, VS Code, GitHub Copilot) MUST flow through one model entry
-per tier (`premium`, `default`, `cheap`) and review; Antigravity MUST show
+per tier (`premium`, `default`, `cheap`, `session`) and review; Antigravity MUST show
 inheritance and go straight to review. Back from any non-initial step MUST retain
 what the user typed.
 (Previously: the TUI flowed through presets, grouped per-agent model choices and
@@ -857,7 +857,7 @@ reasoning controls, E4.12.)
 
 - GIVEN the user selected an assignable target
 - WHEN the model screen is displayed
-- THEN it MUST list the three tiers with the agents each one serves and the user's current model
+- THEN it MUST list every tier with the agents each one serves and the user's current model
 - AND typing MUST edit only the focused tier, with every printable character (including `q`, `j` and `k`) part of the name
 
 #### Scenario: Inherited host omits model entry
@@ -894,7 +894,9 @@ an unknown host, tier, or invalid Antigravity alias, MUST be ignored with a visi
 overwritten. A `--dry-run` MUST apply the flags to that run only. An unassignable host always
 inherits and MUST refuse `--model`. An installation with model names that ospec wrote
 earlier is not migrated: its agents inherit, and the installer summary MUST list the
-models of each tier and say how to assign the tiers left to inherit.
+models of each tier and say how to assign the tiers left to inherit. The `session`
+tier (REQ-generator-005) inherits by design: it accepts a model like any other tier,
+and without one the summary MUST NOT list it among the tiers left to assign.
 (Previously: the plan declared finite per-agent model choices from the `models.yaml`
 catalog, applied per run without saving them.)
 
@@ -911,6 +913,13 @@ catalog, applied per run without saving them.)
 - WHEN that host is installed
 - THEN its agents of that tier MUST omit `model`
 - AND the summary MUST say how to assign that tier
+
+#### Scenario: The session tier is never left to assign
+
+- GIVEN no model is assigned to the `session` tier on any host
+- WHEN a host is installed
+- THEN the summary MUST show that tier as inherited and MUST NOT ask the user to assign it
+- AND `--model session=<model>` MUST save that model like any other tier's
 
 #### Scenario: A broken assignment is ignored, never overwritten
 

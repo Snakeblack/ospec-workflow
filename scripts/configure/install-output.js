@@ -18,6 +18,7 @@
 // host CLI output) print only with --verbose; warnings and errors always print.
 
 const { TARGET_APPS } = require("./install-engine.js");
+const { KNOWN_TIERS, SESSION_TIER } = require("../lib/model-resolver.js");
 
 const VERBOSE_FLAG = "--verbose";
 
@@ -199,7 +200,7 @@ function reportBuildFailure(reporter, result) {
 function reportModels(reporter, prepared, host) {
   if (prepared.warning) reporter.err.write(`aviso: ${prepared.warning}\n`);
   const fallback = host === "claude" || host === "antigravity" ? "alias por defecto" : "heredado";
-  reporter.set("Modelos", ["premium", "default", "cheap"].map((tier) => `${tier} ${prepared.userModels[tier] || fallback}`).join(" · "));
+  reporter.set("Modelos", KNOWN_TIERS.map((tier) => `${tier} ${prepared.userModels[tier] || (tier === SESSION_TIER ? "heredado" : fallback)}`).join(" · "));
   if (prepared.unassigned.length) {
     reporter.next(`Asigna un modelo a ${prepared.unassigned.join(", ")} con --model <tier>=<modelo> o con npm run setup:tui; se guarda en ${prepared.file}.`);
   }

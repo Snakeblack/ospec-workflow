@@ -11,6 +11,7 @@ const test = require("node:test");
 const { embedAgentReferences } = require("./agent-embed.js");
 const { buildTargetFiles } = require("./context-baseline.js");
 const { PROFILES } = require("../configure/cli.js");
+const { RUNTIME_DIR_MARKER } = require("./target-transform.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const AGENT_FILE = /(^|\/)agents\/([^/]+?)(\.agent\.md|\.md|\.toml)$/;
@@ -70,6 +71,11 @@ test("leaves artifacts, project paths and agents without a skill untouched", () 
 const OSPEC_SKILLS = fs.readdirSync(path.join(ROOT, "skills")).join("|");
 const OSPEC_PATH = new RegExp(`(^|[^A-Za-z0-9_.-])(skills\\/(${OSPEC_SKILLS})\\/|\\.\\.\\/_shared\\/|\\.\\/references\\/)`);
 
+// The IDD worker has no skill of its own to embed: it runs the installed
+// `idd` protocol, as the main session does, and names it under the runtime
+// directory, never by a path relative to the project.
+const PROTOCOL_RUNNERS = new Set(["idd-worker"]);
+
 function agentText(file) {
   if (!file.path.endsWith(".toml")) return file.content;
   const match = file.content.match(/developer_instructions = """\n([\s\S]*?)"""\n/);
@@ -97,6 +103,15 @@ for (const [target, profile] of Object.entries(PROFILES)) {
     for (const file of agents) {
       const name = file.path.match(AGENT_FILE)[2];
       const text = agentText({ ...file, content: file.content.replace(/\r\n/g, "\n") });
+
+      if (PROTOCOL_RUNNERS.has(name)) {
+        const installed = `${profile.runtime?.dir || RUNTIME_DIR_MARKER}/skills/idd/`;
+        assert.ok(text.includes(`\`${installed}SKILL.md\``), `${target}/${name}: the protocol is named under the runtime directory`);
+        const relative = text.split(installed).join("").split("\n").find((line) => OSPEC_PATH.test(line));
+        assert.equal(relative, undefined, `${target}/${name}: relative ospec path in "${relative}"`);
+        assert.doesNotMatch(text, /«[^»\n]+»/, `${target}/${name}: nothing is embedded`);
+        continue;
+      }
 
       const leak = text.split("\n").find((line) => OSPEC_PATH.test(line));
       assert.equal(leak, undefined, `${target}/${name}: relative ospec path in "${leak}"`);

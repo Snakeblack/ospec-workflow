@@ -693,6 +693,49 @@ test("the impact step names the first declared reference without an impact, then
   if (step.obligation === "adr-impact-declaration") assert.strictEqual(step.command, "ospec check --change evented --close");
 });
 
+test("[REQ-idd-034] next hands a buildable obligation to the worker only under delegation: auto", () => {
+  const state = stateFromFixture(loadFixtures().find((f) => f.id === "bug"));
+  const plain = nextForChange(state);
+  assert.strictEqual(plain.next_step.action, "satisfy-obligation");
+  assert.ok(!("delegation" in plain));
+  assert.deepStrictEqual(nextForChange(state, { delegation: "off" }), plain);
+
+  const result = nextForChange(state, { delegation: "auto" });
+  assert.deepStrictEqual(Object.keys(result.delegation), ["agent", "how"]);
+  assert.strictEqual(result.delegation.agent, "idd-worker");
+  for (const text of ["main session", "subagents", "references/delegation.md of the idd skill", "only the change id (bug)", "if you are that worker, build here"]) {
+    assert.ok(result.delegation.how.includes(text), `how must say: ${text}`);
+  }
+  const { delegation, ...rest } = result;
+  assert.deepStrictEqual(rest, plain, "the block changes nothing else");
+});
+
+test("[REQ-idd-034] a docs change, a gate, the plan, missing checks, the trust review, the living document and close stay in the main session", () => {
+  const auto = (state, context = {}) => nextForChange(state, { ...context, delegation: "auto" });
+  const same = (state, action, context) => {
+    assert.strictEqual(auto(state, context).next_step.action, action);
+    assert.deepStrictEqual(auto(state, context), nextForChange(state, context));
+  };
+  const pending = (...ids) => ids.map((id) => ({ id, signal: "always", status: "pending", evidence: [] }));
+  const bug = planned({ change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  assert.strictEqual(auto(bug).delegation.agent, "idd-worker");
+
+  // A docs change sits on the direct floor: it costs less than the hand-off.
+  same(planned({ change: "fix-typo", kind: "docs", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }), "satisfy-obligation");
+  same(stateFromFixture(loadFixtures().find((f) => f.id === "ambiguous-intent")), "resolve-gate");
+  same(recordGate(bug, { id: "user-decision", action: "open", reason: "which store?" }).state, "resolve-gate");
+  same(recordIntent(null, { change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }).state, "declare-plan");
+  same(bug, "configure-checks", { checks: [] });
+  same({ ...bug, obligations: pending("trust-review", "checks-pass") }, "satisfy-obligation");
+  // Only the living document is left: its step is ospec close.
+  same({ ...bug, obligations: pending("living-doc") }, "satisfy-obligation");
+  assert.strictEqual(auto({ ...bug, obligations: pending("checks-pass", "living-doc") }).delegation.agent, "idd-worker");
+  same(recordEvidence(bug, { id: "ev-1", kind: "check-run", obligation: "checks-pass", recordedAt: "t" }).state, "close");
+
+  // The worker builds up to the review and takes the build back after it.
+  assert.strictEqual(auto({ ...bug, obligations: pending("boundary-tests", "trust-review", "checks-pass") }).delegation.agent, "idd-worker");
+});
+
 test("the check step closes in the same call only while the rest is check evidence or the living document (E4.15)", () => {
   const base = planned({ change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
   const pending = (...ids) => ids.map((id) => ({ id, signal: "always", status: "pending", evidence: [] }));

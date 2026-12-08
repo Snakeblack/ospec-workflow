@@ -724,6 +724,7 @@ module.exports = {
   contractHits,
   contractPathHits,
   deriveSignals,
+  floorOf,
   inlineTests,
   isTestPath,
   kindMismatch,

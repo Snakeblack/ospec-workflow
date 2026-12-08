@@ -177,7 +177,7 @@ Cada ítem pide nombrar el cambio con la clave de su fase (`m2-<slug>` para `M2`
 
 ## La configuración: `idd/config.yaml`
 
-El fichero es opcional, pero sin al menos un check ningún cambio puede cerrar. Sus claves son `mode`, `strict_tdd`, `team`, `delivery`, `checks`, `impact` y `contracts`. Una clave desconocida o repetida se rechaza con `config-invalid`.
+El fichero es opcional, pero sin al menos un check ningún cambio puede cerrar. Sus claves son `mode`, `strict_tdd`, `delegation`, `team`, `delivery`, `checks`, `impact` y `contracts`. Una clave desconocida o repetida se rechaza con `config-invalid`.
 
 ```yaml
 checks:                 # lo que ejecuta ospec check, en orden
@@ -213,6 +213,7 @@ contracts:
 | `delivery` | Ramas, CHANGELOG y versiones. Ver [Entrega](/handbook/idd/entrega.md). |
 | `impact` | Las rutas de `public_contract`, `persistent_data` y `security_boundary`, además de `stack` (sustituye a los stacks detectados), `defaults: false` (quita los patrones base), `exclude` y `build_scripts` (los scripts de herramienta del proyecto, cuyas escrituras no activan `persistent-data`; sus rutas siguen contando para las demás señales). |
 | `contracts` | Dónde viven los documentos de contrato (`documents`). |
+| `delegation` | Quién construye el cambio. Con `auto`, `ospec next` entrega la construcción al agente `idd-worker`, que gasta su propia ventana de contexto; la intención, los gates, la revisión, el cierre y la entrega siguen en la sesión principal. Sin declarar vale `off` y todo se hace en la sesión principal. No aplica a los cambios `docs`. |
 | `mode` | `sdd` apaga IDD en el proyecto. |
 
 ### La primera vez: los checks

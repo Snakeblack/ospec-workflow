@@ -9,10 +9,13 @@
 // what does not age, Claude's aliases and Codex's reasoning effort. This module
 // validates structural invariants (complete SDD roster and known tiers) and
 // never re-asserts configurable agent, model, or reasoning-effort choices.
+// The `session` tier has no alias on any target: without a user model its
+// agents inherit, and that is its intended state, not a missing assignment.
 
 const OMIT = Symbol("model-omit");
 const INHERIT = "inherit";
-const KNOWN_TIERS = ["premium", "default", "cheap"];
+const SESSION_TIER = "session";
+const KNOWN_TIERS = ["premium", "default", "cheap", SESSION_TIER];
 const ANTIGRAVITY_MODEL_TIERS = Object.freeze(["pro", "inherit", "flash", "flash_lite"]);
 const REQUIRED_QUALITY_REVIEW_AGENTS = [
   "review-change",
@@ -42,7 +45,7 @@ const REQUIRED_SDD_AGENTS = [
   "sdd-workspace",
 ];
 function sddAgentsByTier(agents) {
-  const partition = { premium: [], default: [], cheap: [] };
+  const partition = Object.fromEntries(KNOWN_TIERS.map(tier => [tier, []]));
   const source = agents && typeof agents === "object" ? agents : {};
   for (const agent of REQUIRED_SDD_AGENTS) {
     const tier = source[agent];
@@ -126,6 +129,7 @@ module.exports = {
   REQUIRED_SDD_AGENTS,
   REQUIRED_QUALITY_REVIEW_AGENTS,
   KNOWN_TIERS,
+  SESSION_TIER,
   ANTIGRAVITY_MODEL_TIERS,
   OMIT,
 };

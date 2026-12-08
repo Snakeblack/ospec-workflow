@@ -1,8 +1,8 @@
 # Model Routing
 
 ospec no elige modelos por ti. Cada agente pertenece a un **tier** (`premium`,
-`default` o `cheap`). Tú decides qué modelo usa cada tier en cada host, y un tier
-sin modelo hereda el de la sesión.
+`default`, `cheap` o `session`). Tú decides qué modelo usa cada tier en cada
+host, y un tier sin modelo hereda el de la sesión.
 
 ## Qué viene con ospec (`models.yaml`)
 
@@ -13,6 +13,11 @@ sin modelo hereda el de la sesión.
 2. `tiers`: por tier, los alias estables que resuelve cada host —Claude
    (`opus`, `sonnet`, `haiku`) y Antigravity (`pro`, `inherit`, `flash`)— junto
    al `model_reasoning_effort` y el `model_verbosity` de Codex.
+
+El tier `session` es para el trabajo que la sesión principal entrega a un agente
+(hoy, `idd-worker`, que construye un cambio de IDD). No trae alias en ningún
+host ni effort de Codex: sus agentes usan el modelo de la sesión hasta que le
+asignes uno.
 
 No trae nombres de modelo de Codex, OpenCode, Cursor, VS Code ni GitHub Copilot,
 porque caducan y dependen de los proveedores de cada usuario. El validador solo
@@ -32,6 +37,9 @@ npm run setup:tui    # un campo por tier en el instalador guiado
 - El modelo se escribe tal como lo nombra el host: texto libre de una línea, de
   hasta 200 caracteres. ospec no lo compara con ningún catálogo.
 - `--model <tier>=` (vacío) quita el modelo de ese tier.
+- `--model session=<modelo>` da un modelo propio al tier `session`. Sin él
+  hereda, que es su estado normal: el instalador no lo cuenta entre los tiers
+  por asignar.
 - Con `--dry-run`, los flags valen solo para esa ejecución y no se guardan.
 - En Claude, `--model` sustituye el alias del tier (por ejemplo,
   `--model premium=fable`). Sin asignación, Claude usa los alias de `models.yaml`.
@@ -66,7 +74,8 @@ sobrescribe: corrígelo o bórralo antes de volver a usar `--model`.
 
 `scripts/lib/model-resolver.js` busca el tier del agente y aplica, por orden:
 
-1. el modelo que asignaste a ese tier en ese host, con el effort del tier en Codex;
+1. el modelo que asignaste a ese tier en ese host, con el effort del tier en
+   Codex si el tier lo trae;
 2. el alias del tier en Claude o Antigravity (salvo `inherit`, que omite `model`);
 3. nada: el generador no escribe `model` y el agente hereda el modelo de la sesión.
 
@@ -78,7 +87,8 @@ Antigravity. Solo los instaladores la pasan al generador.
 
 - **`claude`**: el alias como escalar en el frontmatter (`model: opus`).
 - **`codex`**: `model`, `model_reasoning_effort` y `model_verbosity` en el TOML del
-  agente. Sin modelo asignado no se escribe ninguno de los tres.
+  agente. Sin modelo asignado no se escribe ninguno de los tres, y el tier
+  `session` escribe solo `model`.
 - **`opencode`**: el slug `provider/model` que escribiste, como escalar.
 - **`cursor`**: el modelo como escalar. Sin él, Cursor aplica su `inherit` por
   defecto.

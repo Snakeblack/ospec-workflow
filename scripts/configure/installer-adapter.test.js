@@ -38,10 +38,11 @@ test("v3 plan lists the agents of each tier, the user's models and what an empty
     { id: "premium", agents: ["alpha"], value: "gpt-sol", fallback: "" },
     { id: "default", agents: ["beta"], value: "", fallback: "" },
     { id: "cheap", agents: [], value: "", fallback: "" },
+    { id: "session", agents: [], value: "", fallback: "" },
   ]);
-  assert.deepEqual(target(plan, "claude").tiers.map(tier => tier.fallback), ["opus", "sonnet", "haiku"]);
+  assert.deepEqual(target(plan, "claude").tiers.map(tier => tier.fallback), ["opus", "sonnet", "haiku", ""]);
   assert.equal(target(plan, "antigravity").inherited, false);
-  assert.deepEqual(target(plan, "antigravity").tiers.map(tier => tier.fallback), ["pro", "inherit", "flash"]);
+  assert.deepEqual(target(plan, "antigravity").tiers.map(tier => tier.fallback), ["pro", "inherit", "flash", ""]);
   assert.equal(fs.readFileSync(path.join(root, "models.yaml"), "utf8"), before, "the plan never writes models.yaml");
 });
 
