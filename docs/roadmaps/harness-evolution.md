@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.195.0, 2026-12-08.
+> **Versión de referencia:** v2.196.0, 2026-12-08.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -2080,7 +2080,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Hechos abiertos:** qué entra en el retorno y con qué tope de tamaño; si el hilo principal comprueba alguna cita antes de registrarla; si comparte la clave `delegation` de `idd/config.yaml` o lleva una propia; qué pasa en un cambio pequeño, donde lanzar el explorador cuesta más que leer.
 - **Hecho cuando:** en un cambio medido, la ventana principal crece antes de `ospec record intent` menos que en la línea base, y `record intent` acepta las citas del explorador sin que el hilo principal relea esos ficheros.
 - **Decisiones del usuario (2026-12-08):** comparte la clave `delegation` de `idd/config.yaml`; con `auto` se delega siempre en `open-change`, porque sin leer no se sabe si el cambio es pequeño; el explorador recibe la petición literal y nada más, devuelve secciones fijas en 80 líneas como mucho y no decide ningún hecho abierto; el retorno no se guarda; el hilo principal no relee las citas, porque `record intent` ya comprueba que el fichero y la línea existen, y si rechaza una lee solo ese rango; sin subagentes, o si el explorador falla, la lectura sigue en el hilo principal. El explorador solo lee y busca, y va en el tier `session`.
-- **Construido el 2026-12-08:** con `auto`, `ospec next` sin cambio abierto devuelve `delegation` con el agente `idd-explorer` (REQ-idd-034); el agente se instala en todos los hosts, también sin SDD, de solo lectura donde el host lo admite (Cursor, Antigravity y Codex); `skills/idd/references/delegation.md` dice cómo lanzarlo y cómo abrir el cambio con su retorno. Queda medir un cambio con `scripts/measure-session-context.js` contra la línea base de 60k a 125k.
+- **Construido el 2026-12-08, en v2.196.0:** con `auto`, `ospec next` sin cambio abierto devuelve `delegation` con el agente `idd-explorer` (REQ-idd-034); el agente se instala en todos los hosts, también sin SDD, de solo lectura donde el host lo admite (Cursor, Antigravity y Codex); `skills/idd/references/delegation.md` dice cómo lanzarlo y cómo abrir el cambio con su retorno. Queda medir un cambio con `scripts/measure-session-context.js` contra la línea base de 60k a 125k.
 
 ### E1.99 — `own-stack-skills`
 
