@@ -446,34 +446,54 @@ function settleContract(state, { tree, checkEvidence, documents, tests, recorded
   return { state: next, evidence: id, reason: null };
 }
 
-// Why the declared impacts do not settle yet, or null (E3.1). `records` maps
+// Why one declared impact does not settle yet, or null (E3.1). `records` maps
 // each new ADR path to what the CLI read: whether it exists, its lint errors,
 // its id and the ADR ids it cites.
-function impactReason(state, records) {
-  const label = (entry) => (entry.kind === "adr" ? `ADR ${entry.id}` : `scenario ${entry.id}`);
+function entryReason(state, entry, { records, answered }) {
+  const label = entry.kind === "adr" ? `ADR ${entry.id}` : `scenario ${entry.id}`;
+  const flag = entry.kind === "adr" ? "--adr" : "--quality";
+  if (entry.impact == null) {
+    return `declare the impact on ${label}: ospec record impact --change ${state.change} ${flag} ${entry.id} --impact <none|conforms|amends|supersedes|contradicts> --reason <why>`;
+  }
+  if (GATED_IMPACTS.includes(entry.impact) && !answered) return `${label} ${entry.impact}: the user answers adr-amend-or-contradict first`;
+  if (entry.kind !== "adr" || !RECORDED_IMPACTS.includes(entry.impact)) return null;
+  if (!entry.record) {
+    return `${label} ${entry.impact}: write the new ADR under ${DECISIONS_ROOT}/ and attach it with ospec record impact --change ${state.change} --adr ${entry.id} --record <path>`;
+  }
+  const read = records[entry.record] || { exists: false };
+  if (!read.exists) return `${entry.record} does not exist`;
+  if (read.errors.length > 0) return `${entry.record} fails the decision-record lint: ${read.errors[0]}`;
+  if (read.id === entry.id) return `${entry.record} rewrites ${label}: an accepted ADR is never rewritten, write a new one`;
+  if (!read.cites.includes(entry.id)) return `${entry.record} must cite the ${label} it ${entry.impact === "amends" ? "amends" : "supersedes"}`;
+  return null;
+}
+
+// Why each declared impact does not settle yet, in the order of `impacts`;
+// with `refs`, only the impacts on those references.
+function impactReasons(state, records, refs = null) {
   // An impact raised after an answer opens the gate again (E1.69): every
   // entry is answered before a departure counts as approved.
   const gates = state.gates.filter((entry) => entry.id === "adr-amend-or-contradict");
   const answered = gates.length > 0 && gates.every((entry) => entry.status === "resolved");
-  for (const entry of state.impacts || []) {
-    const flag = entry.kind === "adr" ? "--adr" : "--quality";
-    if (entry.impact == null) {
-      return `declare the impact on ${label(entry)}: ospec record impact --change ${state.change} ${flag} ${entry.id} --impact <none|conforms|amends|supersedes|contradicts> --reason <why>`;
-    }
-    if (GATED_IMPACTS.includes(entry.impact) && !answered) {
-      return `${label(entry)} ${entry.impact}: the user answers adr-amend-or-contradict first`;
-    }
-    if (entry.kind !== "adr" || !RECORDED_IMPACTS.includes(entry.impact)) continue;
-    if (!entry.record) {
-      return `${label(entry)} ${entry.impact}: write the new ADR under ${DECISIONS_ROOT}/ and attach it with ospec record impact --change ${state.change} --adr ${entry.id} --record <path>`;
-    }
-    const read = records[entry.record] || { exists: false };
-    if (!read.exists) return `${entry.record} does not exist`;
-    if (read.errors.length > 0) return `${entry.record} fails the decision-record lint: ${read.errors[0]}`;
-    if (read.id === entry.id) return `${entry.record} rewrites ${label(entry)}: an accepted ADR is never rewritten, write a new one`;
-    if (!read.cites.includes(entry.id)) return `${entry.record} must cite the ${label(entry)} it ${entry.impact === "amends" ? "amends" : "supersedes"}`;
-  }
-  return null;
+  return (state.impacts || [])
+    .filter((entry) => !refs || refs.some((ref) => ref.kind === entry.kind && ref.id === entry.id))
+    .map((entry) => entryReason(state, entry, { records, answered }))
+    .filter(Boolean);
+}
+
+function impactReason(state, records) {
+  return impactReasons(state, records)[0] ?? null;
+}
+
+/**
+ * What adr-impact-declaration lacks on the references the diff derives
+ * (`references`), which ospec check asks for before it runs anything (E1.113):
+ * one reason per reference, with the command that records it, and none that
+ * only a fitness check decides. A reference declared only in the plan waits
+ * for the check, so a refactor's first check runs before its first edit.
+ */
+function missingDeclarations(state, { references = [], records = {} } = {}) {
+  return impactReasons(state, records, references);
 }
 
 // Why this check's fitness runs do not hold on `tree`, or null (E3.3).
@@ -592,9 +612,10 @@ function counterproofWarnings(state) {
   return warnings;
 }
 
-function checksReason({ checks, results, treeChanged, candidateCommand, unapproved }) {
+function checksReason({ checks, results, treeChanged, candidateCommand, unapproved, undeclared }) {
   if (!checks || checks.length === 0) return `no checks declared in idd/config.yaml (checks:); ${configureChecksStep(candidateCommand).how}`;
   if (unapproved) return "no check ran: the user has not approved the checks and settings of idd/config.yaml; once checks-changed is resolved, run ospec check again";
+  if (undeclared) return "no check ran: the declarations adr-impact-declaration lists come first; once they are recorded, run ospec check again";
   if (treeChanged) return "the tree changed while the checks ran: run ospec check again";
   const failed = (results || []).find((result) => result.exit_code !== 0);
   if (failed) return `check ${failed.name} failed with exit code ${failed.exit_code}`;
@@ -616,7 +637,7 @@ const DEFAULT_REASONS = Object.freeze({
 
 // living-doc is satisfied by ospec close itself (REQ-idd-004): a current
 // change.md does not hold the verdict back, a stale one says what it lacks.
-function checkVerdict(state, { checks = [], results = [], treeChanged = false, reasons = {}, livingDoc = null, candidateCommand, unapproved = false } = {}) {
+function checkVerdict(state, { checks = [], results = [], treeChanged = false, reasons = {}, livingDoc = null, candidateCommand, unapproved = false, undeclared = false } = {}) {
   const openGates = state.gates
     .filter((gate) => gate.status === "open")
     .sort((left, right) => GATES.indexOf(left.id) - GATES.indexOf(right.id));
@@ -630,7 +651,7 @@ function checkVerdict(state, { checks = [], results = [], treeChanged = false, r
     .map((entry) => {
       const evidence = EVIDENCE_BY_OBLIGATION.get(entry.id);
       let reason = reasons[entry.id] || DEFAULT_REASONS[entry.id] || `needs ${evidence} evidence`;
-      if (entry.id === "checks-pass") reason = checksReason({ checks, results, treeChanged, candidateCommand, unapproved });
+      if (entry.id === "checks-pass") reason = checksReason({ checks, results, treeChanged, candidateCommand, unapproved, undeclared });
       else if (PAIR_OBLIGATIONS.includes(entry.id)) reason = pairReason(state, entry.id);
       else if (entry.id === "trust-review") reason = trustReason(state);
       else if (entry.id === "living-doc") reason = `${livingDoc?.reason || "change.md was not read"}: ospec close records it once change.md is current`;
@@ -658,6 +679,7 @@ module.exports = {
   checksApproved,
   counterproofWarnings,
   deferImpacts,
+  missingDeclarations,
   pairRed,
   priorControl,
   priorCounterproof,

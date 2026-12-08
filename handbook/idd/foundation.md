@@ -164,7 +164,7 @@ ospec signals --change pedidos-async --path src/orders/notify.js --adr 0002 --qu
 
 - `--adr` toma el id de cuatro cifras de un ADR de `docs/architecture/decisions/`, y `--quality`, el id de un escenario de `knowledge-map.yaml`. Una referencia que no existe en disco se rechaza.
 - Cualquiera de las dos activa la señal `adr-or-quality-attribute`, que añade la obligación `adr-impact-declaration`.
-- Si `component-map.yaml` asigna rutas y ADR a cada componente, **el CLI añade solo** los ADR y escenarios vigentes de los componentes que el cambio toca, primero desde el plan (`ospec signals`) y después desde el diff real (`ospec check`). El agente solo declara los demás.
+- Si `component-map.yaml` asigna rutas y ADR a cada componente, **el CLI añade solo** los ADR y escenarios vigentes de los componentes que el cambio toca, primero desde el plan (`ospec signals`) y después desde el diff real (`ospec check`). El agente solo declara los demás. Si el diff trae uno sin su impacto declarado, `ospec check` lo pide antes de ejecutar ningún check, con la orden `ospec record impact` de cada uno, y los checks corren una sola vez, cuando ya no falta ninguna declaración.
 - `ospec next` devuelve esas referencias en `references`, cada una con su estado. Solo las `current` son reglas que el cambio debe seguir. Cada referencia `stale` (un ADR sustituido o con una `Evidence` que ya no existe) o `absent` (no hay ADR con ese id) sale como aviso en `warnings`, y nunca se toma por cierta.
 - Un cambio que toca un contrato público, datos persistentes o una frontera de seguridad sin declarar ningún ADR recibe la sugerencia `adr-promotion`: proponerte un ADR. No bloquea ni cambia el siguiente paso.
 

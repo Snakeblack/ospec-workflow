@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.197.0] - 2026-12-08
+
+### Added
+- ospec check calcula del diff las declaraciones de impacto que faltan y, si falta alguna, para sin correr los checks y da las órdenes para declararlas (check-declarations-first)
+  - **Por qué**: un diff que traía un ADR o un escenario sin impacto declarado hacía correr la batería entera para acabar pidiendo la declaración, y tras declararla había que correrla otra vez
+  - **Cuándo para**: por toda razón de `adr-impact-declaration` que no depende de los fitness checks: una referencia sin impacto, un impacto que espera `adr-amend-or-contradict`, un `--record` que falta, o un ADR nuevo que no existe o no pasa el lint. Solo cuentan las referencias que deriva el diff; las declaradas solo en el plan siguen como antes, para no parar el primer `check` de un refactor. `persistent-data` y las demás obligaciones que salda su propio run no paran nada
+  - **Cómo para**: como `checks-changed`: sale con 0, veredicto `missing` y ningún run registrado. Guarda las señales y referencias del diff, para que `ospec record impact` las acepte, y da todas las declaraciones a la vez, cada una con su orden, más el aviso `no check ran: …`. Tras declararlas, un solo `ospec check` registra `checks-pass` y `adr-impact-declaration`
+  - **`ospec run` y `next`**: un `ospec run` que cuenta como único check queda como run de test, registra lo que deriva el diff y avisa de lo que falta. El paso de `next` que daría `ospec check` (`boundary-tests`, `contract-spec-and-test`) nombra antes el `record impact` que falta, también el `--record` de un ADR enmendado o sustituido; el orden de las obligaciones y su `how` no cambian, así que los hooks de Node y Go siguen en paridad
+  - **Contrato**: REQ-idd-011, REQ-idd-014 y REQ-idd-020 de `openspec/specs/idd/spec.md`, con un escenario nuevo; `missingDeclarations` en `scripts/lib/idd-check.js` reutiliza la regla de `settleImpacts`
+
+**Verificación directa**: `node scripts/check.js` (5360 tests pasando, 0 fallos y 5 omitidos), 477 de ellos en la fase serie, con los siete targets generados y validados; `ospec check` del cambio en verde, con los fitness checks automáticos de los ADRs.
+
 ## [2.196.0] - 2026-12-08
 
 ### Added

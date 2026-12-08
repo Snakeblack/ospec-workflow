@@ -1,0 +1,460 @@
+{
+  "schema": "idd-state/v1",
+  "change": "check-declarations-first",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (siguiente ítem del roadmap: E1.113 check-declarations-first, #570: ospec check pide las declaraciones que salen del diff, como el impacto sobre un ADR nuevo, antes de correr los checks, para no correr la batería dos veces)",
+    "requested_at": "2026-12-08T14:12:41.850Z",
+    "kind": "feature",
+    "summary": "ospec check calcula del diff las declaraciones de impacto que faltan y, si falta alguna, para sin correr los checks y da las órdenes para declararlas",
+    "acceptance": "Un diff que trae un ADR o escenario sin impacto declarado hace que ospec check lo pida sin correr ningún check ni registrar un run; tras declararlo con ospec record impact, un solo ospec check registra la evidencia de checks-pass y de adr-impact-declaration; un test lo fija"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué hace parar a check antes de correr nada? Propuesta: toda razón de adr-impact-declaration que no depende de los fitness checks: una referencia sin impacto, un impacto que espera adr-amend-or-contradict, un --record que falta o un ADR nuevo que no existe o no pasa el lint. Alternativa: solo la referencia sin impacto, el caso de la aceptación. Las obligaciones nuevas que salda su propio run (persistent-data → migration-compat-and-test) no paran el check: no obligan a repetir la batería"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Qué referencias sin impacto cuentan? Propuesta: las que deriva el diff actual por el mapa de componentes, se añadieran en este check o en uno anterior; las declaradas solo en el plan (signals --adr/--quality) siguen como hoy, para no parar el check de base de un refactor antes de su primera edición. Alternativa: cualquier referencia sin impacto, también las del plan"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Guarda algo la parada? Propuesta: guarda las señales y referencias que deriva del diff, como hace hoy check tras la batería, para que record impact las acepte y next nombre la orden; no registra ningún run ni evidencia de checks-pass. Alternativa: no guardar nada, y record impact rechazaría la referencia con reference-not-declared"
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué dice la parada? Propuesta: todas las declaraciones que faltan a la vez, con una orden ospec record impact por referencia, y un aviso 'no check ran: …' como el de checks-changed. Alternativa: solo la primera, como hacen hoy impactReason y el comando de next"
+      },
+      {
+        "category": "url-state",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 974
+        }
+      },
+      {
+        "category": "accessibility",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 956
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Cómo para? Propuesta: como checks-changed: exit 0, veredicto missing y sin run registrado; un ospec run que cuenta como único check corre su comando como run de test, no cuenta como check y avisa de lo que falta, como dice la spec para lo que check rechaza antes de correr. Alternativa: un rechazo con código propio y exit 1, como cite-outside-plan, que no guarda nada"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/flujo-idd.md",
+      "handbook/idd/foundation.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-check.js",
+      "scripts/lib/idd-check.test.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/ospec.impact.test.js",
+      "scripts/ospec.js",
+      "skills/idd/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "ospec check para antes de correr nada solo por las referencias que deriva el diff; las razones salen de la misma regla que settleImpacts (impactReasons), filtrada a esas referencias y sin los fitness checks",
+      "Mientras falta una declaración (un impacto sin valor o un ADR enmendado o sustituido sin --record), el paso de next de una obligación que salda check (boundary-tests, contract-spec-and-test) lleva como command el record impact que falta; el orden y el how no cambian, porque los hooks de Node y Go los reflejan",
+      "Un ospec run que cuenta como único check y encuentra declaraciones que faltan registra las señales y referencias del diff, como la parada de check, para que record impact las acepte"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 974
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 974
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, idd-engine, skills: ADR 0003, 0004, 0005, 0006, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 974
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 977
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 977
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "la regla de cuándo para check la calcula el CLI (missingDeclarations en idd-check.js, con tests en idd-check.test.js) y ninguna skill la describe"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "las obligaciones siguen derivándose del impacto; check solo pide antes las declaraciones que ya exigía después de correr los checks"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "la parada no registra ningún run ni evidencia; adr-impact-declaration y checks-pass siguen saldándose solo con lo que check observa"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "el cambio no toca la memoria entre sesiones"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "sin dependencias nuevas; el orden de las obligaciones y el how que reflejan los hooks de Node y Go no cambian, así que la paridad se mantiene"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "no toca la separación en disco entre SDD e IDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "no toca las respuestas delegadas"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "no toca la construcción delegada en el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "no toca la lectura previa del explorador"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "la parada guarda en el estado las referencias que deriva el diff, y el comando de next sale solo del estado, así que reanudar da el mismo paso"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "check y run leen solo el diff, el mapa de componentes y los ADR del disco; no hay llamadas de red nuevas"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "missingDeclarations (scripts/lib/idd-check.js) y el command de next (scripts/lib/idd-next.js) tienen tests en scripts/lib/idd-check.test.js y scripts/lib/idd-next.test.js; ninguna skill cambia ni describe la regla",
+      "recorded_at": "2026-12-08T14:41:32.985Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "el diff no añade llamadas de red: la parada de check y de run lee solo el diff de git, el mapa de componentes y los ADR del disco, y next sigue saliendo solo del estado",
+      "recorded_at": "2026-12-08T14:41:33.170Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 974,
+      "answer": "con las cinco propuestas, pero continuaremos en una nueva sesion",
+      "source": "user",
+      "resolved_at": "2026-12-08T14:21:18.093Z",
+      "resolved_turn": 975
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "detail": {
+        "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "detail": {
+        "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-check.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.impact.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-08T14:41:26.685Z",
+      "detail": {
+        "run": "run-12",
+        "tree": "sha256:c037c432cd3b66ade674f1a264aedfdd7209df62fd65b9d315978986c3f8f7f1",
+        "plan": "Ningún dato persistente cambia de forma: state.yaml conserva el esquema idd-state/v1; la parada de ospec check escribe las mismas señales, gates y referencias que check ya escribía tras correr los checks, solo que antes, y no registra runs ni evidencia; idd/config.yaml no gana claves. Volver atrás es restaurar el orden anterior de check, sin migrar nada"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-08T14:42:35.913Z"
+    }
+  ],
+  "base": "79943edb1486ad69f926b2832e17643439c62589",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7dd8ff93812c27fde0ab8eb1a3e8601fbbd253ad0ffbcfd16fc8c7af1d219b96",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:99cd5b883fe0462e2146bcb4c7196ca3bb7395f28199ad8bbf4c2eea18242b19",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "tests": 64
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1f07930ce68edf91721b55a89a821ced2f48e3a387bc779b37e2cad91b72a486",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "tests": 21
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:72931332b82edd392d4e2b4876d87e9be7fcb6b8d4c290a224b0395215be0faf",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "tests": 2
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:398e5f70166da74227d1ef80b99108d46b71ce751ca3c6b4d06e1f64439631ee",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "tests": 26
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8f2970dce9c36a8f5bde18907cc4d2c0ec8aecd538850dcb53f0fcbe3003dc4b",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "tests": 101
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e6d355b922403647115e632ca775655141ceed6ab53f5796e4de614139381fb8",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "tests": 69
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:220ad8f68c4311837b96605b4df5733cd424beee82d977e8851542459e90baa9",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "tests": 46
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:69fe33cd0fbd82ba837752c7d84b7d00bbab493e37589355c7212735eb8c397e",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "tests": 46
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4f6615d126f0c496a68033d8d88cdf837fa085e3997660b7ec9146467ebc9fdb",
+      "tree": "sha256:924910a534837c7e69622f2ae3331f911a763dc085872f55d04df969fa1ffe6a",
+      "recorded_at": "2026-12-08T14:39:14.222Z",
+      "tests": 65
+    },
+    {
+      "id": "run-12",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/idd-contract.test.js scripts/ospec.impact.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:71deacbe690de149fd486475991b461e195f5efba540fa54624b049417426734",
+      "tree": "sha256:c037c432cd3b66ade674f1a264aedfdd7209df62fd65b9d315978986c3f8f7f1",
+      "recorded_at": "2026-12-08T14:41:26.685Z",
+      "tests": 113
+    }
+  ],
+  "closed_at": "2026-12-08T14:42:35.913Z"
+}

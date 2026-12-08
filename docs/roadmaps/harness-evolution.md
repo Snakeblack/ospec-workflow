@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.196.0, 2026-12-08.
+> **Versión de referencia:** v2.197.0, 2026-12-08.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -233,7 +233,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.110** | `auto-conductor-hosts` (el conductor de E1.108 en Antigravity, Codex, OpenCode, Copilot CLI y Cursor, cada uno tras verificarlo en vivo; el host que no puede queda `unavailable` con su motivo; topes de gasto opcionales; en v2.191.0) | feature |
 | `pending` | **E1.111** | `auto-run-permission-policy` (en la ejecución automática, una orden de `DENY_RULES` nunca corre, una de `ASK_RULES` o la lectura de un secreto para la ejecución para el usuario como un gate, y el resto corre sin preguntar, igual en todos los hosts; en cadena: la política en los hooks y el conductor, E1.116 y un tramo por host; hechos Claude, Cursor, OpenCode y Antigravity; quedan Codex como tramo 6 detrás de E1.121, E1.112 a E1.114, E1.127 y E1.123, y Copilot como tramo 7 detrás de E1.122) | feature |
 | `done` | **E1.112** | `stop-nudge-waits` (#569: el nudge del hook `Stop` calla mientras Claude Code avisa de trabajo en segundo plano o de un despertar programado, `background_tasks` o `session_crons` no vacíos, y mientras espera la respuesta a una pregunta abierta con el gate nuevo `user-decision`, el undécimo; en v2.193.0) | feature |
-| `pending` | **E1.113** | `check-declarations-first` (`ospec check` pide las declaraciones que salen del diff, como el impacto sobre un ADR nuevo, antes de correr los checks, para no correr la batería dos veces; #570) | feature |
+| `done` | **E1.113** | `check-declarations-first` (`ospec check` pide las declaraciones que salen del diff, como el impacto sobre un ADR nuevo, antes de correr los checks, para no correr la batería dos veces; #570) | feature |
 | `pending` | **E1.114** | `check-evidence-reuse` (la entrega no repite la batería completa cuando, desde la evidencia de `ospec check`, solo cambió lo que escribe `ospec close`; #571) | feature |
 | `pending` | **E1.115** | `persistent-data-scope` (`persistent-data` sale de escrituras que el diff añade o cambia, no de las que ya tenía un fichero tocado o un módulo que importa; #572) | bugfix |
 | `done` | **E1.116** | `guard-quoted-arguments` (las reglas `deny` y `ask` del guard no miran el texto entrecomillado que una lista cerrada de órdenes solo lleva, y las `deny` reconocen el final de su palabra y el guion de `bash -c`; tramo 2 de la cadena de E1.111, sale en su versión; #573) | bugfix |
@@ -1920,6 +1920,8 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Depende de:** E1.128, que el usuario puso el 2026-12-07 entre E1.112 y E1.113; va por delante de los tramos 6 y 7 de E1.111.
 - **Alcance:** Calcular primero las señales y las declaraciones que faltan, y parar sin correr los checks dando sus órdenes; o enseñarlas en `ospec next` a partir del diff.
 - **Hecho cuando:** un diff con un ADR nuevo sin declarar hace que `ospec check` lo pida sin correr los checks, y tras declararlo basta un `check`.
+- **Decidido en el gate `open-facts`** (2026-12-08, las cinco propuestas): `check` para por toda razón de `adr-impact-declaration` que no depende de los fitness checks (una referencia sin impacto, un impacto que espera `adr-amend-or-contradict`, un `--record` que falta, o un ADR nuevo que no existe o no pasa el lint), pero solo en las referencias que deriva el diff; las que declara solo el plan siguen como antes, para no parar el primer `check` de un refactor. La parada guarda las señales y referencias del diff, para que `record impact` las acepte, no registra ningún run, pide todas las declaraciones a la vez con su orden y sale con 0 y el veredicto `missing`, como `checks-changed`. Un `ospec run` que cuenta como único check queda como run de test y avisa de lo que falta.
+- **Construido el 2026-12-08, en v2.197.0:** `missingDeclarations` (`scripts/lib/idd-check.js`) da esas razones con la misma regla que `settleImpacts`, y `ospec check` y `ospec run` paran con ellas antes de correr nada (REQ-idd-020, REQ-idd-014). Para que quien sigue el paso de `next` no vuelva a lanzar un `check` que para, el paso que daría `ospec check` nombra antes el `record impact` que falta, también el `--record` de un ADR enmendado o sustituido (REQ-idd-011); el orden de las obligaciones y su `how` no cambian, porque los hooks de Node y Go los reflejan.
 - **Issue:** #570.
 
 ### E1.114 — `check-evidence-reuse`

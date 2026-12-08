@@ -5,7 +5,7 @@
 // same inputs yield the same output, whatever order the state's signals were
 // recorded in.
 
-const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, RUN_EVIDENCE, SIGNALS, currentRecommendations, delegatedAnswers, owedQuestion } = require("./idd-contract.js");
+const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, currentRecommendations, delegatedAnswers, owedQuestion } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, featureCommand, projectCategories } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
@@ -79,12 +79,16 @@ function runCommand(state, obligation, placeholder, extra = "") {
   return `ospec run --change ${state.change} --obligation ${obligation} --command ${red ? shellArg(red.command) : `"${placeholder}"`}${unit}${extra}`;
 }
 
-// The first declared reference without its impact, or the check that settles
-// the rest of the declaration.
+// The first declared reference without its impact, then the first ADR amended
+// or superseded without its new ADR, or the check that settles the rest of
+// the declaration.
 function impactCommand(state) {
-  const next = (state.impacts || []).find((entry) => entry.impact == null);
-  if (!next) return `ospec check --change ${state.change}`;
-  return `ospec record impact --change ${state.change} --${next.kind === "adr" ? "adr" : "quality"} ${next.id} --impact <${IMPACTS.join("|")}> --reason "<why>"`;
+  const impacts = state.impacts || [];
+  const next = impacts.find((entry) => entry.impact == null);
+  if (next) return `ospec record impact --change ${state.change} --${next.kind === "adr" ? "adr" : "quality"} ${next.id} --impact <${IMPACTS.join("|")}> --reason "<why>"`;
+  const unrecorded = impacts.find((entry) => entry.kind === "adr" && RECORDED_IMPACTS.includes(entry.impact) && !entry.record);
+  if (unrecorded) return `ospec record impact --change ${state.change} --adr ${unrecorded.id} --record "<new ADR under ${DECISIONS_ROOT}/>"`;
+  return `ospec check --change ${state.change}`;
 }
 
 const OBLIGATION_COMMAND = Object.freeze({
@@ -109,7 +113,10 @@ function closesWithCheck(state, pending) {
 
 function obligationCommand(state, obligation, pending) {
   const check = `ospec check --change ${state.change}`;
-  const command = OBLIGATION_COMMAND[obligation] ? OBLIGATION_COMMAND[obligation](state) : check;
+  let command = OBLIGATION_COMMAND[obligation] ? OBLIGATION_COMMAND[obligation](state) : check;
+  // ospec check asks for a missing declaration before it runs anything
+  // (E1.113), so the step that would run it records the declaration first.
+  if (command === check && pending.some(({ id }) => id === "adr-impact-declaration")) command = impactCommand(state);
   return command === check && closesWithCheck(state, pending) ? `${check} --close` : command;
 }
 
