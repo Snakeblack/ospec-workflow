@@ -42,6 +42,10 @@ const OUTPUT_REDACTION_FLAG = "--output-redaction";
 // the Claude Code router (scripts/lib/claude-router.js) before the child runs,
 // so a session outside an ospec project gets it too.
 const CLAUDE_ROUTER_FLAG = "--claude-router";
+// Only the Claude Code PreCompact passes it (nestHooks): that host uses the
+// plain-text stdout of the hook as instructions for the compaction summary.
+// Every other invocation clears an inherited value.
+const SUMMARY_INSTRUCTIONS_FLAG = "--summary-instructions";
 // E1.51: the VS Code and GitHub Copilot builds name their host on their
 // SessionStart and Stop commands (target-transform.js), since neither sets a
 // marker of its own and each reads the answer in its own shape.
@@ -125,8 +129,15 @@ function postToolUseFallback(rawInput, detail) {
   }
 }
 
-function launcherFailure(sub, detail, cursorHost = false, rawInput = "") {
+function launcherFailure(sub, detail, cursorHost = false, rawInput = "", summaryInstructions = false) {
   process.stderr.write(`[ospec error] Hook ${sub} failed: ${detail}\n`);
+  if (sub === "pre-compact" && summaryInstructions) {
+    // The general instructions still reach the summary; a systemMessage would not.
+    try {
+      process.stdout.write(require("./pre-compact.js").summaryInstructions());
+      return 0;
+    } catch { /* Without the Node hook, the JSON answer below. */ }
+  }
   if (sub === "post-tool-use") {
     let fallback = postToolUseFallback(rawInput, detail);
     if (process.env.OSPEC_TARGET === "codex") fallback = normalizeCodexHookOutput(sub, fallback);
@@ -859,6 +870,7 @@ function launch(argv, scriptDir, seen = {}) {
   seen.rawInput = rawInput;
   const flaggedHost = hostFlag(argv);
   const cursorHost = !flaggedHost && isCursorHost(scriptDir, process.env, rawInput);
+  const summaryInstructions = sub === "pre-compact" && argv.includes(SUMMARY_INSTRUCTIONS_FLAG);
   const antigravityHost = process.env.OSPEC_TARGET === "antigravity";
   const adapted = antigravityHost
     ? adaptAntigravityHookInput(sub, rawInput)
@@ -876,6 +888,7 @@ function launch(argv, scriptDir, seen = {}) {
     ...process.env,
     OSPEC_PLUGIN_ROOT: pluginRoot,
     OSPEC_OUTPUT_REDACTION: argv.includes(OUTPUT_REDACTION_FLAG) ? "1" : "",
+    OSPEC_SUMMARY_INSTRUCTIONS: summaryInstructions ? "1" : "",
     ...(cursorHost ? { OSPEC_TARGET: process.env.OSPEC_TARGET || "cursor" } : {}),
   };
   const started = Date.now();
@@ -892,7 +905,7 @@ function launch(argv, scriptDir, seen = {}) {
 
   if (result.error || result.signal || result.status !== 0) {
     // Never forward partial stdout from a failed child as a permission decision.
-    return launcherFailure(sub, childFailureDetail(result), cursorHost, rawInput);
+    return launcherFailure(sub, childFailureDetail(result), cursorHost, rawInput, summaryInstructions);
   }
   if (result.stderr) {
     process.stderr.write(result.stderr);
@@ -936,7 +949,7 @@ function main(argv, scriptDir = __dirname) {
   try {
     return launch(argv, scriptDir, seen);
   } catch (error) {
-    return launcherFailure(argv[0], error.code || "launcher error", isCursorHost(scriptDir, process.env, seen.rawInput), seen.rawInput);
+    return launcherFailure(argv[0], error.code || "launcher error", isCursorHost(scriptDir, process.env, seen.rawInput), seen.rawInput, argv[0] === "pre-compact" && argv.includes(SUMMARY_INSTRUCTIONS_FLAG));
   }
 }
 

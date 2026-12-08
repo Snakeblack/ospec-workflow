@@ -233,6 +233,18 @@ test("claude keeps PostToolUse, tells its PreToolUse that the host redacts reads
   assert.match(h.hooks.SessionStart[0].hooks[0].command, / session-start --claude-router$/);
 });
 
+test("only the claude PreCompact asks for summary instructions; vscode runs it unflagged", () => {
+  const launch = 'node "${CLAUDE_PLUGIN_ROOT}/scripts/hooks/ospec-hooks-launch.js"';
+  const files = makeSource().map((file) => file.path !== "hooks/hooks.json" ? file : {
+    path: file.path,
+    content: JSON.stringify({ hooks: { PreCompact: [{ type: "command", command: `${launch} pre-compact`, timeout: 5 }] } }, null, 2),
+  });
+  const claudeHooks = JSON.parse(find(transform({ files, profile: claude, models: MODELS }), "hooks/hooks.json").content);
+  assert.match(claudeHooks.hooks.PreCompact[0].hooks[0].command, / pre-compact --summary-instructions$/);
+  const vscodeHooks = JSON.parse(find(transform({ files, profile: vscode, models: MODELS }), "hooks/hooks.json").content);
+  assert.match(vscodeHooks.hooks.PreCompact[0].command, / pre-compact$/);
+});
+
 test("codex wraps PostToolUse; vscode, antigravity, copilot and cursor drop it", () => {
   const codexHooks = JSON.parse(find(transform({ files: sourceWithRedaction(), profile: codex, models: MODELS }), "hooks.json").content);
   assert.match(codexHooks.hooks.PostToolUse[0].hooks[0].command, /ospec-codex-hook\.js" post-tool-use$/);

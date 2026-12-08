@@ -1,6 +1,8 @@
 // pre-compact hook handler.
 // Ports runPreCompact from scripts/hooks/pre-compact.js.
-// Always exits 0 and emits {"continue":true}. Uses internal/store + internal/yamllite.
+// Always exits 0. Emits {"continue":true}, or, with OSPEC_SUMMARY_INSTRUCTIONS=1,
+// plain-text instructions for the compaction summary. Uses internal/store +
+// internal/yamllite.
 package hooks
 
 import (
@@ -57,18 +59,27 @@ var artifactCandidates = []artifactCandidate{
 }
 
 func (h *preCompactHandler) Run(stdin []byte) ([]byte, int) {
+	instructions := os.Getenv(summaryInstructionsEnv) == "1"
 	var input struct {
-		Cwd string `json:"cwd"`
+		Cwd            string `json:"cwd"`
+		TranscriptPath any    `json:"transcript_path"`
 	}
 	if err := json.Unmarshal(stdin, &input); err != nil {
-		return continueWithError(fmt.Sprintf("PreCompact could not persist the session summary: %s", err.Error())), 0
+		return preCompactFailure(instructions, "", err), 0
 	}
+	transcriptPath, _ := input.TranscriptPath.(string)
 
-	warn, err := runPreCompact(input.Cwd)
+	warn, changes, err := runPreCompact(input.Cwd)
 	if err != nil {
-		return continueWithError(fmt.Sprintf("PreCompact could not persist the session summary: %s", err.Error())), 0
+		return preCompactFailure(instructions, transcriptPath, err), 0
 	}
 
+	if instructions {
+		if warn != "" {
+			fmt.Fprintln(os.Stderr, warn)
+		}
+		return []byte(compactInstructions(transcriptPath, changes)), 0
+	}
 	if warn != "" {
 		b, _ := json.Marshal(map[string]any{"continue": true, "systemMessage": warn})
 		return b, 0
@@ -77,36 +88,105 @@ func (h *preCompactHandler) Run(stdin []byte) ([]byte, int) {
 	return b, 0
 }
 
-// runPreCompact returns (walkWarning, error). walkWarning is non-empty when
-// collectSpecArtifactsPC encountered a Walk error during artifact discovery.
-// The caller surfaces it as a non-blocking systemMessage (continue:true, exit 0).
-func runPreCompact(cwd string) (string, error) {
+// preCompactFailure answers a failed run: the JSON systemMessage, or, when the
+// host reads instructions, the general ones with the error on stderr, since
+// Claude Code discards a PreCompact systemMessage.
+func preCompactFailure(instructions bool, transcriptPath string, err error) []byte {
+	message := fmt.Sprintf("PreCompact could not persist the session summary: %s", err.Error())
+	if !instructions {
+		return continueWithError(message)
+	}
+	fmt.Fprintln(os.Stderr, message)
+	return []byte(compactInstructions(transcriptPath, nil))
+}
+
+// runPreCompact returns (walkWarning, open IDD changes, error). walkWarning is
+// non-empty when collectSpecArtifactsPC encountered a Walk error during
+// artifact discovery. The caller surfaces it as a non-blocking systemMessage
+// (continue:true, exit 0) or on stderr.
+func runPreCompact(cwd string) (string, []compactChange, error) {
 	workspace := resolveCwd(cwd)
 	s := store.NewStore(workspace)
 
 	changes, err := s.FindActiveChanges()
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	idd := iddsession.Read(workspace)
 	if len(changes) == 0 && len(idd) == 0 {
-		return "", nil // no active change → silently skip
+		return "", nil, nil // no active change → silently skip
 	}
 
 	walkWarning := ""
 	if len(changes) > 0 {
 		walkWarning, err = writeSddSummaryPC(s, workspace, changes[0])
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
 	// E1.12: one detailed summary per open IDD change (spec §4.7).
+	open := make([]compactChange, 0, len(idd))
 	for _, entry := range idd {
 		if _, err := s.WriteSessionSummary(entry.Change, iddsession.RenderSummary(entry.State, entry.NextAction)); err != nil {
-			return "", err
+			return "", nil, err
 		}
+		open = append(open, compactChange{id: entry.Change, next: entry.NextAction, summary: detailedSummaryPath(s, workspace, entry.Change)})
 	}
-	return walkWarning, nil
+	return walkWarning, open, nil
+}
+
+// summaryInstructionsEnv is "1" only for the Claude Code PreCompact, whose
+// build passes --summary-instructions to the launcher (target-transform.js):
+// that host uses the plain-text stdout of the hook as instructions for the
+// compaction summary.
+const summaryInstructionsEnv = "OSPEC_SUMMARY_INSTRUCTIONS"
+
+// compactBudget keeps the instructions under the host's limit of 10,000
+// characters per hook; bytes never undercount characters.
+const compactBudget = 9000
+
+// compactInstructionsHead mirrors COMPACT_INSTRUCTIONS_HEAD in pre-compact.js.
+const compactInstructionsHead = "These instructions come from the ospec PreCompact hook. If the user gave instructions of their own for this compaction, theirs come first.\n" +
+	"\n" +
+	"Write the summary in the language of the conversation and keep what the work cannot resume without:\n" +
+	"- The user's instructions, preferences and answers, quoted word for word, each with the question it answered.\n" +
+	"- Every decision taken with its reason, and the options the user turned down.\n" +
+	"- The task in progress: the change, branch, pull request and CI state, what is done and verified, and what is still pending.\n" +
+	"- The files created or changed, and what changed in each one.\n" +
+	"- The questions still waiting for the user, and the approvals still missing.\n" +
+	"- The memory keys, issue and pull request numbers and commit hashes cited.\n" +
+	"- The errors found, and how each one was solved or that it is still open.\n" +
+	"- The exact next step.\n"
+
+// compactChange is an open IDD change as the summary instructions name it.
+type compactChange struct {
+	id      string
+	next    string
+	summary string
+}
+
+// compactInstructions renders the instructions for the compaction summary:
+// what to keep, where the transcript stays and the open IDD changes, within
+// compactBudget.
+func compactInstructions(transcriptPath string, changes []compactChange) string {
+	var b strings.Builder
+	b.WriteString(compactInstructionsHead)
+	if transcriptPath != "" {
+		fmt.Fprintf(&b, "\nThe full transcript stays on disk at %s: name that path in the summary, so details can be read back from it.\n", transcriptPath)
+	}
+	if len(changes) == 0 {
+		return b.String()
+	}
+	b.WriteString("\nOpen IDD changes, whose state stays on disk; `ospec next --change <id>` resumes each one:\n")
+	for i, change := range changes {
+		line := fmt.Sprintf("- `%s`: %s (session summary: %s)\n", change.id, change.next, change.summary)
+		if b.Len()+len(line) > compactBudget {
+			fmt.Fprintf(&b, "- %d more open changes: `ospec status` lists them.\n", len(changes)-i)
+			break
+		}
+		b.WriteString(line)
+	}
+	return b.String()
 }
 
 // writeSddSummaryPC writes the session summary of the selected SDD change and

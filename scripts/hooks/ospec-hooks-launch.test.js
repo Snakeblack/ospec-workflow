@@ -323,6 +323,31 @@ test("--output-redaction tells the PreToolUse child that the host redacts reads,
   assert.equal(plain.options.env.OSPEC_OUTPUT_REDACTION, "", "an inherited value never enables it");
 });
 
+test("--summary-instructions tells the PreCompact child that the host reads summary instructions, and only then", (t) => {
+  const previous = process.env.OSPEC_SUMMARY_INSTRUCTIONS;
+  process.env.OSPEC_SUMMARY_INSTRUCTIONS = "1";
+  t.after(() => {
+    if (previous === undefined) delete process.env.OSPEC_SUMMARY_INSTRUCTIONS;
+    else process.env.OSPEC_SUMMARY_INSTRUCTIONS = previous;
+  });
+  const outcome = { status: 0, stdout: "These instructions come from the ospec PreCompact hook.\n", stderr: "" };
+  const flagged = runLauncher(t, { argv: ["pre-compact", "--summary-instructions"], stdin: "{}", outcome });
+  assert.equal(flagged.options.env.OSPEC_SUMMARY_INSTRUCTIONS, "1");
+  assert.equal(flagged.written, outcome.stdout, "the plain-text instructions reach Claude Code unchanged");
+  const plain = runLauncher(t, { argv: ["pre-compact"], stdin: "{}", outcome: { status: 0, stdout: '{"continue":true}' } });
+  assert.equal(plain.options.env.OSPEC_SUMMARY_INSTRUCTIONS, "", "an inherited value never enables it");
+});
+
+test("a failed PreCompact child still gives the summary instructions when the host reads them", (t) => {
+  const outcome = { status: 1, stdout: "", stderr: "boom" };
+  const flagged = runLauncher(t, { argv: ["pre-compact", "--summary-instructions"], stdin: "{}", outcome });
+  assert.equal(flagged.code, 0);
+  assert.equal(flagged.written, require("./pre-compact.js").summaryInstructions());
+  const plain = JSON.parse(runLauncher(t, { argv: ["pre-compact"], stdin: "{}", outcome }).written);
+  assert.equal(plain.continue, true);
+  assert.match(plain.systemMessage, /Hook pre-compact failed/);
+});
+
 test("[REQ-hooks-035] an advisory with no decision reaches each host as no decision", (t) => {
   const outcome = { status: 0, stdout: '{"systemMessage":"[ospec advisory] El árbol de trabajo tiene cambios sin commitear."}\n' };
   assert.equal(runLauncher(t, { argv: ["pre-tool-use", "--output-redaction"], stdin: "{}", outcome }).written, outcome.stdout);

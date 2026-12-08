@@ -378,3 +378,73 @@ test("REQ-lifecycle-kernel-035: the YAML-lite reader reads a long line in linear
   // A comment after a value is still stripped.
   assert.equal(extractFirstScalar("current_phase: apply # now\n", [["current_phase"]]), "apply");
 });
+
+// Claude Code reads the plain-text stdout of PreCompact as instructions for
+// the compaction summary (--summary-instructions). The golden is shared with
+// internal/hooks/precompact_test.go.
+const ONE_IDD = path.join(__dirname, "..", "..", "internal", "testdata", "idd-session", "one-idd");
+const INSTRUCTIONS = { OSPEC_SUMMARY_INSTRUCTIONS: "1" };
+const HEAD = "These instructions come from the ospec PreCompact hook.";
+
+async function copyOneIdd(t) {
+  const workspace = await createWorkspace(t);
+  await fs.cp(path.join(ONE_IDD, "workspace"), workspace, { recursive: true });
+  return workspace;
+}
+
+test("the summary instructions match the golden shared with Go", async (t) => {
+  const { preCompactOutput } = require("./pre-compact.js");
+  const workspace = await copyOneIdd(t);
+  const raw = JSON.stringify({ cwd: workspace, transcript_path: "/tmp/ospec-session.jsonl" });
+
+  const output = await preCompactOutput({ raw, env: INSTRUCTIONS });
+
+  assert.equal(output, await fs.readFile(path.join(ONE_IDD, "compact-instructions.txt"), "utf8"));
+  await fs.access(path.join(workspace, ".ospec", "session", "fix-a", "session-summary.md"));
+});
+
+test("without open changes or a transcript path only the general instructions remain", async (t) => {
+  const { preCompactOutput } = require("./pre-compact.js");
+  const workspace = await createWorkspace(t);
+
+  const output = await preCompactOutput({ raw: JSON.stringify({ cwd: workspace, transcript_path: 42 }), env: INSTRUCTIONS });
+
+  assert.ok(output.startsWith(HEAD) && output.includes("- The exact next step.\n"), output);
+  for (const absent of ["Open IDD changes", "The full transcript", '"continue"']) {
+    assert.ok(!output.includes(absent), `unexpected ${absent}`);
+  }
+  await assert.rejects(fs.access(path.join(workspace, ".ospec")));
+});
+
+test("an unreadable input still prints the general instructions as plain text", async (t) => {
+  const { preCompactOutput } = require("./pre-compact.js");
+  const stderr = process.stderr.write;
+  process.stderr.write = () => true;
+  t.after(() => { process.stderr.write = stderr; });
+
+  const output = await preCompactOutput({ raw: "not json", env: INSTRUCTIONS });
+
+  assert.ok(output.startsWith(HEAD) && !output.includes("systemMessage"), output);
+});
+
+test("without the flag the answer stays {\"continue\":true}", async (t) => {
+  const { preCompactOutput } = require("./pre-compact.js");
+  const workspace = await copyOneIdd(t);
+  const raw = JSON.stringify({ cwd: workspace, transcript_path: "/tmp/ospec-session.jsonl", hook_event_name: "PreCompact" });
+
+  assert.equal(await preCompactOutput({ raw, env: {} }), '{"continue":true}\n');
+});
+
+test("the summary instructions stay under the host limit of 10,000 characters", () => {
+  const { summaryInstructions } = require("./pre-compact.js");
+  const changes = Array.from({ length: 60 }, (_, i) => {
+    const id = `change-${String(i).padStart(2, "0")}`;
+    return { change: id, nextAction: "next step ".repeat(30), path: `.ospec/session/${id}/session-summary.md` };
+  });
+
+  const output = summaryInstructions({ transcriptPath: "/tmp/ospec-session.jsonl", changes });
+
+  assert.ok(Buffer.byteLength(output) < 10000, `${Buffer.byteLength(output)} bytes`);
+  assert.ok(output.includes("- `change-00`: "));
+  assert.match(output, /^- \d+ more open changes: `ospec status` lists them\.$/m);
+});

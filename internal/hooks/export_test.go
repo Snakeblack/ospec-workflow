@@ -15,6 +15,16 @@ var SetGitRunnerForTest = func(fn func(ctx context.Context, args []string) (stri
 	return func() { gitRunner = old }
 }
 
+// CompactInstructionsForTest renders the PreCompact summary instructions for
+// changes given as {id, next step, session summary path}.
+func CompactInstructionsForTest(transcriptPath string, changes [][3]string) string {
+	list := make([]compactChange, 0, len(changes))
+	for _, c := range changes {
+		list = append(list, compactChange{id: c[0], next: c[1], summary: c[2]})
+	}
+	return compactInstructions(transcriptPath, list)
+}
+
 var ResolveDispatchStatusForTest = resolveDispatchStatus
 var PersistResultEnvelopeForTest = persistResultEnvelope
 

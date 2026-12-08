@@ -51,6 +51,33 @@ const ROUTE_PHASES = Object.freeze({
   standard: ["proposal", "spec", "design", "tasks", "apply", "verify", "archive"],
 });
 
+const CONTINUE_OUTPUT = '{"continue":true}\n';
+
+// "1" only for the Claude Code PreCompact, whose build passes
+// --summary-instructions to the launcher (target-transform.js): that host uses
+// the plain-text stdout of the hook as instructions for the compaction summary.
+const SUMMARY_INSTRUCTIONS_ENV = "OSPEC_SUMMARY_INSTRUCTIONS";
+
+// Keeps the instructions under the host's limit of 10,000 characters per hook;
+// bytes never undercount characters.
+const COMPACT_BUDGET = 9000;
+
+// Mirrors compactInstructionsHead in internal/hooks/precompact.go.
+const COMPACT_INSTRUCTIONS_HEAD = [
+  "These instructions come from the ospec PreCompact hook. If the user gave instructions of their own for this compaction, theirs come first.",
+  "",
+  "Write the summary in the language of the conversation and keep what the work cannot resume without:",
+  "- The user's instructions, preferences and answers, quoted word for word, each with the question it answered.",
+  "- Every decision taken with its reason, and the options the user turned down.",
+  "- The task in progress: the change, branch, pull request and CI state, what is done and verified, and what is still pending.",
+  "- The files created or changed, and what changed in each one.",
+  "- The questions still waiting for the user, and the approvals still missing.",
+  "- The memory keys, issue and pull request numbers and commit hashes cited.",
+  "- The errors found, and how each one was solved or that it is still open.",
+  "- The exact next step.",
+  "",
+].join("\n");
+
 function compareStrings(left, right) {
   if (left < right) {
     return -1;
@@ -454,7 +481,9 @@ async function writeIddSummaries(store, session) {
   return results;
 }
 
-async function runPreCompact({
+// Writes the session summaries and returns the result with the open IDD
+// changes, each with its next step, for the summary instructions.
+async function preCompact({
   input = {},
   fallbackCwd = process.cwd(),
   mode,
@@ -465,7 +494,7 @@ async function runPreCompact({
   const iddSession = await readIddSession(workspace);
 
   if (!activeChange && iddSession.length === 0) {
-    return { status: "skipped", reason: "no-active-change" };
+    return { result: { status: "skipped", reason: "no-active-change" }, changes: [] };
   }
 
   const sddResult = activeChange
@@ -473,15 +502,67 @@ async function runPreCompact({
     : null;
 
   if (iddSession.length === 0) {
-    return sddResult;
+    return { result: sddResult, changes: [] };
   }
 
   const idd = await writeIddSummaries(store, iddSession);
   const status = idd.some((entry) => entry.status === "written")
     ? "written"
     : "fresh";
+  const changes = idd.map((entry, index) => ({ ...entry, nextAction: iddSession[index].nextAction }));
 
-  return { ...(sddResult ?? { status }), idd };
+  return { result: { ...(sddResult ?? { status }), idd }, changes };
+}
+
+async function runPreCompact(options = {}) {
+  return (await preCompact(options)).result;
+}
+
+// The instructions for the compaction summary: what to keep, where the
+// transcript stays and the open IDD changes, within COMPACT_BUDGET.
+function summaryInstructions({ transcriptPath = "", changes = [] } = {}) {
+  let output = COMPACT_INSTRUCTIONS_HEAD;
+  if (transcriptPath) {
+    output += `\nThe full transcript stays on disk at ${transcriptPath}: name that path in the summary, so details can be read back from it.\n`;
+  }
+  if (changes.length === 0) {
+    return output;
+  }
+  output += "\nOpen IDD changes, whose state stays on disk; `ospec next --change <id>` resumes each one:\n";
+  for (const [index, entry] of changes.entries()) {
+    const line = `- \`${entry.change}\`: ${entry.nextAction} (session summary: ${entry.path})\n`;
+    if (Buffer.byteLength(output) + Buffer.byteLength(line) > COMPACT_BUDGET) {
+      output += `- ${changes.length - index} more open changes: \`ospec status\` lists them.\n`;
+      break;
+    }
+    output += line;
+  }
+  return output;
+}
+
+// The hook's stdout: {"continue":true}, or the summary instructions when the
+// host reads them. A failure keeps the general instructions and goes to
+// stderr, since Claude Code discards a PreCompact systemMessage. `raw` may be
+// a promise of the input, so a failed read is answered the same way.
+async function preCompactOutput({ raw = "", env = process.env, fallbackCwd = process.cwd() } = {}) {
+  const instructions = env[SUMMARY_INSTRUCTIONS_ENV] === "1";
+  let transcriptPath = "";
+  try {
+    const text = await raw;
+    const input = text.trim() ? JSON.parse(text) : {};
+    if (typeof input.transcript_path === "string") {
+      transcriptPath = input.transcript_path;
+    }
+    const { changes } = await preCompact({ input, fallbackCwd });
+    return instructions ? summaryInstructions({ transcriptPath, changes }) : CONTINUE_OUTPUT;
+  } catch (error) {
+    const message = `PreCompact could not persist the session summary: ${error.message}`;
+    if (!instructions) {
+      return `${JSON.stringify({ continue: true, systemMessage: message })}\n`;
+    }
+    process.stderr.write(`${message}\n`);
+    return summaryInstructions({ transcriptPath });
+  }
 }
 
 async function writeSddSummary(store, workspace, activeChange) {
@@ -517,29 +598,18 @@ async function writeSddSummary(store, workspace, activeChange) {
   };
 }
 
-async function readJsonInput(stream = process.stdin) {
+async function readRawInput(stream = process.stdin) {
   const chunks = [];
 
   for await (const chunk of stream) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
 
-  const input = Buffer.concat(chunks).toString("utf8").trim();
-  return input ? JSON.parse(input) : {};
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 async function main() {
-  try {
-    await runPreCompact({ input: await readJsonInput() });
-    process.stdout.write('{"continue":true}\n');
-  } catch (error) {
-    process.stdout.write(
-      `${JSON.stringify({
-        continue: true,
-        systemMessage: `PreCompact could not persist the session summary: ${error.message}`,
-      })}\n`,
-    );
-  }
+  process.stdout.write(await preCompactOutput({ raw: readRawInput() }));
 }
 
 if (require.main === module) {
@@ -552,6 +622,8 @@ module.exports = {
   findActiveChange,
   formatNextAction,
   resolveCurrentPhase,
+  preCompactOutput,
   renderSummary,
   runPreCompact,
+  summaryInstructions,
 };
