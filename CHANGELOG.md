@@ -7,11 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.194.0] - 2026-12-08
+
 ### Added
 - Script que lee una transcripción de Claude Code y reparte el contexto de la sesión por origen, con test y línea base de varios cambios en la ficha de E1.128 (context-cost-measure)
+  - **Qué hace**: `node scripts/measure-session-context.js <transcripción.jsonl>` (lógica en `scripts/lib/session-context.js`) toma los tokens del `usage` real de cada llamada y los reparte entre orígenes (lo que escribe el agente, la salida de Bash, lecturas, skills, hooks, lo de ospec…) en proporción a sus caracteres. Lee las entradas `user`, `assistant` y `attachment`; sin compactaciones en la transcripción, una bajada de contexto entre llamadas se cuenta como caída y no reparte nada
+  - **Línea base**: seis sesiones en la ficha de E1.128 de `docs/roadmaps/harness-evolution.md`. Lo de ospec es el 4-7 % del pico; lo que más ocupa es lo que escribe el agente (29-41 %) y la salida de Bash (27-39 %)
+- El PreCompact de ospec en Claude Code da instrucciones al resumen de la compactación para no perder contexto (precompact-summary-instructions)
+  - **Qué pasaba**: Claude Code usa como instrucciones del resumen el texto plano que imprime un hook PreCompact, y el de ospec imprimía `{"continue":true}`, que se descarta. Al compactar, lo que el resumidor omitía (respuestas a preguntas, decisiones, estado de la entrega) se perdía
+  - **Ahora**: el build de Claude pasa `--summary-instructions` al comando `pre-compact`, el lanzador lo da al hook como `OSPEC_SUMMARY_INSTRUCTIONS=1`, y el hook (`internal/hooks/precompact.go` y su respaldo `scripts/hooks/pre-compact.js`) imprime instrucciones en texto plano. Piden que el resumen siga el idioma de la conversación y conserve literalmente las instrucciones y respuestas del usuario, las decisiones con su porqué, la tarea en curso (cambio, rama, PR y CI), los ficheros tocados, las preguntas y aprobaciones pendientes, las claves de memoria, números de issue y PR y hashes citados, los errores y el siguiente paso. Las instrucciones propias de `/compact` mandan
+  - **Estado**: añade la ruta de la transcripción, que sigue en disco, y cada cambio IDD abierto con su siguiente paso y la ruta de su `session-summary.md`, hasta 9.000 bytes (el límite del host es de 10.000 caracteres); los cambios que no caben se cuentan y remiten a `ospec status`
+  - **Fallos**: con una entrada ilegible, un resumen que no se escribe o un hijo que falla, salen igual las instrucciones generales y el error va a stderr
+  - **Sin cambios**: VS Code, Codex, Cursor y Antigravity siguen recibiendo `{"continue":true}`, y lo que se escribe en disco es lo mismo
+  - **Contrato**: REQ-hooks-037 y §4.1 en `openspec/specs/hooks/spec.md`, y el registro y la tabla de salida de `openspec/specs/hooks-runtime/spec.md`. Go y Node comparan su salida con el mismo fichero de referencia, `internal/testdata/idd-session/one-idd/compact-instructions.txt`
 
 ### Changed
 - El roadmap coloca #599 como E1.128 context-cost-measure, justo antes de E1.113 y E1.114: medir qué ocupa la ventana de contexto en un cambio antes de recortar (roadmap-context-cost)
+
+**Verificación directa**: `node scripts/check.js` (5347 tests pasando, 0 fallos y 5 omitidos), 476 de ellos en la fase serie, con los tests de Python OK y los siete targets generados y validados; la puerta de Go (`gofmt -l cmd internal`, `go vet ./...` y `go test ./...`) en verde. Revisión de confianza de `precompact-summary-instructions` sin hallazgos.
 
 ## [2.193.0] - 2026-12-07
 
