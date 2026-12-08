@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.195.0] - 2026-12-08
+
 ### Added
 - IDD delega la construcción de un cambio en un subagente worker con ventana de contexto propia; el hilo principal conserva la intención, los hechos abiertos, los gates, el review, el cierre y la entrega (worker-delegation)
+  - **Por qué**: en ocho sesiones, la ventana del hilo principal crece entre 78k y 254k tokens mientras se construye un cambio, casi todo en lecturas, búsquedas y salidas de comandos que después no hacen falta para hablar con el usuario, revisar ni cerrar
+  - **Cómo se activa**: la clave `delegation: off | auto` de `idd/config.yaml`, que vale `off` si falta, así que ningún proyecto cambia sin declararlo. Este repositorio la pone en `auto`
+  - **Quién decide**: el CLI, sin una pregunta en cada cambio. Con `auto`, `ospec next` y el siguiente paso de cada orden que escribe devuelven un bloque `delegation` (`agent` y `how`) cuando el paso es una obligación que se puede construir, el cambio no es `docs` y su suelo no es `direct`. Con un gate abierto, ante `trust-review`, cuando solo queda `living-doc` y en el cierre no aparece
+  - **El worker**: el agente `idd-worker`, que se instala también sin SDD. Recibe solo el id del cambio, corre `ospec next`, lee `change.md` y sigue el bucle de la skill `idd`, `ospec check` incluido. No pregunta al usuario, no resuelve gates, no revisa, no cierra, no hace commits y no lanza otros agentes. Su retorno son unas líneas (`status`, siguiente paso, ficheros y riesgos) y no cuenta como evidencia: el hilo principal lee el estado con `ospec next`
+  - **Modelo**: `models.yaml` gana el tier `session`, que no escribe modelo en ningún host, de modo que el worker usa el de la sesión. `--model session=<modelo>` le asigna otro; en Codex va solo el modelo, sin esfuerzo de razonamiento
+  - **Hilo principal**: `skills/idd/references/delegation.md` dice cómo entregar la construcción, qué se queda en el hilo principal y cómo leer el retorno. Reanuda el mismo worker donde el host lo permite y lanza uno nuevo donde no; si vuelve dos veces sin terminar, construye el resto y se lo dice al usuario
+  - **Compatibilidad**: una versión anterior de ospec rechaza un `idd/config.yaml` con la clave `delegation` e ignora un `models.yaml` de usuario con el tier `session`
+  - **Límites**: el CLI no comprueba todavía que el diff del worker se quede en las rutas declaradas, y que el worker no conteste un gate es una instrucción, no una comprobación. Sin probar aún en un segundo host
+  - **Contrato y decisión**: REQ-idd-034 en `openspec/specs/idd/spec.md`, REQ-install-019 y REQ-install-020 en `openspec/specs/install/spec.md`, y el ADR 0014, que enmienda el principio 4 del roadmap. El roadmap añade E1.129 `intent-read-explorer` para la lectura previa de la regla 1
+
+**Verificación directa**: `node scripts/check.js` (5353 tests pasando, 0 fallos y 5 omitidos), 477 de ellos en la fase serie, con los tests de Python OK y los siete targets generados y validados; la puerta de Go (`gofmt -l cmd internal`, `go vet ./...` y `go test ./...`) en verde.
 
 ## [2.194.0] - 2026-12-08
 

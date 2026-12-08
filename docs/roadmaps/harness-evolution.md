@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.194.0, 2026-12-08.
+> **Versión de referencia:** v2.195.0, 2026-12-08.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -2522,7 +2522,7 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
   - `delegation` vale `off` por defecto y `auto` en este repositorio. El valor por defecto se decide en otro cambio, con las cifras de los tres cambios siguientes.
   - El encargo es el id del cambio: el worker corre `ospec next` y lee `change.md`. Se para ante un gate, el review de confianza o el cierre, que son del hilo principal junto con la entrega.
   - El retorno del worker es corto y la evidencia se lee del CLI. El hilo principal reanuda la misma instancia donde el host lo permite y lanza un worker nuevo donde no. Si el worker vuelve sin terminar y no es por un gate, se relanza una vez; después termina el hilo principal y se lo dice al usuario.
-- **Entregado el 2026-12-08** (el worker que construye; [ADR 0014](../architecture/decisions/0014-construccion-delegada-en-un-worker.md)):
+- **Entregado el 2026-12-08, en v2.195.0** (el worker que construye; [ADR 0014](../architecture/decisions/0014-construccion-delegada-en-un-worker.md)):
   - La clave `delegation: off | auto` de `idd/config.yaml`, que no entra en lo que compara el gate `checks-changed`.
   - Con `auto`, `ospec next` y el siguiente paso de cada orden que escribe devuelven `delegation` (`agent` y `how`) cuando el paso es una obligación que se puede construir, el cambio no es `docs` y su suelo no es `direct`. Con un gate abierto, ante `trust-review`, cuando solo queda `living-doc` y en `close` no aparece (REQ-idd-034).
   - El agente `idd-worker`, que se instala también sin SDD. `models.yaml` lo asigna a un cuarto tier, `session`, que no trae alias en ningún host ni effort de Codex: sin asignación el worker no lleva modelo y hereda el de la sesión. El mapa de modelos del usuario lo acepta como cualquier tier (`--model session=<modelo>` y el TUI), y el instalador no lo cuenta entre los tiers por asignar.
