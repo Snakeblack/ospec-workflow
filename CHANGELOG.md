@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Script que lee una transcripción de Claude Code y reparte el contexto de la sesión por origen, con test y línea base de varios cambios en la ficha de E1.128 (context-cost-measure)
+
 ### Changed
 - El roadmap coloca #599 como E1.128 context-cost-measure, justo antes de E1.113 y E1.114: medir qué ocupa la ventana de contexto en un cambio antes de recortar (roadmap-context-cost)
 

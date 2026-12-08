@@ -1,0 +1,161 @@
+{
+  "schema": "idd-state/v1",
+  "change": "context-cost-measure",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "compacta MEMORY.md y luego sigue con E1.128",
+    "requested_at": "2026-12-08T00:00:49.318Z",
+    "kind": "feature",
+    "summary": "Script que lee una transcripción de Claude Code y reparte el contexto de la sesión por origen, con test y línea base de varios cambios en la ficha de E1.128",
+    "acceptance": "node scripts/measure-session-context.js <transcripción.jsonl> imprime, por sesión, el pico de contexto y su reparto en tokens por origen (arranque, hooks, inyecciones del arnés, skills cargadas, salida de Bash por tipo con el CLI ospec aparte, otras herramientas, texto del usuario y lo que escribe el agente); un test lo comprueba sobre una transcripción sintética, y la ficha de E1.128 recoge la línea base de varios cambios"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué recibe el script y qué sesiones forman la línea base? Propuesta: una o varias rutas a transcripciones .jsonl, una fila por sesión, tabla por defecto y --json con el reparto completo, como measure-context-baseline.js, sin búsqueda por id de sesión; la línea base, con las sesiones de los últimos cinco cambios de este repo y una de hace un mes (hay transcripciones desde el 2026-11-08)"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Qué se mide y cómo se pasan los caracteres a tokens? Propuesta: la sesión entera (pico, contexto final y compactaciones), sin cortar por cambio IDD y sin contar las sesiones de subagentes, solo lo que devuelven al hilo principal; los tokens salen del usage real de cada llamada a la API que guarda la transcripción, repartiendo cada subida entre lo añadido desde la llamada anterior en proporción a sus caracteres, y lo que escribe el agente sale de output_tokens"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Qué escribe el script y qué entrega este cambio? Propuesta: el script solo imprime; la línea base se copia a mano en la ficha de E1.128, solo con cifras y nunca con contenido de las sesiones, que es privado; el script vive en scripts/ y no va en el plugin, así que el cambio no publica versión; los recortes van en un cambio siguiente con la segunda medida, que necesita sesiones hechas con el plugin ya publicado"
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué orígenes reparte y en qué idioma? Propuesta: arranque (primera llamada a la API), hooks, inyecciones del arnés (herramientas diferidas, agentes, MCP), skills cargadas, Bash por tipo (lecturas sed/cat/head/tail, grep/rg, CLI ospec, resto), Read/Grep/Glob, otras herramientas, texto del usuario y lo que escribe el agente (razonamiento, texto y argumentos); salida en inglés como los demás scripts"
+      },
+      {
+        "category": "url-state",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 2048
+        }
+      },
+      {
+        "category": "accessibility",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 2049
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué hace ante líneas corruptas, entradas sin usage o una transcripción que no es de Claude Code? Propuesta: las líneas malas se saltan y se cuentan en un aviso; un fichero ilegible o sin ninguna llamada con usage sale con código 1"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/fixtures/session-context/session.jsonl",
+      "scripts/lib/session-context.js",
+      "scripts/measure-session-context.js",
+      "scripts/measure-session-context.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Los tokens salen del usage real de cada llamada; el reparto entre orígenes es proporcional a los caracteres que la transcripción muestra, porque no guarda los tokens de cada mensaje",
+      "Se leen las entradas user, assistant y attachment de la transcripción y solo el tamaño del prompt de sistema y de las herramientas de api-request-shape; las entradas api-request y sus blobs no se reconstruyen porque son un formato interno más inestable",
+      "La transcripción de los tests se construye en el propio test, con longitudes que dan cifras exactas, en vez de un fichero fijo en scripts/fixtures",
+      "Sin compactaciones reales en las 88 transcripciones, una bajada de contexto entre llamadas se cuenta como caída y no reparte nada"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 932
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 935
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 932,
+      "answer": "todo lo recomendado",
+      "source": "user",
+      "resolved_at": "2026-12-08T00:07:26.774Z",
+      "resolved_turn": 935
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-08T00:20:41.004Z",
+      "detail": {
+        "tree": "sha256:7bcc552081bb405de2c36682107c6843411aa074f904e9999cd7b6a45691749c",
+        "runs": [
+          "run-2"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-08T00:20:47.174Z"
+    }
+  ],
+  "base": "51a910e08dd9a0a14894e0a0215b0238f98bc4b4",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:154524cad70808c1d8789895a63555bb0376f5103e4c08fe694497904c64e064",
+      "tree": "sha256:cf6bad275fff0ab084a90f07a527247877551f5c12d84bbc47938525764f1cc7",
+      "recorded_at": "2026-12-08T00:18:36.811Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:46d496f65ac069d0a9b4b40c6f3500b236cc856eabc8d95fdd681899dcd37b0a",
+      "tree": "sha256:7bcc552081bb405de2c36682107c6843411aa074f904e9999cd7b6a45691749c",
+      "recorded_at": "2026-12-08T00:20:41.004Z"
+    }
+  ],
+  "assumptions": [
+    "La línea base toma la sesión principal de los cinco últimos cambios de código (stop-nudge-waits, conversation-language, claude-bin-warning, comment-only-product y content-export) y la de sdd-envelope-projection del 2026-11-10; los cambios solo de roadmap quedan fuera"
+  ],
+  "closed_at": "2026-12-08T00:20:47.174Z"
+}

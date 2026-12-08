@@ -358,6 +358,9 @@ const SUCCESSOR_K2_EXACT = new Set([
   // about the run's permission policy.
   "scripts/lib/auto-permission.js",
   "scripts/lib/auto-permission.test.js",
+  // E1.128 context-cost-measure: the context of a session by origin, read from
+  // its transcript.
+  "scripts/lib/session-context.js",
 ]);
 
 const SUCCESSOR_K2_PREFIXES = [
