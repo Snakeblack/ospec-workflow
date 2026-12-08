@@ -12,7 +12,8 @@
 # config (scripts/lib/user-models.js) and can also replace a Claude or
 # Antigravity alias. A tier without a model leaves `model` out, so the agent
 # inherits the session model. The validator checks roster completeness and
-# known tiers.
+# known tiers. The `session` tier has no alias on any target: its agents run on
+# the session model until the user assigns it a model.
 
 agents:
   # Premium:
@@ -52,6 +53,10 @@ agents:
   review-evolution: premium
   review-efficiency: premium
 
+  # Session:
+  # The IDD worker builds what the main session would build.
+  idd-worker: session
+
   _default: premium
 
 tiers:
@@ -81,3 +86,10 @@ tiers:
     codex:
       model_reasoning_effort: low
       model_verbosity: low
+
+  # Session:
+  # Work the main session hands over: the session model, unless the user
+  # assigns one. No Codex effort: an assigned model keeps the host's own.
+  session:
+    claude: inherit
+    antigravity: inherit

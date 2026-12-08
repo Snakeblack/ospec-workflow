@@ -9,7 +9,7 @@ const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUE
 const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, featureCommand, projectCategories } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
-const { classifyPath } = require("./idd-signals.js");
+const { classifyPath, floorOf } = require("./idd-signals.js");
 
 // Order in which pending obligations are worked: evidence produced while
 // building comes first, checks run on the finished diff, and the living
@@ -297,7 +297,24 @@ function languageSuggestion() {
   };
 }
 
-function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract } = {}) {
+// The build of a change handed to a worker with its own context window, when
+// the project declares `delegation: auto`: only obligations a worker can work,
+// above the direct floor. Gates, the trust review and close stay with the
+// session that talks to the user, and so does the living document, which
+// close confirms once nothing else is pending.
+const WORKER_AGENT = "idd-worker";
+const MAIN_SESSION_OBLIGATIONS = Object.freeze(["trust-review", "living-doc"]);
+
+function delegationOf(state, nextStep, delegation) {
+  if (delegation !== "auto" || nextStep.action !== "satisfy-obligation" || MAIN_SESSION_OBLIGATIONS.includes(nextStep.obligation)) return null;
+  if (state.intent.kind === "docs" || floorOf(state.intent, new Set(state.signals.map((signal) => signal.id))).floor === "direct") return null;
+  return {
+    agent: WORKER_AGENT,
+    how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill and hand the build to the ${WORKER_AGENT} agent with only the change id (${state.change}); if you are that worker, build here`,
+  };
+}
+
+function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation } = {}) {
   const pending = state.obligations
     .filter((obligation) => obligation.status === "pending")
     .sort(byWorkOrder)
@@ -352,6 +369,8 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   // The ids of the knowledge of the touched components, with their currency,
   // and a warning for each stale or absent one (E3.2, REQ-idd-021). The caller
   // resolves them from disk; knowledge_refs keeps its meaning.
+  const handOff = delegationOf(state, nextStep, delegation);
+  if (handOff) result.delegation = handOff;
   if (knowledge) {
     result.references = knowledge.references;
     result.warnings = knowledge.warnings;

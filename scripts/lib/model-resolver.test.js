@@ -50,6 +50,22 @@ test("inherit yields the OMIT sentinel", () => {
   assert.equal(resolveModel("sdd-design", "copilot-cli", MODELS), OMIT);
 });
 
+test("the session tier inherits on every target until the user assigns it a model", () => {
+  const models = {
+    agents: { ...MODELS.agents, "idd-worker": "session" },
+    tiers: { ...MODELS.tiers, default: { ...MODELS.tiers.default, codex: { model_reasoning_effort: "high" } }, session: { claude: "inherit", antigravity: "inherit" } },
+  };
+  const others = { ...models, userModels: { premium: "user-premium", default: "user-default", cheap: "user-cheap" } };
+  for (const target of ["claude", "vscode", "copilot-cli", "codex", "antigravity"]) {
+    assert.equal(resolveModel("idd-worker", target, models), OMIT, target);
+    assert.equal(resolveModel("idd-worker", target, others), OMIT, `${target} with the other tiers assigned`);
+    assert.equal(resolveModel("idd-worker", target, { ...models, userModels: { session: "flash" } }), "flash", `${target} with a session model`);
+  }
+  // The tier carries no reasoning effort, so Codex gets the bare model.
+  assert.deepEqual(resolveModel("sdd-apply", "codex", others), { model_reasoning_effort: "high", model: "user-default" });
+  assert.deepEqual(validateUserModels({ session: "flash" }, "antigravity"), { valid: true, errors: [] });
+});
+
 test("missing tier/target entry yields OMIT without throwing", () => {
   assert.equal(resolveModel("sdd-design", "unknown-target", MODELS), OMIT);
   assert.equal(resolveModel("sdd-design", "vscode", { tiers: { premium: {} } }), OMIT);
@@ -136,4 +152,9 @@ test("canonical validator reports structural errors without pinning configurable
   assert.ok(result.errors.some(error => error.code === "unknown-tier" && error.agent === "review-change" && error.actual === "future"));
   assert.ok(!result.errors.some(error => error.agent === "_default"));
   assert.ok(result.errors.some(error => error.code === "missing-agent" && error.agent === "sdd-design"));
+  // `session` is a tier like the rest; `inherit` is a value, never a tier.
+  const mapped = validateSddModelPolicy({ agents: { "idd-worker": "session", other: "inherit" }, tiers: { session: {}, inherit: {} } });
+  assert.ok(!mapped.errors.some(error => error.agent === "idd-worker" || error.tier === "session"));
+  assert.ok(mapped.errors.some(error => error.code === "unknown-tier" && error.agent === "other"));
+  assert.ok(mapped.errors.some(error => error.code === "unknown-tier" && error.tier === "inherit"));
 });

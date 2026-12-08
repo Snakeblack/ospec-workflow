@@ -758,6 +758,8 @@ test("checks that differ from the base open one checks-changed entry per set (B7
 test("[E1.53] ceremony settings that differ from the base open checks-changed with the settings the answer approves", () => {
   const checks = [{ name: "test", command: "npm test" }];
   const base = ceremonyConfig({ strictTdd: true, impact: { exclude: ["b/**", "a/**"] } });
+  // Who builds changes no obligation, so `delegation` is not compared.
+  assert.deepStrictEqual(ceremonyConfig({ delegation: "auto" }), ceremonyConfig({ delegation: "off" }));
   assert.deepStrictEqual(base, { strict_tdd: true, impact: { exclude: ["a/**", "b/**"] }, contracts: {} }, "a list is a set");
   assert.deepStrictEqual(settleChecksChange(openBug(), { baseChecks: checks, checks, baseConfig: base, config: ceremonyConfig({ strictTdd: true, impact: { exclude: ["a/**", "b/**", "a/**"] } }) }).gates, []);
 

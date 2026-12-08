@@ -118,7 +118,7 @@ test("--model flags leave the argv and set or clear tiers", () => {
   });
   assert.deepEqual(parseModelFlags(["--model", "default=gpt 6 = Terra"]).updates, { default: "gpt 6 = Terra" });
   assert.match(parseModelFlags(["--model"]).error, /necesita/);
-  assert.match(parseModelFlags(["--model", "ultra=x"]).error, /premium, default, cheap/);
+  assert.match(parseModelFlags(["--model", "ultra=x"]).error, /premium, default, cheap, session/);
   assert.match(parseModelFlags(["--model", "premium"]).error, /necesita/);
 });
 
@@ -129,7 +129,12 @@ test("an installer saves its flags and gets the host's assignment and unassigned
   assert.deepEqual(prepared.argv, ["--with-sdd"]);
   assert.equal(prepared.saved, file(options));
   assert.deepEqual(prepared.userModels, { premium: "gpt-x" });
-  assert.deepEqual(prepared.unassigned, ["default", "cheap"]);
+  assert.deepEqual(prepared.unassigned, ["default", "cheap"], "the session tier inherits by design: never unassigned");
+  const session = prepareUserModels(["--model", "session=gpt-w"], "codex", options);
+  assert.equal(session.error, null);
+  assert.deepEqual(session.userModels, { premium: "gpt-x", session: "gpt-w" });
+  assert.deepEqual(parseUserModels(fs.readFileSync(file(options), "utf8")).codex, { premium: "gpt-x", session: "gpt-w" });
+  assert.deepEqual(prepareUserModels(["--model", "session="], "codex", options).userModels, { premium: "gpt-x" });
   assert.deepEqual(prepareUserModels([], "claude", options).unassigned, [], "Claude falls back to its aliases");
   assert.deepEqual(prepareUserModels([], "antigravity", options).unassigned, [], "Antigravity falls back to its aliases");
 });

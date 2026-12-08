@@ -21,6 +21,11 @@ delivery:
   release: batched
   language: es
 
+# Who builds a change (REQ-idd-034): `auto` makes `ospec next` hand the build
+# to the idd-worker agent, which spends its own context window; the main
+# session keeps the intent, the gates, the review, the close and the delivery.
+delegation: auto
+
 # The checks `ospec check` runs, in order (REQ-idd-014).
 checks:
   test: node scripts/check.js

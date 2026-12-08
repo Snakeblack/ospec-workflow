@@ -1694,6 +1694,23 @@ function nextTeamContext(root) {
   };
 }
 
+// The `delegation` of idd/config.yaml, which decides whether ospec next hands
+// the build to the worker. A configuration that does not parse leaves it out,
+// as it leaves out the team.
+function nextDelegation(root) {
+  try {
+    return { delegation: parseIddConfig(readText(path.join(root, CONFIG_FILE)) ?? "").delegation };
+  } catch (error) {
+    if (error instanceof IddConfigError) return {};
+    throw error;
+  }
+}
+
+// Who builds the step, when ospec next delegates it.
+function describeDelegation(next) {
+  return next.delegation ? [`delegate: ${next.delegation.agent}: ${next.delegation.how}`] : [];
+}
+
 // The next step of one change with everything `ospec next` adds to it: the
 // knowledge of the touched components, the team and delivery, the foundation
 // suggestion and, only where check evidence is next, the check configuration.
@@ -1704,7 +1721,7 @@ function changeNext(root, state) {
   // The project's files feed the foundation suggestion, read only on the
   // steps that offer it (E4.10).
   const projectFiles = FOUNDATION_STEPS.includes(bare.next_step.action) ? readProjectFiles(root) : undefined;
-  const context = { knowledge: changeKnowledge(root, state), projectFiles, ...nextTeamContext(root), ...answerRetract(root, state, bare.next_step) };
+  const context = { knowledge: changeKnowledge(root, state), projectFiles, ...nextTeamContext(root), ...nextDelegation(root), ...answerRetract(root, state, bare.next_step) };
   // Intent gates and change selection do not depend on configuration.
   if (bare.next_step.action !== "satisfy-obligation" || !CHECKS_REQUIRED.includes(bare.next_step.obligation)) return nextForChange(state, context);
   return nextForChange(state, { ...context, ...readProjectContext(root) });
@@ -1960,6 +1977,7 @@ function describeNext(result) {
     lines.push(`feature: ${step.feature.command}`, `  ${step.feature.how}`);
     if (step.feature.omitted) lines.push(`  left out: ${step.feature.omitted.join(", ")} (${step.feature.reason})`);
   }
+  lines.push(...describeDelegation(result));
   if (result.pending_obligations?.length) {
     lines.push(`pending: ${result.pending_obligations.map((o) => o.id).join(", ")}`);
   }
@@ -2013,6 +2031,7 @@ function describeStep(next) {
   else if (step.action === "ask-open-facts") lines.push(`next (${step.action})${command}`, `  ${step.how}`);
   else if (step.action === "none") lines.push(`next: none, ${next.change} is ${next.status}`);
   else lines.push(`next (${step.action})${command}`);
+  lines.push(...describeDelegation(next));
   if (next.pending_decision) {
     const { gate, question, reason, questions = [] } = next.pending_decision;
     lines.push(`decision: ${gate}: ${question}${reason ? ` (${reason})` : ""}`);

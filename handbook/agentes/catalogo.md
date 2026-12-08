@@ -48,6 +48,12 @@ La revisión de confianza solo aparece cuando el cambio cruza una frontera de se
 
 Un cambio admite como máximo 3 revisiones de confianza. Cuando se agotan, `ospec check` abre el gate `review-limit` (uno de los once gates de IDD): solo la respuesta explícita de la persona autoriza una revisión más. Una nueva revisión exige código cambiado.
 
+### El worker que construye
+
+Con `delegation: auto` en `idd/config.yaml`, `ospec next` devuelve un bloque `delegation` y la sesión principal entrega la construcción al agente `idd-worker`. El worker recibe solo el id del cambio, sigue la misma skill `idd` y registra la evidencia con `ospec run` y `ospec check`, pero gasta su propia ventana de contexto. Lo decide el CLI: no hay pregunta en cada cambio, y los cambios `docs` se construyen en la sesión principal.
+
+La sesión principal conserva la intención, los hechos abiertos, los gates, la revisión de confianza, el cierre y la entrega. El worker no pregunta al usuario, no resuelve gates, no revisa, no cierra y no hace commits; se para ante cualquiera de esos pasos y devuelve unas líneas con su estado. Lo que cuenta es lo que dice después `ospec next`, no ese resumen. Sin `delegation`, o en una herramienta sin subagentes, todo se construye en la sesión principal.
+
 ---
 
 ## Catálogo de revisores (solo lectura)

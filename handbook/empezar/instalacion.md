@@ -81,7 +81,7 @@ Con npm, las opciones van detrás de `--`: `npm run setup:claude -- --with-sdd`.
 flowchart LR
     I["Instalador"] e1@--> R["Router\nen las instrucciones\nde tu herramienta"]
     I e2@--> S["Skills\nidd, foundation\ny el resto"]
-    I e3@--> V["Revisores\nreview-trust\nreview-correction"]
+    I e3@--> V["Agentes\nrevisores e\nidd-worker"]
     I e4@--> C["CLI ospec\ny su runtime"]
     I e5@--> H["Hooks\nsecretos, comandos,\nturnos"]
     e1@{ animate: true }
@@ -93,7 +93,7 @@ flowchart LR
 
 - **El router.** Unas instrucciones cortas que tu herramienta carga en cada petición. En Claude Code es el fichero `~/.claude/rules/ospec-workflow.md`; en Codex, un bloque con marcadores dentro de `AGENTS.md`, junto a tu propio texto.
 - **Las skills.** `idd` lleva cada cambio; `foundation` fija la arquitectura de un proyecto nuevo. Además hay skills de diseño, de entrega y de stacks.
-- **Los revisores.** Agentes de solo lectura que aportan evidencia, como la revisión de seguridad.
+- **Los agentes.** Los revisores, de solo lectura, aportan evidencia, como la revisión de seguridad. `idd-worker` construye un cambio en su propia ventana de contexto cuando el proyecto declara `delegation: auto`.
 - **El CLI `ospec`.** Viaja con la instalación y el agente lo ejecuta por su ruta instalada. No tienes que añadirlo a tu proyecto ni ejecutarlo tú.
 - **Los hooks.** Bloquean secretos y comandos destructivos, cuentan los turnos y dejan la traza de la sesión. Ver [Hooks del ciclo de vida](/handbook/proteccion/hooks.md).
 

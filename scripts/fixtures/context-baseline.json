@@ -7,10 +7,11 @@
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
-      "idd_protocol_bytes": 11290,
-      "default_flow_bytes": 14764,
-      "memory_flow_bytes": 17712,
+      "idd_protocol_bytes": 11320,
+      "default_flow_bytes": 14794,
+      "memory_flow_bytes": 17742,
       "agent_read_bytes": {
+        "idd-worker": 14046,
         "review-change": 4757,
         "review-correction": 5373,
         "review-efficiency": 14549,
@@ -25,10 +26,11 @@
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
-      "idd_protocol_bytes": 11286,
-      "default_flow_bytes": 15004,
-      "memory_flow_bytes": 17952,
+      "idd_protocol_bytes": 11316,
+      "default_flow_bytes": 15034,
+      "memory_flow_bytes": 17982,
       "agent_read_bytes": {
+        "idd-worker": 14164,
         "review-change": 4754,
         "review-correction": 5370,
         "review-efficiency": 14548,
@@ -43,10 +45,11 @@
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
-      "idd_protocol_bytes": 11286,
-      "default_flow_bytes": 15004,
-      "memory_flow_bytes": 17952,
+      "idd_protocol_bytes": 11316,
+      "default_flow_bytes": 15034,
+      "memory_flow_bytes": 17982,
       "agent_read_bytes": {
+        "idd-worker": 14017,
         "review-change": 4740,
         "review-correction": 5356,
         "review-efficiency": 14534,
@@ -61,10 +64,11 @@
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
-      "idd_protocol_bytes": 11286,
-      "default_flow_bytes": 14682,
-      "memory_flow_bytes": 17630,
+      "idd_protocol_bytes": 11316,
+      "default_flow_bytes": 14712,
+      "memory_flow_bytes": 17660,
       "agent_read_bytes": {
+        "idd-worker": 14042,
         "review-change": 4752,
         "review-correction": 5364,
         "review-efficiency": 14540,
@@ -79,10 +83,11 @@
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
-      "idd_protocol_bytes": 11286,
-      "default_flow_bytes": 14685,
-      "memory_flow_bytes": 17633,
+      "idd_protocol_bytes": 11316,
+      "default_flow_bytes": 14715,
+      "memory_flow_bytes": 17663,
       "agent_read_bytes": {
+        "idd-worker": 14035,
         "review-change": 4797,
         "review-correction": 5413,
         "review-efficiency": 14589,
@@ -97,10 +102,11 @@
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
-      "idd_protocol_bytes": 11286,
-      "default_flow_bytes": 15012,
-      "memory_flow_bytes": 17960,
+      "idd_protocol_bytes": 11316,
+      "default_flow_bytes": 15042,
+      "memory_flow_bytes": 17990,
       "agent_read_bytes": {
+        "idd-worker": 13949,
         "review-change": 4706,
         "review-correction": 5322,
         "review-efficiency": 14498,
@@ -115,10 +121,11 @@
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
-      "idd_protocol_bytes": 11286,
-      "default_flow_bytes": 15014,
-      "memory_flow_bytes": 17962,
+      "idd_protocol_bytes": 11316,
+      "default_flow_bytes": 15044,
+      "memory_flow_bytes": 17992,
       "agent_read_bytes": {
+        "idd-worker": 14044,
         "review-change": 4801,
         "review-correction": 5417,
         "review-efficiency": 14600,
@@ -1146,6 +1153,146 @@
         ]
       },
       "reason": "E1.121: el mapa permission: con \"*\": deny en agentes de OpenCode suma 1 B neto en review-trust y baja 1-4 B en otros 4 revisores"
+    },
+    {
+      "version": "2.194.0",
+      "metric": "idd_protocol_bytes",
+      "targets": {
+        "claude": [
+          11290,
+          11320
+        ],
+        "vscode": [
+          11286,
+          11316
+        ],
+        "github-copilot": [
+          11286,
+          11316
+        ],
+        "opencode": [
+          11286,
+          11316
+        ],
+        "codex": [
+          11286,
+          11316
+        ],
+        "cursor": [
+          11286,
+          11316
+        ],
+        "antigravity": [
+          11286,
+          11316
+        ]
+      },
+      "reason": "E4.13: la skill idd dice que el bloque delegation de next va primero"
+    },
+    {
+      "version": "2.194.0",
+      "metric": "default_flow_bytes",
+      "targets": {
+        "claude": [
+          14764,
+          14794
+        ],
+        "vscode": [
+          15004,
+          15034
+        ],
+        "github-copilot": [
+          15004,
+          15034
+        ],
+        "opencode": [
+          14682,
+          14712
+        ],
+        "codex": [
+          14685,
+          14715
+        ],
+        "cursor": [
+          15012,
+          15042
+        ],
+        "antigravity": [
+          15014,
+          15044
+        ]
+      },
+      "reason": "E4.13: la skill idd dice que el bloque delegation de next va primero"
+    },
+    {
+      "version": "2.194.0",
+      "metric": "memory_flow_bytes",
+      "targets": {
+        "claude": [
+          17712,
+          17742
+        ],
+        "vscode": [
+          17952,
+          17982
+        ],
+        "github-copilot": [
+          17952,
+          17982
+        ],
+        "opencode": [
+          17630,
+          17660
+        ],
+        "codex": [
+          17633,
+          17663
+        ],
+        "cursor": [
+          17960,
+          17990
+        ],
+        "antigravity": [
+          17962,
+          17992
+        ]
+      },
+      "reason": "E4.13: la skill idd dice que el bloque delegation de next va primero"
+    },
+    {
+      "version": "2.194.0",
+      "metric": "agent_read_bytes.idd-worker",
+      "targets": {
+        "claude": [
+          null,
+          14046
+        ],
+        "vscode": [
+          null,
+          14164
+        ],
+        "github-copilot": [
+          null,
+          14017
+        ],
+        "opencode": [
+          null,
+          14042
+        ],
+        "codex": [
+          null,
+          14035
+        ],
+        "cursor": [
+          null,
+          13949
+        ],
+        "antigravity": [
+          null,
+          14044
+        ]
+      },
+      "reason": "E4.13: agente nuevo que construye un cambio IDD; lee la skill idd"
     }
   ]
 }

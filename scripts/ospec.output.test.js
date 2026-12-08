@@ -382,6 +382,43 @@ test("[REQ-idd-032] close offers the queue left once its own phase counts as don
   assert.match(ospec(root, "close", "--change", "a1-alpha").stdout, /^a1-alpha already archived in [\s\S]*\nqueue: 2 pending items in docs\/roadmap\.md: B2 Beta, C3 Gamma\nmode: ask the user: interactive \(default\) or automatic\n/);
 });
 
+// The build handed to the worker (REQ-idd-034): decided by `delegation` of
+// idd/config.yaml, on next and on the step every writing command returns.
+test("[REQ-idd-034] with delegation: auto next and the commands that write name the worker; without it the output is the same as before", (t) => {
+  const CHECKS = "checks:\n  test: node verify.js\n";
+  const { root } = project(t, { checks: `delegation: auto\n${CHECKS}` });
+  const opened = ospec(root, ...OPEN_BUG).json;
+  assert.strictEqual(opened.next.next_step.action, "declare-plan");
+  assert.ok(!("delegation" in opened.next), "the plan is declared in the main session");
+
+  const planned = ospec(root, "signals", "--change", "fix-pagination", "--path", "src/pages.txt");
+  assert.match(planned.stdout, /\nnext \(repro-test\): .*\ndelegate: idd-worker: in the main session, .*references\/delegation\.md.*change id \(fix-pagination\)/);
+  const next = ospec(root, "next", "--change", "fix-pagination", "--json").json;
+  assert.strictEqual(next.next_step.obligation, "repro-test");
+  assert.strictEqual(next.delegation.agent, "idd-worker");
+  assert.match(ospec(root, "next", "--change", "fix-pagination").stdout, /\ndelegate: idd-worker: in the main session, /);
+
+  ospec(root, "record", "gate", "--change", "fix-pagination", "--gate", "user-decision", "--open", "--reason", "Which page size?");
+  const gated = ospec(root, "next", "--change", "fix-pagination");
+  assert.match(gated.stdout, /\nnext: resolve gate user-decision\n/);
+  assert.doesNotMatch(gated.stdout, /delegate:/);
+
+  for (const config of [CHECKS, `delegation: off\n${CHECKS}`]) {
+    const plain = project(t, { checks: config }).root;
+    ospec(plain, ...OPEN_BUG);
+    assert.doesNotMatch(ospec(plain, "signals", "--change", "fix-pagination", "--path", "src/pages.txt").stdout, /delegate:/);
+    assert.ok(!("delegation" in ospec(plain, "next", "--change", "fix-pagination", "--json").json));
+    assert.doesNotMatch(ospec(plain, "next", "--change", "fix-pagination").stdout, /delegate:/);
+  }
+
+  const docs = project(t, { checks: `delegation: auto\n${CHECKS}` }).root;
+  ospec(docs, ...OPEN_DOCS);
+  ospec(docs, "signals", "--change", "fix-readme", "--path", "README.md");
+  const direct = ospec(docs, "next", "--change", "fix-readme", "--json").json;
+  assert.strictEqual(direct.next_step.action, "satisfy-obligation");
+  assert.ok(!("delegation" in direct), "a docs change is built where it is");
+});
+
 // E4.15 cli-chaining: the CLI chains what it already knows (REQ-idd-011,
 // REQ-idd-014).
 // ---------------------------------------------------------------------------

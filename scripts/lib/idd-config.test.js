@@ -19,7 +19,7 @@ function refused(text, pattern) {
 
 test("the configuration lives under idd/, outside openspec/", () => {
   assert.strictEqual(CONFIG_FILE, "idd/config.yaml");
-  assert.deepStrictEqual(CONFIG_KEYS, ["mode", "strict_tdd", "team", "delivery", "checks", "impact", "contracts"]);
+  assert.deepStrictEqual(CONFIG_KEYS, ["mode", "strict_tdd", "delegation", "team", "delivery", "checks", "impact", "contracts"]);
 });
 
 test("checks are named commands kept in their declared order", () => {
@@ -86,7 +86,7 @@ test("[REQ-idd-013] at least one check runs on every change: every check scoped 
 });
 
 test("an absent or empty configuration yields the defaults", () => {
-  const defaults = { mode: null, strictTdd: false, team: null, delivery: { branching: null, changelog: null, release: null, integration_branch: null, production_branch: null, language: null }, checks: [], impact: {}, contracts: {} };
+  const defaults = { mode: null, strictTdd: false, delegation: "off", team: null, delivery: { branching: null, changelog: null, release: null, integration_branch: null, production_branch: null, language: null }, checks: [], impact: {}, contracts: {} };
   assert.deepStrictEqual(parseIddConfig(""), defaults);
   assert.deepStrictEqual(parseIddConfig("# only a comment\n\n"), defaults);
 });
@@ -111,6 +111,7 @@ test("mode, strict_tdd and the impact section are read", () => {
   assert.deepStrictEqual(config, {
     mode: "idd",
     strictTdd: true,
+    delegation: "off",
     team: null,
     delivery: { branching: null, changelog: null, release: null, integration_branch: null, production_branch: null, language: null },
     checks: [],
@@ -123,6 +124,15 @@ test("mode, strict_tdd and the impact section are read", () => {
     },
     contracts: {},
   });
+});
+
+test("delegation is off unless the project declares auto", () => {
+  assert.strictEqual(parseIddConfig("checks:\n  test: npm test\n").delegation, "off");
+  assert.strictEqual(parseIddConfig("delegation: off\n").delegation, "off");
+  assert.strictEqual(parseIddConfig("delegation: auto   # hand the build to the worker\n").delegation, "auto");
+  refused("delegation: always\n", /delegation must be off or auto, got always/);
+  refused("delegation: true\n", /delegation must be off or auto, got true/);
+  refused("delegation:\n", /delegation must be off or auto, got nothing/);
 });
 
 test("an empty impact section is an empty map", () => {
