@@ -442,7 +442,9 @@ which cost tier (`premium`, `default`, or `cheap`). A fourth tier, `session`,
 is for work the main session hands over: it MUST declare no alias that names a
 model and no Codex setting, so its agents inherit the session model on every
 target until the user assigns that tier a model. The IDD worker (`idd-worker`)
-maps to it, since it builds what the session would build. The validator MUST NOT
+maps to it, since it builds what the session would build, and so does the IDD
+explorer (`idd-explorer`), which reads what the session would read before a
+change opens. The validator MUST NOT
 hardcode or restore a prior agent→tier partition. It MUST only enforce
 structural invariants: the complete 17-agent SDD roster is present, each SDD
 agent and reviewer uses a known tier, no unexpected `sdd-*` agents appear, no
@@ -472,9 +474,9 @@ Sol/Terra/Luna pairs, and the validator enforced those pins.)
 
 #### Scenario: The session tier inherits until the user assigns it
 
-- GIVEN `models.yaml` maps `idd-worker` to `session` and the user assigned a model to `premium`, `default` and `cheap` only
+- GIVEN `models.yaml` maps `idd-worker` and `idd-explorer` to `session` and the user assigned a model to `premium`, `default` and `cheap` only
 - WHEN the targets are generated, with and without the SDD package
-- THEN the generated `idd-worker` MUST carry no `model` on any target
+- THEN the generated `idd-worker` and `idd-explorer` MUST carry no `model` on any target
 - AND with a model assigned to `session` it MUST carry that model, and on Codex no reasoning effort or verbosity
 
 #### Scenario: Reviewer tier in models.yaml reaches every model-capable target
@@ -572,7 +574,7 @@ unaffected.
 
 ### Requirement: Review Agents May Emit Readonly Frontmatter {#REQ-generator-008}
 
-A target profile MAY declare an agent-readonly policy. When declared, each listed review agent MUST emit `readonly: true` in output frontmatter. For the `cursor` profile the six quality-review agents MUST be covered: `review-trust`, `review-runtime`, `review-evolution`, `review-efficiency`, `review-change`, and `review-correction`.
+A target profile MAY declare an agent-readonly policy. When declared, each listed review agent MUST emit `readonly: true` in output frontmatter. For the `cursor` profile the six quality-review agents MUST be covered: `review-trust`, `review-runtime`, `review-evolution`, `review-efficiency`, `review-change`, and `review-correction`, and so MUST the read-only IDD explorer (`idd-explorer`), which the `antigravity` profile also keeps from the user's MCP tools as it keeps the reviewers.
 
 (Previously: six `review-*` agents referenced the 4R specialist roster.)
 

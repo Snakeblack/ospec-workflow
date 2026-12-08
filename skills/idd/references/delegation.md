@@ -1,11 +1,28 @@
-# Delegated Build
+# Delegated Reading and Build
 
 Read on demand from `skills/idd/SKILL.md` when `next` returns `delegation`.
 The CLI decides it from `delegation` in `idd/config.yaml` and the state of
 the change: never delegate without the block, and never ask the user whether
 to. If you are the worker it names, build where you are and hand nothing on.
 
-## Hand over
+## Before the change: the explorer
+
+Without an open change, `delegation` names the explorer, which does the
+reading of rule 1 in its own context window. Launch it, which the host may
+list with the plugin's prefix, with the user's request word for word as the
+whole task, and nothing else. It returns, in at most 80 lines, the candidate
+`kind`, an `ambiguity` if any, the `paths` for `--path`, the `cites` as
+`<category>=<path>:<line>`, the candidate `open facts` and what stays `out of
+scope`. Its return is kept nowhere: what counts is what you record.
+
+Open the change from it as rules 2 to 4 say. Do not reread the files it
+cites: `record intent` checks that each cited file and line exist, and when
+it refuses one, read only that range. The open facts are candidates: you
+choose which to record and the user answers them; the explorer decides none.
+On a host without subagents, when the agent cannot be launched, or when its
+return is not usable, do the reading of rule 1 yourself.
+
+## During the change: hand over the build
 
 Launch the agent `delegation.agent` names, which the host may list with the
 plugin's prefix, with the change id as the whole task: `Build the IDD change

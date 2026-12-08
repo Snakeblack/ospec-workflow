@@ -75,6 +75,9 @@ const OSPEC_PATH = new RegExp(`(^|[^A-Za-z0-9_.-])(skills\\/(${OSPEC_SKILLS})\\/
 // `idd` protocol, as the main session does, and names it under the runtime
 // directory, never by a path relative to the project.
 const PROTOCOL_RUNNERS = new Set(["idd-worker"]);
+// The IDD explorer reads the project for the main session before a change
+// opens: its own text is all it follows, with no skill, CLI or runtime path.
+const SELF_CONTAINED = new Set(["idd-explorer"]);
 
 function agentText(file) {
   if (!file.path.endsWith(".toml")) return file.content;
@@ -110,6 +113,20 @@ for (const [target, profile] of Object.entries(PROFILES)) {
         const relative = text.split(installed).join("").split("\n").find((line) => OSPEC_PATH.test(line));
         assert.equal(relative, undefined, `${target}/${name}: relative ospec path in "${relative}"`);
         assert.doesNotMatch(text, /«[^»\n]+»/, `${target}/${name}: nothing is embedded`);
+        continue;
+      }
+
+      if (SELF_CONTAINED.has(name)) {
+        const leak = text.split("\n").find((line) => OSPEC_PATH.test(line) || line.includes(RUNTIME_DIR_MARKER) || /\bbin\/ospec\b/.test(line));
+        assert.equal(leak, undefined, `${target}/${name}: names something outside its own text in "${leak}"`);
+        assert.doesNotMatch(text, /«[^»\n]+»/, `${target}/${name}: nothing is embedded`);
+        // Where the host takes the setting, the explorer cannot write, run a
+        // command or reach the user's MCP tools, as the reviewers.
+        if (target === "cursor") assert.match(file.content, /^readonly: true$/m, `${target}/${name}`);
+        if (target === "antigravity") {
+          assert.match(file.content, /^inheritMcp: false$/m, `${target}/${name}`);
+          assert.match(file.content, /^commandExecutionPolicy: off$/m, `${target}/${name}`);
+        }
         continue;
       }
 

@@ -280,6 +280,14 @@ for (const target of Object.keys(ROUTERS)) {
       /Resume the same worker where the host can continue a subagent[^.]*; elsewhere launch a new one with the change id/,
       /gets one more hand-over/,
       /build the rest in the main session and tell the user the worker stopped twice/,
+      // The reading before a change (REQ-idd-034): the explorer reads, the
+      // main session records and asks.
+      /with the user's request word for word as the whole task, and nothing else/,
+      /in at most 80 lines/,
+      /Its return is kept nowhere: what counts is what you record/,
+      /Do not reread the files it cites: `record intent` checks that each cited file and line exist, and when it refuses one, read only that range/,
+      /the explorer decides none/,
+      /On a host without subagents, when the agent cannot be launched, or when its return is not usable, do the reading of rule 1 yourself/,
     ]) {
       assert.match(delegation, rule, `${target}: the delegation reference must keep ${rule}`);
     }

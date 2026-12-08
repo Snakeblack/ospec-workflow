@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.196.0] - 2026-12-08
+
+### Added
+- Con delegation: auto, ospec next sin cambio abierto delega la lectura previa de la regla 1 en un explorador de solo lectura con ventana propia, que devuelve las rutas, las citas ruta:línea por categoría y los hechos abiertos candidatos que pide ospec record intent (intent-read-explorer)
+  - **Por qué**: con la construcción ya delegada, la lectura previa de la regla 1 pasa a ser lo que más ocupa la ventana principal: en ocho sesiones crece entre 60k y 125k tokens antes de `ospec record intent`
+  - **Quién decide**: el CLI, con la misma clave `delegation: auto` de `idd/config.yaml`, sin clave nueva. En el paso `open-change`, `ospec next` devuelve un bloque `delegation` con el agente `idd-explorer`; como aún no hay kind ni suelo, se delega en todos los cambios. Con `off`, la salida de `next` no cambia
+  - **El explorador**: el agente `idd-explorer`, solo con `read` y `search` y el modelo de la sesión (tier `session`). Recibe la petición literal del usuario y devuelve, en 80 líneas como mucho y sin copiar código, el kind candidato, la ambigüedad, las rutas para `--path`, las citas `categoría=ruta:línea`, los hechos abiertos candidatos sin decidir y lo que queda fuera de alcance. En Cursor es de solo lectura y en Antigravity no hereda las herramientas MCP del usuario
+  - **Hilo principal**: abre el cambio con ese retorno, sin releer lo citado, porque `record intent` ya comprueba cada fichero y línea, y sigue siendo el único que pregunta al usuario. Si el host no tiene subagentes o el explorador falla, hace la lectura él mismo. La regla 1 de la skill `idd` empieza ahora por `ospec next`, para que el bloque llegue también a las peticiones que no salen del roadmap
+  - **Contrato y decisión**: REQ-idd-034 se amplía al paso `open-change` y el ADR 0015 enmienda el 0014. El retorno del explorador no se guarda
+  - **Pendiente**: medir en una sesión real cuánto baja el crecimiento de la ventana principal antes de `record intent`; E1.129 sigue abierto en el roadmap hasta entonces
+
+**Verificación directa**: `node scripts/check.js` (5356 tests pasando, 0 fallos y 5 omitidos), 477 de ellos en la fase serie, con los siete targets generados y validados; `ospec check` del cambio en verde, con los fitness checks automáticos de los ADRs.
+
 ## [2.195.0] - 2026-12-08
 
 ### Added

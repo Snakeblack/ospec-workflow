@@ -30,7 +30,7 @@ flowchart LR
 | `cheap` | En SDD: `sdd-init`, `sdd-explore`, `sdd-tasks`, `sdd-archive`, `sdd-onboard` y el agente `handbook` | `haiku` | El modelo que asignes, o el de la sesión |
 | `default` | En SDD: el orquestador, `sdd-spec`, `sdd-clarify`, `sdd-apply`, `sdd-reconcile` y `sdd-baseline` | `sonnet` | El modelo que asignes, o el de la sesión |
 | `premium` | Los seis revisores (`review-change`, `review-trust`, `review-correction`, `review-runtime`, `review-evolution` y `review-efficiency`); en SDD, `sdd-propose`, `sdd-design`, `sdd-verify`, `sdd-workspace` y el agente `foundation` | `opus` | El modelo que asignes, o el de la sesión |
-| `session` | `idd-worker`, que construye un cambio de IDD | El de la sesión, o el que asignes | El de la sesión, o el que asignes |
+| `session` | `idd-worker`, que construye un cambio de IDD, e `idd-explorer`, que lee el código antes de abrirlo | El de la sesión, o el que asignes | El de la sesión, o el que asignes |
 
 En Codex, cada tier lleva además su esfuerzo de razonamiento (`high` en `premium` y `default`, `low` en `cheap`); `session` no lleva ninguno.
 
@@ -38,7 +38,7 @@ En Codex, cada tier lleva además su esfuerzo de razonamiento (`high` en `premiu
 
 IDD no tiene agentes de fase. El asistente principal, con el modelo de tu sesión, lleva el cambio y también ejecuta la skill `foundation`. Solo los revisores que delega usan su tier: `review-trust` y `review-correction`, ambos `premium`, porque la review es la última barrera antes de cerrar un cambio. En Claude corren con `opus`; en las demás herramientas, con el modelo que asignes a `premium`.
 
-El agente `idd-worker`, que construye el cambio cuando el proyecto declara `delegation: auto`, está en el tier `session`: usa el modelo de tu sesión en todas las herramientas, asignes lo que asignes a los otros tiers. Si quieres que construya con otro modelo, asígnaselo a ese tier (`--model session=<modelo>`). Dejarlo sin modelo es lo normal, así que el instalador no te lo pide.
+Los agentes `idd-worker`, que construye el cambio cuando el proyecto declara `delegation: auto`, e `idd-explorer`, que con esa misma clave lee el código antes de abrirlo, están en el tier `session`: usan el modelo de tu sesión en todas las herramientas, asignes lo que asignes a los otros tiers. Si quieres que trabajen con otro modelo, asígnaselo a ese tier (`--model session=<modelo>`). Dejarlo sin modelo es lo normal, así que el instalador no te lo pide.
 
 ---
 

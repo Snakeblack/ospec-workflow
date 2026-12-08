@@ -26,5 +26,6 @@ El modelo de los registros es `ospec-decision-record/v1` ([E2.4](../roadmaps/har
 | [0012](decisions/0012-documentos-exportados-con-formato-cerrado.md) | Un documento exportado con formato cerrado declara solo su versión (enmienda 0009) |
 | [0013](decisions/0013-respuestas-delegadas.md) | Una ejecución automática autorizada solo responde los hechos abiertos (enmienda el principio 8 del roadmap) |
 | [0014](decisions/0014-construccion-delegada-en-un-worker.md) | La construcción de un cambio se delega en un worker por decisión del CLI (enmienda el principio 4 del roadmap) |
+| [0015](decisions/0015-lectura-previa-delegada-en-un-explorador.md) | La lectura previa de un cambio se delega en un explorador de solo lectura (enmienda 0014) |
 
 La referencia técnica de detalle sigue en [`../harness-runtime.md`](../harness-runtime.md), [`../target-capabilities.md`](../target-capabilities.md), [`../sdd-routing.md`](../sdd-routing.md), [`../sdd-fases.md`](../sdd-fases.md) y `openspec/specs/`. La arquitectura objetivo del programa K1–K12 está [archivada](../roadmaps/archive/2026-10-03-arquitectura/README.md): es historia, no la arquitectura vigente.

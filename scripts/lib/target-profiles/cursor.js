@@ -24,6 +24,7 @@ module.exports = {
       "review-runtime",
       "review-evolution",
       "review-efficiency",
+      "idd-explorer",
     ],
   },
 

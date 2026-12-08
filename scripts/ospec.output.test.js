@@ -419,6 +419,28 @@ test("[REQ-idd-034] with delegation: auto next and the commands that write name 
   assert.ok(!("delegation" in direct), "a docs change is built where it is");
 });
 
+// The reading before a change, handed to the explorer under the same key.
+test("[REQ-idd-034] with delegation: auto next without an open change names the explorer; without it the output is the same as before", (t) => {
+  const CHECKS = "checks:\n  test: node verify.js\n";
+  const { root } = project(t, { checks: `delegation: auto\n${CHECKS}` });
+  const next = ospec(root, "next", "--json").json;
+  assert.strictEqual(next.next_step.action, "open-change");
+  assert.strictEqual(next.delegation.agent, "idd-explorer");
+  const text = ospec(root, "next").stdout;
+  assert.match(text, /^next: open a change with ospec record intent\nrun: ospec record intent [^\n]*\n(?:[^\n]*\n)*delegate: idd-explorer: in the main session, .*references\/delegation\.md.*only the user's request, word for word/);
+
+  for (const config of [CHECKS, `delegation: off\n${CHECKS}`, `delegation: [auto\n${CHECKS}`]) {
+    const plain = project(t, { checks: config }).root;
+    const { delegation, ...rest } = next;
+    assert.deepStrictEqual(ospec(plain, "next", "--json").json, rest, config);
+    assert.strictEqual(ospec(plain, "next").stdout, text.replace(/\ndelegate: [^\n]*/, ""), config);
+  }
+
+  // Once the change is open the explorer has nothing left to read.
+  ospec(root, ...OPEN_BUG);
+  assert.notStrictEqual(ospec(root, "next", "--change", "fix-pagination", "--json").json.delegation?.agent, "idd-explorer");
+});
+
 // E4.15 cli-chaining: the CLI chains what it already knows (REQ-idd-011,
 // REQ-idd-014).
 // ---------------------------------------------------------------------------
