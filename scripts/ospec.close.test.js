@@ -209,6 +209,60 @@ test("close is refused with a pending obligation or a tree changed after the las
   assert.strictEqual(stateOf(root, "fix-readme").status, "open");
 });
 
+// #571: the check evidence covers the tree close leaves (REQ-idd-017).
+test("[REQ-idd-017] close names the check evidence that covers the tree it leaves, which HEAD^{tree} prints once all of it is committed", (t) => {
+  const { root, git } = project(t, { checks: DECLARED_DELIVERY });
+  writeFile(root, "CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n## [1.4.2] - 2026-10-01\n");
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "changelog");
+  const closed = closeDocsChange(root);
+  assert.strictEqual(closed.code, 0, closed.stderr);
+  const { destination } = closed.json.archive;
+  const archived = JSON.parse(fs.readFileSync(path.join(root, ...destination.split("/"), "state.yaml"), "utf8"));
+  const evidence = archived.obligations.find((entry) => entry.id === "checks-pass").evidence.at(-1);
+  const cover = closed.json.checks_cover;
+  assert.match(cover.tree, /^[0-9a-f]{40}$/);
+  assert.deepStrictEqual(cover, { covered: true, evidence, tree: cover.tree, wrote: [destination, "CHANGELOG.md"] });
+
+  // The archive and the changelog line are all that changed since the check:
+  // committing what close left gives its tree, and any other edit another.
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "close");
+  assert.strictEqual(git("rev-parse", "HEAD^{tree}").trim(), cover.tree);
+  writeFile(root, "src/pages.txt", "3");
+  git("commit", "-q", "--no-verify", "-am", "late edit");
+  assert.notStrictEqual(git("rev-parse", "HEAD^{tree}").trim(), cover.tree);
+
+  // Closing the archived change again compares no tree with the evidence;
+  // compact JSON leaves out the null tree.
+  const again = ospec(root, "close", "--change", "fix-readme", "--json");
+  const reason = `this close finished an earlier one and did not compare the tree with ${evidence}`;
+  assert.deepStrictEqual(again.json.checks_cover, { covered: false, evidence, wrote: [destination], reason });
+  assert.match(ospec(root, "close", "--change", "fix-readme").stdout, new RegExp(`\\nchecks: run them before the push: ${reason}(\\n|$)`));
+});
+
+test("[REQ-idd-017] check --close prints the evidence that covers the tree, and a skipped check leaves it uncovered", (t) => {
+  const { root, git } = project(t);
+  ospec(root, ...OPEN_DOCS);
+  writeFile(root, "src/pages.txt", "2");
+  const closed = ospec(root, "check", "--change", "fix-readme", "--close");
+  assert.strictEqual(closed.code, 0, closed.stderr);
+  const line = /\nchecks: (ev-\d+) covers this tree; skip them before the push while git rev-parse HEAD\^\{tree\} prints ([0-9a-f]{40})\n/.exec(closed.stdout);
+  assert.ok(line, closed.stdout);
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "close");
+  assert.strictEqual(git("rev-parse", "HEAD^{tree}").trim(), line[2]);
+
+  // A check the diff's paths left out never ran: the checks run before the push.
+  const scoped = project(t, { checks: 'checks:\n  test: node -e 0\n  e2e:\n    run: node -e 0\n    paths: ["src/**"]\n' }).root;
+  ospec(scoped, ...OPEN_DOCS);
+  writeFile(scoped, "docs/guide.md", "# Guide\n");
+  assert.strictEqual(ospec(scoped, "check", "--change", "fix-readme", "--json").json.verdict, "ready");
+  const uncovered = ospec(scoped, "close", "--change", "fix-readme");
+  assert.strictEqual(uncovered.code, 0, uncovered.stderr);
+  assert.match(uncovered.stdout, /\nchecks: run them before the push: check e2e did not run in ev-\d+: no path of the diff matches its paths \(src\/\*\*\)(\n|$)/);
+});
+
 test("a change with a living document closes once its plan and decisions are written", (t) => {
   const { root } = project(t);
   openFeature(root, "record", "intent", "--change", "add-paging", "--kind", "feature", "--summary", "Page the list.", "--acceptance", "Two pages.", ...FEATURE_COVER);

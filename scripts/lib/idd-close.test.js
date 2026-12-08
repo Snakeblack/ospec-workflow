@@ -12,7 +12,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { EVIDENCE_MARKERS, LOG_MARKERS, validateState } = require("./idd-contract.js");
-const { archiveChange, archiveName, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./idd-close.js");
+const { archiveChange, archiveName, checksCover, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./idd-close.js");
 const { IddRecordError, recordIntent, recordSignal } = require("./idd-record.js");
 const { serializeState } = require("./idd-store.js");
 
@@ -148,6 +148,37 @@ test("staleEvidence names the satisfied tree-bound obligations whose last eviden
   assert.deepStrictEqual(reads, [], "nothing satisfied reads no tree");
 });
 
+test("checksCover names the check evidence that covers the tree close leaves, and why it does not otherwise (#571)", () => {
+  const SHA = "c".repeat(40);
+  const wrote = ["idd/archive/2026-10-05-fix-typo", "CHANGELOG.md"];
+  const reads = [];
+  const tree = () => (reads.push("tree"), SHA);
+  const state = satisfyChecks(openTypo());
+  assert.deepStrictEqual(checksCover(state, { verified: true, wrote, tree }), { covered: true, evidence: "ev-1", tree: SHA, wrote });
+
+  // A check the diff's paths left out never ran on the tree.
+  const skipped = structuredClone(state);
+  skipped.evidence[0].detail.skipped = [{ name: "e2e", reason: "no path of the diff matches its paths (web/**)" }];
+  reads.length = 0;
+  assert.deepStrictEqual(checksCover(skipped, { verified: true, wrote, tree }), {
+    covered: false,
+    evidence: "ev-1",
+    tree: null,
+    wrote,
+    reason: "check e2e did not run in ev-1: no path of the diff matches its paths (web/**)",
+  });
+  // A close that finishes an earlier one compared no tree with the evidence.
+  assert.match(checksCover(state, { verified: false, wrote, tree }).reason, /^this close finished an earlier one and did not compare the tree with ev-1$/);
+  assert.deepStrictEqual(reads, [], "an uncovered tree is never read");
+  // Without check-run evidence nothing covers it.
+  const pending = checksCover(openTypo(), { verified: true, wrote: [], tree });
+  assert.deepStrictEqual([pending.covered, pending.evidence, pending.reason], [false, null, "no check-run evidence satisfies checks-pass"]);
+  const failing = () => {
+    throw new Error("fatal: not a git repository");
+  };
+  assert.deepStrictEqual(checksCover(state, { verified: true, wrote, tree: failing }).reason, "git did not write the tree close leaves: fatal: not a git repository");
+});
+
 test("the living document must keep its sections with a plan and decisions", () => {
   assert.deepStrictEqual(livingDocStatus(DOC), { ok: true, reason: null });
   assert.match(livingDocStatus(DOC.replace("1. Count pages.", "")).reason, /Plan is empty/);
@@ -256,7 +287,7 @@ test("REQ-idd-017 names the refusals, the resume marker and the archive layout",
   assert.ok(start !== -1, "REQ-idd-017 is missing");
   const end = spec.indexOf("### Requirement:", start);
   const section = spec.slice(start, end === -1 ? undefined : end);
-  for (const name of ["evidence-stale", "close-refused", "archive-conflict", "already_complete", "closed_at", "status: closed", "idd/archive/<YYYY-MM-DD>-<change-id>/"]) {
+  for (const name of ["evidence-stale", "close-refused", "archive-conflict", "already_complete", "closed_at", "status: closed", "idd/archive/<YYYY-MM-DD>-<change-id>/", "checks_cover", "git rev-parse HEAD^{tree}"]) {
     assert.ok(section.includes(`\`${name}\``), `REQ-idd-017 must name ${name}`);
   }
 });

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.198.0] - 2026-12-08
+
+### Added
+- ospec close nombra la evidencia de checks que cubre el árbol final cuando desde ella solo cambió lo que escribe close, y la entrega la acepta en vez de repetir la batería completa (check-evidence-reuse)
+  - **Por qué**: tras `ospec check` y `ospec close`, la regla 5 de AGENTS.md volvía a correr `node scripts/check.js` entero antes del push sobre un árbol que solo había cambiado en el archivo del cambio y su línea del changelog (#571)
+  - **Qué dice `close`**: como ya rechaza con `evidence-stale` un árbol distinto del de la evidencia, el árbol que deja es el probado más lo que escribe. Lo devuelve en `checks_cover`, con `evidence`, `tree` (el árbol git de todo el contenido, `idd/` incluido, el que imprime `git rev-parse HEAD^{tree}` tras commitearlo todo) y `wrote`, y en la línea `checks: <evidencia> covers this tree; skip them before the push while git rev-parse HEAD^{tree} prints <árbol>`
+  - **Cuándo no cubre**: un check que la evidencia omitió, un `checks-pass` sin evidencia `check-run`, un cierre que reanuda otro o repite uno archivado, o git sin poder escribir el árbol. `checks_cover` sale con `covered: false` y el motivo, y la línea `checks: run them before the push: <motivo>`. Cualquier edición posterior cambia `HEAD^{tree}` y la batería vuelve a correr
+  - **La entrega**: la regla 5 de AGENTS.md, la sección de entrega de la skill `idd` y el handbook piden la batería antes del push solo cuando `close` no nombra esa evidencia o el árbol de HEAD no coincide; la PR cita la evidencia. El commit de release cambia el árbol y sigue pidiendo la batería: queda para #606
+  - **Contrato**: REQ-idd-017 de `openspec/specs/idd/spec.md`, con un escenario nuevo; `checksCover` en `scripts/lib/idd-close.js` y `snapshotTree` con la opción `state` en `scripts/lib/idd-workspace.js`. La sección de entrega de la skill se compacta para no pasar el tope de contexto del flujo con memoria
+
+**Verificación directa**: `node scripts/check.js` (5363 tests pasando, 0 fallos y 5 omitidos), 477 de ellos en la fase serie, con los siete targets generados y validados; `ospec check` del cambio en verde, con los fitness checks automáticos de los ADRs; el commit de la funcionalidad dejó `HEAD^{tree}` igual al árbol que dio `ospec close`.
+
 ## [2.197.0] - 2026-12-08
 
 ### Added
