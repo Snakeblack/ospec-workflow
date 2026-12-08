@@ -157,6 +157,9 @@ function staleEvidence(state, trees) {
     .map((entry) => entry.id);
 }
 
+// What checksCover returns of each run: which check it was and its test counts.
+const COVER_RUN_KEYS = Object.freeze(["id", "name", "command", "tests", "tests_passed", "tests_skipped"]);
+
 /**
  * Whether the check-run evidence of checks-pass covers the tree a close
  * leaves, so the checks need not run again before the push (REQ-idd-017,
@@ -165,7 +168,9 @@ function staleEvidence(state, trees) {
  * change and its changelog line. The evidence covers it when every declared
  * check ran in it and this close compared the tree with it (`verified`); a
  * close that finishes an earlier one or reports an archived change did not.
- * `tree` reads the git tree of the whole working tree on demand.
+ * `tree` reads the git tree of the whole working tree on demand. A covering
+ * result names the runs of that evidence with the test counts each recorded,
+ * which a pull request can quote in place of running the checks (#606).
  */
 function checksCover(state, { verified, wrote, tree }) {
   const target = state.obligations.find((entry) => entry.id === "checks-pass" && entry.status === "satisfied");
@@ -181,7 +186,11 @@ function checksCover(state, { verified, wrote, tree }) {
   } catch (error) {
     return uncovered(`git did not write the tree close leaves: ${error.message}`);
   }
-  return { covered: true, evidence: evidence.id, tree: sha, wrote: [...wrote] };
+  const runs = (evidence.detail?.runs || [])
+    .map((id) => (state.runs || []).find((run) => run.id === id))
+    .filter(Boolean)
+    .map((run) => Object.fromEntries(COVER_RUN_KEYS.filter((key) => run[key] !== undefined).map((key) => [key, run[key]])));
+  return { covered: true, evidence: evidence.id, tree: sha, wrote: [...wrote], runs };
 }
 
 /**

@@ -107,6 +107,116 @@ const SERIAL_TESTS = Object.freeze([
   "scripts/route-dispatch-run.test.js",
 ]);
 
+// The paths the release commit writes (AGENTS.md, Post-Archive Flow): the four
+// version manifests, the changelog and the roadmap's reference version.
+const RELEASE_PATHS = Object.freeze([
+  ".claude-plugin/plugin.json",
+  ".plugin.json",
+  "CHANGELOG.md",
+  "docs/roadmaps/harness-evolution.md",
+  "openspec/config.yaml",
+  "package.json",
+]);
+
+// #606: the tests that may read a release path from the repository itself.
+// `--release <tree>` runs only them when, since the tree `ospec close` gave,
+// only RELEASE_PATHS changed. scripts/check.test.js fails when a test that
+// requires one, joins one to the repository root or names one beside it is
+// missing here.
+const RELEASE_TESTS = Object.freeze([
+  "scripts/check.test.js",
+  "scripts/compact-lite-contract.test.js",
+  "scripts/configure/cli.test.js",
+  "scripts/configure/install-codex.test.js",
+  "scripts/configure/install-cursor.test.js",
+  "scripts/configure/install-global-copilot.test.js",
+  "scripts/configure/install-global-opencode.test.js",
+  "scripts/configure/real-repo.test.js",
+  "scripts/configure/setup-scripts.test.js",
+  "scripts/configure/shared-dir.test.js",
+  "scripts/configure/validate-phase.test.js",
+  "scripts/eje-b-contract.test.js",
+  "scripts/evals/bench/hosts/agy.test.js",
+  "scripts/handbook.test.js",
+  "scripts/hooks/ospec-hooks-launch.test.js",
+  "scripts/k6b-verifier-assurance-graph-e2e.test.js",
+  "scripts/lib/allowed-paths-validator.test.js",
+  "scripts/lib/independent-verifier/index.test.js",
+  "scripts/lib/k1-scope-guard.test.js",
+  "scripts/lib/k6a-schema-fixtures.test.js",
+  "scripts/lib/ospec-state.test.js",
+  "scripts/lib/progress-snapshot-v3.test.js",
+  "scripts/lib/route-dispatcher.test.js",
+  "scripts/lib/worker-workspace.test.js",
+  "scripts/manifest-sync.test.js",
+  "scripts/mentor-adr-contract.test.js",
+  "scripts/route-dispatch-run.test.js",
+  "scripts/setup-git-hooks.test.js",
+]);
+
+// The counts of a node --test summary. check.js sums them over its phases and
+// prints them last, where ospec reads what a check ran, passed and skipped.
+const SUMMARY_COUNTS = Object.freeze(["tests", "pass", "fail", "skipped"]);
+
+function readSummary(tap) {
+  const counts = {};
+  for (const key of SUMMARY_COUNTS) {
+    const found = [...tap.matchAll(new RegExp(`^# ${key} (\\d+)\\r?$`, "gm"))].at(-1);
+    if (!found) return null;
+    counts[key] = Number(found[1]);
+  }
+  return counts;
+}
+
+// The test files of the `not ok` entries of a TAP report, by their location.
+function failedFiles(tap, root = ROOT) {
+  const files = new Set();
+  let failing = false;
+  for (const line of tap.split(/\r?\n/)) {
+    const status = /^\s*(not ok|ok) \d+/.exec(line);
+    if (status) failing = status[1] === "not ok";
+    const location = failing && /^\s*location: '(.+):\d+:\d+'$/.exec(line);
+    if (location) files.add(path.relative(root, location[1]).split(path.sep).join("/"));
+  }
+  return [...files].sort();
+}
+
+// Runs `node --test` on `files`, reporting to the terminal and, as TAP, to a
+// temporary file it reads back: the summary of the run, or on failure the test
+// files that failed.
+function runNodeTests(name, { options = [], files }, deps = {}) {
+  const run = deps.runStep || runStep;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-check-"));
+  const report = path.join(dir, "report.tap");
+  const read = () => (fs.existsSync(report) ? fs.readFileSync(report, "utf8") : "");
+  try {
+    try {
+      run(name, ["--test", ...options, "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=tap", `--test-reporter-destination=${report}`, ...files]);
+    } catch (error) {
+      const failed = failedFiles(read());
+      throw new Error(failed.length > 0 ? `${error.message} in ${failed.join(", ")}` : error.message);
+    }
+    const summary = readSummary(read());
+    if (!summary) throw new Error(`${name} reported no test summary`);
+    return summary;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Runs the parallel phase and then the serial one, and returns their summed
+// counts.
+function runNodePhases({ label, suffix = "", options = [], parallel, serial }, deps) {
+  const summaries = [];
+  if (parallel.length > 0) summaries.push(runNodeTests(`${label}${suffix}`, { options, files: parallel }, deps));
+  if (serial.length > 0) summaries.push(runNodeTests(`${label}, one file at a time${suffix}`, { options: ["--test-concurrency=1"], files: serial }, deps));
+  return Object.fromEntries(SUMMARY_COUNTS.map((key) => [key, summaries.reduce((total, summary) => total + summary[key], 0)]));
+}
+
+function writeSummary(out, label, counts) {
+  out.write(`\n==> ${label}, summed over its phases\n${SUMMARY_COUNTS.map((key) => `ℹ ${key} ${counts[key]}`).join("\n")}\n`);
+}
+
 // The files `node --test scripts/**/*.test.js tests/**/*.test.js` finds: its
 // glob skips node_modules and the entries whose name starts with a dot. They
 // are passed explicitly so that SERIAL_TESTS stays out of the parallel phase.
@@ -156,6 +266,75 @@ function parseIndex(argv) {
   return path.resolve(value);
 }
 
+// --release <tree>: the tree `ospec close` printed (`checks: <evidence> covers
+// this tree`), which the release commit has to leave as it was but for
+// RELEASE_PATHS.
+function parseRelease(argv) {
+  const at = argv.indexOf("--release");
+  if (at === -1) return undefined;
+  const value = argv[at + 1];
+  if (!value || value.startsWith("--")) {
+    throw new Error("--release expects the tree ospec close printed");
+  }
+  return value;
+}
+
+// The paths that differ between `tree` and HEAD, and the tracked paths with
+// changes HEAD lacks, which the push would not send.
+function releaseChanges(tree, deps = {}) {
+  const spawn = deps.spawnSync || spawnSync;
+  const git = (args) => {
+    const result = spawn("git", args, { cwd: deps.cwd || ROOT, encoding: "utf8", shell: false });
+    if (result.error || result.status !== 0) {
+      throw new Error(`git ${args.join(" ")} failed: ${(result.stderr || result.error?.message || "").trim()}`);
+    }
+    return result.stdout;
+  };
+  let type = "";
+  if (/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(tree)) {
+    try {
+      type = git(["cat-file", "-t", tree]).trim();
+    } catch {
+      // An object git does not have is no tree of this repository.
+    }
+  }
+  if (type !== "tree") {
+    throw new Error(`${tree} is not a tree of this repository: pass the one ospec close printed`);
+  }
+  const names = (output) => output.split("\0").filter(Boolean);
+  return {
+    committed: names(git(["diff", "--name-only", "--no-renames", "-z", tree, "HEAD"])),
+    uncommitted: names(git(["diff", "--name-only", "--no-renames", "-z", "HEAD"])),
+  };
+}
+
+// #606: validates a release commit without the whole battery. The check-run
+// evidence of `ospec check` covers `tree`; when the commits since then changed
+// only RELEASE_PATHS, the tests that read them are what can break. Anything
+// else fails, naming the path, the tree or the failing tests, and the whole
+// battery runs before the push.
+function checkRelease(tree, files, deps, proc) {
+  const changes = (deps.releaseChanges || releaseChanges)(tree);
+  if (changes.uncommitted.length > 0) {
+    throw new Error(`${changes.uncommitted.join(", ")} differ from HEAD, and the push sends HEAD: commit or restore them`);
+  }
+  const outside = changes.committed.filter((file) => !RELEASE_PATHS.includes(file));
+  if (outside.length > 0) {
+    throw new Error(`${outside.join(", ")} changed since ${tree}, and the release commit writes none of them`);
+  }
+  const releaseTests = deps.releaseTests || RELEASE_TESTS;
+  const serialTests = deps.serialTests || SERIAL_TESTS;
+  const missing = releaseTests.find((file) => !files.includes(file));
+  if (missing) {
+    throw new Error(`the release test ${missing} does not exist: update RELEASE_TESTS in scripts/check.js`);
+  }
+  proc.stdout.write(`\n(note) changed since ${tree}: ${changes.committed.join(", ") || "nothing"}\n`);
+  const serial = serialTests.filter((file) => releaseTests.includes(file));
+  const counts = runNodePhases({ label: "Release tests", parallel: releaseTests.filter((file) => !serial.includes(file)), serial }, deps);
+  writeSummary(proc.stdout, "Release tests", counts);
+  proc.stdout.write("\nRelease checks passed.\n");
+}
+
 function main(deps = {}) {
   const proc = deps.process || process;
   const run = deps.runStep || runStep;
@@ -168,6 +347,7 @@ function main(deps = {}) {
 
   const argv = deps.argv || (proc.argv ? proc.argv.slice(2) : []);
   const isStaged = argv.includes("--staged");
+  let releaseTree;
 
   try {
     if (isStaged) {
@@ -187,20 +367,25 @@ function main(deps = {}) {
       return;
     }
 
-    const shard = parseShard(argv);
+    releaseTree = parseRelease(argv);
+    const shard = releaseTree === undefined ? parseShard(argv) : null;
     const files = listTests();
     const missing = serialTests.find((file) => !files.includes(file));
     if (missing) {
       throw new Error(`the deadline-bound test ${missing} does not exist: update SERIAL_TESTS in scripts/check.js`);
     }
-    const parallel = files.filter((file) => !serialTests.includes(file));
-    const label = shard ? ` (shard ${shard.index}/${shard.total})` : "";
-    run(`Native Node tests${label}`, ["--test", ...(shard ? [`--test-shard=${shard.index}/${shard.total}`] : []), ...parallel]);
-    const serial = shard ? serialTests.filter((_, at) => at % shard.total === shard.index - 1) : serialTests;
-    if (serial.length > 0) {
-      run(`Native Node tests, one file at a time${label}`, ["--test", "--test-concurrency=1", ...serial]);
+    if (releaseTree !== undefined) {
+      checkRelease(releaseTree, files, deps, proc);
+      return;
     }
+    const parallel = files.filter((file) => !serialTests.includes(file));
+    const suffix = shard ? ` (shard ${shard.index}/${shard.total})` : "";
+    const label = `Native Node tests${suffix}`;
+    const serial = shard ? serialTests.filter((_, at) => at % shard.total === shard.index - 1) : serialTests;
+    const options = shard ? [`--test-shard=${shard.index}/${shard.total}`] : [];
+    const counts = runNodePhases({ label: "Native Node tests", suffix, options, parallel, serial }, deps);
     if (shard && shard.index !== 1) {
+      writeSummary(proc.stdout, label, counts);
       proc.stdout.write(`\n(note) the targets are generated by shard 1/${shard.total}.\n\nAll checks passed.\n`);
       return;
     }
@@ -234,9 +419,14 @@ function main(deps = {}) {
       generate(target, validate);
     }
 
+    // Last, so that the tail of the output ospec keeps holds it.
+    writeSummary(proc.stdout, label, counts);
     proc.stdout.write("\nAll checks passed.\n");
   } catch (err) {
     proc.stderr.write(`\nCheck failed: ${err.message}\n`);
+    if (releaseTree !== undefined) {
+      proc.stderr.write("Run the whole battery before the push: node scripts/check.js\n");
+    }
     proc.exit(1);
   }
 }
@@ -245,4 +435,16 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { main, runStep, claudeCliAvailable, findPython, generateTarget, runStagedChecks, listTestFiles, SERIAL_TESTS };
+module.exports = {
+  main,
+  runStep,
+  claudeCliAvailable,
+  findPython,
+  generateTarget,
+  runStagedChecks,
+  listTestFiles,
+  releaseChanges,
+  RELEASE_PATHS,
+  RELEASE_TESTS,
+  SERIAL_TESTS,
+};

@@ -15,6 +15,7 @@ const {
   isConcrete,
   projectCategories,
   resolveFeatureCoverage,
+  testCounts,
 } = require("./idd-facts.js");
 
 const REQUEST = "Build a task list that stores items and rejects an empty title.";
@@ -125,6 +126,18 @@ test("a recognized runner reporting zero tests is not a passing count", () => {
   assert.strictEqual(countTests(["Could not find any test files"]), 0);
   assert.strictEqual(countTests(["no tests ran in 0.01s"]), 0);
   assert.strictEqual(countTests(["lint clean"]), null);
+});
+
+// #606: the figures a release quotes come from the run, not from a reading of
+// the terminal: the last summary of the tail wins, a count it lacks is left out.
+test("a run records the tests, passes and skips of the last summary in its tail", () => {
+  const twoPhases = ["ℹ tests 4889", "ℹ pass 4886", "ℹ fail 0", "ℹ skipped 3", "ℹ tests 5368", "ℹ suites 0", "ℹ pass 5363", "ℹ fail 0", "ℹ skipped 5"];
+  assert.deepStrictEqual(testCounts(twoPhases), { tests: 5368, tests_passed: 5363, tests_skipped: 5 });
+  assert.deepStrictEqual(testCounts(["# tests 4", "# pass 3", "# fail 0", "# skipped 1"]), { tests: 4, tests_passed: 3, tests_skipped: 1 });
+  assert.deepStrictEqual(testCounts(["ℹ tests 2", "ℹ pass 2"]), { tests: 2, tests_passed: 2 });
+  assert.deepStrictEqual(testCounts(["5 passed, 1 skipped in 0.2s", "skipped tests: 1"]), {});
+  assert.deepStrictEqual(testCounts(["lint clean"]), {});
+  assert.deepStrictEqual(testCounts(undefined), {});
 });
 
 test("a cite never names a manifest or a lockfile (B6)", () => {

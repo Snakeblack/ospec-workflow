@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- El commit de release no repite la batería completa cuando desde la evidencia de ospec check solo cambió lo que escribe close y lo que escribe el propio commit de release, y las cifras de «Verificación directa» salen de una evidencia guardada (release-commit-evidence)
+
 ## [2.198.0] - 2026-12-08
 
 ### Added

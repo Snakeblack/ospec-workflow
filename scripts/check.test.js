@@ -6,12 +6,31 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const { main, generateTarget, runStep, claudeCliAvailable, findPython, listTestFiles, SERIAL_TESTS } = require("./check.js");
+const { main, generateTarget, runStep, claudeCliAvailable, findPython, listTestFiles, releaseChanges, RELEASE_PATHS, RELEASE_TESTS, SERIAL_TESTS } = require("./check.js");
 
+const ROOT = path.resolve(__dirname, "..");
 const [CODEX_SHELL, LAUNCHER] = ["scripts/configure/codex-hook-shell.test.js", "scripts/hooks/ospec-hooks-launch.test.js"];
 const TEST_FILES = ["scripts/a.test.js", CODEX_SHELL, "scripts/configure/b.test.js", LAUNCHER, "tests/c.test.js"];
 const PARALLEL = ["scripts/a.test.js", "scripts/configure/b.test.js", "tests/c.test.js"];
 const SERIAL = [CODEX_SHELL, LAUNCHER];
+
+const REPORT = "--test-reporter-destination=";
+const PASSING = { tests: 2, pass: 2, fail: 0, skipped: 0 };
+
+// A runStep double: it records each step without the reporter flags and, for a
+// node --test run, writes to its TAP report what `report(name)` returns, the
+// summary of PASSING by default.
+function recordSteps(steps, report = () => tapSummary(PASSING)) {
+  return (name, args, options) => {
+    const destination = args.find((arg) => arg.startsWith(REPORT) && arg !== `${REPORT}stdout`);
+    steps.push({ name, args: args.filter((arg) => !arg.startsWith("--test-reporter")), ...(options ? { options } : {}) });
+    if (destination) fs.writeFileSync(destination.slice(REPORT.length), report(name));
+  };
+}
+
+function tapSummary(counts) {
+  return `TAP version 13\n# tests 99\n${Object.entries(counts).map(([key, value]) => `# ${key} ${value}`).join("\n")}\n# duration_ms 1\n`;
+}
 
 test("runStep throws a clear error when spawnSync cannot start", () => {
   const stdout = [];
@@ -90,7 +109,7 @@ test("main includes cursor and skips claude validation when the claude CLI is un
   main({
     listTestFiles: () => TEST_FILES,
     serialTests: SERIAL,
-    runStep: (name, args) => steps.push({ name, args }),
+    runStep: recordSteps(steps),
     claudeCliAvailable: () => false,
     findPython: () => null,
     generateTarget: (target, validate) => generated.push({ target, validate }),
@@ -128,7 +147,7 @@ test("main runs the caveman-compress Python tests when Python 3 is available", (
   main({
     listTestFiles: () => TEST_FILES,
     serialTests: SERIAL,
-    runStep: (name, args, options) => steps.push({ name, args, options }),
+    runStep: recordSteps(steps),
     claudeCliAvailable: () => true,
     findPython: () => "python3",
     generateTarget: () => {},
@@ -169,7 +188,7 @@ function runSharded(argv, files = TEST_FILES, serialTests = SERIAL) {
     argv,
     listTestFiles: () => files,
     serialTests,
-    runStep: (name, args) => steps.push({ name, args }),
+    runStep: recordSteps(steps),
     claudeCliAvailable: () => false,
     findPython: () => null,
     generateTarget: (target) => generated.push(target),
@@ -280,7 +299,7 @@ test("main reports generation failures and exits with status 1", () => {
   let exitCode;
 
   main({
-    runStep: () => {},
+    runStep: recordSteps([]),
     claudeCliAvailable: () => true,
     findPython: () => null,
     generateTarget: (target) => {
@@ -451,4 +470,247 @@ test("main catches runStagedChecks failure and exits 1", () => {
 
   assert.equal(exitCode, 1);
   assert.match(stderr.join(""), /Check failed: Syntax error in staged files/);
+});
+
+// #606: the figures «Verificación directa» quotes. check.js ends with the
+// counts of its two Node phases summed, and ospec records them from the tail
+// of the output it keeps, the last 20 lines (scripts/lib/idd-exec.js).
+test("check.js ends with the counts of both Node phases summed, which ospec records as the run's", () => {
+  const { testCounts } = require("./lib/idd-facts.js");
+  const phases = { "Native Node tests": { tests: 10, pass: 9, fail: 0, skipped: 1 }, "Native Node tests, one file at a time": { tests: 5, pass: 3, fail: 0, skipped: 2 } };
+  const stdout = [];
+  let exitCode;
+  main({
+    listTestFiles: () => TEST_FILES,
+    serialTests: SERIAL,
+    runStep: recordSteps([], (name) => tapSummary(phases[name])),
+    claudeCliAvailable: () => false,
+    findPython: () => null,
+    generateTarget: () => stdout.push("\n==> Generate\nvalid\n"),
+    process: { stdout: { write: (text) => stdout.push(text) }, stderr: { write: () => {} }, exit: (code) => { exitCode = code; } },
+  });
+  assert.equal(exitCode, undefined);
+  const lines = stdout.join("").replace(/\n+$/, "").split("\n");
+  assert.deepEqual(lines.slice(-7), ["==> Native Node tests, summed over its phases", "ℹ tests 15", "ℹ pass 12", "ℹ fail 0", "ℹ skipped 3", "", "All checks passed."]);
+  assert.deepEqual(testCounts(lines.slice(-20)), { tests: 15, tests_passed: 12, tests_skipped: 3 });
+});
+
+function failingStep(steps, tap) {
+  const record = recordSteps(steps, () => tap);
+  return (name, args, options) => {
+    record(name, args, options);
+    throw new Error(`${name} failed with exit code 1`);
+  };
+}
+
+test("a failing Node phase names the test files that failed, and a phase without a summary fails the check", () => {
+  const failed = [
+    "TAP version 13",
+    "# Subtest: outer",
+    "    not ok 1 - inner",
+    "      ---",
+    `      location: '${path.join(ROOT, "scripts", "a.test.js")}:3:33'`,
+    "      ...",
+    "not ok 1 - outer",
+    "  ---",
+    `  location: '${path.join(ROOT, "scripts", "a.test.js")}:3:1'`,
+    "  ...",
+    "ok 2 - fine",
+    "  ---",
+    `  location: '${path.join(ROOT, "tests", "c.test.js")}:1:1'`,
+    "  ...",
+    "not ok 3 - tests/c.test.js",
+    "  ---",
+    `  location: '${path.join(ROOT, "tests", "c.test.js")}:1:1'`,
+    "  ...",
+    "# tests 3",
+  ].join("\n");
+  const run = (runStepDouble) => {
+    const stderr = [];
+    let exitCode;
+    main({
+      listTestFiles: () => TEST_FILES,
+      serialTests: SERIAL,
+      runStep: runStepDouble,
+      claudeCliAvailable: () => false,
+      findPython: () => null,
+      generateTarget: () => assert.fail("nothing is generated after a failing phase"),
+      process: { stdout: { write: () => {} }, stderr: { write: (text) => stderr.push(text) }, exit: (code) => { exitCode = code; } },
+    });
+    return { exitCode, stderr: stderr.join("") };
+  };
+  const failing = run(failingStep([], failed));
+  assert.equal(failing.exitCode, 1);
+  assert.match(failing.stderr, /Check failed: Native Node tests failed with exit code 1 in scripts\/a\.test\.js, tests\/c\.test\.js\n/);
+  const silent = run(recordSteps([], () => "TAP version 13\n# tests 2\n"));
+  assert.equal(silent.exitCode, 1);
+  assert.match(silent.stderr, /Check failed: Native Node tests reported no test summary/);
+});
+
+// #606: the release commit only writes RELEASE_PATHS. When nothing else
+// changed since the tree the check evidence covers, only the tests that read
+// them run; anything else asks for the whole battery and runs nothing.
+const TREE = "a".repeat(40);
+const RELEASE = ["scripts/manifest-sync.test.js", LAUNCHER, "tests/c.test.js"];
+
+function runRelease(argv, { changes = { committed: ["package.json", "CHANGELOG.md"], uncommitted: [] }, report, files = [...TEST_FILES, "scripts/manifest-sync.test.js"] } = {}) {
+  const steps = [];
+  const generated = [];
+  const stdout = [];
+  const stderr = [];
+  const trees = [];
+  let exitCode;
+  main({
+    argv,
+    listTestFiles: () => files,
+    serialTests: SERIAL,
+    releaseTests: RELEASE,
+    releaseChanges: (tree) => {
+      trees.push(tree);
+      if (changes instanceof Error) throw changes;
+      return changes;
+    },
+    runStep: report === "fails" ? failingStep(steps, `not ok 1 - x\n  ---\n  location: '${path.join(ROOT, "scripts", "manifest-sync.test.js")}:9:1'\n`) : recordSteps(steps),
+    claudeCliAvailable: () => assert.fail("a release check validates no target"),
+    findPython: () => assert.fail("a release check runs no Python tests"),
+    generateTarget: (target) => generated.push(target),
+    process: { stdout: { write: (text) => stdout.push(text) }, stderr: { write: (text) => stderr.push(text) }, exit: (code) => { exitCode = code; } },
+  });
+  return { steps, generated, trees, stdout: stdout.join(""), stderr: stderr.join(""), exitCode };
+}
+
+test("--release runs only the release tests when only the release paths changed since the tree", () => {
+  const result = runRelease(["--release", TREE, "--shard", "2/2"]);
+  assert.equal(result.exitCode, undefined, result.stderr);
+  assert.deepEqual(result.trees, [TREE]);
+  assert.deepEqual(result.steps, [
+    { name: "Release tests", args: ["--test", "scripts/manifest-sync.test.js", "tests/c.test.js"] },
+    { name: "Release tests, one file at a time", args: ["--test", "--test-concurrency=1", LAUNCHER] },
+  ]);
+  assert.deepEqual(result.generated, []);
+  assert.match(result.stdout, /changed since a{40}: package\.json, CHANGELOG\.md\n/);
+  assert.match(result.stdout, /==> Release tests, summed over its phases\nℹ tests 4\nℹ pass 4\nℹ fail 0\nℹ skipped 0\n\nRelease checks passed\.\n$/);
+});
+
+test("--release fails and asks for the whole battery when a path outside the release changed, HEAD lacks a change, or the tree is unknown", () => {
+  const cases = [
+    [{ committed: ["package.json", "scripts/check.js", "docs/x.md"], uncommitted: [] }, /Check failed: scripts\/check\.js, docs\/x\.md changed since a{40}, and the release commit writes none of them\n/],
+    [{ committed: ["package.json"], uncommitted: ["CHANGELOG.md"] }, /Check failed: CHANGELOG\.md differ from HEAD, and the push sends HEAD: commit or restore them\n/],
+    [new Error(`${TREE} is not a tree of this repository: pass the one ospec close printed`), /Check failed: a{40} is not a tree of this repository/],
+  ];
+  for (const [changes, message] of cases) {
+    const result = runRelease(["--release", TREE], { changes });
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(result.steps, []);
+    assert.match(result.stderr, message);
+    assert.match(result.stderr, /Run the whole battery before the push: node scripts\/check\.js\n$/);
+  }
+});
+
+test("--release names the release test that fails, and a missing one, and asks for the whole battery", () => {
+  const failing = runRelease(["--release", TREE], { report: "fails" });
+  assert.equal(failing.exitCode, 1);
+  assert.equal(failing.steps.length, 1, "the serial phase does not run after a failure");
+  assert.match(failing.stderr, /Check failed: Release tests failed with exit code 1 in scripts\/manifest-sync\.test\.js\nRun the whole battery before the push: node scripts\/check\.js\n$/);
+
+  const missing = runRelease(["--release", TREE], { files: TEST_FILES });
+  assert.equal(missing.exitCode, 1);
+  assert.deepEqual(missing.steps, []);
+  assert.match(missing.stderr, /Check failed: the release test scripts\/manifest-sync\.test\.js does not exist: update RELEASE_TESTS in scripts\/check\.js/);
+
+  const bare = runRelease(["--release"]);
+  assert.equal(bare.exitCode, 1);
+  assert.deepEqual(bare.trees, []);
+  assert.match(bare.stderr, /Check failed: --release expects the tree ospec close printed/);
+});
+
+function gitRepo(t) {
+  const { spawnSync } = require("node:child_process");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-release-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => {
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const write = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  };
+  git("init", "-q");
+  git("config", "user.email", "check@example.com");
+  git("config", "user.name", "check");
+  git("config", "commit.gpgsign", "false");
+  return { root, git, write };
+}
+
+test("releaseChanges lists what changed between the tree and HEAD, renames as both paths, and what HEAD lacks", (t) => {
+  const { root, git, write } = gitRepo(t);
+  write("package.json", '{"version":"1.0.0"}\n');
+  write("src/old.js", "1\n");
+  write("src/a.js", "1\n");
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "base");
+  const tree = git("rev-parse", "HEAD^{tree}").trim();
+  assert.deepEqual(releaseChanges(tree, { cwd: root }), { committed: [], uncommitted: [] });
+
+  write("package.json", '{"version":"1.1.0"}\n');
+  write("CHANGELOG.md", "# Changelog\n");
+  fs.mkdirSync(path.join(root, "docs"));
+  git("mv", "src/old.js", "docs/new.js");
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "release");
+  write("src/a.js", "2\n");
+  assert.deepEqual(releaseChanges(tree, { cwd: root }), { committed: ["CHANGELOG.md", "docs/new.js", "package.json", "src/old.js"], uncommitted: ["src/a.js"] });
+
+  // Only a tree of this repository, given whole, is compared: not a commit,
+  // not an unknown object, and never an argument git would read as an option.
+  for (const other of [git("rev-parse", "HEAD").trim(), "f".repeat(40), "--output=x", "HEAD"]) {
+    assert.throws(() => releaseChanges(other, { cwd: root }), new RegExp(`^Error: ${other.replace(/[-]/g, "\\-")} is not a tree of this repository: pass the one ospec close printed$`));
+  }
+});
+
+// #606: a test reads a release path from the repository itself when it
+// requires one by a relative path, joins one to an anchor built from
+// __dirname, or binds the repository root and names one whole in a string.
+// The scan over-approximates on purpose: a test that names one beside the root
+// without reading it only costs its run in the release check.
+function releaseReads(file, source, root = ROOT) {
+  const literal = String.raw`(?:"[^"\n]*"|'[^'\n]*'|\x60[^\x60$\n]*\x60)`;
+  const strings = (text) => [...text.matchAll(new RegExp(literal, "g"))].map(([quoted]) => quoted.slice(1, -1));
+  const dir = path.dirname(path.join(root, file));
+  const inRepo = (absolute) => path.relative(root, absolute).split(path.sep).join("/");
+  const found = new Set();
+  for (const [, spec] of source.matchAll(new RegExp(String.raw`require\(\s*(${literal})\s*\)`, "g"))) {
+    const [target] = strings(spec);
+    if (target.startsWith(".")) found.add(inRepo(path.resolve(dir, target)));
+  }
+  const anchors = new Map([["__dirname", dir]]);
+  for (const [, name, segments] of source.matchAll(new RegExp(String.raw`(?:const|let|var)\s+(\w+)\s*=\s*path\.(?:resolve|join)\(\s*__dirname((?:\s*,\s*${literal})*)\s*\)`, "g"))) {
+    anchors.set(name, path.resolve(dir, ...strings(segments)));
+  }
+  for (const [, name, segments] of source.matchAll(new RegExp(String.raw`path\.(?:resolve|join)\(\s*(\w+)((?:\s*,\s*${literal})+)`, "g"))) {
+    if (anchors.has(name)) found.add(inRepo(path.resolve(anchors.get(name), ...strings(segments))));
+  }
+  const rootBound = [...anchors.values()].includes(root);
+  return RELEASE_PATHS.filter((release) => found.has(release) || (rootBound && ['"', "'", "`"].some((quote) => source.includes(`${quote}${release}${quote}`))));
+}
+
+test("the release scan finds a release path required, joined to the root or named beside it, and no fixture", () => {
+  assert.deepEqual(releaseReads("scripts/configure/x.test.js", 'const { scripts } = require("../../package.json");'), ["package.json"]);
+  assert.deepEqual(releaseReads("scripts/x.test.js", 'const ROOT = path.resolve(__dirname, "..");\nconst C = path.join(ROOT, "openspec", "config.yaml");'), ["openspec/config.yaml"]);
+  assert.deepEqual(releaseReads("scripts/x.test.js", 'fs.readFileSync(path.join(__dirname, "..", "docs", "roadmaps", "harness-evolution.md"));'), ["docs/roadmaps/harness-evolution.md"]);
+  assert.deepEqual(releaseReads("scripts/lib/x.test.js", 'const ROOT = path.resolve(__dirname, "../..");\nfor (const rel of [".claude-plugin/plugin.json", \'CHANGELOG.md\']) read(path.join(ROOT, rel));'), [".claude-plugin/plugin.json", "CHANGELOG.md"]);
+  // A fixture in a directory that is not the repository's root is none of them.
+  assert.deepEqual(releaseReads("scripts/lib/x.test.js", 'fs.writeFileSync(path.join(tmp, "package.json"), "{}");\nconst x = require("./package.json");'), []);
+  assert.deepEqual(releaseReads("scripts/lib/x.test.js", 'const FIXTURES = path.join(__dirname, "fixtures");\nread(path.join(FIXTURES, "package.json"));'), []);
+});
+
+test("every test that may read a path of the release commit runs in the release check, and every release test exists", () => {
+  assert.deepEqual([...RELEASE_PATHS].sort(), [...RELEASE_PATHS]);
+  const files = listTestFiles(ROOT);
+  const readers = files.filter((file) => releaseReads(file, fs.readFileSync(path.join(ROOT, file), "utf8")).length > 0);
+  assert.ok(readers.includes("scripts/manifest-sync.test.js") && readers.includes("scripts/configure/setup-scripts.test.js"), "the scan finds the readers");
+  assert.deepEqual(readers.filter((file) => !RELEASE_TESTS.includes(file)), [], "add them to RELEASE_TESTS in scripts/check.js");
+  assert.deepEqual(RELEASE_TESTS.filter((file) => !files.includes(file)), [], "remove them from RELEASE_TESTS in scripts/check.js");
 });

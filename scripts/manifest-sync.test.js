@@ -125,6 +125,24 @@ test("release version matches changelog, roadmap, verify report, and tag", () =>
   }
 });
 
+// #606: what the release commit writes (steps 1 and 2 of the Post-Archive Flow
+// of AGENTS.md) is what `node scripts/check.js --release` accepts, and the
+// figures of «Verificación directa» come from the check evidence ospec close
+// names, or from the summary check.js prints last, not from a reading of the
+// terminal.
+test("the release commit writes the paths check.js --release accepts, and its figures come from checks_cover", () => {
+  const { RELEASE_PATHS } = require("./check.js");
+  const agents = fs.readFileSync(path.join(ROOT, "AGENTS.md"), "utf8");
+  const start = agents.indexOf("1. **Version Update:**");
+  const end = agents.indexOf("3. **Documentation Update:**");
+  assert.ok(start !== -1 && end > start, "AGENTS.md must keep the version and changelog steps of the Post-Archive Flow");
+  const written = [...agents.slice(start, end).matchAll(/\]\(([^)]+)\)/g)].map(([, file]) => file);
+  assert.deepEqual([...new Set(written)].sort(), [...RELEASE_PATHS].sort(), "update RELEASE_PATHS in scripts/check.js with what the release commit writes");
+  for (const name of ["node scripts/check.js --release <tree>", "checks_cover.runs", "tests_passed", "tests_skipped", "pass", "skipped"]) {
+    assert.ok(agents.includes(`\`${name}\``), `AGENTS.md must name ${name}`);
+  }
+});
+
 // OSP-023: a changelog version is either a published tag or says it never was.
 // The package.json version is exempt: its tag is created after the merge.
 const UNPUBLISHED_MARKER = /^Esta versión no tiene tag ni GitHub Release\. El cambio quedó incluido en \[(\d+\.\d+\.\d+)\]\.$/m;

@@ -288,6 +288,26 @@ function countTests(tail) {
   return count;
 }
 
+/**
+ * What a run records of the test counts in the tail of its output: `tests` as
+ * countTests reads it, and the last `pass <n>` and `skipped <n>` of a summary
+ * like the Node test runner's as `tests_passed` and `tests_skipped`. A count
+ * the tail does not hold is left out.
+ */
+function testCounts(tail) {
+  const counts = {};
+  const tests = countTests(tail);
+  if (tests != null) counts.tests = tests;
+  for (const [key, label] of [["tests_passed", "pass"], ["tests_skipped", "skipped"]]) {
+    const pattern = new RegExp(`^\\s*(?:ℹ|#)?\\s*${label}\\s+(\\d+)\\s*$`);
+    for (const line of Array.isArray(tail) ? tail : []) {
+      const match = pattern.exec(line);
+      if (match) counts[key] = Number(match[1]);
+    }
+  }
+  return counts;
+}
+
 module.exports = {
   CATEGORY_IDS,
   CORE_CATEGORY_IDS,
@@ -305,4 +325,5 @@ module.exports = {
   lineCount,
   projectCategories,
   resolveFeatureCoverage,
+  testCounts,
 };

@@ -211,7 +211,11 @@ test("close is refused with a pending obligation or a tree changed after the las
 
 // #571: the check evidence covers the tree close leaves (REQ-idd-017).
 test("[REQ-idd-017] close names the check evidence that covers the tree it leaves, which HEAD^{tree} prints once all of it is committed", (t) => {
-  const { root, git } = project(t, { checks: DECLARED_DELIVERY });
+  // The check ends with a summary like the Node test runner's: its counts are
+  // what close quotes (#606).
+  const command = "node verify.js && node counts.js";
+  const { root, git } = project(t, { checks: DECLARED_DELIVERY.replace("node verify.js", command) });
+  writeFile(root, "counts.js", "console.log(['ℹ tests 3', 'ℹ pass 2', 'ℹ fail 0', 'ℹ skipped 1'].join('\\n'));\n");
   writeFile(root, "CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n## [1.4.2] - 2026-10-01\n");
   git("add", "-A");
   git("commit", "-q", "--no-verify", "-m", "changelog");
@@ -220,9 +224,16 @@ test("[REQ-idd-017] close names the check evidence that covers the tree it leave
   const { destination } = closed.json.archive;
   const archived = JSON.parse(fs.readFileSync(path.join(root, ...destination.split("/"), "state.yaml"), "utf8"));
   const evidence = archived.obligations.find((entry) => entry.id === "checks-pass").evidence.at(-1);
+  const [run] = archived.evidence.find((entry) => entry.id === evidence).detail.runs;
   const cover = closed.json.checks_cover;
   assert.match(cover.tree, /^[0-9a-f]{40}$/);
-  assert.deepStrictEqual(cover, { covered: true, evidence, tree: cover.tree, wrote: [destination, "CHANGELOG.md"] });
+  assert.deepStrictEqual(cover, {
+    covered: true,
+    evidence,
+    tree: cover.tree,
+    wrote: [destination, "CHANGELOG.md"],
+    runs: [{ id: run, name: "test", command, tests: 3, tests_passed: 2, tests_skipped: 1 }],
+  });
 
   // The archive and the changelog line are all that changed since the check:
   // committing what close left gives its tree, and any other edit another.
