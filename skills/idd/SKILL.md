@@ -175,18 +175,18 @@ without asking.
 
 ## Delivery
 
-`ospec close` archives the change under `idd/archive/`, adds its entry to the
-changelog `delivery.changelog` declares, and leaves the rest of the tree as it
-is. Branches, commits, pull requests and releases are the user's decision;
-propose the `team.delivery_strategy` of `next`, and the `delivery` it returns
-when the work starts and at close: each of its options, why it fits
-(`reasons`) and the rules to follow (`how`). With a
-`*-undeclared` suggestion, propose that value and its reasons once, and write
-it under `delivery` in `idd/config.yaml` only after approval, keeping the
-rest. Propose the `release` of `close` after the merge, ask whether it breaks
-compatibility (a major), and cut it only with the user's OK. When they ask, use
-`work-unit-commits` to split commits, `branch-pr` to open the PR, and
-`chained-pr` when the diff exceeds the review budget. Pitch your replies at
+`ospec close` archives the change and writes its changelog entry. Branches,
+commits, pull requests and releases are the user's decision: propose the
+`team.delivery_strategy` of `next` and the `delivery` it returns at the start
+and at close, with each option's `reasons` and `how`, and a `*-undeclared`
+value and its reasons once, written under `delivery` in `idd/config.yaml`
+only after approval, keeping the rest. Before the push, run the checks only
+when the `checks_cover` of `close` names no evidence or
+`git rev-parse HEAD^{tree}` differs from its `tree`; else the PR cites that
+evidence. After the merge, propose the `release` of `close`, ask whether it
+breaks compatibility (a major) and cut it only with the user's OK. When they
+ask, split commits with `work-unit-commits`, open the PR with `branch-pr` and
+chain PRs with `chained-pr` past the review budget. Pitch replies at
 `team.mentorship`: `mentor` explains why, `expert` stays terse.
 
 ## Memory and roadmap hand-off

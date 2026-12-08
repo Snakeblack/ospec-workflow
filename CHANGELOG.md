@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- ospec close nombra la evidencia de checks que cubre el árbol final cuando desde ella solo cambió lo que escribe close, y la entrega la acepta en vez de repetir la batería completa (check-evidence-reuse)
+
 ## [2.197.0] - 2026-12-08
 
 ### Added

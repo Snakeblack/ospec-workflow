@@ -56,7 +56,7 @@ const {
 } = require("./lib/idd-check.js");
 const { classifyContractPaths } = require("./lib/idd-contracts.js");
 const { addEntry, changelogEntry, proposeRelease, replaceUnreleasedEntry, unreleasedEntry } = require("./lib/idd-changelog.js");
-const { archiveChange, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./lib/idd-close.js");
+const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./lib/idd-close.js");
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
 const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, counterproofDetects, delegatedAnswers, isIntentAmbiguous } = require("./lib/idd-contract.js");
 const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, runCommand } = require("./lib/idd-exec.js");
@@ -1319,9 +1319,12 @@ async function close(root, values) {
   changeDir(root, values.change);
   await fsp.mkdir(path.join(root, ...ARCHIVE_ROOT.split("/")), { recursive: true });
   const lockTarget = path.join(root, ...ARCHIVE_ROOT.split("/"), `${values.change}.close`);
-  return withFileLock(lockTarget, async () => {
+  let cover;
+  const result = await withFileLock(lockTarget, async () => {
     let state = await readChange(root, values.change);
     let delivery = null;
+    // Only the close that compared the tree with the evidence names what covers it.
+    let verified = false;
     if (!state) {
       const archived = await findArchived(root, values.change);
       if (!archived) {
@@ -1354,6 +1357,7 @@ async function close(root, values) {
       // The entry follows the closed state: a state that fails to save leaves
       // the changelog as it was, so the tree keeps the evidence fresh.
       delivery = closeDelivery(root, state, { write: true });
+      verified = true;
     } else {
       requireResumable(state);
       // A close that saved the state but not its entry writes it now.
@@ -1362,6 +1366,8 @@ async function close(root, values) {
     if (await fsp.stat(changeDir(root, state.change)).then(() => true, () => false)) writeEvidenceSection(root, state);
     const archive = await archiveChange(root, state);
     dropRunOutputs(root, state.change);
+    const changelog = delivery?.changelog;
+    cover = { state, verified, wrote: [archive.destination, ...(changelog?.written ? [changelog.path] : [])] };
     const queue = executionMode(root);
     const warnings = [...skippedCheckWarnings(state), ...counterproofWarnings(state), ...unverifiedGateWarnings(state), ...unverifiedRetractWarnings(state), ...queue.warnings];
     return {
@@ -1369,6 +1375,7 @@ async function close(root, values) {
       status: state.status,
       closed_at: state.closed_at,
       archive,
+      checks_cover: null,
       assumptions: state.assumptions || [],
       reviews: reviewAttestations(state),
       // Each answer an automatic run recorded (REQ-idd-030); compact JSON
@@ -1381,6 +1388,9 @@ async function close(root, values) {
       ...(queue.executionMode ? { execution_mode: queue.executionMode } : {}),
     };
   });
+  // The lock file is no part of the tree close leaves: it is read once released.
+  result.checks_cover = checksCover(cover.state, { verified: cover.verified, wrote: cover.wrote, tree: () => snapshotTree(root, { state: true }) });
+  return result;
 }
 
 // Archives the change the user's answer just abandoned (REQ-idd-028), or
@@ -2231,7 +2241,7 @@ function describeClose(result) {
   const delegated = result.delegated_answers?.length ? `\ndelegated answers: ${describeDelegated(result.delegated_answers)}` : "";
   const body = `${line}\nassumptions:\n${listed}${reviews}${delegated}`;
   const records = result.records || [];
-  const lines = [body, ...(result.warnings || []).map((warning) => `warning: ${warning}`), ...describeCloseDelivery(result)];
+  const lines = [body, ...(result.warnings || []).map((warning) => `warning: ${warning}`), ...describeCloseDelivery(result), ...describeChecksCover(result.checks_cover)];
   // Each topic, since agents read the text (E1.47); --json adds the rest.
   if (records.length) {
     lines.push(`${records.length} knowledge record(s) to keep in cross-session memory under its topic; summary and provenance: ospec close --change ${result.change} --json`);
@@ -2239,6 +2249,13 @@ function describeClose(result) {
   }
   lines.push(...describeExecutionMode(result.execution_mode));
   return lines.join("\n");
+}
+
+// Whether the checks run again before the push (REQ-idd-017, #571).
+function describeChecksCover(cover) {
+  if (!cover) return [];
+  if (!cover.covered) return [`checks: run them before the push: ${cover.reason}`];
+  return [`checks: ${cover.evidence} covers this tree; skip them before the push while git rev-parse HEAD^{tree} prints ${cover.tree}`];
 }
 
 // Each gate an automatic run answered (REQ-idd-030), with the run that did.

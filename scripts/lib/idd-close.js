@@ -11,6 +11,7 @@
 // and running close again finishes an interrupted move. Delivery stays outside.
 // Close also derives from the archived change the knowledge records an agent
 // may keep in cross-session memory (REQ-idd-024); it never reads that memory.
+// It names the check evidence that covers the tree it leaves (#571).
 
 const fsp = require("node:fs/promises");
 const path = require("node:path");
@@ -154,6 +155,33 @@ function staleEvidence(state, trees) {
       return tree !== trees[TREE_BOUND[entry.id]]();
     })
     .map((entry) => entry.id);
+}
+
+/**
+ * Whether the check-run evidence of checks-pass covers the tree a close
+ * leaves, so the checks need not run again before the push (REQ-idd-017,
+ * #571). Close refuses a tree other than the one that evidence names, so the
+ * tree it leaves is that one plus what close `wrote`: the archive of the
+ * change and its changelog line. The evidence covers it when every declared
+ * check ran in it and this close compared the tree with it (`verified`); a
+ * close that finishes an earlier one or reports an archived change did not.
+ * `tree` reads the git tree of the whole working tree on demand.
+ */
+function checksCover(state, { verified, wrote, tree }) {
+  const target = state.obligations.find((entry) => entry.id === "checks-pass" && entry.status === "satisfied");
+  const evidence = target ? state.evidence.find((item) => item.id === target.evidence.at(-1)) : undefined;
+  const uncovered = (reason) => ({ covered: false, evidence: evidence?.id ?? null, tree: null, wrote: [...wrote], reason });
+  if (evidence?.kind !== "check-run") return uncovered("no check-run evidence satisfies checks-pass");
+  const skipped = evidence.detail?.skipped || [];
+  if (skipped.length > 0) return uncovered(skipped.map(({ name, reason }) => `check ${name} did not run in ${evidence.id}: ${reason}`).join("; "));
+  if (!verified) return uncovered(`this close finished an earlier one and did not compare the tree with ${evidence.id}`);
+  let sha;
+  try {
+    sha = tree();
+  } catch (error) {
+    return uncovered(`git did not write the tree close leaves: ${error.message}`);
+  }
+  return { covered: true, evidence: evidence.id, tree: sha, wrote: [...wrote] };
 }
 
 /**
@@ -365,6 +393,7 @@ function knowledgeRecords({ state, livingDoc, destination, adrTitles = new Map()
 module.exports = {
   archiveChange,
   archiveName,
+  checksCover,
   closeChange,
   knowledgeRecords,
   livingDocStatus,

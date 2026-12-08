@@ -636,16 +636,18 @@ function readCheckTreeFingerprint(root, checks = parseIddConfig(readIddConfig(ro
  * files, never ignored ones, the changes and the archive under idd/, the
  * review receipts nor the turn count. A throwaway index keeps the real index
  * untouched; the tree lands in the object store, so a later diff can compare
- * the reviewed candidate with the current tree.
+ * the reviewed candidate with the current tree. With `state`, the changes and
+ * the archive under idd/ stay in it: the tree a commit of the whole working
+ * tree records, which `git rev-parse HEAD^{tree}` prints (REQ-idd-017).
  */
-function snapshotTree(root) {
+function snapshotTree(root, { state = false } = {}) {
   requireWorkTree(root);
   const head = tryHead(root);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-index-"));
   const env = { GIT_INDEX_FILE: path.join(dir, "index") };
   try {
     git(root, head ? ["read-tree", head] : ["read-tree", "--empty"], { env });
-    git(root, ["add", "-A", "--", ".", CHANGE_DIRS], { env });
+    git(root, ["add", "-A", "--", ".", ...(state ? [] : [CHANGE_DIRS])], { env });
     // git add refuses an exclude pathspec that names an ignored path, so the
     // receipts and the turn count go back to their HEAD state in the
     // throwaway index instead.

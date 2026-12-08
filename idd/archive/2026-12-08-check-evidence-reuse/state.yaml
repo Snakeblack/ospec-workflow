@@ -1,0 +1,621 @@
+{
+  "schema": "idd-state/v1",
+  "change": "check-evidence-reuse",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (siguiente del roadmap: E1.114 check-evidence-reuse, issue #571: la entrega repite la batería completa sobre un árbol que solo cambió en lo que escribe ospec close. Aceptar si: tras ospec check y ospec close, el push no exige otra batería completa cuando solo cambió lo que escribe close, y queda explícito qué evidencia lo cubre; un test fija cuándo la evidencia sigue valiendo)",
+    "requested_at": "2026-12-08T19:41:28.908Z",
+    "kind": "feature",
+    "summary": "ospec close nombra la evidencia de checks que cubre el árbol final cuando desde ella solo cambió lo que escribe close, y la entrega la acepta en vez de repetir la batería completa",
+    "acceptance": "Tras ospec check y ospec close, el push no exige otra batería completa cuando solo cambió lo que escribe close, y queda explícito qué evidencia lo cubre; un test fija cuándo la evidencia sigue valiendo"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué cuenta como lo que escribe close, solo idd/archive/<fecha>-<id>/ y la línea exacta que añade a delivery.changelog, cualquier edición bajo ## [Unreleased], o cualquier cambio del changelog?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/idd-close.js",
+          "line": 151
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "¿Dónde vive la cobertura, si la huella de la evidencia incluye HEAD: (A) en el resultado de close, con el árbol git del contenido que deja, comparable con git rev-parse HEAD^{tree} antes del push; (B) en una caché de scripts/check.js por fase y por hash de las rutas que lee cada fase; o (C) en el estado cerrado del cambio?"
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué clave JSON y qué línea de texto imprime close (por ejemplo checks_cover con evidence, tree y wrote), y cómo queda la regla 5 de AGENTS.md, aceptar esa evidencia en lugar de la batería, o correrla solo cuando close no nombra una que cubra o HEAD^{tree} no coincide?"
+      },
+      {
+        "category": "url-state",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 2421
+        }
+      },
+      {
+        "category": "accessibility",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 2235
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué hace close cuando no puede dar la cobertura (un check skipped en la evidencia, o checks-pass cubierto por un ospec run en vez de ospec check), omitir la clave, devolverla como no cubierta con el motivo, o añadir un aviso a warnings?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md",
+      "CHANGELOG.md",
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/entrega.md",
+      "handbook/idd/evidencia.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/idd-check.js",
+      "scripts/lib/idd-close.js",
+      "scripts/lib/idd-close.test.js",
+      "scripts/lib/idd-workspace.js",
+      "scripts/ospec.close.test.js",
+      "scripts/ospec.js",
+      "skills/idd/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La cobertura se calcula en close y no se guarda: close ya rechaza con evidence-stale un árbol distinto del de la evidencia, así que el árbol final es el probado más lo que close escribe; el resultado lleva el árbol git completo del contenido para compararlo con HEAD^{tree} antes del push",
+      "El commit de release queda fuera: sigue pidiendo la batería antes del push y va a una issue aparte",
+      "El árbol de checks_cover se lee al soltar el lock del cierre: el fichero idd/archive/<id>.close.lock existe mientras close corre y no forma parte de lo que se commitea",
+      "La entrega de la skill idd se reescribe sin crecer: el flujo con memoria de cuatro targets estaba a menos de 20 bytes de su tope fijo de 18 000, así que la regla nueva se paga compactando la sección y los techos de contexto bajan 2 bytes por target"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 983
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 983
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, idd-engine, skills: ADR 0003, 0004, 0005, 0006, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 983
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 984
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/idd-workspace.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 985
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La regla de cuándo la evidencia cubre el árbol la decide el CLI (checksCover en idd-close.js, con tests); la skill, AGENTS.md y el handbook citan checks_cover de ospec close en vez de describir la regla"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia la derivación de señales ni las obligaciones: solo añade un campo al resultado de close"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "Close sigue negándose con evidence-stale; la entrega reutiliza la evidencia check-run que el CLI observó y solo cuando close comparó el árbol con ella, nunca una afirmación del agente"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No toca la memoria entre sesiones ni los knowledge records"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas: el árbol lo escribe git, que el CLI ya exige, con un índice desechable"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "Solo lee y describe idd/; openspec/ no se toca y SDD no lee checks_cover"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No cambia cómo se registran ni se atestiguan las respuestas delegadas"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No cambia el reparto entre la sesión principal y el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No cambia la lectura previa del explorador"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La cobertura se calcula en close y no se guarda: un cierre reanudado o repetido da siempre no cubierta con el mismo motivo"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Sin red: el árbol sale de git local con un índice desechable"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "checksCover (scripts/lib/idd-close.js) decide la cobertura y lo prueban scripts/lib/idd-close.test.js y scripts/ospec.close.test.js; skills/idd/SKILL.md:184 cita checks_cover de ospec close en vez de describir la regla",
+      "recorded_at": "2026-12-08T19:59:35.069Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff no añade llamadas de red al CLI, los hooks ni las skills (sin http, fetch, net ni gh en las líneas añadidas); el árbol sale de git local con un índice desechable, y checks_cover se calcula sin red",
+      "recorded_at": "2026-12-08T19:59:35.250Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 983,
+      "answer": "todas las recomendadas: (1) persistence: la cobertura vive en el resultado de close, con el árbol git de todo lo que deja (incluidos el archivo y el changelog), comparable con git rev-parse HEAD^{tree} antes del push; sin caché en scripts/check.js y sin cambiar el esquema del estado. (2) inputs: lo que escribe close es exactamente idd/archive/<fecha>-<id>/ y la línea que añade al changelog; cualquier otra edición tras el check rompe la cobertura. (3) copy: clave JSON checks_cover con evidence, tree y wrote, y la línea de texto en inglés 'checks: <ev> covers this tree; skip them before the push while git rev-parse HEAD^{tree} prints <sha>'; la regla 5 de AGENTS.md pide node scripts/check.js solo si close no nombra una evidencia que cubra o HEAD^{tree} no coincide, y la PR cita esa evidencia; la misma frase en la entrega de la skill idd y en handbook/idd/entrega.md. (4) errors: sin cobertura (un check skipped en la evidencia) la clave se devuelve como no cubierta con el motivo y la línea 'checks: run them before the push: <motivo>'; un ospec run que es el único check cuenta como cobertura. (5) el commit de release queda fuera de este cambio y va a una issue aparte.",
+      "source": "user",
+      "resolved_at": "2026-12-08T19:45:45.500Z",
+      "resolved_turn": 984
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "detail": {
+        "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "detail": {
+        "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+        "check": "ev-2",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-close.test.js",
+          "scripts/ospec.close.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-08T19:59:16.721Z",
+      "detail": {
+        "run": "run-23",
+        "tree": "sha256:64bc94ac1a27f07bbebf7222b1ef0b5b1a50d31693d440d80c8da4f8007095f8",
+        "plan": "Sin datos persistidos nuevos: checks_cover se calcula en close y no se guarda, state.yaml sigue en idd-state/v1 y el archivo del cambio y la línea del changelog se escriben como antes; un cambio archivado antes de esto se cierra otra vez y da checks_cover no cubierta. Vuelta atrás: revertir el commit, sin migrar nada."
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-08T20:00:44.377Z"
+    }
+  ],
+  "base": "7f76a9a47ba02d70d76f7717f4fe33314abf9306",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:0fd28e405dab71ac2d356df691450647f523b132b0ba345ae36a58f9ab83903b",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a6ae10e377a3a7ef981d4d4d02c294aaad2f885c3f697eb244978a64dd581b1d",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "tests": 64
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a4821e26dcfea1331e29c8726f15e0c968966c5a8108a7c276799958ff4a9e4c",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "tests": 22
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:16fa552f2c69102ff07832cdade6a260c174c5596ac6633d318c1d69918f683e",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "tests": 2
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a432c9d765828324aa2e5e20a27b8c5790e268794c8eec32bc1a7f27e4a51259",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "tests": 26
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:78ba604df65641f4e21ed9adf84b9ef8b37492a21cd82237edfaa752b199d31f",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "tests": 101
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4f1d2e39bb091e3ff4351de3334659576f0672fd58510f3e01d96e3cc3d14f18",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "tests": 69
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b0e29a0be64bc5718d3ad71235abbbde75b94307c1489677e9c5b915a0743a2f",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "tests": 46
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ec013d3a5f9c6db708ec2a3fc4cc4abc43c46e215991c0a106697b27fad725e9",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "tests": 46
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aeb6650b662cb9acdc37e7faa0d9816df96164a351031bc9a816beaeed56d2ca",
+      "tree": "sha256:40fee08b844aa8eb186bb5a9f93ea4c4be3e5b22a1bb86e42e0b665482cd1a13",
+      "recorded_at": "2026-12-08T19:54:06.486Z",
+      "tests": 65
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b8717190ebbe68d4b4f1a4fbca8e92399960404e0a68394bbd83760c8e2ab86b",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z"
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:59b8809b2c535df553cdb792c4696fffc938ad6c9532ec64d0cb2ad25157d947",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "tests": 64
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d389c59b9efa13cb4ebe1ad5103be0fcc86035621d61b00b4b93a7f3ec5921c3",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "tests": 22
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ea0cea38afa658972b23b166e363dfeff7d80ca824f9a24f676dd15d15b6ce32",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "tests": 2
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8fc64e6a5385bab217b4522a15baef60b75bc7f03aaf0635898b9ac41e833548",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "tests": 26
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3a2b7e8a4a4d5c1bedafa1e2d995ce681cdeebaccda1738b909fcdc5018145f3",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "tests": 101
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e1e037481bbd0adca10b88a767ab49a7d014cd82a5cf61312a3f5afbec1eca45",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "tests": 69
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4fb6dda648a6e20b754c5ac1b55b076505884de6c789f54be2f56e199130b28b",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "tests": 46
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:515c9a74cdd4f0998ad6089397781b6f7e1621f0d3cb273cd33524fda347652c",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "tests": 46
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aef4353b45feb6a540567aabda54b5669ab3751421111b486f0af9cce275644a",
+      "tree": "sha256:856b896424fa5e8fd40ad6336920487f4e75987dbf934af0feb9e181af7a5e27",
+      "recorded_at": "2026-12-08T19:58:51.127Z",
+      "tests": 65
+    },
+    {
+      "id": "run-23",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/idd-close.test.js scripts/ospec.close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:df5f661ec375197aa35ca5da1c85adbdfead8b8c07ea41b83c404f670ffb6676",
+      "tree": "sha256:64bc94ac1a27f07bbebf7222b1ef0b5b1a50d31693d440d80c8da4f8007095f8",
+      "recorded_at": "2026-12-08T19:59:16.721Z",
+      "tests": 70
+    }
+  ],
+  "closed_at": "2026-12-08T20:00:44.377Z"
+}

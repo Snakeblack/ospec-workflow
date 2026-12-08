@@ -2358,6 +2358,39 @@ untouched.
 The result MUST name the destination, its file count and its inventory digest.
 `openspec/` is never touched (REQ-idd-002).
 
+The result MUST also return `checks_cover`, whether the `check-run` evidence
+that satisfies `checks-pass` covers the tree the close leaves, so the checks
+need not run again before the push (#571). Since close refuses any other
+tree, the tree it leaves is the one the evidence proved plus what it wrote:
+`idd/archive/<YYYY-MM-DD>-<change-id>/` and, when this close wrote it, the
+changelog of REQ-idd-025. When the evidence covers it, `checks_cover` MUST
+hold `covered: true`, the `evidence` id, `tree`, the git tree of the whole
+working tree once archived (tracked and untracked files, never ignored ones,
+`idd/` included, and the review receipts and the turn count as `HEAD` has
+them), which `git rev-parse HEAD^{tree}` prints after committing all of it,
+and `wrote`, the paths close wrote; the text output MUST print
+`checks: <evidence> covers this tree; skip them before the push while git rev-parse HEAD^{tree} prints <tree>`.
+Any other edit makes `HEAD^{tree}` differ, and the checks run again. The
+evidence MUST NOT cover the tree when it names a check it skipped (E1.67),
+when no `check-run` evidence satisfies `checks-pass`, when the close finishes
+an earlier one or reports an archived change, since that close compared no
+tree with the evidence, or when git cannot write the tree: `checks_cover`
+then holds `covered: false`, the `evidence` id when there is one, `wrote`
+and the `reason`, without `tree`, and the text output MUST print
+`checks: run them before the push: <reason>`. An `ospec run` that counts as
+the only check records `check-run` evidence and covers the tree as a check
+does.
+
+#### Scenario: The check evidence covers what close wrote
+
+- GIVEN a change whose checks passed on one tree, with a declared changelog
+- WHEN `ospec close` archives it and writes its changelog line
+- THEN `checks_cover` MUST name that evidence, the archive and the changelog,
+  and a tree equal to `git rev-parse HEAD^{tree}` once everything is committed
+- AND after any other edit is committed, `HEAD^{tree}` MUST differ from it
+- AND when that evidence skipped a check, `checks_cover` MUST NOT cover the
+  tree and MUST name the check that did not run
+
 #### Scenario: Edit after the last check
 
 - GIVEN a change whose checks passed on one tree
