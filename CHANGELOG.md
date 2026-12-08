@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- ospec check calcula del diff las declaraciones de impacto que faltan y, si falta alguna, para sin correr los checks y da las órdenes para declararlas (check-declarations-first)
+
 ## [2.196.0] - 2026-12-08
 
 ### Added

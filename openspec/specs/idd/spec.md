@@ -840,8 +840,12 @@ pending obligation is one `check` settles (`boundary-tests`,
 `contract-spec-and-test`, `adr-impact-declaration` with every declared impact
 recorded, and `checks-pass`) or `living-doc` (E4.15), `trust-review` names
 `ospec review start`, `adr-impact-declaration` names `record impact` for the
-first declared reference without its impact, and `living-doc` and `close`
-name `ospec close`. `configure-checks` names `ospec check --change <id>`, to
+first declared reference without its impact, then `record impact --record`
+for the first ADR amended or superseded without its new ADR, and `living-doc`
+and `close` name `ospec close`. While `adr-impact-declaration` is pending with
+such a declaration left, a step that would name `ospec check` MUST name that
+`record impact` instead, keeping its obligation and `how`, since `check` asks
+for it before it runs anything (REQ-idd-020, E1.113). `configure-checks` names `ospec check --change <id>`, to
 run once the proposed checks are written, when it opens `checks-changed` for
 their approval (E1.49); `ask-open-facts` names the `record intent` of the
 change's summary, acceptance, request and cites, with `signal` and a `how`
@@ -1683,7 +1687,8 @@ evidence of the current check tree and otherwise return to `pending`, with a
 reason naming `ospec check`. With several declared checks, or another command,
 the run counts as no check. What `check` refuses before it runs anything MUST
 leave the run a test run, recorded as before, with a warning that names the
-refusal. The result MUST name the check it counted as, its run and evidence.
+refusal; so MUST the declarations `check` asks for first (REQ-idd-020), and
+the run then records what the diff derives as that `check` does. The result MUST name the check it counted as, its run and evidence.
 
 `ospec check --close` MUST close the change in the same call when the check
 answers `ready`, returning the check's result with the `close` of
@@ -2746,6 +2751,22 @@ that ADR's id. Otherwise the obligation MUST return to `pending` with the
 reason. A development decision MUST stay in the change's living document and
 MUST NOT become an ADR.
 
+`ospec check` MUST ask for these declarations before it runs anything
+(E1.113): for each reference its diff derives through the touched components
+(REQ-idd-021), every reason above that no fitness check decides, that is a
+reference without its impact, a gated impact the user has not answered, an
+ADR amended or superseded without its new ADR, and a new ADR that does not
+exist, fails the lint, is the ADR it changes or does not cite it. While one is
+left, `check` MUST run nothing, no check, fitness check or counterproof, and
+record no run, so the checks run once the declarations are complete. It MUST
+record the signals, gates and references its diff derives, so `record impact`
+takes them, and answer `missing` with exit 0: the reason of
+`adr-impact-declaration` lists every such declaration, each with the command
+that records it, a pending `checks-pass` says that no check ran, and a warning
+says why. A reference only the plan declares MUST NOT stop it, so the first
+check of a refactor runs before its first edit; the check settles it after
+running, as before.
+
 `next` MUST add the non-blocking suggestion `adr-promotion` while the change has
 `public-contract`, `persistent-data` or `security-boundary` active and declares
 no ADR or quality scenario. It MUST NOT open a gate, add an obligation or
@@ -2767,6 +2788,18 @@ write a file.
 - THEN `adr-amend-or-contradict` MUST be open with a reason naming ADR 0002
 - AND `adr-impact-declaration` MUST stay `pending` until the user answers and
   a new ADR citing 0002 passes the lint
+
+#### Scenario: A reference the diff derives is declared before the checks run
+
+- GIVEN a change whose diff touches a component that names ADR 0003, with no
+  impact declared on it
+- WHEN `ospec check` runs
+- THEN it MUST run no check and record no run, answer `missing` with the
+  `record impact` of ADR 0003 and warn that no check ran
+- AND `impacts` MUST hold ADR 0003, and the next step MUST name that
+  `record impact`
+- AND once the impact is declared, one `ospec check` MUST run the checks and
+  satisfy `checks-pass` and `adr-impact-declaration`
 
 #### Scenario: A conforming change settles at check
 

@@ -36,7 +36,7 @@ Los comandos los ejecuta el agente. Todos los que actúan sobre un cambio llevan
 4. **Obligaciones.** `ospec next --change <id>` dice el siguiente paso: qué gate resolver, qué obligación trabajar o `close`. Cada señal activa su obligación (tabla siguiente).
 5. **Evidencia.** Se registra solo con comandos que observan la ejecución:
    - `ospec run --obligation <repro-test|tdd-red-green|migration-compat-and-test> --command "<test>"`, para reproducciones, pares rojo-verde y migraciones;
-   - `ospec check`, que ejecuta los `checks:` del proyecto y los fitness checks de los ADR;
+   - `ospec check`, que ejecuta los `checks:` del proyecto y los fitness checks de los ADR; si el diff toca un ADR o un escenario de calidad sin su impacto declarado, antes de ejecutar nada pide todas las declaraciones que faltan, cada una con su orden, para que los checks corran una sola vez;
    - `ospec review start|record|correct|validate`, para la [revisión de confianza](/handbook/idd/revision.md).
 6. **Cierre.** `ospec close --change <id>` funciona solo cuando no queda ninguna obligación pendiente ni ningún gate abierto. Archiva el cambio en `idd/archive/` y, si está configurado, escribe el CHANGELOG y propone la versión ([Entrega](/handbook/idd/entrega.md)).
 

@@ -36,6 +36,7 @@ const {
   checksApproved,
   counterproofWarnings,
   deferImpacts,
+  missingDeclarations,
   pairRed,
   priorControl,
   priorCounterproof,
@@ -856,9 +857,20 @@ function readCheckScope(root, values, current, context, { diff, baseChecks = rea
   return scopeChecks(context.checks, { paths: scopeDiff.paths, baseChecks });
 }
 
+// The signals, gates and references the diff derives, recorded on `stored` as
+// a check records them (REQ-idd-006), with the obligations they reopen.
+function deriveFromDiff(stored, { context, inputs }) {
+  const derived = applyDerivation(
+    stored,
+    deriveSignals({ intent: stored.intent, strictTdd: context.strictTdd, diff: inputs.diff, patterns: context.patterns, knowledge: inputs.knowledge, retracted: stored.retracted }),
+  );
+  return { state: reopenDerived(derived.state).state, added: derived.added };
+}
+
 // What a check reads before it runs anything: the diff against the change's
-// base, the configuration it contrasts and the fitness checks of the
-// references the diff derives. It refuses what check refuses (E1.44).
+// base, the configuration it contrasts, the fitness checks of the references
+// the diff derives and the declarations they still lack (E1.113). It refuses
+// what check refuses (E1.44).
 function readCheckInputs(root, values, current, context) {
   const diff = readGitDiff(root, { base: diffBase(values, current) });
   const { removal } = requireDeclaredCeremony(current, { diff, contractPatterns: context.contractPatterns, openRemoval: true });
@@ -868,10 +880,13 @@ function readCheckInputs(root, values, current, context) {
   const scope = readCheckScope(root, values, current, context, { diff, baseChecks: configChange.baseChecks });
   const { map, sources, warnings } = readKnowledgeSources(root);
   // The fitness checks follow the references this check's diff derives.
-  const preview = applyDerivation(current, deriveSignals({ intent: current.intent, strictTdd: context.strictTdd, diff, patterns: context.patterns, knowledge: { map, sources }, retracted: current.retracted })).state;
+  const derivation = deriveSignals({ intent: current.intent, strictTdd: context.strictTdd, diff, patterns: context.patterns, knowledge: { map, sources }, retracted: current.retracted });
+  const preview = applyDerivation(current, derivation).state;
   const fitness = changeFitness(root, preview);
   warnings.push(...fitness.warnings);
-  return { diff, configChange, scope, knowledge: { map, sources }, fitness, warnings, removal };
+  const records = readDecisionRecords(root, (preview.impacts || []).filter((entry) => entry.record).map((entry) => entry.record));
+  const declarations = missingDeclarations(preview, { references: derivation.references, records });
+  return { diff, configChange, scope, knowledge: { map, sources }, fitness, warnings, removal, declarations };
 }
 
 // What a check reads once its commands ran: the contract paths of the diff,
@@ -912,12 +927,8 @@ function settlesBoundary(state, diff, results) {
 // diff's paths left out (E1.67).
 function settleCheck(stored, { context, inputs, outcome, checks, fitnessRuns, checkTreeBefore, checkTree, tree, recordedAt, fitnessDeferred = false, counterproof = null, skipped = [] }) {
   const reasons = {};
-  const derived = applyDerivation(
-    stored,
-    deriveSignals({ intent: stored.intent, strictTdd: context.strictTdd, diff: inputs.diff, patterns: context.patterns, knowledge: inputs.knowledge, retracted: stored.retracted }),
-  );
-  const reopened = reopenDerived(derived.state).state;
-  const gated = settleContractRemoval(settleChecksChange(reopened, inputs.configChange), null);
+  const derived = deriveFromDiff(stored, { context, inputs });
+  const gated = settleContractRemoval(settleChecksChange(derived.state, inputs.configChange), null);
   const runs = checks.map((result) => runRecord("checks", result.command, result, checkTreeBefore, recordedAt, { name: result.name }));
   const recorded = recordRuns(gated, runs);
   const fitnessRecorded = recordRuns(recorded.state, fitnessRuns.map((result) => runRecord("fitness", result.command, result, checkTreeBefore, recordedAt, { ref: result.ref })));
@@ -936,26 +947,40 @@ function settleCheck(stored, { context, inputs, outcome, checks, fitnessRuns, ch
   return { state: fresh, added: derived.added, reasons, runIds: recorded.ids, evidence: settled.evidence, counterproof: counterproved?.outcome ?? null };
 }
 
+// The warning of a check, or of a run that counts as one, that stops for the
+// declarations the diff derives (E1.113).
+const UNDECLARED_WARNING = "adr-impact-declaration waits for the declarations the diff derives; once they are recorded, one ospec check runs every check and settles them";
+
 // Checks or ceremony settings the user has not approved run nothing (E1.49):
 // the check opens checks-changed with them and stops, so a command written to
 // idd/config.yaml runs only after the user's answer. A refactor that removes
 // documentation lines that read like a contract stops the same way at
 // contract-removal (B9), since check refuses a kind before it runs anything.
-async function awaitUserAnswers(root, values, context, inputs) {
+// So does a diff that derives architecture references without their
+// declaration (E1.113): the check records what the diff derives, so record
+// impact takes those references, and asks for every declaration at once
+// instead of running the checks twice.
+async function awaitBeforeRun(root, values, context, inputs) {
+  const undeclared = inputs.declarations.length > 0;
+  let added = { signals: [], gates: [] };
   const { state, changed } = await mutateChange(
     root,
     values.change,
     existing((stored) => {
-      const gated = settleContractRemoval(settleChecksChange(stored, inputs.configChange), inputs.removal);
+      const derived = undeclared ? deriveFromDiff(stored, { context, inputs }) : { state: stored, added };
+      added = derived.added;
+      const gated = settleContractRemoval(settleChecksChange(derived.state, inputs.configChange), inputs.removal);
       return { state: gated, changed: changedFrom(stored, gated) };
     }),
   );
   const unapproved = !checksApproved(state, inputs.configChange);
-  const verdict = checkVerdict(state, { checks: context.checks, candidateCommand: context.candidateCommand, unapproved, livingDoc: readLivingDoc(root, state) });
+  const reasons = undeclared ? { "adr-impact-declaration": inputs.declarations.join("; ") } : {};
+  const verdict = checkVerdict(state, { checks: context.checks, candidateCommand: context.candidateCommand, unapproved, undeclared, reasons, livingDoc: readLivingDoc(root, state) });
   const warnings = [...inputs.warnings];
   if (unapproved) warnings.push("no check ran: checks-changed waits for the user's approval of the checks and settings of idd/config.yaml");
   if (inputs.removal) warnings.push("no check ran: contract-removal waits for the user's answer on the documentation lines this refactor removes");
-  return { change: state.change, changed, added: { signals: [], gates: [] }, checks: [], ...verdict, next: nextAfterWrite(root, state), warnings };
+  if (undeclared) warnings.push(`no check ran: ${UNDECLARED_WARNING}`);
+  return { change: state.change, changed, added, checks: [], ...verdict, next: nextAfterWrite(root, state), warnings };
 }
 
 // Runs every declared check on the working tree, but a scoped one whose paths
@@ -971,7 +996,7 @@ async function check(root, values) {
 
   const context = readProjectContext(root);
   const inputs = readCheckInputs(root, values, current, context);
-  if (!checksApproved(current, inputs.configChange) || inputs.removal) return awaitUserAnswers(root, values, context, inputs);
+  if (!checksApproved(current, inputs.configChange) || inputs.removal || inputs.declarations.length > 0) return awaitBeforeRun(root, values, context, inputs);
   const treeBefore = readTreeFingerprint(root);
   const checkTreeBefore = readCheckTreeFingerprint(root, context.checks);
   const { run: scoped, skipped } = inputs.scope;
@@ -1077,6 +1102,7 @@ async function runObligation(root, values) {
   const [onlyCheck] = context.checks.length === 1 && context.checks[0].command.trim() === values.command.trim() ? context.checks : [];
   const warnings = [];
   let inputs = null;
+  let undeclared = null;
   if (onlyCheck) {
     // What check would refuse leaves the run as a test run only.
     try {
@@ -1084,6 +1110,12 @@ async function runObligation(root, values) {
     } catch (error) {
       if (!(error instanceof IddRecordError)) throw error;
       warnings.push(`not counted as check ${onlyCheck.name}: ${error.message}${error.how ? `; ${error.how}` : ""}`);
+    }
+    // So do the declarations check asks for before it runs anything (E1.113):
+    // the run records what the diff derives, as that check does.
+    if (inputs?.declarations.length > 0) {
+      warnings.push(`not counted as check ${onlyCheck.name}: ${UNDECLARED_WARNING}`);
+      [undeclared, inputs] = [inputs, null];
     }
   }
   const tree = readTreeFingerprint(root);
@@ -1135,6 +1167,7 @@ async function runObligation(root, values) {
         ? settleMigration(pairState, { runId, plan: values.plan.trim(), recordedAt })
         : settlePair(pairState, { obligation: values.obligation, runId, recordedAt, tests, counterproof: proof });
       evidence = settled.evidence;
+      if (undeclared) return { state: deriveFromDiff(settled.state, { context, inputs: undeclared }).state, changed: true };
       if (!inputs) return { state: settled.state, changed: true };
       const fitnessDeferred = inputs.fitness.checks.length > 0;
       const counterproof = boundaryCounterproof && boundaryCounterproof === pairCounterproof ? pairRecorded : boundaryCounterproof;
@@ -1144,7 +1177,9 @@ async function runObligation(root, values) {
   );
   const counted = settledCheck
     ? { results: [checkResult], treeChanged: after.tree !== tree || after.checkTree !== checkTreeBefore, reasons: settledCheck.reasons }
-    : {};
+    : undeclared
+      ? { undeclared: true, reasons: { "adr-impact-declaration": undeclared.declarations.join("; ") } }
+      : {};
   const verdict = checkVerdict(state, { ...context, ...counted, livingDoc: readLivingDoc(root, state) });
   const output = { change: state.change, run: { id: runId, ...extra, ...result }, evidence };
   if (result.exit_code !== 0) output.run.output_file = keepRunOutput(root, state.change, runId, wholeOutput);

@@ -14,6 +14,7 @@ const {
   tempRoot,
   ospec,
   assertGateStep,
+  OPEN_BUG,
   FEATURE_COVER,
   openFeature,
   writeFile,
@@ -198,6 +199,61 @@ test("[REQ-idd-021] check derives the references of the components the diff touc
   const next = ospec(root, "next", "--change", "order-events", "--json");
   assert.deepStrictEqual(next.json.references.filter((ref) => ref.kind === "adr").map((ref) => ref.id), ["0002", "0003", "0004"]);
   assert.ok(!next.json.references.some((ref) => ref.id === "0009"), "an untouched component gives no reference");
+});
+
+// E1.113: check asks for the declarations its diff derives before it runs
+// anything, so the checks run once.
+const UNDECLARED = "adr-impact-declaration waits for the declarations the diff derives; once they are recorded, one ospec check runs every check and settles them";
+const declare0003 = "declare the impact on ADR 0003: ospec record impact --change %s --adr 0003 --impact <none|conforms|amends|supersedes|contradicts> --reason <why>";
+
+test("[E1.113] check asks for the declarations its diff derives without running any check, and one check then settles them", (t) => {
+  const { root } = knowledgeProject(t);
+  openFeature(root, ...OPEN_EVENTS);
+  ospec(root, "signals", "--change", "order-events", "--path", "src/orders/place.js");
+  // A reference of the plan only waits for the check, so a first check runs before any edit.
+  const first = ospec(root, "check", "--change", "order-events", "--json");
+  assert.strictEqual(first.code, 0, first.stderr);
+  assert.deepStrictEqual(first.json.checks.map((run) => [run.name, run.exit_code]), [["test", 0]]);
+  const runs = stateOf(root, "order-events").runs.length;
+
+  writeFile(root, "src/billing/charge.js", "module.exports = {};\n");
+  const stopped = ospec(root, "check", "--change", "order-events", "--json");
+  assert.strictEqual(stopped.code, 0, stopped.stderr);
+  assert.strictEqual(stopped.json.verdict, "missing");
+  assert.strictEqual(stopped.json.checks, undefined, "no check ran");
+  assert.strictEqual(stopped.json.missing.find((entry) => entry.obligation === "adr-impact-declaration").reason, declare0003.replace("%s", "order-events"));
+  assert.ok(stopped.json.warnings.includes(`no check ran: ${UNDECLARED}`), JSON.stringify(stopped.json.warnings));
+  const state = stateOf(root, "order-events");
+  assert.strictEqual(state.runs.length, runs, "the stop records no run");
+  assert.deepStrictEqual(state.impacts.map((entry) => `${entry.kind}:${entry.id}`), ["adr:0002", "scenario:module-integration", "adr:0003"], "record impact takes the reference of the diff");
+  assert.match(stopped.json.next.next_step.command, /^ospec record impact --change order-events --adr 0002 /, "the step records a declaration, not the check that stops");
+  assert.match(ospec(root, "check", "--change", "order-events").stdout, /missing adr-impact-declaration: declare the impact on ADR 0003: [^\n]+\n[\s\S]*warning: no check ran: adr-impact-declaration waits/);
+
+  for (const [flag, id, impact] of [["--adr", "0002", "conforms"], ["--quality", "module-integration", "none"], ["--adr", "0003", "conforms"]]) {
+    assert.strictEqual(ospec(root, "record", "impact", "--change", "order-events", flag, id, "--impact", impact, "--reason", "billing keeps its calls").code, 0);
+  }
+  const settled = ospec(root, "check", "--change", "order-events", "--json");
+  assert.strictEqual(settled.code, 0, settled.stderr);
+  assert.deepStrictEqual(settled.json.checks.map((run) => [run.name, run.exit_code]), [["test", 0]]);
+  const after = stateOf(root, "order-events");
+  assert.strictEqual(after.runs.length, runs + 1, "one check runs the checks once");
+  for (const id of ["checks-pass", "adr-impact-declaration"]) assert.strictEqual(after.obligations.find((entry) => entry.id === id).status, "satisfied", id);
+});
+
+test("[E1.113] a run that would count as the only check stays a test run while a declaration is missing, and records the references", (t) => {
+  const { root } = knowledgeProject(t);
+  assert.strictEqual(ospec(root, ...OPEN_BUG).code, 0);
+  assert.strictEqual(ospec(root, "signals", "--change", "fix-pagination", "--path", "src/pages.txt").code, 0);
+  writeFile(root, "src/billing/charge.js", "module.exports = {};\n");
+  const ran = ospec(root, "run", "--change", "fix-pagination", "--obligation", "repro-test", "--command", "node verify.js", "--json");
+  assert.strictEqual(ran.code, 0, ran.stderr);
+  assert.strictEqual(ran.json.check, undefined);
+  assert.deepStrictEqual(ran.json.warnings, [`not counted as check test: ${UNDECLARED}`]);
+  assert.strictEqual(ran.json.missing.find((entry) => entry.obligation === "adr-impact-declaration").reason, declare0003.replace("%s", "fix-pagination"));
+  assert.match(ran.json.missing.find((entry) => entry.obligation === "checks-pass").reason, /^no check ran: the declarations adr-impact-declaration lists come first/);
+  const state = stateOf(root, "fix-pagination");
+  assert.deepStrictEqual(state.runs.map((run) => run.purpose), ["repro-test"]);
+  assert.deepStrictEqual(state.impacts, [{ kind: "adr", id: "0003", impact: null }]);
 });
 
 test("[REQ-idd-021] a broken component map warns and gives no references, and no map gives no warning", (t) => {

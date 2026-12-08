@@ -694,6 +694,33 @@ test("the impact step names the first declared reference without an impact, then
   if (step.obligation === "adr-impact-declaration") assert.strictEqual(step.command, "ospec check --change evented --close");
 });
 
+// E1.113: ospec check asks for a missing declaration before it runs anything,
+// so no step sends the agent to a check that would only ask for it.
+test("[E1.113] a step that would run ospec check records the missing declaration first, keeping its obligation and how", () => {
+  let state = planned({ change: "evented", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  state = recordSignal(state, { id: "public-contract", reason: "declared", source: "declaration" }).state;
+  state = recordSignal(state, { id: "adr-or-quality-attribute", reason: "declared", source: "declaration" }).state;
+  state = recordReferences(state, [{ kind: "adr", id: "0002" }]).state;
+  const step = () => nextForChange(state).next_step;
+  const contractHow = nextForChange({ ...state, impacts: [] }).next_step.how;
+  assert.deepStrictEqual(
+    { obligation: step().obligation, how: step().how, command: step().command },
+    {
+      obligation: "contract-spec-and-test",
+      how: contractHow,
+      command: 'ospec record impact --change evented --adr 0002 --impact <none|conforms|amends|supersedes|contradicts> --reason "<why>"',
+    },
+  );
+
+  // An amendment the user answered still lacks its new ADR.
+  state = recordImpact(state, { kind: "adr", id: "0002", impact: "amends", reason: "events" }).state;
+  state = recordGate(state, { id: "adr-amend-or-contradict", action: "resolve", answer: "amend it", source: "user" }).state;
+  assert.strictEqual(step().command, 'ospec record impact --change evented --adr 0002 --record "<new ADR under docs/architecture/decisions/>"');
+
+  state = recordImpact(state, { kind: "adr", id: "0002", record: "docs/architecture/decisions/0003-eventos.md" }).state;
+  assert.strictEqual(step().command, "ospec check --change evented --close", "with nothing left to declare, the check runs");
+});
+
 test("[REQ-idd-034] next hands a buildable obligation to the worker only under delegation: auto", () => {
   const state = stateFromFixture(loadFixtures().find((f) => f.id === "bug"));
   const plain = nextForChange(state);
@@ -780,7 +807,11 @@ test("the check step closes in the same call only while the rest is check eviden
 
   const declared = recordReferences(base, [{ kind: "adr", id: "0002" }]).state;
   const impact = { ...declared, obligations: pending("boundary-tests", "adr-impact-declaration", "checks-pass") };
-  assert.strictEqual(command(impact), "ospec check --change fix-it", "an impact without its value is recorded first");
+  assert.strictEqual(
+    command(impact),
+    'ospec record impact --change fix-it --adr 0002 --impact <none|conforms|amends|supersedes|contradicts> --reason "<why>"',
+    "an impact without its value is recorded before the check that would ask for it (E1.113)",
+  );
   assert.strictEqual(command({ ...base, obligations: impact.obligations }), "ospec check --change fix-it", "the references are declared first");
   const conforming = recordImpact(impact, { kind: "adr", id: "0002", impact: "conforms", reason: "r" }).state;
   assert.strictEqual(command(conforming), "ospec check --change fix-it --close");

@@ -15,6 +15,7 @@ const {
   checkVerdict,
   counterproofWarnings,
   deferImpacts,
+  missingDeclarations,
   priorControl,
   priorCounterproof,
   recordRuns,
@@ -651,6 +652,29 @@ test("an amendment needs its new ADR to exist, pass the lint, be new and cite th
   // The new ADR breaking later reopens the declaration.
   const broken = settleImpacts(settled.state, { records: { [NEW_ADR]: { exists: false } }, recordedAt: AT });
   assert.strictEqual(impactOf(broken.state).status, "pending");
+});
+
+// E1.113: what check asks for before it runs anything.
+test("[E1.113] the missing declarations are every reason of the references the diff derives that no fitness check decides", () => {
+  const refs = [{ kind: "adr", id: "0002" }, { kind: "adr", id: "0004" }, { kind: "adr", id: "0006" }, { kind: "scenario", id: "module-integration" }];
+  const fromDiff = refs.slice(1);
+  let state = declaring(refs);
+  const missing = (records = {}) => missingDeclarations(state, { references: fromDiff, records });
+  const declare = (id) => `declare the impact on ${id}: ospec record impact --change fix-pagination ${id.startsWith("ADR") ? `--adr ${id.slice(4)}` : `--quality ${id.slice(9)}`} --impact <none|conforms|amends|supersedes|contradicts> --reason <why>`;
+  assert.deepStrictEqual(missing(), [declare("ADR 0004"), declare("ADR 0006"), declare("scenario module-integration")], "all at once, not ADR 0002 of the plan only");
+
+  state = recordImpact(state, { kind: "adr", id: "0004", impact: "amends", reason: "events" }).state;
+  state = recordImpact(state, { kind: "adr", id: "0006", impact: "conforms", reason: "keeps it" }).state;
+  state = recordImpact(state, { kind: "scenario", id: "module-integration", impact: "none", reason: "untouched" }).state;
+  assert.deepStrictEqual(missing(), ["ADR 0004 amends: the user answers adr-amend-or-contradict first"]);
+  state = recordGate(state, { id: "adr-amend-or-contradict", action: "resolve", answer: "amend it", source: "user" }).state;
+  assert.match(missing()[0], /^ADR 0004 amends: write the new ADR under docs\/architecture\/decisions\/ and attach it with ospec record impact --change fix-pagination --adr 0004 --record <path>$/);
+
+  state = recordImpact(state, { kind: "adr", id: "0004", record: NEW_ADR }).state;
+  assert.deepStrictEqual(missing(), [`${NEW_ADR} does not exist`]);
+  assert.match(missing({ [NEW_ADR]: { ...GOOD_RECORD, errors: ["/date: missing"] } })[0], /fails the decision-record lint/);
+  assert.deepStrictEqual(missing({ [NEW_ADR]: { ...GOOD_RECORD, cites: ["0004"] } }), [], "a valid new ADR leaves nothing to declare");
+  assert.deepStrictEqual(missingDeclarations(state, { records: {} }), [], "no reference from the diff asks for nothing");
 });
 
 test("a contradiction or a scenario amendment needs only the user's answer", () => {
