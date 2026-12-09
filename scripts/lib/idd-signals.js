@@ -58,10 +58,10 @@ const DESTRUCTIVE_STATEMENTS = Object.freeze([
 ]);
 
 const COMMENT_LINE = /^\s*(--|#|\/\/)/;
-// Source code of the common languages, scripts (E1.53) and server templates
-// (E1.102) included.
+// Source code of the common languages, scripts (E1.53), server templates
+// (E1.102) and TypeScript's .mts and .cts (E1.103) included.
 const PRODUCT_EXT =
-  /\.(js|jsx|mjs|cjs|ts|tsx|py|go|java|kt|kts|cs|rb|php|rs|html|htm|css|vue|svelte|astro|cshtml|razor|erb|ejs|hbs|handlebars|jinja|jinja2|j2|twig|c|h|cc|cpp|cxx|hh|hpp|hxx|m|mm|swift|scala|groovy|dart|lua|ex|exs|erl|hrl|clj|cljs|hs|ml|fs|fsx|vb|pl|pm|r|zig|sh|bash|zsh|ps1|psm1|bat|cmd)$/i;
+  /\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|py|go|java|kt|kts|cs|rb|php|rs|html|htm|css|vue|svelte|astro|cshtml|razor|erb|ejs|hbs|handlebars|jinja|jinja2|j2|twig|c|h|cc|cpp|cxx|hh|hpp|hxx|m|mm|swift|scala|groovy|dart|lua|ex|exs|erl|hrl|clj|cljs|hs|ml|fs|fsx|vb|pl|pm|r|zig|sh|bash|zsh|ps1|psm1|bat|cmd)$/i;
 // Code that only counts in a test (#488): a SQL test (pgTAP, pg_prove, dbt) is
 // a test, while a migration or a schema file stays outside product code.
 const TEST_CODE_EXT = /\.sql$/i;
@@ -151,7 +151,7 @@ function isDocumentation(file) {
 // src/spec/openapi.js stays product too.
 function isTestPath(file) {
   return (
-    /\.(?:test|spec)\.(?:js|jsx|mjs|cjs|ts|tsx)$/i.test(file) ||
+    /\.(?:test|spec)\.(?:js|jsx|mjs|cjs|ts|tsx|mts|cts)$/i.test(file) ||
     (/(?:_(?:test|spec)|(?:^|\/)tests)\.[^./]+$/i.test(file) && (PRODUCT_EXT.test(file) || TEST_CODE_EXT.test(file))) ||
     /(?:^|\/)test_[^/]*\.py$/i.test(file) ||
     /Tests?\.java$/.test(file) ||

@@ -266,6 +266,26 @@ test("language-aware lexer preserves executable interpolation and JavaScript dec
   ]);
 });
 
+// E1.103: the ES module and CommonJS extensions of JS and TS are runtime code
+// read with the JavaScript lexer.
+test("[E1.103] .mjs, .cjs, .mts and .cts are runtime code with JavaScript comments and template literals", () => {
+  const files = ["scripts/runtime.cjs", "scripts/runtime.cts", "scripts/runtime.mjs", "scripts/runtime.mts"];
+  const normalized = evidence({
+    paths: files,
+    capabilities: ["runtime"],
+    diff: files.flatMap((file) => [
+      `diff --git a/${file} b/${file}`,
+      `--- a/${file}`, `+++ b/${file}`, "@@ -0,0 +1,3 @@",
+      "+// authorize(role) only documented here",
+      "+const documentary = `authorize(user)`;",
+      "+const result = fetch(url);",
+    ]).join("\n"),
+  });
+  assert.deepEqual(normalized.sources.facts.filter((fact) => fact.source === "real-diff"), [
+    { code: "diff-network-flow", source: "real-diff", detail: files.join(",") },
+  ]);
+});
+
 test("multiline JavaScript template literal text remains documentary", () => {
   const normalized = evidence({
     paths: ["scripts/runtime.js"],

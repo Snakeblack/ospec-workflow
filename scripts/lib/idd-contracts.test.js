@@ -45,6 +45,13 @@ test("changed paths split into contract documents and tests, ignoring case", () 
   });
 });
 
+// E1.103: the declaration files of TypeScript's ES module and CommonJS output.
+test("[E1.103] Node's declaration files are contract documents in each of their extensions, and a module is not", () => {
+  const patterns = resolveContractPatterns({ stacks: ["node"] });
+  const paths = ["src/index.d.ts", "src/index.d.mts", "src/index.d.cts", "src/index.mts", "src/index.cts"];
+  assert.deepStrictEqual(classifyContractPaths(paths, patterns).documents, ["src/index.d.cts", "src/index.d.mts", "src/index.d.ts"]);
+});
+
 test("REQ-idd-015 names the contracts keys, the migration run and its plan", () => {
   const spec = fs.readFileSync(path.join(__dirname, "..", "..", "openspec", "specs", "idd", "spec.md"), "utf8");
   const start = spec.indexOf("{#REQ-idd-015}");

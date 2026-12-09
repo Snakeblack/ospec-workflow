@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- PRODUCT_EXT, los nombres de test de JS/TS y las reglas de JS del catálogo de sinks reconocen .mts y .cts (product-ext-mts-cts)
+
 ## [2.199.2] - 2026-12-09
 
 ### Fixed

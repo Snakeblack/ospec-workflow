@@ -1252,8 +1252,9 @@ opens with one; an added line of another hunk never goes on with it). Angular's 
 which sanitizes by itself, MUST NOT count. A weak cipher is DES, 3DES, RC2,
 RC4, Blowfish or the ECB mode of any cipher, picked by the call that chooses
 the algorithm, to encrypt or to decrypt; a word that only names one MUST NOT
-count. The rules of JS also apply to the scripts of Vue, Svelte, Astro and
-HTML files. Its reason MUST name the file and the sink, and a planned
+count. The rules of JS apply to every module of JS and TS, `.mts` and `.cts`
+included (E1.103), and to the scripts of Vue, Svelte, Astro and HTML files.
+Its reason MUST name the file and the sink, and a planned
 or matching path or `--security` MUST name the signal before a sink does. A
 line that is only a comment in the language of its file, a test (the lines of
 a Rust inline test included), documentation, a manifest and what the file
@@ -1279,7 +1280,8 @@ product). A line added to a Rust file that
 appears only inside a module under `#[cfg(test)]`, up to the brace that closes
 it at its indentation, is code added to a test as well (E1.48). The CLI cannot judge what a
 test asserts, so a trivial test is the trust review's to find. Product code is
-a source file by its extension, scripts included: besides JS/TS, Python, Go,
+a source file by its extension, scripts included: besides JS/TS (`.mts` and
+`.cts` included, E1.103), Python, Go,
 JVM, .NET, Ruby, PHP, Rust and web files, C and C++, Objective-C, Swift, Scala,
 Groovy, Dart, Lua, Elixir, Erlang, Clojure, Haskell, OCaml, F#, Visual Basic,
 Perl, R, Zig, shell, PowerShell and batch files (E1.53), and the server
@@ -2132,7 +2134,8 @@ one `ospec review` returns.
 Contract documents and their tests MUST be recognized by path patterns: base
 patterns for any project (OpenAPI, Swagger, AsyncAPI, protobuf, GraphQL, JSON
 Schema and `docs/api/**` for documents; `*.test.*`, `*.spec.*` and test
-directories for tests), defaults for each detected stack, and the
+directories for tests), defaults for each detected stack (for Node, the
+declaration files `*.d.ts`, `*.d.mts` and `*.d.cts`; E1.103), and the
 `documents` and `tests` lists of the `contracts` section of `idd/config.yaml`,
 whose only other key is `defaults`;
 `contracts.defaults: false` MUST drop the base and stack patterns, and an

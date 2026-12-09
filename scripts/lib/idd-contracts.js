@@ -21,7 +21,7 @@ const CONTRACT_BASE = Object.freeze({
 });
 
 const CONTRACT_STACKS = Object.freeze({
-  node: { documents: ["**/*.d.ts"], tests: [] },
+  node: { documents: ["**/*.d.{ts,mts,cts}"], tests: [] },
   jvm: { documents: [], tests: ["**/src/test/**", "**/*Test.{java,kt}"] },
   dotnet: { documents: [], tests: ["**/*Tests.cs", "**/*.Tests/**"] },
   python: { documents: ["**/*.pyi"], tests: ["**/test_*.py", "**/*_test.py"] },
