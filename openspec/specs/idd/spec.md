@@ -369,7 +369,7 @@ signal derives (REQ-idd-011).
 #### Scenario: The user's answer retracts persistent data the content alone derives
 
 - GIVEN `persistent-data` with `source: diff` because `src/report.js` already
-  calls `fs.writeFileSync` and the diff changes one of its constants
+  calls `fs.writeFileSync` and the diff changes the constant that write names
 - WHEN `record retract --signal persistent-data --reason <text> --answer
   "No stored data." --source user` runs
 - THEN `migration-compat-and-test` MUST be `withdrawn`, the retraction MUST
@@ -878,8 +878,8 @@ obligation that is a run (`or, if the user confirms ...`) and each hit as
 
 #### Scenario: Next offers the user's answer only where record retract takes it
 
-- GIVEN a change whose diff renames a constant in a product file that already
-  writes to disk, so `persistent-data` is active from the content alone
+- GIVEN a change whose diff renames a constant in a product file and in the
+  write that names it, so `persistent-data` is active from the content alone
 - WHEN `next` runs, and `check` returns its `next`
 - THEN the step MUST be `migration-compat-and-test` with the run as `command`
 - AND `retract` MUST carry `persistent-data`, `there is no persistent data`,
@@ -1191,9 +1191,27 @@ usage MUST list them too. A changed product file outside `impact.exclude`
 MUST also derive `persistent-data` when it uses `localStorage`, `indexedDB` or a
 disk write (`writeFile`, `appendFile`, `createWriteStream`, `os.WriteFile`,
 `ioutil.WriteFile`, `File.WriteAllText`, `Deno.writeFile`) in a line the diff
-adds or anywhere in the file, or when it imports by relative path (JS/TS
-`require`, `import`, `export ... from` and `import()`, Python relative
-`from ... import`) a product module outside `impact.exclude` that uses one; a
+adds or removes, in the top-level statement of a line the diff changes, or in
+a top-level statement that names a top-level constant the diff changes; or
+when the code of a statement the diff changes, now or at the base, uses (calls
+or passes on) a name it imports by relative path (JS/TS `require`, `import`,
+`export ... from` and `import()`, Python relative `from ... import`) from a
+product module outside `impact.exclude`, and the top-level statement of that
+module that defines the name, or one that statement names, in turn, uses one
+(#572). A name the module exports under another (`module.exports = { name:
+local }`, `export { local as name }`) is defined where `local` is; a member
+`ns.name` of a binding of the whole module is the name `name`; the whole
+module counts when the module itself is used or a name has no statement that
+defines it, and an import line uses nothing. A statement is found by indentation, without a parser: a line at
+the left margin starts one unless it holds only a comment, closes or goes on
+with the one above (a bracket on its own line, a closing tag, `end`, `else`,
+`except`...) or sits inside a JS template literal or a Python triple-quoted
+string, so a class is one statement. A line that only holds a comment or
+blank space changes nothing. An import whose names cannot be read (used where
+it is imported, `import *`) counts with any changed code line of the file,
+and one that is a statement of its own binds none. Without the file's text
+(too large, or deleted) only the writes the diff adds or removes count. A
+write the diff removes is recorded as `<file> removes <label>: <line>`. A
 test, documentation, a manifest or any other file MUST NOT derive it by
 content, and the import is never followed through a symlink or out of the
 repository. Build scripts write the build output, not persistent data: unless
@@ -1345,12 +1363,37 @@ irreversible operation no entry lists opens its own (REQ-idd-008). While
 
 #### Scenario: A product file that imports a module that writes derives persistent data
 
-- GIVEN a diff that changes `src/cli.js`, which requires `./store.js`, and
-  `src/store.js` calls `fs.writeFileSync`
+- GIVEN a diff that adds a field to a function of `src/cli.js` that calls the
+  `save` it requires from `./store.js`, and `src/store.js` calls
+  `fs.writeFileSync`
 - WHEN `ospec check` runs, although the diff adds no write
 - THEN `persistent-data` MUST be recorded with `source: diff` and the reason
   "persistent data: src/cli.js imports src/store.js, which uses writeFile"
 - AND with `src/store.js` in `impact.exclude` it MUST NOT be derived
+- AND a change to a function of `src/cli.js` that calls nothing it imports
+  from `./store.js` MUST NOT derive it
+
+#### Scenario: The import hop reaches only what the changed code uses
+
+- GIVEN `src/store.js` with a `load` that only reads, a `save` that calls a
+  helper of the same module that calls `fs.writeFileSync`, and a `log` that
+  calls `fs.appendFileSync`
+- WHEN the diff changes a function of `src/cli.js` that uses only `load`
+- THEN `persistent-data` MUST NOT be derived
+- AND a change to a function that uses `save`, or passes it on, MUST derive
+  it with the hit of the helper's write and not the one of `log`
+- AND a change to a function that calls the module itself MUST derive it
+  with every write of the module
+
+#### Scenario: Text in a file that writes elsewhere derives no persistent data
+
+- GIVEN a product file that writes to disk in one function and holds a usage
+  text in a top-level constant that no statement that writes names
+- WHEN the diff changes a line of that text, or only a comment of the
+  function that writes
+- THEN `persistent-data` MUST NOT be derived
+- AND a change to a line of the function that writes, to a constant it names
+  or to its write, added or removed, MUST derive it
 
 #### Scenario: A build script that already writes derives no persistent data
 

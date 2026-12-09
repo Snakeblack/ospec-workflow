@@ -200,24 +200,248 @@ function lineHits(file, lines, patterns, reasonOf) {
   return hits;
 }
 
-// Persistent data by content (OSP-036): only product code outside
+// A line at the left margin that goes on with the statement above it: a
+// bracket on its own line, a closing tag, or a keyword that ends or goes on
+// with a block.
+const UNIT_GOES_ON = /^(?:[{}\])]|<\/|(?:end|fi|done|esac|else|elif|elsif|except|finally|catch|rescue|ensure)\b)/;
+const TEMPLATE_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i;
+
+// The string a line leaves open for the next one, from `open`, the one open
+// at its start: a JS template literal or a Python triple-quoted string. Null
+// for the languages it does not follow.
+function openString(file) {
+  if (TEMPLATE_FILE.test(file)) {
+    return (line, open) => {
+      if (!open && /^\s*(?:\/\/|\/\*|\*)/.test(line)) return open;
+      return (line.match(/(?<!\\)\x60/g) || []).length % 2 === 1 ? (open ? null : "\x60") : open;
+    };
+  }
+  if (/\.py$/i.test(file)) {
+    return (line, open) => {
+      if (!open && /^\s*#/.test(line)) return open;
+      let state = open;
+      for (const [quote] of line.matchAll(/"""|'''/g)) {
+        if (!state) state = quote;
+        else if (state === quote) state = null;
+      }
+      return state;
+    };
+  }
+  return null;
+}
+
+// The top-level statement of each line of `file`, by indentation and without
+// a parser (#572): a line at the left margin starts one unless it closes or
+// goes on with the one above, holds only a comment or sits inside a string
+// left open. A class is one statement, its methods inside it. For each line,
+// its statement (`unit`) and whether it sits inside a string (`text`).
+function unitsOf(file, lines) {
+  const next = openString(file);
+  const unit = [];
+  const text = [];
+  let at = 0;
+  let open = null;
+  for (const [index, line] of lines.entries()) {
+    if (index > 0 && !open && /^\S/.test(line) && codePortion(line).trim() !== "" && !UNIT_GOES_ON.test(line)) at += 1;
+    unit.push(at);
+    text.push(Boolean(open));
+    if (next) open = next(line, open);
+  }
+  return { unit, text };
+}
+
+// Base line index → line index now, for each line the diff keeps.
+function keptLines(baseLength, length, removedNumbers, addedNumbers) {
+  const removed = new Set(removedNumbers);
+  const added = new Set(addedNumbers);
+  const kept = new Map();
+  let at = 0;
+  for (let index = 0; index < baseLength; index += 1) {
+    if (removed.has(index + 1)) continue;
+    while (added.has(at + 1)) at += 1;
+    if (at >= length) break;
+    kept.set(index, at);
+    at += 1;
+  }
+  return kept;
+}
+
+// The name a top-level declaration binds (`const NAME =`, `NAME =`,
+// `const NAME: T =`, Go's `var name T =` and `const (` blocks), never an
+// import's.
+const DECLARATION =
+  /^(?:(?:export|pub|public|private|protected|internal|static|final|readonly|declare)\s+)*(?:(?:const|let|var|val)\s+)?([A-Za-z_$][\w$]*)(?:\s*:[^=]+|\s+[\w.*[\]]+)?\s*=(?![=>~])/;
+const IMPORT_LINE = /\brequire\s*\(|^\s*(?:import|from|use|#\s*include)\b/;
+
+function declaredNames(lines) {
+  const code = lines.map(codePortion).filter((line) => line.trim() !== "");
+  if (code.length === 0 || IMPORT_LINE.test(code[0])) return [];
+  if (/^(?:const|var)\s*\(\s*$/.test(code[0])) return code.slice(1).flatMap((line) => /^\s+([A-Za-z_]\w*)\b/.exec(line)?.slice(1) || []);
+  const match = DECLARATION.exec(code[0].trim());
+  return match ? [match[1]] : [];
+}
+
+const escapeName = (name) => name.replace(/\$/g, "\\$");
+const writes = (line) => PERSISTENCE_PATTERNS.some((entry) => entry.pattern.test(codePortion(line)));
+
+// What the changed code of `file` reaches (#572): the units of its lines now
+// that the diff changes, those that write and name a top-level constant it
+// changes, and the code of every unit it changes, now and at the base, where a
+// call to an imported module may sit. Lines that only hold a comment or blank
+// space change nothing. Null without the file's lines: then only the writes
+// the diff adds or removes count.
+function changedCode(diff, file) {
+  const source = diff.sources?.[file];
+  if (!Array.isArray(source?.lines)) return null;
+  const { lines } = source;
+  const now = unitsOf(file, lines);
+  const changes = (line, inText) => inText || codePortion(line).trim() !== "";
+  const changed = new Set();
+  const reach = [];
+  const added = diff.addedLines?.[file] || [];
+  const numbers = diff.addedLineNumbers?.[file];
+  // Without numbers (an untracked file adds all its lines), every line that holds it.
+  const positions = new Map();
+  if (!numbers) {
+    for (const [index, line] of lines.entries()) {
+      if (!positions.has(line)) positions.set(line, []);
+      positions.get(line).push(index);
+    }
+  }
+  for (const [index, line] of added.entries()) {
+    for (const position of numbers ? [numbers[index] - 1] : positions.get(line) || []) {
+      if (position >= 0 && position < lines.length && changes(line, now.text[position])) changed.add(now.unit[position]);
+    }
+  }
+  const removed = diff.removedLines?.[file] || [];
+  const removedNumbers = diff.removedLineNumbers?.[file];
+  if (Array.isArray(source.base) && removedNumbers && removed.length > 0) {
+    const before = unitsOf(file, source.base);
+    const kept = keptLines(source.base.length, lines.length, removedNumbers, numbers || []);
+    const units = new Set(removed.flatMap((line, index) => (changes(line, before.text[removedNumbers[index] - 1]) ? [before.unit[removedNumbers[index] - 1]] : [])));
+    for (const [index, line] of source.base.entries()) {
+      if (!units.has(before.unit[index])) continue;
+      reach.push(line);
+      if (kept.has(index)) changed.add(now.unit[kept.get(index)]);
+    }
+  } else {
+    reach.push(...removed.filter((line) => codePortion(line).trim() !== ""));
+  }
+  const unitLines = (unit) => lines.filter((_, index) => now.unit[index] === unit);
+  for (const unit of changed) reach.push(...unitLines(unit));
+  const reached = new Set(changed);
+  const names = [...changed].flatMap((unit) => declaredNames(unitLines(unit)));
+  if (names.length > 0) {
+    const named = new RegExp(`(?<![\\w$])(?:${names.map(escapeName).join("|")})(?![\\w$])`);
+    const writers = new Set(lines.flatMap((line, index) => (writes(line) ? [now.unit[index]] : [])));
+    for (const unit of writers) if (unitLines(unit).some((line) => named.test(codePortion(line)))) reached.add(unit);
+  }
+  return { lines: lines.filter((_, index) => reached.has(now.unit[index])), reach, any: changed.size > 0 || reach.length > 0 };
+}
+
+// What the changed code reaches of `target` through the names `file` imports
+// from it (#572): each name it uses, called or passed on (`name(`,
+// `run = name`), or `ns.name` on a binding of the module itself. `whole` when
+// it reaches all of the module: the names unknown and some code changed, or
+// the module itself used. An import line reaches nothing.
+function reachedNames(diff, file, target, code) {
+  const bindings = diff.sources?.[file]?.names?.[target];
+  if (!bindings || typeof bindings !== "object" || Array.isArray(bindings)) return { whole: code.any, names: new Set() };
+  const reached = { whole: false, names: new Set() };
+  const lines = code.reach.filter((line) => !IMPORT_LINE.test(line)).map(codePortion);
+  for (const [local, from] of Object.entries(bindings)) {
+    const use = new RegExp(`(?<![\\w$.])${escapeName(local)}(?![\\w$])(?:\\s*\\??\\.\\s*([\\w$]+))?`, "g");
+    for (const line of lines) {
+      for (const [, member] of line.matchAll(use)) {
+        if (from !== null) reached.names.add(from);
+        else if (member) reached.names.add(member);
+        else reached.whole = true;
+      }
+    }
+  }
+  return reached;
+}
+
+// The name a top-level statement of a JS/TS or Python module defines.
+const DEFINITION = /^(?:(?:export|default|declare|abstract|async)\s+)*(?:function\b\s*\*?\s*|(?:class|def)\s+)([A-Za-z_$][\w$]*)/;
+const EXPORTS_STATEMENT = /^(?:module\.exports|exports|export)\b/;
+const EXPORTS_MEMBER = /^(?:module\.)?exports\.([A-Za-z_$][\w$]*)\s*=/;
+
+// The lines of `target` that the `names` reach (#572): the top-level
+// statement that defines each one, then every statement of the module those
+// name, until none is left. A name exported under another one
+// (`module.exports = { name: local }`, `export { local as name }`) reaches
+// `local`. All of its lines when a name has no statement that defines it.
+function reachedLines(target, lines, names) {
+  const { unit } = unitsOf(target, lines);
+  const units = new Map();
+  for (const [index, line] of lines.entries()) {
+    if (!units.has(unit[index])) units.set(unit[index], []);
+    units.get(unit[index]).push(line);
+  }
+  const defines = new Map();
+  const exported = [];
+  for (const [at, statement] of units) {
+    const first = statement.map(codePortion).find((line) => line.trim() !== "") || "";
+    const defined = [DEFINITION.exec(first)?.[1], EXPORTS_MEMBER.exec(first)?.[1], ...declaredNames(statement)];
+    for (const name of defined) if (name && !defines.has(name)) defines.set(name, at);
+    if (EXPORTS_STATEMENT.test(first)) exported.push(...statement.map(codePortion));
+  }
+  const text = exported.join("\n");
+  const definedAs = (name) => {
+    if (defines.has(name)) return defines.get(name);
+    const escaped = escapeName(name);
+    const alias = new RegExp(`(?<![\\w$.])${escaped}\\s*:\\s*([A-Za-z_$][\\w$]*)|([A-Za-z_$][\\w$]*)\\s+as\\s+${escaped}(?![\\w$])`).exec(text);
+    const local = alias && (alias[1] || alias[2]);
+    return local && defines.has(local) ? defines.get(local) : undefined;
+  };
+  const reached = new Set();
+  const queue = [];
+  for (const name of names) {
+    const at = definedAs(name);
+    if (at === undefined) return lines;
+    queue.push(at);
+  }
+  while (queue.length > 0) {
+    const at = queue.pop();
+    if (reached.has(at)) continue;
+    reached.add(at);
+    for (const line of units.get(at)) {
+      for (const [token] of codePortion(line).matchAll(/[A-Za-z_$][\w$]*/g)) {
+        if (defines.has(token) && !reached.has(defines.get(token))) queue.push(defines.get(token));
+      }
+    }
+  }
+  return lines.filter((_, index) => reached.has(unit[index]));
+}
+
+// Persistent data by content (OSP-036, #572): only product code outside
 // impact.exclude and the build scripts (#416) counts. A changed product file
-// derives it when its added lines write, when it already writes, or when a
-// product module it imports by relative path writes (diff.sources, read by
-// idd-workspace.js). Every hit, strongest evidence first, as
+// derives it when a line the diff adds or removes writes, when the diff
+// changes a unit (a top-level statement) that writes or a top-level constant
+// such a unit names, or when the code it changes uses a name imported by
+// relative path from a product module whose definition there reaches a write
+// (diff.sources, read by idd-workspace.js). Every hit, strongest evidence first, as
 // "<reason>: <line>", so a user's answer covers only the writes it saw (#416).
 function persistentHits(diff, patterns) {
   const addedLines = diff.addedLines || {};
+  const removedLines = diff.removedLines || {};
   const sources = diff.sources || {};
   const counts = (file) => classifyPath(file) === "product" && !isExcluded(file, patterns) && !isBuildScript(file, patterns);
-  const files = sortedPaths([...Object.keys(addedLines), ...Object.keys(sources)]).filter(counts);
+  const files = sortedPaths([...Object.keys(addedLines), ...Object.keys(removedLines), ...Object.keys(sources)]).filter(counts);
+  const code = new Map(files.map((file) => [file, changedCode(diff, file)]));
   const hits = [];
   for (const file of files) hits.push(...lineHits(file, addedLines[file], PERSISTENCE_PATTERNS, (label) => `${file} adds ${label}`));
-  for (const file of files) hits.push(...lineHits(file, sources[file]?.lines, PERSISTENCE_PATTERNS, (label) => `${file} uses ${label}`));
+  for (const file of files) hits.push(...lineHits(file, removedLines[file], PERSISTENCE_PATTERNS, (label) => `${file} removes ${label}`));
+  for (const file of files) hits.push(...lineHits(file, code.get(file)?.lines, PERSISTENCE_PATTERNS, (label) => `${file} uses ${label}`));
   for (const file of files) {
+    if (!code.get(file)) continue;
     const imports = sources[file]?.imports || {};
     for (const target of sortedPaths(Object.keys(imports)).filter(counts)) {
-      hits.push(...lineHits(target, imports[target], PERSISTENCE_PATTERNS, (label) => `${file} imports ${target}, which uses ${label}`));
+      const reached = reachedNames(diff, file, target, code.get(file));
+      if (!reached.whole && reached.names.size === 0) continue;
+      const lines = reached.whole ? imports[target] : reachedLines(target, imports[target], reached.names);
+      hits.push(...lineHits(target, lines, PERSISTENCE_PATTERNS, (label) => `${file} imports ${target}, which uses ${label}`));
     }
   }
   return hits;

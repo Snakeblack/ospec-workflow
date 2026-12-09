@@ -1,6 +1,6 @@
 {
   "id": "touched-writer",
-  "description": "Editing a product module that already writes to disk derives persistent-data even when the diff adds no write.",
+  "description": "Changing a top-level constant that the write of a product module names derives persistent-data although the diff adds no write (#572).",
   "input": {
     "intent": { "kind": "feature", "summary": "Pretty-print the store.", "acceptance": "The tasks file is indented." },
     "project": { "strict_tdd": false, "stacks": [] },

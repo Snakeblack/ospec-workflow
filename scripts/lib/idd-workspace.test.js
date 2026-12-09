@@ -150,6 +150,8 @@ test("each added line of a tracked file carries its number in the new file", (t)
   const diff = readGitDiff(root);
   assert.deepStrictEqual(diff.addedLines["src/a.js"], ["TWO", "FIVE"]);
   assert.deepStrictEqual(diff.addedLineNumbers["src/a.js"], [2, 4], "removed lines and the no-newline marker take no number");
+  assert.deepStrictEqual(diff.removedLines["src/a.js"], ["two", "three", "five"]);
+  assert.deepStrictEqual(diff.removedLineNumbers["src/a.js"], [2, 3, 5], "each removed line keeps its number at the base");
   assert.deepStrictEqual(diff.addedLines["src/new.js"], ["x"]);
   assert.strictEqual(diff.addedLineNumbers["src/new.js"], undefined, "an untracked file adds all its lines");
 });
@@ -259,6 +261,46 @@ test("the diff reads each changed product file with the product modules it impor
   assert.deepStrictEqual(Object.keys(sources["app/views.py"].imports).sort(), ["app/models.py", "app/store/__init__.py", "shared/io.py"]);
   assert.ok(!("test/cli.js" in sources), "a test is not product");
   assert.ok(!("test/helper.js" in sources), "nor a module it imports");
+  // #572: the names each import binds, with the name it takes from the module
+  // (null for the module itself), none for a re-export.
+  assert.deepStrictEqual(sources["src/cli.js"].names, { "lib/parse.mjs": {}, "src/store.js": { store: null }, "src/util/format/index.ts": { fmt: "fmt" } });
+  assert.deepStrictEqual(sources["src/cli.ts"].names, { "src/store.js": { save: "save" } });
+  assert.deepStrictEqual(sources["app/views.py"].names, { "app/models.py": { Task: "Task" }, "app/store/__init__.py": { store: null }, "shared/io.py": { dump: "dump" } });
+});
+
+// #572: what an import binds tells which calls reach the module.
+test("[#572] each relative import binds its names with the name each takes, none for a side effect, and unknown where the module is used in place", (t) => {
+  const root = gitRepo(t);
+  write(root, "src/app.js", "module.exports = 1;\n");
+  write(root, "app/views.py", "x = 1\n");
+  commitAll(root, "base");
+  for (const name of ["a", "b", "c", "d", "e", "f", "g", "h"]) write(root, `src/${name}.js`, "module.exports = {};\n");
+  for (const name of ["m", "n", "o", "p"]) write(root, `app/${name}.py`, "x = 1\n");
+  write(root, "src/app.js", [
+    'const { load, save: persist, ...rest } = require("./a.js");',
+    'import def, { one as uno, type Two } from "./b.js";',
+    'import * as ns from "./c.js";',
+    'require("./d.js");',
+    'import "./e.js";',
+    'require("./f.js").save(data);',
+    'import("./g.js").then((m) => m.run());',
+    "const lazy = await import(\"./h.js\");",
+    "",
+  ].join("\n"));
+  write(root, "app/views.py", "from .m import a, b as c\nfrom . import n as nn\nfrom .o import *\nfrom .p import (\n    q,\n)\n");
+
+  const { sources } = readGitDiff(root);
+  assert.deepStrictEqual(sources["src/app.js"].names, {
+    "src/a.js": { load: "load", persist: "save", rest: null },
+    "src/b.js": { uno: "one", Two: "Two", def: null },
+    "src/c.js": { ns: null },
+    "src/d.js": {},
+    "src/e.js": {},
+    "src/f.js": null,
+    "src/g.js": null,
+    "src/h.js": { lazy: null },
+  });
+  assert.deepStrictEqual(sources["app/views.py"].names, { "app/m.py": { a: "a", c: "b" }, "app/n.py": { nn: null }, "app/o.py": null, "app/p.py": null });
 });
 
 test("the imports of a changed file never leave the repository through a symlink", (t) => {
@@ -339,6 +381,87 @@ test("the bench deliveries of idd-7 derive persistent data in cli-local only, fr
   }
   const reason = "critical: persistent data: src/cli.js imports src/store.js, which uses writeFile";
   assert.deepStrictEqual(found, { "cli-local-r1.diff": reason, "cli-local-r2.diff": reason, "cli-local-r3.diff": reason });
+});
+
+// #572: persistent data comes from the writes the diff adds or removes and from
+// those the code it touches reaches, never from the writes a touched file or an
+// imported module already held elsewhere.
+test("[#572] persistent data comes only from the writes the diff adds, removes or reaches", (t) => {
+  const { persistentHits } = require("./idd-signals.js");
+  const cli = [
+    '"use strict";',
+    "",
+    'const fs = require("node:fs");',
+    'const { load, save } = require("./store.js");',
+    "",
+    'const LOG = "tasks.log";',
+    "const USAGE = `usage: tasks add <title>",
+    "Options:",
+    "  --priority <n>",
+    "`;",
+    "",
+    "function add(file, title) {",
+    "  const data = load(file);",
+    "  data.tasks.push({ title });",
+    "  save(file, data);",
+    "}",
+    "",
+    "function log(task) {",
+    "  // one entry per task",
+    "  const entry = {",
+    "    id: task.id,",
+    "    title: task.title,",
+    "  };",
+    "  fs.appendFileSync(LOG, JSON.stringify(entry));",
+    "}",
+    "",
+    "function readme(dir) {",
+    "  fs.writeFileSync(dir, `# Tasks",
+    "Run tasks add.",
+    "`);",
+    "}",
+    "",
+    "function help(out) {",
+    "  out.write(USAGE);",
+    "}",
+    "",
+    "module.exports = { add, help, log, readme };",
+  ];
+  const store = ["function save(file, data) {", "  fs.writeFileSync(file, JSON.stringify(data));", "}", "", "module.exports = { load, save };"];
+  const hitsAfter = (edit) => {
+    const root = gitRepo(t);
+    write(root, "src/cli.js", `${cli.join("\n")}\n`);
+    write(root, "src/store.js", `${store.join("\n")}\n`);
+    commitAll(root, "base");
+    write(root, "src/cli.js", `${edit(cli).join("\n")}\n`);
+    return persistentHits(readGitDiff(root), resolvePatterns({ impact: {} })).map((hit) => hit.key);
+  };
+  const replace = (from, to) => (lines) => lines.map((line) => (line === from ? to : line));
+  const remove = (from) => (lines) => lines.filter((line) => line !== from);
+  const logWrite = "src/cli.js uses writeFile: fs.appendFileSync(LOG, JSON.stringify(entry));";
+
+  // Text, a unit that writes nothing and a comment derive nothing.
+  assert.deepStrictEqual(hitsAfter(replace("  --priority <n>", "  --priority <1-3>")), [], "the usage text");
+  assert.deepStrictEqual(hitsAfter(replace("const USAGE = `usage: tasks add <title>", "const USAGE = `usage: tasks add <title> [--priority]")), [], "the usage constant");
+  assert.deepStrictEqual(hitsAfter(replace("  out.write(USAGE);", "  out.write(`${USAGE}\\n`);")), [], "a unit that writes nothing");
+  assert.deepStrictEqual(hitsAfter(replace("  // one entry per task", "  // an entry per task")), [], "a comment of a unit that writes");
+  // A new field in a function that calls the imported save (cli-local).
+  assert.deepStrictEqual(hitsAfter(replace("  data.tasks.push({ title });", "  data.tasks.push({ title, priority: 1 });")), [
+    "src/cli.js imports src/store.js, which uses writeFile: fs.writeFileSync(file, JSON.stringify(data));",
+  ]);
+  // A field of the unit that writes, added or removed, and the constant it writes with.
+  assert.deepStrictEqual(hitsAfter(replace("    title: task.title,", "    title: task.title.trim(),")), [logWrite], "a changed field");
+  assert.deepStrictEqual(hitsAfter(remove("    title: task.title,")), [logWrite], "a removed field");
+  assert.deepStrictEqual(hitsAfter(replace('const LOG = "tasks.log";', 'const LOG = "tasks.jsonl";')), [logWrite], "the file name it writes to");
+  // Content a template literal writes, even at the start of a line.
+  assert.deepStrictEqual(hitsAfter(replace("Run tasks add.", "Run tasks add <title>.")), ["src/cli.js uses writeFile: fs.writeFileSync(dir, `# Tasks"]);
+  // A write the diff adds, changes or removes.
+  assert.deepStrictEqual(hitsAfter(replace("  fs.appendFileSync(LOG, JSON.stringify(entry));", "  fs.appendFileSync(LOG, `${JSON.stringify(entry)}\\n`);")), [
+    "src/cli.js adds writeFile: fs.appendFileSync(LOG, `${JSON.stringify(entry)}\\n`);",
+    "src/cli.js removes writeFile: fs.appendFileSync(LOG, JSON.stringify(entry));",
+    "src/cli.js uses writeFile: fs.appendFileSync(LOG, `${JSON.stringify(entry)}\\n`);",
+  ]);
+  assert.deepStrictEqual(hitsAfter(remove("  fs.appendFileSync(LOG, JSON.stringify(entry));")), ["src/cli.js removes writeFile: fs.appendFileSync(LOG, JSON.stringify(entry));"]);
 });
 
 test("the diff against a base includes committed work on the branch", (t) => {

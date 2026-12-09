@@ -559,8 +559,13 @@ test("[REQ-idd-011] next offers the user's answer for persistent data the conten
   ospec(root, "signals", "--change", "rename-report", "--path", "src/report.js");
   writeFile(root, "src/report.js", 'const fs = require("node:fs");\nconst REPORT_TITLE = "Report";\nfs.writeFileSync("out/report.txt", REPORT_TITLE);\n');
   const command = 'ospec record retract --change rename-report --signal persistent-data --reason "<why>" --answer "<the user\'s words>" --source user';
-  // The hits record retract would keep: the added write and the file's own.
-  const hits = ["adds", "uses"].map((verb) => `src/report.js ${verb} writeFile: fs.writeFileSync("out/report.txt", REPORT_TITLE);`);
+  // The hits record retract would keep: the added write, the one it replaces
+  // and the write of the statement the diff changes (#572).
+  const hits = [
+    'src/report.js adds writeFile: fs.writeFileSync("out/report.txt", REPORT_TITLE);',
+    'src/report.js removes writeFile: fs.writeFileSync("out/report.txt", TITLE);',
+    'src/report.js uses writeFile: fs.writeFileSync("out/report.txt", REPORT_TITLE);',
+  ];
   const offer = `or, if the user confirms there is no persistent data, retract persistent-data with their words: ${command}`;
   const retract = { signal: "persistent-data", confirms: "there is no persistent data", hits, command };
 
