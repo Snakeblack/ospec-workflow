@@ -1,0 +1,100 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-frictions-first",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ok, pasamos todo lo que hay en fricciones del harness como prioritario antes que instlacion en los hosts y cierre del modo automatico, ya que actualmente no tengo suscripciones en cursor, codex, copilot, lo haremos una vez terminado el apartado de fricciones del harness",
+    "requested_at": "2026-12-09T01:49:31.649Z",
+    "kind": "docs",
+    "summary": "Las fricciones del harness (E1.115, E1.117 a E1.120) pasan por delante de la instalación en los hosts y el cierre del modo automático (E1.123, tramo 6 de E1.111, E1.122 y tramo 7)",
+    "acceptance": "El roadmap pone E1.115, E1.117, E1.118, E1.119 y E1.120 justo detrás de E1.127, y E1.123, el tramo 6 de E1.111, E1.122 y el tramo 7 detrás de E1.120, con el motivo y la fecha; las filas, el bloque C, el grafo del modo automático y las fichas afectadas dicen el mismo orden"
+  },
+  "facts": {
+    "basis": "El pedido nombra los dos grupos de la lista que se le dio justo antes: «Fricciones del harness» eran E1.115, E1.117, E1.118, E1.119 y E1.120, en ese orden, y «Instalación en los hosts y cierre del modo automático» eran E1.123, el tramo 6 de E1.111, E1.122 y el tramo 7. Las fricciones mantienen su orden interno y los hosts el suyo; lo demás del roadmap (E1.128, E1.129, desde E1.79 y el bloque D) no cambia. Es un cambio de orden en un documento, sin código."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "E1.123 cuenta como instalación en los hosts, como en la lista que el usuario nombró, aunque se compruebe sin Cursor: va detrás de las fricciones",
+      "A petición del usuario en el mismo cambio («dale un hueco fijo de acuerdo a la casuística»), los ítems fuera del orden ▶ reciben hueco por el código que tocan: E1.103 tras E1.115, E1.104 tras E1.117, E1.91 tras E1.118, E1.97 tras E1.91 y antes de E1.119, E1.90 cierra las fricciones",
+      "E1.96 va tras los avisos del guard; E1.62 justo tras E1.60; E1.54 y E1.88 cierran el bloque C",
+      "Bloque E nuevo tras el D: E1.99, E5.15 y E5.9; un ítem de E5.x que llegue por demanda entra al final de E; E1.89 sigue sin hueco, detrás de E1.30 y E1.28"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1010
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1010
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-09T01:55:17.977Z",
+      "detail": {
+        "tree": "sha256:a437bbc9945b39b1feb0c615198ba4ee0d928ac2e51ebeba2c2916c469c65ff5",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-09T01:55:18.051Z"
+    }
+  ],
+  "base": "577bbe727c2d60a3dd8ae114818998c5cc738219",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aded8ac92ea800ad8912565c9c32b57d87c4730ee7adb2b8c1250db32f2315af",
+      "tree": "sha256:a437bbc9945b39b1feb0c615198ba4ee0d928ac2e51ebeba2c2916c469c65ff5",
+      "recorded_at": "2026-12-09T01:55:17.977Z",
+      "tests": 5382,
+      "tests_passed": 5377,
+      "tests_skipped": 5
+    }
+  ],
+  "closed_at": "2026-12-09T01:55:18.051Z"
+}
