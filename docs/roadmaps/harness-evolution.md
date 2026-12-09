@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.199.0, 2026-12-08.
+> **Versión de referencia:** v2.199.1, 2026-12-09.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -2048,7 +2048,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Alcance:** decidir entre dar por no producto lo que no cambia lo que ejecutan los tests en local (`.github/workflows/`, `.github/actions/`, la configuración de Dependabot), igual que `AGENTS.md` deja el CI fuera de lo que publica una versión, o mantenerlo como producto y que el rechazo diga que el único producto del diff es CI. También el aviso de la contraprueba sin los tests del diff, que atribuye el fallo de la base a lo que le falta al worktree.
 - **Hecho cuando:** un diff de tests, documentación y un workflow ya no rechaza `repro-test` por una contraprueba sin rojo posible, o el rechazo lo explica, con tests.
 - **Decidido en el gate `open-facts`** (2026-12-09, todas las recomendadas): la configuración de CI cuenta como no producto y la contraprueba se salta como con la documentación. Son `.github/workflows/`, `.github/actions/`, `.github/dependabot.yml` o `.yaml`, `.gitlab-ci.yml`, `.circleci/`, `azure-pipelines.yml`, `bitbucket-pipelines.yml` y `Jenkinsfile`; el código que hay dentro, como el script de una acción, sigue siendo producto, y una ruta de CI que el proyecto declara en `impact` o en `contracts.documents` también, como en E1.65. Un test que lee un workflow se salta la contraprueba, igual que uno que lee documentación. `.gitignore`, `LICENSE`, `.editorconfig`, las plantillas de issues y `CODEOWNERS` se quedan como estaban.
-- **Construido el 2026-12-09:** `changesNoProduct` (`scripts/lib/idd-workspace.js`, antes `onlyTestsAndDocs`) da por no producto la configuración de CI. `PRODUCT_FREE_SKIP` la nombra, y `check` reabre la pareja tanto con ese texto como con el anterior, así que la evidencia ya registrada se sigue reabriendo. El aviso del rojo no concluyente dice que al worktree le falta algo o que la base ya tiene el fallo que el cambio arregla.
+- **Construido el 2026-12-09, en v2.199.1:** `changesNoProduct` (`scripts/lib/idd-workspace.js`, antes `onlyTestsAndDocs`) da por no producto la configuración de CI. `PRODUCT_FREE_SKIP` la nombra, y `check` reabre la pareja tanto con ese texto como con el anterior, así que la evidencia ya registrada se sigue reabriendo. El aviso del rojo no concluyente dice que al worktree le falta algo o que la base ya tiene el fallo que el cambio arregla.
 - **Issue:** #592.
 
 ### E1.128 — `context-cost-measure`
