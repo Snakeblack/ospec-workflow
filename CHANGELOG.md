@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Las fricciones del harness (E1.115, E1.117 a E1.120) pasan por delante de la instalación en los hosts y el cierre del modo automático (E1.123, tramo 6 de E1.111, E1.122 y tramo 7) (roadmap-frictions-first)
+
 ## [2.199.1] - 2026-12-09
 
 ### Fixed

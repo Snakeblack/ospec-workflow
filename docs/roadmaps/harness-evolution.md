@@ -174,7 +174,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.50** | `content-security-signal` (un sink de seguridad en una línea añadida a código de producto deriva `security-boundary` y su `trust-review` aunque ninguna ruta case: catálogo por lenguaje adaptado del de gentle-ai, con SQL concatenado y el `exec` de Node; solo la respuesta del usuario atada a los sinks que vio lo retira, `--security` lo declara a mano y un sink añadido tras aprobar deja la review desfasada; 0 falsos positivos en los 198 cambios de `idd/archive/`, en v2.171.0) | feature |
 | `done` | **E1.51** | `open-change-nudge` (SessionStart da al modelo cada cambio IDD abierto con su paso, también sin `openspec/config.yaml`, y Stop pide al agente una vez por huella que siga con uno que la sesión movió, si su paso no necesita al usuario y no hay ningún gate abierto; los 7 targets pueden pedirlo, cada uno en su forma; en v2.180.0) | feature |
 | `pending` | **E1.52** | `review-frozen-tree` (revisor sobre el árbol congelado, `relayed` no basta donde hay recibos y fuera el linaje sin uso) | bugfix |
-| `pending` | **E1.54** | `lock-reclaim-rename` (residuo de E1.46: un lock caducado se reclama por rename atómico, así que dos procesos que lo reclaman a la vez no se creen dueños los dos; prioridad baja, fuera del orden ▶) | bugfix |
+| `pending` | **E1.54** | `lock-reclaim-rename` (residuo de E1.46: un lock caducado se reclama por rename atómico, así que dos procesos que lo reclaman a la vez no se creen dueños los dos; prioridad baja; detrás de E3.7, al final del bloque C) | bugfix |
 | `done` | **E1.55** | `atomic-write-concurrent-rename` (residuo de E1.46: en Windows, `writeFileAtomic` reintenta el rename atómico en vez de apartar el destino a `.bak`, así que dos escritores sin lock del mismo fichero ya no fallan con `ENOENT` y el destino nunca falta; en el bloque A, por delante de E4.10, en v2.158.2) | bugfix |
 | `done` | **E1.56** | `bench-browser-keyring` (el Chromium de los checks del banco arranca sin el llavero del escritorio, así que uno que no responde ya no deja las páginas sin cargar; una navegación sin respuesta termina el check con su error y cierra el navegador, sin dejarlo huérfano; en el bloque A, por delante de E1.55, en v2.158.1) | bugfix |
 | `done` | **E1.57** | `idd-change-abandon` (#409: `ospec abandon --change <id> --reason` abre el gate `abandon` y, con la respuesta del usuario, un cambio IDD sustituido, descartado o abierto por error se archiva como `abandoned`, sin exigir evidencia, sin entrada en el changelog y sin registros de memoria; `--superseded-by` nombra el cambio que lo sustituye y `--cancel` retira la pregunta; adelantado en el bloque C a petición del usuario, por delante de E1.51, en v2.178.0) | feature |
@@ -182,7 +182,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.59** | `idd-runtime-review` (señal `runtime-boundary` por contenido, con concurrencia, transacciones y llamadas externas con reintento o timeout, y obligación aditiva `runtime-review` en un solo linaje con los dominios `trust` y `runtime`; en el bloque C, detrás de E1.52) | feature |
 | `pending` | **E1.60** | `review-refuter` (un agente de solo lectura refuta una vez por linaje los BLOCKER y CRITICAL antes de congelarlos: refutado pasa a advisory con su evidencia; en pie, inconcluso o malformado sigue bloqueando; en el bloque C, detrás de E1.59) | feature |
 | `done` | **E1.61** | `turn-fence-worktree` (en un `git worktree` fuera del directorio del proyecto, la respuesta a un gate quedaba `user-unverified`: el hook de fin de turno cuenta en el repositorio del `cwd` de la sesión y el CLI leía solo el del worktree; ahora suma las dos cuentas; en el bloque C, detrás de E1.58, en v2.170.4) | bugfix |
-| `pending` | **E1.62** | `sdd-review-adoption` (el Quality Review Gate de SDD adopta lo que E1.50, E1.52, E1.59 y E1.60 dan a IDD: sinks por contenido, árbol congelado, dominio runtime y refutador; fuera del orden ▶) | feature |
+| `pending` | **E1.62** | `sdd-review-adoption` (el Quality Review Gate de SDD adopta lo que E1.50, E1.52, E1.59 y E1.60 dan a IDD: sinks por contenido, árbol congelado, dominio runtime y refutador; justo detrás de E1.60) | feature |
 | `done` | **E1.63** | `review-advisory-correction` (#498: una revisión de confianza aprobada gasta su corrección acotada en los avisos que congeló, con `ospec review correct --finding` y la validación de `review-correction`, dentro de las rutas congeladas y del presupuesto de líneas; pasa sin revisión sucesora y sin contar para el tope, y el linaje aprobado no se toca; el primero de las fricciones de proyectos reales del 2026-11-11, en v2.173.0) | feature |
 | `done` | **E1.64** | `idd-config-in-diff` (#483: `idd/config.yaml` entra en el diff, en la huella del árbol y en la instantánea de la revisión de un cambio, y de `idd/` solo queda fuera lo que escribe ospec, el directorio de cada cambio y el archivo; con E1.65, E1.66, E1.68 y E1.69 en el cambio `idd-friction-fixes`, en v2.173.1) | bugfix |
 | `done` | **E1.65** | `counterproof-declared-docs` (#500: un documento que el proyecto declara en una lista propia de `impact` de la que sale una señal, o en `contracts.documents`, cuenta como producto para la contraprueba; en v2.173.1) | bugfix |
@@ -208,30 +208,30 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.85** | `claude-mod-edit-surface` (M3: en Claude, la superficie de edición de cada subagente se hace cumplir en tiempo real; la comprobación del diff de E4.13 sigue siendo la autoridad) | feature |
 | `pending` | **E1.86** | `claude-mod-context-brake` (M4: en Claude, el freno de delegación usa el contexto real de `$.session.usage`) | feature |
 | `pending` | **E1.87** | `claude-mod-spawn-brief` (M5: en Claude, el encargo de cada subagente lleva el cambio, sus obligaciones, su superficie y la referencia literal de E1.77) | feature |
-| `pending` | **E1.88** | `js-typecheck` (R13: `// @ts-check` con JSDoc y `tsc --noEmit --checkJs` en `scripts/check.js`, módulo a módulo desde `idd-*.js`; fuera del orden ▶) | refactor |
+| `pending` | **E1.88** | `js-typecheck` (R13: `// @ts-check` con JSDoc y `tsc --noEmit --checkJs` en `scripts/check.js`, módulo a módulo desde `idd-*.js`; detrás de E1.54, cierra el bloque C) | refactor |
 | `pending` | **E1.89** | `signed-releases` (R11: checksums firmados y procedencia del build de cada release; detrás de E1.28 y fuera del orden ▶) | feature |
-| `pending` | **E1.90** | `counterproof-failure-log` (#522: una contraprueba o un control que falla deja su salida en `.ospec/runs/<cambio>/` y `run` y `check` citan la ruta; fuera del orden ▶) | feature |
-| `pending` | **E1.91** | `refactor-contract-warning` (#520: un `refactor` que declara un documento de contrato en su plan avisa de B9 al registrarlo, antes de editar; fuera del orden ▶) | feature |
+| `pending` | **E1.90** | `counterproof-failure-log` (#522: una contraprueba o un control que falla deja su salida en `.ospec/runs/<cambio>/` y `run` y `check` citan la ruta; detrás de E1.120, cierra las fricciones del harness) | feature |
+| `pending` | **E1.91** | `refactor-contract-warning` (#520: un `refactor` que declara un documento de contrato en su plan avisa de B9 al registrarlo, antes de editar; detrás de E1.118) | feature |
 | `done` | **E1.92** | `secret-guard-alignment` (el escáner de secretos del commit y la censura de salida comparten la clasificación de nombres y la forma de secreto; el pre-commit bloquea, línea a línea, lo que cualquiera de los dos ve, da la línea y respeta el marcador `ospec:allow-secret`; un fichero denegado por nombre se deniega por cualquier vía de shell que lo lea (más lectores, envoltorios, shells anidados, sustituciones, código de un intérprete), y una clave SSH, como argumento de cualquier comando; la censura gana las cadenas de conexión; en v2.180.1) | bugfix |
 | `done` | **E1.93** | `reviewers-premium-tier` (los cinco revisores que `models.yaml` dejaba en `default` pasan a `premium`, como `review-change`: en Claude se generan con `opus` y en los demás hosts con el modelo que el usuario asignó a `premium`, o el de la sesión; el validador sigue aceptando cualquier tier conocido; decisión del usuario del 2026-11-17; en v2.181.0) | feature |
 | `done` | **E1.95** | `secret-guard-file-kinds` (cierra los límites que E1.92 dejó escritos: en un fichero de configuración la censura y el pre-commit ven `password: valor` sin comillas y las contraseñas solo de letras, sin tocar las traducciones; bajo un directorio `.ssh` todo fichero es una clave salvo una lista de nombres públicos, y leer el directorio entero también se deniega; un directorio no es una clave por llamarse `id_*`) | bugfix |
 | `pending` | **E1.94** | `execution-profile-by-risk` (el CLI calcula por encargo el tier y el effort de cada agente que lanza ospec, sean revisores, el worker o las fases de SDD, a partir del nivel de E1.79, las señales y el tamaño del diff; `models.yaml` queda como suelo, el perfil solo sube y el modelo puede subirlo con una razón, nunca bajarlo; sustituye a `review-tier-by-risk`; detrás de E1.79) | feature |
-| `pending` | **E1.96** | `secret-guard-chdir-forms` (residuo de E1.95: un `cd` dentro del cuerpo de una función o de una rama de `case` no desactiva la exención de directorio de los guards de secretos; para que fugue hace falta además un directorio del espacio de trabajo que se llame como la clave; prioridad baja, fuera del orden ▶) | bugfix |
-| `pending` | **E1.97** | `archive-scan-friction` (el pre-commit bloquea el `state.yaml` de un cambio IDD archivado cuando un hallazgo de review cita un ejemplo con forma de secreto; el fichero es del CLI y no admite `ospec:allow-secret`, así que hoy el commit del archivo pide saltar el escáner entero; fuera del orden ▶, antes del próximo cambio que revise los guards) | bugfix |
+| `pending` | **E1.96** | `secret-guard-chdir-forms` (residuo de E1.95: un `cd` dentro del cuerpo de una función o de una rama de `case` no desactiva la exención de directorio de los guards de secretos; para que fugue hace falta además un directorio del espacio de trabajo que se llame como la clave; prioridad baja; detrás de los avisos del guard) | bugfix |
+| `pending` | **E1.97** | `archive-scan-friction` (el pre-commit bloquea el `state.yaml` de un cambio IDD archivado cuando un hallazgo de review cita un ejemplo con forma de secreto; el fichero es del CLI y no admite `ospec:allow-secret`, así que hoy el commit del archivo pide saltar el escáner entero; detrás de E1.91 y antes de E1.119, E1.96 y los avisos del guard) | bugfix |
 | `done` | **E1.98** | `own-skills` (versiones propias de chained-pr, cognitive-doc-design, comment-writer, judgment-day, skill-creator con su guía de estilo, work-unit-commits y las referencias de testing de stack-go, escritas desde lo que ospec es hoy; la guía y la sección 3 de la spec de skills piden lo que el tooling exige; `delivery.language` declara el idioma del proyecto y ninguna skill fija el español; las reglas de comportamiento de `rules/` con texto propio; en v2.183.0) | skills |
 | `done` | **E1.100** | `own-sink-catalog` (catálogo propio de sinks de seguridad en `scripts/lib/idd-sinks.js`, ordenado por debilidad y por lenguaje y sin el aviso de gentle-ai; conserva cada sink que se detectaba, con su etiqueta, y añade las formas que se escapaban de las mismas debilidades y la comprobación de host SSH desactivada (CWE-322); en v2.184.0) | feature |
 | `done` | **E1.102** | `sink-catalog-xss-crypto` (dos debilidades nuevas al final del catálogo de sinks: salida HTML sin escapar (CWE-79), que no cuenta cuando la línea muestra el valor constante, escapado o saneado, y cifrado débil (CWE-327: DES, 3DES, RC2, RC4, Blowfish y el modo ECB); las reglas de JS miran también los `.vue`, `.svelte`, `.astro` y `.html`, y las plantillas de servidor pasan a ser código de producto; en v2.185.0) | feature |
 | `done` | **E1.101** | `own-sdd-apply` (versión propia de la skill de fase `sdd-apply` y de su módulo de Strict TDD, escrita desde el contrato de la fase y las funciones del runtime que deciden; medido contra todo el historial de gentle-ai con `scripts/third-party-overlap.js`, `NOTICE` y `metadata.author` nombran a gentle-ai en las 14 skills y el agente que aún conservan su texto; en v2.185.3) | skills |
-| `pending` | **E1.99** | `own-stack-skills` (lo mismo para las skills que conservan texto de ECC y de Caveman: las `stack-*`, accessibility, api-design, design-system, hexagonal-architecture y caveman-compress; con E1.105 y E1.106 hechos, `NOTICE` desaparece; fuera del orden ▶) | skills |
-| `pending` | **E1.103** | `product-ext-mts-cts` (`PRODUCT_EXT` de `scripts/lib/idd-signals.js` no reconoce `.mts` ni `.cts`, así que un módulo TypeScript con esas extensiones no cuenta como código de producto para ninguna señal; fuera del orden ▶) | bugfix |
-| `pending` | **E1.104** | `ui-file-server-templates` (`UI_FILE` de `scripts/lib/idd-facts.js` no reconoce las plantillas de servidor, así que un proyecto cuya interfaz solo vive en `.cshtml`, `.erb` o `.jinja` deja fuera de los hechos abiertos las categorías de estado en la URL y de accesibilidad; fuera del orden ▶) | bugfix |
+| `pending` | **E1.99** | `own-stack-skills` (lo mismo para las skills que conservan texto de ECC y de Caveman: las `stack-*`, accessibility, api-design, design-system, hexagonal-architecture y caveman-compress; con E1.105 y E1.106 hechos, `NOTICE` desaparece; abre el bloque E, detrás del D) | skills |
+| `pending` | **E1.103** | `product-ext-mts-cts` (`PRODUCT_EXT` de `scripts/lib/idd-signals.js` no reconoce `.mts` ni `.cts`, así que un módulo TypeScript con esas extensiones no cuenta como código de producto para ninguna señal; detrás de E1.115) | bugfix |
+| `pending` | **E1.104** | `ui-file-server-templates` (`UI_FILE` de `scripts/lib/idd-facts.js` no reconoce las plantillas de servidor, así que un proyecto cuya interfaz solo vive en `.cshtml`, `.erb` o `.jinja` deja fuera de los hechos abiertos las categorías de estado en la URL y de accesibilidad; detrás de E1.117) | bugfix |
 | `done` | **E1.105** | `own-sdd-phase-skills` (versiones propias de las skills de fase de SDD que conservaban texto de gentle-ai medido contra su historial: sdd-explore, sdd-propose, sdd-spec, sdd-design, sdd-tasks, sdd-verify con sus módulos, sdd-archive, sdd-clarify, sdd-init, sdd-onboard, las referencias de `_shared` y `agents/sdd-orchestrator.agent.md`, en cinco cambios encadenados que se fusionan, con una sola release, al terminar el último; la sección de gentle-ai de `NOTICE` queda con branch-pr, issue-creation y skill-registry; en v2.185.4) | skills |
 | `done` | **E1.106** | `own-utility-skills` (versiones propias de issue-creation, branch-pr y skill-registry, alineadas con el harness: el issue como intención de un cambio futuro, branch-pr por ciclo de vida leyendo de `ospec team` y del repositorio, y la orden `ospec registry`, que construye el registro con el constructor del hook; la sección de gentle-ai sale de `NOTICE`; en v2.186.0) | skills |
 | `done` | **E1.107** | `delegated-answers` (cada pregunta de un gate guarda la recomendación del modelo con `ospec record recommendation`, y una ejecución automática autorizada por el usuario resuelve `open-facts` con la fuente `delegated` y su id en `OSPEC_AUTO_RUN`; el CLI la rechaza en el resto de gates, en la retracción de una señal, con una pregunta sin recomendación, fuera de una ejecución y antes de que termine un turno; el ADR 0013 enmienda el principio 8; en v2.188.0) | feature |
 | `done` | **E1.108** | `auto-conductor` (`ospec auto start`, `status`, `resume` y `stop` trabajan una cola explícita de peticiones con una sesión de Claude Code sin interfaz nueva por cambio, en el modo de permisos `auto`: el conductor responde `open-facts` con la fuente `delegated`, para en el resto de gates, solo avanza con el `close` en disco, hace el commit de cada cambio y respeta sus topes; la respuesta delegada exige la ejecución registrada en `.ospec/auto/`; Antigravity pasa a E1.110; absorbe E5.5; en v2.189.0) | feature |
 | `done` | **E1.109** | `execution-mode-choice` (con dos o más fases pendientes en `docs/roadmap.md`, `ospec next` sin cambio abierto y `ospec close` devuelven `execution_mode` con la cola y la orden `ospec auto start`; las skills `idd` y `foundation` preguntan interactivo, el de por defecto, o automático, y al elegir automático la sesión lanza el conductor y recibe su final y sus bloqueos; en v2.190.0) | feature |
 | `done` | **E1.110** | `auto-conductor-hosts` (el conductor de E1.108 en Antigravity, Codex, OpenCode, Copilot CLI y Cursor, cada uno tras verificarlo en vivo; el host que no puede queda `unavailable` con su motivo; topes de gasto opcionales; en v2.191.0) | feature |
-| `pending` | **E1.111** | `auto-run-permission-policy` (en la ejecución automática, una orden de `DENY_RULES` nunca corre, una de `ASK_RULES` o la lectura de un secreto para la ejecución para el usuario como un gate, y el resto corre sin preguntar, igual en todos los hosts; en cadena: la política en los hooks y el conductor, E1.116 y un tramo por host; hechos Claude, Cursor, OpenCode y Antigravity; quedan Codex como tramo 6 detrás de E1.121, E1.112 a E1.114, E1.127 y E1.123, y Copilot como tramo 7 detrás de E1.122) | feature |
+| `pending` | **E1.111** | `auto-run-permission-policy` (en la ejecución automática, una orden de `DENY_RULES` nunca corre, una de `ASK_RULES` o la lectura de un secreto para la ejecución para el usuario como un gate, y el resto corre sin preguntar, igual en todos los hosts; en cadena: la política en los hooks y el conductor, E1.116 y un tramo por host; hechos Claude, Cursor, OpenCode y Antigravity; quedan Codex como tramo 6 detrás de E1.121, E1.112 a E1.114, E1.127, las fricciones del harness (E1.115 a E1.90) y E1.123, y Copilot como tramo 7 detrás de E1.122) | feature |
 | `done` | **E1.112** | `stop-nudge-waits` (#569: el nudge del hook `Stop` calla mientras Claude Code avisa de trabajo en segundo plano o de un despertar programado, `background_tasks` o `session_crons` no vacíos, y mientras espera la respuesta a una pregunta abierta con el gate nuevo `user-decision`, el undécimo; en v2.193.0) | feature |
 | `done` | **E1.113** | `check-declarations-first` (`ospec check` pide las declaraciones que salen del diff, como el impacto sobre un ADR nuevo, antes de correr los checks, para no correr la batería dos veces; #570) | feature |
 | `done` | **E1.114** | `check-evidence-reuse` (la entrega no repite la batería completa cuando, desde la evidencia de `ospec check`, solo cambió lo que escribe `ospec close`; #571; el commit de release sigue pidiéndola, en #606) | feature |
@@ -243,7 +243,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.120** | `changelog-code-spans` (la línea del changelog conserva los espacios dentro de un bloque de código y no repite el `(<cambio>)` que ya trae; #577) | bugfix |
 | `done` | **E1.121** | `opencode-install-discovery` (#580: `setup:opencode` escribe las reglas globales en un bloque marcado de `<configDir>/AGENTS.md`, limpia `instructions/*.md` y poda `instructions/` heredadas; `dist/opencode` y `install:opencode` ubican las skills en `.opencode/skills/` y fusionan `opencode.json`/`opencode.jsonc` en formato V2 `mcp.servers`; los agentes omiten `name:` y pasan de `tools:` a `permission:` con `"*": deny`; `OPENCODE_CONFIG_DIR` > `$XDG_CONFIG_HOME/opencode` > `~/.config/opencode` unificados; `ospec doctor` da error ante instalaciones anteriores; verificado en vivo en OpenCode 2.0.32; en v2.192.4) | bugfix |
 | `pending` | **E1.122** | `copilot-install-discovery` (#581: Copilot CLI no carga parte de lo que instala ospec aunque el validador lo dé por bueno: `_shared` como skill con un nombre que rechaza, las órdenes de SDD como `.prompt.md`, las skills del proyecto fuera de su sitio, `.mcp.json` sobrescrito y `COPILOT_HOME` sin mirar; justo antes del tramo 7 de E1.111) | bugfix |
-| `pending` | **E1.123** | `cursor-hooks-quoting` (#583: el instalador de Cursor entrecomilla dos veces la ruta de los hooks, y con espacios en la home ningún hook de ospec corre; detrás de E1.127) | bugfix |
+| `pending` | **E1.123** | `cursor-hooks-quoting` (#583: el instalador de Cursor entrecomilla dos veces la ruta de los hooks, y con espacios en la home ningún hook de ospec corre; detrás de E1.90) | bugfix |
 | `done` | **E1.124** | `comment-only-product` (un fichero de producto que solo cambia comentarios o líneas en blanco ya no deriva `untested-product` ni da `kind-mismatch` en un cambio `docs`; fallo encontrado por la sesión de retama-docs, por delante del tramo 5 de E1.111; en v2.192.1) | bugfix |
 | `done` | **E1.125** | `claude-bin-warning` (#590: desde Claude Code 2.1.336, `claude plugin validate --strict` falla porque el plugin lleva ficheros en `bin/`; el plugin mantiene `bin/`, el E2E acepta solo ese aviso y el CI fija 2.1.337; por delante del tramo 5 de E1.111, sin versión) | bugfix |
 | `done` | **E1.126** | `conversation-language` (#594: las skills `idd` y `foundation` piden hablar al usuario en su idioma aunque el CLI y los hooks respondan en inglés; por delante del tramo 5 de E1.111; en v2.192.2) | bugfix |
@@ -284,15 +284,15 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E4.13** | `worker-delegation` (con `delegation: auto` en `idd/config.yaml`, `ospec next` devuelve un bloque `delegation` y el hilo principal entrega la construcción al agente `idd-worker`, que usa el modelo de la sesión salvo que el usuario asigne otro al tier `session`; lo decide el CLI sin preguntar y el ADR 0014 enmienda el principio 4; hecho el worker que construye, con `off` por defecto; quedan la comprobación del diff contra las rutas declaradas, la oferta de tiers detrás de E4.4, el valor por defecto tras medir tres cambios y E1.85 a E1.87) | feature |
 | `pending` | **E4.11** | `workspace-root-resolution` (la raíz del cambio desde un subdirectorio: análisis de monorepos, carpetas de microservicios, microfrontends, soluciones con varios paquetes NuGet y submódulos antes de fijar la regla) | diseño |
 | `done` | **E4.5** | `greenfield-head-to-head` (host `agy` y corpus greenfield en el banco; `idd-agy-3` frente a `gentle-ai-agy-3` con Gemini 3.8 Flash, checkpoint `revise` por 0,33 escapados y calidad `continue`, en v2.134.0) | medición |
-| `pending` | **E5.9** | `installer-tui-and-skill-profiles` (propuesta de #348: TUI coherente y perfiles de skills instalables; fuera de la cola actual) | feature |
+| `pending` | **E5.9** | `installer-tui-and-skill-profiles` (propuesta de #348: TUI coherente y perfiles de skills instalables; al final del bloque E, detrás de E5.15) | feature |
 | `done` | **E5.10** | `progress-snapshot` (`ospec snapshot` exporta bajo demanda el snapshot de avance v1 de un proyecto: las fases de su roadmap con el estado que les dan sus cambios IDD y SDD; ningún flujo, hook ni check lo ejecuta; el ADR 0012 enmienda el 0009 para los documentos exportados con formato cerrado, en v2.154.0) | feature |
 | `done` | **E5.11** | `progress-snapshot-v2` (`ospec snapshot --schema-version 2` exporta el snapshot de avance v2: las fases del roadmap con sus tramos y, desde un fichero de avance opcional en Markdown, los textos para el cliente de cada tramo y fase, sus tareas, fechas, resultados y versión de prueba, y las peticiones al cliente; el v1 sigue siendo el de por defecto, en v2.158.0) | feature |
 | `done` | **E5.12** | `progress-snapshot-v3` (`ospec snapshot --schema-version 3` exporta el v2 más la etapa de entrega de cada fase `done`, en pruebas o en producción con su versión y fecha, sacada del changelog que declara `delivery.changelog`; el v1 y el v2 no cambian; en v2.159.0) | feature |
 | `done` | **E5.13** | `progress-snapshot-v4` (`ospec snapshot --schema-version 4` exporta el v3 más la documentación del proyecto para el cliente: el problema, los objetivos, lo que incluye y lo que no, los entregables y las decisiones de sus ADRs aceptados o sustituidos, con el motivo para el cliente del fichero de avance y las fases de la columna `ADRs` del roadmap; el v1, el v2 y el v3 no cambian; en v2.163.0) | feature |
 | `done` | **E5.14** | `delivery-integration-branch` (#458: `delivery` declara una rama de integración aparte de producción; las ramas de trabajo salen de ella, la versión se propone al promover a producción o al cortar `release/x.y`, `next`, `team` y `close` dan sus reglas sin leer git, y sin declararla nada cambia; en v2.168.0) | feature |
-| `pending` | **E5.15** | `registry-plugin-skills` (#503: el registro lista también las skills y las convenciones del proyecto y las de los plugins activos, para que las fases de SDD las reciban; fuera del orden ▶) | feature |
+| `pending` | **E5.15** | `registry-plugin-skills` (#503: el registro lista también las skills y las convenciones del proyecto y las de los plugins activos, para que las fases de SDD las reciban; en el bloque E, detrás de E1.99) | feature |
 | `done` | **E5.16** | `content-export` (`ospec content` exporta las secciones de `docs/` marcadas con `<!-- ospec:section <id> -->` y los ADR aceptados o sustituidos como contenido v1 de retama-docs, y la foundation escribe las marcas; encargo de otra sesión, por delante del tramo 5 de E1.111; en v2.192.0) | feature |
-| `pending` | **E5.x** | Plataforma por demanda | según ítem |
+| `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
 **▶ SIGUIENTE:** el orden que sale de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
 
@@ -360,6 +360,17 @@ E1.126 `conversation-language` (#594) y E1.127 `counterproof-ci-paths` (#592) en
 E1.128 `context-cost-measure` (#599) entró el 2026-12-07, al entregar E1.112. Un cambio que antes gastaba como mucho un 45 % de la ventana de contexto llegaba ya al 78-80 %, y la primera respuesta de una sesión al 17 %. La transcripción de E1.112 mostró que la salida de Bash ocupaba cerca de un tercio de la ventana, sobre todo por leer ficheros con `sed` y `grep`, y que el CLI de ospec era un 7 % de esa salida. El usuario lo puso justo antes de E1.113 y E1.114, que también abaratan cada cambio, para medir antes de recortar. Lo que es del entorno (el playbook, los conectores MCP y la memoria) queda fuera del ítem; ese mismo día el playbook dejó de activarse fuera de sus repositorios, así que la línea base nueva se mide sin él.
 
 E1.129 `intent-read-explorer` entró el 2026-12-08, al construir la primera parte de E4.13. El worker de E4.13 saca de la ventana principal la construcción, pero la lectura previa de la regla 1 sigue en ella: en un recuento sobre las transcripciones de ocho sesiones, la ventana principal crece entre 60k y 125k tokens antes de `ospec record intent` y entre 78k y 254k al construir. El usuario aprobó dejar esa lectura para un ítem propio, justo por delante de E1.113.
+
+El 2026-12-09, al entregar E1.127, el usuario adelantó las fricciones del harness: E1.115, E1.117, E1.118, E1.119 y E1.120 van justo detrás de E1.127, en ese orden. La instalación en los hosts y el cierre del modo automático (E1.123, el tramo 6 de E1.111, E1.122 y el tramo 7) quedan detrás de E1.120, porque hoy no tiene suscripción en Cursor, Codex ni Copilot.
+
+El mismo día pidió un hueco fijo, según lo que es cada uno, para los ítems que seguían fuera del orden ▶:
+
+- **Fricciones del CLI:** entran en el bloque de fricciones, junto a la que toca el mismo código. E1.103 va detrás de E1.115, porque las dos cambian `idd-signals.js`. E1.104 va detrás de E1.117, porque las dos tratan los hechos de UI de `idd-facts.js`. E1.91 va detrás de E1.118, porque las dos son avisos de `record intent`. E1.97 va detrás de E1.91, antes de E1.119 y de cualquier cambio que revise los guards. E1.90 cierra el bloque, porque guarda la salida de la contraprueba que acaba de tocar E1.127. E1.123 queda detrás de E1.90.
+- **Guards de secretos:** E1.96 va detrás de los avisos del guard, que revisan ese mismo código.
+- **Revisión:** E1.62 va justo detrás de E1.60, de la que depende, para llevar a SDD lo que E1.50, E1.52, E1.59 y E1.60 acaban de dar a IDD.
+- **Mantenimiento interno:** E1.54, de prioridad baja, y E1.88, un refactor en PR encadenadas sobre los `idd-*.js`, cierran el bloque C, cuando el CLI ya no cambia con cada ítem.
+- **Bloque E, detrás del D:** E1.99, E5.15 y E5.9. Las skills propias van antes de los perfiles de skills instalables de E5.9, y el registro de E5.15 antes del instalador. E5.x no es un ítem: cada ítem de plataforma que llegue por demanda entra al final del bloque E, salvo que el usuario lo coloque.
+- **Sin hueco:** solo E1.89, que espera a E1.30 y E1.28.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -435,15 +446,15 @@ La matriz de eventos por target de la v2.151.0 está en la [auditoría](../analy
 | #511 | **E1.72** `failed-run-visibility` (nuevo) |
 | #512 | **E1.73** `changelog-line` (nuevo) |
 | #513 | **E1.74** `follow-up-change` (nuevo; relacionado con E1.57) |
-| #503 | **E5.15** `registry-plugin-skills` (nuevo; fuera del orden ▶) |
+| #503 | **E5.15** `registry-plugin-skills` (nuevo; desde el 2026-12-09 en el bloque E, detrás de E1.99) |
 
 **Issues incorporados el 2026-11-16.** Son las tres abiertas sin ítem, dos de ellas salidas de #518. Llevan también la etiqueta `roadmap:<ID>`.
 
 | Issue | Cambio que lo cierra |
 | --- | --- |
 | #523 | **E1.76** `counterproof-editable-install` (nuevo; seguimiento de E1.48 y de #518) |
-| #522 | **E1.90** `counterproof-failure-log` (nuevo; seguimiento de E1.72 y de #518; fuera del orden ▶) |
-| #520 | **E1.91** `refactor-contract-warning` (nuevo; seguimiento de E1.44; fuera del orden ▶) |
+| #522 | **E1.90** `counterproof-failure-log` (nuevo; seguimiento de E1.72 y de #518; desde el 2026-12-09 detrás de E1.120) |
+| #520 | **E1.91** `refactor-contract-warning` (nuevo; seguimiento de E1.44; desde el 2026-12-09 detrás de E1.118) |
 
 El [checkpoint de cierre de la Etapa 1](../analysis/2026-10-08-checkpoint-etapa-1.md) conserva su resultado histórico `continue`. Los hallazgos posteriores y sus límites están en el [análisis OSP de permisos y evidencia](../analysis/2026-10-08-osp-permisos-y-evidencia.md). E1.11 quedó hecho en v2.117.16, E1.12 en v2.117.17 y E1.14 en v2.117.18. E1.13 y E1.15 quedan hechos: el pre-commit sigue el modo activo y el sucesor de review IDD no pide aprobación. El plugin SDD del marketplace permanece en E5.8, por demanda.
 
@@ -506,9 +517,10 @@ A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 �
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.115 ─ E1.117 ─ E1.118 ─ E1.119 ─ E1.120 ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
-   ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ PR5…PR8 ─ E1.52 ─ E1.59 ─ E1.60 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E1.117 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7 ─ E1.54 ─ E1.88
 D: E4.14 ─ E4.6 (corrida de validación) ─ E4.18 ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
+E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
 E1.28 espera a que E1.30 cumpla su criterio de hecho: su plazo del 2026-10-29 quedó fallido el 2026-10-26.
 
 Comparativa del 2026-11-16 (dependencias, además del orden de C y D):
@@ -521,12 +533,12 @@ E1.77 (R9) ─┬─ E3.7
 E1.80 (M0) ─┬─ E1.81 (M1) / E1.82 (M2)
             └─ E1.85 (M3) / E1.86 (M4) / E1.87 (M5), los tres también detrás de E4.13
 E1.30 ─ E1.28 ─ E1.89 (R11)
-Fuera del orden ▶: E1.88 (R13), E1.89, E1.90, E1.91 y E5.9 (con R10)
+Fuera del orden ▶: solo E1.89 (R11), que espera a E1.30 y E1.28
 
 Modo automático (2026-11-24, por delante de E1.79):
 E1.107 ─ E1.108 ─┬─ E1.109
-                 └─ E1.110 ─ E1.111 tramos 1 a 5 (con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.123
-                    ─ E1.111 tramo 6 ─ E1.122 ─ E1.111 tramo 7 ─ E1.115 … E1.120 (fricciones del harness)
+                 └─ E1.110 ─ E1.111 tramos 1 a 5 (con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127
+                    ─ E1.115 … E1.90 (fricciones del harness) ─ E1.123 ─ E1.111 tramo 6 ─ E1.122 ─ E1.111 tramo 7
 ```
 
 E2.1 y E2.2 pueden empezar antes de E1.2 si E1 se retrasa, guardando su estado con escrituras atómicas propias hasta que `record` exista.
@@ -1220,6 +1232,7 @@ Origen y evidencia: [auditoría del 2026-10-25](../analysis/2026-10-25-auditoria
   - Si dos procesos reclaman a la vez el mismo lock caducado y uno se detiene entre mirarlo y borrarlo, puede borrar el lock que el otro acaba de crear y los dos se creen dueños. El token antes de escribir lo detecta casi siempre (`lock-lost`); queda la ventana en que la comprobación del otro llega antes del borrado y su escritura se solapa con la lectura del primero.
   - El efecto es perder un registro del estado, no corromperlo: el renombrado es atómico y `ospec check` vuelve a calcular la evidencia.
 - **Garantía que protege:** estado en disco y reanudación (escenario `deterministic-resume`).
+- **Depende de:** E3.7, por orden del usuario del 2026-12-09: prioridad baja, al final del bloque C.
 - **Alcance:**
   - Quien reclama renombra el lock caducado a un nombre propio, comprueba que es el que juzgó caducado (token y mtime) y lo borra.
   - Si se llevó un lock recién creado, lo devuelve con `link`, que falla si ya existe otro; en ese caso el dueño de ese lock acaba en `lock-lost`.
@@ -1356,7 +1369,7 @@ Origen y evidencia: [auditoría del 2026-10-25](../analysis/2026-10-25-auditoria
 - **Problema:** E1.50, E1.52, E1.59 y E1.60 solo cambian IDD, por decisión del usuario del 2026-11-03. El Quality Review Gate de SDD sigue sin sinks por contenido, sin árbol congelado, sin dominio runtime por contenido y sin refutador, aunque los cambios de `review-lineage.js` no dependen del modo.
 - **Garantía que protege:** la misma revisión independiente en los dos modos.
 - **Depende de:** E1.60.
-- **Alcance:** el Quality Review Gate de SDD adopta lo que cada uno de esos ítems dé a IDD, sin cambiar sus fases. Queda fuera del orden ▶ hasta que el usuario lo coloque.
+- **Alcance:** el Quality Review Gate de SDD adopta lo que cada uno de esos ítems dé a IDD, sin cambiar sus fases. Va justo detrás de E1.60, por orden del usuario del 2026-12-09.
 - **Targets:** los 7, con SDD instalado.
 - **Hecho cuando:** un cambio SDD con un sink fuera de `auth/` pasa por la revisión de confianza, y sus hallazgos graves por el refutador.
 
@@ -1604,7 +1617,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Problema:** unas 75.000 líneas de JavaScript en `scripts/`, sin contar tests, no tienen linter ni comprobación de tipos.
 - **Garantía que protege:** que un error de tipos se vea antes de la suite.
 - **Alcance:** `// @ts-check` con JSDoc y `tsc --noEmit --checkJs` en `scripts/check.js`, módulo a módulo, empezando por los 21 `scripts/lib/idd-*.js`, con TypeScript fijado como dependencia de desarrollo. Se entrega en PRs encadenados.
-- **Criterio de apertura:** fuera del orden ▶ hasta que el usuario lo coloque.
+- **Criterio de apertura:** detrás de E1.54, por orden del usuario del 2026-12-09: cierra el bloque C, cuando el CLI ya no cambia con cada ítem.
 - **Hecho cuando:** los `idd-*.js` pasan `tsc --checkJs` en el CI de los tres sistemas, y un error de tipos rompe `check.js`.
 
 ### E1.89 — `signed-releases` (R11)
@@ -1621,7 +1634,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Problema:** la contraprueba y su control solo registran `exit_code` y `output_sha256`, sin su salida (`runCounterproof` en `scripts/ospec.js`). `ospec run` y `ospec check` sí guardan la de un run que falla en `.ospec/runs/<cambio>/<run>.log` (E1.72). Cuando una contraprueba falla de forma inesperada no queda nada que leer: en #518 no se pudo ver qué hizo pnpm en la base.
 - **Garantía que protege:** evidencia legible de la contraprueba de E1.48.
 - **Alcance:** guardar con `keepRunOutput` la salida completa de cada contraprueba o control que falla, con la ruta del árbol temporal enmascarada, y citarla en la salida de `run` y `check`. El cambio decide si `close` la conserva.
-- **Criterio de apertura:** fuera del orden ▶ hasta que el usuario lo coloque.
+- **Criterio de apertura:** detrás de E1.120, por orden del usuario del 2026-12-09; cierra las fricciones del harness, por delante de E1.123.
 - **Hecho cuando:** una contraprueba o un control que falla deja su salida en `.ospec/runs/<cambio>/<run>.log`, `run` y `check` citan la ruta y un test lo fija.
 
 ### E1.91 — `refactor-contract-warning` (#520)
@@ -1629,7 +1642,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Problema:** la regla B9 (`kindMismatch` en `scripts/lib/idd-signals.js`) rechaza un `refactor` cuyo diff quita una línea de un contrato, pero solo desde el diff, en `check`, `run` y `close`. `record intent` y `signals` aceptan sin avisar un `refactor` que declara un documento de contrato. En un proyecto real, el rechazo llegó tras la review y los checks, y subir a feature volvió a abrir `open-facts`.
 - **Garantía que protege:** que la ceremonia que solo sube (E1.44) se vea cuando subir no cuesta nada.
 - **Alcance:** cuando el plan de un `refactor` declara un documento de contrato, `record intent` y `signals` devuelven un aviso en `warnings`, no un rechazo, con la ruta, la regla B9 y la orden para subir el kind.
-- **Criterio de apertura:** fuera del orden ▶ hasta que el usuario lo coloque.
+- **Criterio de apertura:** detrás de E1.118, por orden del usuario del 2026-12-09: las dos son avisos de `record intent`.
 - **Hecho cuando:** un `refactor` con un documento de contrato en el plan recibe el aviso y se registra igual; con otro kind, o con una ruta que no es contrato, no hay aviso; `check` y `close` siguen rechazando con `kind-mismatch`.
 
 ### E1.92 — `secret-guard-alignment`
@@ -1673,6 +1686,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Origen:** observación no bloqueante del validador de la segunda revisión de confianza de E1.95.
 - **Problema:** la exención de directorio (un directorio no es una clave por llamarse `id_*`) deja de consultar el disco cuando la orden cambia de directorio, pero solo reconoce un `cd`, `pushd` o `popd` que el recorrido de comandos visita como comando. Dentro del cuerpo de una función (`f() { cd ~/.ssh; }; f; cat id_ed25519`) o de una rama de `case` no lo ve.
 - **Riesgo:** bajo. Hace falta además un directorio del espacio de trabajo que se llame como la clave, así que no es una fuga accidental.
+- **Depende de:** los avisos del guard, por orden del usuario del 2026-12-09, que revisan el mismo código.
 - **Hecho cuando:** el corpus compartido fija esas dos formas en Node y Go, o la spec las deja escritas como límite.
 
 ### E1.97 — `archive-scan-friction`
@@ -1681,6 +1695,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Problema:** `state.yaml` guarda literalmente los hallazgos de los revisores. En un cambio que revisa los guards de secretos, esos hallazgos citan ejemplos con forma de secreto (`password: 'hunterhunter'`), y el pre-commit bloquea el commit del archivo. El fichero es del CLI: no se puede editar ni lleva `ospec:allow-secret`. La única salida hoy es `DISABLE_AGENT_SHIELD=true`, que apaga el escáner para todo el commit.
 - **Garantía que protege:** el pre-commit como barrera (principio 9). Una excepción que el usuario tiene que conceder a mano en cada cambio de este tipo acaba concediéndose sin mirar.
 - **Hechos abiertos:** si el CLI censura los ejemplos con forma de secreto al guardar un hallazgo, de modo que el archivo pase el escáner por construcción, o si el pre-commit exime los ficheros que solo escribe el CLI; qué impide en el segundo caso esconder un secreto real en uno de ellos.
+- **Depende de:** E1.91, por orden del usuario del 2026-12-09; va antes de E1.119, E1.96 y los avisos del guard, los próximos cambios que tocan los guards.
 - **Hecho cuando:** el archivo de un cambio cuyos hallazgos citan un ejemplo con forma de secreto se confirma sin saltar el escáner, y un secreto real en ese mismo archivo sigue bloqueando el commit.
 
 ### E1.98 — `own-skills`
@@ -1765,6 +1780,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 
 - **Origen:** E1.100, al revisar las extensiones del catálogo de sinks.
 - **Problema:** `PRODUCT_EXT` (`scripts/lib/idd-signals.js`) no reconoce `.mts` ni `.cts`. Un módulo TypeScript con esas extensiones no cuenta como código de producto: no deriva `untested-product`, `persistent-data` ni `security-boundary` por contenido.
+- **Depende de:** E1.115, por orden del usuario del 2026-12-09: las dos cambian `scripts/lib/idd-signals.js`.
 - **Alcance:** las dos extensiones en `PRODUCT_EXT`, en los nombres de test de JS/TS y en las reglas de JS del catálogo de sinks.
 - **Hecho cuando:** un `.mts` o un `.cts` cambiado cuenta como código de producto, y un `*.test.mts` como test.
 
@@ -1772,6 +1788,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 
 - **Origen:** E1.102, al convertir las plantillas de servidor en código de producto.
 - **Problema:** `UI_FILE` (`scripts/lib/idd-facts.js`) solo reconoce `.html`, las hojas de estilo, `.jsx`, `.tsx`, `.vue`, `.svelte` y `.astro`. Un proyecto con código cuya interfaz solo vive en plantillas de servidor deja fuera de la plantilla de hechos abiertos de una feature las categorías de estado en la URL y de accesibilidad.
+- **Depende de:** E1.117, por orden del usuario del 2026-12-09: las dos tratan los hechos de UI de `scripts/lib/idd-facts.js`.
 - **Alcance:** las extensiones de plantilla que E1.102 añadió a `PRODUCT_EXT`, también en `UI_FILE`, con su test.
 - **Hecho cuando:** un proyecto cuyo único fichero de interfaz es un `.cshtml`, un `.erb` o un `.jinja` cubre las siete categorías.
 
@@ -1903,7 +1920,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Tramo 3 (Cursor):** en vivo (2026.11.22), `cursor-agent -p --trust` ejecuta los hooks del usuario y del repositorio con la marca: una orden normal corrió, `rm -rf` se denegó dejando su petición y el push forzado quedó bloqueado. Pero tras aprobar, la orden se volvía a parar: Cursor pasa cada orden por `preToolUse` y `beforeShellExecution`, y cada lectura por `preToolUse` y `beforeReadFile`, y el lanzador adaptaba cada forma a una entrada distinta, así que la clave solo casaba con una. El usuario eligió las recomendaciones: los dos hooks reciben la misma llamada (la orden y su directorio, sin el `timeout`; la ruta leída), y la ejecución no arranca (`host-guard`) si ningún hook `preToolUse` de ospec en Cursor para una orden crítica de prueba, como pasaba con su instalación 2.190.0. En la prueba se agotó el plan de Cursor, que `cursor-agent` solo comunica por stderr con salida 1: la ejecución fallaba en vez de pararse como `paused`, y eso también queda arreglado. La ejecución completa tras `--allow` queda sin verificar en vivo hasta que haya plan.
 - **Tramo 4 (OpenCode):** en vivo (2.0.32, modelo gratuito `deepseek-v4.1-flash-free`), con la marca el plugin de ospec deniega `rm -rf` dejando su petición, bloquea el push forzado y deja correr el resto. La ejecución paró como `blocked at permission` y, tras `--allow`, corrieron las órdenes aprobadas y cerró el cambio con su commit en 2 turnos. OpenCode aplica una sola copia de ospec por `id`, la del usuario cuando la hay, y con la instalación del usuario (2.190.0), anterior a la política, el `ask` de `rm -rf` pasaba al permiso de OpenCode y `--auto` lo aprobaba. El usuario eligió que toda copia de ospec que carga OpenCode (la del usuario, la de `OPENCODE_CONFIG_DIR` y la del repositorio) pare una orden crítica de prueba antes del primer turno y al reanudar; si no, la ejecución no arranca (`host-guard`).
 - **Tramo 5 (Antigravity):** en vivo (`agy 1.5.25`, `gemini-4-carbon-low`), `OSPEC_AUTO_SESSION` y `OSPEC_AUTO_ALLOW` llegan a `PreToolUse`; con la instalación global 2.190.0 anterior a la política, `rm -rf` y `read_file` de `.env` se ejecutaban sin preguntar, igual que `{decision: "force_ask"}` en `--print` sin `--mode auto`, y un plugin del espacio de trabajo sustituye al global en vez de mezclarse. El usuario eligió todas las recomendaciones: `antigravityGuardRefusal` prueba toda copia habilitada de ospec en `~/.gemini/config` y en `.agents`, `.agent`, `_agents` y `_agent` del repositorio (verificando manifiesto, `config.json`, grupo habilitado, matcher total y el comando `ospec-antigravity-hook.js` sin shell) y niega `start`/`resume` con `host-guard` si falta o alguna falla; `adaptAntigravityHookInput` quita de `run_command` el texto libre (`toolSummary`, `toolAction`), las esperas (`WaitMsBeforeAsync`, `NotificationTimeoutSeconds`) y el `CommandLine` copiado a `command`, manteniendo atados `command`, `Cwd` e `IsDaemon`; `normalizeAntigravityHookOutput` emite `{decision: "allow", reason}` solo ante la aprobación explícita de `ospec auto` bajo `OSPEC_AUTO_SESSION`; y `launcherFailure` en `pre-tool-use` responde `deny` en todos los hosts bajo `OSPEC_AUTO_SESSION`. Tras `npm run setup:antigravity`, la verificación E2E en vivo en un repositorio de prueba ejecutó la orden normal, paró `rm -rf build` como `blocked at permission` con `{"command":"rm -rf build"}` y, tras `ospec auto resume --allow`, borró `build/`, cerró el cambio y lo commiteó en 2 turnos (117 753 tokens); en sonda previa se verificaron también el bloqueo de `git push --force` y de `read_file .env`.
-- **Tramos que faltan (orden del 2026-12-05):** siguen E1.121, E1.112, E1.128 (puesto el 2026-12-07), E1.129 (puesto el 2026-12-08), E1.113, E1.114, E1.130 (puesto el 2026-12-08), E1.127 y E1.123; después el 6, Codex, con los hooks aprobados y sin aprobar, E1.122 y el 7, Copilot. En esos dos, el código y los tests de contrato no necesitan el host, y la prueba en vivo es una sola y corta con la cuota gratuita; si se agota, esa parte queda aparcada y `docs/target-capabilities.md` lo dice, como en Cursor. Cada tramo que falta publica su propia versión.
+- **Tramos que faltan (orden del 2026-12-05):** siguen E1.121, E1.112, E1.128 (puesto el 2026-12-07), E1.129 (puesto el 2026-12-08), E1.113, E1.114, E1.130 (puesto el 2026-12-08), E1.127, las fricciones del harness (E1.115, E1.103, E1.117, E1.104, E1.118, E1.91, E1.97, E1.119, E1.120 y E1.90, adelantadas el 2026-12-09) y E1.123; después el 6, Codex, con los hooks aprobados y sin aprobar, E1.122 y el 7, Copilot. En esos dos, el código y los tests de contrato no necesitan el host, y la prueba en vivo es una sola y corta con la cuota gratuita; si se agota, esa parte queda aparcada y `docs/target-capabilities.md` lo dice, como en Cursor. Cada tramo que falta publica su propia versión.
 
 ### E1.112 — `stop-nudge-waits`
 
@@ -1938,7 +1955,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.115 — `persistent-data-scope`
 
 - **Problema:** `persistentHits` (`scripts/lib/idd-signals.js`) deriva `persistent-data` de un fichero tocado que ya escribía o que importa un módulo que escribe. Los cinco tramos de E1.110 tocaron el texto de uso de `scripts/ospec.js` y los cinco registraron `migration-compat-and-test`, en tres de ellos sin ningún dato persistido que cambiara.
-- **Depende de:** E1.111, por orden del usuario.
+- **Depende de:** E1.127, por orden del usuario del 2026-12-09, que adelantó las fricciones del harness por delante de E1.123 y de los tramos 6 y 7 de E1.111.
 - **Alcance:** Derivarla de escrituras añadidas o cambiadas y de los módulos importados que también cambian; resumir la lista de `answer covers`.
 - **Hecho cuando:** cambiar un texto de un fichero que escribe en otras funciones no deriva `persistent-data`, y añadir o cambiar una escritura sí, con tests.
 - **Issue:** #572.
@@ -1961,7 +1978,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.117 — `ui-facts-by-plan`
 
 - **Problema:** `projectCategories` (`scripts/lib/idd-facts.js`) pide `url-state` y `accessibility` a todo `feature` de un proyecto con algún fichero de UI. Los adaptadores de `ospec auto`, solo de CLI, tuvieron que cubrirlas con citas sin relación porque `web-doc/` tiene UI.
-- **Depende de:** E1.111, por orden del usuario.
+- **Depende de:** E1.103, por orden del usuario del 2026-12-09.
 - **Alcance:** Pedirlas cuando el plan o el diff tocan un fichero de UI; un proyecto sin código y con UI sigue pidiendo las siete.
 - **Hecho cuando:** un `feature` que solo toca CLI en un repositorio con UI pide cinco categorías, y uno que toca UI pide siete, con tests.
 - **Issue:** #574.
@@ -1969,7 +1986,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.118 — `cites-checked-at-record`
 
 - **Problema:** `ospec record intent` acepta una cita de código fuera del plan que `ospec check` rechaza después con `cite-outside-plan`, cuando el código ya está hecho. Además, una cita guarda solo el número de línea, que deja de valer cuando la base avanza.
-- **Depende de:** E1.111, por orden del usuario.
+- **Depende de:** E1.104, por orden del usuario del 2026-12-09.
 - **Alcance:** Aplicar la regla al registrar, con el mismo `how`, y guardar con la cita el texto o el hash de la línea para avisar si cambia.
 - **Hecho cuando:** `record intent` rechaza una cita de código fuera del plan y `check` avisa de una cita cuya línea cambió, con tests.
 - **Issue:** #575.
@@ -1977,7 +1994,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.119 — `attribution-body-same-command`
 
 - **Problema:** El guard de atribución lee el fichero de `--body-file` o `-F` antes de ejecutar la orden, así que una orden que genera el cuerpo con otra y lo usa en la misma línea queda bloqueada. El mensaje propone un heredoc, que no sirve cuando el cuerpo sale de otra orden.
-- **Depende de:** E1.111, por orden del usuario.
+- **Depende de:** E1.97, por orden del usuario del 2026-12-09.
 - **Alcance:** Explicar en el mensaje cómo seguir en ese caso, o comprobar el texto que lo genera cuando se pueda leer; el check de CI sigue de respaldo.
 - **Hecho cuando:** el mensaje dice cómo seguir cuando el cuerpo lo genera otra orden, y si se decide comprobarlo, un test fija ese caso.
 - **Issue:** #576.
@@ -1985,7 +2002,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.120 — `changelog-code-spans`
 
 - **Problema:** `ospec close` colapsa todo espacio repetido de la línea del changelog (`scripts/lib/idd-changelog.js`), también dentro de un bloque de código: el motivo literal `exit 1:  (…)` de `auto-host-opencode` quedó con un solo espacio. Además añade `(<cambio>)` aunque la línea de `record changelog` ya termine con él, y en `harness-frictions` quedó repetido.
-- **Depende de:** E1.111, por orden del usuario.
+- **Depende de:** E1.119, por orden del usuario del 2026-12-09; va por delante de E1.90.
 - **Alcance:** Colapsar los saltos de línea pero conservar los espacios dentro de un bloque de código, y no añadir `(<cambio>)` cuando la línea ya termina con él, o rechazarlo en `record changelog`.
 - **Hecho cuando:** una línea con un bloque de código de espacios dobles llega igual al changelog, y una que ya termina con `(<cambio>)` no lo repite, con tests.
 - **Issue:** #577.
@@ -2011,7 +2028,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.123 — `cursor-hooks-quoting`
 
 - **Problema:** `npm run setup:cursor` escribe en `~/.cursor/hooks.json` órdenes como `node ""/home/<usuario>/.cursor/scripts/hooks/ospec-hooks-launch.js"" pre-tool-use`. La plantilla de `dist/cursor/hooks.json` ya entrecomilla la ruta y `expandCursorHooksPlaceholder` (`scripts/configure/install-cursor.js`) la vuelve a envolver con `quoteCursorHookPath`, así que las dos comillas se anulan. Con espacios en la home, la shell parte la ruta, `node` no encuentra el lanzador y ningún hook de ospec corre en Cursor, tampoco el guard. `ospec auto` se niega a arrancar (`host-guard`), porque su prueba ejecuta el hook por la shell, pero la sesión interactiva corre sin guard.
-- **Depende de:** E1.127, por orden del usuario del 2026-12-05; va por delante del tramo 6 de E1.111.
+- **Depende de:** E1.90, por orden del usuario del 2026-12-09, que adelantó las fricciones del harness; va por delante del tramo 6 de E1.111.
 - **Alcance:** una sola capa de comillas, con la ruta escapada como hace `quoteCursorHookPath`, tanto si la plantilla la entrecomilla como si no.
 - **Targets:** Cursor.
 - **Hecho cuando:** un test del instalador con una home con espacios ejecuta por la shell la orden instalada y llega al lanzador, y otro comprueba que no lleva `""`; no hace falta plan de Cursor.
@@ -2102,6 +2119,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 
 - **Origen:** E1.78, con la misma decisión del usuario que E1.98.
 - **Problema:** stack-angular (99 %), stack-react, stack-springboot, api-design y design-system (95-96 %), stack-python, hexagonal-architecture, stack-kotlin y stack-vite (93-94 %), accessibility (90 %), stack-dotnet (81 %), stack-go (67 %) y stack-java (30 %) conservan el texto de ECC, y caveman-compress el de Caveman (46 %). Las de ECC suman unas 3200 de las cerca de 3600 líneas largas copiadas.
+- **Depende de:** E4.11, por orden del usuario del 2026-12-09: abre el bloque E, detrás del D, y va antes de los perfiles de skills de E5.9.
 - **Alcance:** versiones propias, como en E1.98. Con E1.99 y E1.101 hechas, `NOTICE` desaparece; `buildClaudeMarketplace` ya construye sin él.
 - **Hecho abierto:** el orden y el reparto en cambios, porque son 14 skills.
 - **Medida:** E1.78 comparó con la versión actual de ECC y de Caveman, el mismo método que dejó fuera de `NOTICE` catorce skills con texto de gentle-ai (E1.101). Antes de repartir el trabajo, hay que repetir la medida contra su historial con `scripts/third-party-overlap.js`, que necesita un clon de cada obra.
@@ -2631,7 +2649,7 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
 - **E5.6 — deuda diferida H1–H7:** remediación del backlog de archive y runtime al terminar el roadmap (decisión del usuario del 2026-10-02).
 - **E5.7 — fin de la lectura de linajes v1:** retirar la lectura compatible de `schema_version: 1` (`4r-review-gate`, `LEGACY_DIMENSIONS`, la rama v1 de `review-correction`) y el clasificador v1 (`deriveReviewDimensions`, `validateReviewDecision`). Se abre a partir de v2.92.0, cuando termina la ventana de una versión menor de E0.3 (d).
 - **E5.8 — `sdd-marketplace-plugin`:** publicar un segundo plugin, `ospec-workflow-sdd`, en el marketplace de Claude. Desde v2.113.0, `publish-marketplace.yml` construye la build por defecto, sin `--with-sdd`, así que quien instala desde el marketplace no puede activar SDD; hoy solo puede instalarlo desde un checkout con `npm run setup:claude -- --with-sdd`. Primero hay que decidir entre un plugin completo con SDD que sustituye al principal y un complemento que solo añade el paquete SDD; el complemento obliga a resolver cómo conviven dos plugins: nombres de skills y agentes, hooks y runtime duplicados, y la ruta al CLI. Idea aprobada por el usuario el 2026-10-08 y aplazada: no es prioritaria. Se abre cuando alguien necesite SDD instalando desde el marketplace o al terminar E1.
-- **E5.9 — `installer-tui-and-skill-profiles`:** TUI coherente y desacoplada del núcleo, con paridad con el CLI (SDD, Strict TDD, Engram, router, `--dry-run` y ámbito global o de proyecto) y perfiles de skills instalables por dominio, con manifiesto declarativo, procedencia y lock. Propuesta de #348, analizada con condiciones; no adelanta a la cola actual (E4.6 → E4.10 → E4.3). Conserva el desacoplamiento del adaptador y no instala herramientas de terceros sin versión fijada. Desde el 2026-11-16 incluye R10 de la [comparativa con gentle-ai](../analysis/2026-11-16-comparativa-gentle-ai.md): un binario precompilado para Linux, macOS y Windows (amd64 y arm64), varios destinos en una pasada, modo no interactivo, desinstalación y un snapshot antes de escribir, con pantallas pequeñas sobre el protocolo JSON del adaptador y no un modelo de TUI monolítico.
+- **E5.9 — `installer-tui-and-skill-profiles`:** TUI coherente y desacoplada del núcleo, con paridad con el CLI (SDD, Strict TDD, Engram, router, `--dry-run` y ámbito global o de proyecto) y perfiles de skills instalables por dominio, con manifiesto declarativo, procedencia y lock. Propuesta de #348, analizada con condiciones; desde el 2026-12-09 va al final del bloque E, detrás de E5.15. Conserva el desacoplamiento del adaptador y no instala herramientas de terceros sin versión fijada. Desde el 2026-11-16 incluye R10 de la [comparativa con gentle-ai](../analysis/2026-11-16-comparativa-gentle-ai.md): un binario precompilado para Linux, macOS y Windows (amd64 y arm64), varios destinos en una pasada, modo no interactivo, desinstalación y un snapshot antes de escribir, con pantallas pequeñas sobre el protocolo JSON del adaptador y no un modelo de TUI monolítico.
 
 ### E5.10 — `progress-snapshot`
 
@@ -2718,7 +2736,7 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
 - **Origen:** encargo aplazado del 2026-10-28, al diseñar un plugin privado de convenciones que acompaña a ospec en varios proyectos; con issue desde la auditoría del 2026-11-11.
 - **Problema:** el registro lo construye el runtime (`ospec registry` y el hook `SessionStart`) desde las skills instaladas de ospec. No entran las skills de usuario ni las del proyecto, ni sus ficheros de convenciones, ni las skills de un plugin instalado. La skill `skill-registry` prometía las tres primeras con un escaneo manual que el hook descartaba, y E1.106 lo retiró. Los subagentes de las fases de SDD reciben sus skills del registro, así que trabajan sin las convenciones que un equipo guarda en un plugin. IDD no usa el registro.
 - **Alcance:** el constructor lista también las skills del proyecto y las del usuario, los ficheros de convenciones del proyecto y las skills de los plugins activos, con su nombre calificado (`<plugin>:<skill>`). Lo que entra pasa a los prompts de los subagentes, así que el diseño decide de qué directorios se fía. En los targets sin plugins no hace nada y lo dice en sus avisos.
-- **Criterio de apertura:** antes de usar SDD en un proyecto que lleva sus convenciones en un plugin. Fuera del orden ▶.
+- **Criterio de apertura:** antes de usar SDD en un proyecto que lleva sus convenciones en un plugin. Va detrás de E1.99, en el bloque E, por orden del usuario del 2026-12-09.
 - **Hecho cuando:** en un proyecto de Claude Code con un plugin activo que trae skills, el registro las lista; un plugin instalado pero no activo no aparece; en un target sin plugins el registro sale igual que hoy.
 
 ### E5.16 — `content-export`
