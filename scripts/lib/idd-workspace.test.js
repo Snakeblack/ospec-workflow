@@ -15,11 +15,11 @@ const { resolvePatterns } = require("./idd-impact.js");
 const {
   EMPTY_TREE,
   IddWorkspaceError,
+  changesNoProduct,
   commitTree,
   counterproofMount,
   counterproofPaths,
   mountCounterproof,
-  onlyTestsAndDocs,
   readArchitecture,
   readCheckTreeFingerprint,
   readDecisionRecords,
@@ -740,19 +740,47 @@ test("[E1.64] the diff holds idd/config.yaml, tracked or untracked, and nothing 
 test("[E1.65] a document the project declares in impact or in contracts.documents is product for the counterproof", () => {
   const diff = { paths: ["rules/block.md", "test/block.test.mjs"] };
   const context = (impact = {}, contracts = {}) => ({ impact, contracts, patterns: resolvePatterns({ impact }) });
-  assert.strictEqual(onlyTestsAndDocs(diff), true, "an undeclared document is documentation");
-  assert.strictEqual(onlyTestsAndDocs(diff, context()), true);
+  assert.strictEqual(changesNoProduct(diff), true, "an undeclared document is documentation");
+  assert.strictEqual(changesNoProduct(diff, context()), true);
   for (const key of ["public_contract", "persistent_data", "security_boundary"]) {
-    assert.strictEqual(onlyTestsAndDocs(diff, context({ defaults: false, [key]: ["rules/**"] })), false, key);
+    assert.strictEqual(changesNoProduct(diff, context({ defaults: false, [key]: ["rules/**"] })), false, key);
   }
-  assert.strictEqual(onlyTestsAndDocs(diff, context({}, { documents: ["rules/**"] })), false, "a contract document");
-  assert.strictEqual(onlyTestsAndDocs(diff, context({ public_contract: ["rules/**"] })), true, "the default exclude keeps *.md out of the signals");
-  assert.strictEqual(onlyTestsAndDocs(diff, context({ defaults: false, public_contract: ["rules/**"], exclude: ["rules/block.md"] })), true, "impact.exclude");
-  assert.strictEqual(onlyTestsAndDocs({ paths: ["README.md", "test/a.test.js"] }, context({ defaults: false, public_contract: ["rules/**"] })), true, "a document the project does not declare");
+  assert.strictEqual(changesNoProduct(diff, context({}, { documents: ["rules/**"] })), false, "a contract document");
+  assert.strictEqual(changesNoProduct(diff, context({ public_contract: ["rules/**"] })), true, "the default exclude keeps *.md out of the signals");
+  assert.strictEqual(changesNoProduct(diff, context({ defaults: false, public_contract: ["rules/**"], exclude: ["rules/block.md"] })), true, "impact.exclude");
+  assert.strictEqual(changesNoProduct({ paths: ["README.md", "test/a.test.js"] }, context({ defaults: false, public_contract: ["rules/**"] })), true, "a document the project does not declare");
   // A default pattern never makes a document product: docs/api/** is a
   // contract document by default.
-  assert.strictEqual(onlyTestsAndDocs({ paths: ["docs/api/users.md", "test/a.test.js"] }, context()), true);
-  assert.strictEqual(onlyTestsAndDocs({ paths: ["rules/block.md"] }, context({ defaults: false, public_contract: ["rules/**"] })), false, "no test in the diff, as before");
+  assert.strictEqual(changesNoProduct({ paths: ["docs/api/users.md", "test/a.test.js"] }, context()), true);
+  assert.strictEqual(changesNoProduct({ paths: ["rules/block.md"] }, context({ defaults: false, public_contract: ["rules/**"] })), false, "no test in the diff, as before");
+});
+
+// E1.127 counterproof-ci-paths: CI configuration changes nothing the tests
+// run locally, so on the base a counterproof would run the candidate's product.
+test("[E1.127] CI configuration is no product for the counterproof, unlike the code of an action or a CI path the project declares", () => {
+  const context = (impact = {}, contracts = {}) => ({ impact, contracts, patterns: resolvePatterns({ impact }) });
+  const beside = (file) => ({ paths: [file, "README.md", "test/a.test.js"] });
+  const ci = [
+    ".github/workflows/ci.yml",
+    ".github/actions/setup/action.yml",
+    ".github/actions/setup/Dockerfile",
+    ".github/dependabot.yml",
+    ".github/dependabot.yaml",
+    ".gitlab-ci.yml",
+    ".circleci/config.yml",
+    "azure-pipelines.yml",
+    "bitbucket-pipelines.yml",
+    "Jenkinsfile",
+  ];
+  for (const file of ci) assert.strictEqual(changesNoProduct(beside(file), context()), true, file);
+  // Code under .github/actions/ is product, and so is the rest of .github/
+  // and any path outside the CI configuration.
+  for (const file of [".github/actions/setup/index.js", ".github/actions/setup/entrypoint.sh", ".github/hooks/hooks.json", ".github/ISSUE_TEMPLATE/bug.yml", ".github/CODEOWNERS", ".gitignore"]) {
+    assert.strictEqual(changesNoProduct(beside(file), context()), false, file);
+  }
+  assert.strictEqual(changesNoProduct(beside(".github/workflows/ci.yml"), context({ defaults: false, security_boundary: [".github/workflows/**"] })), false, "declared in impact");
+  assert.strictEqual(changesNoProduct(beside(".github/workflows/ci.yml"), context({}, { documents: [".github/workflows/**"] })), false, "a contract document");
+  assert.strictEqual(changesNoProduct({ paths: [".github/workflows/ci.yml"] }, context()), false, "no test in the diff");
 });
 
 // E1.48 base-counterproof: the worktree a counterproof runs on.

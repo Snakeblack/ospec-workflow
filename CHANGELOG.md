@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.199.1] - 2026-12-09
+
+### Fixed
+- Un workflow de CI en el diff ya no hace correr la contraprueba de un arreglo que solo toca tests y documentación, que rechazaba `repro-test` sin rojo posible (counterproof-ci-paths)
+  - **Por qué**: la contraprueba monta los tests del diff sobre el producto de la base, y un workflow no cambia nada de lo que ejecutan esos tests en local. En `claude-bin-warning` (E1.125), un diff con un test, documentación y `validate-harness.yml` reabrió el par, la contraprueba pasó en la base y `repro-test` se rechazó (#592)
+  - **Qué es configuración de CI**: lo que lee un servicio de CI desde la raíz del repositorio: `.github/workflows/`, `.github/actions/`, `.github/dependabot.yml` o `.yaml`, `.gitlab-ci.yml`, `.circleci/`, `azure-pipelines.yml`, `bitbucket-pipelines.yml` y `Jenkinsfile`. `changesNoProduct` (`scripts/lib/idd-workspace.js`, antes `onlyTestsAndDocs`) la da por no producto, como la documentación. El código de una action, el resto de `.github/` y una ruta de CI que el proyecto declara en `impact` o en `contracts.documents` siguen siendo producto (E1.65)
+  - **La evidencia ya registrada**: `PRODUCT_FREE_SKIP` nombra la configuración de CI, y `ospec check` reabre el par con el texto nuevo y con el anterior, así que un cambio abierto antes de esta versión se sigue reabriendo cuando llega producto
+  - **El rojo no concluyente**: el aviso dice que al worktree le falta algo que los tests necesitan o que la base ya tiene el fallo que el cambio arregla
+  - **Contrato**: REQ-idd-014 de `openspec/specs/idd/spec.md`, con un escenario nuevo, y `handbook/idd/evidencia.md`
+
+**Verificación directa**: `node scripts/check.js` (5377 tests pasando, 0 fallos y 5 omitidos), cifras de la evidencia `run-16` que nombra `checks_cover` de `ospec close`; `ospec check` del cambio en verde, con los fitness checks automáticos de los ADRs y la prueba de compatibilidad del estado; el commit de la funcionalidad dejó `HEAD^{tree}` igual al árbol que dio `ospec close`, y el commit de release pasó `node scripts/check.js --release` sobre ese árbol.
+
 ## [2.199.0] - 2026-12-08
 
 ### Added
