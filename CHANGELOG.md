@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.199.3] - 2026-12-09
+
 ### Fixed
-- PRODUCT_EXT, los nombres de test de JS/TS y las reglas de JS del catálogo de sinks reconocen .mts y .cts (product-ext-mts-cts)
+- `PRODUCT_EXT`, los nombres de test de JS/TS y las reglas de JS del catálogo de sinks reconocen `.mts` y `.cts` (product-ext-mts-cts)
+  - **Por qué**: un módulo TypeScript con esas extensiones no contaba como código de producto, así que su cambio no derivaba `untested-product`, `persistent-data` ni `security-boundary`, y un `*.test.mts` no contaba como test
+  - **Las señales**: `PRODUCT_EXT` y los nombres `*.test.*` y `*.spec.*` de JS/TS (`scripts/lib/idd-signals.js`) y `LANGUAGES.js` del catálogo de sinks (`scripts/lib/idd-sinks.js`) incluyen las dos extensiones; los sufijos `_test` y `_spec` y el estilo de comentario las heredan. Un `.mts` cuenta como producto sea cual sea su contenido, igual que `.ts` ya choca con MPEG-TS
+  - **Los contratos**: el patrón de contrato de Node (`scripts/lib/idd-contracts.js`) pasa de `**/*.d.ts` a `**/*.d.{ts,mts,cts}`
+  - **El Quality Review Gate**: `RUNTIME_EXTENSIONS`, el modo `javascript` y el estilo de comentario `slash` de `scripts/lib/review-dimensions.js` reconocen `.mts`, `.cts` y `.cjs`, con su copia de fixture y las goldens de cada host
+  - **Contrato**: REQ-idd-012 y REQ-idd-015 de `openspec/specs/idd/spec.md` nombran las extensiones con la marca E1.103
+
+**Verificación directa**: `node scripts/check.js` (5386 tests pasando, 0 fallos y 6 omitidos), cifras de la evidencia `run-5` que nombra `checks_cover` de `ospec close`; `ospec check` del cambio en verde, con los fitness checks automáticos de los ADRs; el commit de la funcionalidad dejó `HEAD^{tree}` igual al árbol que dio `ospec close`, y el commit de release pasó `node scripts/check.js --release` sobre ese árbol.
 
 ## [2.199.2] - 2026-12-09
 
