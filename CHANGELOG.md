@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.199.0] - 2026-12-08
+
+### Added
+- El commit de release no repite la batería completa cuando desde la evidencia de ospec check solo cambió lo que escribe close y lo que escribe el propio commit de release, y las cifras de «Verificación directa» salen de una evidencia guardada (release-commit-evidence)
+  - **Por qué**: el commit de release cambia los cuatro manifiestos de versión, el changelog y la versión de referencia del roadmap, así que rompía la cobertura que da `ospec close` y una PR con versión corría `node scripts/check.js` entero dos veces. Las cifras de «Verificación directa» se copiaban del terminal: la evidencia de `check.js` no guardaba ninguna, porque las 20 últimas líneas de su salida eran las de la generación de targets (#606)
+  - **El commit de release**: `node scripts/check.js --release <árbol de close>` compara ese árbol con `HEAD` y, si solo cambiaron las rutas de `RELEASE_PATHS`, corre solo los tests de `RELEASE_TESTS`, los que leen esas rutas del repositorio. Una ruta fuera de la lista, un árbol que no es de este repositorio, cambios sin commit en ficheros seguidos o un test que falla lo hacen salir con código 1, nombrando la causa y pidiendo la batería completa, sin correrla por su cuenta. `scripts/check.test.js` mantiene completa la lista de tests con una detección estática, y `scripts/manifest-sync.test.js` ata `RELEASE_PATHS` a los pasos 1 y 2 del flujo de AGENTS.md
+  - **Las cifras**: `check.js` lee cada fase Node de un segundo reporter TAP, sin dejar de mostrar la salida `spec`, nombra los ficheros de test que fallan e imprime al final la suma de sus fases. Cada run guarda `tests_passed` y `tests_skipped` junto a `tests` (REQ-idd-014), y `checks_cover` de `ospec close` devuelve `runs`, cada corrida de la evidencia con sus cifras (REQ-idd-017). Un estado anterior, sin esos campos, sigue valiendo tal cual
+  - **La entrega**: la regla 5 y el flujo de versión de AGENTS.md y `handbook/idd/entrega.md` piden `check.js --release` antes de empujar el commit de release y copian las cifras de `checks_cover.runs`
+
+**Verificación directa**: `node scripts/check.js` (5374 tests pasando, 0 fallos y 5 omitidos), con los siete targets generados y validados, cifras de la evidencia `run-33` que nombra `checks_cover` de `ospec close`; `ospec check` del cambio en verde, con los fitness checks automáticos de los ADRs y la prueba de compatibilidad del estado; el commit de la funcionalidad dejó `HEAD^{tree}` igual al árbol que dio `ospec close`, y el commit de release pasó `node scripts/check.js --release` sobre ese árbol.
+
 ## [2.198.0] - 2026-12-08
 
 ### Added

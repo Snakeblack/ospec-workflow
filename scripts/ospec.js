@@ -60,7 +60,7 @@ const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStat
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
 const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, counterproofDetects, delegatedAnswers, isIntentAmbiguous } = require("./lib/idd-contract.js");
 const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, runCommand } = require("./lib/idd-exec.js");
-const { CATEGORY_IDS, UI_CATEGORY_IDS, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage } = require("./lib/idd-facts.js");
+const { CATEGORY_IDS, UI_CATEGORY_IDS, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
 const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, nextForChange, nextForProject, retractOffer, statusOf } = require("./lib/idd-next.js");
@@ -712,10 +712,7 @@ function featureCoverage(root, values) {
 }
 
 function runRecord(purpose, command, result, tree, recordedAt, extra = {}) {
-  const record = { purpose, ...extra, command, exit_code: result.exit_code, output_sha256: result.output_sha256, tree, recorded_at: recordedAt };
-  const tests = countTests(result.output_tail);
-  if (tests != null) record.tests = tests;
-  return record;
+  return { purpose, ...extra, command, exit_code: result.exit_code, output_sha256: result.output_sha256, tree, recorded_at: recordedAt, ...testCounts(result.output_tail) };
 }
 
 // --- counterproof (E1.48) ------------------------------------------------------

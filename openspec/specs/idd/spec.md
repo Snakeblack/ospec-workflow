@@ -1551,7 +1551,11 @@ ambiguous intent. A run MUST hold `id`, `purpose` (`checks`, `repro-test`,
 `tdd-red-green`, `migration-test`, `fitness` or `counterproof`), `command`, `exit_code`,
 `output_sha256`, `tree`, `recorded_at` and, for a check, its `name`, and for a
 fitness check of REQ-idd-022, the `ref` (`adr:<id>` or `scenario:<id>`) it
-checks. `tree` MUST digest the
+checks. When the last lines of its output hold a test summary, a run MUST also
+hold the counts it reads: `tests` (the last `tests <n>` line), `tests_passed`
+(the last `pass <n>`) and `tests_skipped` (the last `skipped <n>`), each line
+bare or after `ℹ` or `#` as the Node test runner and TAP print them; a count
+the output does not hold is left out (#606). `tree` MUST digest the
 working tree the run executed on: `HEAD`, the binary diff of tracked files
 against it and the content of untracked files, never what ospec writes under
 `idd/`: the directory of each change and the archive. `idd/config.yaml`, as
@@ -2368,7 +2372,10 @@ hold `covered: true`, the `evidence` id, `tree`, the git tree of the whole
 working tree once archived (tracked and untracked files, never ignored ones,
 `idd/` included, and the review receipts and the turn count as `HEAD` has
 them), which `git rev-parse HEAD^{tree}` prints after committing all of it,
-and `wrote`, the paths close wrote; the text output MUST print
+`wrote`, the paths close wrote, and `runs`, each run of that evidence with
+its `id`, `name`, `command` and the `tests`, `tests_passed` and
+`tests_skipped` it recorded, so a pull request can quote what passed without
+running the checks again (#606); the text output MUST print
 `checks: <evidence> covers this tree; skip them before the push while git rev-parse HEAD^{tree} prints <tree>`.
 Any other edit makes `HEAD^{tree}` differ, and the checks run again. The
 evidence MUST NOT cover the tree when it names a check it skipped (E1.67),
@@ -2387,6 +2394,7 @@ does.
 - WHEN `ospec close` archives it and writes its changelog line
 - THEN `checks_cover` MUST name that evidence, the archive and the changelog,
   and a tree equal to `git rev-parse HEAD^{tree}` once everything is committed
+- AND its `runs` MUST give the tests, passes and skips each check run recorded
 - AND after any other edit is committed, `HEAD^{tree}` MUST differ from it
 - AND when that evidence skipped a check, `checks_cover` MUST NOT cover the
   tree and MUST name the check that did not run

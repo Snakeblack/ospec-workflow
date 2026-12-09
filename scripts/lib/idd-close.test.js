@@ -154,7 +154,16 @@ test("checksCover names the check evidence that covers the tree close leaves, an
   const reads = [];
   const tree = () => (reads.push("tree"), SHA);
   const state = satisfyChecks(openTypo());
-  assert.deepStrictEqual(checksCover(state, { verified: true, wrote, tree }), { covered: true, evidence: "ev-1", tree: SHA, wrote });
+  assert.deepStrictEqual(checksCover(state, { verified: true, wrote, tree }), { covered: true, evidence: "ev-1", tree: SHA, wrote, runs: [{ id: "run-1", name: "test", command: "npm test" }] });
+
+  // #606: a covering result quotes the counts each run of the evidence
+  // recorded, and nothing else of the run; a run of another evidence is not one.
+  const counted = structuredClone(state);
+  Object.assign(counted.runs[0], { tests: 5368, tests_passed: 5363, tests_skipped: 5 });
+  counted.runs.push({ ...counted.runs[0], id: "run-2", name: "lint", command: "npm run lint", tests: 1 });
+  assert.deepStrictEqual(checksCover(counted, { verified: true, wrote, tree }).runs, [
+    { id: "run-1", name: "test", command: "npm test", tests: 5368, tests_passed: 5363, tests_skipped: 5 },
+  ]);
 
   // A check the diff's paths left out never ran on the tree.
   const skipped = structuredClone(state);
@@ -177,6 +186,23 @@ test("checksCover names the check evidence that covers the tree close leaves, an
     throw new Error("fatal: not a git repository");
   };
   assert.deepStrictEqual(checksCover(state, { verified: true, wrote, tree: failing }).reason, "git did not write the tree close leaves: fatal: not a git repository");
+});
+
+// #606: tests_passed and tests_skipped are optional fields a run gains. A state
+// recorded before them stays valid as it is, and close quotes only the counts
+// each run holds; nothing rewrites it.
+test("a state whose runs predate the passed and skipped counts stays valid, and checks_cover quotes only what each run holds (#606)", () => {
+  const tree = () => "c".repeat(40);
+  const before = satisfyChecks(openTypo());
+  before.runs[0].tests = 12;
+  assert.ok(validateState(before).ok, validateState(before).errors.join("; "));
+  assert.deepStrictEqual(JSON.parse(serializeState(before)), before);
+  assert.deepStrictEqual(checksCover(before, { verified: true, wrote: [], tree }).runs, [{ id: "run-1", name: "test", command: "npm test", tests: 12 }]);
+
+  const after = structuredClone(before);
+  Object.assign(after.runs[0], { tests_passed: 11, tests_skipped: 1 });
+  assert.ok(validateState(after).ok, validateState(after).errors.join("; "));
+  assert.deepStrictEqual(checksCover(after, { verified: true, wrote: [], tree }).runs, [{ id: "run-1", name: "test", command: "npm test", tests: 12, tests_passed: 11, tests_skipped: 1 }]);
 });
 
 test("the living document must keep its sections with a plan and decisions", () => {
