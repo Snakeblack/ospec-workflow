@@ -11,6 +11,7 @@ const path = require("node:path");
 
 const { RUN_PURPOSES, validateState } = require("./idd-contract.js");
 const {
+  PRODUCT_FREE_SKIP,
   ceremonyConfig,
   checkVerdict,
   counterproofWarnings,
@@ -27,6 +28,7 @@ const {
   settleImpacts,
   settleMigration,
   settlePair,
+  settleProductFreePairs,
   settleTreeBound,
   skippedCheckWarnings,
 } = require("./idd-check.js");
@@ -291,6 +293,27 @@ test("[E1.48] a pair needs a test in the diff and a counterproof that failed on 
   assert.deepStrictEqual(skipped.state.evidence[0].detail, { red: "run-1", green: "run-2", counterproof_skipped: "the change has no base commit to run it on" });
   assert.ok(validateState(skipped.state).ok, validateState(skipped.state).errors.join("; "));
   assert.deepStrictEqual(counterproofWarnings(skipped.state), ["counterproof skipped for repro-test (ev-1): the change has no base commit to run it on"]);
+});
+
+// E1.127 counterproof-ci-paths: the reason of a pair skipped for a diff
+// without product code names CI configuration, and a pair recorded with the
+// reason before it reopens the same way once the diff changes product code.
+test("[E1.127] a pair skipped for a diff without product code reopens by its reason, before and since it names CI configuration", () => {
+  const before = "the diff changes no product code, only tests, test data or documentation, so the base runs the same product and its red would prove nothing";
+  assert.match(PRODUCT_FREE_SKIP, /^the diff changes no product code, only tests, test data, documentation or CI configuration, /);
+  const runs = recordRuns(openBug(), [reproRun(), reproRun({ exit_code: 0, tree: TREE_B })]);
+  for (const skipped of [PRODUCT_FREE_SKIP, before]) {
+    const paired = settlePair(runs.state, { obligation: "repro-test", runId: "run-2", recordedAt: AT, tests: PAIR_TESTS, counterproof: { skipped } });
+    assert.strictEqual(paired.evidence, "ev-1", skipped);
+    assert.strictEqual(obligation(settleProductFreePairs(paired.state, { productFree: true }), "repro-test").status, "satisfied", skipped);
+    const reopened = settleProductFreePairs(paired.state, { productFree: false });
+    assert.strictEqual(obligation(reopened, "repro-test").status, "pending", skipped);
+    assert.strictEqual(
+      checkVerdict(reopened, { checks: [] }).missing.find((entry) => entry.obligation === "repro-test").reason,
+      "its pair ev-1 ran while the diff changed no product code, and the diff changes product code now: run the same command again so its counterproof runs on the base",
+      skipped,
+    );
+  }
 });
 
 test("[E1.48] the state refuses a counterproof that never failed, and keeps evidence recorded before it", () => {

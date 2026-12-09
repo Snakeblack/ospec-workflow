@@ -1634,8 +1634,10 @@ but a scoped one the change's diff leaves out (E1.67),
 a check being its own control: the counterproof detects the change only while
 they all pass. When one fails, or no check is declared, the worktree cannot be
 shown to run the tests, for lack of a build or a dependency it does not link,
-and the counterproof is inconclusive: its runs are recorded and the evidence
-records the reason in `counterproof_skipped`, naming the check that fails. Each
+or because the base already has the failure the change fixes, and the
+counterproof is inconclusive: its runs are recorded and the evidence records
+the reason in `counterproof_skipped`, naming the check that fails and both
+causes (E1.127). Each
 execution MUST be recorded as a `counterproof` run that also holds the
 `obligation`, the `base`, the `mount` (the digest of what it put on the base,
 nothing for a control), `control: true` for a control and `timed_out` when the
@@ -1650,11 +1652,16 @@ against the base product too or, when it failed the same way as its control,
 that the red does not come from the tests of the diff; the passing run of a
 pair names its counterproof runs. Without a base commit, when the diff adds
 code to a Rust inline test, which shares its file with the product, when the
-diff changes only tests, test data and documentation, so the base runs the
-candidate's own product, or when the base cannot be mounted, the counterproof
-MUST be skipped. A document the project declares is its product, not
-documentation: one matching `contracts.documents` of `idd/config.yaml`, or one
-a pattern of its own `impact:` lists derives a signal from (never a default
+diff changes only tests, test data, documentation and CI configuration, so the
+base runs the candidate's own product, or when the base cannot be mounted, the
+counterproof MUST be skipped. CI configuration is what a CI service reads from
+the repository root: `.github/workflows/**`, `.github/actions/**`,
+`.github/dependabot.yml` or `.yaml`, `.gitlab-ci.yml`, `.circleci/**`,
+`azure-pipelines.yml`, `bitbucket-pipelines.yml` and `Jenkinsfile`, but not the
+product code under them, such as the script of an action, nor the rest of
+`.github/` (E1.127). A document or a CI path the project declares is its
+product: one matching `contracts.documents` of `idd/config.yaml`, or one a
+pattern of its own `impact:` lists derives a signal from (never a default
 pattern, and never a path `impact.exclude` or the default exclusions remove).
 When skipped, the evidence records the reason in `counterproof_skipped`,
 and `run`, `check` and `close` MUST warn about it, as `close` warns about a
@@ -1662,7 +1669,8 @@ counterproof that timed out. A pair skipped for a diff without product code
 says nothing of product code the diff changes later: once it does, `check`
 MUST reopen the obligation, with a reason that asks to run the same command
 again, so a test the base already passes, recorded before the fix, does not
-close the pair. Each unit counts by its latest pair. Evidence
+close the pair; a pair whose reason predates CI configuration reopens the
+same way. Each unit counts by its latest pair. Evidence
 recorded before E1.48 names neither and stays valid.
 
 The state of a change keeps of a run only what the list above names. A check
@@ -2063,6 +2071,18 @@ one `ospec review` returns.
   warn about it
 - AND once the diff changes product code, `check` MUST reopen `repro-test`
   with a reason naming that pair
+
+#### Scenario: A bug fixed in its test beside a CI workflow skips the counterproof
+
+- GIVEN a bug change whose defect is in a test, and whose diff also changes
+  documentation and `.github/workflows/ci.yml`
+- WHEN the test fails, it is fixed and it passes
+- THEN the pair MUST be recorded with `counterproof_skipped` naming CI
+  configuration, and no counterproof MUST run
+- AND once the diff changes the code of an action, such as
+  `.github/actions/setup/index.js`, `check` MUST reopen `repro-test`
+- AND a CI path the project declares in `impact:` or `contracts.documents`
+  MUST count as product, so its counterproof runs
 
 ### Requirement: Contract And Migration Evidence {#REQ-idd-015}
 

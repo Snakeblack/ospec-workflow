@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Un workflow de CI en el diff hace correr la contraprueba de un arreglo que solo toca tests y documentación, y repro-test se rechaza sin rojo posible (counterproof-ci-paths)
+
 ## [2.199.0] - 2026-12-08
 
 ### Added

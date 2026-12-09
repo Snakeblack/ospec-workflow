@@ -818,15 +818,23 @@ function isDeclaredProduct(file, { impact, patterns, contracts } = {}) {
   return Boolean(patterns) && matchesDeclaredImpact(file, impact, patterns);
 }
 
+// CI configuration (E1.127): what a CI service reads from the repository
+// root, never what the tests run locally. Code under it stays product.
+const CI_CONFIG = /^(?:\.github\/(?:workflows|actions)\/|\.github\/dependabot\.ya?ml$|\.gitlab-ci\.yml$|\.circleci\/|azure-pipelines\.yml$|bitbucket-pipelines\.yml$|Jenkinsfile$)/;
+
 /**
- * Whether the diff changes only tests, test data and documentation: on the
- * base, a counterproof would run the candidate's own product. `context` is
- * the project context, whose declared documents are product.
+ * Whether the diff changes only tests, test data, documentation and CI
+ * configuration: on the base, a counterproof would run the candidate's own
+ * product. `context` is the project context, whose declared documents and CI
+ * paths are product.
  */
-function onlyTestsAndDocs(diff, context) {
+function changesNoProduct(diff, context) {
   const tests = new Set(counterproofPaths(diff));
-  const documentation = (file) => classifyPath(file) === "docs" && !isDeclaredProduct(file, context);
-  return tests.size > 0 && (diff.paths || []).every((file) => tests.has(file) || documentation(file));
+  const noProduct = (file) => {
+    const kind = classifyPath(file);
+    return (kind === "docs" || (kind !== "product" && CI_CONFIG.test(file))) && !isDeclaredProduct(file, context);
+  };
+  return tests.size > 0 && (diff.paths || []).every((file) => tests.has(file) || noProduct(file));
 }
 
 /**
@@ -1081,10 +1089,10 @@ module.exports = {
   DEPENDENCY_DIRS,
   EMPTY_TREE,
   IddWorkspaceError,
+  changesNoProduct,
   commitTree,
   counterproofMount,
   counterproofPaths,
-  onlyTestsAndDocs,
   mountCounterproof,
   readArchitecture,
   readBaseConfig,

@@ -1,0 +1,726 @@
+{
+  "schema": "idd-state/v1",
+  "change": "counterproof-ci-paths",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (siguiente ítem del roadmap: E1.127 counterproof-ci-paths, issue #592)",
+    "requested_at": "2026-12-09T00:42:04.452Z",
+    "kind": "bug",
+    "summary": "Un workflow de CI en el diff hace correr la contraprueba de un arreglo que solo toca tests y documentación, y repro-test se rechaza sin rojo posible",
+    "acceptance": "Un diff de tests, documentación y un workflow de CI ya no rechaza repro-test por una contraprueba que no puede dar rojo, o el rechazo explica que el único producto del diff es CI; el aviso del rojo no concluyente no atribuye el fallo de la base solo a lo que le falta al worktree; con tests"
+  },
+  "facts": {
+    "open": [
+      "Comportamiento con un diff de tests, documentación y CI: (a) CI cuenta como no producto y la contraprueba se salta como hoy con la documentación; (b) CI sigue siendo producto y el rechazo de repro-test dice que el único producto del diff es CI; (c) la contraprueba corre y, si pasa en la base y el único producto es CI, el par se acepta como salto en vez de rechazarse. ¿Cuál?",
+      "Rutas que cuentan como CI: ¿solo .github/workflows/**, .github/actions/** y .github/dependabot.yml|yaml, o también los ficheros de otros CI (.gitlab-ci.yml, .circleci/**, azure-pipelines.yml, bitbucket-pipelines.yml, Jenkinsfile)? Todo .github/ no vale: .github/agents, .github/instructions y .github/hooks son producto de Copilot",
+      "Un fichero de código dentro de .github/actions/<x>/ (index.js, entrypoint.sh), que classifyPath ya da como product: ¿sigue siendo producto o pasa a contar como CI?",
+      "Una ruta de CI que el proyecto declara en su impact o en contracts.documents: ¿es producto, como un documento declarado (E1.65), o CI nunca es producto?",
+      "Un test que lee un workflow (scripts/configure/e2e.test.js:80 lee validate-harness.yml): con la opción (a) su par se salta la contraprueba aunque el workflow sea lo que se arregla, igual que hoy un test que lee documentación. ¿Se acepta esa pérdida?",
+      "Otras rutas que hoy salen como other y hacen correr la contraprueba (.gitignore, LICENSE, .editorconfig, .github/ISSUE_TEMPLATE/*, CODEOWNERS): ¿entran en este cambio o se quedan como están?",
+      "Texto de PRODUCT_FREE_SKIP (idd-check.js:27): si pasa a nombrar CI, la evidencia ya registrada con el texto viejo deja de reabrirse (idd-check.js:403 y :574). ¿Se reconocen los dos textos, se añade una constante aparte para CI, o el texto no cambia?",
+      "Aviso del rojo no concluyente (ospec.js:800), que atribuye el fallo de la base a lo que le falta al worktree: ¿se añade a la redacción que la base puede tener ya el fallo que el cambio arregla, se distingue la causa con una comparación nueva, o queda para otro cambio?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/evidencia.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-check.js",
+      "scripts/lib/idd-check.test.js",
+      "scripts/lib/idd-workspace.js",
+      "scripts/lib/idd-workspace.test.js",
+      "scripts/ospec.counterproof.test.js",
+      "scripts/ospec.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La configuración de CI son .github/workflows/**, .github/actions/**, .github/dependabot.yml|yaml, .gitlab-ci.yml, .circleci/**, azure-pipelines.yml, bitbucket-pipelines.yml y Jenkinsfile, desde la raíz del repositorio; dentro de ellas cuenta como CI todo lo que classifyPath no da como código de producto (YAML, manifiestos, Dockerfile), y una ruta de CI que el proyecto declara en impact o en contracts.documents sigue siendo producto",
+      "onlyTestsAndDocs pasa a llamarse changesNoProduct, porque también da por no producto la configuración de CI",
+      "PRODUCT_FREE_SKIP nombra la configuración de CI y PRODUCT_FREE_SKIPS guarda también el texto anterior, para que la evidencia registrada con él se siga reabriendo"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1002
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1002
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1002
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, idd-engine: ADR 0003, 0004, 0005, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1002
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1004
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/idd-workspace.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1004
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La regla de qué rutas son configuración de CI vive en el CLI (changesNoProduct en idd-workspace.js) con sus tests; el handbook la describe sin reimplementarla"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "Un diff de tests, documentación y CI no pide una contraprueba que no puede dar rojo; las señales y obligaciones derivadas no cambian"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "La pareja roja y verde sigue siendo evidencia que el CLI observa; la contraprueba omitida queda en counterproof_skipped con su aviso, y check la reabre si el diff cambia código de producto"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "No añade dependencias ni cambia el runtime; solo una expresión regular en idd-workspace.js"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No toca la separación en disco de SDD e IDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas ni los gates"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No toca la delegación de la construcción en el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No toca la lectura previa delegada en el explorador"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La reapertura reconoce el texto anterior y el nuevo de PRODUCT_FREE_SKIP, así que el mismo estado da el mismo siguiente paso antes y después de actualizar"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "La clasificación de rutas es local y no añade llamadas de red"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff no toca ninguna skill; la regla nueva (changesNoProduct, PRODUCT_FREE_SKIPS) tiene tests en scripts/lib/idd-workspace.test.js y scripts/lib/idd-check.test.js, y su efecto en ospec run y check en scripts/ospec.counterproof.test.js",
+      "recorded_at": "2026-12-09T00:49:18.861Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "git diff de scripts/ no añade URLs, fetch, módulos node:net/http/https/dns ni procesos hijos; la clasificación es una expresión regular sobre la ruta",
+      "recorded_at": "2026-12-09T00:49:19.120Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1002,
+      "answer": "las recomendadas: 1) (a) CI cuenta como no producto y la contraprueba se salta como con la documentación; 2) .github/workflows/**, .github/actions/**, .github/dependabot.yml|yaml, .gitlab-ci.yml, .circleci/**, azure-pipelines.yml, bitbucket-pipelines.yml y Jenkinsfile; 3) el código dentro de .github/actions/<x>/ que classifyPath da como product sigue siendo producto, solo YAML y configuración cuentan como CI; 4) una ruta de CI declarada en impact o contracts.documents es producto, como E1.65; 5) se acepta que un test que lee un workflow se salte la contraprueba; 6) .gitignore, LICENSE, .editorconfig, ISSUE_TEMPLATE y CODEOWNERS se quedan como están; 7) PRODUCT_FREE_SKIP pasa a nombrar CI y la reapertura reconoce el texto viejo y el nuevo; 8) el aviso del rojo no concluyente añade que la base puede tener ya el fallo que el cambio arregla",
+      "source": "user",
+      "resolved_at": "2026-12-09T00:43:27.742Z",
+      "resolved_turn": 1003
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-09T00:47:58.576Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "detail": {
+        "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "detail": {
+        "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+        "check": "ev-2",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-check.test.js",
+          "scripts/lib/idd-workspace.test.js",
+          "scripts/ospec.counterproof.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0010 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-09T00:51:31.076Z",
+      "detail": {
+        "run": "run-15",
+        "tree": "sha256:c95e672c327bfc9cd4a05aad4dcc0b950261607c56cb957755961471594f2448",
+        "plan": "Ningún state.yaml se migra: la evidencia ya registrada guarda en counterproof_skipped el texto anterior de PRODUCT_FREE_SKIP, y PRODUCT_FREE_SKIPS reconoce los dos textos, así que settleProductFreePairs y pairReason reabren igual una pareja registrada antes; el texto del rojo no concluyente solo es un aviso que nada vuelve a leer. Vuelta atrás: revertir el commit; la evidencia con el texto nuevo dejaría de reabrirse, pero sigue siendo válida"
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "detail": {
+        "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+        "runs": [
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "detail": {
+        "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+        "check": "ev-6",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-check.test.js",
+          "scripts/lib/idd-workspace.test.js",
+          "scripts/ospec.counterproof.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0010 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+        "fitness": [
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-09T00:54:13.975Z",
+      "detail": {
+        "run": "run-26",
+        "tree": "sha256:b873f6c0d417a7a279dfb4cb0a1e2b4f316f1b12ef7cc5ae9d8c1f4053afe37a",
+        "plan": "Ningún state.yaml se migra: la evidencia ya registrada guarda en counterproof_skipped el texto anterior de PRODUCT_FREE_SKIP, y PRODUCT_FREE_SKIPS reconoce los dos textos, así que settleProductFreePairs y pairReason reabren igual una pareja registrada antes; el texto del rojo no concluyente solo es un aviso que nada vuelve a leer. Vuelta atrás: revertir el commit; la evidencia con el texto nuevo dejaría de reabrirse, pero sigue siendo válida"
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-09T00:54:20.341Z"
+    }
+  ],
+  "base": "412555fe7cf74b5449ee52257c430474b4959cc5",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"E1\\.127|base cannot run its own checks|fixed in its test alone\" scripts/lib/idd-workspace.test.js scripts/lib/idd-check.test.js scripts/ospec.counterproof.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:3d30e1d3c121a6ac80c4c6cd5c8df19b5381484cf4f9157121f23d94d55bd111",
+      "tree": "sha256:45929c00b498d306bba9d5864dea2afe4201a99974b925b887264195ec7c3e69",
+      "recorded_at": "2026-12-09T00:47:10.203Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"E1\\.127|base cannot run its own checks|fixed in its test alone\" scripts/lib/idd-workspace.test.js scripts/lib/idd-check.test.js scripts/ospec.counterproof.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9968d06c42a6c4a047a946de41ac3cb24f0eec904a7ff095ea70b5ea276008fc",
+      "tree": "sha256:11170788819aa84f73d005788529f88fdfd9738ab43a014bb37bc927fec2b3f2",
+      "recorded_at": "2026-12-09T00:47:58.576Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "412555fe7cf74b5449ee52257c430474b4959cc5",
+      "mount": "sha256:8c9277cb2ad7ca557dc004dced3beade5a3b9ba20244ee0c2eccf68c830f1d67",
+      "command": "node --test --test-name-pattern=\"E1\\.127|base cannot run its own checks|fixed in its test alone\" scripts/lib/idd-workspace.test.js scripts/lib/idd-check.test.js scripts/ospec.counterproof.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:df1a92646f4e0c9e67fc8c8c6165da0f787802a9cc480bf25f283368eee434ed",
+      "tree": "sha256:11170788819aa84f73d005788529f88fdfd9738ab43a014bb37bc927fec2b3f2",
+      "recorded_at": "2026-12-09T00:47:58.576Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "412555fe7cf74b5449ee52257c430474b4959cc5",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=\"E1\\.127|base cannot run its own checks|fixed in its test alone\" scripts/lib/idd-workspace.test.js scripts/lib/idd-check.test.js scripts/ospec.counterproof.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:12f7339ddf830b4be477173c1c6932bee02a9fbd6b832b28b1f1208dfddd69d1",
+      "tree": "sha256:11170788819aa84f73d005788529f88fdfd9738ab43a014bb37bc927fec2b3f2",
+      "recorded_at": "2026-12-09T00:47:58.576Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7147e2158d5c506d757da8f0167107a80c433389e59cda06eb970215a2ff7e5c",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "tests": 5382,
+      "tests_passed": 5377,
+      "tests_skipped": 5
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9d9fb1bff0c31f8a8b1a90ce7fd52bf3b29c54045f1acb84441abf5fbaab3ce0",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f179f6a3d785c0e92c765fb631915a5451119013624787fef7b135364c8a62c7",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0c970ddb73fc51ad2d4539d53fc7c03adf15215c290d2f717657f9e9785d1810",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d062122d5ebb60a05cc54ee8bfbceec8f0f2fdc637fda3867f3ffb33e5946bb3",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b4c3b9f071495c8fff2e5492ee0f8e4a0fb787e75863cf5374b81b914a0dd9e8",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "tests": 69,
+      "tests_passed": 69,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:56c3ac6d9b7102c974181d1820e0ea108664a444897db5d30f0d91ec6a36806c",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:080d56d191d79f4b03925ae7895d6b8781a704d56fbf995f89e604233b07e4ee",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b2931fb1fd959542473a24fdf6d2ae613c13a74c0b5e0496ed79e62213c18cff",
+      "tree": "sha256:eddf3d116fd50dc6d36789a008a3884742aacdf5a0e96dccf4da1220652b615a",
+      "recorded_at": "2026-12-09T00:51:11.321Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern=\"E1\\.127\" scripts/lib/idd-check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fba3b6f2b6b3a5f493b889fb4d76b434ebd7f81d04e4ed50cd1b9d6827afe808",
+      "tree": "sha256:c95e672c327bfc9cd4a05aad4dcc0b950261607c56cb957755961471594f2448",
+      "recorded_at": "2026-12-09T00:51:31.076Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:45208be1ba76607c2619ea41bfe54dd289cab14c77553b37998395b455675a62",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "tests": 5382,
+      "tests_passed": 5377,
+      "tests_skipped": 5
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:62d99e8dee9ce9189fd17d08ae2136e0f1fb617a55e26fc34109c036da4ea4b6",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dbad1da7d703d1166528494ff8e3c636a5ed4d54c30916b39dce1b60bca6722c",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z"
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b422f7f99412b3c1eba512c493b8e41db8e753aa6d0ae6a161a426398e081cf4",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9e440f2047f9a930a19bc99dfedbb5d9fe4a1168e8632efa132fc43a7517a182",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0b820735930edfd19723975a8136ee17f17a79388d333956338928be89edc4de",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "tests": 69,
+      "tests_passed": 69,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6d2914dd70acc1b848cd6d25e7fafa261c1afc46a9bf6ff0f2904f08a5febacc",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7349e91616b16979ebf94e84cdacf9428c2fa6f2e2353cbd2e763a2d32c05bb9",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1c6f38cf1d05efe6a1812e2c259efa2fd943c0a5beaae94bd0483589636819fb",
+      "tree": "sha256:01e9567f53548b7ad31ffc0c405caafe8164c21e2459d9c3e871ac2f5d09b833",
+      "recorded_at": "2026-12-09T00:53:56.868Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern=\"E1\\.127\" scripts/lib/idd-check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b1c2133c45754913dc188ca9f79190846d4564abc9d8c4d743aebbeede78e882",
+      "tree": "sha256:b873f6c0d417a7a279dfb4cb0a1e2b4f316f1b12ef7cc5ae9d8c1f4053afe37a",
+      "recorded_at": "2026-12-09T00:54:13.975Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-09T00:54:20.341Z"
+}

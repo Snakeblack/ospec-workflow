@@ -193,7 +193,7 @@ test("[E1.48] a counterproof whose base cannot run its own checks proves nothing
     ["node --test test/eleven.test.js", true, true],
     ["node --test", true, true],
   ]);
-  const reason = `check test fails on the base without the tests of the diff (counterproof ${runs[2].id}): the worktree lacks something the tests need, such as a build or a dependency it does not link, so the red proves nothing`;
+  const reason = `check test fails on the base without the tests of the diff (counterproof ${runs[2].id}): the worktree lacks something the tests need, such as a build or a dependency it does not link, or the base already has the failure the change fixes, so the red proves nothing`;
   assert.strictEqual(green.evidence, "ev-1", JSON.stringify(green.missing));
   assert.strictEqual(green.counterproof.skipped, reason);
   assert.ok(green.warnings.includes(`counterproof skipped: ${reason}`), JSON.stringify(green.warnings));
@@ -285,7 +285,7 @@ test("[E1.48] a bug fixed in its test alone closes its pair with the counterproo
   assert.strictEqual(run().json.run.exit_code, 1);
   writeFile(root, "test/pages.js", `${VERIFY.replace("pages !== 2", "pages !== 1")}\n`);
   const green = run().json;
-  const reason = "the diff changes no product code, only tests, test data or documentation, so the base runs the same product and its red would prove nothing";
+  const reason = "the diff changes no product code, only tests, test data, documentation or CI configuration, so the base runs the same product and its red would prove nothing";
   assert.strictEqual(green.evidence, "ev-1", JSON.stringify(green.missing));
   assert.deepStrictEqual(green.counterproof, { skipped: reason });
   assert.ok(green.warnings.includes(`counterproof skipped: ${reason}`), JSON.stringify(green.warnings));
@@ -299,6 +299,32 @@ test("[E1.48] a bug fixed in its test alone closes its pair with the counterproo
     reopened.missing.find((entry) => entry.obligation === "repro-test").reason,
     "its pair ev-1 ran while the diff changed no product code, and the diff changes product code now: run the same command again so its counterproof runs on the base",
   );
+});
+
+// E1.127 counterproof-ci-paths: a CI workflow changes nothing the tests run
+// locally, so a fix confined to its test closes its pair beside one (#592).
+test("[E1.127] a bug fixed in its test beside a CI workflow closes its pair with the counterproof skipped, until the diff changes the code of an action", (t) => {
+  const { root, git } = project(t, { checks: "checks:\n  test: node test/pages.js\n" });
+  writeFile(root, "test/pages.js", `${VERIFY}\n`);
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "a wrong test");
+  ospec(root, ...OPEN_BUG);
+  ospec(root, "signals", "--change", "fix-pagination", "--path", "test/pages.js", "--path", "README.md", "--path", ".github/workflows/ci.yml");
+  const run = () => ospec(root, "run", "--change", "fix-pagination", "--obligation", "repro-test", "--command", "node test/pages.js", "--json");
+  writeFile(root, "README.md", "One page.\n");
+  writeFile(root, ".github/workflows/ci.yml", "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: node test/pages.js\n");
+  assert.strictEqual(run().json.run.exit_code, 1);
+  writeFile(root, "test/pages.js", `${VERIFY.replace("pages !== 2", "pages !== 1")}\n`);
+  const green = run().json;
+  assert.strictEqual(green.evidence, "ev-1", JSON.stringify(green.missing));
+  assert.deepStrictEqual(green.counterproof, { skipped: PRODUCT_FREE_SKIP });
+  assert.ok(!stateOf(root, "fix-pagination").runs.some((entry) => entry.purpose === "counterproof"), "nothing ran on the base");
+  assert.strictEqual(ospec(root, "check", "--change", "fix-pagination", "--json").json.verdict, "ready");
+
+  // The code of an action is product, so the pair says nothing of it.
+  writeFile(root, ".github/actions/setup/index.js", "module.exports = 1;\n");
+  const reopened = ospec(root, "check", "--change", "fix-pagination", "--json").json;
+  assert.match(reopened.missing.find((entry) => entry.obligation === "repro-test").reason, /^its pair ev-1 ran while the diff changed no product code/);
 });
 
 // E1.64 idd-config-in-diff: idd/config.yaml is a file of the project, so a

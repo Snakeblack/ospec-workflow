@@ -23,8 +23,10 @@ const EVIDENCE_BY_OBLIGATION = new Map(OBLIGATIONS.map((obligation) => [obligati
 const PAIR_OBLIGATIONS = Object.freeze(["repro-test", "tdd-red-green"]);
 const PAIR_MOMENT = Object.freeze({ "repro-test": "the fix", "tdd-red-green": "the code" });
 // Why a pair skips its counterproof while its diff changes only tests, test
-// data and documentation (E1.48).
-const PRODUCT_FREE_SKIP = "the diff changes no product code, only tests, test data or documentation, so the base runs the same product and its red would prove nothing";
+// data, documentation and CI configuration (E1.48, E1.127).
+const PRODUCT_FREE_SKIP = "the diff changes no product code, only tests, test data, documentation or CI configuration, so the base runs the same product and its red would prove nothing";
+// The same reason as evidence recorded before E1.127 names it.
+const PRODUCT_FREE_SKIPS = Object.freeze([PRODUCT_FREE_SKIP, "the diff changes no product code, only tests, test data or documentation, so the base runs the same product and its red would prove nothing"]);
 // What a test the diff adds is (B3, E1.53, #488), for the refusals that find
 // none: without it an agent whose test has an extension ospec does not count
 // cannot tell why.
@@ -400,7 +402,7 @@ function settleProductFreePairs(state, { productFree }) {
       const entry = next.evidence.find((item) => item.id === id);
       latest.set(runs.get(entry?.detail?.green)?.unit ?? null, entry);
     }
-    if ([...latest.values()].some((entry) => entry?.detail?.counterproof_skipped === PRODUCT_FREE_SKIP)) reopen(target);
+    if ([...latest.values()].some((entry) => PRODUCT_FREE_SKIPS.includes(entry?.detail?.counterproof_skipped))) reopen(target);
   }
   return next;
 }
@@ -571,7 +573,7 @@ function pairReason(state, obligationId) {
   }
   const refused = runs.filter((run) => run.exit_code === 0 && pairRed(all, run)).at(-1);
   const reopened = state.evidence.filter((entry) => entry.obligation === obligationId && entry.detail?.green === refused?.id).at(-1);
-  if (reopened?.detail?.counterproof_skipped === PRODUCT_FREE_SKIP) {
+  if (PRODUCT_FREE_SKIPS.includes(reopened?.detail?.counterproof_skipped)) {
     return `its pair ${reopened.id} ran while the diff changed no product code, and the diff changes product code now: run the same command again so its counterproof runs on the base`;
   }
   const same = refused?.counterproof?.length ? sameRed(state, refused.counterproof) : null;

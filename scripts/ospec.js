@@ -120,10 +120,10 @@ const { withFileLock } = require("./lib/ospec-state.js");
 const {
   EMPTY_TREE,
   IddWorkspaceError,
+  changesNoProduct,
   commitTree,
   counterproofMount,
   counterproofPaths,
-  onlyTestsAndDocs,
   mountCounterproof,
   readArchitecture,
   readBaseConfig,
@@ -724,13 +724,14 @@ const COUNTERPROOF_TIMEOUT_MS = 10 * 60 * 1000;
  * of the diff on top, until one fails where its control, the same command on
  * a worktree of the base alone, passed or failed another way (E1.48). When the
  * control failed another way, the declared `checks` run as controls too: one
- * failing means the worktree cannot run the tests, so the counterproof is
- * inconclusive. A command already counterproved on the same base and mount,
- * or controlled on the same base, reuses that run. It runs outside the state
+ * failing means the worktree cannot run the tests or the base already has the
+ * failure the change fixes, so the counterproof is inconclusive. A command
+ * already counterproved on the same base and mount, or controlled on the same
+ * base, reuses that run. It runs outside the state
  * lock; without a base, when the diff adds code to a Rust inline test or
  * changes no product code, or when the base cannot be mounted, it is skipped
- * with the reason. A document the project `context` declares is product
- * (E1.65).
+ * with the reason. A document or a CI path the project `context` declares is
+ * product (E1.65, E1.127).
  */
 function runCounterproof(root, state, { diff, commands, checks = [], context }) {
   if (!state.base) return { skipped: "the change has no base commit to run it on" };
@@ -739,7 +740,7 @@ function runCounterproof(root, state, { diff, commands, checks = [], context }) 
   // A fix confined to its tests leaves the base product as the candidate's,
   // so nothing tells the two apart; check reopens the pair once the diff
   // changes product code.
-  if (onlyTestsAndDocs(diff, context)) return { skipped: PRODUCT_FREE_SKIP };
+  if (changesNoProduct(diff, context)) return { skipped: PRODUCT_FREE_SKIP };
   const paths = counterproofPaths(diff);
   const mount = counterproofMount(root, paths);
   const controlMount = counterproofMount(root, []);
@@ -793,11 +794,13 @@ function runCounterproof(root, state, { diff, commands, checks = [], context }) 
 }
 
 // Why a counterproof that ran proves nothing (E1.48): a declared check fails
-// on the base alone, or no check says whether it runs its own tests.
+// on the base alone, or no check says whether it runs its own tests. A check
+// that fails on the base tells no missing build from the defect the change
+// fixes (E1.127).
 function inconclusiveReason(inconclusive, results) {
   if (!inconclusive.check) return "no declared check tells whether the base runs its own tests, so the red of the counterproof proves nothing";
   const control = results.find((result) => result.control && result.command.trim() === inconclusive.check.command.trim());
-  return `check ${inconclusive.check.name} fails on the base without the tests of the diff (counterproof ${control.id}): the worktree lacks something the tests need, such as a build or a dependency it does not link, so the red proves nothing`;
+  return `check ${inconclusive.check.name} fails on the base without the tests of the diff (counterproof ${control.id}): the worktree lacks something the tests need, such as a build or a dependency it does not link, or the base already has the failure the change fixes, so the red proves nothing`;
 }
 
 /**
@@ -933,7 +936,7 @@ function settleCheck(stored, { context, inputs, outcome, checks, fitnessRuns, ch
   const settled = settleChecks(counterproved?.state ?? fitnessRecorded.state, { tree: checkTree, runIds: recorded.ids, recordedAt, skipped });
   const tested = settleBoundary(settled.state, { tree: checkTree, runIds: recorded.ids, recordedAt, tests: addedTests(inputs.diff), counterproof: counterproved?.proof ?? null });
   if (tested.reason) reasons["boundary-tests"] = tested.reason;
-  const bound = settleTreeBound(settleProductFreePairs(tested.state, { productFree: onlyTestsAndDocs(inputs.diff, context) }), { tree });
+  const bound = settleTreeBound(settleProductFreePairs(tested.state, { productFree: changesNoProduct(inputs.diff, context) }), { tree });
   const contract = settleContract(bound, { tree: checkTree, checkEvidence: settled.evidence, ...outcome.contractPaths, recordedAt });
   if (contract.reason) reasons["contract-spec-and-test"] = contract.reason;
   const impacts = fitnessDeferred
