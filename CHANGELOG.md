@@ -7,11 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- Las fricciones del harness (E1.115, E1.117 a E1.120) pasan por delante de la instalación en los hosts y el cierre del modo automático (E1.123, tramo 6 de E1.111, E1.122 y tramo 7) (roadmap-frictions-first)
+## [2.199.2] - 2026-12-09
 
 ### Fixed
-- persistent-data sale solo de escrituras que el diff añade, cambia o alcanza desde el código que toca, no de las que un fichero tocado o un módulo importado ya tenían en otras funciones (#572) (persistent-data-scope)
+- `persistent-data` sale solo de las escrituras que el diff añade, cambia o alcanza desde el código que toca, no de las que un fichero tocado o un módulo importado ya tenían en otras funciones (#572) (persistent-data-scope)
+  - **Por qué**: cambiar el texto de uso de `scripts/ospec.js` derivaba la señal, porque el fichero escribe en otras funciones e importa medio CLI. Los tramos de E1.110 cargaron `migration-compat-and-test` con hasta 29 hits sin tocar ningún formato persistido
+  - **En el fichero tocado**: cuenta la escritura que el diff añade o quita (la quitada sale como `<fichero> removes <etiqueta>`), la sentencia de nivel superior que cambia cuando escribe y la constante de nivel superior que cambia cuando una sentencia que escribe la nombra. Las sentencias se leen por sangría, sin parser: una clase es una sola, un template literal de JS o un string de triple comilla de Python sigue en su sentencia y una línea que solo tiene un comentario no cuenta
+  - **El salto de import**: cuenta el nombre importado por ruta relativa que la sentencia cambiada usa, llamado o pasado como valor, cuando la sentencia que lo define en su módulo, o lo que esta nombra del mismo módulo, escribe; el hit cita esa escritura. `readSources` (`scripts/lib/idd-workspace.js`) guarda qué nombre toma del módulo cada nombre importado; usar el módulo entero, o un nombre que no define, cuenta todas sus escrituras, y una línea de import no usa nada
+  - **Sin el texto del fichero** (enlace simbólico, binario o demasiado grande) solo cuentan las escrituras que el diff añade o quita
+  - **Las respuestas ya registradas**: las claves `adds`, `uses` e `imports` no cambian y, para el mismo diff, los hits son un subconjunto de los de antes, así que una retirada con la respuesta del usuario sigue cubriendo; solo una escritura quitada vuelve a preguntar
+  - **Medido** con la regla anterior y la nueva: los commits de E1.110 bajan de 23, 29, 18 y 19 hits a uno, la escritura real de la salida estándar de `runProcess`; en las 88 entregas del banco con commits las dos derivan la señal en las mismas 15
+  - **Contrato**: REQ-idd-012 de `openspec/specs/idd/spec.md`, con dos escenarios nuevos, y `handbook/idd/flujo-idd.md`
+
+### Changed
+- Las fricciones del harness (E1.115, E1.117 a E1.120) pasan por delante de la instalación en los hosts y el cierre del modo automático (E1.123, tramo 6 de E1.111, E1.122 y tramo 7) en el roadmap, porque esos hosts no se pueden verificar hoy (roadmap-frictions-first)
+
+**Verificación directa**: `node scripts/check.js` (5382 tests pasando, 0 fallos y 6 omitidos), cifras de la evidencia `run-22` que nombra `checks_cover` de `ospec close`; `ospec check` del cambio en verde, con los fitness checks automáticos de los ADRs y la prueba de compatibilidad de las respuestas registradas; el commit de la funcionalidad dejó `HEAD^{tree}` igual al árbol que dio `ospec close`, y el commit de release pasó `node scripts/check.js --release` sobre ese árbol.
 
 ## [2.199.1] - 2026-12-09
 
