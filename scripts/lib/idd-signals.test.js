@@ -288,6 +288,206 @@ test("impact.exclude silences persistent data from content, on the touched file 
   assert.strictEqual(persistent(["src/hosts/**", "src/cli.js"]), undefined);
 });
 
+// #572: one edit of `base` at line `at` (from 0), as readGitDiff gives it.
+function editDiff(file, base, at, removed, added, source = {}) {
+  const lines = [...base.slice(0, at), ...added, ...base.slice(at + removed)];
+  return {
+    paths: [file],
+    addedLines: { [file]: added },
+    addedLineNumbers: { [file]: added.map((_, index) => at + index + 1) },
+    removedLines: { [file]: base.slice(at, at + removed) },
+    removedLineNumbers: { [file]: base.slice(at, at + removed).map((_, index) => at + index + 1) },
+    sources: { [file]: { lines, imports: {}, names: {}, base, ...source } },
+  };
+}
+
+test("[#572] a changed line reaches the writes of its top-level statement, by indentation in any language", () => {
+  const { persistentHits } = require("./idd-signals.js");
+  const keys = (diff) => persistentHits(diff, patternsFor()).map((hit) => hit.key);
+  const go = [
+    "package store",
+    "",
+    'import "os"',
+    "",
+    "const (",
+    '\tstateFile = "state.json"',
+    "\tmode      = 0o600",
+    ")",
+    "",
+    'var usage = "usage: tasks add"',
+    "",
+    "func save(data []byte) error {",
+    "\t// one file per project",
+    "\treturn os.WriteFile(stateFile, data, mode)",
+    "}",
+    "",
+    "func help() string {",
+    "\treturn usage",
+    "}",
+  ];
+  const save = "store/store.go uses os.WriteFile: return os.WriteFile(stateFile, data, mode)";
+  assert.deepStrictEqual(keys(editDiff("store/store.go", go, 9, 1, ['var usage = "usage: tasks add <title>"'])), [], "a constant no write names");
+  assert.deepStrictEqual(keys(editDiff("store/store.go", go, 17, 1, ['\treturn usage + "\\n"'])), [], "a unit that writes nothing");
+  assert.deepStrictEqual(keys(editDiff("store/store.go", go, 12, 1, ["\t// a file per project"])), [], "a comment");
+  assert.deepStrictEqual(keys(editDiff("store/store.go", go, 5, 1, ['\tstateFile = "tasks.json"'])), [save], "a constant of a const block the write names");
+  assert.deepStrictEqual(keys(editDiff("store/store.go", go, 12, 0, ["\tdata = append(data, '\\n')"])), [save], "a line added to the unit that writes");
+
+  // Braces on their own line go on with the statement; a class is one unit.
+  const cs = [
+    "public class Store",
+    "{",
+    '    private const string Path = "tasks.json";',
+    "",
+    "    public void Save(string text)",
+    "    {",
+    "        File.WriteAllText(Path, text);",
+    "    }",
+    "",
+    '    public string Help() => "usage";',
+    "}",
+    "",
+    "public static class Usage",
+    "{",
+    '    public const string Text = "usage";',
+    "}",
+  ];
+  assert.deepStrictEqual(keys(editDiff("src/Store.cs", cs, 9, 1, ['    public string Help() => "usage: tasks";'])), ["src/Store.cs uses File.WriteAllText: File.WriteAllText(Path, text);"]);
+  assert.deepStrictEqual(keys(editDiff("src/Store.cs", cs, 14, 1, ['    public const string Text = "usage: tasks";'])), [], "another class");
+
+  // Python: a triple-quoted string at the margin stays in its statement.
+  const py = ["import os", "", "def readme(path):", '    os.WriteFile(path, """# Tasks', "Run tasks add.", '""")', "", 'HELP = """usage', "tasks add", '"""'];
+  assert.deepStrictEqual(keys(editDiff("app/readme.py", py, 4, 1, ["Run tasks add <title>."])), ['app/readme.py uses os.WriteFile: os.WriteFile(path, """# Tasks']);
+  assert.deepStrictEqual(keys(editDiff("app/readme.py", py, 8, 1, ["tasks add <title>"])), [], "the text of another statement");
+});
+
+test("[#572] the import hop needs a use of the module that writes, and the file's own text", () => {
+  const { persistentHits } = require("./idd-signals.js");
+  const keys = (diff) => persistentHits(diff, patternsFor()).map((hit) => hit.key);
+  const cli = ['const { save } = require("./store.js");', "const store = require('./store.js');", "", "function add(data) {", "  data.n += 1;", "  save(data);", "}", "", "function list(data) {", "  return data.n;", "}", "", "function sync(data) {", "  data.n = 0;", "  store.flush?.(data);", "}"];
+  const imports = { "src/store.js": ["function save(data) {", "  fs.writeFileSync(F, JSON.stringify(data));", "}"] };
+  const hop = "src/cli.js imports src/store.js, which uses writeFile: fs.writeFileSync(F, JSON.stringify(data));";
+  const named = { imports, names: { "src/store.js": { save: "save", store: null } } };
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 4, 1, ["  data.n += 2;"], named)), [hop], "a named import called in the unit");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 13, 1, ["  data.n = -1;"], named)), [hop], "a member the module does not define: all of it");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 9, 1, ["  return data.n + 1;"], named)), [], "a unit that calls nothing of it");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 5, 1, [], named)), [hop], "a call the diff removes");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 9, 1, ["  return data.n + 1;"], { imports, names: { "src/store.js": null } })), [hop], "names unknown: any changed code");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 9, 1, ["  return data.n + 1;"], { imports })), [hop], "names never read: any changed code");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 4, 1, ["  data.n += 2;"], { imports, names: { "src/store.js": {} } })), [], "a side-effect import");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 3, 0, ["// adds one"], { imports, names: { "src/store.js": null } })), [], "only a comment changes");
+
+  // Without the file's text only the writes the diff adds or removes count.
+  const blind = { paths: ["src/big.js", "src/gone.js"], addedLines: { "src/big.js": ["fs.writeFileSync(F, d);", "run();"] }, removedLines: { "src/gone.js": ["fs.appendFileSync(L, d);", "run();"] } };
+  assert.deepStrictEqual(keys(blind), ["src/big.js adds writeFile: fs.writeFileSync(F, d);", "src/gone.js removes writeFile: fs.appendFileSync(L, d);"]);
+  // A new file adds every line, so every write and every call reaches.
+  const created = { paths: ["src/cli.js"], addedLines: { "src/cli.js": cli }, sources: { "src/cli.js": { lines: cli, ...named } } };
+  assert.deepStrictEqual(keys(created), [hop]);
+});
+
+test("[#572] the import hop reaches only the writes of what the changed code uses of the module", () => {
+  const { persistentHits } = require("./idd-signals.js");
+  const keys = (diff) => persistentHits(diff, patternsFor()).map((hit) => hit.key);
+  const store = [
+    'const fs = require("node:fs");',
+    'const F = "tasks.json";',
+    "",
+    "function load() {",
+    '  return JSON.parse(fs.readFileSync(F, "utf8"));',
+    "}",
+    "",
+    "function writeJson(file, data) {",
+    "  fs.writeFileSync(file, JSON.stringify(data));",
+    "}",
+    "",
+    "function save(data) {",
+    "  writeJson(F, data);",
+    "}",
+    "",
+    "function log(line) {",
+    '  fs.appendFileSync("log.txt", line);',
+    "}",
+    "",
+    "module.exports = { load, save, persist: save, log };",
+  ];
+  const cli = [
+    'const { load, save, persist } = require("./store.js");',
+    "const store = require('./store.js');",
+    "",
+    "function list() {",
+    "  return load().n;",
+    "}",
+    "",
+    "function add(data) {",
+    "  data.n += 1;",
+    "  save(data);",
+    "}",
+    "",
+    "function keep(data) {",
+    "  data.n = 0;",
+    "  persist(data);",
+    "}",
+    "",
+    "function count() {",
+    "  const data = {};",
+    "  return store.load().n;",
+    "}",
+    "",
+    "function all(data) {",
+    "  data.n = 3;",
+    "  store(data);",
+    "}",
+    "",
+    "function later(data, write = save) {",
+    "  data.n = 6;",
+    "  write(data);",
+    "}",
+  ];
+  const source = { imports: { "src/store.js": store }, names: { "src/store.js": { load: "load", save: "save", persist: "persist", store: null } } };
+  const json = "src/cli.js imports src/store.js, which uses writeFile: fs.writeFileSync(file, JSON.stringify(data));";
+  const log = 'src/cli.js imports src/store.js, which uses writeFile: fs.appendFileSync("log.txt", line);';
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 4, 1, ["  return load().n + 1;"], source)), [], "a name that only reads");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 8, 1, ["  data.n += 2;"], source)), [json], "a write through a helper of the module, and no other");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 13, 1, ["  data.n = 1;"], source)), [json], "a name the module exports under another");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 18, 1, ["  const data = { n: 0 };"], source)), [], "a member of the module itself that only reads");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 23, 1, ["  data.n = 5;"], source)), [json, log], "the module itself called: all of it");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 28, 1, ["  data.n = 7;"], source)), [json], "a name passed on, not called");
+  assert.deepStrictEqual(keys(editDiff("src/cli.js", cli, 0, 1, ['const { save, persist, load } = require("./store.js");'], source)), [], "only the import line changes");
+});
+
+// #572: the answers state.yaml already holds keep their keys. For the same
+// diff the hits are now a subset of those the rule before recorded, so an
+// answer keeps covering until the diff holds a hit it never saw.
+test("[#572] an answer recorded before #572 keeps retracting persistent data, until the diff removes a write", () => {
+  const { persistentHits } = require("./idd-signals.js");
+  const intent = { kind: "bug", summary: "s", acceptance: "a" };
+  const patterns = patternsFor();
+  const base = [
+    'const { save } = require("./store.js");',
+    'const TITLE = "Report";',
+    "function report(out) {",
+    "  fs.writeFileSync(out, TITLE);",
+    "}",
+    "function log(line) {",
+    "  fs.appendFileSync(LOG, line);",
+    "}",
+  ];
+  const source = { imports: { "src/store.js": ["function save(d) {", "  fs.writeFileSync(F, d);", "}"] }, names: { "src/store.js": { save: "save" } } };
+  // What the rule before #572 recorded for a new title: every write of the
+  // file and of the module it imports.
+  const recorded = [
+    "src/report.js uses writeFile: fs.writeFileSync(out, TITLE);",
+    "src/report.js uses writeFile: fs.appendFileSync(LOG, line);",
+    "src/report.js imports src/store.js, which uses writeFile: fs.writeFileSync(F, d);",
+  ];
+  const retracted = [{ id: "persistent-data", reason: "persistent data: src/report.js uses writeFile", source: "diff", retract_reason: "no stored data", hits: recorded, answer: "No stored data.", answer_source: "user" }];
+  const persistent = (diff) => deriveSignals({ intent, diff, patterns, retracted }).signals.find((s) => s.id === "persistent-data");
+
+  const title = editDiff("src/report.js", base, 1, 1, ['const TITLE = "Sales";'], source);
+  assert.deepStrictEqual(persistentHits(title, patterns).map((hit) => hit.key), [recorded[0]]);
+  assert.strictEqual(persistent(title), undefined, "the recorded answer covers it");
+  assert.ok(persistent(editDiff("src/report.js", base, 6, 1, [], source)), "a removed write it never saw brings the signal back");
+});
+
 // #416: a build script writes the build output, not persistent data.
 test("a build script derives no persistent data from content unless impact.defaults is false", () => {
   const intent = { kind: "feature", summary: "s", acceptance: "a" };

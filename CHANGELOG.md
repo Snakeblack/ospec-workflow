@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Las fricciones del harness (E1.115, E1.117 a E1.120) pasan por delante de la instalación en los hosts y el cierre del modo automático (E1.123, tramo 6 de E1.111, E1.122 y tramo 7) (roadmap-frictions-first)
 
+### Fixed
+- persistent-data sale solo de escrituras que el diff añade, cambia o alcanza desde el código que toca, no de las que un fichero tocado o un módulo importado ya tenían en otras funciones (#572) (persistent-data-scope)
+
 ## [2.199.1] - 2026-12-09
 
 ### Fixed

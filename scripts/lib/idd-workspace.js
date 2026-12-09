@@ -238,7 +238,8 @@ function headerPath(line, prefix) {
 }
 
 // The added lines of each file by its new path, with the number each one has
-// in the new file, and the removed ones by its old path (B9). Headers come
+// in the new file, and the removed ones by its old path (B9), with the number
+// each one had in the old file. Headers come
 // before the first hunk of a file, so a `+++` or `---` inside a hunk is an
 // added `++` or a removed `--` line. A file changed in place, keeping its path
 // and its mode, also gives its hunks: where each starts in the new file (from
@@ -247,6 +248,7 @@ function changedLinesByFile(patch) {
   const added = {};
   const addedNumbers = {};
   const removed = {};
+  const removedNumbers = {};
   const hunks = {};
   let oldPath = null;
   let newPath = null;
@@ -254,6 +256,7 @@ function changedLinesByFile(patch) {
   let inHunk = false;
   let hunk = null;
   let newLine = 0;
+  let oldLine = 0;
   for (const line of patch.split("\n")) {
     if (line.startsWith("diff --git ")) {
       oldPath = null;
@@ -272,7 +275,8 @@ function changedLinesByFile(patch) {
       }
     } else if (line.startsWith("@@")) {
       inHunk = true;
-      const [, start = "0", count = "1"] = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))?/.exec(line) ?? [];
+      const [, from = "0", start = "0", count = "1"] = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,(\d+))?/.exec(line) ?? [];
+      oldLine = Number(from);
       newLine = Number(start);
       hunk = null;
       if (newPath && newPath === oldPath && !modeChanged) {
@@ -288,12 +292,14 @@ function changedLinesByFile(patch) {
     } else if (inHunk && oldPath && line.startsWith("-")) {
       const text = line.slice(1).replace(/\r$/, "");
       (removed[oldPath] ||= []).push(text);
+      (removedNumbers[oldPath] ||= []).push(oldLine++);
       hunk?.removed.push(text);
     } else if (inHunk && line.startsWith(" ")) {
       newLine++;
+      oldLine++;
     }
   }
-  return { added, addedNumbers, removed, hunks };
+  return { added, addedNumbers, removed, removedNumbers, hunks };
 }
 
 // The lines a file held at the base: its lines now with each hunk undone, or
@@ -362,13 +368,52 @@ function jsCandidates(target) {
   return found;
 }
 
+// The names an import clause binds, each with the name it takes from the
+// module, or null when it binds the module itself: `{ a, b as c }`, a
+// destructuring `{ a, b: c, ...rest }` (`rest` binds the module), `* as ns`,
+// and a bare `a`, which binds the module in JS (`members` false) and a name
+// of it in a Python `a, b as c` (`members` true).
+function boundNames(clause, members) {
+  const names = {};
+  const braces = /\{([^}]*)\}/.exec(clause);
+  const entries = braces ? braces[1].split(",").map((entry) => [entry, true]) : [];
+  for (const entry of clause.replace(/\{[^}]*\}/, "").split(",")) entries.push([entry, members]);
+  for (const [entry, member] of entries) {
+    const text = entry.split("=")[0].trim().replace(/^type\s+/, "");
+    const whole = /^(?:\.\.\.|\*)/.test(text);
+    const parts = text.replace(/^(?:\.\.\.|\*\s*as\s+)/, "").split(/\s*:\s*|\s+as\s+/);
+    const name = parts.pop();
+    if (/^[A-Za-z_$][\w$]*$/.test(name)) names[name] = member && !whole ? parts[0] || name : null;
+  }
+  return names;
+}
+
+// What a JS import of `match` binds in the importing file: its names, none for
+// a re-export or an import that is a statement of its own, or null when the
+// module is used right where it is imported.
+const JS_BINDING = /\b(?:const|let|var)\s+(\{[^}]*\}|[A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?$/;
+const JS_BINDING_WINDOW = 4000;
+
+function jsBindings(text, match) {
+  const [statement] = match;
+  if (/^export\b/.test(statement)) return {};
+  if (/\bfrom\s*["']/.test(statement)) return boundNames(statement.replace(/^import\s+/, "").replace(/\bfrom\s*["'][^"']*["']$/, ""), false);
+  const before = text.slice(Math.max(0, match.index - JS_BINDING_WINDOW), match.index);
+  const bound = JS_BINDING.exec(before);
+  if (bound) return boundNames(bound[1], false);
+  const after = text.slice(match.index + statement.length);
+  return /(?:^|[;{}\n])\s*$/.test(before) && /^\s*\)?\s*;?[^\S\n]*(?:\n|$)/.test(after) ? {} : null;
+}
+
+// Relative imports of a product file, each as its candidate files and the
+// names it binds, as boundNames gives them (null when it cannot tell).
 function relativeImports(file, lines) {
   const dir = path.posix.dirname(file);
   const specifiers = [];
   if (JS_SOURCE.test(file)) {
     const text = lines.join("\n");
     for (const pattern of JS_IMPORTS) {
-      for (const match of text.matchAll(pattern)) specifiers.push(jsCandidates(path.posix.join(dir, match[1])));
+      for (const match of text.matchAll(pattern)) specifiers.push({ candidates: jsCandidates(path.posix.join(dir, match[1])), names: jsBindings(text, match) });
     }
   } else if (/\.py$/i.test(file)) {
     for (const line of lines) {
@@ -377,14 +422,23 @@ function relativeImports(file, lines) {
       let base = dir;
       for (let level = 1; level < match[1].length; level += 1) base = path.posix.join(base, "..");
       if (match[2]) base = path.posix.join(base, ...match[2].split("."));
-      const names = match[2] ? [""] : match[3].split(",").map((name) => name.trim().split(/\s+/)[0]).filter((name) => /^\w+$/.test(name));
-      for (const name of names) {
-        const target = name ? path.posix.join(base, name) : base;
-        specifiers.push([`${target}.py`, `${target}/__init__.py`]);
+      // `from .m import (` goes on in the lines below, and `*` binds what m defines.
+      const clause = match[3].trim();
+      const bound = clause === "" || clause.includes("*") ? null : boundNames(clause, true);
+      if (match[2]) {
+        specifiers.push({ candidates: [`${base}.py`, `${base}/__init__.py`], names: bound });
+        continue;
+      }
+      for (const entry of clause.split(",")) {
+        const name = entry.trim().split(/\s+/)[0];
+        if (!/^\w+$/.test(name)) continue;
+        const target = path.posix.join(base, name);
+        // `from . import m as n` binds the module m.
+        specifiers.push({ candidates: [`${target}.py`, `${target}/__init__.py`], names: boundNames(entry, false) });
       }
     }
   }
-  return specifiers.map((candidates) => candidates.map((candidate) => path.posix.normalize(candidate)));
+  return specifiers.map(({ candidates, names }) => ({ candidates: candidates.map((candidate) => path.posix.normalize(candidate)), names }));
 }
 
 // The lines of a regular text file inside `root`, or null. A symlink, or a
@@ -405,7 +459,8 @@ function readSourceLines(root, file) {
 }
 
 // Each changed product file with the product modules it imports by relative
-// path, as the working tree holds them.
+// path, as the working tree holds them, and the names each import binds
+// (`names`, null when some import of the module cannot tell).
 function readSources(root, paths) {
   const cache = new Map();
   const read = (file) => {
@@ -418,11 +473,14 @@ function readSources(root, paths) {
     const lines = read(file);
     if (!lines) continue;
     const imports = {};
-    for (const candidates of relativeImports(file, lines)) {
+    const names = {};
+    for (const { candidates, names: bound } of relativeImports(file, lines)) {
       const target = candidates.find((candidate) => read(candidate));
-      if (target && target !== file && classifyPath(target) === "product") imports[target] = read(target);
+      if (!target || target === file || classifyPath(target) !== "product") continue;
+      imports[target] = read(target);
+      names[target] = names[target] === null || bound === null ? null : { ...names[target], ...bound };
     }
-    sources[file] = { lines, imports };
+    sources[file] = { lines, imports, names };
   }
   return sources;
 }
@@ -479,7 +537,8 @@ function untrackedMoves(root, untracked, deleted) {
  * Paths changed between `base` and the working tree (staged, unstaged and
  * untracked), relative to `root`, with the lines each one adds, the number
  * of each in the tracked file it changes (`addedLineNumbers`; an untracked
- * file adds all its lines and has none) and the sources of the product files
+ * file adds all its lines and has none), the lines each one removes with the
+ * number each had at the base (`removedLineNumbers`) and the sources of the product files
  * among them; a source the diff changes in place, keeping its path and mode,
  * also holds its lines at the base (`base`). A rename counts by both its paths
  * and brings only the lines it changes; one that keeps the content, staged,
@@ -506,13 +565,14 @@ function readGitDiff(root, { base = "HEAD" } = {}) {
   // over -diff, binary and textconv attributes.
   const patch = git(root, ["diff", "--relative", "--find-renames", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--src-prefix=a/", "--dst-prefix=b/", "--unified=0", base, "--"]);
 
-  const { added: addedLines, addedNumbers: addedLineNumbers, removed: removedLines, hunks } = changedLinesByFile(patch);
+  const { added: addedLines, addedNumbers: addedLineNumbers, removed: removedLines, removedNumbers: removedLineNumbers, hunks } = changedLinesByFile(patch);
   // A binary file read as text has no lines, as an untracked one has none.
   for (const file of new Set([...Object.keys(addedLines), ...Object.keys(removedLines)])) {
     if (isBinaryFile(root, file) || [addedLines[file], removedLines[file]].some((lines) => lines?.some((line) => line.includes("\0")))) {
       delete addedLines[file];
       delete addedLineNumbers[file];
       delete removedLines[file];
+      delete removedLineNumbers[file];
       delete hunks[file];
     }
   }
@@ -520,13 +580,14 @@ function readGitDiff(root, { base = "HEAD" } = {}) {
   for (const file of untracked) {
     if (moves.has(file)) {
       delete removedLines[moves.get(file)];
+      delete removedLineNumbers[moves.get(file)];
       pureRenames.add(file);
     } else {
       addedLines[file] = readUntracked(root, file);
     }
   }
   const paths = [...new Set([...tracked, ...untracked])].filter((file) => !isIddState(file)).sort();
-  for (const lines of [addedLines, addedLineNumbers, removedLines]) {
+  for (const lines of [addedLines, addedLineNumbers, removedLines, removedLineNumbers]) {
     for (const file of Object.keys(lines)) {
       if (!paths.includes(file)) delete lines[file];
     }
@@ -536,7 +597,7 @@ function readGitDiff(root, { base = "HEAD" } = {}) {
     const base = hunks[file] ? baseLines(source.lines, hunks[file]) : null;
     if (base) source.base = base;
   }
-  return { paths, addedLines, addedLineNumbers, removedLines, sources };
+  return { paths, addedLines, addedLineNumbers, removedLines, removedLineNumbers, sources };
 }
 
 // What to do when there is no project to work in (E4.8): IDD needs a git work
