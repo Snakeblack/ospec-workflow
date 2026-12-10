@@ -1,0 +1,512 @@
+{
+  "schema": "idd-state/v1",
+  "change": "product-ext-mts-cts",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (siguiente del roadmap: E1.103 product-ext-mts-cts «PRODUCT_EXT de idd-signals.js no reconoce .mts ni .cts»)",
+    "requested_at": "2026-12-09T22:14:00.611Z",
+    "kind": "bug",
+    "summary": "PRODUCT_EXT, los nombres de test de JS/TS y las reglas de JS del catálogo de sinks reconocen .mts y .cts",
+    "acceptance": "classifyPath da product para src/a.mts y src/a.cts y test para src/a.test.mts; un .mts o .cts cambiado deriva las señales de producto por contenido con las reglas de JS del catálogo de sinks"
+  },
+  "facts": {
+    "open": [
+      "¿Un .mts o .cts que no es TypeScript (por ejemplo un vídeo AVCHD/MPEG-TS .mts) cuenta también como producto, como ya se acepta el choque de .ts con MPEG-TS en idd-signals.js:64, o se excluye el contenido binario?",
+      "¿Los ficheros de declaración .d.mts y .d.cts pasan a ser documentos de contrato de Node como **/*.d.ts (idd-contracts.js:24) en este cambio, van a una fila nueva del roadmap o se quedan como están?",
+      "¿Las listas de extensiones propias de scripts/lib/review-dimensions.js (RUNTIME_EXTENSIONS, modo javascript y estilo slash, que tampoco tienen .cjs), con sus copias golden por host, entran en este cambio, en una fila nueva del roadmap o se dejan?",
+      "¿REQ-idd-012 de openspec/specs/idd/spec.md nombra .mts y .cts con una marca E1.103, como hizo E1.102, o basta con «JS/TS»?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "CHANGELOG.md",
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/source/scripts/lib/review-dimensions.js",
+      "scripts/lib/idd-contracts.js",
+      "scripts/lib/idd-contracts.test.js",
+      "scripts/lib/idd-signals.js",
+      "scripts/lib/idd-signals.test.js",
+      "scripts/lib/idd-sinks.js",
+      "scripts/lib/idd-sinks.test.js",
+      "scripts/lib/review-dimensions.js",
+      "scripts/review-dimensions.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Un .mts o .cts cuenta como producto sea cual sea su contenido, igual que .ts con MPEG-TS; no se excluye el binario",
+      ".d.mts y .d.cts son documentos de contrato de Node como **/*.d.ts en idd-contracts.js, con su test",
+      "review-dimensions.js reconoce .mts, .cts y .cjs en RUNTIME_EXTENSIONS, el modo javascript y el estilo slash; se regeneran las copias golden de cada host",
+      "REQ-idd-012 nombra .mts y .cts con la marca E1.103, como E1.102, y la spec de contratos de Node incluye .d.mts y .d.cts"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1024
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1024
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component idd-engine: ADR 0003, 0004, 0005, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume",
+      "source": "declaration",
+      "recorded_turn": 1024
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1025
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La clasificación de rutas, las reglas de sinks y los patrones de contrato siguen en código del CLI con tests; ninguna skill describe la regla"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "Un .mts o .cts cambiado deriva ahora las mismas señales de impacto por contenido que un .ts; no se añade ninguna obligación nueva"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre sigue ligado a la evidencia; el cambio solo amplía qué extensiones cuentan como producto, test o contrato"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No toca la separación en disco de SDD e IDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No toca la construcción delegada en el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No toca la lectura previa delegada en el explorador"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "Las funciones cambiadas siguen siendo puras: la misma ruta da la misma clase y las mismas señales"
+    },
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "review-dimensions.js se edita en la fuente y su copia de fixture; las golden de cada host son la salida de generarla, comprobada por cli.test.js"
+    },
+    {
+      "kind": "adr",
+      "id": "0007",
+      "impact": "conforms",
+      "reason": "review-dimensions.js solo reconoce .mts, .cts y .cjs como código de runtime con el léxico de JS; identidad, dimensiones y presupuesto de la revisión no cambian"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "Sin dependencias nuevas: solo listas de extensiones en código de la biblioteca estándar"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "No añade llamadas de red al CLI, los hooks ni las skills"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La misma review-dimensions.js llega igual a las golden de los cinco hosts"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Las reglas cambiadas viven en scripts/lib (idd-signals.js, idd-sinks.js, idd-contracts.js, review-dimensions.js) con tests nuevos [E1.103] en sus ficheros de test; ninguna skill describe las listas de extensiones (grep en skills/ solo halla .tsx como fichero de UI)",
+      "recorded_at": "2026-12-09T22:46:36.436Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff de scripts/ solo cambia listas de extensiones, un glob y tests puros; no añade llamadas de red (el fetch(url) nuevo es texto de un diff de prueba en review-dimensions.test.js)",
+      "recorded_at": "2026-12-09T22:46:36.635Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1024,
+      "answer": "todas las recomebdadas",
+      "source": "user",
+      "resolved_at": "2026-12-09T22:42:02.608Z",
+      "resolved_turn": 1025
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-09T22:45:51.703Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "detail": {
+        "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume none",
+          "adr:0001 conforms",
+          "adr:0007 conforms",
+          "adr:0010 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-09T22:49:00.054Z"
+    }
+  ],
+  "base": "ff7179660dd4405ce821f041668c144c3c5148aa",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern E1.103 scripts/lib/idd-signals.test.js scripts/lib/idd-sinks.test.js scripts/lib/idd-contracts.test.js scripts/review-dimensions.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:0d441b3117254356472a6e6ecfaa8d609dc7666bfe5836fa43ec56eae910d672",
+      "tree": "sha256:3dce88e2204b5aa42211c51f7552ea483454648540ef7c05a07af1daf5eecc0a",
+      "recorded_at": "2026-12-09T22:44:54.360Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern E1.103 scripts/lib/idd-signals.test.js scripts/lib/idd-sinks.test.js scripts/lib/idd-contracts.test.js scripts/review-dimensions.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5fbb143d6f7c84ee2421bb045e195445b288bb971e528e0c98a62bc830df28ed",
+      "tree": "sha256:4c2d8b9b65bc5105eb8b1bef59ae12fa986ef3df8a3382b2d601b1c701582700",
+      "recorded_at": "2026-12-09T22:45:51.703Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "ff7179660dd4405ce821f041668c144c3c5148aa",
+      "mount": "sha256:a481bafe3154bcdacc42a3f9c09aa997a2cfdb32001db63169d0950c451c1260",
+      "command": "node --test --test-name-pattern E1.103 scripts/lib/idd-signals.test.js scripts/lib/idd-sinks.test.js scripts/lib/idd-contracts.test.js scripts/review-dimensions.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:1f6597b48a8b5dae2b821d6f26cf9aa4e3d6713aa509324bfdb2b126d35951f1",
+      "tree": "sha256:4c2d8b9b65bc5105eb8b1bef59ae12fa986ef3df8a3382b2d601b1c701582700",
+      "recorded_at": "2026-12-09T22:45:51.703Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "ff7179660dd4405ce821f041668c144c3c5148aa",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern E1.103 scripts/lib/idd-signals.test.js scripts/lib/idd-sinks.test.js scripts/lib/idd-contracts.test.js scripts/review-dimensions.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:587eb403f48b3922149bb77be26df674d890f42f91ec6e126335135b349052ce",
+      "tree": "sha256:4c2d8b9b65bc5105eb8b1bef59ae12fa986ef3df8a3382b2d601b1c701582700",
+      "recorded_at": "2026-12-09T22:45:51.703Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:33120a93e8b98989a10a89f23c0a74dbd62654709e15dfa1203ee8b30db87bf1",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 5392,
+      "tests_passed": 5386,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:88a29121d15485ff55fa7e0747da63ffb9b559deabe87bc1e7c0d045b47bb83e",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 69,
+      "tests_passed": 69,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:19da06cda82032ca5f97ad06a141ac3b96cb8e66c2ef8c559272cdb7147f56ce",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4f548156a5fb907598cbd879d8baa5a69f93f67294833ac3bb5e9236414e498c",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a89651910676a0fb1f6517a078cb75e989b4374a8637154ad215bb6a9a0c6e92",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 69,
+      "tests_passed": 69,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f0a92b3241548e2a4eda8bca1c31675a1c518ac123eba12a18eea14c519c6cff",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e98999ec7f9161de53f651c6c2ced23e18991a9dc9da3647602b6586e284887f",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:78a63e2a24eea335b4908857682e5b979685d00e276c7218229a014bc00a5536",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4de777dbf13163933e8e66b5772d7542884762c65a06a366350e3df3c2a7d77c",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2ac55a6f0b25696512484dc212014a6608ce6476c52346d5df50d180d14af416",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:74e4fe6ce45c22092e06495e04a47a06fc4f6042fe8021496a04f8bf30ee4e8e",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4bfaa558017cc76c2404ac3044a57c89306a0b29bd7c9ddfa05c73b0a4b9dd93",
+      "tree": "sha256:2155e4dc581d6e29554d2876008c6cade2942a5bee0f9de044d7fc9b86a74156",
+      "recorded_at": "2026-12-09T22:48:29.368Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-09T22:49:00.054Z"
+}

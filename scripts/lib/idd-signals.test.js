@@ -1095,6 +1095,27 @@ test("[E1.102] server templates are product code, so HTML they write without esc
   assert.ok(template.some((s) => s.id === "untested-product"), "a template changed without a test, as a .vue would be");
 });
 
+// E1.103: TypeScript's ES module and CommonJS extensions, as .mjs and .cjs.
+test("[E1.103] .mts and .cts are product code, named as a JS test they are tests, and their content derives the signals with the rules of JS", () => {
+  for (const file of ["src/a.mts", "src/a.cts", "src/docs/handler.mts"]) assert.strictEqual(classifyPath(file), "product", file);
+  for (const file of ["src/a.test.mts", "src/a.spec.mts", "src/a.test.cts", "src/a.spec.cts"]) assert.strictEqual(classifyPath(file), "test", file);
+
+  const intent = { kind: "feature", summary: "s", acceptance: "a" };
+  const reasons = (diff) => Object.fromEntries(deriveSignals({ intent, diff, patterns: resolvePatterns({}) }).signals.map((s) => [s.id, s.reason]));
+  const added = (file, lines) => ({ paths: [file], addedLines: { [file]: lines }, sources: { [file]: { lines, imports: {} } } });
+
+  const run = reasons(added("src/run.mts", ["execSync(`git log ${branch}`);"]));
+  assert.strictEqual(run["security-boundary"], "security boundary: src/run.mts adds composed shell command (CWE-78)");
+  assert.strictEqual(run["untested-product"], "product code without a test: touches src/run.mts");
+  const store = reasons(added("src/store.cts", ["fs.writeFileSync(file, data);"]));
+  assert.strictEqual(store["persistent-data"], "persistent data: src/store.cts adds writeFile");
+  assert.strictEqual(reasons(added("src/run.mts", ["// execSync(`git log ${branch}`);"]))["security-boundary"], undefined, "a comment in the syntax of JS");
+
+  const tested = { paths: ["src/run.mts", "src/run.test.mts"], addedLines: { "src/run.mts": ["export const run = () => 1;"], "src/run.test.mts": ["assert.equal(run(), 1);"] } };
+  assert.deepStrictEqual(addedTests(tested), ["src/run.test.mts"]);
+  assert.strictEqual(reasons(tested)["untested-product"], undefined, "a test the diff adds code to");
+});
+
 test("[E1.53] a comment-only line, or a file without a code extension under a test directory, is not a test the diff adds", () => {
   const diff = {
     paths: ["src/b.test.js", "test/a.test.js", "test/fixtures/page.json", "test/helper.js", "tests/golden.txt"],

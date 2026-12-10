@@ -22,7 +22,7 @@ const FACT_SOURCES = Object.freeze({
 });
 const CLEAR_GENERALIST_REASON = "signals=none;dimensions=none";
 const GENERALIST_REASON = /^signals=([a-z0-9-]+(?:,[a-z0-9-]+)*);dimensions=(none|risk(?:,reliability)?(?:,resilience)?(?:,readability)?|reliability(?:,resilience)?(?:,readability)?|resilience(?:,readability)?|readability)$/;
-const RUNTIME_EXTENSIONS = new Set([".c", ".cc", ".cpp", ".cs", ".go", ".java", ".js", ".jsx", ".kt", ".kts", ".mjs", ".php", ".py", ".rb", ".rs", ".sh", ".ts", ".tsx"]);
+const RUNTIME_EXTENSIONS = new Set([".c", ".cc", ".cjs", ".cpp", ".cs", ".cts", ".go", ".java", ".js", ".jsx", ".kt", ".kts", ".mjs", ".mts", ".php", ".py", ".rb", ".rs", ".sh", ".ts", ".tsx"]);
 
 function normalizeReviewEvidence(input) {
   if (!input || !["normal", "high-risk"].includes(input.classification)) throw new TypeError("classification must be normal or high-risk");
@@ -391,12 +391,12 @@ function languageMode(file) {
   const extension = file.slice(file.lastIndexOf(".")).toLowerCase();
   if (extension === ".py") return "python";
   if (extension === ".rb") return "ruby";
-  if ([".js", ".jsx", ".mjs", ".ts", ".tsx"].includes(extension)) return "javascript";
+  if ([".cjs", ".cts", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"].includes(extension)) return "javascript";
   return "other";
 }
 function lineCommentMode(file) {
   const extension = file.slice(file.lastIndexOf(".")).toLowerCase();
-  if ([".c", ".cc", ".cpp", ".cs", ".go", ".java", ".js", ".jsx", ".kt", ".kts", ".mjs", ".php", ".rs", ".ts", ".tsx"].includes(extension)) return "slash";
+  if ([".c", ".cc", ".cjs", ".cpp", ".cs", ".cts", ".go", ".java", ".js", ".jsx", ".kt", ".kts", ".mjs", ".mts", ".php", ".rs", ".ts", ".tsx"].includes(extension)) return "slash";
   if ([".sql", ".hs"].includes(extension)) return "dash";
   return null;
 }

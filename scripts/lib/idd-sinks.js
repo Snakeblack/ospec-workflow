@@ -13,7 +13,7 @@
 // The source extensions of each language a rule can name.
 const LANGUAGES = Object.freeze({
   go: [".go"],
-  js: [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"],
+  js: [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts"],
   python: [".py"],
   jvm: [".java", ".kt", ".kts"],
   csharp: [".cs"],

@@ -708,7 +708,16 @@ test("each rule names known languages and each language maps to its extensions o
       for (const language of languages.split(" ")) assert.ok(LANGUAGES[language], `${label}: ${language}`);
     }
   }
-  assert.strictEqual(sinkOf("src/a.mts", "eval(code);"), null, "an extension no language lists");
+  assert.strictEqual(sinkOf("src/a.zig", "eval(code);"), null, "an extension no language lists");
+});
+
+// E1.103: TypeScript's ES module and CommonJS extensions, as .mjs and .cjs.
+test("[E1.103] .mts and .cts get every rule of JS and its comment syntax", () => {
+  assert.strictEqual(sinkOf("src/calc.mts", "const total = eval(formula);"), "code evaluation (CWE-94)");
+  assert.strictEqual(sinkOf("src/run.cts", "execSync(`git log ${branch}`);"), "composed shell command (CWE-78)");
+  assert.strictEqual(sinkOf("src/table.mts", "row.innerHTML = `<td>${user.name}</td>`;"), "unescaped HTML output (CWE-79)");
+  assert.strictEqual(sinkOf("src/calc.mts", "// const total = eval(formula);"), null, "a comment");
+  assert.deepStrictEqual(codeLines("src/a.cts", ["/**", " * Doc.", " */", "export const ids = [];", "// note"]), ["export const ids = [];"]);
 });
 
 test("safe forms, mentions and sinks of another language find nothing", () => {
