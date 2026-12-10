@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- AGENTS.md de este repositorio deja de pedir la aprobación del usuario para fusionar una PR con el CI en verde, para el tipo de versión y para cortar la release tras el merge: el mantenedor da una aprobación permanente (agents-standing-approval)
+
 ## [2.199.6] - 2026-12-10
 
 ### Fixed
