@@ -1,0 +1,93 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-unhobbling",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "si, convierte algunos de estos puntos en camvuos del roadmap, usare los comandos recomebdados antes que nada",
+    "requested_at": "2026-12-10T08:22:01.636Z",
+    "kind": "docs",
+    "summary": "Llevar al roadmap lo que sale de comparar ospec con el artículo «Unhobbling agent harnesses»: auditoría del harness, gasto total de la delegación, E4.18 antes de las capas de review, topes y canal de problemas en ospec auto y nueva medida de tokens frente a gentle-ai",
+    "acceptance": "harness-evolution.md tiene los ítems nuevos con la fila o la garantía que mueven, el orden y el diagrama actualizados y las fichas de E4.13, E1.129 y E4.18 con sus criterios nuevos; un análisis fechado recoge la evidencia"
+  },
+  "facts": {
+    "open": [
+      "¿Qué puntos entran? a) auditoría con los comandos del artículo como ítem a la cabeza; b) E4.13 y E1.129 miden el gasto total y la calidad antes de fijar delegation, y se evalúa oferta frente a mandato; c) E4.18 antes de E1.59; d) ítem nuevo para ospec auto con topes visibles y canal de problemas; e) nueva medida de tokens frente a gentle-ai",
+      "¿Dónde va el ítem de ospec auto: justo detrás de E1.90, al cerrar las fricciones, o en otro sitio?",
+      "¿E4.18 pasa al bloque C justo delante de E1.59, y E1.59, E1.60, E1.83 y E1.84 cierran con una medida de detección o de escapados y de coste?",
+      "¿Se añade a E4.18 una corrida de control con Sonnet, además de Haiku, para los ítems que añaden estructura?",
+      "¿Qué cubre la auditoría: la skill idd, los agentes idd-* y review-* y el texto del router global, con SDD fuera?",
+      "¿La nueva medida de tokens frente a gentle-ai va en el bloque D, detrás de E4.14?",
+      "¿La evidencia va en un análisis fechado en docs/analysis/ o solo en el roadmap?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/analysis/2026-12-10-unhobbling-harnesses.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1031
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1031,
+      "answer": "todas las recomendadas",
+      "source": "user",
+      "resolved_at": "2026-12-10T08:23:24.004Z",
+      "resolved_turn": 1032
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-10T08:28:34.736Z",
+      "detail": {
+        "tree": "sha256:ba99f190614e97f885abaaedb123ffc9b480297d294c4b2d4518f111e8854ad1",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "1c04f6a28cf9e496584b26edfa103d05213bdaeb",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dbb8ecb2cdffea72ae50ef7127b963419728932469cba412dfd122c541f8339f",
+      "tree": "sha256:ba99f190614e97f885abaaedb123ffc9b480297d294c4b2d4518f111e8854ad1",
+      "recorded_at": "2026-12-10T08:28:34.736Z",
+      "tests": 5392,
+      "tests_passed": 5386,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-10T08:28:34.818Z"
+}
