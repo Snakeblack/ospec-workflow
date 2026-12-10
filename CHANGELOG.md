@@ -7,12 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.199.4] - 2026-12-10
+
 ### Changed
 - Llevar al roadmap lo que sale de comparar ospec con el artículo «Unhobbling agent harnesses»: auditoría del harness, gasto total de la delegación, E4.18 antes de las capas de review, topes y canal de problemas en ospec auto y nueva medida de tokens frente a gentle-ai (roadmap-unhobbling)
+  - **Por qué**: el artículo sostiene que la estructura que ayudaba a un modelo anterior limita al siguiente y pide medir cada capa que se añade al harness; un análisis fechado lo contrasta con ospec v2.199.3
+  - **El roadmap**: E4.19 `harness-audit` a la cabeza del orden, E1.131 `auto-resource-signals` detrás de E1.90 y E4.20 `bench-token-remeasure` en el bloque D; E4.18 pasa al bloque C delante de E1.59, y E1.59, E1.60, E1.83 y E1.84 cierran con una medida de detección o de escapados y de coste; E4.13 y E1.129 miden el gasto total frente a un solo hilo antes de fijar el valor por defecto de `delegation`
 - E4.19: análisis fechado que contrasta con el código cada hallazgo de /doctor prompt-audit, /claude-api prompt-audit y /claude-api harness-audit, y coloca en el roadmap los ítems que salen (harness-audit)
+  - **El análisis**: `docs/analysis/2026-12-10-harness-audit.md` recoge los 39 hallazgos de las tres auditorías, cada uno con su veredicto y su evidencia en el código, sin copiar las salidas brutas
+  - **El roadmap**: entran E1.132 `router-drift-notice`, E1.133 `router-precedence-line`, E1.134 `token-advisor-honest`, E1.135 `caveman-retire` y E1.136 `idd-delivery-written-order`, detrás de E4.19, y se amplían E1.131, E1.94, E1.99 y E4.13
+  - **`AGENTS.md`**: el Post-Archive Flow deja de meter la documentación en el commit de release, que solo toca la versión y el changelog, y remite el push y el merge al Delivery Order
 
 ### Fixed
 - Un router global que ospec publicó y cuyo registro se perdió deja de quedar congelado y en silencio: se reconoce como versión anterior y se refresca, un fichero editado de verdad se avisa al abrir sesión, y ospec doctor deja de afirmar quién lo escribió (router-drift-notice)
+  - **Por qué**: el registro del router vive en la carpeta de datos del plugin, que Claude Code borra al desinstalarlo; sin él, un router que escribió ospec se clasificaba `modified` y quedaba congelado para siempre, sin refresco ni aviso
+  - **Los routers publicados**: `PUBLISHED_ROUTERS` de `scripts/lib/claude-router.js` guarda el SHA-256 de cada router publicado y la primera versión que lo publicó (hoy el de v2.170.0 y el de v2.183.0); un test construye el router desde las fuentes y falla si su hash no está en la lista. Un fichero de la lista es `outdated` aunque falte el registro, el arranque lo refresca, `install`, `off` y `remove` lo tratan como de ospec, y `ospec router status --json` nombra su `published_version`
+  - **El aviso**: un fichero distinto de todos los routers publicados hasta la versión instalada se avisa al arrancar (`source: startup`) como `systemMessage`, con `! ospec router install --force`, una vez por router del plugin (`notified` en `router.json`); lo callan `DISABLE_ROUTER_NOTICE=true` y `ospec router off`, y un router de equipo no
+  - **`ospec doctor`**: describe ese fichero como distinto de los routers publicados hasta el plugin instalado, sin decir quién lo escribió
+  - **Contrato**: REQ-install-045, REQ-hooks-032 y REQ-idd-019 recogen el reconocimiento, el aviso y el texto de `doctor`
+
+**Verificación directa**: `node scripts/check.js` (5389 tests pasando, 0 fallos y 6 omitidos), cifras de la evidencia `run-6` que nombra `checks_cover` de `ospec close`; `ospec check` del cambio en verde; el commit de la funcionalidad dejó `HEAD^{tree}` igual al árbol que dio `ospec close`, y el commit de release pasó `node scripts/check.js --release` sobre ese árbol.
 
 ## [2.199.3] - 2026-12-09
 
