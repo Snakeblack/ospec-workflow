@@ -40,16 +40,16 @@ After a change is closed (the `sdd-archive` phase in SDD mode, or the completion
    - End the section with the line `scripts/manifest-sync.test.js` reads, unless it cites an `openspec/changes/archive/<change>/` with its verify report: ``**Verificación directa**: `node scripts/check.js` (N tests pasando, 0 fallos y M omitidos)``, followed by whatever else ran (the release check, Go gate, trust review, CI). N and M are the `tests_passed` and `tests_skipped` of the run of `node scripts/check.js` in the `checks_cover.runs` that `ospec close` returned when it covers the tree; when it does not, the `pass` and `skipped` of the summary that `node scripts/check.js` prints last.
 
 3. **Documentation Update:**
-   - If the change affects product or technical documentation in `docs/`, update the corresponding files to reflect the final state concisely.
+   - Update the documentation the change affects inside the change, before its last `ospec check`, and commit it with its work unit (Delivery Order, step 3): `ospec close` refuses a tree its check evidence does not name, and the release commit writes only the paths of steps 1 and 2.
 
 4. **Commit and PR Confirmation:**
-   - Create a commit with the version, changelog, and documentation updates using Conventional Commits in Spanish (e.g., `chore(release): actualizar versión a X.Y.Z y changelog`).
-   - **IMPORTANT:** Do not include any attribution to AI models or code generation tools in the commit messages or the PR (title or description).
-   - Push the branch and create a Pull Request (PR) on GitHub.
+   - When the PR publishes a version, add the release commit last with only the updates of steps 1 and 2, in Conventional Commits in Spanish (`chore(release): actualizar versión a X.Y.Z y changelog`); any other path makes `node scripts/check.js --release <tree>` fail. Without a version, the work-unit commits of Delivery Order, step 3, are the whole PR.
+   - Commit messages and the PR (title and description) credit no AI model or code-generation tool ([rules/no-model-attribution.instructions.md](rules/no-model-attribution.instructions.md)); the `No Model Attribution` workflow rejects a PR that does.
+   - Push the branch and open the PR as Delivery Order, step 5, says.
 
 5. **CI Verification and Merge:**
    - Verify that the continuous integration (CI) checks pass successfully on the PR.
-   - Merge the PR once it is approved and CI is green.
+   - Merge as Delivery Order, step 6, says: with the user's explicit approval for that PR, green CI and a merge commit.
 
 6. **GitHub Release Creation:**
    - Create a new Release on GitHub with the corresponding tag (e.g., `vX.Y.Z`) and the content of the changelog section.

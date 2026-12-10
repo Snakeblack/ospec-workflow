@@ -1,0 +1,117 @@
+{
+  "schema": "idd-state/v1",
+  "change": "harness-audit",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua / Lo puedo hacer todo yo, pero dejame una guia y para que sirve / hecho, puedes ver las sesiones que estan abiertas de las que he hecho, o los documentos que hayan hecho",
+    "requested_at": "2026-12-10T17:20:36.776Z",
+    "kind": "docs",
+    "summary": "E4.19: análisis fechado que contrasta con el código cada hallazgo de /doctor prompt-audit, /claude-api prompt-audit y /claude-api harness-audit, y coloca en el roadmap los ítems que salen",
+    "acceptance": "docs/analysis/2026-12-10-harness-audit.md recoge cada auditoría (versión del host, alcance real), el veredicto de cada hallazgo con su evidencia fichero:línea, y los ítems nuevos; harness-evolution.md marca E4.19 hecho y coloca esos ítems en el orden"
+  },
+  "facts": {
+    "open": [
+      "El repo es público: ¿el análisis copia la salida bruta de cada auditoría (lleva rutas de tu máquina y citas de ~/.claude) o solo un resumen por hallazgo con veredicto y evidencia, dejando las salidas en ~/ospec-audits?",
+      "Hallazgos fuera del alcance de E4.19 (AGENTS.md contra check.js, caveman-compress, orquestador SDD, aviso de tokens del guard, design-system, sdd-clarify): ¿se contrastan y colocan igual o se descartan por alcance?",
+      "¿Este cambio solo escribe el análisis y los ítems, o arregla también lo que se confirme y sea solo documentación del repo, como la contradicción de AGENTS.md sobre el commit de release?",
+      "~/.claude/rules/ospec-workflow.md conserva el bloque Rules anterior a 879b0a8b y ospec router status lo marca modified, así que no se actualiza: ¿lo reinstalo desde el router 2.199.3, lo dejas como está o lo haces tú? ¿Y que ospec no avise de ese desfase cuenta como defecto?",
+      "¿Dónde van los ítems nuevos: los defectos reales y lo que toca texto cargado siempre justo detrás de E4.19 y delante de E1.117, lo de ospec auto dentro de E1.131 y el resto en su bloque por fila?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md",
+      "docs/analysis/2026-12-10-harness-audit.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Las salidas de las tres auditorías se extrajeron de sus sesiones a ~/ospec-audits/ (doctor-prompt.md, claude-api-prompt.md, claude-api-harness.md y harness-audit-2026-12-10.patch); corrieron en Claude Code 2.1.341 porque claude update está bloqueado en esta máquina",
+      "Respuestas: el análisis resume cada hallazgo con veredicto y evidencia, sin copiar las salidas brutas (quedan en ~/ospec-audits); se contrastan todos los hallazgos, un defecto real entra como ítem aunque caiga fuera del alcance y el texto solo de SDD se descarta; este cambio solo corrige AGENTS.md si el contraste lo confirma, el resto va como ítem; se reinstala ~/.claude/rules/ospec-workflow.md desde el router y la falta de aviso del desfase cuenta como defecto; los defectos reales y el texto cargado siempre van detrás de E4.19 y delante de E1.117, lo de ospec auto dentro de E1.131 y el resto en su bloque por fila",
+      "El usuario quitaría caveman (no suma al harness): el ítem de caveman-compress pasa a ser retirar las skills caveman y caveman-compress, colocado detrás de E4.19; no se retira en este cambio"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1041
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1041
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1041,
+      "answer": "todas las recomendadas, ademas caveman lo quitaria, creo que no suma al harness",
+      "source": "user",
+      "resolved_at": "2026-12-10T17:22:30.831Z",
+      "resolved_turn": 1042
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-10T17:33:02.225Z",
+      "detail": {
+        "tree": "sha256:dc94db5279f7cf1bbf4f9cb597d82f6106d64e90bbc4b3eb8f63496939e0e329",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-10T17:33:02.310Z"
+    }
+  ],
+  "base": "dab46c4d0279679b31c3b96537eb295a80d7cba4",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:190bf40e66a3821a44f3d5220b92fa6a42dfc7ca8695eeab287c5a3b8b2c29d5",
+      "tree": "sha256:dc94db5279f7cf1bbf4f9cb597d82f6106d64e90bbc4b3eb8f63496939e0e329",
+      "recorded_at": "2026-12-10T17:33:02.225Z",
+      "tests": 5392,
+      "tests_passed": 5386,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-10T17:33:02.310Z"
+}

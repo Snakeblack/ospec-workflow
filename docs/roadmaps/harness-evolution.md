@@ -252,6 +252,11 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.129** | `intent-read-explorer` (la lectura previa de la regla 1 de IDD la hace un explorador de solo lectura con ventana propia, que devuelve lo que pide `ospec record intent`: rutas, citas `ruta:línea` y hechos abiertos candidatos; detrás de E4.13 y por delante de E1.113; hecho el explorador con la clave `delegation`, queda medir un cambio) | feature |
 | `done` | **E1.130** | `release-commit-evidence` (el commit de release no repite la batería completa cuando, desde la evidencia de `ospec check`, solo cambió lo que escriben `ospec close` y el propio commit; las cifras de «Verificación directa» salen de esa evidencia; #606) | feature |
 | `pending` | **E1.131** | `auto-resource-signals` (el encargo de cada sesión de `ospec auto` dice al modelo el tope de turnos y el gasto que quedan, y le da una vía para avisar de un problema de la tarea o del entorno, que para el ítem con su motivo; detrás de E1.90) | feature |
+| `pending` | **E1.132** | `router-drift-notice` (un router global que ospec escribió y cuyo registro se perdió deja de quedar congelado y en silencio: se reconoce como versión anterior o se avisa al abrir sesión; de E4.19) | bugfix |
+| `pending` | **E1.133** | `router-precedence-line` (la línea «These are hard, non-negotiable project rules» del router global dice sin registro de presión que esas reglas mandan sobre las instrucciones por defecto del harness, y por qué: la atribución; de E4.19) | bugfix |
+| `pending` | **E1.134** | `token-advisor-honest` (el aviso de tokens del guard deja de preguntar por el tamaño entero de un fichero en cualquier herramienta y de proponer en SDD un remedio que no libera nada; de E4.19) | bugfix |
+| `pending` | **E1.135** | `caveman-retire` (retirar las skills `caveman` y `caveman-compress`, que no suman al harness y cuya llamada a la API usa un modelo retirado; de E4.19, por decisión del usuario) | refactor |
+| `pending` | **E1.136** | `idd-delivery-written-order` (la skill `idd` sigue el orden de entrega que el proyecto ya tiene escrito y solo pregunta el merge y un major; de E4.19) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -277,7 +282,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E4.16** | `cli-terse-output` (`next` imprime la plantilla de categorías del proyecto, sin `url-state` ni `accessibility` cuando hay código y ningún fichero de UI; el CLI escribe el Plan y las Decisions de `change.md` desde `--path` y `--decision "<texto>"`; las órdenes que escriben imprimen una línea de estado y su `next`, y `--json` omite los campos vacíos, en v2.162.0) | feature |
 | `done` | **E4.17** | `bench-knowledge-scenarios` (tres escenarios congelados sin correr: memoria entre dos sesiones, ADR con `Check:` y sink de seguridad; corpus `knowledge` con su digest fijado, `scenario.json` de schema 2 para las dos sesiones y `bench.js run` que lo rechaza hasta el bloque D, en v2.165.0) | medición |
 | `pending` | **E4.18** | `review-detection-bench` (corpus de defectos sembrados y controles limpios que mide la detección del revisor de ospec frente al de gentle-ai, con Haiku, junto con el escenario de sink de E4.17; en el bloque D) | medición |
-| `pending` | **E4.19** | `harness-audit` (las auditorías de prompt y de harness que propone el artículo «Unhobbling agent harnesses» sobre la skill `idd`, los agentes `idd-*` y `review-*` y el router global; cada hallazgo, contrastado con el código, entra como ítem o se descarta con su motivo; a la cabeza del orden) | medición |
+| `done` | **E4.19** | `harness-audit` (las auditorías de prompt y de harness que propone el artículo «Unhobbling agent harnesses», contrastadas con el código en el [análisis del 2026-12-10](../analysis/2026-12-10-harness-audit.md): salen E1.132 a E1.136, se amplían E1.131, E1.94, E1.99 y E4.13, y se corrige el Post-Archive Flow de `AGENTS.md`; sin versión) | medición |
 | `pending` | **E4.20** | `bench-token-remeasure` (vuelve a medir los tokens del banco frente a gentle-ai, cuya última cifra es la de v2.151.0, con el conteo que corrige E4.14; en el bloque D, detrás de E4.14) | medición |
 | `pending` | **E4.6** | `open-facts-robustness` (las mejoras de IDD que salen de E4.5: que el gate `open-facts`, los tests y las señales no dependan de lo bueno que sea el modelo; validado también en un escenario reservado) | feature |
 | `pending` | **E4.10** | `greenfield-foundation-hint` (`ospec next` sugiere `foundation`, sin bloquear, en un proyecto sin código ni documentación de producto o arquitectura; el CLI y la skill en v2.160.0, falta medirlo en el banco) | feature |
@@ -384,6 +389,11 @@ E4.19 `harness-audit`, E1.131 `auto-resource-signals` y E4.20 `bench-token-remea
 - E4.13 y E1.129 cierran con el gasto total (hilo principal más subagentes) y la calidad frente a un solo hilo, y evalúan que el CLI ofrezca la delegación con su motivo en vez de imponerla, antes de fijar el valor por defecto de `delegation`.
 - E4.20 va en el bloque D, justo detrás de E4.14, que corrige el doble conteo.
 - Los boosters de SDD quedan fuera, por el principio 7.
+
+E1.132 `router-drift-notice`, E1.133 `router-precedence-line`, E1.134 `token-advisor-honest`, E1.135 `caveman-retire` y E1.136 `idd-delivery-written-order` entraron el 2026-12-10 con el [análisis de E4.19](../analysis/2026-12-10-harness-audit.md). El usuario aceptó todas las recomendaciones:
+- Los defectos reales y lo que toca texto que se carga siempre van justo detrás de E4.19, por delante de E1.117.
+- Lo de `ospec auto` se suma a E1.131, y el resto, al ítem de su fila.
+- El usuario pidió retirar caveman en vez de arreglarlo.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -530,7 +540,7 @@ A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 �
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.117 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.131 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.131 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
    ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7 ─ E1.54 ─ E1.88
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
@@ -2149,6 +2159,73 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Targets:** los hosts de `ospec auto` (E1.110); el encargo es común.
 - **Hechos abiertos:** si la vía de aviso reutiliza el gate `user-decision` o es una orden propia; si el conductor repite lo que queda al reanudar una sesión; si un aviso para la cola entera o solo el ítem.
 - **Hecho cuando:** con un host simulado, el encargo nombra el tope de turnos y, con tope de gasto, lo que queda; un aviso para el ítem como `blocked` con su motivo, que aparece en `ospec auto status` y en el informe final; y una ejecución sin avisos se comporta como hoy.
+- **Desde E4.19 (2026-12-10)**, por los hallazgos H-4, H-5, H-6 y H-10 del [análisis](../analysis/2026-12-10-harness-audit.md#4-claude-api-harness-audit):
+  - **Alcance:**
+    - Al reanudar tras un turno cortado por tiempo o un error del host, el mensaje dice cuál de los dos fue y manda a `ospec next`. Hoy dice «Continue where you left off.» (`RESUME_AFTER_ERROR`, `scripts/lib/auto-conductor.js:43`).
+    - La vía de aviso también sirve antes de abrir el cambio, cuando el gate `user-decision` todavía no existe.
+    - La parada por `no-progress` lleva a `ospec auto status` y al informe final la última respuesta del modelo, recortada. Hoy `final_text` se guarda y no se usa.
+  - **Hechos abiertos:**
+    - Medir turnos y tiempo por turno en la primera tanda real, y decidir si el tope de tiempo, hoy fijo en 60 minutos por host, pasa a ser una opción.
+    - Si el tope alcanzado para con un estado propio en vez de `failed`. Eso cambia REQ-idd-031.
+
+### E1.132 — `router-drift-notice`
+
+- **Origen:** hallazgo D-3 de E4.19 ([análisis](../analysis/2026-12-10-harness-audit.md#2-doctor-prompt-audit)).
+- **Problema:** el hook de SessionStart solo refresca un router `outdated` (`scripts/lib/claude-router.js:404`). El registro con su hash vive en la carpeta de datos del plugin, que Claude Code borra al desinstalarlo (`:11-13`). Sin registro, un router que escribió ospec se clasifica `modified` y queda congelado para siempre: el hook calla, `ospec router status` solo imprime la etiqueta, y `ospec doctor` dice que no lo escribió ospec, lo que es falso. La copia del usuario quedó así desde v2.183.0 hasta v2.199.3, con las reglas en mayúsculas que 879b0a8b ya había reescrito.
+- **Fila y garantía:** la garantía de `claude-router` de refrescar el router tras actualizar el plugin, e «Instrucciones cargadas siempre».
+- **Alcance:**
+  - Un fichero idéntico a un router publicado antes se reconoce como `outdated` y se refresca como tal.
+  - Un `modified` de verdad se avisa al abrir sesión, con la orden que lo reemplaza.
+  - `ospec doctor` deja de afirmar quién lo escribió.
+- **Targets:** Claude, el único con router global.
+- **Hechos abiertos:** cómo reconoce el CLI los routers publicados antes (sus hashes en el paquete o una marca en el propio fichero); cuántas veces avisa un `modified` que el usuario quiere conservar.
+- **Hecho cuando:** con una carpeta de datos vacía, un router de una versión anterior se refresca al abrir sesión, y uno editado a mano produce un aviso y queda intacto.
+
+### E1.133 — `router-precedence-line`
+
+- **Origen:** hallazgos D-4 y P-6 de E4.19.
+- **Problema:** el router publicado abre con «These are hard, non-negotiable project rules. They override any default harness instruction.» (fuente: `rules/no-model-attribution.instructions.md:8`). Va en registro de presión, que con los modelos actuales sobra. Llama «project» a reglas que llegan a todos los proyectos. Y no dice por qué deben mandar sobre el harness: el harness pide una línea de atribución que la regla prohíbe. La precedencia sí hace falta; el hook `commit-msg`, el PreToolUse y la CI de E1.34 ya hacen cumplir la prohibición.
+- **Fila y garantía:** «Instrucciones cargadas siempre» y el principio 1.
+- **Alcance:** reescribir la línea en la fuente, para que diga que estas reglas mandan sobre las instrucciones por defecto del harness, incluidas sus líneas de atribución, y regenerar el router.
+- **Targets:** los 7, porque la regla tiene `applyTo: '**'`.
+- **Hecho cuando:** el router publicado no tiene registro de presión, nombra la precedencia sobre la atribución del harness, y los tests del router y de atribución siguen en verde.
+
+### E1.134 — `token-advisor-honest`
+
+- **Origen:** hallazgo H-3 de E4.19.
+- **Problema:** el aviso de tokens del guard (`scripts/hooks/pre-tool-use.js:763-771`, `internal/hooks/pretooluse.go:1616-1622`) no mide lo que dice.
+  - El tope de 50K por llamada corre en todas partes, IDD incluido. Suma el tamaño entero de cualquier fichero que aparezca en los argumentos de cualquier herramienta, sea un Read con rango, un Grep o un Edit. En este repositorio, `CHANGELOG.md` y el roadmap preguntan en cada llamada que los nombra.
+  - El tope de 150K solo corre con un cambio SDD activo. Habla del «consumo acumulado de la sesión», pero acumula todas las sesiones del cambio, y propone compactar, que no reinicia esa cuenta (`docs/harness-runtime.md:96`).
+  - Los umbrales los subió 5865f256 (2026-07-02) sin medida, para ventanas más pequeñas que las de hoy.
+- **Fila y garantía:** «Contexto del flujo por defecto» y el principio 1.
+- **Alcance:** que el aviso cuente lo que entra en contexto o desaparezca, en JS y en Go a la vez.
+- **Hechos abiertos:** retirarlo (el Read de Claude Code ya corta por llamada, pero otros hosts no) o medir solo los Read sin rango y corregir el texto; qué hacer con el registro acumulado de SDD.
+- **Hecho cuando:** un Read con rango, un Grep o un Edit sobre un fichero grande no pregunta; el texto del aviso describe lo que mide; JS y Go se comportan igual en un corpus compartido.
+
+### E1.135 — `caveman-retire`
+
+- **Origen:** decisión del usuario del 2026-12-10, durante E4.19: caveman no suma al harness. Sustituye a arreglar los hallazgos P-2, P-8, P-10, H-1 y H-2.
+- **Problema:**
+  - `caveman-compress` usa por defecto `claude-sonnet-4-5`, retirado el 2026-11-30, y su `except Exception: pass` oculta el 404 y cae a `claude --print` (`skills/caveman-compress/scripts/compress.py:53-61`). Lee `content[0].text` sin mirar `stop_reason`, y su SECURITY.md promete un comportamiento que el código no cumple.
+  - `caveman`, por su parte, es un estilo de respuesta que el harness no necesita.
+- **Alcance:**
+  - Retirar `skills/caveman` y `skills/caveman-compress`.
+  - Quitar sus menciones de los README, del handbook, de los specs y del paquete `--with-extras` (`scripts/lib/skill-extras.js`, `scripts/configure/installer-adapter.js`).
+  - Quitar sus tests de Python de `scripts/check.js`.
+  - Quitar la entrada de Caveman de `NOTICE`.
+  - Quitar `caveman-compress` de E1.99.
+- **Targets:** los 7.
+- **Hecho abierto:** si retirar una skill publicada es un cambio mayor; se pregunta al cortar la versión.
+- **Hecho cuando:** ninguna build ni target instala ninguna de las dos skills, `NOTICE` no nombra Caveman y `node scripts/check.js` pasa sin la fase de Python.
+
+### E1.136 — `idd-delivery-written-order`
+
+- **Origen:** hallazgo P-3 de E4.19.
+- **Problema:** la skill `idd` reserva la entrega al usuario (`skills/idd/SKILL.md`, «Delivery»). Propone la estrategia al empezar y al cerrar, y pide el OK de la versión aunque el proyecto ya tenga su orden de entrega escrito, como el `AGENTS.md` de este repositorio. Pasó el 2026-11-24: el agente preguntó pasos que ya estaban decididos.
+- **Fila y garantía:** el principio 1: una pregunta que ya responde una regla escrita no cierra ningún hueco.
+- **Alcance:** cuando el proyecto fija por escrito su orden de entrega, la skill lo sigue y solo pregunta lo que ese orden reserva al usuario: el merge y un posible major.
+- **Hecho abierto:** cómo reconoce la skill un orden escrito: `delivery` en `idd/config.yaml`, un fichero de instrucciones del proyecto, o los dos.
+- **Hecho cuando:** en un proyecto con orden de entrega escrito, un cambio llega de `close` a la PR sin preguntar la estrategia, y sigue pidiendo el OK del merge.
 
 ### E1.99 — `own-stack-skills`
 
@@ -2157,6 +2234,10 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Depende de:** E4.11, por orden del usuario del 2026-12-09: abre el bloque E, detrás del D, y va antes de los perfiles de skills de E5.9.
 - **Alcance:** versiones propias, como en E1.98. Con E1.99 y E1.101 hechas, `NOTICE` desaparece; `buildClaudeMarketplace` ya construye sin él.
 - **Hecho abierto:** el orden y el reparto en cambios, porque son 14 skills.
+- **Desde E4.19 (2026-12-10):**
+  - `caveman-compress` sale de este ítem, porque E1.135 la retira.
+  - La versión propia de `design-system` añade a su lista de estilos genéricos los de los modelos actuales (hallazgo P-14).
+  - Sus ejemplos dejan de usar `generate --palette` y `slop-check`, que nada define (P-15).
 - **Medida:** E1.78 comparó con la versión actual de ECC y de Caveman, el mismo método que dejó fuera de `NOTICE` catorce skills con texto de gentle-ai (E1.101). Antes de repartir el trabajo, hay que repetir la medida contra su historial con `scripts/third-party-overlap.js`, que necesita un clon de cada obra.
 - **Hecho cuando:** ninguna skill conserva partes sustanciales de ECC ni de Caveman, y el repositorio no necesita `NOTICE`.
 
@@ -2188,6 +2269,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Depende de:** E1.79 `risk-level` y E1.93.
 - **Hechos abiertos:** la tabla de nivel, señales y tamaño a tier y effort; qué niveles de effort admite cada host y cómo degrada el que no tiene ninguno; si en SDD el perfil lo pide el orquestador al CLI en cada fase.
 - **Hecho cuando:** un corpus fija el tier y el effort de cada tipo de encargo en JS y en Go; ningún encargo sale por debajo del suelo de `models.yaml`; en Claude y en un segundo host el agente se lanza con el perfil calculado.
+- **Desde E4.19 (2026-12-10):** el alcance incluye la sesión headless de `ospec auto` (hallazgo H-8). Hoy `ospec auto` no tiene `--effort`, y `claude -p` usa el effort de Claude Code o de los ajustes del usuario.
 
 ### El algoritmo: ciclo de descubrimiento guiado por huecos de decisión
 
@@ -2604,7 +2686,7 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
 - **Riesgos:** el worker empieza sin contexto y puede releer el código que ya leyó el hilo principal, de modo que delegar puede gastar más tokens; una pregunta más por cambio; un tier barato en un cambio mal estimado.
 - **Hechos abiertos:** los de la propuesta (qué entra en el traspaso, cuándo se delega, dónde se recuerda la elección y qué hace un host sin reanudación) quedaron resueltos el 2026-12-08. Sigue abierto cómo se presenta la justificación de un tier.
 - **Depende de:** la oferta de tiers, de E4.4, que debe mostrar que delegar en un tier más barato mantiene los escapados y la calidad y baja el coste, y de E4.12. El worker que construye no depende de ninguno.
-- **Queda:** medir tres cambios con `delegation: auto` en este repositorio con `scripts/measure-session-context.js`, sumando las ventanas del explorador y del worker a la principal, y compararlos con cambios de tamaño parecido en un solo hilo; evaluar que el CLI ofrezca la delegación con su motivo (contexto ocupado, tamaño del cambio, petición que remite a la conversación) en vez de imponerla; decidir el valor por defecto con esas cifras; probarlo en un segundo host; la comprobación del diff contra las rutas declaradas; la oferta de tiers; E1.85 a E1.87, y medir la lectura previa de la regla 1, que construyó E1.129.
+- **Queda:** medir tres cambios con `delegation: auto` en este repositorio con `scripts/measure-session-context.js`, sumando las ventanas del explorador y del worker a la principal, y compararlos con cambios de tamaño parecido en un solo hilo; evaluar que el CLI ofrezca la delegación con su motivo (contexto ocupado, tamaño del cambio, petición que remite a la conversación) en vez de imponerla; decidir el valor por defecto con esas cifras; probarlo en un segundo host; la comprobación del diff contra las rutas declaradas; la oferta de tiers; E1.85 a E1.87, y medir la lectura previa de la regla 1, que construyó E1.129. Desde E4.19 (hallazgo H-9), cada medida nombra el modelo de cada ventana.
 - **Hecho cuando:** en Claude y en un segundo host, un cambio con worker cierra con las mismas evidencias que en el hilo principal; la medida de la sesión principal da menos tokens de lectura y escritura que la línea base de E1.128; el gasto total del cambio (hilo principal más subagentes) y su calidad, en evidencias y hallazgos de review, quedan publicados frente a un solo hilo; y sin `delegation: auto` o sin subagentes el flujo no cambia.
 - **Decisión del usuario (2026-12-10):** el valor por defecto de `delegation` no se fija solo con la ventana principal. El artículo «Unhobbling agent harnesses» midió que imponer la delegación encarece la tarea, porque el especialista repite consultas que el principal vuelve a hacer, y recomienda explicar cuándo conviene delegar en vez de imponerlo ([contraste del 2026-12-10](../analysis/2026-12-10-unhobbling-harnesses.md#41-la-delegación-la-decide-el-cli)).
 
@@ -2686,6 +2768,13 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
   - SDD queda fuera, por el principio 7.
 - **Hecho abierto:** qué hacer si una auditoría no está disponible en la versión instalada del host.
 - **Hecho cuando:** un análisis fechado recoge la salida de cada auditoría, el veredicto sobre cada hallazgo con su evidencia y los ítems que salen, colocados en el orden.
+- **Resultado (2026-12-10):**
+  - El [análisis](../analysis/2026-12-10-harness-audit.md) recoge 39 hallazgos de las tres auditorías, que se corrieron en Claude Code 2.1.341. Las tres existían, así que el hecho abierto no llegó a darse.
+  - La skill `idd`, sus referencias y los agentes salen casi limpios. En el router publicado queda una sola línea.
+  - Los defectos reales están en el código de alrededor y entran como E1.132 a E1.136, detrás de E4.19. Lo de `ospec auto` se suma a E1.131.
+  - Se descartan los hallazgos que solo tocan SDD o que no son de ospec.
+  - El Post-Archive Flow de `AGENTS.md`, que contradecía a `scripts/check.js`, se corrige en el mismo cambio.
+  - El router instalado en la máquina del usuario, desfasado desde v2.183.0, se reinstaló.
 
 ### E4.20 — `bench-token-remeasure`
 
