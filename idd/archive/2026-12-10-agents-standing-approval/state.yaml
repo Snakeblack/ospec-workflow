@@ -1,0 +1,77 @@
+{
+  "schema": "idd-state/v1",
+  "change": "agents-standing-approval",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "en ente proyecto unicamente, es decir en su AGENTS.md haz que no haga falta preguntar si fusionamos ni el tipo de release ni si quiero hacer la release, ya sabes lo que siempre respondo, por lo que solo para este proyecto quiero que este asi, asi nos ahorramos estos pasos",
+    "requested_at": "2026-12-10T23:19:53.739Z",
+    "kind": "docs",
+    "summary": "AGENTS.md de este repositorio deja de pedir la aprobación del usuario para fusionar una PR con el CI en verde, para el tipo de versión y para cortar la release tras el merge: el mantenedor da una aprobación permanente",
+    "acceptance": "AGENTS.md dice que en este repositorio el agente fusiona cada PR con el CI en verde, elige patch o minor según el changelog sin preguntar (major solo cuando el usuario lo pide) y corta la release tras el merge sin confirmación; ninguna línea del fichero pide ya esa aprobación"
+  },
+  "facts": {
+    "basis": "Las palabras del usuario fijan las tres conductas (fusionar, tipo de release, hacer la release) y su alcance (solo este repositorio, en su AGENTS.md); «ya sabes lo que siempre respondo» fija la respuesta habitual: patch o minor según el changelog y nunca major sin que lo pida. Los gates de IDD, el CI en verde y el resto del orden de entrega no cambian."
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1072
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-10T23:22:06.711Z",
+      "detail": {
+        "tree": "sha256:8cbab5f67bc4314f9b870690934d0fbe85720360d09006b87c24ebcd1d3a37d6",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "b40ef358a6038acee145e677faf5de197b03153a",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e18dc147915cb61c7a98517e0ea9d042d11b83a7bddf24fbf8da0a8de6beeec1",
+      "tree": "sha256:8cbab5f67bc4314f9b870690934d0fbe85720360d09006b87c24ebcd1d3a37d6",
+      "recorded_at": "2026-12-10T23:22:06.711Z",
+      "tests": 5393,
+      "tests_passed": 5387,
+      "tests_skipped": 6
+    }
+  ],
+  "assumptions": [
+    "Un cambio que rompa la compatibilidad sale como minor o patch según el changelog salvo que el usuario pida un major; el agente no lo pregunta"
+  ],
+  "closed_at": "2026-12-10T23:22:10.133Z"
+}
