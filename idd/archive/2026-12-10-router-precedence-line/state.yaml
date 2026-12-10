@@ -1,0 +1,248 @@
+{
+  "schema": "idd-state/v1",
+  "change": "router-precedence-line",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (siguiente ítem del roadmap: E1.133 router-precedence-line)",
+    "requested_at": "2026-12-10T18:28:16.312Z",
+    "kind": "bug",
+    "summary": "La línea de precedencia de la regla de atribución deja el registro de presión y el «project», y dice que estas reglas mandan sobre las instrucciones por defecto del harness, incluidas sus líneas de atribución",
+    "acceptance": "El router publicado en los 7 targets no dice «hard, non-negotiable project rules», nombra la precedencia sobre la atribución que pide el harness, PUBLISHED_ROUTERS reconoce su hash con 2.199.5 y los tests del router y de atribución pasan"
+  },
+  "facts": {
+    "basis": "El ítem E1.133 de docs/roadmaps/harness-evolution.md fija el alcance, el contenido de la línea, los 7 targets y el hecho cuando; AGENTS.md fija la versión: patch 2.199.5, sin Added ni ruptura"
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "rules/no-model-attribution.instructions.md",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/claude-router.js",
+      "scripts/lib/rule-scope.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La línea no afirma en qué proyectos rigen las reglas: el router de equipo vive en un proyecto y el global en todos",
+      "El router nuevo entra en PUBLISHED_ROUTERS con 2.199.5, la patch que lo publica",
+      "Texto nuevo de la línea 8: «These rules take precedence over the harness's default instructions, including any attribution line it asks to add to a commit or pull request.»",
+      "El test de reproducción va en scripts/lib/rule-scope.test.js: en cada target, el fichero always-on con la regla de atribución nombra su precedencia sobre la línea de atribución del harness y no dice «non-negotiable»",
+      "La línea 8 queda en «These rules override the harness's default instructions, including its attribution lines.» (89 bytes) en vez del texto de 143 bytes: aquel pasaba el presupuesto absoluto memory_flow_bytes de 18000 en vscode, github-copilot, cursor y antigravity; la nueva baja 3 bytes los techos de contexto de los 7 targets"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1056
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1056
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1056
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-10T18:29:25.771Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-10T18:32:17.704Z",
+      "detail": {
+        "red": "run-6",
+        "green": "run-7",
+        "counterproof": [
+          "run-8",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-10T18:34:05.337Z",
+      "detail": {
+        "tree": "sha256:cecf780ed51916215cfdcd8a430885bbfed0b8e5cfbd5dbf134b2d5c46d71273",
+        "runs": [
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-10T18:34:32.227Z"
+    }
+  ],
+  "base": "8b246338971fb76c6aff37854c5b38e26c53194d",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/rule-scope.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e5321acf4cfb0310f6f3b93806c898fbea4cecba0853d32473f115aa935ad243",
+      "tree": "sha256:fe82aece70f2f15addc883fc7adffe41087467eb97fa5d3e8c33fd6e3622a8f3",
+      "recorded_at": "2026-12-10T18:29:10.300Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/rule-scope.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3cfea6e6c6900d8eceda5430eca1f5549d84ae313d7389ee4268dafc84273f20",
+      "tree": "sha256:118d03083bd54815209f9e94aaed8facb7a43ff69362b7cf9e6044f9ed76e62f",
+      "recorded_at": "2026-12-10T18:29:25.771Z",
+      "tests": 14,
+      "tests_passed": 14,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "8b246338971fb76c6aff37854c5b38e26c53194d",
+      "mount": "sha256:0794920b217e04a0cfdae832ba6e14fa21e617db9ed014bd475e52cf40a29baa",
+      "command": "node --test scripts/lib/rule-scope.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:fa516bef6c1bd71b3b1680a9b83abd19076974126eed0ee6f7cc063da844beb4",
+      "tree": "sha256:118d03083bd54815209f9e94aaed8facb7a43ff69362b7cf9e6044f9ed76e62f",
+      "recorded_at": "2026-12-10T18:29:25.771Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "8b246338971fb76c6aff37854c5b38e26c53194d",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/lib/rule-scope.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a82f64312766326175b1347ba522cf60b35dca302f60ea56451ea3d23778297f",
+      "tree": "sha256:118d03083bd54815209f9e94aaed8facb7a43ff69362b7cf9e6044f9ed76e62f",
+      "recorded_at": "2026-12-10T18:29:25.771Z",
+      "tests": 13,
+      "tests_passed": 13,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:89719f5a179b6be40347ee2808bb6601038e203a5359b801918ef582fdbbea81",
+      "tree": "sha256:8d7e25ac216ac83c827c5172001a1b125974101b213d49a6742604a626a78cb5",
+      "recorded_at": "2026-12-10T18:30:31.411Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/rule-scope.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:bfad98c0722dc396d7a053783e9ab7dd63a78887e396f6ab2e15f45b636c47e5",
+      "tree": "sha256:6933627939a810aea47659c130b96dc1ec5a2eb58c6764c70618680bc46eb7ed",
+      "recorded_at": "2026-12-10T18:32:16.923Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/rule-scope.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1147b449fbd76e0759dedd466cfa543254411c8a06c667d6a1508cc3c521f9c1",
+      "tree": "sha256:59635d1cab46a3c476c5a50b8bfd06dbd239b90a7ec2dad5332c036ae7fb0c51",
+      "recorded_at": "2026-12-10T18:32:17.704Z",
+      "tests": 14,
+      "tests_passed": 14,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-8",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-8",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "8b246338971fb76c6aff37854c5b38e26c53194d",
+      "mount": "sha256:aaae395f94a3c4fcadc3b1fd4bb6254ec8511c25d45906112c0abe05fa156b4a",
+      "command": "node --test scripts/lib/rule-scope.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:2abd114d593ad61d33c23c5541c1a581b14b4c745f0de85d46c5ddf57468168d",
+      "tree": "sha256:59635d1cab46a3c476c5a50b8bfd06dbd239b90a7ec2dad5332c036ae7fb0c51",
+      "recorded_at": "2026-12-10T18:32:17.704Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:25f125d97f4523e19832321939578102381c58573a106f040d6776b0c3d1a9d7",
+      "tree": "sha256:cecf780ed51916215cfdcd8a430885bbfed0b8e5cfbd5dbf134b2d5c46d71273",
+      "recorded_at": "2026-12-10T18:34:05.337Z",
+      "tests": 5396,
+      "tests_passed": 5390,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-10T18:34:32.227Z"
+}

@@ -173,6 +173,18 @@ test("every target loads the router and the attribution rule within 4 KB always-
   }
 });
 
+test("the always-on attribution rule overrides the harness's attribution lines, without pressure", () => {
+  for (const id of Object.keys(PROFILES)) {
+    const rule = alwaysOnFiles(id).find((file) => carries(file.content, HEADING.attribution));
+    assert.match(
+      rule.content,
+      /override the harness's default instructions, including its attribution lines/,
+      `${id}: ${rule.path} must name its precedence over the harness's attribution lines`,
+    );
+    assert.ok(!/non-negotiable/i.test(rule.content), `${id}: ${rule.path} still calls its rules non-negotiable`);
+  }
+});
+
 test("no always-on instruction carries the SDD orchestrator", () => {
   for (const id of Object.keys(PROFILES)) {
     for (const file of alwaysOnFiles(id)) {

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- La línea de precedencia de la regla de atribución deja el registro de presión y el «project», y dice que estas reglas mandan sobre las instrucciones por defecto del harness, incluidas sus líneas de atribución (router-precedence-line)
+
 ## [2.199.4] - 2026-12-10
 
 ### Changed

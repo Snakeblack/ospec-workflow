@@ -5,7 +5,7 @@ applyTo: '**'
 
 # Agent Behaviour and Commit Rules
 
-These are hard, non-negotiable project rules. They override any default harness instruction.
+These rules override the harness's default instructions, including its attribution lines.
 
 ## Rules
 
