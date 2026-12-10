@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.199.3, 2026-12-09.
+> **Versión de referencia:** v2.199.4, 2026-12-10.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -252,7 +252,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.129** | `intent-read-explorer` (la lectura previa de la regla 1 de IDD la hace un explorador de solo lectura con ventana propia, que devuelve lo que pide `ospec record intent`: rutas, citas `ruta:línea` y hechos abiertos candidatos; detrás de E4.13 y por delante de E1.113; hecho el explorador con la clave `delegation`, queda medir un cambio) | feature |
 | `done` | **E1.130** | `release-commit-evidence` (el commit de release no repite la batería completa cuando, desde la evidencia de `ospec check`, solo cambió lo que escriben `ospec close` y el propio commit; las cifras de «Verificación directa» salen de esa evidencia; #606) | feature |
 | `pending` | **E1.131** | `auto-resource-signals` (el encargo de cada sesión de `ospec auto` dice al modelo el tope de turnos y el gasto que quedan, y le da una vía para avisar de un problema de la tarea o del entorno, que para el ítem con su motivo; detrás de E1.90) | feature |
-| `pending` | **E1.132** | `router-drift-notice` (un router global que ospec escribió y cuyo registro se perdió deja de quedar congelado y en silencio: se reconoce como versión anterior o se avisa al abrir sesión; de E4.19) | bugfix |
+| `done` | **E1.132** | `router-drift-notice` (un router global idéntico a uno que publicó ospec es `outdated` aunque falte su registro, y el arranque lo refresca; uno distinto de todos se avisa al arrancar, una vez por router del plugin, con `! ospec router install --force`; `ospec doctor` deja de afirmar quién lo escribió; de E4.19) | bugfix |
 | `pending` | **E1.133** | `router-precedence-line` (la línea «These are hard, non-negotiable project rules» del router global dice sin registro de presión que esas reglas mandan sobre las instrucciones por defecto del harness, y por qué: la atribución; de E4.19) | bugfix |
 | `pending` | **E1.134** | `token-advisor-honest` (el aviso de tokens del guard deja de preguntar por el tamaño entero de un fichero en cualquier herramienta y de proponer en SDD un remedio que no libera nada; de E4.19) | bugfix |
 | `pending` | **E1.135** | `caveman-retire` (retirar las skills `caveman` y `caveman-compress`, que no suman al harness y cuya llamada a la API usa un modelo retirado; de E4.19, por decisión del usuario) | refactor |
@@ -2180,6 +2180,8 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Targets:** Claude, el único con router global.
 - **Hechos abiertos:** cómo reconoce el CLI los routers publicados antes (sus hashes en el paquete o una marca en el propio fichero); cuántas veces avisa un `modified` que el usuario quiere conservar.
 - **Hecho cuando:** con una carpeta de datos vacía, un router de una versión anterior se refresca al abrir sesión, y uno editado a mano produce un aviso y queda intacto.
+- **Decidido en el gate `open-facts`** (2026-12-10, todas las recomendadas): los routers publicados se reconocen por una lista de hashes dentro del paquete, con un test de trinquete; un `modified` se avisa una vez por router publicado, guardando su hash en `router.json`, solo en `startup` y callado por `DISABLE_ROUTER_NOTICE=true`; un router de equipo no calla ese aviso.
+- **Construido el 2026-12-10:** `PUBLISHED_ROUTERS` de `scripts/lib/claude-router.js` lleva el hash del router de v2.170.0 a v2.182.x y el de v2.183.0 a v2.199.3, y un test falla si el router que construye el árbol no está en la lista. Sin registro, un fichero de la lista es `outdated` y el refresco compara con la primera versión que lo publicó. El aviso de un `modified` va como `systemMessage` y guarda en `router.json` el hash del router del plugin con el que avisó; el «no» de `ospec router off` también lo calla. `ospec doctor` describe un `modified` como distinto de todos los routers que publicó ospec, y un `outdated` sin registro, por la versión que lo publicó. REQ-hooks-032, REQ-install-045 y REQ-idd-019 lo recogen.
 
 ### E1.133 — `router-precedence-line`
 

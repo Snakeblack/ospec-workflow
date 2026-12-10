@@ -8,8 +8,9 @@
 // with the marketplace and the plugin declared in .claude/settings.json.
 //
 // One module serves setup:claude, `ospec router`, `ospec doctor` (read-only)
-// and the SessionStart launcher. Its state (the user's "no", and the version
-// and hash of what ospec wrote) lives in the plugin data directory, which
+// and the SessionStart launcher. Its state (the user's "no", the version and
+// hash of what ospec wrote, and the router whose notice about an edited file
+// was given) lives in the plugin data directory, which
 // Claude Code deletes when the plugin is uninstalled. The CLI does not receive
 // CLAUDE_PLUGIN_DATA, so every caller derives that directory from the
 // configuration directory, as Claude Code does (CLAUDE_CONFIG_DIR or
@@ -33,6 +34,14 @@ const REMOTE_SOURCES = new Set(["github", "git", "url"]);
 // Never `headers` or `headersHelper`: a committed file must not carry credentials.
 const SOURCE_FIELDS = ["source", "repo", "url", "ref", "path"];
 const NOTICE = "ospec-workflow: the router is not installed, so IDD is not the default flow. Run `! ospec router install`, or `! ospec router off` to stop this notice.";
+// Every router the plugin has published, by the SHA-256 of its text as
+// readSource reads it, to the first version that published it: a file that
+// matches one is ospec's even when the record in the data directory is gone.
+// A test fails until the router this tree builds is listed here.
+const PUBLISHED_ROUTERS = Object.freeze({
+  "3b4aec4c8644f576a5b736427e2dd9212e19aa7ae3be50e715a8a05e974fb7e4": "2.170.0",
+  "5387f9a2c0380b1689d008045411f00eeb5eda9c91eed0746422cef18ff67a60": "2.183.0",
+});
 const SETUP_HOW = "Run `npm run setup:claude` in the ospec-workflow checkout, or the ospec of the installed plugin (`! ospec router install` inside Claude Code).";
 
 class RouterError extends Error {
@@ -123,14 +132,17 @@ function requireSource(pluginRoot) {
   return source;
 }
 
-// A corrupt state reads as none: no "no", no record of a write.
+// A corrupt state reads as none: no "no", no record of a write, no notice
+// given. `notified` is the hash of the plugin router whose notice about an
+// edited file the user has seen.
 function readState(file) {
   const doc = readJsonOptional(file);
-  if (!isPlainObject(doc)) return { declined: false, version: null, sha256: null };
+  if (!isPlainObject(doc)) return { declined: false, version: null, sha256: null, notified: null };
   return {
     declined: doc.declined === true,
     version: typeof doc.version === "string" ? doc.version : null,
     sha256: typeof doc.sha256 === "string" ? doc.sha256 : null,
+    notified: typeof doc.notified === "string" ? doc.notified : null,
   };
 }
 
@@ -154,18 +166,23 @@ function legacyBlock(claudeMd, text, source) {
 
 /**
  * The user scope: `file` is absent, current (the installed router), outdated
- * (what ospec wrote, from another version), modified (anything else: edited by
- * hand, or written without a record) or present (no router to compare with).
+ * (what ospec wrote or published, from another version), modified (anything
+ * else) or present (no router to compare with). `written_version` is the
+ * version the record names; `published_version`, the first version that
+ * published the file, is set when only the published routers recognize it.
  */
 function userStatus({ configDir, source }) {
   const paths = userPaths(configDir);
   const state = readState(paths.state);
   const text = readOptional(paths.rules);
+  const hash = text === null ? null : digest(text);
+  const recorded = hash !== null && hash === state.sha256;
+  const published = hash !== null && !recorded && Object.hasOwn(PUBLISHED_ROUTERS, hash) ? PUBLISHED_ROUTERS[hash] : null;
   let file;
   if (text === null) file = "absent";
   else if (!source) file = "present";
   else if (normalize(text) === source.text) file = "current";
-  else if (state.sha256 && digest(text) === state.sha256) file = "outdated";
+  else if (recorded || published) file = "outdated";
   else file = "modified";
   return {
     scope: "user",
@@ -175,6 +192,7 @@ function userStatus({ configDir, source }) {
     legacy: legacyBlock(paths.claudeMd, readOptional(paths.claudeMd), source),
     declined: state.declined,
     written_version: state.version,
+    published_version: file === "outdated" ? published : null,
     state_path: paths.state,
   };
 }
@@ -390,26 +408,38 @@ function isNewer(running, written) {
   return false;
 }
 
+// "Up to" the running version: an older plugin does not know later routers.
+function modifiedNotice(file, version) {
+  return `ospec-workflow: ${file} differs from every router ospec published${version ? ` up to ${version}` : ""}, so plugin updates do not refresh it. Run \`! ospec router install --force\` to replace it with the router of the installed plugin, or keep it as it is.`;
+}
+
 /**
  * The SessionStart step of the Claude Code build. It refreshes the user
- * router that ospec wrote when the running plugin is newer, and returns the
- * notice for a session that starts with no router, no "no" and no team file.
- * It never migrates a block and never writes in the project.
+ * router that ospec wrote or published when the running plugin is newer, and
+ * returns a notice for a session that starts with no router, no "no" and no
+ * team file, or, once per router of the plugin, with a router file that is
+ * not ospec's. It never migrates a block and never writes in the project.
  */
 function sessionStartRouter({ input = {}, env = process.env, pluginRoot, homedir = os.homedir }) {
   const source = readSource(pluginRoot);
   if (!source) return { notice: null, refreshed: false };
   const configDir = claudeConfigDir({ env, homedir });
+  const paths = userPaths(configDir);
   const current = userStatus({ configDir, source });
-  if (current.file === "outdated" && isNewer(source.version, current.written_version)) {
-    const paths = userPaths(configDir);
+  if (current.file === "outdated" && isNewer(source.version, current.published_version || current.written_version)) {
     writeAtomic(paths.rules, source.text);
     writeState(paths.state, { declined: false, version: source.version, sha256: digest(source.text) });
     return { notice: null, refreshed: true };
   }
-  const quiet = current.file !== "absent" || current.legacy || current.declined
-    || input.source !== "startup" || env.DISABLE_ROUTER_NOTICE === "true"
-    || findProjectRouter(input.cwd, homedir);
+  if (input.source !== "startup" || env.DISABLE_ROUTER_NOTICE === "true" || current.declined) return { notice: null, refreshed: false };
+  if (current.file === "modified") {
+    const state = readState(paths.state);
+    const sourceHash = digest(source.text);
+    if (state.notified === sourceHash) return { notice: null, refreshed: false };
+    writeState(paths.state, { declined: state.declined, version: state.version, sha256: state.sha256, notified: sourceHash });
+    return { notice: modifiedNotice(current.path, source.version), refreshed: false };
+  }
+  const quiet = current.file !== "absent" || current.legacy || findProjectRouter(input.cwd, homedir);
   return { notice: quiet ? null : NOTICE, refreshed: false };
 }
 
@@ -418,6 +448,7 @@ module.exports = {
   NOTICE,
   PLUGIN_ID,
   PUBLIC_MARKETPLACE,
+  PUBLISHED_ROUTERS,
   RouterError,
   claudeConfigDir,
   digest,
