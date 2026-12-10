@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Llevar al roadmap lo que sale de comparar ospec con el artículo «Unhobbling agent harnesses»: auditoría del harness, gasto total de la delegación, E4.18 antes de las capas de review, topes y canal de problemas en ospec auto y nueva medida de tokens frente a gentle-ai (roadmap-unhobbling)
+
 ## [2.199.3] - 2026-12-09
 
 ### Fixed
