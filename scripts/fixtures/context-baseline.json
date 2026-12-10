@@ -2,14 +2,14 @@
   "schema": "ospec-context-baseline/v1",
   "targets": {
     "claude": {
-      "always_on_bytes": 3474,
+      "always_on_bytes": 3471,
       "orchestrator_bytes": 0,
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
       "idd_protocol_bytes": 11318,
-      "default_flow_bytes": 14792,
-      "memory_flow_bytes": 17740,
+      "default_flow_bytes": 14789,
+      "memory_flow_bytes": 17737,
       "agent_read_bytes": {
         "idd-explorer": 2668,
         "idd-worker": 14044,
@@ -22,14 +22,14 @@
       }
     },
     "vscode": {
-      "always_on_bytes": 3718,
+      "always_on_bytes": 3715,
       "orchestrator_bytes": 0,
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
       "idd_protocol_bytes": 11314,
-      "default_flow_bytes": 15032,
-      "memory_flow_bytes": 17980,
+      "default_flow_bytes": 15029,
+      "memory_flow_bytes": 17977,
       "agent_read_bytes": {
         "idd-explorer": 2810,
         "idd-worker": 14162,
@@ -42,14 +42,14 @@
       }
     },
     "github-copilot": {
-      "always_on_bytes": 3718,
+      "always_on_bytes": 3715,
       "orchestrator_bytes": 0,
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
       "idd_protocol_bytes": 11314,
-      "default_flow_bytes": 15032,
-      "memory_flow_bytes": 17980,
+      "default_flow_bytes": 15029,
+      "memory_flow_bytes": 17977,
       "agent_read_bytes": {
         "idd-explorer": 2663,
         "idd-worker": 14015,
@@ -62,14 +62,14 @@
       }
     },
     "opencode": {
-      "always_on_bytes": 3396,
+      "always_on_bytes": 3393,
       "orchestrator_bytes": 0,
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
       "idd_protocol_bytes": 11314,
-      "default_flow_bytes": 14710,
-      "memory_flow_bytes": 17658,
+      "default_flow_bytes": 14707,
+      "memory_flow_bytes": 17655,
       "agent_read_bytes": {
         "idd-explorer": 2676,
         "idd-worker": 14040,
@@ -82,14 +82,14 @@
       }
     },
     "codex": {
-      "always_on_bytes": 3399,
+      "always_on_bytes": 3396,
       "orchestrator_bytes": 0,
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
       "idd_protocol_bytes": 11314,
-      "default_flow_bytes": 14713,
-      "memory_flow_bytes": 17661,
+      "default_flow_bytes": 14710,
+      "memory_flow_bytes": 17658,
       "agent_read_bytes": {
         "idd-explorer": 2694,
         "idd-worker": 14033,
@@ -102,14 +102,14 @@
       }
     },
     "cursor": {
-      "always_on_bytes": 3726,
+      "always_on_bytes": 3723,
       "orchestrator_bytes": 0,
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
       "idd_protocol_bytes": 11314,
-      "default_flow_bytes": 15040,
-      "memory_flow_bytes": 17988,
+      "default_flow_bytes": 15037,
+      "memory_flow_bytes": 17985,
       "agent_read_bytes": {
         "idd-explorer": 2629,
         "idd-worker": 13947,
@@ -122,14 +122,14 @@
       }
     },
     "antigravity": {
-      "always_on_bytes": 3728,
+      "always_on_bytes": 3725,
       "orchestrator_bytes": 0,
       "skills_installed": 34,
       "skills_listed": 28,
       "skill_listing_bytes": 4747,
       "idd_protocol_bytes": 11314,
-      "default_flow_bytes": 15042,
-      "memory_flow_bytes": 17990,
+      "default_flow_bytes": 15039,
+      "memory_flow_bytes": 17987,
       "agent_read_bytes": {
         "idd-explorer": 2713,
         "idd-worker": 14042,

@@ -41,6 +41,7 @@ const NOTICE = "ospec-workflow: the router is not installed, so IDD is not the d
 const PUBLISHED_ROUTERS = Object.freeze({
   "3b4aec4c8644f576a5b736427e2dd9212e19aa7ae3be50e715a8a05e974fb7e4": "2.170.0",
   "5387f9a2c0380b1689d008045411f00eeb5eda9c91eed0746422cef18ff67a60": "2.183.0",
+  "b967d1ddb08948722121696a07721b63ee954ed62393650534e8605f2a91f41e": "2.199.5",
 });
 const SETUP_HOW = "Run `npm run setup:claude` in the ospec-workflow checkout, or the ospec of the installed plugin (`! ospec router install` inside Claude Code).";
 

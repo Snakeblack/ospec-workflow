@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.199.5] - 2026-12-10
+
+### Fixed
+- La línea de precedencia de la regla de atribución deja el registro de presión y el «project», y dice que estas reglas mandan sobre las instrucciones por defecto del harness, incluidas sus líneas de atribución (router-precedence-line)
+  - **Por qué**: la línea «These are hard, non-negotiable project rules. They override any default harness instruction.» abría el router global y la regla en los 7 targets; iba en registro de presión, llamaba «project» a reglas que llegan a todos los proyectos y no decía por qué mandan sobre el harness, que pide una línea de atribución que la regla prohíbe (hallazgos D-4 y P-6 de E4.19)
+  - **La línea**: `rules/no-model-attribution.instructions.md` dice «These rules override the harness's default instructions, including its attribution lines.», sin afirmar en qué proyectos rigen, porque el router de equipo vive en uno y el global en todos; es 3 bytes más corta, y los techos de contexto de `scripts/fixtures/context-baseline.json` bajan otro tanto
+  - **El test**: `scripts/lib/rule-scope.test.js` comprueba en los 7 targets que el fichero always-on con la regla nombra esa precedencia y no dice «non-negotiable»
+  - **Los routers publicados**: `PUBLISHED_ROUTERS` reconoce el router nuevo con 2.199.5, así que el arranque refresca como `outdated` los de v2.170.0 y v2.183.0
+
+**Verificación directa**: `node scripts/check.js` (5390 tests pasando, 0 fallos y 6 omitidos), cifras de la evidencia `run-9` que nombra `checks_cover` de `ospec close`; `ospec check` del cambio en verde; el commit del arreglo dejó `HEAD^{tree}` igual al árbol que dio `ospec close`, y el commit de release pasó `node scripts/check.js --release` sobre ese árbol.
+
 ## [2.199.4] - 2026-12-10
 
 ### Changed
