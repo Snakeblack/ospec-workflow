@@ -521,7 +521,7 @@ listed MUST be added by this requirement.
 On the `codex` target, `PreToolUse` MUST resolve every decision to exactly `deny` or
 `allow`; the `ask` permission decision (baseline §3.1, §3.4) is unsupported by the
 Codex host and MUST NOT be emitted. Every baseline `ask`-producing branch (AgentShield
-Step 2 advisory class, Token Budget Advisor Steps 3-4, Git Collaboration Guard Step 5b,
+Step 2 advisory class, Git Collaboration Guard Step 5b,
 Spec Drift Advisory Step 5c, and the ASK rule table Step 6) MUST degrade to `allow` with
 the original advisory text surfaced via `systemMessage` (mirroring the existing
 `bypassPermissions` degradation defined in §3.4.1), rather than being omitted. DENY
@@ -793,7 +793,7 @@ When no step objects, the hook MUST make no decision: it MUST write nothing to s
 
 (Previously: a call without objection returned `permissionDecision: "allow"`, which granted in Claude Code a Write the host denies without the plugin.)
 
-(Previously: Evaluaba los comandos de terminal en busca de reglas de DENY y ASK. Ahora incorpora además las validaciones de límites de tokens del Token Budget Advisor).
+(Previously: también pedía confirmación por los tokens estimados de los ficheros que nombraba la llamada, por encima de 50,000 por llamada o de 150,000 acumulados en un cambio SDD activo: el Token Budget Advisor.)
 
 #### Scenarios
 
@@ -811,7 +811,7 @@ The hook MUST extract candidate commands from `tool_input` as follows:
 - Null, undefined, non-array, and non-string elements are silently skipped.
 
 If no commands are extracted (regardless of whether the tool is a shell tool): make no
-decision (§3.1) (a menos que se disparen las alertas de lectura pesada de archivos descritas en §3.6).
+decision (§3.1).
 
 ### 3.3 Shell tool recognition
 
@@ -827,7 +827,6 @@ diagnostic context in log messages. Command inspection applies to all tool types
 Evaluation MUST proceed in this order; the first match wins:
 
 **Step 1 — BYPASS (Bypasses de Advisors).**
-- Si la variable de entorno `DISABLE_TOKEN_ADVISOR=true` está activa: se omiten los Pasos 3 y 4 del Advisor de Tokens.
 - Si la variable de entorno `DISABLE_AGENT_SHIELD=true` está activa: se omiten las validaciones de AgentShield descritas en el Paso 2.
 - Si la variable de entorno `DISABLE_GIT_COLLABORATION_GUARD=true` está activa: se omite el Paso 5b (Git Collaboration Guard).
 - Si la variable de entorno `DISABLE_SPEC_DRIFT_GUARD=true` está activa: se omite el Paso 5c (Spec Drift Advisory).
@@ -837,11 +836,7 @@ Si el agente intenta leer un archivo (herramientas como `view_file` o lectura de
 - Si es una clave privada SSH (`id_rsa`, `id_ecdsa`, `id_ed25519`), cualquier archivo `*.key`, `.git/config` o `.npmrc`, retornar `deny` con la razón: *"Acceso denegado: El archivo es una clave privada o configuración sensible del sistema y no puede ser leído por el agente."*
 - Si es `.env`, `.env.*`, `secrets.json`, `credentials`, una cabecera `BEGIN … PRIVATE KEY` en el contenido leído o escrito, o archivos que contienen secretos detectados heurísticamente (como contraseñas fuertes o tokens de API usando expresiones regulares) en archivos de texto de tamaño inferior a 1MB, retornar `ask` con la razón: *"Advertencia de seguridad: Se detectó un posible archivo de entorno o secreto. ¿Está seguro de permitir su lectura?"* Un `*.pem` que solo contiene un certificado no dispara esta regla.
 
-**Step 3 — TOKEN BUDGET ADVISOR (Lectura Pesada).**
-Si la herramienta lee archivos (como `view_file` o lectura de recurso) y el archivo tiene un tamaño de caracteres estimado superior a **200,000 caracteres** (equivalente heurístico a 50,000 tokens): el hook MUST retornar `ask` advirtiendo sobre el costo de lectura del archivo y requiriendo confirmación.
-
-**Step 4 — SESSION TOKENS (Contexto Saturado).**
-Si la sesión acumulada de tokens leídos (obtenida del histórico de eventos `.ospec/runtime/subagent-events.jsonl` o de la memoria de sesión) excede los **150,000 tokens** acumulados: el hook MUST retornar `ask` alertando al usuario de la inminente saturación de contexto y sugiriendo la compactación.
+**Steps 3 y 4 — retirados.** El tamaño de los ficheros que nombra una llamada MUST NOT producir por sí solo decisión ni aviso: el hook no estima tokens y MUST NOT llevar un registro de tokens (`.ospec/session/<cambio>/token-events.jsonl`). Un registro que dejó una versión anterior no se lee ni se borra. AgentShield (Step 2) sigue decidiendo por nombre y por contenido; su escaneo de contenido y la denegación por el marcador de censura solo cubren ficheros de menos de 1 MB.
 
 **Step 5 — DENY (no recovery).** Test cada comando extraído contra las reglas de denegación, leído como dice REQ-hooks-036: sin el texto que solo lleva y, aparte, cada palabra tras el `-c` de una shell.
 Si algún comando coincide con una regla de denegación: retornar `deny` con la razón correspondiente.
@@ -883,7 +878,7 @@ Advisories are in Spanish with three variants: default-branch-only, dirty-tree-o
 
 Step 5c fires when: the command, read as REQ-hooks-036 says, matches `\bgit\s+commit\b`, AND the domain-drift helper (independently invoked by this hook, since hooks are stateless per-invocation processes — no state is shared with SessionStart) reports at least one drifted domain whose source globs overlap the staged files (`git diff --name-only --cached`), or — best-effort, when staged-file resolution fails — the command's target files. When it fires, the hook MUST return `ask` (never `deny`) with a reason string naming the drifted domain(s).
 
-Step 1 BYPASS MUST recognize `DISABLE_SPEC_DRIFT_GUARD=true` and skip Step 5c entirely when active (existing bypass variables `DISABLE_AGENT_SHIELD`, `DISABLE_TOKEN_ADVISOR`, `DISABLE_GIT_COLLABORATION_GUARD` are unaffected).
+Step 1 BYPASS MUST recognize `DISABLE_SPEC_DRIFT_GUARD=true` and skip Step 5c entirely when active (existing bypass variables `DISABLE_AGENT_SHIELD` and `DISABLE_GIT_COLLABORATION_GUARD` are unaffected).
 
 Because Step 5 (DENY) executes before Step 5c, a matching DENY rule always wins — the advisory is never reached when a command is denied.
 
@@ -917,7 +912,7 @@ Si algún comando coincide con una regla de consulta: retornar `ask` con la raz�
 
 **Deny beats ask**: Cuando una secuencia de comandos coincide a la vez con una regla de denegación y una de consulta (en comandos separados del array), `deny` MUST ganar.
 
-**A critical ask beats an advisory**: un `ask` que solo avisa (Token Budget Advisor, el árbol sucio del Git Collaboration Guard, Spec Drift Advisory) MUST NOT cortar la cadena: si un paso posterior devuelve un `ask` crítico (reglas ASK, un commit en la rama por defecto), gana ese; si no, el hook devuelve el primer aviso.
+**A critical ask beats an advisory**: un `ask` que solo avisa (el árbol sucio del Git Collaboration Guard, Spec Drift Advisory) MUST NOT cortar la cadena: si un paso posterior devuelve un `ask` crítico (reglas ASK, un commit en la rama por defecto), gana ese; si no, el hook devuelve el primer aviso.
 
 ### 3.4.1 Permission-mode degradation (bypassPermissions)
 
@@ -931,7 +926,7 @@ Como post-procesamiento final de la cadena de decisión (§3.4), aplicado en un 
 - El fallback de error de parseo (§3.5) devuelve `ask` antes de conocer `permission_mode` y queda fuera de esta degradación.
 - Con la marca de un turno de una ejecución automática (`OSPEC_AUTO_SESSION`), la política de REQ-hooks-035 sustituye este paso.
 
-Aplica de forma uniforme a todas las fuentes de `ask` de la cadena: AgentShield (Step 2), Token Budget Advisor (Steps 3-4), Git Collaboration Guard (Step 5b), Spec Drift Advisory (Step 5c) y reglas ASK (Step 6). Paridad Go/Node obligatoria (`scripts/hooks/pre-tool-use.js` `applyPermissionMode`, `internal/hooks/pretooluse.go` `applyPermissionMode`).
+Aplica de forma uniforme a todas las fuentes de `ask` de la cadena: AgentShield (Step 2), Git Collaboration Guard (Step 5b), Spec Drift Advisory (Step 5c) y reglas ASK (Step 6). Paridad Go/Node obligatoria (`scripts/hooks/pre-tool-use.js` `applyPermissionMode`, `internal/hooks/pretooluse.go` `applyPermissionMode`).
 
 #### Scenarios
 
@@ -2019,7 +2014,7 @@ A change is done only after `ospec close`, and the next session resumes it from 
 An automatic run has no user to answer a prompt (E1.111), so ospec's PreToolUse guard decides the same on every host. The conductor marks each turn of its session with `OSPEC_AUTO_SESSION`, the run's directory, in the host's environment (REQ-idd-031); without the mark nothing here applies. The Node hook (`scripts/hooks/pre-tool-use.js`) and the native binary (`internal/hooks/pretooluse.go`) MUST behave alike; the shared cases of `internal/testdata/auto-permission/` fix the same decisions and request for both.
 
 - **Deny.** A `deny` MUST stay a `deny`, approved or not, and leave no request.
-- **Advisory ask.** An `ask` that only advises (the token budget, spec drift, a `git commit` with uncommitted changes), answered only when no later step asks for something critical (§3.4), MUST answer only `{"systemMessage": "[ospec advisory] <reason>"}`, with no decision, so the host's own permissions decide the call: an `allow` would cover the whole call and skip them (OSP-017). The launcher MUST pass that answer on as no decision in each host's shape, and treat any other answer without a decision as one it cannot read.
+- **Advisory ask.** An `ask` that only advises (spec drift, a `git commit` with uncommitted changes), answered only when no later step asks for something critical (§3.4), MUST answer only `{"systemMessage": "[ospec advisory] <reason>"}`, with no decision, so the host's own permissions decide the call: an `allow` would cover the whole call and skip them (OSP-017). The launcher MUST pass that answer on as no decision in each host's shape, and treat any other answer without a decision as one it cannot read.
 - **Key.** The key of a call is the SHA-256 in hexadecimal of its tool name framed, followed by each value of its input, objects and arrays included, sorted by their UTF-8 bytes. A call with commands (`command`, or `commands`) leaves out its top-level `description` and `explanation`, free text a retry may reword. Each value is the number of keys and indexes that lead to it, a colon, each of them framed (`k` and the key, `i` and the index), and the value framed and tagged by its type (`s` and the string, `n` and the number as JSON writes it, `b` and `true` or `false`, `z` for null, `a` and the length of an array, `o` for an object). Framed is the length in UTF-8 bytes, a colon and the text, so no key or value reads as a separator. `scripts/lib/auto-permission.js` and the binary compute it alike.
 - **Critical ask.** Any other `ask` (the `ASK_RULES`, reading or writing a secret, a `git commit` on the default branch) MUST become `allow` with the reason `ospec auto: the user approved this exact call for this turn.` when `OSPEC_AUTO_ALLOW` holds the call's key among its comma-separated values. Otherwise it MUST become `deny` with the reason `ospec auto: <reason> This run has no user to ask: when your turn ends it stops and asks the user to approve this exact call. End your turn now, or continue without it.`, and append `{"tool","input","reason"}`, with the call's whole input, as one line to `permission-requests.jsonl` in that directory when it is an absolute path to a directory, only to a regular file with no other name that the path still names once open, so a link, even one swapped in meanwhile, or a hard link is never written through, and on a system that can refuse it (POSIX) a link is never opened; a request it cannot write leaves the call denied.
 - **Unreadable call.** A call the hook cannot parse, or a PreToolUse launcher inspection failure under `OSPEC_AUTO_SESSION`, MUST be denied on every host.
@@ -2028,7 +2023,7 @@ An automatic run has no user to answer a prompt (E1.111), so ospec's PreToolUse 
 - GIVEN the mark, `npm install` and `OSPEC_AUTO_ALLOW` with its key THEN the answer MUST be `allow` with no request, and `npm install left-pad` MUST still be denied.
 - GIVEN the mark, a force push and its key approved THEN the answer MUST be the deny rule's, with no request.
 - GIVEN the mark and an approved read of `.env` THEN a read of `.env.local`, and another tool naming `.env`, MUST be denied and recorded.
-- GIVEN the mark and a read over the token budget THEN the answer MUST be only the advisory, and `npm install` in a call that also passes the token budget MUST be denied.
+- GIVEN the mark and a read, a search or an edit of a large file that holds no secret THEN the answer MUST be no decision: the size of a file decides nothing on its own.
 - GIVEN the mark and a dirty tree on a branch other than the default one THEN `git commit -am x` and `node -e 1 # git commit` MUST answer only the advisory, and `npm install left-pad && git commit -am x` or `rm -rf build # git commit` MUST be denied and recorded.
 - GIVEN an approved Edit with `replace_all: false` THEN the same Edit with `replace_all: true` MUST be denied.
 - GIVEN an approved Bash `npm install` THEN the same command through `run_in_terminal`, or with `dangerouslyDisableSandbox: true`, MUST be denied and recorded, and a retry that changes only its `description` MUST run.

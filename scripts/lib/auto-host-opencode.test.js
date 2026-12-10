@@ -88,7 +88,7 @@ test("[REQ-idd-031] a run on OpenCode starts only once every ospec copy OpenCode
   const root = path.join(base, "repo");
   fs.mkdirSync(home);
   fs.mkdirSync(root);
-  const baseEnv = { ...process.env, DISABLE_TOKEN_ADVISOR: "true", DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
+  const baseEnv = { ...process.env, DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
   delete baseEnv.XDG_CONFIG_HOME;
   delete baseEnv.OPENCODE_CONFIG_DIR;
   const refusal = () => opencodeGuardRefusal({ root, home, baseEnv });
@@ -156,7 +156,7 @@ test("[REQ-idd-031] a run on OpenCode refuses a copy linked to a binary that let
   const home = path.join(base, "home");
   const root = path.join(base, "repo");
   fs.mkdirSync(root, { recursive: true });
-  const baseEnv = { ...process.env, DISABLE_TOKEN_ADVISOR: "true", DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
+  const baseEnv = { ...process.env, DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
   delete baseEnv.XDG_CONFIG_HOME;
   delete baseEnv.OPENCODE_CONFIG_DIR;
   const global = path.join(home, ".config", "opencode");
@@ -201,7 +201,7 @@ test("[REQ-idd-031] a run on OpenCode refuses an ospec.js that OpenCode 2.x does
   const home = path.join(base, "home");
   const root = path.join(base, "repo");
   fs.mkdirSync(root, { recursive: true });
-  const baseEnv = { ...process.env, DISABLE_TOKEN_ADVISOR: "true", DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
+  const baseEnv = { ...process.env, DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
   delete baseEnv.XDG_CONFIG_HOME;
   delete baseEnv.OPENCODE_CONFIG_DIR;
   assert.ok(GUARD_MARKS.every((mark) => PLUGIN_SOURCE.includes(mark)), "the generated plugin holds every mark the check reads");

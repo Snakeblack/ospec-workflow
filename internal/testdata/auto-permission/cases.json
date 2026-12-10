@@ -422,40 +422,36 @@
       }
     },
     {
-      "name": "an advisory leaves only its advisory: the host decides",
-      "stdin": "{\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"big.txt\"}}",
-      "env": {
-        "DISABLE_TOKEN_ADVISOR": ""
-      },
+      "name": "a read of a large file gets no decision",
+      "stdin": "{\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"big.txt\",\"offset\":1,\"limit\":10}}",
       "files": {
         "big.txt": 400000
       },
       "expect": {
         "decision": "",
-        "systemMessagePrefix": "[ospec advisory] El archivo solicitado excede el límite de tokens sugerido de 50,000",
         "request": null
       }
     },
     {
-      "name": "the token advisory never hides a critical ask",
-      "stdin": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"npm install\",\"file_path\":\"big.txt\"}}",
-      "env": {
-        "DISABLE_TOKEN_ADVISOR": ""
-      },
+      "name": "a search in a large file gets no decision",
+      "stdin": "{\"tool_name\":\"Grep\",\"tool_input\":{\"pattern\":\"a\",\"path\":\"big.txt\"}}",
       "files": {
         "big.txt": 400000
       },
       "expect": {
-        "decision": "deny",
-        "reason": "ospec auto: Dependency installation requires user approval. This run has no user to ask: when your turn ends it stops and asks the user to approve this exact call. End your turn now, or continue without it.",
-        "request": {
-          "tool": "Bash",
-          "input": {
-            "command": "npm install",
-            "file_path": "big.txt"
-          },
-          "reason": "Dependency installation requires user approval."
-        }
+        "decision": "",
+        "request": null
+      }
+    },
+    {
+      "name": "an edit of a large file gets no decision",
+      "stdin": "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"big.txt\",\"old_string\":\"a\",\"new_string\":\"b\"}}",
+      "files": {
+        "big.txt": 400000
+      },
+      "expect": {
+        "decision": "",
+        "request": null
       }
     },
     {
@@ -481,21 +477,6 @@
       "expect": {
         "decision": "",
         "systemMessagePrefix": "[ospec advisory] El árbol de trabajo tiene cambios sin commitear.",
-        "request": null
-      }
-    },
-    {
-      "name": "a command whose side field passes the token budget gets no allow",
-      "stdin": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"node -e 1\",\"file_path\":\"big.txt\"}}",
-      "env": {
-        "DISABLE_TOKEN_ADVISOR": ""
-      },
-      "files": {
-        "big.txt": 400000
-      },
-      "expect": {
-        "decision": "",
-        "systemMessagePrefix": "[ospec advisory] El archivo solicitado excede el límite de tokens sugerido de 50,000",
         "request": null
       }
     },

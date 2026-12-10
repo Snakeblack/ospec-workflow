@@ -47,7 +47,6 @@ Cuenta el turno y deja la traza"]
 - Se ejecuta cada vez que la IA quiere escribir un archivo o ejecutar un comando en la terminal.
 - **Bloqueos:** impide comandos destructivos (borrar la raíz del disco, forzar un push, descargar y ejecutar), commits con atribución a la IA y la edición a mano del estado de IDD. Ver [Guardrails](/handbook/proteccion/guardrails.md).
 - **AgentShield:** bloquea o pide confirmación al leer o escribir secretos.
-- **Token Budget:** Estima los tokens de los ficheros que la herramienta va a leer y pide confirmación si una petición supera 50.000 tokens o si el acumulado de un cambio SDD activo supera 150.000. No bloquea.
 
 ### 3. `PostToolUse` (Censura de Salida)
 - Se ejecuta después de cada herramienta, antes de que el modelo vea su salida.

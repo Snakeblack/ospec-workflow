@@ -376,7 +376,7 @@ test("disabled hook guards are named", async (t) => {
   assert.equal(check.status, "warn");
   assertActionable(check);
   assert.match(check.detail, /DISABLE_AGENT_SHIELD/);
-  assert.match(check.detail, /DISABLE_TOKEN_ADVISOR/);
+  assert.doesNotMatch(check.detail, /DISABLE_TOKEN_ADVISOR/, "a retired switch is not a guard");
   assert.doesNotMatch(check.detail, /DISABLE_OSPEC_PRECOMMIT/);
 });
 

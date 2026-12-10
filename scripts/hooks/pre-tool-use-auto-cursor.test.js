@@ -24,7 +24,6 @@ function cursorEnv(session, allow = []) {
     if (/^(DISABLE_|OSPEC_|GIT_|CURSOR_|CLAUDE)/.test(key)) delete env[key];
   }
   Object.assign(env, {
-    DISABLE_TOKEN_ADVISOR: "true",
     DISABLE_GIT_COLLABORATION_GUARD: "true",
     DISABLE_SPEC_DRIFT_GUARD: "true",
     OSPEC_AUTO_SESSION: session,

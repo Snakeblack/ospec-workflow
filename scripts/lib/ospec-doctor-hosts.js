@@ -407,7 +407,7 @@ function hooksCheck(host, add) {
     : {
         id: "hooks",
         status: "error",
-        cause: `${file} is missing; without hooks there is no session memory, guard or token advisor in ${label(host.target)}`,
+        cause: `${file} is missing; without hooks there is no session memory or guard in ${label(host.target)}`,
         action: setupAction(host.target, "; it installs the hooks"),
       });
 }

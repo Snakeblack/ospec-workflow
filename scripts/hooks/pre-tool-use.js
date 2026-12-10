@@ -5,7 +5,6 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { mkdirOspec } = require("../lib/ospec-gitignore.js");
 const { ALLOW_ENV, REQUESTS_FILE, SESSION_ENV, callKey } = require("../lib/auto-permission.js");
 const {
   resolveGitState,
@@ -16,7 +15,6 @@ const {
   detectSpecDrift,
   readStagedFiles,
   matchesGlobs,
-  readStatus,
 } = require("../lib/ospec-state.js");
 const {
   classifySensitiveFile,
@@ -395,7 +393,7 @@ function makeDecision(permissionDecision, permissionDecisionReason) {
   };
 }
 
-// An ask that only advises (the token budget, spec drift, a commit with
+// An ask that only advises (spec drift, a commit with
 // uncommitted changes): it never hides a later critical ask, and an automatic
 // run goes on with its advisory. Any other ask guards something critical.
 const ADVISORY = Symbol("advisory");
@@ -469,85 +467,6 @@ function extractPaths(obj) {
   }
   traverse(obj);
   return paths;
-}
-
-const CODE_EXTENSIONS = new Set([
-  ".js", ".go", ".json", ".yaml", ".yml", ".md", ".ts", ".py", ".txt", ".rs", ".c", ".cpp", ".h", ".html", ".css"
-]);
-
-function estimateTokens(filePath) {
-  try {
-    const stats = fs.statSync(filePath);
-    const bytes = stats.size;
-    const ext = path.extname(filePath).toLowerCase();
-    if (CODE_EXTENSIONS.has(ext)) {
-      return Math.round(bytes / 4);
-    } else {
-      return Math.round((bytes / 6) * 1.3);
-    }
-  } catch (err) {
-    return 0;
-  }
-}
-
-function findActiveChangeNameSync() {
-  const changesRoot = path.join(process.cwd(), "openspec", "changes");
-  try {
-    if (!fs.existsSync(changesRoot)) return "unknown";
-    const entries = fs.readdirSync(changesRoot, { withFileTypes: true });
-    for (const entry of entries) {
-      if (entry.isDirectory() && entry.name !== "archive") {
-        const statePath = path.join(changesRoot, entry.name, "state.yaml");
-        if (fs.existsSync(statePath)) {
-          const content = fs.readFileSync(statePath, "utf8");
-          if (readStatus(content) === "active") {
-            return entry.name;
-          }
-        }
-      }
-    }
-  } catch (err) {
-    // ignore
-  }
-  return "unknown";
-}
-
-function getCumulativeTokensSync(changeName) {
-  if (changeName === "unknown") return 0;
-  const logPath = path.join(process.cwd(), ".ospec", "session", changeName, "token-events.jsonl");
-  try {
-    if (!fs.existsSync(logPath)) return 0;
-    const content = fs.readFileSync(logPath, "utf8");
-    let total = 0;
-    for (const line of content.split("\n")) {
-      const trimmed = line.trim();
-      if (trimmed) {
-        try {
-          const obj = JSON.parse(trimmed);
-          if (typeof obj.t === "number") {
-            total += obj.t;
-          }
-        } catch (e) {
-          // ignore
-        }
-      }
-    }
-    return total;
-  } catch (err) {
-    return 0;
-  }
-}
-
-function recordTokensSync(changeName, tokens) {
-  if (changeName === "unknown" || tokens <= 0) return;
-  const logDir = path.join(process.cwd(), ".ospec", "session", changeName);
-  const logPath = path.join(logDir, "token-events.jsonl");
-  try {
-    mkdirOspec(logDir);
-    fs.appendFileSync(logPath, JSON.stringify({ t: tokens, ts: Date.now() }) + "\n", "utf8");
-  } catch (err) {
-    // ignore
-  }
 }
 
 /**
@@ -650,10 +569,10 @@ function applyAutoRun(result, input, env) {
 /**
  * The reason of the critical ask the guard answers `input` with, or null when
  * it answers anything else. The automatic run checks with it each request it
- * reads, since the session can write that file too. It records no tokens.
+ * reads, since the session can write that file too.
  */
 function criticalAskReason(input, opts = {}) {
-  const result = evaluateToolUseCore(input, { ...opts, recordTokens: false });
+  const result = evaluateToolUseCore(input, opts);
   const output = result && result.hookSpecificOutput;
   return output && output.permissionDecision === "ask" && result[ADVISORY] !== true ? output.permissionDecisionReason : null;
 }
@@ -750,28 +669,6 @@ function evaluateToolUseCore(input, opts) {
           `Advertencia de seguridad: El contenido de este archivo parece contener credenciales o tokens. ¿Está seguro de permitir su lectura?`
         );
       }
-    }
-  }
-
-  if (process.env.DISABLE_TOKEN_ADVISOR !== "true") {
-    const paths = extractPaths(input?.tool_input);
-    let currentTokens = 0;
-    for (const filePath of paths) {
-      currentTokens += estimateTokens(filePath);
-    }
-
-    const changeName = currentTokens > 50000 ? null : findActiveChangeNameSync();
-    const cumulativeTokens = changeName === null ? 0 : getCumulativeTokensSync(changeName);
-    if (currentTokens > 50000) {
-      advisory = advisoryAsk(
-        `El archivo solicitado excede el límite de tokens sugerido de 50,000 (${currentTokens.toLocaleString()} tokens estimados). ¿Desea continuar con su lectura?`
-      );
-    } else if (cumulativeTokens + currentTokens > 150000) {
-      advisory = advisoryAsk(
-        `El consumo acumulado de tokens de la sesión (${(cumulativeTokens + currentTokens).toLocaleString()} tokens) excede el umbral crítico de 150,000 tokens. Se recomienda forzar una compactación antes de continuar.`
-      );
-    } else if (currentTokens > 0 && opts?.recordTokens !== false) {
-      recordTokensSync(changeName, currentTokens);
     }
   }
 
@@ -1278,5 +1175,4 @@ module.exports = {
   isShellTool,
   isRiskyAction,
   normalizeToolName,
-  findActiveChangeNameSync,
 };

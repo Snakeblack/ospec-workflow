@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.199.5, 2026-12-10.
+> **Versión de referencia:** v2.199.6, 2026-12-10.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -254,7 +254,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.131** | `auto-resource-signals` (el encargo de cada sesión de `ospec auto` dice al modelo el tope de turnos y el gasto que quedan, y le da una vía para avisar de un problema de la tarea o del entorno, que para el ítem con su motivo; detrás de E1.90) | feature |
 | `done` | **E1.132** | `router-drift-notice` (un router global idéntico a uno que publicó ospec es `outdated` aunque falte su registro, y el arranque lo refresca; uno distinto de todos se avisa al arrancar, una vez por router del plugin, con `! ospec router install --force`; `ospec doctor` deja de afirmar quién lo escribió; de E4.19) | bugfix |
 | `done` | **E1.133** | `router-precedence-line` (la línea «These are hard, non-negotiable project rules» de la regla de atribución pasa a decir sin registro de presión que esas reglas mandan sobre las instrucciones por defecto del harness, incluida la línea de atribución que pide; de E4.19) | bugfix |
-| `pending` | **E1.134** | `token-advisor-honest` (el aviso de tokens del guard deja de preguntar por el tamaño entero de un fichero en cualquier herramienta y de proponer en SDD un remedio que no libera nada; de E4.19) | bugfix |
+| `done` | **E1.134** | `token-advisor-honest` (el guard retira el aviso de tokens: el tamaño de un fichero ya no pregunta en ninguna herramienta, y en SDD no queda registro acumulado ni remedio que no libera nada; de E4.19) | bugfix |
 | `pending` | **E1.135** | `caveman-retire` (retirar las skills `caveman` y `caveman-compress`, que no suman al harness y cuya llamada a la API usa un modelo retirado; de E4.19, por decisión del usuario) | refactor |
 | `pending` | **E1.136** | `idd-delivery-written-order` (la skill `idd` sigue el orden de entrega que el proyecto ya tiene escrito y solo pregunta el merge y un major; de E4.19) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
@@ -2204,6 +2204,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Alcance:** que el aviso cuente lo que entra en contexto o desaparezca, en JS y en Go a la vez.
 - **Hechos abiertos:** retirarlo (el Read de Claude Code ya corta por llamada, pero otros hosts no) o medir solo los Read sin rango y corregir el texto; qué hacer con el registro acumulado de SDD.
 - **Hecho cuando:** un Read con rango, un Grep o un Edit sobre un fichero grande no pregunta; el texto del aviso describe lo que mide; JS y Go se comportan igual en un corpus compartido.
+- **Construido el 2026-12-10:** el usuario eligió retirar el aviso entero. El guard de JS y el de Go dejan de estimar tokens y de escribir `.ospec/session/<cambio>/token-events.jsonl`; un registro que ya existe se queda en disco sin leerse. `DISABLE_TOKEN_ADVISOR` sale de la documentación, de `ospec doctor` y de los tests, y no hace nada si alguien la tiene puesta. La spec `token-budget-advisor` se borra y los pasos 3 y 4 de la de hooks quedan como retirados. El corpus de `internal/testdata/auto-permission/cases.json` fija en los dos runtimes que una lectura con rango, una búsqueda o una edición de un fichero de 400 KB no reciben decisión. No se ha comprobado si Cursor, Copilot, Antigravity u OpenCode cortan sus lecturas por llamada: en un host que lea el fichero entero ya no hay aviso.
 
 ### E1.135 — `caveman-retire`
 

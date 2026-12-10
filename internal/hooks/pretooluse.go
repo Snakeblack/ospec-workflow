@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,9 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/snakeblack/ospec-workflow/internal/ospecdir"
 	"github.com/snakeblack/ospec-workflow/internal/rules"
-	"github.com/snakeblack/ospec-workflow/internal/store"
 )
 
 // gitCommitPatternRE matches "git commit" in any command string.
@@ -1076,102 +1073,6 @@ func collectKeyedStrings(value interface{}, keys map[string]bool) []string {
 	return found
 }
 
-var codeExtensions = map[string]bool{
-	".js": true, ".go": true, ".json": true, ".yaml": true, ".yml": true,
-	".md": true, ".ts": true, ".py": true, ".txt": true, ".rs": true,
-	".c": true, ".cpp": true, ".h": true, ".html": true, ".css": true,
-}
-
-func estimateTokens(filePath string) int {
-	info, err := os.Stat(filePath)
-	if err != nil {
-		return 0
-	}
-	bytes := info.Size()
-	ext := strings.ToLower(filepath.Ext(filePath))
-	if codeExtensions[ext] {
-		return int(float64(bytes)/4.0 + 0.5)
-	}
-	return int((float64(bytes)/6.0)*1.3 + 0.5)
-}
-
-func FindActiveChangeName() string {
-	root := findWorkspaceRoot()
-	changesRoot := filepath.Join(root, "openspec", "changes")
-	entries, err := os.ReadDir(changesRoot)
-	if err != nil {
-		return "unknown"
-	}
-	for _, entry := range entries {
-		if entry.IsDir() && entry.Name() != "archive" {
-			statePath := filepath.Join(changesRoot, entry.Name(), "state.yaml")
-			content, err := os.ReadFile(statePath)
-			if err == nil {
-				if store.ReadStatus(string(content)) == "active" {
-					return entry.Name()
-				}
-			}
-		}
-	}
-	return "unknown"
-}
-
-type tokenEvent struct {
-	T  int   `json:"t"`
-	TS int64 `json:"ts"`
-}
-
-func getCumulativeTokens(changeName string) int {
-	if changeName == "unknown" {
-		return 0
-	}
-	root := findWorkspaceRoot()
-	logPath := filepath.Join(root, ".ospec", "session", changeName, "token-events.jsonl")
-	content, err := os.ReadFile(logPath)
-	if err != nil {
-		return 0
-	}
-	lines := strings.Split(string(content), "\n")
-	total := 0
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		var ev tokenEvent
-		if err := json.Unmarshal([]byte(trimmed), &ev); err == nil {
-			total += ev.T
-		}
-	}
-	return total
-}
-
-func recordTokens(changeName string, tokens int) {
-	if changeName == "unknown" || tokens <= 0 {
-		return
-	}
-	root := findWorkspaceRoot()
-	logDir := filepath.Join(root, ".ospec", "session", changeName)
-	if err := ospecdir.MkdirAll(logDir, 0755); err != nil {
-		return
-	}
-	logPath := filepath.Join(logDir, "token-events.jsonl")
-	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-
-	ev := tokenEvent{
-		T:  tokens,
-		TS: time.Now().UnixNano() / int64(time.Millisecond),
-	}
-	b, err := json.Marshal(ev)
-	if err == nil {
-		_, _ = f.Write(append(b, '\n'))
-	}
-}
-
 // applyPermissionMode degrades advisory `ask` decisions to `allow` plus a
 // top-level systemMessage when the session runs in bypassPermissions: a hook
 // `ask` overrides the user's chosen permission mode, so keeping it would
@@ -1473,8 +1374,8 @@ func (h *preToolUseHandler) Run(stdin []byte) ([]byte, int) {
 	return applyPermissionMode(out, input.PermissionMode), code
 }
 
-// run returns the decision, its exit code and whether an ask only advises (the
-// token budget, a commit with uncommitted changes): such an ask never hides a
+// run returns the decision, its exit code and whether an ask only advises (a
+// commit with uncommitted changes): such an ask never hides a
 // later critical one, and an automatic run goes on with its advisory. Any
 // other ask guards something critical.
 func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, int, bool) {
@@ -1597,33 +1498,6 @@ func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, i
 		for _, body := range bodies {
 			if matched, _ := scanContentForSecrets(body); matched {
 				return makeDecision("ask", "Advertencia de seguridad: El contenido de este archivo parece contener credenciales o tokens. ¿Está seguro de permitir su lectura?"), 0, false
-			}
-		}
-	}
-
-	if os.Getenv("DISABLE_TOKEN_ADVISOR") != "true" {
-		var rawInput struct {
-			ToolInput map[string]interface{} `json:"tool_input"`
-		}
-		_ = json.Unmarshal(stdin, &rawInput)
-
-		paths := extractPaths(rawInput.ToolInput)
-		currentTokens := 0
-		for _, p := range paths {
-			currentTokens += estimateTokens(p)
-		}
-
-		if currentTokens > 50000 {
-			reason := fmt.Sprintf("El archivo solicitado excede el límite de tokens sugerido de 50,000 (%d tokens estimados). ¿Desea continuar con su lectura?", currentTokens)
-			advisory = makeDecision("ask", reason)
-		} else {
-			changeName := FindActiveChangeName()
-			cumulativeTokens := getCumulativeTokens(changeName)
-			if cumulativeTokens+currentTokens > 150000 {
-				reason := fmt.Sprintf("El consumo acumulado de tokens de la sesión (%d tokens) excede el umbral crítico de 150,000 tokens. Se recomienda forzar una compactación antes de continuar.", cumulativeTokens+currentTokens)
-				advisory = makeDecision("ask", reason)
-			} else if currentTokens > 0 {
-				recordTokens(changeName, currentTokens)
 			}
 		}
 	}

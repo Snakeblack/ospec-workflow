@@ -42,7 +42,6 @@ func textArgumentsEnv(t *testing.T, hostOS string) {
 	for _, name := range []string{"DISABLE_AGENT_SHIELD", "DISABLE_GIT_COLLABORATION_GUARD", "OSPEC_TARGET", "OSPEC_CODEX_WRAPPER", "OSPEC_AUTO_SESSION"} {
 		t.Setenv(name, "")
 	}
-	t.Setenv("DISABLE_TOKEN_ADVISOR", "true")
 	t.Chdir(t.TempDir())
 	t.Cleanup(hooks.SetHostOSForTest(hostOS))
 }

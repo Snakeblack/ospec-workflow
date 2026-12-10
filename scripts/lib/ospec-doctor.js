@@ -40,7 +40,6 @@ const HOOK_GUARDS = [
   "DISABLE_OSPEC_ATTRIBUTION_CHECK",
   "DISABLE_OSPEC_PRECOMMIT",
   "DISABLE_SPEC_DRIFT_GUARD",
-  "DISABLE_TOKEN_ADVISOR",
 ];
 const SKILL_REFERENCE = /ospec-workflow:(?:sdd-orchestrator|idd)\b/;
 const SDD_AGENT = /^sdd-[a-z0-9-]+\.md$/;
@@ -258,7 +257,7 @@ function claudeHookChecks(primary, { platform, arch, spawn, env, execPath, cli }
       id: "hooks",
       status: "error",
       cause: `the installed plugin has no hooks/hooks.json wired to scripts/hooks/ospec-hooks-launch.js (${primary.installPath})`,
-      action: "Reinstall the plugin (`npm run setup:claude`); without hooks there is no session memory, guard or token advisor.",
+      action: "Reinstall the plugin (`npm run setup:claude`); without hooks there is no session memory or guard.",
     });
     return;
   }

@@ -42,7 +42,6 @@ agente alucine o se trabe. Ante la duda, el prompt generado usa el mínimo comú
 |---|---|---|---|---|---|---|---|---|---|
 | AgentShield (secretos) | hook `PreToolUse` | ✅ | ❌ | parcial (`PreToolUse`; sin verificar en vivo) | parcial | ✅ | parcial (según evento mapeado) | ✅ (`ask`/`deny`/`force_ask`; `write_file`/`edit_file`/`read_file` verificados en `agy 1.5.15`) | regla instruccional en `rules/` del target |
 | Censura de secretos en la salida (E1.27) | hook `PostToolUse` | ✅ (`updatedToolOutput`, verificado en vivo) | ❌ (no reescribe la salida) | ❌ | ✅ en 2.x (`execute.after`, verificado en vivo en 2.0.32); 1.x sin verificar | parcial (`block` sustituye el resultado; sin verificar en vivo) | ❌ (solo MCP) | ❌ (`PostToolUse` existe en 1.5+, pero no entrega `toolOutput` ni soporta `updatedToolOutput`) | `ask` de lectura en `PreToolUse` |
-| Token budget advisor | hook `PreToolUse` | ✅ | ❌ | parcial (`PreToolUse`; sin verificar en vivo) | parcial | ✅ | parcial (según evento mapeado) | ✅ | `skills/_shared/token-budget.md` (pasivo) |
 | Reglas `deny` y `ask` de órdenes (`DENY_RULES`, `ASK_RULES`) | hook `PreToolUse` | ✅ | sin verificar | ✅ con el nombre de Claude Code `PreToolUse`, que recibe `tool_name` y `tool_input`; sin usuario, un `ask` se deniega (verificado en vivo en 1.0.116, también sin interfaz) | `deny` ✅ en `tool.execute.before`, también sin interfaz (verificado en vivo en 2.0.32); un `ask` pasa al permiso de OpenCode (`ctx.permission.assert`), que `opencode run --auto` aprueba sin preguntar | solo con los hooks de ospec aprobados en `/hooks` | `deny` ✅ en `preToolUse`, que Cursor ejecuta antes de `beforeShellExecution` y `beforeReadFile`, también sin interfaz (verificado en vivo en 2026.11.22); fuera de `ospec auto` el lanzador convierte un `ask` en `allow` con aviso, porque `preToolUse` de Cursor no admite `ask` | `deny` ✅; en `agy -p` sin `--mode auto` un `ask` se ejecuta sin preguntar (verificado en vivo en 1.5.18) | en `ospec auto`, la política de la ejecución (§8): verificada en Claude Code, Cursor y OpenCode |
 | Git collaboration guard | hook `PreToolUse` | ✅ | ❌ | parcial (`PreToolUse`; sin verificar en vivo) | parcial | ✅ | parcial (según evento mapeado) | ✅ | git hooks locales (`pre-commit`) |
 | Estado del CLI (E1.43, E1.46, REQ-hooks-029) | hook `PreToolUse` + revalidación de `ospec close` (solo el estado de un cambio abierto) | ✅ (hook) | ❌ hook | parcial (`PreToolUse`; sin verificar en vivo) | parcial (`tool.execute.before`) | ✅ hook (sin verificar en vivo para `apply_patch`) | parcial (`preToolUse` copiado al instalar; sin verificar para ediciones) | ✅ (`write_file`/`edit_file`/`write_to_file` bloqueados con `deny`; sonda `ospec doctor` verificada en `agy 1.5.15`) | la revalidación de `ospec close` (CLI) vale en los 7 targets para el estado de un cambio abierto; `idd/archive/**` y `.ospec/review-receipts/**` solo tienen el hook |
@@ -62,8 +61,8 @@ ni `PreCompact`, por lo que no se afirma paridad total. Con `toolPermission:
 always-proceed`, agy aprueba solo los `ask` de ospec, como el modo bypass de
 Claude, incluido el `ask` de un hook que falla al inspeccionar; los `deny` se
 siguen aplicando.
-Un usuario de vscode/copilot NO debe asumir que el token advisor o AgentShield
-corren para él — tiene la versión instruccional (defensa pasiva) generada en las
+Un usuario de vscode/copilot NO debe asumir que AgentShield
+corre para él — tiene la versión instruccional (defensa pasiva) generada en las
 rules de su target.
 
 ## 4. Estados de capacidad K2a (retirados)

@@ -437,99 +437,72 @@ func TestPreToolUse_Triangulate(t *testing.T) {
 	})
 }
 
-func TestPreToolUse_TokenBudgetAdvisor(t *testing.T) {
-	t.Run("respects DISABLE_TOKEN_ADVISOR env bypass", func(t *testing.T) {
-		os.Setenv("DISABLE_TOKEN_ADVISOR", "true")
-		defer os.Unsetenv("DISABLE_TOKEN_ADVISOR")
-
-		tempFile := filepath.Join(".", "temp_heavy_file.txt")
-		content := make([]byte, 90000)
-		for i := range content {
-			content[i] = 'A'
+func TestPreToolUse_FileAccess(t *testing.T) {
+	// The size of a file decides nothing: a read, a search or an edit of a
+	// large file gets no decision, with or without a range.
+	t.Run("asks nothing about the size of a file a tool names", func(t *testing.T) {
+		big := filepath.ToSlash(filepath.Join(t.TempDir(), "heavy_source.js"))
+		if err := os.WriteFile(big, []byte(strings.Repeat("A", 400000)), 0o644); err != nil {
+			t.Fatal(err)
 		}
-		os.WriteFile(tempFile, content, 0644)
-		defer os.Remove(tempFile)
-
-		stdin := []byte(`{
-			"tool_name": "view_file",
-			"tool_input": {
-				"AbsolutePath": "` + filepath.ToSlash(tempFile) + `"
+		for _, call := range []struct{ tool, input string }{
+			{"view_file", `{"AbsolutePath":"` + big + `"}`},
+			{"Read", `{"file_path":"` + big + `"}`},
+			{"Read", `{"file_path":"` + big + `","offset":1,"limit":10}`},
+			{"Grep", `{"pattern":"A","path":"` + big + `"}`},
+			{"Edit", `{"file_path":"` + big + `","old_string":"A","new_string":"B"}`},
+		} {
+			out, _ := hooks.Dispatch([]string{"pre-tool-use"}, []byte(`{"tool_name":"`+call.tool+`","tool_input":`+call.input+`}`))
+			if len(out) != 0 {
+				t.Errorf("%s %s: want no output, got %s", call.tool, call.input, out)
 			}
-		}`)
-		got, _ := runPreToolUse(t, stdin)
-		if got.PermissionDecision != noDecision {
-			t.Errorf("expected no decision, got %q", got.PermissionDecision)
 		}
 	})
 
-	t.Run("asks on heavy file reads exceeding 50k tokens", func(t *testing.T) {
-		tempFile := filepath.Join(".", "temp_heavy_file_source.js")
-		// .js is a code extension (tokens = bytes / 4), so 220,000 bytes
-		// estimates to 55,000 tokens — just over the 50,000 threshold.
-		content := make([]byte, 220000)
-		for i := range content {
-			content[i] = 'A'
-		}
-		os.WriteFile(tempFile, content, 0644)
-		defer os.Remove(tempFile)
-
-		stdin := []byte(`{
-			"tool_name": "view_file",
-			"tool_input": {
-				"AbsolutePath": "` + filepath.ToSlash(tempFile) + `"
-			}
-		}`)
-		got, _ := runPreToolUse(t, stdin)
-		if got.PermissionDecision != "ask" {
-			t.Errorf("expected ask, got %q", got.PermissionDecision)
-		}
-	})
-
-	t.Run("asks on cumulative session tokens exceeding 150k tokens", func(t *testing.T) {
-		// Use a hermetic workspace. The previous version resolved the repository
-		// root and removed its whole .ospec tree in cleanup, which could erase
-		// live phase-cost telemetry from an unrelated change.
+	// An active SDD change neither adds the files a tool names to a token log
+	// nor asks about one a previous version left on disk.
+	t.Run("keeps no token log for an active SDD change", func(t *testing.T) {
 		root := t.TempDir()
-		previousDir, err := os.Getwd()
-		if err != nil {
-			t.Fatalf("get working directory: %v", err)
+		t.Chdir(root)
+		change := "token-budget-advisor"
+		changeDir := filepath.Join(root, "openspec", "changes", change)
+		if err := os.MkdirAll(changeDir, 0o755); err != nil {
+			t.Fatal(err)
 		}
-		if err := os.Chdir(root); err != nil {
-			t.Fatalf("change to hermetic workspace: %v", err)
-		}
-		t.Cleanup(func() {
-			if err := os.Chdir(previousDir); err != nil {
-				t.Errorf("restore working directory: %v", err)
+		for file, content := range map[string]string{
+			filepath.Join(root, "package.json"):    "{}",
+			filepath.Join(changeDir, "state.yaml"): "status: active\n",
+			filepath.Join(root, "small.txt"):       strings.Repeat("x", 4000),
+		} {
+			if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
+				t.Fatal(err)
 			}
-		})
-		targetChange := "token-budget-advisor"
-		os.WriteFile(filepath.Join(root, "package.json"), []byte("{}"), 0644)
-		tempChangeDir := filepath.Join(root, "openspec", "changes", targetChange)
-		os.MkdirAll(tempChangeDir, 0755)
-		os.WriteFile(filepath.Join(tempChangeDir, "state.yaml"), []byte("status: active\n"), 0644)
-
-		tempSessionDir := filepath.Join(root, ".ospec", "session", targetChange)
-		os.MkdirAll(tempSessionDir, 0755)
-		keepPath := filepath.Join(root, ".ospec", "session", "keep", "phase-costs.jsonl")
-		os.MkdirAll(filepath.Dir(keepPath), 0755)
-		os.WriteFile(keepPath, []byte("sentinel\n"), 0644)
-
-		tempLog := filepath.Join(tempSessionDir, "token-events.jsonl")
-		os.WriteFile(tempLog, []byte(`{"t":155000,"ts":123456}
-`), 0644)
-
-		stdin := []byte(`{
-			"tool_name": "view_file",
-			"tool_input": {
-				"AbsolutePath": "some_small_file.txt"
-			}
-		}`)
-		got, _ := runPreToolUse(t, stdin)
-		if got.PermissionDecision != "ask" {
-			t.Errorf("expected ask, got %q", got.PermissionDecision)
 		}
-		if _, err := os.Stat(keepPath); err != nil {
-			t.Fatalf("live phase-cost sentinel must survive the isolated test: %v", err)
+		logPath := filepath.Join(root, ".ospec", "session", change, "token-events.jsonl")
+		read := func() []byte {
+			out, _ := hooks.Dispatch([]string{"pre-tool-use"}, []byte(`{"tool_name":"view_file","tool_input":{"AbsolutePath":"small.txt"}}`))
+			return out
+		}
+
+		if out := read(); len(out) != 0 {
+			t.Errorf("want no output, got %s", out)
+		}
+		if _, err := os.Stat(logPath); !os.IsNotExist(err) {
+			t.Errorf("no token log is written: %v", err)
+		}
+
+		const left = "{\"t\":155000,\"ts\":123456}\n"
+		if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(logPath, []byte(left), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out := read(); len(out) != 0 {
+			t.Errorf("a log left on disk asks nothing, got %s", out)
+		}
+		if got, _ := os.ReadFile(logPath); string(got) != left {
+			t.Errorf("a log left on disk stays as it was, got %q", got)
 		}
 	})
 
@@ -1147,7 +1120,7 @@ func TestPreToolUse_CommitAttribution_NonCommitCommandsPass(t *testing.T) {
 // calls must exit 0 with empty stdout. Explicit decisions keep their JSON.
 
 func TestPreToolUse_OSP017_NeutralEmitsNothing(t *testing.T) {
-	for _, key := range []string{"DISABLE_AGENT_SHIELD", "DISABLE_GIT_COLLABORATION_GUARD", "DISABLE_TOKEN_ADVISOR", "DISABLE_SPEC_DRIFT_GUARD"} {
+	for _, key := range []string{"DISABLE_AGENT_SHIELD", "DISABLE_GIT_COLLABORATION_GUARD", "DISABLE_SPEC_DRIFT_GUARD"} {
 		t.Setenv(key, "")
 	}
 	probe := filepath.Join(t.TempDir(), "probe.txt")
@@ -1167,7 +1140,7 @@ func TestPreToolUse_OSP017_NeutralEmitsNothing(t *testing.T) {
 }
 
 func TestPreToolUse_OSP017_ExplicitDecisionsKeepOutput(t *testing.T) {
-	for _, key := range []string{"DISABLE_AGENT_SHIELD", "DISABLE_GIT_COLLABORATION_GUARD", "DISABLE_TOKEN_ADVISOR", "DISABLE_SPEC_DRIFT_GUARD"} {
+	for _, key := range []string{"DISABLE_AGENT_SHIELD", "DISABLE_GIT_COLLABORATION_GUARD", "DISABLE_SPEC_DRIFT_GUARD"} {
 		t.Setenv(key, "")
 	}
 	cases := []struct {
@@ -1410,33 +1383,8 @@ func TestPreToolUse_CLIOwnedWrites(t *testing.T) {
 	}
 }
 
-// REQ-lifecycle-kernel-033: the active change is the one whose status is
-// active, not the first whose file holds the text "status: active".
-func TestFindActiveChangeName_ReadsTheRealStatus(t *testing.T) {
-	ws := t.TempDir()
-	if err := os.WriteFile(filepath.Join(ws, "package.json"), []byte("{}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	write := func(name, body string) {
-		dir := filepath.Join(ws, "openspec", "changes", name)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "state.yaml"), []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("a-done", "change: a-done\nstatus: done\nnotes: |\n  status: active\nphases:\n  apply:\n    status: active\n")
-	write("b-live", "change: b-live\nstatus: active\nphases:\n")
-	t.Chdir(ws)
-	if got := hooks.FindActiveChangeName(); got != "b-live" {
-		t.Fatalf("FindActiveChangeName() = %q, want b-live", got)
-	}
-}
-
 func TestNamedKeyCountsWhenTheFileExists(t *testing.T) {
 	t.Setenv("DISABLE_AGENT_SHIELD", "")
-	t.Setenv("DISABLE_TOKEN_ADVISOR", "true")
 	t.Setenv("OSPEC_TARGET", "")
 	t.Setenv("OSPEC_CODEX_WRAPPER", "")
 	dir := t.TempDir()
@@ -1473,7 +1421,6 @@ func TestNamedKeyCountsWhenTheFileExists(t *testing.T) {
 // operand of a reader or as the path of a read tool. Mirrors pre-tool-use.test.js.
 func TestPreToolUse_IDDirectoryIsNotAKey(t *testing.T) {
 	t.Setenv("DISABLE_AGENT_SHIELD", "")
-	t.Setenv("DISABLE_TOKEN_ADVISOR", "true")
 	t.Setenv("OSPEC_TARGET", "")
 	t.Setenv("OSPEC_CODEX_WRAPPER", "")
 	dir := t.TempDir()
@@ -1511,7 +1458,6 @@ func TestPreToolUse_IDDirectoryIsNotAKey(t *testing.T) {
 // public ones. Mirrors pre-tool-use.test.js.
 func TestPreToolUse_SSHDirectoryFiles(t *testing.T) {
 	t.Setenv("DISABLE_AGENT_SHIELD", "")
-	t.Setenv("DISABLE_TOKEN_ADVISOR", "true")
 	t.Setenv("OSPEC_TARGET", "")
 	t.Setenv("OSPEC_CODEX_WRAPPER", "")
 	decide := func(toolName string, toolInput map[string]string) string {

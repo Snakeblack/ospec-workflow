@@ -37,7 +37,7 @@ function runProject(t) {
 
 // ospec's PreToolUse guard on a Bash call, in the environment of a session turn.
 function guard(cwd, vars, command) {
-  const env = { ...SESSION_ENV, DISABLE_TOKEN_ADVISOR: "true", DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true", ...vars };
+  const env = { ...SESSION_ENV, DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true", ...vars };
   const result = spawnSync(process.execPath, [path.join(__dirname, "..", "hooks", "pre-tool-use.js")], { cwd, env, input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }), encoding: "utf8" });
   return result.stdout.trim() ? JSON.parse(result.stdout).hookSpecificOutput.permissionDecision : "";
 }

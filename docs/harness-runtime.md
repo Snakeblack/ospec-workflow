@@ -85,19 +85,11 @@ Este `mode` del arnés (dónde y cómo se resuelve el backend) es distinto del
 fase persiste o devuelve inline). Ver [openspec.md](openspec.md) y la
 `persistence-contract` compartida.
 
-## Filtros de Seguridad y Presupuesto de Tokens (AgentShield y Token Budget Advisor)
+## Filtros de Seguridad (AgentShield)
 
-El arnés incorpora políticas activas durante el ciclo de vida del agente para evitar el consumo desmedido de tokens y proteger archivos o credenciales sensibles.
+El arnés incorpora políticas activas durante el ciclo de vida del agente para proteger archivos o credenciales sensibles. El tamaño de un fichero no pide confirmación por sí solo: ospec no estima los tokens de lo que se lee ni lleva la cuenta de los de la sesión. AgentShield sigue decidiendo por el nombre del fichero y por su contenido. Su escaneo de contenido y la denegación de escribir el marcador `[REDACTED:…]` sobre un fichero que guarda secretos solo cubren ficheros de menos de 1 MB.
 
-### 1. Token Budget Advisor (PreToolUse)
-Avisa antes de leer ficheros grandes para no llenar el contexto del modelo sin que lo notes. Nunca bloquea: pide confirmación (`ask`) y, si la apruebas, la herramienta continúa.
-- **Estimación**: por tamaño en disco, sin leer el contenido. Bytes / 4 en extensiones de código (`.js`, `.go`, `.json`, `.yaml`, `.yml`, `.md`, `.ts`, `.py`, `.txt`, `.rs`, `.c`, `.cpp`, `.h`, `.html`, `.css`) y (bytes / 6) × 1.3 en el resto. Cuentan los ficheros que existen y que la herramienta trae en su entrada.
-- **Límite por petición**: si la suma estimada de los ficheros de una petición supera **50,000 tokens** (~200 KB en código o ~230 KB en otros formatos), pide confirmación. Funciona sin cambio SDD activo.
-- **Límite acumulado**: solo con un cambio SDD activo (`openspec/changes/<cambio>/state.yaml` con `status: active`). Cada petición que pasa los controles se suma en `.ospec/session/<cambio>/token-events.jsonl`. Si el total más lo que pide la petición supera **150,000 tokens**, pide confirmación y recomienda compactar. Mientras el total siga por encima, cada llamada a herramienta vuelve a preguntar, incluidas las que no leen ficheros. Se libera borrando ese registro o cambiando el cambio activo. Sin cambio SDD activo (p. ej. en IDD) no se acumula nada y el nombre del cambio es `unknown`.
-- **Modo `bypassPermissions`**: la confirmación pasa a ser un aviso (`systemMessage`) y la lectura continúa.
-- **Bypass**: Habilita la variable de entorno `DISABLE_TOKEN_ADVISOR=true` para omitir esta validación.
-
-### 2. AgentShield Security (SessionStart y PreToolUse)
+### 1. AgentShield Security (SessionStart y PreToolUse)
 Protege contra fugas de información confidencial y el acceso no deseado a credenciales:
 - **SessionStart**:
   - Escanea la raíz del espacio de trabajo para detectar archivos sensibles (`.env`, `.env.local`, `.env.development`, `.env.production`, `.npmrc`) que no estén ignorados en `.gitignore`.
@@ -108,7 +100,7 @@ Protege contra fugas de información confidencial y el acceso no deseado a crede
   - **Pregunta Interactiva (`ask`)**: Solicita aprobación explícita del usuario para leer archivos `.env*`, `secrets.json`, `credentials` o cualquier archivo menor a 1 MB que contenga patrones de claves API conocidas (OpenAI `sk-`, Google Cloud `AIzaSy`, AWS `AKIA`, Slack `xox-`, JWT) o expresiones regulares de contraseñas/secretos (`password = "..."`).
 - **Bypass**: Habilita la variable de entorno `DISABLE_AGENT_SHIELD=true` para desactivar este escudo.
 
-### 3. Git Pre-commit Hook
+### 2. Git Pre-commit Hook
 Validador local que asegura la calidad, seguridad y consistencia del repositorio antes de consolidar cambios:
 - **Instalación**: Se configura de manera idempotente con `npm run setup:git-hooks`, que `npm install` ejecuta como `prepare` ([setup-git-hooks.js](../scripts/setup-git-hooks.js)). Instala los hooks en la carpeta que git usa (`git rev-parse --git-path hooks`): un worktree enlazado comparte la del repositorio principal. Con `core.hooksPath` no escribe en esa carpeta, que suele ser del usuario o de otra herramienta, y muestra las líneas que añadir; `ospec doctor` avisa mientras falten.
 - **Escaneo de Secretos (AgentShield Pre-commit)**: Escanea los archivos staged y las líneas que el commit les añade (las del blob staged que `HEAD` no tiene; un fixture ya versionado no bloquea); bloquea inmediatamente archivos sensibles (`.env*`, claves privadas SSH, `.npmrc`) y, línea a línea, lo que marca el escáner (`sk-...`, `AIzaSy...`, `AKIA...`, JWT, asignaciones a un nombre sensible) o censuraría la censura de salida (asignaciones sin comillas, contraseñas de URL y de cadenas de conexión, cabeceras `Bearer`); en un fichero de configuración (`.yml`, `.ini`, `.properties`, `appsettings*.json`…), también `password: valor` sin comillas y una contraseña solo de letras. El mensaje da el fichero, la línea y el tipo. Una línea con `ospec:allow-secret` no se escanea. Omitible con `DISABLE_AGENT_SHIELD=true`.
@@ -117,7 +109,7 @@ Validador local que asegura la calidad, seguridad y consistencia del repositorio
 - **Validación de Strict TDD**: Si `testing.tdd_mode: strict` en `openspec/config.yaml`, rechaza commits si hay cambios de código de producción preparados (`staged`) sin sus correspondientes archivos de prueba (`*_test.go`, `*.test.js`) o su archivo `tasks.md` de planificación.
 - **Bypass**: Habilita la variable de entorno `DISABLE_OSPEC_PRECOMMIT=true` o usa `git commit --no-verify`.
 
-### 4. No-Model-Attribution Enforcement (Tres Capas)
+### 3. No-Model-Attribution Enforcement (Tres Capas)
 Protege estrictamente contra la inserción de atribución AI/modelo en commits y PRs. La política se define en [no-model-attribution.instructions.md](../rules/no-model-attribution.instructions.md) y se aplica mediante **tres capas de defensa**:
 
 | Capa | Cuándo actúa | Qué bloquea |
@@ -132,7 +124,7 @@ Protege estrictamente contra la inserción de atribución AI/modelo en commits y
 
 **Bypass**: `DISABLE_OSPEC_ATTRIBUTION_CHECK=true` desactiva únicamente el `commit-msg` hook. El DENY de PreToolUse no tiene variable de bypass ni lo rebaja el modo de permisos, pero es un reconocedor literal, no un intérprete de shell: no sigue sustituciones de órdenes, variables, alias, `eval` ni la salida de otros programas. Para una PR, el check de CI es la red que queda.
 
-### 5. Estado del CLI (PreToolUse y `ospec close`)
+### 4. Estado del CLI (PreToolUse y `ospec close`)
 Solo el CLI escribe el estado de un cambio IDD (REQ-idd-003, REQ-hooks-029):
 - **PreToolUse (`deny`)**: niega a una herramienta que escribe un fichero (`Write`, `Edit`, `apply_patch`, `write_to_file`, una MCP de escritura, de movimiento, de copia, de anexado, de guardado o de subida…) tocar `idd/<cambio>/state.yaml` con sus temporales y su `.bak`, cualquier fichero de `idd/archive/` o de `.ospec/review-receipts/`, o el fichero `.ospec/turns`, que solo escribe el hook `Stop` (REQ-hooks-030). En un movimiento o una copia cuentan el origen y el destino. Vale en cualquier modo de permisos y no tiene bypass. Las lecturas y el shell pasan. Actúa donde el host manda la edición a su `PreToolUse`: [target-capabilities](target-capabilities.md#3-paridad-de-hooks--protecciones-por-target-d2) dice por target si ese hook corre, y hoy VS Code y GitHub Copilot no lo corren.
 - **`ospec close`**: revalida el estado de un cambio abierto con las reglas de los comandos y vale en los 7 targets; para ese estado es la garantía en todos ellos. No lee el archivo, los recibos ni la cuenta de turnos: para `idd/archive/**`, `.ospec/review-receipts/**` y `.ospec/turns` el único control es el hook previo, donde el host lo corre. Rechaza una obligación `withdrawn` o ausente que una señal activa deriva, una señal, gate o referencia que el diff deriva y el estado no tiene, y la evidencia ligada al árbol de otro árbol. `ospec check` lo repara. Un cambio marcado `closed` sin archivar solo se archiva si sigue sin nada pendiente, y `closed_at` debe ser una fecha ISO.
