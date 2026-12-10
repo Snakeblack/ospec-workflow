@@ -8,8 +8,20 @@ const path = require("node:path");
 
 const router = require("./claude-router.js");
 const { BEGIN, END } = require("./router-block.js");
+const { buildTargetFiles } = require("./context-baseline.js");
+const { PROFILES } = require("../configure/cli.js");
 
 const ROUTER = "# ospec-workflow\n\nrouter v2\n";
+
+// The router this tree publishes, as the plugin's readSource reads it.
+let published = null;
+function publishedRouter() {
+  if (published === null) {
+    const file = buildTargetFiles(path.resolve(__dirname, "../.."), PROFILES.claude).find((entry) => entry.path === "global-instructions/CLAUDE.md");
+    published = `${file.content.replace(/\r\n/g, "\n").trim()}\n`;
+  }
+  return published;
+}
 
 function fixture(t, { version = "2.0.0", source = ROUTER } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-claude-router-"));
@@ -169,8 +181,55 @@ test("the hook refreshes only what ospec wrote, and only from a newer plugin", (
 
   write(path.join(f.pluginRoot, ".claude-plugin", "plugin.json"), JSON.stringify({ version: "3.0.0" }));
   write(f.paths.rules, "# edited by hand\n");
-  assert.deepEqual(startup(f), { notice: null, refreshed: false }, "an edited file is neither refreshed nor announced");
+  const edited = startup(f);
+  assert.equal(edited.refreshed, false, "an edited file is not refreshed");
+  assert.match(edited.notice, /ospec router install --force/, "it is announced instead");
   assert.equal(read(f.paths.rules), "# edited by hand\n");
+});
+
+test("every router this tree publishes is one ospec recognizes", () => {
+  const version = router.PUBLISHED_ROUTERS[router.digest(publishedRouter())];
+  assert.match(String(version), /^\d+\.\d+\.\d+$/, "add the sha256 of the new router and the version that first publishes it to PUBLISHED_ROUTERS");
+});
+
+test("a router ospec published, with its record lost, is outdated and the session start refreshes it", (t) => {
+  const f = fixture(t, { version: "99.0.0" });
+  write(f.paths.rules, publishedRouter());
+  const before = router.status({ pluginRoot: f.pluginRoot, configDir: f.configDir }).user;
+  assert.equal(before.file, "outdated");
+  assert.equal(before.published_version, router.PUBLISHED_ROUTERS[router.digest(publishedRouter())]);
+  assert.deepEqual(startup(f), { notice: null, refreshed: true });
+  assert.equal(read(f.paths.rules), ROUTER);
+  assert.deepEqual(readJson(f.paths.state), { schema: 1, declined: false, version: "99.0.0", sha256: router.digest(ROUTER) });
+
+  const older = fixture(t, { version: "1.0.0" });
+  write(older.paths.rules, publishedRouter());
+  assert.deepEqual(startup(older), { notice: null, refreshed: false }, "an older plugin neither writes back nor announces it");
+  assert.equal(read(older.paths.rules), publishedRouter());
+  router.off({ pluginRoot: older.pluginRoot, configDir: older.configDir });
+  assert.equal(fs.existsSync(older.paths.rules), false, "off takes it out as ospec's own");
+});
+
+test("a router edited by hand stays and is announced at startup once per router of the plugin", (t) => {
+  const f = fixture(t);
+  write(f.paths.rules, "# my own router\n");
+  const first = startup(f);
+  assert.equal(first.refreshed, false);
+  assert.match(first.notice, /! ospec router install --force/);
+  assert.ok(first.notice.includes(f.paths.rules), "the notice names the file");
+  assert.match(first.notice, /published up to \d+\.\d+\.\d+,/, "it claims only the routers this plugin knows");
+  assert.equal(read(f.paths.rules), "# my own router\n");
+  assert.equal(startup(f).notice, null, "the same router of the plugin is announced once");
+  write(path.join(f.pluginRoot, "global-instructions", "CLAUDE.md"), "# ospec-workflow\n\nrouter v3\n");
+  assert.match(startup(f).notice, /--force/, "a new router of the plugin is announced again");
+  assert.equal(read(f.paths.rules), "# my own router\n");
+
+  const quiet = fixture(t);
+  write(quiet.paths.rules, "# my own router\n");
+  for (const source of ["resume", "clear", "compact"]) assert.equal(startup(quiet, { input: { source } }).notice, null, source);
+  assert.equal(startup(quiet, { env: { DISABLE_ROUTER_NOTICE: "true" } }).notice, null);
+  write(path.join(quiet.home, "work", ".claude", "rules", "ospec-workflow.md"), ROUTER);
+  assert.match(startup(quiet).notice, /--force/, "a team router does not silence it, and a silenced notice is not counted");
 });
 
 test("the hook reads a CRLF copy of what ospec wrote as current", (t) => {

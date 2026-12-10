@@ -1,0 +1,233 @@
+{
+  "schema": "idd-state/v1",
+  "change": "router-drift-notice",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (siguiente ítem del roadmap: E1.132 router-drift-notice)",
+    "requested_at": "2026-12-10T17:45:41.809Z",
+    "kind": "bug",
+    "summary": "Un router global que ospec publicó y cuyo registro se perdió deja de quedar congelado y en silencio: se reconoce como versión anterior y se refresca, un fichero editado de verdad se avisa al abrir sesión, y ospec doctor deja de afirmar quién lo escribió",
+    "acceptance": "Con la carpeta de datos del plugin vacía, un router publicado por una versión anterior se refresca al abrir sesión; uno editado a mano queda intacto y la sesión muestra un aviso con la orden que lo reemplaza; ospec doctor no afirma quién escribió el fichero"
+  },
+  "facts": {
+    "open": [
+      "¿Cómo reconoce el CLI un router publicado antes: (A) lista de los hashes de los routers publicados dentro del paquete, con un test que falla si el router construido no está en ella, o (B) una marca con versión y hash dentro del propio fichero?",
+      "¿Cuántas veces avisa un router modified que el usuario quiere conservar: (A) una vez por router publicado, guardando en router.json el hash del router con el que avisó; (B) en cada arranque hasta reemplazarlo; o (C) con una orden nueva ospec router keep que registra la decisión?",
+      "¿Un router de equipo en el proyecto calla el aviso de un router de usuario modified, como hoy calla el aviso de router ausente?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "README.es.md",
+      "README.md",
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/hooks/spec.md",
+      "openspec/specs/idd/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/lib/claude-router.js",
+      "scripts/lib/claude-router.test.js",
+      "scripts/lib/ospec-doctor.js",
+      "scripts/lib/ospec-doctor.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Los routers publicados se reconocen por un mapa sha256 -> primera versión que lo publicó, dentro de scripts/lib/claude-router.js. Hoy lleva dos, calculados construyendo el router de cada tag con buildTargetFiles de scripts/lib/context-baseline.js (texto normalizado a LF, trim y salto final, como readSource): 3b4aec4c8644f576a5b736427e2dd9212e19aa7ae3be50e715a8a05e974fb7e4 de v2.170.0 a v2.182.x y 5387f9a2c0380b1689d008045411f00eeb5eda9c91eed0746422cef18ff67a60 de v2.183.0 a v2.199.3",
+      "Un test de trinquete construye el router de Claude desde las fuentes con buildTargetFiles y falla si su hash no está en el mapa, así cada cambio del router añade su hash en la misma PR",
+      "Un fichero cuyo hash está en el mapa se clasifica outdated aunque no haya registro en router.json, y el arranque lo refresca; install, off y remove lo tratan como lo que escribió ospec",
+      "Un modified de verdad produce al arrancar (source startup) un aviso como systemMessage con la orden ospec router install --force; se avisa una vez por router publicado guardando en router.json el hash del router de la fuente con el que avisó; DISABLE_ROUTER_NOTICE=true lo calla y un router de equipo no",
+      "ospec doctor describe un modified sin afirmar quién lo escribió: difiere del router instalado y de todos los que publicó ospec, por eso no se refresca",
+      "Un router de usuario modified no avisa con el no de ospec router off registrado: off promete sin router y sin aviso hasta ospec router install",
+      "ospec router status y doctor distinguen el origen del outdated: written_version es lo que registra router.json y published_version, la primera versión que publicó el texto, solo cuando el fichero se reconoce por el mapa y no por el registro; el refresco compara con published_version cuando existe",
+      "El aviso de arranque y ospec doctor dicen que el fichero difiere de todos los routers publicados hasta la versión del plugin instalado: un plugin más antiguo no conoce los routers posteriores, así que no afirma nada falso tras un downgrade"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1048
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1048
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1049
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1048,
+      "answer": "todas las recomendadas: 1A lista de hashes de los routers publicados en el paquete con test de trinquete; 2A un aviso por router publicado (hash guardado en router.json), solo en startup y callado por DISABLE_ROUTER_NOTICE=true; 3A el router de equipo no calla el aviso de un router de usuario modified",
+      "source": "user",
+      "resolved_at": "2026-12-10T17:51:05.931Z",
+      "resolved_turn": 1049
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-10T17:55:25.451Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-10T17:58:13.367Z",
+      "detail": {
+        "tree": "sha256:0950eb95f534a932ae208acb95eff1caba8181765532ce6c73b2133930d54bba",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-10T18:01:22.477Z",
+      "detail": {
+        "tree": "sha256:5dacb61464c776b249e8ba4d6f2059b791eb0d771b75454776e566fb5144f2fa",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-10T18:01:26.345Z"
+    }
+  ],
+  "base": "2ff8272ca413e488b1f7b671a519af89d1dcc6f4",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/claude-router.test.js scripts/lib/ospec-doctor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ba2944c578f5757e145a974210c024c19945b8f793777d861599eda7d8d156a2",
+      "tree": "sha256:4139c5334e169b58a9b62c11d3d229a372935395a49cdd91453b8b089175a164",
+      "recorded_at": "2026-12-10T17:54:24.142Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/claude-router.test.js scripts/lib/ospec-doctor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:703d600735e9575109c5c5505d0bf997859c8d56ab3aba55172f9e0c923897f2",
+      "tree": "sha256:78537f7d799384e229a273b49356fa9a26b9dfb07f18c5cc9468f795fb0d3636",
+      "recorded_at": "2026-12-10T17:55:25.451Z",
+      "tests": 58,
+      "tests_passed": 58,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "2ff8272ca413e488b1f7b671a519af89d1dcc6f4",
+      "mount": "sha256:617c61a4e85ede3a800f1663c9e21cbcfd1fb9496ed02c4126ca6f502ac5797a",
+      "command": "node --test scripts/lib/claude-router.test.js scripts/lib/ospec-doctor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:1c9663cb3aa1e70c635b027da1b6556a915a57f76c291517755bd02741832014",
+      "tree": "sha256:78537f7d799384e229a273b49356fa9a26b9dfb07f18c5cc9468f795fb0d3636",
+      "recorded_at": "2026-12-10T17:55:25.451Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "2ff8272ca413e488b1f7b671a519af89d1dcc6f4",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/lib/claude-router.test.js scripts/lib/ospec-doctor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:20e5ddf4a3eb22df0810dc95d6da81abfe74eb1d01c3a4e4c4b0e5234bfe4884",
+      "tree": "sha256:78537f7d799384e229a273b49356fa9a26b9dfb07f18c5cc9468f795fb0d3636",
+      "recorded_at": "2026-12-10T17:55:25.451Z",
+      "tests": 55,
+      "tests_passed": 55,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7864d22536d27fc76b54021428669e320e6d693336bd5a79d093b534f2fd725b",
+      "tree": "sha256:0950eb95f534a932ae208acb95eff1caba8181765532ce6c73b2133930d54bba",
+      "recorded_at": "2026-12-10T17:58:13.367Z",
+      "tests": 5395,
+      "tests_passed": 5389,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a663d9ab29e40a6a98baf12c7c2e1f81e742dd57c0c0eb45835ebb84e1592ff5",
+      "tree": "sha256:5dacb61464c776b249e8ba4d6f2059b791eb0d771b75454776e566fb5144f2fa",
+      "recorded_at": "2026-12-10T18:01:22.477Z",
+      "tests": 5395,
+      "tests_passed": 5389,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-10T18:01:26.345Z"
+}

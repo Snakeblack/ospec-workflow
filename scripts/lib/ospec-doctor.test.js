@@ -549,12 +549,25 @@ test("the router file is checked for presence, refresh, edits, the no and the te
   assert.match(outdated.cause, /written by ospec 2\.0\.0/);
   assert.match(outdated.action, /new Claude Code session/);
 
+  const lost = setup(t);
+  installClaude(lost.home, { block: null, version: "99.0.0" });
+  const { buildTargetFiles } = require("./context-baseline.js");
+  const { PROFILES } = require("../configure/cli.js");
+  const published = buildTargetFiles(path.resolve(__dirname, "../.."), PROFILES.claude).find((entry) => entry.path === "global-instructions/CLAUDE.md");
+  routerFile(lost.home, `${published.content.replace(/\r\n/g, "\n").trim()}\n`);
+  const recognized = find(await doctor(lost), "claude", "router");
+  assert.equal(recognized.status, "warn");
+  assert.match(recognized.cause, /published by ospec \d+\.\d+\.\d+/, "without a record the router is recognized among the published ones");
+  assert.doesNotMatch(recognized.cause, /written by/);
+
   const edited = setup(t);
   installClaude(edited.home, { block: null });
   routerFile(edited.home, "# my own router\n");
   const modified = find(await doctor(edited), "claude", "router");
   assert.equal(modified.status, "warn");
   assert.match(modified.action, /ospec router install --force/);
+  assert.match(modified.cause, /every router ospec published up to the installed plugin/);
+  assert.doesNotMatch(modified.cause, /ospec wrote|written by|by hand/, "the doctor cannot know who wrote the file");
 
   const declined = setup(t);
   installClaude(declined.home, { block: null });

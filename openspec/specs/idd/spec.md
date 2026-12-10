@@ -2678,9 +2678,11 @@ The checks MUST cover at least:
   `CLAUDE.md` equal to it or for the project's team router; `warn` naming
   `ospec router install` when none is there, when the old block differs or
   has no end marker, or when the team router differs; `warn` when the rules
-  file ospec wrote comes from another version, since a new session refreshes
-  it, and when the file differs from what ospec wrote, naming `ospec router
-  install --force`; `info` after `ospec router off`),
+  file ospec wrote or published comes from another version, since a new
+  session refreshes it, and when the file differs from every router ospec
+  wrote or published up to the installed plugin, naming `ospec router
+  install --force` without saying who wrote it; `info` after `ospec router
+  off`),
   `router-duplicate` (`warn` when text outside the block loads ospec skills,
   when the rules file and an old block both hold the router, or when the
   rules file and the team router both load),

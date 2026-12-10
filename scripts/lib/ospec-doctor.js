@@ -284,10 +284,11 @@ function routerCheck(user, project, version) {
   const legacy = user.legacy;
   if (user.file === "current" || user.file === "present") return { id: "router", status: "ok", detail: user.path };
   if (user.file === "outdated") {
+    const origin = user.published_version ? `is the one published by ospec ${user.published_version}` : `was written by ospec ${user.written_version || "?"}`;
     return {
       id: "router",
       status: "warn",
-      cause: `the router in ${user.path} was written by ospec ${user.written_version || "?"} and differs from the router of the installed plugin (${version})`,
+      cause: `the router in ${user.path} ${origin} and differs from the router of the installed plugin (${version})`,
       action: "Start a new Claude Code session, which refreshes it, or run `ospec router install`.",
     };
   }
@@ -295,8 +296,8 @@ function routerCheck(user, project, version) {
     return {
       id: "router",
       status: "warn",
-      cause: `${user.path} differs from the router of the installed plugin (${version}) and is not what ospec wrote, so ospec no longer refreshes it`,
-      action: "Run `ospec router install --force` to restore it, or keep your edits on purpose.",
+      cause: `${user.path} differs from every router ospec published up to the installed plugin (${version}), so ospec does not refresh it`,
+      action: "Run `ospec router install --force` to replace it, or keep it as it is.",
     };
   }
   if (legacy?.state === "current") return { id: "router", status: "ok", detail: `old block in ${legacy.path}; \`ospec router install\` moves it to ${user.path}` };
