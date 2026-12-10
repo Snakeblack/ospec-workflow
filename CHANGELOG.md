@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.199.6] - 2026-12-10
+
 ### Fixed
-- El aviso de tokens del guard (PreToolUse, JS y Go) suma el tamaño entero de cualquier fichero nombrado en cualquier herramienta y, con un cambio SDD activo, acumula todas las sesiones del cambio y propone compactar, que no reinicia la cuenta (E1.134, hallazgo H-3 de E4.19) (token-advisor-honest)
+- El guard retira el aviso de tokens en JS y Go: el tamaño de un fichero ya no pide confirmación en ninguna herramienta, y en SDD no queda registro acumulado ni la recomendación de compactar (E1.134, hallazgo H-3 de E4.19) (token-advisor-honest)
+  - **Por qué**: el tope de 50K por llamada sumaba el tamaño entero de cualquier fichero que nombrara una herramienta, aunque fuera un Read con rango, un Grep o un Edit, así que `CHANGELOG.md` o el roadmap preguntaban en cada llamada; el tope de 150K, solo con un cambio SDD activo, acumulaba todas las sesiones del cambio y proponía compactar, que no reinicia esa cuenta
+  - **El guard**: `scripts/hooks/pre-tool-use.js` e `internal/hooks/pretooluse.go` dejan de estimar tokens y de escribir `.ospec/session/<cambio>/token-events.jsonl`; un registro que ya exista se queda en disco sin leerse
+  - **La variable**: `DISABLE_TOKEN_ADVISOR` sale de la documentación, de `ospec doctor` y de los tests; si alguien la tiene puesta no hace nada
+  - **Los tests**: el corpus `internal/testdata/auto-permission/cases.json` fija en los dos runtimes que leer con rango, buscar o editar un fichero de 400 KB no recibe decisión, y `pre-tool-use.test.js` y `pretooluse_test.go` comprueban que un cambio SDD activo no escribe ni lee el registro
+  - **La documentación**: se borra la spec `token-budget-advisor`, los pasos 3 y 4 de la de hooks quedan como retirados, y `docs/harness-runtime.md` y el handbook recuerdan que el escaneo de contenido de AgentShield y la denegación de escribir el marcador `[REDACTED:…]` solo cubren ficheros de menos de 1 MB
+
+**Verificación directa**: `node scripts/check.js` (5387 tests pasando, 0 fallos y 6 omitidos), cifras de la evidencia `run-25` que nombra `checks_cover` de `ospec close`; `ospec check` del cambio en verde; revisión de confianza aprobada tras una corrección validada; el commit del arreglo dejó `HEAD^{tree}` igual al árbol que dio `ospec close`, y el commit de release pasó `node scripts/check.js --release` sobre ese árbol.
 
 ## [2.199.5] - 2026-12-10
 
