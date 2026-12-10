@@ -72,7 +72,7 @@ test("[REQ-idd-031] a run on Cursor starts only once ospec's preToolUse hook sto
   const root = path.join(base, "repo");
   fs.mkdirSync(home);
   fs.mkdirSync(root);
-  const baseEnv = { ...process.env, DISABLE_TOKEN_ADVISOR: "true", DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
+  const baseEnv = { ...process.env, DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
   const refusal = () => cursorGuardRefusal({ root, home, baseEnv });
 
   const none = refusal();

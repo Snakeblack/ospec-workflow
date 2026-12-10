@@ -3,7 +3,7 @@ sidebar:
   order: 2
 ---
 
-# Guardrails: secretos, comandos y presupuesto
+# Guardrails: secretos y comandos
 
 > **En pocas palabras:** antes de que el asistente use una herramienta, el hook `PreToolUse` comprueba qué va a hacer. Unas acciones se **bloquean** siempre (borrar la raíz del disco, forzar un push, escribir el estado de IDD a mano, leer una clave privada) y otras te **piden confirmación** (instalar dependencias, `git reset --hard`, leer un `.env`). Después, `PostToolUse` censura los secretos de la salida antes de que el modelo la vea.
 
@@ -97,7 +97,7 @@ Revisa los ficheros que el asistente lee o escribe, el texto que escribe y los f
 - **Por contenido**, en ficheros de menos de 1 MB y en el texto escrito: tokens conocidos (GitHub, AWS, OpenAI, Anthropic, Google, Slack, Stripe, npm, GitLab, Hugging Face, SendGrid), cabeceras de clave privada, JWT y asignaciones entre comillas a un nombre sensible (`password`, `dbPassword`, `api_key`, `accessToken`). Piden confirmación.
   - El nombre decide: una contraseña cuenta con cualquier valor de 6 caracteres o más; un token o una clave con calificador (`api_key`, `jwtKey`), solo si el valor tiene forma de secreto; un `key` a secas o con otro prefijo (`azure_openai_key`), solo con un token opaco de 16 caracteres o más. El `key` de un elemento de JSX, una clave de traducción, un `storage_key` con un identificador o un `cache_key` con un hash no cuentan.
   - En la salida, un `key` con un prefijo que no califica no se censura: suele guardar un hash o un identificador. El commit sí lo bloquea si el valor es opaco, se escriba como se escriba: `azure_openai_key = "…"`, `"azure_openai_key": "…"` en un JSON, `AZURE_OPENAI_KEY=…` o `AZURE_OPENAI_KEY: …`.
-- **Marcadores de censura:** escribir un `[REDACTED:…]` sobre un fichero que todavía guarda el secreto real se bloquea, para no destruirlo por error.
+- **Marcadores de censura:** escribir un `[REDACTED:…]` sobre un fichero de menos de 1 MB que todavía guarda el secreto real se bloquea, para no destruirlo por error. En un fichero mayor no se comprueba.
 - **En la salida** (`PostToolUse`): los secretos se censuran antes de que el modelo vea la respuesta, venga de una herramienta de lectura o de un comando de shell.
   - Un fichero de configuración se lee entero y solo se censuran sus secretos. En un `appsettings.json`, el nivel de log y el servidor de la base de datos se ven; la contraseña de la cadena de conexión (`Password=…`, `AccountKey=…`), un `ApiKey` y un `Key` aleatorio, no.
   - En un fichero de configuración se censura además lo que en código sería una expresión: `password: valor` o `db_pass = valor` sin comillas, una contraseña solo de letras (`"Password": "valor"`) y un `api_key: …` en minúsculas con forma de secreto. Una referencia (`${DB_PASSWORD}`), un placeholder (`changeme`), `id-token: write` o el nombre de un secreto (`existingSecret: redis-auth`) se ven.
@@ -124,16 +124,6 @@ Los guards frenan la fuga accidental. No paran a un proceso que quiera leer:
 - VS Code, GitHub Copilot, Cursor y Antigravity no pueden reescribir la salida: ahí solo queda la confirmación de lectura.
 
 Se desactiva con `DISABLE_AGENT_SHIELD=true`. Los bloqueos de comandos y de ficheros del CLI no dependen de esa variable.
-
----
-
-## Token Budget Advisor: lecturas grandes
-
-Estima los tokens de los ficheros que una herramienta va a leer, por su tamaño en disco, y pide confirmación si son demasiados. Nunca bloquea, y no mide las respuestas del modelo.
-
-- **Por petición:** más de **50.000 tokens** estimados (unos 200 KB de código) piden confirmación.
-- **Acumulado:** solo con un cambio SDD activo. Por encima de **150.000 tokens** en el cambio, cada herramienta pide confirmación y recomienda compactar. En IDD no se acumula nada.
-- Se desactiva con `DISABLE_TOKEN_ADVISOR=true`.
 
 ---
 

@@ -35,7 +35,7 @@ func TestPreToolUse_AutoRunRequestLinkNeverOpened(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(base)
-	for _, key := range []string{"DISABLE_TOKEN_ADVISOR", "DISABLE_GIT_COLLABORATION_GUARD", "DISABLE_SPEC_DRIFT_GUARD"} {
+	for _, key := range []string{"DISABLE_GIT_COLLABORATION_GUARD", "DISABLE_SPEC_DRIFT_GUARD"} {
 		t.Setenv(key, "true")
 	}
 	t.Setenv("OSPEC_TARGET", "")

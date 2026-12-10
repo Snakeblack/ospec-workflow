@@ -97,7 +97,7 @@ test("[REQ-idd-031] a run on Antigravity starts only once every enabled ospec co
   const globalPlugin = path.join(globalConfig, "plugins", "ospec-workflow");
   fs.mkdirSync(globalConfig, { recursive: true });
   fs.mkdirSync(root, { recursive: true });
-  const baseEnv = { ...process.env, DISABLE_TOKEN_ADVISOR: "true", DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
+  const baseEnv = { ...process.env, DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
   const refusal = () => antigravityGuardRefusal({ root, home, baseEnv });
 
   // Unrelated loose hooks (such as herdr/orca-status) are ignored, and with no ospec hook the run refuses.
@@ -152,7 +152,7 @@ test("[REQ-idd-031] Antigravity's guard check checks plugin manifest, config.jso
   const globalPlugin = path.join(globalConfig, "plugins", "ospec-workflow");
   fs.mkdirSync(globalConfig, { recursive: true });
   fs.mkdirSync(root, { recursive: true });
-  const baseEnv = { ...process.env, DISABLE_TOKEN_ADVISOR: "true", DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
+  const baseEnv = { ...process.env, DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
   const refusal = () => antigravityGuardRefusal({ root, home, baseEnv });
 
   // Missing plugin manifest: Antigravity ignores directories without plugin.json/.antigravity-plugin/plugin.json.

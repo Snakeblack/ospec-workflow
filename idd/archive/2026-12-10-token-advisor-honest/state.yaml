@@ -1,0 +1,1325 @@
+{
+  "schema": "idd-state/v1",
+  "change": "token-advisor-honest",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-10T19:38:46.492Z",
+    "kind": "bug",
+    "summary": "El aviso de tokens del guard (PreToolUse, JS y Go) suma el tamaño entero de cualquier fichero nombrado en cualquier herramienta y, con un cambio SDD activo, acumula todas las sesiones del cambio y propone compactar, que no reinicia la cuenta (E1.134, hallazgo H-3 de E4.19)",
+    "acceptance": "Un Read con rango, un Grep o un Edit sobre un fichero grande no pregunta; el texto del aviso, si queda, describe lo que mide; JS y Go se comportan igual en un corpus compartido"
+  },
+  "facts": {
+    "open": [
+      "Tope por llamada de 50K: ¿se retira del todo (el Read de Claude Code ya corta a ~25K tokens por llamada) o se mantiene solo para las herramientas de lectura sin argumento de rango, con un texto que diga lo que mide?",
+      "Tope acumulado de 150K con un cambio SDD activo y su registro .ospec/session/<cambio>/token-events.jsonl: ¿se retiran, se reinician por sesión o solo se corrige el texto (dice «de la sesión» y propone compactar)?",
+      "Si se retira el registro acumulado: ¿qué pasa con los token-events.jsonl que ya existen en disco (se dejan sin leer o se borran)?",
+      "Si se retira el aviso entero: ¿qué pasa con DISABLE_TOKEN_ADVISOR (se deja de documentar y se ignora, o se mantiene para lo que quede)?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "README.es.md",
+      "README.md",
+      "docs/harness-runtime.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/proteccion/guardrails.md",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/pretooluse_auto_test.go",
+      "internal/hooks/pretooluse_test.go",
+      "internal/testdata/auto-permission/cases.json",
+      "openspec/specs/hooks/spec.md",
+      "openspec/specs/token-budget-advisor/spec.md",
+      "scripts/hooks/pre-tool-use-auto.test.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/pre-tool-use.test.js",
+      "scripts/lib/ospec-doctor.js",
+      "web-doc/src/content/docs/proteccion/guardrails.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Se retira el aviso de tokens entero en JS y Go: ni el tope de 50K por llamada ni el acumulado de 150K con su registro token-events.jsonl (respuesta del usuario al gate open-facts)",
+      "findActiveChangeNameSync (JS) y FindActiveChangeName (Go) se borran con sus tests: solo los usaba el aviso; commit-msg-hook.js conserva su propia copia",
+      "Los casos del corpus auto-permission que usaban el aviso de tokens como ejemplo de advisory pasan a fijar que leer, buscar o editar un fichero grande no recibe decisión; el aviso del árbol sucio ya cubre que un advisory no tapa un ask crítico",
+      "Los textos que retiran el aviso dicen que el tamaño no decide por sí solo y recuerdan que AgentShield sigue decidiendo por nombre y contenido, con el escaneo limitado a ficheros de menos de 1 MB (sugerencia de la revisión de confianza)",
+      "El handbook dice que la denegación de escribir el marcador [REDACTED:…] sobre un fichero con secretos solo cubre ficheros de menos de 1 MB: al retirar el aviso de tokens, un fichero mayor ya no recibe ningún ask (revisión de confianza sucesora)"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1061
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1061
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/pre-tool-use.js and 1 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1061
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1061
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1062
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/hooks/pre-tool-use.js removes writeFile",
+      "source": "diff",
+      "recorded_turn": 1062
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Solo se retira un aviso informativo (ask de presupuesto de tokens) que no guardaba nada de seguridad; las denegaciones, AgentShield y el aviso de git siguen igual y fallan como antes"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "No añade dependencias ni cambia cómo se distribuye el binario de los hooks; solo quita código en JS y Go"
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Los guards de seguridad no cambian; el aviso retirado era advisory y nunca bloqueaba"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "none",
+      "reason": "No cambia ninguna decisión de proceso del CLI ni de las skills; solo se quita un aviso del guard"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "Las reglas de evidencia y de cierre no cambian"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Las respuestas delegadas de una ejecución automática no cambian; el corpus de permisos del modo automático solo sustituye los casos que usaban el aviso de tokens"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "El registro de tokens nunca formó parte de la reanudación; el estado de los cambios no cambia"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "No añade red ni dependencias; solo quita código local"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-12"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-13"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-14"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1061,
+      "answer": "todas las recomendadas (1A retirar el tope de 50K; 2A retirar el tope de 150K y su registro; 3A dejar los token-events.jsonl existentes; 4A quitar DISABLE_TOKEN_ADVISOR de docs, ospec doctor y tests)",
+      "source": "user",
+      "resolved_at": "2026-12-10T19:44:53.050Z",
+      "resolved_turn": 1062
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-10T19:51:17.290Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-3",
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-10T19:54:35.770Z",
+      "detail": {
+        "run": "run-6",
+        "tree": "sha256:7032083c52b1f650152c4f7aa9a1ee35cc7368ff7731bf651509ef8f92e040aa",
+        "plan": "Los .ospec/session/<cambio>/token-events.jsonl que escribió una versión anterior se quedan en disco: nada los lee ni los borra, y su presencia no produce decisión ni aviso (respuesta 3A del usuario). Rollback: volver a la versión anterior, que vuelve a leerlos y a escribirlos sin cambio de formato."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-10T19:56:40.947Z",
+      "detail": {
+        "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-10T19:56:40.947Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 none",
+          "scenario:guard-fail-closed conforms",
+          "adr:0003 none",
+          "adr:0005 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-10T20:02:29.077Z",
+      "detail": {
+        "lineage_id": "sha256:a257ad773e6ad8d64bc65f3d53c221f6485b14bfd28c2e78dd1969de34cc1bbe",
+        "candidate_id": "sha256:65c799330e724e847028fa3937ed08d47007fd93cd6b2c5d7b8c3dbf95a78fd3",
+        "candidate_tree": "f090953b2a88a59c83796c8fbb0cfc0a1ad3540e",
+        "findings_digest": "sha256:8495f35a252bf1520d207a922b3d3ad5c2725811d4e637bd1150b47a88ff6b27",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-10T20:02:24.858Z",
+          "result_digest": "sha256:8237429d2c77c6fc15b82196763494236896020e1ddea34360b79c1afbabfaef"
+        }
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-10T20:04:46.327Z",
+      "detail": {
+        "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+        "runs": [
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-10T20:04:46.327Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 none",
+          "scenario:guard-fail-closed conforms",
+          "adr:0003 none",
+          "adr:0005 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+        "fitness": [
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-10T20:04:52.905Z",
+      "detail": {
+        "run": "run-23",
+        "tree": "sha256:7b543f365a35a2d395f437cac36ff2f5e60acc3db4ba6f8e2f00033caf35be5c",
+        "plan": "Los .ospec/session/<cambio>/token-events.jsonl que escribió una versión anterior se quedan en disco: nada los lee ni los borra, y su presencia no produce decisión ni aviso (respuesta 3A del usuario). Rollback: volver a la versión anterior, que vuelve a leerlos y a escribirlos sin cambio de formato."
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-10T20:12:41.201Z",
+      "detail": {
+        "lineage_id": "sha256:1d63a0abfdec551391d9a78d6115840de5f013f256df397ea6fd1dd10e20a884",
+        "candidate_id": "sha256:09848daa89f81f2189f802809458368f0042812eb2898c70bdf31cb255db5693",
+        "candidate_tree": "27be00df10a19f81f87199f63be55931e73c408f",
+        "findings_digest": "sha256:4b95f5d20baf3c063b262e11a8c2ddcaa11433c6898192a875d3e272668d020a",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-10T20:12:15.922Z",
+          "result_digest": "sha256:c327e9f44dd66086e9288aa24a9fc71be9a81bf5b311f973aaaf886ab8726828"
+        }
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-10T20:32:13.645Z",
+      "detail": {
+        "lineage_id": "sha256:1d63a0abfdec551391d9a78d6115840de5f013f256df397ea6fd1dd10e20a884",
+        "candidate_id": "sha256:09848daa89f81f2189f802809458368f0042812eb2898c70bdf31cb255db5693",
+        "candidate_tree": "3343da6cce7d9fc54f4a9ef91c389e95b9eacb28",
+        "findings_digest": "sha256:4b95f5d20baf3c063b262e11a8c2ddcaa11433c6898192a875d3e272668d020a",
+        "correction": "advisory",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-correction",
+          "recorded_at": "2026-12-10T20:32:06.293Z",
+          "result_digest": "sha256:70ed5bcf2a452eab9ba4b05012bb143e6331dc49f3f078aa614afa5df18de1ff"
+        }
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-10T20:32:20.263Z",
+      "detail": {
+        "run": "run-24",
+        "tree": "sha256:6de28294d48c219262fac653afa08e70b203db6d559a13212e007458fb1e8c29",
+        "plan": "Los .ospec/session/<cambio>/token-events.jsonl que escribió una versión anterior se quedan en disco: nada los lee ni los borra, y su presencia no produce decisión ni aviso (respuesta 3A del usuario). Rollback: volver a la versión anterior, que vuelve a leerlos y a escribirlos sin cambio de formato."
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-10T20:34:08.876Z",
+      "detail": {
+        "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+        "runs": [
+          "run-25"
+        ]
+      }
+    },
+    {
+      "id": "ev-13",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-10T20:34:08.876Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 none",
+          "scenario:guard-fail-closed conforms",
+          "adr:0003 none",
+          "adr:0005 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+        "fitness": [
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32"
+        ]
+      }
+    },
+    {
+      "id": "ev-14",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-10T20:34:13.076Z"
+    }
+  ],
+  "base": "1c8e9779fc9e83795855568dc9457c4c5bbbd8b5",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='size of a file|no token log|large file' scripts/hooks/pre-tool-use.test.js scripts/hooks/pre-tool-use-auto.test.js && go test ./internal/hooks/ -run 'TestPreToolUse_FileAccess|TestPreToolUse_AutoRunPolicy' -count=1",
+      "exit_code": 1,
+      "output_sha256": "sha256:90f56d6b95de64bce39f4e3937e786bf0ebec0a42c9e59744f237676300be9ce",
+      "tree": "sha256:5a799b5fa30d032aa796277eb640cac932c801ccc0921fc1b2887c0763b67094",
+      "recorded_at": "2026-12-10T19:48:00.322Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='size of a file|no token log|large file' scripts/hooks/pre-tool-use.test.js scripts/hooks/pre-tool-use-auto.test.js && go test ./internal/hooks/ -run 'TestPreToolUse_FileAccess|TestPreToolUse_AutoRunPolicy' -count=1",
+      "exit_code": 1,
+      "output_sha256": "sha256:eeb27b8cfe2796e1effed88e2bcce4ffe9d5d51e2e1623deee44231a003d9427",
+      "tree": "sha256:c174ec3525f645c99a3edec55cd31d1ee319fef6d9a5c0f23c57fc5a64716827",
+      "recorded_at": "2026-12-10T19:50:38.033Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='size of a file|no token log|large file' scripts/hooks/pre-tool-use.test.js scripts/hooks/pre-tool-use-auto.test.js && go test ./internal/hooks/ -run 'TestPreToolUse_FileAccess|TestPreToolUse_AutoRunPolicy' -count=1",
+      "exit_code": 0,
+      "output_sha256": "sha256:537c801ce8830f83dae5d10b075a445ac5a5f9b9de5c34b5fe5de92dfeea11e7",
+      "tree": "sha256:c174ec3525f645c99a3edec55cd31d1ee319fef6d9a5c0f23c57fc5a64716827",
+      "recorded_at": "2026-12-10T19:51:17.290Z",
+      "tests": 8,
+      "tests_passed": 8,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "1c8e9779fc9e83795855568dc9457c4c5bbbd8b5",
+      "mount": "sha256:feebf2f1a44eabf16646982368e73352a57419e567d5ee90d3de64c4ebf51de5",
+      "command": "node --test --test-name-pattern='size of a file|no token log|large file' scripts/hooks/pre-tool-use.test.js scripts/hooks/pre-tool-use-auto.test.js && go test ./internal/hooks/ -run 'TestPreToolUse_FileAccess|TestPreToolUse_AutoRunPolicy' -count=1",
+      "exit_code": 1,
+      "output_sha256": "sha256:8deaa32e6960fe01313d135b3fa2ef5c305257ab1917c76467dc71f3f203289a",
+      "tree": "sha256:c174ec3525f645c99a3edec55cd31d1ee319fef6d9a5c0f23c57fc5a64716827",
+      "recorded_at": "2026-12-10T19:51:17.290Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "1c8e9779fc9e83795855568dc9457c4c5bbbd8b5",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern='size of a file|no token log|large file' scripts/hooks/pre-tool-use.test.js scripts/hooks/pre-tool-use-auto.test.js && go test ./internal/hooks/ -run 'TestPreToolUse_FileAccess|TestPreToolUse_AutoRunPolicy' -count=1",
+      "exit_code": 0,
+      "output_sha256": "sha256:fdce9a08e597503efaf3432af8e3526cbfdfb87fd063b771f3baebb1b33d67b3",
+      "tree": "sha256:c174ec3525f645c99a3edec55cd31d1ee319fef6d9a5c0f23c57fc5a64716827",
+      "recorded_at": "2026-12-10T19:51:17.290Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern='no token log' scripts/hooks/pre-tool-use.test.js && go test ./internal/hooks/ -run 'TestPreToolUse_FileAccess/keeps_no_token_log' -count=1",
+      "exit_code": 0,
+      "output_sha256": "sha256:bd7967fe00f847866586a67f98e25e22403dde3ce0ff562a159ee6b7d43c5b85",
+      "tree": "sha256:7032083c52b1f650152c4f7aa9a1ee35cc7368ff7731bf651509ef8f92e040aa",
+      "recorded_at": "2026-12-10T19:54:35.770Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:398d9d694fbd32691520c3a7d8812fc731cdc2c7a6f3ef06e3d12fee2789c678",
+      "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+      "recorded_at": "2026-12-10T19:56:40.947Z",
+      "tests": 5393,
+      "tests_passed": 5387,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:edef2fdb659386a19fb7f25837e63048cefc3dd4e5cd625b14d8f35dd1108f0e",
+      "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+      "recorded_at": "2026-12-10T19:56:40.947Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+      "recorded_at": "2026-12-10T19:56:40.947Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dd8d3846df25faf23d39cad39e4bbd757e07ebab2b8b100ee33c37c60173a31d",
+      "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+      "recorded_at": "2026-12-10T19:56:40.947Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2eb445a3091d5fe4ef1cc42da7999bf336c57d9d9f50a79cec6115b2a2f990ab",
+      "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+      "recorded_at": "2026-12-10T19:56:40.947Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a57cba6cb3cffc0409a407fe84c95a85e8ecf2259c043f83a4d097bd019594f7",
+      "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+      "recorded_at": "2026-12-10T19:56:40.947Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e58678af0f952d369ec22bf3ae12c522a34739cb53801e21b4c73dbd63a73030",
+      "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+      "recorded_at": "2026-12-10T19:56:40.947Z",
+      "tests": 69,
+      "tests_passed": 69,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e40d90a3164fe33a0df1ee012a667723bf9687746b4072eec450bf5c8475bfa0",
+      "tree": "sha256:63d60dcaf62d4d2dc4ba19e1fc84637350f2cf402fe8db5dd5cc4bfb5ed7cb45",
+      "recorded_at": "2026-12-10T19:56:40.947Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:128977894db44ed079201cc28be5837e28a16b9756612711c73e10dbd49d55f6",
+      "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+      "recorded_at": "2026-12-10T20:04:46.327Z",
+      "tests": 5393,
+      "tests_passed": 5387,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cc1d67d996c811c1af14123389e05789a9ccbcbf4315aa769d72b8905b1e8b89",
+      "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+      "recorded_at": "2026-12-10T20:04:46.327Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+      "recorded_at": "2026-12-10T20:04:46.327Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c7167442a64f04b216cff9f224b2479052316cc569713773f64a320babd4b7bf",
+      "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+      "recorded_at": "2026-12-10T20:04:46.327Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2c53f5b85925f1eef98c45882ef0a3918f04823cf5283d7556b3e2935e77b5c0",
+      "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+      "recorded_at": "2026-12-10T20:04:46.327Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:81daa2a8fc8b6d2f30286e9749691b859577fcb11cb38521e5813f0ac440e8a4",
+      "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+      "recorded_at": "2026-12-10T20:04:46.327Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:616c3854dc18d5124623e02bda6431d809932790e878bbb5d5a533cd2a9c7935",
+      "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+      "recorded_at": "2026-12-10T20:04:46.327Z",
+      "tests": 69,
+      "tests_passed": 69,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a60bb6a71dddcc2d3ea7293430929f6a6bead5ef662abbc7e1341be2aee484c7",
+      "tree": "sha256:fdbd12e986a8b3fad8fcdb52b6519834897b4921ce432507e8856f1f9051a83c",
+      "recorded_at": "2026-12-10T20:04:46.327Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern='no token log' scripts/hooks/pre-tool-use.test.js && go test ./internal/hooks/ -run 'TestPreToolUse_FileAccess/keeps_no_token_log' -count=1",
+      "exit_code": 0,
+      "output_sha256": "sha256:3403be4cfc3c9a94f8d676a4066195e235953d018f1b96e68c8eaaa5096bc75d",
+      "tree": "sha256:7b543f365a35a2d395f437cac36ff2f5e60acc3db4ba6f8e2f00033caf35be5c",
+      "recorded_at": "2026-12-10T20:04:52.905Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern='no token log' scripts/hooks/pre-tool-use.test.js && go test ./internal/hooks/ -run 'TestPreToolUse_FileAccess/keeps_no_token_log' -count=1",
+      "exit_code": 0,
+      "output_sha256": "sha256:d4c5077630951698a10e06e93f27bd3c22003ab1385a75298137fdc766547d99",
+      "tree": "sha256:6de28294d48c219262fac653afa08e70b203db6d559a13212e007458fb1e8c29",
+      "recorded_at": "2026-12-10T20:32:20.263Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bc3b078457fb17d532d084697980974289105156c21e2b3efacadada246a4924",
+      "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+      "recorded_at": "2026-12-10T20:34:08.876Z",
+      "tests": 5393,
+      "tests_passed": 5387,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:47d875090e5aeade8e279d51a1d4530fb06fa82232c283d66683559f6f862748",
+      "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+      "recorded_at": "2026-12-10T20:34:08.876Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+      "recorded_at": "2026-12-10T20:34:08.876Z"
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3fdfb7cfd8b78788434039f3de7e500d7ee9188b321922228944d944da1f8222",
+      "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+      "recorded_at": "2026-12-10T20:34:08.876Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0bf17ea2d27e5b0ba294be07c21735a7f67e29722f365a78f2637b10eda240ba",
+      "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+      "recorded_at": "2026-12-10T20:34:08.876Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0be4c3aadad150b700eb824bd0f666bcb442c139be6d7067f8606ae19ed7eb56",
+      "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+      "recorded_at": "2026-12-10T20:34:08.876Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2496104bc3b2cd5866bf01bb546f8afbb44665add0a9494a4d892d05b1087627",
+      "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+      "recorded_at": "2026-12-10T20:34:08.876Z",
+      "tests": 69,
+      "tests_passed": 69,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0ca22541c39bb504f532ea1df21a8870a97fb984a7a2d171c617283880cb745f",
+      "tree": "sha256:61aa93423759401c0c38781e081c69462666494e9255fb6dcfbc3c94d4ca6d54",
+      "recorded_at": "2026-12-10T20:34:08.876Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:a257ad773e6ad8d64bc65f3d53c221f6485b14bfd28c2e78dd1969de34cc1bbe",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "f8c727cadd958cbf9124c1378743de38c0a9be58",
+          "candidate_tree": "f090953b2a88a59c83796c8fbb0cfc0a1ad3540e",
+          "paths": [
+            ".agents/skills/harness-audit/SKILL.md",
+            "README.es.md",
+            "README.md",
+            "docs/harness-runtime.md",
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "handbook/proteccion/guardrails.md",
+            "handbook/proteccion/hooks.md",
+            "handbook/quickstart.md",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_auto_linux_test.go",
+            "internal/hooks/pretooluse_auto_test.go",
+            "internal/hooks/pretooluse_test.go",
+            "internal/hooks/textarguments_test.go",
+            "internal/testdata/auto-permission/cases.json",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/token-budget-advisor/spec.md",
+            "scripts/hooks/parity-contract.test.js",
+            "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+            "scripts/hooks/pre-tool-use-auto-cursor.test.js",
+            "scripts/hooks/pre-tool-use-auto.test.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/lib/auto-conductor.test.js",
+            "scripts/lib/auto-host-antigravity.test.js",
+            "scripts/lib/auto-host-cursor.test.js",
+            "scripts/lib/auto-host-opencode.test.js",
+            "scripts/lib/ospec-doctor-hosts.js",
+            "scripts/lib/ospec-doctor.js",
+            "scripts/lib/ospec-doctor.test.js"
+          ],
+          "diff_hash": "sha256:6448b00faf18eb713b51d4e5fb0e6050a4ad7d6877dc51a35c78d6e8147f1576",
+          "paths_digest": "sha256:3cf8f77861ea1c4a7c9f4447268f9551173ceeb90f6ec9874ee833794408d85d",
+          "authored_lines": 153,
+          "original_changed_lines": 772
+        },
+        "candidate_id": "sha256:65c799330e724e847028fa3937ed08d47007fd93cd6b2c5d7b8c3dbf95a78fd3",
+        "paths": [
+          ".agents/skills/harness-audit/SKILL.md",
+          "README.es.md",
+          "README.md",
+          "docs/harness-runtime.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/proteccion/guardrails.md",
+          "handbook/proteccion/hooks.md",
+          "handbook/quickstart.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_linux_test.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/testdata/auto-permission/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/token-budget-advisor/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+          "scripts/hooks/pre-tool-use-auto-cursor.test.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-host-antigravity.test.js",
+          "scripts/lib/auto-host-cursor.test.js",
+          "scripts/lib/auto-host-opencode.test.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/ospec-doctor.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "f090953b2a88a59c83796c8fbb0cfc0a1ad3540e",
+        "original_changed_lines": 772,
+        "authored_lines": 153
+      },
+      "current_candidate_id": "sha256:65c799330e724e847028fa3937ed08d47007fd93cd6b2c5d7b8c3dbf95a78fd3",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "f8c727cadd958cbf9124c1378743de38c0a9be58",
+        "candidate_tree": "f090953b2a88a59c83796c8fbb0cfc0a1ad3540e",
+        "paths": [
+          ".agents/skills/harness-audit/SKILL.md",
+          "README.es.md",
+          "README.md",
+          "docs/harness-runtime.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/proteccion/guardrails.md",
+          "handbook/proteccion/hooks.md",
+          "handbook/quickstart.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_linux_test.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/testdata/auto-permission/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/token-budget-advisor/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+          "scripts/hooks/pre-tool-use-auto-cursor.test.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-host-antigravity.test.js",
+          "scripts/lib/auto-host-cursor.test.js",
+          "scripts/lib/auto-host-opencode.test.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/ospec-doctor.test.js"
+        ],
+        "diff_hash": "sha256:6448b00faf18eb713b51d4e5fb0e6050a4ad7d6877dc51a35c78d6e8147f1576",
+        "paths_digest": "sha256:3cf8f77861ea1c4a7c9f4447268f9551173ceeb90f6ec9874ee833794408d85d",
+        "authored_lines": 153,
+        "original_changed_lines": 772
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "token-advisor-honest:lens-start:1:0",
+          "result_digest": "sha256:99a450d4d66488c83096a453e852a32913b7e5ad709d1e526ea6a1e424a032cc",
+          "result": {
+            "findings": [
+              {
+                "severity": "SUGGESTION",
+                "summary": "The new opening of the AgentShield section, docs/harness-runtime.md:90, says «El tamaño de un fichero no decide nada: leer, buscar o editar un fichero grande no pide confirmación». openspec/specs/hooks/spec.md:839 makes this a requirement: «leer, buscar o editar un fichero grande MUST NOT producir decisión ni aviso». But size still limits AgentShield in both runtimes. The secret content scan skips files of 1 MiB or more (scripts/hooks/lib/secret-scan.js:326, internal/hooks/secretscan.go:304), and so does the redaction-marker overwrite denial (pre-tool-use.js:414, pretooluse.go:800). A large .env or credentials file still asks, and .npmrc and .git/config are still denied (spec.md:836-837). Taken literally, the MUST NOT contradicts Step 2. A reader can also conclude that a large file holding credentials is scanned like a small one.",
+                "acceptance_criteria": "docs/harness-runtime.md and the text that retires Steps 3-4 in openspec/specs/hooks/spec.md say that a file's size on its own produces no decision or notice: there is no token estimate and no token log. Neither file says that size decides nothing for AgentShield. Both still state or link to the rule that AgentShield asks or denies by file name and by content, and that its content scan and the redaction-marker overwrite denial cover only files under 1 MB. No sentence in either file contradicts Step 2.",
+                "location": "docs/harness-runtime.md:90"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "token-advisor-honest:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-f5ecd33e5a5d880d",
+          "owner": "trust",
+          "severity": "SUGGESTION",
+          "summary": "The new opening of the AgentShield section, docs/harness-runtime.md:90, says «El tamaño de un fichero no decide nada: leer, buscar o editar un fichero grande no pide confirmación». openspec/specs/hooks/spec.md:839 makes this a requirement: «leer, buscar o editar un fichero grande MUST NOT producir decisión ni aviso». But size still limits AgentShield in both runtimes. The secret content scan skips files of 1 MiB or more (scripts/hooks/lib/secret-scan.js:326, internal/hooks/secretscan.go:304), and so does the redaction-marker overwrite denial (pre-tool-use.js:414, pretooluse.go:800). A large .env or credentials file still asks, and .npmrc and .git/config are still denied (spec.md:836-837). Taken literally, the MUST NOT contradicts Step 2. A reader can also conclude that a large file holding credentials is scanned like a small one.",
+          "acceptance_criteria": "docs/harness-runtime.md and the text that retires Steps 3-4 in openspec/specs/hooks/spec.md say that a file's size on its own produces no decision or notice: there is no token estimate and no token log. Neither file says that size decides nothing for AgentShield. Both still state or link to the rule that AgentShield asks or denies by file name and by content, and that its content scan and the redaction-marker overwrite denial cover only files under 1 MB. No sentence in either file contradicts Step 2.",
+          "location": "docs/harness-runtime.md:90",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:8495f35a252bf1520d207a922b3d3ad5c2725811d4e637bd1150b47a88ff6b27",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:1d63a0abfdec551391d9a78d6115840de5f013f256df397ea6fd1dd10e20a884",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:a257ad773e6ad8d64bc65f3d53c221f6485b14bfd28c2e78dd1969de34cc1bbe",
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "f8c727cadd958cbf9124c1378743de38c0a9be58",
+          "candidate_tree": "27be00df10a19f81f87199f63be55931e73c408f",
+          "paths": [
+            ".agents/skills/harness-audit/SKILL.md",
+            "README.es.md",
+            "README.md",
+            "docs/harness-runtime.md",
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "handbook/proteccion/guardrails.md",
+            "handbook/proteccion/hooks.md",
+            "handbook/quickstart.md",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_auto_linux_test.go",
+            "internal/hooks/pretooluse_auto_test.go",
+            "internal/hooks/pretooluse_test.go",
+            "internal/hooks/textarguments_test.go",
+            "internal/testdata/auto-permission/cases.json",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/token-budget-advisor/spec.md",
+            "scripts/hooks/parity-contract.test.js",
+            "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+            "scripts/hooks/pre-tool-use-auto-cursor.test.js",
+            "scripts/hooks/pre-tool-use-auto.test.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/lib/auto-conductor.test.js",
+            "scripts/lib/auto-host-antigravity.test.js",
+            "scripts/lib/auto-host-cursor.test.js",
+            "scripts/lib/auto-host-opencode.test.js",
+            "scripts/lib/ospec-doctor-hosts.js",
+            "scripts/lib/ospec-doctor.js",
+            "scripts/lib/ospec-doctor.test.js"
+          ],
+          "diff_hash": "sha256:48c2afb4a6067ce07c07c7fe63b5832f91a181bb9170a19b9fc568d502dfa2fb",
+          "paths_digest": "sha256:3cf8f77861ea1c4a7c9f4447268f9551173ceeb90f6ec9874ee833794408d85d",
+          "authored_lines": 154,
+          "original_changed_lines": 774
+        },
+        "candidate_id": "sha256:09848daa89f81f2189f802809458368f0042812eb2898c70bdf31cb255db5693",
+        "paths": [
+          ".agents/skills/harness-audit/SKILL.md",
+          "README.es.md",
+          "README.md",
+          "docs/harness-runtime.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/proteccion/guardrails.md",
+          "handbook/proteccion/hooks.md",
+          "handbook/quickstart.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_linux_test.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/testdata/auto-permission/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/token-budget-advisor/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+          "scripts/hooks/pre-tool-use-auto-cursor.test.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-host-antigravity.test.js",
+          "scripts/lib/auto-host-cursor.test.js",
+          "scripts/lib/auto-host-opencode.test.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/ospec-doctor.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "27be00df10a19f81f87199f63be55931e73c408f",
+        "original_changed_lines": 774,
+        "authored_lines": 154
+      },
+      "current_candidate_id": "sha256:09848daa89f81f2189f802809458368f0042812eb2898c70bdf31cb255db5693",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "f8c727cadd958cbf9124c1378743de38c0a9be58",
+        "candidate_tree": "27be00df10a19f81f87199f63be55931e73c408f",
+        "paths": [
+          ".agents/skills/harness-audit/SKILL.md",
+          "README.es.md",
+          "README.md",
+          "docs/harness-runtime.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/proteccion/guardrails.md",
+          "handbook/proteccion/hooks.md",
+          "handbook/quickstart.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_auto_linux_test.go",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/textarguments_test.go",
+          "internal/testdata/auto-permission/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/token-budget-advisor/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+          "scripts/hooks/pre-tool-use-auto-cursor.test.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-host-antigravity.test.js",
+          "scripts/lib/auto-host-cursor.test.js",
+          "scripts/lib/auto-host-opencode.test.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/ospec-doctor.test.js"
+        ],
+        "diff_hash": "sha256:48c2afb4a6067ce07c07c7fe63b5832f91a181bb9170a19b9fc568d502dfa2fb",
+        "paths_digest": "sha256:3cf8f77861ea1c4a7c9f4447268f9551173ceeb90f6ec9874ee833794408d85d",
+        "authored_lines": 154,
+        "original_changed_lines": 774
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "token-advisor-honest:lens-start:2:0",
+          "result_digest": "sha256:15551519cfeea820a98a7543965d49fe990c079966a12e45de780e6a54676569",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "handbook/proteccion/guardrails.md:100 dice sin límite que escribir un [REDACTED:…] sobre un fichero que aún guarda el secreto real «se bloquea». La denegación solo mira ficheros de menos de 1 MB: fileHoldsSecrets lee con readSmallFile, que devuelve null si el tamaño es >= MAX_SCAN_SIZE_BYTES (scripts/hooks/pre-tool-use.js:410-425; internal/hooks/pretooluse.go:797-819). Un Edit o Write cuyo texto lleva el marcador sobre un fichero de 1 MB o más con secretos no recibe decisión. Hasta este cambio, en modo por defecto, esa llamada recibía al menos el ask del aviso de tokens, porque el fichero superaba los 50K tokens estimados. Al retirarlo ya no queda ninguna fricción, y la página del handbook que el cambio edita (quitó la sección del aviso) sigue prometiendo el bloqueo. En cambio, docs/harness-runtime.md:90 y la spec de hooks (Steps 3 y 4) ya dicen el límite de 1 MB.",
+                "acceptance_criteria": "La línea de marcadores de censura de handbook/proteccion/guardrails.md dice que la denegación de escribir [REDACTED:…] sobre un fichero con secretos solo cubre ficheros de menos de 1 MB, como ya hacen docs/harness-runtime.md:90 y guardrails.md:97 para el escaneo de contenido. También vale que los dos runtimes extiendan esa denegación a ficheros de 1 MB o más, con un caso compartido que lo fije. En ambos casos, ningún texto del handbook afirma esa denegación sin el límite que el código aplica.",
+                "location": "handbook/proteccion/guardrails.md:100"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "token-advisor-honest:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-dfba43adaa272cf5",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "handbook/proteccion/guardrails.md:100 dice sin límite que escribir un [REDACTED:…] sobre un fichero que aún guarda el secreto real «se bloquea». La denegación solo mira ficheros de menos de 1 MB: fileHoldsSecrets lee con readSmallFile, que devuelve null si el tamaño es >= MAX_SCAN_SIZE_BYTES (scripts/hooks/pre-tool-use.js:410-425; internal/hooks/pretooluse.go:797-819). Un Edit o Write cuyo texto lleva el marcador sobre un fichero de 1 MB o más con secretos no recibe decisión. Hasta este cambio, en modo por defecto, esa llamada recibía al menos el ask del aviso de tokens, porque el fichero superaba los 50K tokens estimados. Al retirarlo ya no queda ninguna fricción, y la página del handbook que el cambio edita (quitó la sección del aviso) sigue prometiendo el bloqueo. En cambio, docs/harness-runtime.md:90 y la spec de hooks (Steps 3 y 4) ya dicen el límite de 1 MB.",
+          "acceptance_criteria": "La línea de marcadores de censura de handbook/proteccion/guardrails.md dice que la denegación de escribir [REDACTED:…] sobre un fichero con secretos solo cubre ficheros de menos de 1 MB, como ya hacen docs/harness-runtime.md:90 y guardrails.md:97 para el escaneo de contenido. También vale que los dos runtimes extiendan esa denegación a ficheros de 1 MB o más, con un caso compartido que lo fije. En ambos casos, ningún texto del handbook afirma esa denegación sin el límite que el código aplica.",
+          "location": "handbook/proteccion/guardrails.md:100",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:4b95f5d20baf3c063b262e11a8c2ddcaa11433c6898192a875d3e272668d020a",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:a257ad773e6ad8d64bc65f3d53c221f6485b14bfd28c2e78dd1969de34cc1bbe",
+      "status": "failed",
+      "finding_ids": [
+        "F-f5ecd33e5a5d880d"
+      ],
+      "paths": [
+        "docs/harness-runtime.md",
+        "openspec/specs/hooks/spec.md"
+      ],
+      "changed_lines": 6,
+      "candidate_tree": "1573d24a33f9879aa5aa8c62669edfeb620906de",
+      "diff_hash": "sha256:1d8cc4fae3cef00c0a3833db3087f31f55eda3fbae9fa783e1a4c591547378aa",
+      "recorded_at": "2026-12-10T20:04:53.162Z",
+      "validation": {
+        "recorded_at": "2026-12-10T20:07:44.731Z",
+        "outcomes": [
+          {
+            "id": "F-f5ecd33e5a5d880d",
+            "status": "unresolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "docs/harness-runtime.md:90 no longer says size decides nothing. It now says AgentShield still decides by file name and content and that its content scan only covers files under 1 MB. It does not state or link the 1 MB limit of the redaction-marker overwrite denial, which the frozen criterion requires of both files.",
+            "A search of the file finds no marcador, REDACTED, overwrite or sobrescrib mention and no link to the hooks spec. This is why the finding stays unresolved.",
+            "docs/harness-runtime.md:90 says size alone «no pide confirmación» and that ospec neither estimates nor counts session tokens. The retired advisor only asked for confirmation, so this is accepted as an equivalent of the criterion's no decision or notice and no token estimate or log. It is not why the finding stays unresolved.",
+            "openspec/specs/hooks/spec.md:839 meets every part of the criterion for the spec. It says size on its own MUST NOT produce a decision or notice, that there is no token estimate, and that no token-events.jsonl log is kept. It says AgentShield (Step 2) still decides by name and content, and that its content scan and the redaction-marker denial only cover files under 1 MB. This matches Step 2 at spec.md:834-837.",
+            "spec.md:2026 limits «decides nothing on its own» to a large file with no secret, so it does not contradict Step 2.",
+            "No regression against Step 2. docs/harness-runtime.md:100 keeps the ask for .env*, secrets.json, credentials and secret patterns in files under 1 MB, and spec.md:836-837 keep the deny and ask rules. scripts/hooks/pre-tool-use.js:414 confirms the marker denial reads only files under MAX_SCAN_SIZE_BYTES. No passed slice was named. No tests were run: this documentation-only correction was checked by reading the corrected tree."
+          ]
+        },
+        "follow_ups": [
+          {
+            "owner": "evolution",
+            "summary": "openspec/specs/hooks/spec.md:814 still says the no-command case makes no decision «a menos que se disparen las alertas de lectura pesada de archivos descritas en §3.6». The spec has no §3.6 (3.5 is the last subsection), and spec.md:839 retires Steps 3-4. This dangling clause contradicts the retirement and should be removed in a separate successor."
+          }
+        ]
+      }
+    },
+    {
+      "lineage_id": "sha256:1d63a0abfdec551391d9a78d6115840de5f013f256df397ea6fd1dd10e20a884",
+      "status": "passed",
+      "finding_ids": [
+        "F-dfba43adaa272cf5"
+      ],
+      "paths": [
+        "handbook/proteccion/guardrails.md"
+      ],
+      "changed_lines": 2,
+      "candidate_tree": "3343da6cce7d9fc54f4a9ef91c389e95b9eacb28",
+      "diff_hash": "sha256:2f3af98e6c88bf3c44a8882d7c7be23d5c37d52e8efa6af35cb0c6f1c88e32d3",
+      "recorded_at": "2026-12-10T20:31:31.780Z",
+      "validation": {
+        "recorded_at": "2026-12-10T20:32:13.645Z",
+        "outcomes": [
+          {
+            "id": "F-dfba43adaa272cf5",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "handbook/proteccion/guardrails.md:100 now says that writing a [REDACTED:…] over a file under 1 MB that still holds the real secret is blocked, and that a larger file is not checked. This uses the same 1 MB limit as guardrails.md:97 for the content scan and docs/harness-runtime.md:90 for the marker denial.",
+            "The wording matches the code. In scripts/hooks/pre-tool-use.js:410-425, readSmallFile returns null when stats.size >= MAX_SCAN_SIZE_BYTES, and fileHoldsSecrets then returns false. In internal/hooks/secretscan.go:17, maxScanSizeBytes = 1024 * 1024, and secretscan_test.go:239 checks that it stays at 1 MB.",
+            "No handbook text still claims the marker denial without the limit. A search for REDACTED and marcador in handbook/**/*.md, README*.md and docs/harness-runtime.md finds the denial only at guardrails.md:100 (with the limit) and docs/harness-runtime.md:90 (with the limit). The other hits are about router or federation markers.",
+            "The correction is one line inside the only permitted path, and the surrounding AgentShield section (guardrails.md:83-126) is still consistent. No tests were run: this result comes from reading the corrected files, as a read-only validation."
+          ]
+        },
+        "follow_ups": []
+      }
+    }
+  ],
+  "closed_at": "2026-12-10T20:34:13.076Z"
+}

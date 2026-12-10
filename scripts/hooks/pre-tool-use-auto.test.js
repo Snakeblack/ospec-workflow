@@ -28,7 +28,6 @@ function caseEnv(entry, session, home) {
   const gitconfig = path.join(home, "gitconfig");
   fs.writeFileSync(gitconfig, "");
   Object.assign(env, {
-    DISABLE_TOKEN_ADVISOR: "true",
     DISABLE_GIT_COLLABORATION_GUARD: "true",
     DISABLE_SPEC_DRIFT_GUARD: "true",
     GIT_CONFIG_GLOBAL: gitconfig,

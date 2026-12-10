@@ -78,7 +78,7 @@ Las secciones siguen el orden en que te vas a encontrar las cosas.
 
 ### 3. Protección
 - [Hooks del ciclo de vida](/handbook/proteccion/hooks.md) — Qué se ejecuta al abrir la sesión, antes y después de cada herramienta y al terminar el turno.
-- [Guardrails: secretos, comandos y presupuesto](/handbook/proteccion/guardrails.md) — Qué se bloquea y qué te pide confirmación.
+- [Guardrails: secretos y comandos](/handbook/proteccion/guardrails.md) — Qué se bloquea y qué te pide confirmación.
 - [Reglas de comportamiento](/handbook/proteccion/reglas.md) — Las reglas que el asistente sigue siempre.
 
 ### 4. Agentes, skills y modelos

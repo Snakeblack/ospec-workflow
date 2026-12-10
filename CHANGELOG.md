@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- El aviso de tokens del guard (PreToolUse, JS y Go) suma el tamaño entero de cualquier fichero nombrado en cualquier herramienta y, con un cambio SDD activo, acumula todas las sesiones del cambio y propone compactar, que no reinicia la cuenta (E1.134, hallazgo H-3 de E4.19) (token-advisor-honest)
+
 ## [2.199.5] - 2026-12-10
 
 ### Fixed

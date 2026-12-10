@@ -12,7 +12,6 @@ const {
   extractCommands,
   isShellTool,
   checkCommitAttribution,
-  findActiveChangeNameSync,
 } = require("./pre-tool-use.js");
 
 // A call without objection makes no decision (OSP-017): evaluateToolUse
@@ -234,7 +233,7 @@ test("denies commands with unacceptable destructive impact", () => {
 test("a name that only looks like a private key counts for any command when the file exists", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pre-tool-named-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const decide = (command) => withEnvVars({ DISABLE_AGENT_SHIELD: undefined, DISABLE_TOKEN_ADVISOR: "true", OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () =>
+  const decide = (command) => withEnvVars({ DISABLE_AGENT_SHIELD: undefined, OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () =>
     evaluateToolUse({ tool_name: "Bash", tool_input: { command }, permission_mode: "default" }, { workspace: dir })?.hookSpecificOutput?.permissionDecision ?? null);
   assert.equal(decide("openssl rsa -in id_deploy -text"), null, "no such file: the word may be anything");
   assert.equal(decide("rg credentials src/"), null);
@@ -251,7 +250,7 @@ test("a directory whose name starts with id_ is not a private key", (t) => {
   fs.mkdirSync(path.join(dir, "id_service"));
   fs.writeFileSync(path.join(dir, "id_service", "main.go"), "package main\n");
   fs.writeFileSync(path.join(dir, "id_deploy"), "not a real key\n");
-  const decide = (tool_name, tool_input) => withEnvVars({ DISABLE_AGENT_SHIELD: undefined, DISABLE_TOKEN_ADVISOR: "true", OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () =>
+  const decide = (tool_name, tool_input) => withEnvVars({ DISABLE_AGENT_SHIELD: undefined, OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () =>
     evaluateToolUse({ tool_name, tool_input, permission_mode: "default" }, { workspace: dir })?.hookSpecificOutput?.permissionDecision ?? null);
   for (const command of ["rg TODO id_service", "rg TODO id_service/", "diff -r id_service src", "grep -rn TODO ./id_service"]) {
     assert.equal(decide("Bash", { command }), null, command);
@@ -262,7 +261,7 @@ test("a directory whose name starts with id_ is not a private key", (t) => {
 });
 
 test("under an ssh directory every file is a private key, except the public ones", () => {
-  const decide = (tool_name, tool_input) => withEnvVars({ DISABLE_AGENT_SHIELD: undefined, DISABLE_TOKEN_ADVISOR: "true", OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () =>
+  const decide = (tool_name, tool_input) => withEnvVars({ DISABLE_AGENT_SHIELD: undefined, OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () =>
     evaluateToolUse({ tool_name, tool_input, permission_mode: "bypassPermissions" })?.hookSpecificOutput?.permissionDecision ?? null);
   for (const file of ["/home/dev/.ssh/aws-prod.pem", "/home/dev/.ssh/deploy_key", "/home/dev/.ssh/github", "/home/dev/.ssh/id_rsa.bak"]) {
     assert.equal(decide("Read", { file_path: file }), "deny", file);
@@ -732,70 +731,50 @@ test("makes no decision on malformed command input without crashing", () => {
   }
 });
 
-test("token budget advisor: respects DISABLE_TOKEN_ADVISOR env bypass", () => {
-  const oldEnv = process.env.DISABLE_TOKEN_ADVISOR;
-  try {
-    process.env.DISABLE_TOKEN_ADVISOR = "true";
-    const tempFile = path.join(process.cwd(), "temp_heavy_file.txt");
-    fs.writeFileSync(tempFile, "A".repeat(90000), "utf8");
-
-    const decision = evaluateToolUse({
-      tool_name: "view_file",
-      tool_input: { AbsolutePath: tempFile },
-    })?.hookSpecificOutput ?? NO_DECISION;
-
-    assert.equal(decision.permissionDecision, null);
-    fs.unlinkSync(tempFile);
-  } finally {
-    if (oldEnv === undefined) {
-      delete process.env.DISABLE_TOKEN_ADVISOR;
-    } else {
-      process.env.DISABLE_TOKEN_ADVISOR = oldEnv;
-    }
+// The size of a file decides nothing: a read, a search or an edit of a large
+// file gets no decision, with or without a range.
+test("PreToolUse asks nothing about the size of a file a tool names", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pre-tool-use-size-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const big = path.join(root, "heavy_source.js");
+  fs.writeFileSync(big, "A".repeat(400000), "utf8");
+  for (const [tool_name, tool_input] of [
+    ["view_file", { AbsolutePath: big }],
+    ["Read", { file_path: big }],
+    ["Read", { file_path: big, offset: 1, limit: 10 }],
+    ["Grep", { pattern: "A", path: big }],
+    ["Edit", { file_path: big, old_string: "A", new_string: "B" }],
+  ]) {
+    const result = evaluateToolUse({ tool_name, tool_input });
+    assert.equal(result?.hookSpecificOutput?.permissionDecision ?? null, null, `${tool_name} ${JSON.stringify(tool_input)}`);
+    assert.equal(result?.systemMessage, undefined, tool_name);
   }
 });
 
-test("token budget advisor: asks on heavy file reads exceeding 50k tokens", () => {
-  const tempFile = path.join(process.cwd(), "temp_heavy_file_source.js");
-  // .js is a CODE_EXTENSIONS entry (tokens = bytes / 4), so 220,000 bytes
-  // estimates to 55,000 tokens — just over the 50,000 threshold.
-  fs.writeFileSync(tempFile, "A".repeat(220000), "utf8");
-  try {
-    const decision = evaluateToolUse({
-      tool_name: "view_file",
-      tool_input: { AbsolutePath: tempFile },
-    })?.hookSpecificOutput ?? NO_DECISION;
-
-    assert.equal(decision.permissionDecision, "ask");
-    assert.match(decision.permissionDecisionReason, /tokens/i);
-  } finally {
-    fs.unlinkSync(tempFile);
-  }
-});
-
-test("token budget advisor: asks on cumulative session tokens exceeding 150k tokens", (t) => {
+// An active SDD change neither adds the files a tool names to a token log nor
+// asks about one a previous version left on disk.
+test("PreToolUse keeps no token log for an active SDD change", (t) => {
   const originalCwd = process.cwd();
-  const isolatedRoot = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "pre-tool-use-budget-"));
-  t.after(() => fs.rmSync(isolatedRoot, { recursive: true, force: true }));
-  process.chdir(isolatedRoot);
-  const tempChangeDir = path.join(isolatedRoot, "openspec", "changes", "token-budget-advisor");
-  fs.mkdirSync(tempChangeDir, { recursive: true });
-  fs.writeFileSync(path.join(tempChangeDir, "state.yaml"), "status: active\n", "utf8");
-  const tempSessionDir = path.join(isolatedRoot, ".ospec", "session", "token-budget-advisor");
-  fs.mkdirSync(tempSessionDir, { recursive: true });
-  const tempLog = path.join(tempSessionDir, "token-events.jsonl");
-  fs.writeFileSync(tempLog, '{"t":155000,"ts":123456}\n', "utf8");
-  try {
-    const decision = evaluateToolUse({
-      tool_name: "view_file",
-      tool_input: { AbsolutePath: "some_small_file.txt" },
-    })?.hookSpecificOutput ?? NO_DECISION;
-
-    assert.equal(decision.permissionDecision, "ask");
-    assert.match(decision.permissionDecisionReason, /compacta/i);
-  } finally {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pre-tool-use-budget-"));
+  t.after(() => {
     process.chdir(originalCwd);
-  }
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  process.chdir(root);
+  const changeDir = path.join(root, "openspec", "changes", "token-budget-advisor");
+  fs.mkdirSync(changeDir, { recursive: true });
+  fs.writeFileSync(path.join(changeDir, "state.yaml"), "status: active\n", "utf8");
+  fs.writeFileSync(path.join(root, "small.txt"), "x".repeat(4000), "utf8");
+  const log = path.join(root, ".ospec", "session", "token-budget-advisor", "token-events.jsonl");
+  const read = () => evaluateToolUse({ tool_name: "view_file", tool_input: { AbsolutePath: "small.txt" } })?.hookSpecificOutput ?? NO_DECISION;
+
+  assert.equal(read().permissionDecision, null);
+  assert.equal(fs.existsSync(log), false, "no token log is written");
+
+  fs.mkdirSync(path.dirname(log), { recursive: true });
+  fs.writeFileSync(log, '{"t":155000,"ts":123456}\n', "utf8");
+  assert.equal(read().permissionDecision, null);
+  assert.equal(fs.readFileSync(log, "utf8"), '{"t":155000,"ts":123456}\n', "a log left on disk stays as it was");
 });
 
 test("agent-shield: respects DISABLE_AGENT_SHIELD env bypass in PreToolUse", () => {
@@ -1886,7 +1865,6 @@ function withGuardsEnabled(fn) {
   for (const key of [
     "DISABLE_AGENT_SHIELD",
     "DISABLE_GIT_COLLABORATION_GUARD",
-    "DISABLE_TOKEN_ADVISOR",
     "DISABLE_SPEC_DRIFT_GUARD",
   ]) {
     saved[key] = process.env[key];
@@ -2052,27 +2030,6 @@ test("permission-mode: git-guard dirty-tree commit in bypassPermissions → allo
   });
 });
 
-test("permission-mode: token advisor heavy read in bypassPermissions → allow + advisory systemMessage", (t) => {
-  withGuardsEnabled(() => {
-    const os = require("node:os");
-    const fsMod = require("node:fs");
-    const pathMod = require("node:path");
-    const dir = fsMod.mkdtempSync(pathMod.join(os.tmpdir(), "ospec-permmode-"));
-    t.after(() => fsMod.rmSync(dir, { recursive: true, force: true }));
-    const bigFile = pathMod.join(dir, "big.md");
-    fsMod.writeFileSync(bigFile, "x".repeat(250000));
-
-    const result = evaluateToolUse({
-      tool_name: "readFile",
-      tool_input: { path: bigFile },
-      permission_mode: "bypassPermissions",
-    });
-    assert.equal(result.hookSpecificOutput.permissionDecision, "allow");
-    assert.ok(result.systemMessage, "systemMessage must carry the token advisory");
-    assert.match(result.systemMessage, /50,000/);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // OSP-017 (E1.16): without an objection the hook makes no decision. An
 // affirmative `allow` would skip the host's own permission prompt.
@@ -2085,7 +2042,6 @@ function runHookProcess(stdin, cwd) {
   for (const key of [
     "DISABLE_AGENT_SHIELD",
     "DISABLE_GIT_COLLABORATION_GUARD",
-    "DISABLE_TOKEN_ADVISOR",
     "DISABLE_SPEC_DRIFT_GUARD",
   ]) {
     delete env[key];
@@ -2133,23 +2089,5 @@ test("OSP-017: explicit decisions still reach stdout", (t) => {
     const run = runHookProcess(stdin, dir);
     assert.equal(run.status, 0);
     assert.equal(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision, expected, JSON.stringify(stdin));
-  }
-});
-
-test("REQ-lifecycle-kernel-033: findActiveChangeNameSync reads the real status, not text inside the file", () => {
-  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-active-change-"));
-  const write = (name, body) => {
-    fs.mkdirSync(path.join(workspace, "openspec", "changes", name), { recursive: true });
-    fs.writeFileSync(path.join(workspace, "openspec", "changes", name, "state.yaml"), body);
-  };
-  write("a-done", "change: a-done\nstatus: done\nnotes: |\n  status: active\nphases:\n  apply:\n    status: active\n");
-  write("b-live", "change: b-live\nstatus: active\nphases:\n");
-  const previous = process.cwd();
-  try {
-    process.chdir(workspace);
-    assert.equal(findActiveChangeNameSync(), "b-live");
-  } finally {
-    process.chdir(previous);
-    fs.rmSync(workspace, { recursive: true, force: true });
   }
 });

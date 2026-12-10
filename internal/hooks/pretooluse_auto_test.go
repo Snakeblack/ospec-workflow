@@ -159,7 +159,6 @@ func TestPreToolUse_AutoRunPolicy(t *testing.T) {
 			for _, key := range []string{"DISABLE_AGENT_SHIELD", "DISABLE_SECRET_REDACTION", "OSPEC_TARGET", "OSPEC_CODEX_WRAPPER", "OSPEC_OUTPUT_REDACTION"} {
 				t.Setenv(key, "")
 			}
-			t.Setenv("DISABLE_TOKEN_ADVISOR", "true")
 			t.Setenv("DISABLE_GIT_COLLABORATION_GUARD", "true")
 			t.Setenv("DISABLE_SPEC_DRIFT_GUARD", "true")
 			t.Setenv("OSPEC_AUTO_SESSION", session)
@@ -279,7 +278,7 @@ func TestPreToolUse_AutoRunRequestLinkSwappedIn(t *testing.T) {
 				}
 			}
 			t.Chdir(base)
-			for _, key := range []string{"DISABLE_TOKEN_ADVISOR", "DISABLE_GIT_COLLABORATION_GUARD", "DISABLE_SPEC_DRIFT_GUARD"} {
+			for _, key := range []string{"DISABLE_GIT_COLLABORATION_GUARD", "DISABLE_SPEC_DRIFT_GUARD"} {
 				t.Setenv(key, "true")
 			}
 			t.Setenv("OSPEC_TARGET", "")

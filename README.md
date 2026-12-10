@@ -336,7 +336,7 @@ Hooks offload repetitive lifecycle-cycle tasks from the prompt and enforce secur
 | Event | Responsibility |
 | --- | --- |
 | `SessionStart` | Tells the model each open IDD change and its next step, refreshes the compact skill cache, runs **AgentShield** security scans (alerts for exposed `.env` files or credentials in `.git/config`) and, when the project has OpenSpec, warns about spec drift (SDD mode). |
-| `PreToolUse` | Blocks or asks for confirmation for dangerous commands, evaluates **Token Budget Advisor** limits (limit of 50k tokens per request, 150k accumulated tokens only with an active SDD change) and implements **AgentShield** (blocking of SSH keys, `.npmrc`, `.git/config`, and interactive prompts for secrets). |
+| `PreToolUse` | Blocks or asks for confirmation for dangerous commands and implements **AgentShield** (blocking of SSH keys, `.npmrc`, `.git/config`, and interactive prompts for secrets). |
 | `PostToolUse` | Redacts secrets from tool output before the model sees it. |
 | `PreCompact` | Persists a recoverable summary before compacting context and, in Claude Code, gives instructions for the compaction summary. |
 | `SubagentStop` | Records telemetry (tokens and duration) per agent and, for the `sdd-*` agents of the active SDD change, persists their result in its `state.yaml`. It warns when skill resolution degrades and never blocks the turn. |
@@ -347,7 +347,6 @@ Hooks offload repetitive lifecycle-cycle tasks from the prompt and enforce secur
 You can temporarily skip the various security checks, budgets, and validators using the following environment variables:
 
 - `DISABLE_AGENT_SHIELD=true`: Disables AgentShield scanning and blocking/prompting of sensitive files and credentials.
-- `DISABLE_TOKEN_ADVISOR=true`: Disables the estimated token-size check on file reads during the session (Token Budget Advisor).
 - `DISABLE_OSPEC_PRECOMMIT=true`: Disables local workspace-validation and Strict TDD enforcement in the Git pre-commit hook.
 - `DISABLE_SPEC_DRIFT_GUARD=true` (SDD mode): Turns off the OpenSpec spec-drift warning in SessionStart and PreToolUse.
 - `DISABLE_IDD_NUDGE=true`: Turns off the open IDD changes SessionStart gives the model and the request to continue one at the end of a turn.
