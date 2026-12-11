@@ -31,8 +31,8 @@ test("branch-pr: the compact rules carry the branch, the default branch and the 
   );
   assert.ok(rules.some((rule) => /^Never edit files or commit on the default branch/.test(rule)), "a rule protects the default branch");
   assert.ok(
-    rules.some((rule) => /Push, open, merge and release only with the user's approval/.test(rule)),
-    "a rule keeps pushing, opening, merging and releasing with the user",
+    rules.some((rule) => /Push, open, merge and release only with the user's approval for that step, or as the project's written delivery order decides it/.test(rule)),
+    "a rule keeps pushing, opening, merging and releasing with the user, or with the order the project wrote",
   );
   assert.ok(rules.some((rule) => /Never rewrite a pushed branch/.test(rule)), "a rule forbids rewriting a pushed branch");
 });
@@ -54,7 +54,7 @@ test("branch-pr: each value the project decides has a source and a fallback", ()
 
   assert.deepEqual(
     rows.map((row) => row.split("|")[1].trim()),
-    ["Base branch", "Pull requests in flight", "Review budget", "Language", "Release"],
+    ["Base branch", "Pull requests in flight", "Review budget", "Language", "Release", "Delivery order"],
   );
   for (const row of rows) {
     const [, , source, fallback] = row.split("|").map((cell) => cell.trim());
@@ -62,6 +62,19 @@ test("branch-pr: each value the project decides has a source and a fallback", ()
     assert.ok(fallback.length > 0, `${row}: a project without ospec needs a fallback`);
   }
   assert.match(table, /`ospec team`/);
+});
+
+test("delivery skills: a written delivery order decides its steps, and what it leaves to the user is still asked", () => {
+  assert.match(BRANCH_PR, /When `ospec team` prints an `order`, the project wrote its delivery down: follow\s+that file for each step it decides, and ask the user only what it reserves to\s+them or leaves unsaid/);
+  for (const step of [/wait for the user's answer before pushing, unless the delivery order\s+decides the push/, /Ask the user to approve the merge of that pull request, unless the\s+delivery order decides it/, /unless\s+those rules defer to the delivery order/]) {
+    assert.match(BRANCH_PR, step);
+  }
+  const commits = read("skills/work-unit-commits/SKILL.md");
+  assert.match(commits, /unless they already asked for the commits or the project's written\s+delivery order, the `order` line of `ospec team`, decides them/);
+  assert.match(commits, /ask only what it reserves to the user or leaves\s+unsaid/);
+  const chain = read("skills/chained-pr/SKILL.md");
+  assert.match(chain, /When it\s+prints an `order`, the project wrote its delivery down: follow that file above\s+the budget, and this table only for what it leaves unsaid/);
+  assert.ok(extractCompactRules(chain).some((rule) => /unless the strategy is `auto-chain` or the project's written delivery order decides it/.test(rule)));
 });
 
 test("branch-pr: it leaves commits and oversized diffs to their skills and never fixes a repository's checks", () => {

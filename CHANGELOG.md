@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Cuando el proyecto declara por escrito su orden de entrega, la skill idd lo sigue y solo pregunta lo que ese orden reserva al usuario (delivery-written-order)
+
 ## [2.199.7] - 2026-12-11
 
 ### Changed

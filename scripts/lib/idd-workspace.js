@@ -14,7 +14,7 @@ const { execFileSync } = require("node:child_process");
 const { ARCHIVE_ROOT, CHANGE_ROOT, DECISIONS_ROOT, STATE_FILE } = require("./idd-contract.js");
 const { RECEIPTS_DIR } = require("./review-receipt.js");
 const { TURNS_FILE } = require("./turn-fence.js");
-const { CONFIG_FILE, parseIddConfig } = require("./idd-config.js");
+const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./idd-config.js");
 const { candidateCheckCommand } = require("./idd-checks-config.js");
 const { MAP_RELATIVE } = require("./decision-gap.js");
 const { lintDecisionRecord, parseAdrMarkdown, parseFitnessChecks } = require("./decision-records.js");
@@ -47,8 +47,26 @@ function readManifest(root) {
   }
 }
 
+// The file delivery.order names is a file of the project (REQ-idd-023): a
+// missing one, or one a symbolic link takes outside the project, is refused
+// like any other delivery value.
+function checkDeliveryOrder(root, config) {
+  const order = config.delivery.order;
+  if (order === null) return config;
+  let inside = false;
+  try {
+    const file = fs.realpathSync(path.join(root, ...order.split("/")));
+    const relative = path.relative(fs.realpathSync(root), file);
+    inside = relative !== "" && relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative) && fs.statSync(file).isFile();
+  } catch (error) {
+    if (!["ENOENT", "ENOTDIR", "ELOOP"].includes(error.code)) throw error;
+  }
+  if (!inside) throw new IddConfigError(`delivery.order must name a file of the project, and ${order} is not one`);
+  return config;
+}
+
 function readProjectContext(root) {
-  const { mode, strictTdd, checks, impact, contracts } = parseIddConfig(readIddConfig(root));
+  const { mode, strictTdd, checks, impact, contracts } = checkDeliveryOrder(root, parseIddConfig(readIddConfig(root)));
   const stacks = detectStacks(fs.readdirSync(root));
   const published = publishedPaths(readManifest(root));
   return {
@@ -1151,6 +1169,7 @@ module.exports = {
   EMPTY_TREE,
   IddWorkspaceError,
   changesNoProduct,
+  checkDeliveryOrder,
   commitTree,
   counterproofMount,
   counterproofPaths,

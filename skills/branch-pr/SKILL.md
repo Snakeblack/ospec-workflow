@@ -27,7 +27,7 @@ when the diff exceeds the review budget.
 - The body says what changed, why, and the evidence that it works: each command that ran and its result.
 - Use the pull request template and the labels the repository already has; never invent a label or link an issue that does not exist.
 - Never credit a model, a vendor or an agent tool in the title, the body or a comment.
-- Push, open, merge and release only with the user's approval for that step; green checks are not an approval.
+- Push, open, merge and release only with the user's approval for that step, or as the project's written delivery order decides it; green checks are not an approval.
 - Merge only with the checks of the pull request green, and delete the branch once it is merged.
 
 ## What the Project Decides
@@ -42,6 +42,12 @@ uses the fallback.
 | Review budget | `delivery` | The one `chained-pr` gives |
 | Language | `language` | That of the recent subjects (`git log -20 --format=%s`), then the user's |
 | Release | `release` and `release rules` | None: ask the user |
+| Delivery order | `order` and `order rules` | None: ask at each step that waits for the user |
+
+When `ospec team` prints an `order`, the project wrote its delivery down: follow
+that file for each step it decides, and ask the user only what it reserves to
+them or leaves unsaid. Where it contradicts another line of `ospec team`,
+follow that line and tell the user.
 
 ## Before the Branch
 
@@ -69,7 +75,8 @@ uses the fallback.
 4. Measure the diff: `git diff --shortstat origin/<base>...HEAD`. Above the
    review budget, load `chained-pr`.
 5. Write the title and the body, show them with the size and the labels, and
-   wait for the user's answer before pushing.
+   wait for the user's answer before pushing, unless the delivery order
+   decides the push.
 
 ## The Pull Request
 
@@ -116,16 +123,16 @@ body and the URL that `git push` printed.
 
 1. Watch the checks: `gh pr checks <number> --watch`. Fix a failure with a new
    commit on the branch.
-2. Ask the user to approve the merge of that pull request. Use the merge
-   method the project's instructions name; without one, the method the
-   repository allows
+2. Ask the user to approve the merge of that pull request, unless the
+   delivery order decides it. Use the merge method the project's
+   instructions name; without one, the method the repository allows
    (`gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed`),
    and ask when it allows several.
 3. After the merge, update the base (`git switch <base>`,
    `git pull --ff-only`) and delete the local branch.
-4. When `ospec close` returned a `release`, propose it now as the
-   `release rules` of `ospec team` say, and create nothing without the
-   user's OK.
+4. Release as the `release rules` of `ospec team` say: propose the `release`
+   `ospec close` returned and create nothing without the user's OK, unless
+   those rules defer to the delivery order.
 
 ## Output
 

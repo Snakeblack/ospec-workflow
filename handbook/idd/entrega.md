@@ -5,7 +5,7 @@ sidebar:
 
 # Entrega: ramas, changelog y versiones
 
-> **En pocas palabras:** ospec no hace commits, no crea ramas y no publica versiones: eso sigue siendo decisión tuya. Lo que sí hace, si lo declaras en `delivery:` de `idd/config.yaml`, es escribir al cerrar la línea del cambio en tu CHANGELOG, proponerte la versión siguiente y recordar al agente cómo integra tu proyecto (una PR cada vez o varias en paralelo, rama de desarrollo o no). Además puede exportar el avance del proyecto como un snapshot para un panel o un cliente.
+> **En pocas palabras:** ospec no hace commits, no crea ramas y no publica versiones: eso sigue siendo decisión tuya, o del orden de entrega que tengas escrito. Lo que sí hace, si lo declaras en `delivery:` de `idd/config.yaml`, es escribir al cerrar la línea del cambio en tu CHANGELOG, proponerte la versión siguiente y recordar al agente cómo integra tu proyecto (una PR cada vez o varias en paralelo, rama de desarrollo o no). Además puede exportar el avance del proyecto como un snapshot para un panel o un cliente.
 
 ---
 
@@ -55,8 +55,9 @@ Un ejemplo real está en [Un cambio de principio a fin](/handbook/empezar/primer
 | `integration_branch` | Un nombre de rama | La rama de desarrollo donde se integra cada cambio, si no es la principal (por ejemplo `dev`). |
 | `production_branch` | Un nombre de rama | La rama de producción, si no es la rama por defecto del repositorio. Necesita `integration_branch`. |
 | `language` | Una etiqueta de idioma: `es`, `en`, `fr`, `pt-BR` | El idioma en que se escribe el proyecto. Sin declarar, `ospec next` lo sugiere (`language-undeclared`). Ver [El idioma del proyecto](#el-idioma-del-proyecto). |
+| `order` | Una ruta relativa a un fichero del proyecto | El fichero donde el proyecto escribió su orden de entrega, como `AGENTS.md`. Ver [Un orden de entrega escrito](#un-orden-de-entrega-escrito). |
 
-Mientras falte una clave importante, `ospec next` lo sugiere sin bloquear (por ejemplo, `branching-undeclared` con la razón para usar `serial`). El agente te propone el valor y solo lo escribe con tu aprobación. `ospec team` muestra los valores efectivos y de dónde salen.
+Mientras falte una clave importante, `ospec next` lo sugiere sin bloquear (por ejemplo, `branching-undeclared` con la razón para usar `serial`), salvo que declares `order`. El agente te propone el valor y solo lo escribe con tu aprobación. `ospec team` muestra los valores efectivos y de dónde salen.
 
 **ospec no lee git.** Las reglas de ramas que devuelven `ospec next` y `ospec close` son una guía para el agente, no una comprobación.
 
@@ -102,6 +103,23 @@ Con `language` declarado, el agente escribe en ese idioma los mensajes de commit
 - **Sin declarar.** Nada lo decide por ti. El agente te propone el idioma de los asuntos de los últimos commits, o el tuyo si el proyecto no tiene historial, y lo escribe solo con tu aprobación. Mientras tanto escribe en ese idioma.
 
 Es una guía para el agente, no una comprobación: ospec no lee el texto que se escribe.
+
+### Un orden de entrega escrito
+
+```yaml
+delivery:
+  order: AGENTS.md
+```
+
+Si tu proyecto ya tiene escrito cómo llega un cambio de su rama al merge y a la versión, en `AGENTS.md`, `CONTRIBUTING.md` o donde sea, `order` le dice al agente dónde está. El agente lo sigue en lugar de preguntarte cada paso.
+
+- **Qué te sigue preguntando.** Lo que el orden te reserva, y lo que no dice, como si no hubiera orden. Si tu orden dice que el agente fusiona con el CI en verde sin preguntar, no pregunta; si dice que el merge es tuyo, te lo pide. Los gates de IDD siguen parando igual.
+- **Qué deja de proponer.** `ospec next` ya no devuelve la estrategia de entrega del perfil (`team.delivery_strategy`) ni sugiere las claves sin declarar (`branching-undeclared`, `changelog-undeclared`, `release-undeclared` y `language-undeclared`). Las reglas de la versión remiten al orden y conservan las de siempre para lo que el orden calla.
+- **Si el orden contradice a `delivery`.** Gana `idd/config.yaml`: el agente lo sigue y te avisa de la contradicción. Con `release: none` no hay versión, diga lo que diga el orden.
+- **Dónde lo ve el agente.** `ospec next` lo devuelve en `delivery.order` al declarar el plan y al cerrar, `ospec close` en su bloque `delivery` y `ospec team` en la línea `order`. Las skills `branch-pr`, `work-unit-commits` y `chained-pr` lo leen de `ospec team`.
+- **Errores.** Es un solo fichero, con una ruta relativa dentro del proyecto. Una ruta absoluta o con `..`, un fichero que no existe, un directorio o un enlace que sale del proyecto terminan con `config-invalid`, como cualquier otra clave de `delivery`, y `ospec doctor` lo señala.
+
+ospec no lee el contenido del fichero: lo lee el agente.
 
 ---
 
@@ -161,5 +179,5 @@ El esquema está en [`schemas/content/v1.schema.json`](https://github.com/snakeb
 
 ## Fuentes
 
-- [Contrato IDD](https://github.com/snakeblack/ospec-workflow/blob/main/openspec/specs/idd/spec.md): REQ-idd-023 (perfil de equipo y ramas), REQ-idd-025 (CHANGELOG y versión al cerrar), REQ-idd-026 (snapshot) y REQ-idd-033 (contenido).
+- [Contrato IDD](https://github.com/snakeblack/ospec-workflow/blob/main/openspec/specs/idd/spec.md): REQ-idd-023 (perfil de equipo, ramas y orden de entrega), REQ-idd-025 (CHANGELOG y versión al cerrar), REQ-idd-026 (snapshot) y REQ-idd-033 (contenido).
 - [Documentación técnica](https://github.com/snakeblack/ospec-workflow/blob/main/docs/README.md): el formato completo del fichero de avance.

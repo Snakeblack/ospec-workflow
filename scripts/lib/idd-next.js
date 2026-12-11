@@ -401,12 +401,15 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   }
   const suggestions = [adrSuggestion(state), FOUNDATION_STEPS.includes(nextStep.action) && foundationSuggestion(projectFiles)].filter(Boolean);
   // How the change reaches the default branch, with its reasons and rules,
-  // where it decides something (REQ-idd-023).
+  // where it decides something (REQ-idd-023). A written delivery order
+  // decides what an undeclared key would ask, so it suggests none.
   if (delivery && DELIVERY_STEPS.includes(nextStep.action)) {
     result.delivery = delivery;
-    if (delivery.source === "recommended") suggestions.push(branchingSuggestion(delivery));
-    suggestions.push(...closeOptionSuggestions(delivery));
-    if (!delivery.language) suggestions.push(languageSuggestion());
+    if (!delivery.order) {
+      if (delivery.source === "recommended") suggestions.push(branchingSuggestion(delivery));
+      suggestions.push(...closeOptionSuggestions(delivery));
+      if (!delivery.language) suggestions.push(languageSuggestion());
+    }
   }
   // The declared language on every step of a live change: documentation and
   // comments are written long before the delivery steps return its rules.

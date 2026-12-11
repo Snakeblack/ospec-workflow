@@ -122,6 +122,32 @@ function languageGuidance(tag) {
   };
 }
 
+// The file where the project wrote its delivery order (REQ-idd-023): the agent
+// follows it, and asks only what it reserves to the user or leaves unsaid.
+function orderGuidance(file) {
+  return {
+    reasons: ["delivery.order is declared in idd/config.yaml", `${file} holds the delivery order of the project, so no delivery strategy is proposed and the steps it decides are not asked again`],
+    how: [
+      `read ${file} before the branch and again after ospec close, and follow its steps from the branch to the release without asking what it already decides`,
+      "ask the user only what it reserves to them, and what it leaves unsaid as the other delivery rules say",
+      "the gates of a change still stop for the user",
+      "where it contradicts idd/config.yaml, follow idd/config.yaml and tell the user about the contradiction",
+    ].join("; "),
+  };
+}
+
+// With a written order the release rules defer to it and keep their own for
+// what it leaves unsaid; a project that publishes no versions keeps none, since
+// idd/config.yaml wins over the order.
+function releaseByOrder(release, file) {
+  if (release.value === "none") return release;
+  return {
+    ...release,
+    reasons: [...release.reasons, `delivery.order names ${file}, which decides how a version is cut`],
+    how: `cut versions as ${file} says, asking the user only what it reserves to them; where it says nothing, ${release.how}`,
+  };
+}
+
 // The value without a profile or a declaration, and why it is recommended.
 const RECOMMENDED = Object.freeze({
   branching: { value: "serial", why: "serial cannot conflict" },
@@ -223,7 +249,7 @@ function resolveDelivery(key, declared, profile, context) {
 }
 
 /**
- * @param {{ idd?: { mode: string|null, team: object|null, delivery?: { branching: string|null, changelog: string|null, release: string|null, integration_branch?: string|null, production_branch?: string|null, language?: string|null } }|null, openspecText?: string|null, mode?: "idd"|"sdd"|null }} sources
+ * @param {{ idd?: { mode: string|null, team: object|null, delivery?: { branching: string|null, changelog: string|null, release: string|null, integration_branch?: string|null, production_branch?: string|null, language?: string|null, order?: string|null } }|null, openspecText?: string|null, mode?: "idd"|"sdd"|null }} sources
  * `idd` is the parsed idd/config.yaml; null means that file is absent, as a
  * null text does. `mode` reads one mode's declaration whatever mode is active.
  */
@@ -263,6 +289,12 @@ function resolveTeam({ idd = null, openspecText = null, mode: requested = null }
       reasons: ["delivery.integration_branch is declared in idd/config.yaml", ...reasons],
       how,
     };
+  }
+  // Only a declared order adds its rules, and the release defers to it.
+  const order = declared("order");
+  if (order) {
+    result.order = { value: order, source: "idd/config.yaml", ...orderGuidance(order) };
+    result.release = releaseByOrder(result.release, order);
   }
   return result;
 }

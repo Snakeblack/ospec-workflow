@@ -137,8 +137,8 @@ function parseChecks(lines) {
   return list;
 }
 
-const DELIVERY_KEYS = Object.freeze(["branching", "changelog", "release", "integration_branch", "production_branch", "language"]);
-const NO_DELIVERY = Object.freeze({ branching: null, changelog: null, release: null, integration_branch: null, production_branch: null, language: null });
+const DELIVERY_KEYS = Object.freeze(["branching", "changelog", "release", "integration_branch", "production_branch", "language", "order"]);
+const NO_DELIVERY = Object.freeze({ branching: null, changelog: null, release: null, integration_branch: null, production_branch: null, language: null, order: null });
 
 function describeGot(value) {
   return typeof value === "string" ? value : "nothing";
@@ -152,12 +152,16 @@ function validBranch(value) {
   return value.split("/").every((part) => part !== "" && !part.startsWith(".") && !part.endsWith(".lock"));
 }
 
+// A relative path with `/` separators that stays inside the project.
+function projectPath(value) {
+  if (typeof value !== "string" || value === "") return false;
+  return !/^[\\/]|^[A-Za-z]:|\\/.test(value) && !value.split("/").some((part) => part === "" || part === "." || part === "..");
+}
+
 // The changelog close writes to: `none`, or a relative path that stays inside
 // the project, since close writes it (REQ-idd-025).
 function validChangelog(value) {
-  if (typeof value !== "string" || value === "") return false;
-  if (value === CHANGELOG_NONE) return true;
-  return !/^[\\/]|^[A-Za-z]:|\\/.test(value) && !value.split("/").some((part) => part === "" || part === "." || part === "..");
+  return value === CHANGELOG_NONE || projectPath(value);
 }
 
 // A language tag: a language, then an optional script and an optional region
@@ -177,14 +181,15 @@ function languageTag(value) {
 
 // How changes reach the default branch, or the integration branch that sits
 // apart from production, what they leave in the changelog, when a version is
-// cut and the language the project is written in (REQ-idd-023, REQ-idd-029): explicit
-// choices that win over the team profile.
+// cut, the language the project is written in and the file holding its written
+// delivery order (REQ-idd-023, REQ-idd-029): explicit choices that win over the
+// team profile.
 function parseDelivery(lines) {
   const section = parseSection("delivery", lines);
   for (const key of Object.keys(section)) {
     if (!DELIVERY_KEYS.includes(key)) throw new IddConfigError(`unknown delivery key: ${key}`);
   }
-  const { branching = null, changelog = null, release = null, integration_branch = null, production_branch = null } = section;
+  const { branching = null, changelog = null, release = null, integration_branch = null, production_branch = null, order = null } = section;
   const language = "language" in section ? languageTag(section.language) : null;
   if ("language" in section && language === null) {
     throw new IddConfigError(`delivery.language must be a language tag such as es, en or pt-BR, got ${describeGot(section.language)}`);
@@ -212,7 +217,12 @@ function parseDelivery(lines) {
   if (release !== null && !RELEASE_VALUES.includes(release)) {
     throw new IddConfigError(`delivery.release must be ${RELEASE_VALUES.join(", ")}, got ${describeGot(release)}`);
   }
-  return { branching, changelog, release, integration_branch, production_branch, language };
+  // The file where the project wrote its delivery order: its existence is
+  // read from disk with the project (idd-workspace.js).
+  if ("order" in section && !projectPath(order)) {
+    throw new IddConfigError(`delivery.order must be a relative path to a file inside the project, got ${describeGot(order)}`);
+  }
+  return { branching, changelog, release, integration_branch, production_branch, language, order };
 }
 
 function parseBoolean(key, value) {

@@ -438,6 +438,7 @@ The first procedure of the body MUST end in the branch-creation step, before any
 | Pull requests in flight | The `branching` of `ospec team` or `ospec next` (REQ-idd-023) | One at a time |
 | Review budget | The `delivery` line of `ospec team` | The one `chained-pr` gives |
 | Language of the title and the body | The `language` of `ospec team` (REQ-idd-029) | The language of the recent commit subjects, then the user's |
+| Written delivery order | The `order` of `ospec team` (REQ-idd-023) | None: every step that waits for the user asks |
 | Pull request template and labels | The repository | A body with summary, changes and evidence; no label |
 | Checks | `ospec close` in IDD, the verify report in SDD | The checks the project declares |
 
@@ -445,6 +446,7 @@ The skill MUST also:
 - Leave the commit message to `work-unit-commits` and a diff over the review budget to `chained-pr`, naming both.
 - Forbid rewriting a pushed branch: a moved base is integrated by merge, since the hooks deny force-pushing.
 - Name every step that waits for the user: pushing and opening the pull request, merging it, and the release.
+- Follow the project's written delivery order, when `ospec team` prints one, for each step it decides, asking the user only what it reserves to them or leaves unsaid, and follow the other lines of `ospec team` where the order contradicts them. `work-unit-commits` and `chained-pr` follow it the same way for the commits and the chain.
 - Say what to hand the user when `gh` is missing or the host is not GitHub.
 
 #### Scenario: A project without a template or type labels
@@ -458,7 +460,14 @@ The skill MUST also:
 
 - GIVEN `extractCompactRules` processes `branch-pr`
 - WHEN the rules section is scanned
-- THEN one extracted rule MUST say that pushing, opening, merging and releasing need the user's approval
+- THEN one extracted rule MUST say that pushing, opening, merging and releasing need the user's approval, or the project's written delivery order
+
+#### Scenario: A written delivery order decides its steps
+
+- GIVEN `ospec team` prints an `order` whose file merges each pull request once its checks are green
+- WHEN an agent follows `branch-pr` to the merge
+- THEN it MUST merge without asking for that approval
+- AND it MUST still ask what the file reserves to the user or leaves unsaid
 
 ## 6b. Specific Skill Requirements: issue-creation
 

@@ -19,6 +19,7 @@ const { spawnSync } = require("node:child_process");
 
 const { DEFAULT_MODE, STATE_FILE, resolveMode, validateState } = require("./idd-contract.js");
 const { CONFIG_FILE, CONFIG_KEYS, IddConfigError, parseIddConfig } = require("./idd-config.js");
+const { checkDeliveryOrder } = require("./idd-workspace.js");
 const { statusOf } = require("./idd-next.js");
 const { candidateCheckCommand, configureChecksStep } = require("./idd-checks-config.js");
 const { readPrecommitStrict } = require("./precommit-strict.js");
@@ -566,7 +567,7 @@ function readConfig(root, add) {
     return {};
   }
   try {
-    const config = parseIddConfig(text);
+    const config = checkDeliveryOrder(root, parseIddConfig(text));
     add({ id: "idd-config", status: "ok" });
     return config;
   } catch (error) {
