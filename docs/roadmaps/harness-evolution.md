@@ -257,6 +257,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.134** | `token-advisor-honest` (el guard retira el aviso de tokens: el tamaño de un fichero ya no pregunta en ninguna herramienta, y en SDD no queda registro acumulado ni remedio que no libera nada; de E4.19) | bugfix |
 | `done` | **E1.135** | `caveman-retire` (se retiran las skills `caveman` y `caveman-compress`, que no sumaban al harness y cuya llamada a la API usaba un modelo retirado; de E4.19, por decisión del usuario) | feature |
 | `done` | **E1.136** | `idd-delivery-written-order` (la skill `idd` sigue el orden de entrega que el proyecto ya tiene escrito, `delivery.order`, y solo pregunta lo que ese orden reserva al usuario o calla; de E4.19) | feature |
+| `pending` | **E1.137** | `config-before-write` (las órdenes de `ospec` que escriben leen la configuración antes de escribir: hoy `record` y otras guardan el estado y después responden `ok: false` al leer un `idd/config.yaml` inválido; de E1.136) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -394,6 +395,8 @@ E1.132 `router-drift-notice`, E1.133 `router-precedence-line`, E1.134 `token-adv
 - Los defectos reales y lo que toca texto que se carga siempre van justo detrás de E4.19, por delante de E1.117.
 - Lo de `ospec auto` se suma a E1.131, y el resto, al ítem de su fila.
 - El usuario pidió retirar caveman en vez de arreglarlo.
+
+E1.137 `config-before-write` entró el 2026-12-11, al entregar E1.136. El usuario lo colocó justo detrás de E1.117 y fijó el arreglo: la orden lee la configuración antes de escribir y, si falla, no escribe nada.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -540,7 +543,7 @@ A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 �
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.131 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.131 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
    ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7 ─ E1.54 ─ E1.88
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
@@ -2233,6 +2236,15 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Decisiones del usuario (gate `open-facts`, 2026-12-11):** una clave `delivery.order: <ruta>` en `idd/config.yaml`, que el CLI valida y devuelve en `next` y `close` en lugar de proponer `team.delivery_strategy` y las claves `*-undeclared`, con las reglas de la release remitiendo al orden; este repositorio declara `order: AGENTS.md`. Es un solo fichero; si el orden contradice a `idd/config.yaml`, gana el config y el agente avisa. Una ruta que no existe, absoluta o fuera del repositorio es `config-invalid`, como las demás claves de `delivery`.
 - **Hecho cuando:** en un proyecto con orden de entrega escrito, un cambio llega de `close` a la PR sin preguntar la estrategia ni los pasos que el orden ya decide, y sigue preguntando lo que el orden reserva al usuario. El `AGENTS.md` de este repositorio no reserva el merge ni la versión, que tienen aprobación permanente desde la PR #618, y un major solo llega cuando el usuario lo pide.
 - **Construido el 2026-12-11:** `idd-config.js` acepta `delivery.order` con la forma de `delivery.changelog`, y `checkDeliveryOrder` (`idd-workspace.js`) exige que nombre un fichero del proyecto en las órdenes que leen el contexto, en `ospec team`, en `close` y en `doctor`. Con la clave, `next` y `close` devuelven `order` en el bloque `delivery`, `next` calla `team.delivery_strategy` y las sugerencias `*-undeclared`, y las reglas de la release `per-change` o `batched` remiten al orden. Las skills `idd`, `branch-pr`, `work-unit-commits` y `chained-pr` saltan las aprobaciones que el orden ya decide. Un CLI anterior rechaza la clave, así que quitarla es la vuelta atrás.
+
+### E1.137 — `config-before-write`
+
+- **Origen:** E1.136, el 2026-12-11. Con el `ospec` 2.199.7 instalado, anterior a la clave `delivery.order`, `ospec record impact` respondió `ok: false` (`config-invalid`) y aun así guardó 6 de los 13 impactos, con su primera redacción.
+- **Problema:** `ospec record` escribe el estado con `mutateChange` (`scripts/ospec.js:1977`) y solo después lee la configuración, en `nextAfterWrite` (`:1989`), para calcular el siguiente paso. Con un `idd/config.yaml` que no se puede leer, la orden falla cuando ya ha escrito: el agente cree que no se guardó nada y repite, y la repetición choca con lo guardado o lo duplica. `signals`, `run`, `check`, `review` y `abandon` siguen el mismo patrón (`nextAfterWrite` en `scripts/ospec.js:619`, `:984`, `:1042`, `:1198`, `:1439` y `:1636`).
+- **Fila y garantía:** el principio 4: los registros los decide el CLI, así que su respuesta tiene que decir lo que de verdad registró.
+- **Decisión del usuario (2026-12-11):** la orden lee la configuración antes de escribir y, si falla, no escribe nada. Así un `ok: false` significa siempre que el estado no cambió.
+- **Alcance:** cada orden que escribe el estado de un cambio lee y valida `idd/config.yaml` antes de la escritura, también lo que `checkDeliveryOrder` comprueba en disco.
+- **Hecho cuando:** con un `idd/config.yaml` inválido, cada orden que escribe responde `config-invalid` y deja `state.yaml` igual byte a byte, con un test por orden.
 
 ### E1.99 — `own-stack-skills`
 
