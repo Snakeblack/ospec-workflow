@@ -86,7 +86,7 @@ test("[REQ-idd-013] at least one check runs on every change: every check scoped 
 });
 
 test("an absent or empty configuration yields the defaults", () => {
-  const defaults = { mode: null, strictTdd: false, delegation: "off", team: null, delivery: { branching: null, changelog: null, release: null, integration_branch: null, production_branch: null, language: null }, checks: [], impact: {}, contracts: {} };
+  const defaults = { mode: null, strictTdd: false, delegation: "off", team: null, delivery: { branching: null, changelog: null, release: null, integration_branch: null, production_branch: null, language: null, order: null }, checks: [], impact: {}, contracts: {} };
   assert.deepStrictEqual(parseIddConfig(""), defaults);
   assert.deepStrictEqual(parseIddConfig("# only a comment\n\n"), defaults);
 });
@@ -113,7 +113,7 @@ test("mode, strict_tdd and the impact section are read", () => {
     strictTdd: true,
     delegation: "off",
     team: null,
-    delivery: { branching: null, changelog: null, release: null, integration_branch: null, production_branch: null, language: null },
+    delivery: { branching: null, changelog: null, release: null, integration_branch: null, production_branch: null, language: null, order: null },
     checks: [],
     impact: {
       stack: ["node", "go"],
@@ -165,7 +165,7 @@ test("the team section declares the profile and decides strict_tdd unless it is 
 });
 
 test("[REQ-idd-023] the delivery section declares the branching and refuses any other key or value", () => {
-  const only = (branching) => ({ branching, changelog: null, release: null, integration_branch: null, production_branch: null, language: null });
+  const only = (branching) => ({ branching, changelog: null, release: null, integration_branch: null, production_branch: null, language: null, order: null });
   assert.deepStrictEqual(parseIddConfig("delivery:\n  branching: serial   # one PR in flight\n").delivery, only("serial"));
   assert.deepStrictEqual(parseIddConfig("delivery:\n  branching: parallel\n").delivery, only("parallel"));
   assert.deepStrictEqual(parseIddConfig("delivery:\n").delivery, only(null));
@@ -179,9 +179,9 @@ test("[REQ-idd-023] the delivery section declares the branching and refuses any 
 
 test("[REQ-idd-025] the delivery section declares the changelog and the release cadence", () => {
   const delivery = (text) => parseIddConfig(`delivery:\n${text}`).delivery;
-  assert.deepStrictEqual(delivery("  changelog: CHANGELOG.md\n  release: per-change\n"), { branching: null, changelog: "CHANGELOG.md", release: "per-change", integration_branch: null, production_branch: null, language: null });
-  assert.deepStrictEqual(delivery('  changelog: "docs/release notes.md"\n  release: batched\n'), { branching: null, changelog: "docs/release notes.md", release: "batched", integration_branch: null, production_branch: null, language: null });
-  assert.deepStrictEqual(delivery("  changelog: none\n  release: none\n"), { branching: null, changelog: "none", release: "none", integration_branch: null, production_branch: null, language: null });
+  assert.deepStrictEqual(delivery("  changelog: CHANGELOG.md\n  release: per-change\n"), { branching: null, changelog: "CHANGELOG.md", release: "per-change", integration_branch: null, production_branch: null, language: null, order: null });
+  assert.deepStrictEqual(delivery('  changelog: "docs/release notes.md"\n  release: batched\n'), { branching: null, changelog: "docs/release notes.md", release: "batched", integration_branch: null, production_branch: null, language: null, order: null });
+  assert.deepStrictEqual(delivery("  changelog: none\n  release: none\n"), { branching: null, changelog: "none", release: "none", integration_branch: null, production_branch: null, language: null, order: null });
   // close writes the changelog, so it stays a relative path inside the project.
   for (const outside of ["/etc/CHANGELOG.md", "../CHANGELOG.md", "docs/../../CHANGELOG.md", "C:/CHANGELOG.md", "docs\\CHANGELOG.md", "./CHANGELOG.md", "docs/"]) {
     refused(`delivery:\n  changelog: ${outside}\n`, /delivery.changelog must be a relative path inside the project or none, got /);
@@ -200,6 +200,7 @@ test("[REQ-idd-023] the delivery section declares an integration branch apart fr
     integration_branch: "dev",
     production_branch: "main",
     language: null,
+    order: null,
   });
   // Without production_branch, production is the default branch, unnamed.
   assert.deepStrictEqual([delivery("  integration_branch: feature/next.1\n").integration_branch, delivery("  integration_branch: dev\n").production_branch], ["feature/next.1", null]);
@@ -228,6 +229,17 @@ test("[REQ-idd-029] the delivery section declares the language of the project as
     refused(`delivery:\n  language: ${bad}\n`, /delivery.language must be a language tag such as es, en or pt-BR, got /);
   }
   refused("delivery:\n  language:\n", /delivery.language must be a language tag such as es, en or pt-BR, got nothing/);
+});
+
+test("[REQ-idd-023] the delivery section names the file that holds the written delivery order", () => {
+  const order = (value) => parseIddConfig(`delivery:\n  order: ${value}\n`).delivery.order;
+  assert.deepStrictEqual(["AGENTS.md", "docs/delivery order.md", '"CONTRIBUTING.md"'].map(order), ["AGENTS.md", "docs/delivery order.md", "CONTRIBUTING.md"]);
+  assert.strictEqual(parseIddConfig("delivery:\n  branching: serial\n").delivery.order, null);
+  // One file, relative and inside the project; whether it exists is read with the project.
+  for (const bad of ["/etc/AGENTS.md", "../AGENTS.md", "docs/../../AGENTS.md", "C:/AGENTS.md", "docs\\AGENTS.md", "./AGENTS.md", "docs/", '""', "[AGENTS.md, CLAUDE.md]"]) {
+    refused(`delivery:\n  order: ${bad}\n`, /delivery.order must be a relative path to a file inside the project, got /);
+  }
+  refused("delivery:\n  order:\n", /delivery.order must be a relative path to a file inside the project, got nothing/);
 });
 
 test("the contracts section lists documents and tests", () => {

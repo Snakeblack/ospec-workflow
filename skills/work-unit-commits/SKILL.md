@@ -15,7 +15,10 @@ a diff into an ordered list of commits; `branch-pr` opens the pull request and
 `chained-pr` splits a diff that exceeds the review budget.
 
 Committing is the user's decision. Propose the list and commit only once they
-agree, unless they already asked for the commits.
+agree, unless they already asked for the commits or the project's written
+delivery order, the `order` line of `ospec team`, decides them. Follow that
+file for what it decides, and ask only what it reserves to the user or leaves
+unsaid.
 
 ## Rules
 
@@ -53,7 +56,8 @@ trailers stay as they are.
    | A fix the work ran into, outside the change | None: report it |
 
 4. Show the user the list, one line per commit: subject, files, and the check
-   that proves it. Wait for their answer.
+   that proves it. Wait for their answer, unless the delivery order decides
+   the commits.
 5. For each commit, stage its unit, confirm with `git diff --cached --stat`
    that nothing else is staged, and commit.
 6. Add the changed lines of the branch (`git diff --shortstat <base>...HEAD`).

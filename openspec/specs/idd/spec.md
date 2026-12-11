@@ -1486,10 +1486,10 @@ absent every key takes its default. Its top-level keys MUST be only `mode`
 without a profile, `false`), `delegation` (`off` or `auto`, who reads before a
 change and who builds it, REQ-idd-034; absent means `off`), `team` (the team profile of
 REQ-idd-023),
-`delivery` (the `branching`, `integration_branch` and `production_branch` of
-REQ-idd-023, the `changelog` and `release` of REQ-idd-025 and the `language`
-of REQ-idd-029; absent, the profile decides or recommends them, except the
-language, which only the project declares), `checks` (the checks
+`delivery` (the `branching`, `integration_branch`, `production_branch` and
+`order` of REQ-idd-023, the `changelog` and `release` of REQ-idd-025 and the
+`language` of REQ-idd-029; absent, the profile decides or recommends them,
+except the language and the order, which only the project declares), `checks` (the checks
 `ospec check` runs in declared order, REQ-idd-014, each as `name: command` or,
 scoped to the paths that justify it, as `name:` with `run: <command>` and
 `paths` below it; absent means none), `impact` (the impact section of REQ-idd-012) and `contracts`
@@ -3134,18 +3134,43 @@ active, and another value is a usage error. IDD MUST read only
 `idd/config.yaml`. SDD MUST read only `openspec/config.yaml`: its `team:`
 first, else a legacy `scale:` (`solo` → `solo`, `team` → `small`,
 `enterprise` → `multi-team`, with no experience), else no profile. `ospec
-next` MUST return `team` (the profile, its source, the delivery strategy and
-the mentorship) for an IDD change when `idd/config.yaml` declares a profile,
+next` MUST return `team` (the profile, its source, the delivery strategy,
+except with `delivery.order` declared, and the mentorship) for an IDD change
+when `idd/config.yaml` declares a profile,
 and MUST NOT let an unreadable configuration change its next step. For an IDD
 change whose next step is `declare-plan` or `close`, where the branching
 decides something, `ospec next` MUST return `delivery` (the `branching`, its
 `source`, `reasons` and `how`, plus the resolved `changelog` and `release`,
-and the `integration` and the `language` when declared),
+and the `integration`, the `language` and the `order` when declared),
 and with source `recommended` also the suggestion `branching-undeclared`, which
 is never a step: the agent proposes the value to the user and writes
 `delivery.branching` only after approval. While `delivery.changelog` or
 `delivery.release` is not declared, with a profile or without one, it MUST add
 the suggestion `changelog-undeclared` or `release-undeclared` in the same way.
+
+A project that wrote down how a change goes from its branch to the merge and
+the release MAY name that file as `delivery.order` in `idd/config.yaml` (for
+example `AGENTS.md`): one relative path with `/` separators and no empty, `.`
+or `..` segment, to a regular file inside the project, a symbolic link
+included only when it resolves inside it. Another value, a list, a missing
+file, a directory or a link that leaves the project MUST be refused with
+`config-invalid` by every command that reads the configuration with the
+project, `ospec doctor` included; `ospec next` treats it as any unreadable
+configuration. The CLI MUST NOT read the file's contents. A declared order
+MUST resolve to `order`: its `value`, its `source` (`idd/config.yaml`), its
+`reasons` and its `how`: read the file before the branch and again after
+`ospec close` and follow its steps from the branch to the release without
+asking what it already decides; ask the user only what it reserves to them,
+and what it leaves unsaid as the other delivery rules say; the gates of a
+change still stop for the user; and where it contradicts `idd/config.yaml`,
+follow `idd/config.yaml` and tell the user about the contradiction. With
+`per-change` or `batched`, the `how` of the release MUST then defer to the
+file and keep its own rules for what the file leaves unsaid, and a `reason`
+naming the file MUST close its `reasons`; `none` MUST stay as it is. `ospec
+team` MUST return `order`, and `ospec next`, wherever it returns `delivery`,
+MUST hold it in `delivery.order` and add none of the `*-undeclared`
+suggestions, since the order replaces the questions they raise. Without
+`delivery.order` nothing here applies.
 
 #### Scenario: The branching is suggested, never imposed
 
@@ -3177,6 +3202,21 @@ the suggestion `changelog-undeclared` or `release-undeclared` in the same way.
 - AND `integration_branch: main` with `production_branch: main`, an empty
   `integration_branch` and `release: per-change` with it MUST be refused with
   `config-invalid`
+
+#### Scenario: A written delivery order replaces the strategy and the questions it settles
+
+- GIVEN `team: { size: solo }`, `delivery: { changelog: CHANGELOG.md, release:
+  per-change, order: AGENTS.md }` and an `AGENTS.md` at the project root
+- WHEN `ospec next` reaches `declare-plan` and `close`, the change closes and
+  `ospec team` runs
+- THEN `delivery.order` MUST be `AGENTS.md` with its rules, `team` MUST hold
+  no delivery strategy and no `*-undeclared` suggestion MUST be present
+- AND close MUST return that `delivery`, and the release rules MUST cut the
+  version as `AGENTS.md` says, asking the user only what it reserves to them
+- AND once `AGENTS.md` is removed, replaced by a directory or by a link to a
+  file outside the project, `ospec team`, `ospec check` and `ospec doctor`
+  MUST report `config-invalid`, and `order: ../AGENTS.md` MUST be refused
+  likewise
 
 #### Scenario: Two teams get different defaults without a question
 
@@ -3423,8 +3463,12 @@ propose one. With `delivery.integration_branch` declared (REQ-idd-023), close
 MUST NOT read git either: its result MUST add `delivery`, the block `ospec
 next` returns with its `integration`, so the agent knows that the merge goes
 to the integration branch and that the version is proposed on the promotion
-to production. The CLI MUST NOT change versions, tags or releases: the agent
-proposes the release to the user and cuts it only with an explicit OK. Without
+to production. With `delivery.order` declared (REQ-idd-023), close MUST add
+the same `delivery`, with its `order`, and the text output MUST say that the
+release is cut as that file says, asking the user only what it reserves to
+them and otherwise for the OK. The CLI MUST NOT change versions, tags or
+releases: the agent proposes the release to the user and cuts it only with
+an explicit OK, or as the written order decides. Without
 `delivery.changelog` or `delivery.release` declared, close MUST behave as
 before this requirement. SDD MUST NOT read them (ADR 0011).
 

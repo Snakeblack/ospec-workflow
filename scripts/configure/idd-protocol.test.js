@@ -106,6 +106,9 @@ for (const target of Object.keys(ROUTERS)) {
       assert.ok(protocol.includes(`\`${skill}\``), `${target}: protocol must name ${skill}`);
       assert.ok(byPath.has(skillPath(target, `${skill}/SKILL.md`)), `${target}: ${skill} is not shipped`);
     }
+    // E1.136: a written delivery order replaces the strategy and the questions it settles.
+    assert.match(protocol, /keeping the rest\. With a `delivery\.order`, follow its\s+`how` instead\./, `${target}: protocol must follow a written delivery order`);
+    assert.match(protocol, /After the merge, follow\s+`delivery\.release\.how` for the `release` of `close`/, `${target}: the release follows the rules the CLI returns`);
     for (const flag of ["--open-fact", "--no-open-facts", "--basis"]) {
       assert.ok(protocol.includes(flag), `${target}: protocol must declare open facts with ${flag}`);
     }

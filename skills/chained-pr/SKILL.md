@@ -27,7 +27,9 @@ artifact carries the same strategy and the forecast.
 
 An accepted exception is one pull request labeled `size:exception`, with the
 reason in its body. When `ospec team` prints no delivery line, or the project
-has no `ospec`, ask the user what to do above 400 changed lines.
+has no `ospec`, ask the user what to do above 400 changed lines. When it
+prints an `order`, the project wrote its delivery down: follow that file above
+the budget, and this table only for what it leaves unsaid.
 
 ## Rules
 
@@ -41,7 +43,7 @@ has no `ospec`, ask the user what to do above 400 changed lines.
 - Re-target the next pull request before merging the one it stands on, never after: deleting a merged branch can close the pull requests based on it instead of re-targeting them, and a closed pull request cannot be re-targeted.
 - Version files and the changelog section of a release go in the last pull request only.
 - Each pull request body carries the chain block: position, base, what the slice leaves working and what waits for a later one.
-- Opening pull requests is the user's decision: show the chain and wait, unless the strategy is `auto-chain`.
+- Opening pull requests is the user's decision: show the chain and wait, unless the strategy is `auto-chain` or the project's written delivery order decides it.
 
 ## Choosing the Shape
 
@@ -63,14 +65,15 @@ prints one. When SDD tasks name a `Chain strategy`, use that one.
 3. Check out the last commit of each slice and run the project's checks.
    Move the cut when a slice fails alone.
 4. Show the user the chain: for each slice its commits, its changed lines and
-   what it leaves working. Wait for their answer.
+   what it leaves working. Wait for their answer, unless the strategy or the
+   delivery order decides it.
 5. Create one branch per slice at its last commit, push them, and open the
    pull requests from the first slice on, as `references/chain-playbook.md`
    shows.
-6. Merge each slice once it is approved: re-target the next pull request to
-   the base of the one being merged, merge it and delete its branch, then
-   bring the base into the next slice. A pull request the host closed anyway
-   is reopened as the playbook shows.
+6. Merge each slice once it is approved, or as the delivery order decides:
+   re-target the next pull request to the base of the one being merged,
+   merge it and delete its branch, then bring the base into the next slice.
+   A pull request the host closed anyway is reopened as the playbook shows.
 
 In IDD the change closes once, before the chain is cut: its archive and its
 changelog line travel in the last slice. With serial branching the chain is

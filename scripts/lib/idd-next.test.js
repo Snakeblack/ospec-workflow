@@ -603,6 +603,24 @@ test("[REQ-idd-025] next suggests the changelog and the release until idd/config
   assert.ok(!("suggestions" in declared));
 });
 
+test("[REQ-idd-023] a written delivery order replaces the undeclared suggestions where the delivery is returned", () => {
+  const option = (value, source) => ({ value, source, reasons: ["why"], how: "the rules" });
+  const order = option("AGENTS.md", "idd/config.yaml");
+  // Nothing declared but the order: the branching recommended, the changelog and the release by the profile, no language.
+  const delivery = { branching: "serial", source: "recommended", reasons: ["why"], how: "the rules", changelog: option("CHANGELOG.md", "team profile"), release: option("per-change", "team profile"), order };
+  const intent = { change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS };
+  const unplanned = recordSignal(recordIntent(null, intent).state, { id: "bug-fix", reason: "bug", source: "declaration" }).state;
+  let done = planned({ change: "tidy", kind: "refactor", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  done = recordEvidence(done, { id: "ev-1", kind: "check-run", obligation: "checks-pass", recordedAt: "t" }).state;
+  const steps = [unplanned, done].map((state) => nextForChange(state, { delivery }));
+  assert.deepStrictEqual(steps.map((step) => step.next_step.action), ["declare-plan", "close"]);
+  assert.ok(steps.every((step) => step.delivery.order === order && !("suggestions" in step)));
+  // Without it the same delivery suggests every undeclared key.
+  const unordered = { ...delivery };
+  delete unordered.order;
+  assert.deepStrictEqual(nextForChange(done, { delivery: unordered }).suggestions.map((suggestion) => suggestion.id), ["branching-undeclared", "changelog-undeclared", "release-undeclared", "language-undeclared"]);
+});
+
 // ---------------------------------------------------------------------------
 // The literal command of every step (E1.45, B5)
 // ---------------------------------------------------------------------------

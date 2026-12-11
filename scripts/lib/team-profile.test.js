@@ -230,6 +230,36 @@ test("[REQ-idd-023] an integration branch moves work branches to it and cuts a v
   assert.deepStrictEqual(["integration" in sdd, sdd.release.value], [false, "per-change"]);
 });
 
+test("[REQ-idd-023] a written delivery order gives its rules, and the release defers to it for what it decides", () => {
+  const team = (delivery) => resolveTeam({ idd: parseIddConfig(`team:\n  size: solo\ndelivery:\n${delivery}`) });
+  const ordered = team("  release: batched\n  order: AGENTS.md\n");
+  assert.deepStrictEqual([ordered.order.value, ordered.order.source], ["AGENTS.md", "idd/config.yaml"]);
+  assert.match(ordered.order.reasons[0], /delivery.order is declared in idd\/config.yaml/);
+  assert.match(ordered.order.reasons[1], /no delivery strategy is proposed and the steps it decides are not asked again/);
+  for (const rule of [
+    /^read AGENTS.md before the branch and again after ospec close, and follow its steps from the branch to the release without asking what it already decides; /,
+    /ask the user only what it reserves to them, and what it leaves unsaid as the other delivery rules say/,
+    /the gates of a change still stop for the user/,
+    /where it contradicts idd\/config.yaml, follow idd\/config.yaml and tell the user about the contradiction$/,
+  ]) {
+    assert.match(ordered.order.how, rule);
+  }
+  // The release rules defer to the order and keep their own for what it leaves unsaid.
+  assert.match(ordered.release.how, /^cut versions as AGENTS.md says, asking the user only what it reserves to them; where it says nothing, entries accumulate under \[Unreleased\]; /);
+  assert.match(ordered.release.reasons.at(-1), /delivery.order names AGENTS.md, which decides how a version is cut/);
+  assert.match(team("  order: docs/delivery.md\n").release.how, /^cut versions as docs\/delivery.md says, .*where it says nothing, after the merge, propose the release ospec close returned/);
+  // idd/config.yaml wins over the order: a project without versions keeps none.
+  assert.strictEqual(team("  release: none\n  order: AGENTS.md\n").release.how, "no release is proposed");
+  // The branching and the changelog keep their rules.
+  assert.strictEqual(ordered.branching.how, team("  release: batched\n").branching.how);
+  // Without it nothing changes, and SDD does not read it (ADR 0011).
+  const plain = team("  release: batched\n");
+  assert.ok(!("order" in plain));
+  assert.match(plain.release.how, /^entries accumulate under \[Unreleased\]/);
+  const sdd = resolveTeam({ idd: parseIddConfig("mode: sdd\ndelivery:\n  order: AGENTS.md\n"), openspecText: "team:\n  size: solo\n" });
+  assert.deepStrictEqual(["order" in sdd, sdd.release.how.startsWith("cut versions")], [false, false]);
+});
+
 test("REQ-lifecycle-kernel-034: readOpenspecTeam skips the lines of a value", () => {
   assert.equal(readOpenspecTeam("team:\n  notes: |\n    size: multi-team\n  size: solo\n").team.size, "solo");
   assert.equal(readOpenspecTeam("team:\n  size: solo\n  notes: |\n    size: multi-team\n").team.size, "solo");

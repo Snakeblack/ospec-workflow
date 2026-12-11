@@ -164,6 +164,60 @@ test("[REQ-idd-023] an integration branch gives its rules in next, close and tea
   assert.strictEqual(ospec(root, "team", "--json").json.error.code, "config-invalid");
 });
 
+test("[REQ-idd-023] a written delivery order gives its rules in next, close and team, and must name a file of the project", (t) => {
+  const declared = "team:\n  size: solo\nchecks:\n  test: node verify.js\ndelivery:\n  changelog: CHANGELOG.md\n  release: per-change\n  order: AGENTS.md\n";
+  const { root, git } = project(t, { checks: declared });
+  writeFile(root, "AGENTS.md", "Merge once CI is green, without asking.\n");
+  writeFile(root, "CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n## [1.4.2] - 2026-10-01\n");
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "order");
+  ospec(root, ...OPEN_DOCS);
+  // The order replaces the strategy and every undeclared suggestion.
+  const start = ospec(root, "next", "--change", "fix-readme", "--json").json;
+  assert.strictEqual(start.next_step.action, "declare-plan");
+  assert.deepStrictEqual([start.delivery.order.value, start.delivery.order.source], ["AGENTS.md", "idd/config.yaml"]);
+  assert.ok(!("suggestions" in start), "the order decides what an undeclared key would ask");
+  assert.deepStrictEqual(start.team, { size: "solo", source: "idd/config.yaml", mentorship: "balanced" });
+  const text = ospec(root, "next", "--change", "fix-readme").stdout;
+  assert.match(text, /\nteam: solo; mentorship balanced\n/);
+  assert.match(text, /\norder: AGENTS.md \(idd\/config.yaml\): delivery.order is declared in idd\/config.yaml; /);
+  assert.match(text, /\norder rules: read AGENTS.md before the branch and again after ospec close, /);
+
+  writeFile(root, "src/pages.txt", "2");
+  assert.strictEqual(ospec(root, "check", "--change", "fix-readme", "--json").json.verdict, "ready");
+  const closed = ospec(root, "close", "--change", "fix-readme", "--json");
+  assert.strictEqual(closed.code, 0, closed.stderr);
+  assert.strictEqual(closed.json.changelog.written, true);
+  assert.strictEqual(closed.json.release.tag, "v1.4.3");
+  assert.deepStrictEqual([closed.json.delivery.order.value, closed.json.delivery.release.value], ["AGENTS.md", "per-change"]);
+  const again = ospec(root, "close", "--change", "fix-readme").stdout;
+  assert.match(again, /\nrelease: propose v1\.4\.3 \(patch\) with the notes of \[Unreleased\]; cut it as AGENTS.md says, asking the user only what it reserves to them; where it says nothing, ask whether it breaks compatibility/);
+  assert.match(again, /\norder rules: read AGENTS.md /);
+  assert.match(again, /\nrelease rules: cut versions as AGENTS.md says, /);
+
+  const team = ospec(root, "team", "--json").json;
+  assert.deepStrictEqual([team.order.value, team.defaults.delivery_strategy], ["AGENTS.md", "single-pr"]);
+  assert.match(ospec(root, "team").stdout, /^order rules: read AGENTS.md /m);
+  // A missing file, or one a symbolic link takes outside the project, is refused like any delivery value.
+  fs.rmSync(path.join(root, "AGENTS.md"));
+  const missing = ospec(root, "team", "--json").json.error;
+  assert.deepStrictEqual([missing.code, missing.message], ["config-invalid", "delivery.order must name a file of the project, and AGENTS.md is not one"]);
+  ospec(root, ...OPEN_BUG);
+  assert.strictEqual(ospec(root, "check", "--change", "fix-pagination", "--json").json.error.code, "config-invalid");
+  const report = doctor(t, root, "--json").json;
+  const config = report.checks.find((check) => check.id === "idd-config");
+  assert.deepStrictEqual([config.status, /delivery.order must name a file of the project/.test(config.cause)], ["error", true]);
+  if (process.platform !== "win32") {
+    const outside = path.join(tempRoot(t), "AGENTS.md");
+    fs.writeFileSync(outside, "Elsewhere.\n");
+    fs.symlinkSync(outside, path.join(root, "AGENTS.md"));
+    assert.strictEqual(ospec(root, "team", "--json").json.error.code, "config-invalid");
+    fs.rmSync(path.join(root, "AGENTS.md"));
+  }
+  fs.mkdirSync(path.join(root, "AGENTS.md"));
+  assert.strictEqual(ospec(root, "team", "--json").json.error.code, "config-invalid", "a directory is not a file");
+});
+
 test("[REQ-idd-025] close creates a missing changelog, and without a previous version the user chooses it", (t) => {
   const { root } = project(t, { checks: DECLARED_DELIVERY.replace("CHANGELOG.md", "docs/CHANGELOG.md") });
   const closed = closeDocsChange(root);

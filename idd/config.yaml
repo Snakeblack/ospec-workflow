@@ -8,8 +8,9 @@ team:
   experience: senior
 
 # How changes reach main (REQ-idd-023): one pull request in flight, since every
-# PR touches the changelog; AGENTS.md holds the delivery order. ospec close
-# writes each change's entry under [Unreleased] of CHANGELOG.md (REQ-idd-025).
+# PR touches the changelog; AGENTS.md holds the delivery order (`order`), which
+# the agent follows without asking what it decides. ospec close writes each
+# change's entry under [Unreleased] of CHANGELOG.md (REQ-idd-025).
 # A version groups the changes merged since the previous one: only a pull
 # request that changes what the plugin delivers cuts it, as AGENTS.md says.
 # Commits, pull requests, the changelog, the handbook and the roadmap are
@@ -20,6 +21,7 @@ delivery:
   changelog: CHANGELOG.md
   release: batched
   language: es
+  order: AGENTS.md
 
 # Who builds a change (REQ-idd-034): `auto` makes `ospec next` hand the build
 # to the idd-worker agent, which spends its own context window; the main

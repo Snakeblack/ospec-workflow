@@ -122,6 +122,7 @@ const {
   IddWorkspaceError,
   changesNoProduct,
   commitTree,
+  checkDeliveryOrder,
   counterproofMount,
   counterproofPaths,
   mountCounterproof,
@@ -1490,7 +1491,8 @@ function closeDelivery(root, state, { write, strict = write }) {
   }
   // With an integration branch the release waits for the promotion: close
   // returns where the merge goes and when the version is proposed (#458).
-  if (team.integration) result.delivery = deliveryBlock(team);
+  // With a written order, close returns it so the delivery follows it.
+  if (team.integration || team.order) result.delivery = deliveryBlock(team);
   return result;
 }
 
@@ -1693,15 +1695,16 @@ function readTeam(root, mode = null) {
   if (mode !== null && !["idd", "sdd"].includes(mode)) throw new UsageError(`team --mode must be idd or sdd, got ${mode}`);
   const iddText = mode === "sdd" ? null : readText(path.join(root, CONFIG_FILE));
   return resolveTeam({
-    idd: iddText == null ? null : parseIddConfig(iddText),
+    idd: iddText == null ? null : checkDeliveryOrder(root, parseIddConfig(iddText)),
     openspecText: mode === "idd" ? null : readText(path.join(root, "openspec", "config.yaml")),
     mode,
   });
 }
 
 // The delivery block of ospec next, and of ospec close with an integration
-// branch: the branching flattened, the changelog, the release and the
-// integration branch when declared.
+// branch or a written order: the branching flattened, the changelog, the
+// release, and the integration branch, the language and the order when
+// declared.
 function deliveryBlock(team) {
   const { value, ...branching } = team.branching;
   return {
@@ -1711,6 +1714,7 @@ function deliveryBlock(team) {
     release: team.release,
     ...(team.integration ? { integration: team.integration } : {}),
     ...(team.language ? { language: team.language } : {}),
+    ...(team.order ? { order: team.order } : {}),
   };
 }
 
@@ -1732,7 +1736,8 @@ function nextTeamContext(root) {
     team: {
       ...team.profile,
       source: team.source,
-      delivery_strategy: team.defaults.delivery_strategy,
+      // A written delivery order replaces the strategy the profile proposes.
+      ...(team.order ? {} : { delivery_strategy: team.defaults.delivery_strategy }),
       mentorship: team.defaults.mentorship,
     },
     delivery,
@@ -2039,7 +2044,10 @@ function describeNext(result) {
   lines.push(...describeFitness(result.fitness));
   for (const warning of result.warnings || []) lines.push(`warning: ${warning}`);
   for (const suggestion of result.suggestions || []) lines.push(`suggestion ${suggestion.id}: ${suggestion.reason}; ${suggestion.how}`);
-  if (result.team) lines.push(`team: ${result.team.size}; delivery ${result.team.delivery_strategy}; mentorship ${result.team.mentorship}`);
+  if (result.team) {
+    const strategy = result.team.delivery_strategy ? `; delivery ${result.team.delivery_strategy}` : "";
+    lines.push(`team: ${result.team.size}${strategy}; mentorship ${result.team.mentorship}`);
+  }
   if (result.delivery) lines.push(...describeDelivery({ ...result.delivery, value: result.delivery.branching }, result.delivery));
   else if (result.language) lines.push(`language: ${result.language}`);
   lines.push(...describeExecutionMode(result.execution_mode));
@@ -2094,8 +2102,9 @@ function describeOption(label, { value, source, reasons, how }) {
   return [`${label}: ${value} (${source}): ${reasons.join("; ")}`, `${label} rules: ${how}`];
 }
 
-function describeDelivery(branching, { changelog, release, integration, language }) {
-  const lines = describeOption("branching", branching);
+function describeDelivery(branching, { changelog, release, integration, language, order }) {
+  const lines = order ? describeOption("order", order) : [];
+  lines.push(...describeOption("branching", branching));
   if (changelog) lines.push(...describeOption("changelog", changelog));
   if (release) lines.push(...describeOption("release", release));
   if (integration) lines.push(...describeOption("integration", integration));
@@ -2291,10 +2300,12 @@ function describeCloseDelivery({ changelog, release, delivery }) {
   if (release) {
     const version = release.tag ? `${release.tag} (${release.bump})` : "a version the user chooses";
     const notes = release.notes ? "the notes of [Unreleased]" : "notes the user approves";
-    lines.push(`release: propose ${version} with ${notes}; ask whether it breaks compatibility (a major), and cut it only with the user's OK`);
+    const cut = "ask whether it breaks compatibility (a major), and cut it only with the user's OK";
+    const order = delivery?.order?.value;
+    lines.push(`release: propose ${version} with ${notes}; ${order ? `cut it as ${order} says, asking the user only what it reserves to them; where it says nothing, ${cut}` : cut}`);
   }
   // The changelog line above already says what close wrote.
-  if (delivery) lines.push(...describeDelivery({ ...delivery, value: delivery.branching }, { release: delivery.release, integration: delivery.integration }));
+  if (delivery) lines.push(...describeDelivery({ ...delivery, value: delivery.branching }, { release: delivery.release, integration: delivery.integration, order: delivery.order }));
   return lines;
 }
 

@@ -180,14 +180,14 @@ commits, pull requests and releases are the user's decision: propose the
 `team.delivery_strategy` of `next` and the `delivery` it returns at the start
 and at close, with each option's `reasons` and `how`, and a `*-undeclared`
 value and its reasons once, written under `delivery` in `idd/config.yaml`
-only after approval, keeping the rest. Before the push, run the checks only
-when the `checks_cover` of `close` names no evidence or
-`git rev-parse HEAD^{tree}` differs from its `tree`; else the PR cites that
-evidence. After the merge, propose the `release` of `close`, ask whether it
-breaks compatibility (a major) and cut it only with the user's OK. When they
-ask, split commits with `work-unit-commits`, open the PR with `branch-pr` and
-chain PRs with `chained-pr` past the review budget. Pitch replies at
-`team.mentorship`: `mentor` explains why, `expert` stays terse.
+only after approval, keeping the rest. With a `delivery.order`, follow its
+`how` instead. Before the push, run the checks only when the `checks_cover`
+of `close` names no evidence or `git rev-parse HEAD^{tree}` differs from its
+`tree`; else the PR cites that evidence. After the merge, follow
+`delivery.release.how` for the `release` of `close`. When they ask, split
+commits with `work-unit-commits`, open the PR with `branch-pr` and chain PRs
+with `chained-pr` past the review budget. Pitch replies at `team.mentorship`:
+`mentor` explains why, `expert` stays terse.
 
 ## Memory and roadmap hand-off
 
