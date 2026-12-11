@@ -463,7 +463,7 @@ The Claude marketplace published on the `release` branch is the default build, w
 > **PowerShell:** the `npm.ps1` shim swallows the `--` separator, so `npm run setup:codex -- --no-sdd` fails there with `EUNKNOWNCONFIG`. Use the fixed scripts (`npm run setup:codex:no-sdd`, `npm run setup:codex:sdd`), `npm.cmd run setup:codex -- --no-sdd`, or quote the separator (`npm run setup:codex '--' --no-sdd`). Without any separator npm treats the flag as its own and rejects it. `setup:claude --dry-run` builds and validates in a temporary directory and installs nothing.
 
 ## Optional extras package (every target)
-`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day`, `caveman-compress` and `stack-webmcp` are not installed by default. Add `--with-extras` to any installer to include them (`npm run setup:claude -- --with-extras`, `node scripts/configure/install-codex.js --with-extras`). Installs remove what the new build no longer has, so re-running an installer without the flag uninstalls them.
+`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day` and `stack-webmcp` are not installed by default. Add `--with-extras` to any installer to include them (`npm run setup:claude -- --with-extras`, `node scripts/configure/install-codex.js --with-extras`). Installs remove what the new build no longer has, so re-running an installer without the flag uninstalls them.
 
 ## Engram session memory (every target)
 Installers check the Engram binary and the target's MCP and memory protocol before and after setup. They do not run `engram doctor` or scan the memory store. To request that diagnostic, run `node scripts/ospec.js doctor` from this checkout, or `node <runtime>/scripts/ospec.js doctor` from a consumer project.

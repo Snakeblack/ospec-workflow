@@ -67,7 +67,7 @@ Volver a ejecutar un instalador es seguro: deja el mismo resultado y quita lo qu
 | Opción | Qué hace |
 | --- | --- |
 | `--with-sdd` | Añade el modo SDD: el orquestador, los agentes `sdd-*` y los comandos `/sdd-*`. Una reinstalación sin la opción lo conserva y lo avisa; `--no-sdd` lo quita. |
-| `--with-extras` | Añade skills de nicho (`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day`, `caveman-compress`, `stack-webmcp`). |
+| `--with-extras` | Añade skills de nicho (`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day`, `stack-webmcp`). |
 | `--no-router` | No instala el router, o lo quita. Sin router, IDD solo entra si lo invocas. En Claude Code equivale a `ospec router off`. |
 | `--no-engram` | No configura la memoria entre sesiones de [Engram](https://github.com/Gentleman-Programming/engram), que se configura sola si el binario `engram` está en el `PATH`. |
 

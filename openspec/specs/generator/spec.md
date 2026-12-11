@@ -937,7 +937,7 @@ VS Code keeps its identity strategy. Claude and Codex fold every non-global rule
 
 ### Requirement: Optional Extras Package Ships Only On Request {#REQ-generator-021}
 
-The generator MUST keep the skills of the optional extras package (`EXTRA_SKILLS` in `scripts/lib/skill-extras.js`: `issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day`, `caveman-compress`, `stack-webmcp`) out of every target's output unless the build is asked for them (`withExtras` in `runConfigure`, `--with-extras` on the CLI). A whole skill directory is in or out; no file of an extra skill MAY ship in a default build. The context baseline (E0.0) measures the default build.
+The generator MUST keep the skills of the optional extras package (`EXTRA_SKILLS` in `scripts/lib/skill-extras.js`: `issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day`, `stack-webmcp`) out of every target's output unless the build is asked for them (`withExtras` in `runConfigure`, `--with-extras` on the CLI). A whole skill directory is in or out; no file of an extra skill MAY ship in a default build. The context baseline (E0.0) measures the default build.
 
 #### Scenario: Default build leaves the extras out
 

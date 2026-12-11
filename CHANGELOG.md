@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - AGENTS.md de este repositorio deja de pedir la aprobación del usuario para fusionar una PR con el CI en verde, para el tipo de versión y para cortar la release tras el merge: el mantenedor da una aprobación permanente (agents-standing-approval)
 
+### Removed
+- Se retiran las skills `caveman` y `caveman-compress` de las builds de los 7 targets, con sus menciones, sus tests de Python y la entrada de Caveman en `NOTICE` (E1.135, de E4.19) (caveman-retire)
+  - **Por qué**: `caveman` es un estilo de respuesta que el harness no necesita, y `caveman-compress` llamaba por defecto a `claude-sonnet-4-5`, retirado el 2026-11-30, y ocultaba el 404 al caer a `claude --print` (hallazgos P-2, P-8, P-10, H-1 y H-2 de E4.19)
+  - **Las skills**: se borran `skills/caveman` y `skills/caveman-compress` con su código Python; las reglas de los modos `commit` y `review` de `caveman` se van con ella, y el orquestador SDD pierde su sección de enrutado de caveman
+  - **Los extras**: `--with-extras` queda con `issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day` y `stack-webmcp`; `skill-extras.test.js` comprueba que ninguna build de los 7 targets, con extras y SDD, trae `skills/caveman*`
+  - **`check.js`**: sin la fase de Python ni `findPython`, y `runStep` vuelve a lanzar solo Node desde la raíz del repositorio
+  - **Avisos de terceros**: `NOTICE`, los README y la página de licencia del handbook nombran una sola obra, ECC
+  - **Instalaciones locales**: la instalación local de OpenCode y de GitHub Copilot no borra lo que la build ya no trae, así que un repositorio con esa instalación conserva `skills/caveman*` tras reinstalar y hay que borrarlas a mano
+
 ## [2.199.6] - 2026-12-10
 
 ### Fixed

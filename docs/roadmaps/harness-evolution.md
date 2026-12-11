@@ -222,7 +222,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.100** | `own-sink-catalog` (catálogo propio de sinks de seguridad en `scripts/lib/idd-sinks.js`, ordenado por debilidad y por lenguaje y sin el aviso de gentle-ai; conserva cada sink que se detectaba, con su etiqueta, y añade las formas que se escapaban de las mismas debilidades y la comprobación de host SSH desactivada (CWE-322); en v2.184.0) | feature |
 | `done` | **E1.102** | `sink-catalog-xss-crypto` (dos debilidades nuevas al final del catálogo de sinks: salida HTML sin escapar (CWE-79), que no cuenta cuando la línea muestra el valor constante, escapado o saneado, y cifrado débil (CWE-327: DES, 3DES, RC2, RC4, Blowfish y el modo ECB); las reglas de JS miran también los `.vue`, `.svelte`, `.astro` y `.html`, y las plantillas de servidor pasan a ser código de producto; en v2.185.0) | feature |
 | `done` | **E1.101** | `own-sdd-apply` (versión propia de la skill de fase `sdd-apply` y de su módulo de Strict TDD, escrita desde el contrato de la fase y las funciones del runtime que deciden; medido contra todo el historial de gentle-ai con `scripts/third-party-overlap.js`, `NOTICE` y `metadata.author` nombran a gentle-ai en las 14 skills y el agente que aún conservan su texto; en v2.185.3) | skills |
-| `pending` | **E1.99** | `own-stack-skills` (lo mismo para las skills que conservan texto de ECC y de Caveman: las `stack-*`, accessibility, api-design, design-system, hexagonal-architecture y caveman-compress; con E1.105 y E1.106 hechos, `NOTICE` desaparece; abre el bloque E, detrás del D) | skills |
+| `pending` | **E1.99** | `own-stack-skills` (lo mismo para las skills que conservan texto de ECC: las `stack-*`, accessibility, api-design, design-system y hexagonal-architecture; con E1.105 y E1.106 hechos, `NOTICE` desaparece; abre el bloque E, detrás del D) | skills |
 | `done` | **E1.103** | `product-ext-mts-cts` (`.mts` y `.cts` son código de producto, sus nombres `*.test.*` y `*.spec.*` son tests y reciben todas las reglas de JS del catálogo de sinks; `.d.mts` y `.d.cts` son documentos de contrato de Node, y `review-dimensions.js` lee `.mts`, `.cts` y `.cjs` como código de runtime de JS) | bugfix |
 | `pending` | **E1.104** | `ui-file-server-templates` (`UI_FILE` de `scripts/lib/idd-facts.js` no reconoce las plantillas de servidor, así que un proyecto cuya interfaz solo vive en `.cshtml`, `.erb` o `.jinja` deja fuera de los hechos abiertos las categorías de estado en la URL y de accesibilidad; detrás de E1.117) | bugfix |
 | `done` | **E1.105** | `own-sdd-phase-skills` (versiones propias de las skills de fase de SDD que conservaban texto de gentle-ai medido contra su historial: sdd-explore, sdd-propose, sdd-spec, sdd-design, sdd-tasks, sdd-verify con sus módulos, sdd-archive, sdd-clarify, sdd-init, sdd-onboard, las referencias de `_shared` y `agents/sdd-orchestrator.agent.md`, en cinco cambios encadenados que se fusionan, con una sola release, al terminar el último; la sección de gentle-ai de `NOTICE` queda con branch-pr, issue-creation y skill-registry; en v2.185.4) | skills |
@@ -255,7 +255,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.132** | `router-drift-notice` (un router global idéntico a uno que publicó ospec es `outdated` aunque falte su registro, y el arranque lo refresca; uno distinto de todos se avisa al arrancar, una vez por router del plugin, con `! ospec router install --force`; `ospec doctor` deja de afirmar quién lo escribió; de E4.19) | bugfix |
 | `done` | **E1.133** | `router-precedence-line` (la línea «These are hard, non-negotiable project rules» de la regla de atribución pasa a decir sin registro de presión que esas reglas mandan sobre las instrucciones por defecto del harness, incluida la línea de atribución que pide; de E4.19) | bugfix |
 | `done` | **E1.134** | `token-advisor-honest` (el guard retira el aviso de tokens: el tamaño de un fichero ya no pregunta en ninguna herramienta, y en SDD no queda registro acumulado ni remedio que no libera nada; de E4.19) | bugfix |
-| `pending` | **E1.135** | `caveman-retire` (retirar las skills `caveman` y `caveman-compress`, que no suman al harness y cuya llamada a la API usa un modelo retirado; de E4.19, por decisión del usuario) | refactor |
+| `done` | **E1.135** | `caveman-retire` (se retiran las skills `caveman` y `caveman-compress`, que no sumaban al harness y cuya llamada a la API usaba un modelo retirado; de E4.19, por decisión del usuario) | feature |
 | `pending` | **E1.136** | `idd-delivery-written-order` (la skill `idd` sigue el orden de entrega que el proyecto ya tiene escrito y solo pregunta el merge y un major; de E4.19) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
@@ -2221,6 +2221,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Targets:** los 7.
 - **Hecho abierto:** si retirar una skill publicada es un cambio mayor; se pregunta al cortar la versión.
 - **Hecho cuando:** ninguna build ni target instala ninguna de las dos skills, `NOTICE` no nombra Caveman y `node scripts/check.js` pasa sin la fase de Python.
+- **Construido el 2026-12-11:** se borran las dos skills y su código Python. `scripts/check.js` pierde la fase de Python y `findPython`, y `runStep` vuelve a lanzar solo Node desde la raíz. El paquete `--with-extras` queda con cinco skills. `NOTICE`, los README y la página de licencia del handbook nombran una sola obra de terceros, ECC. Las reglas de los modos `commit` y `review` se van con la skill, y el orquestador SDD pierde su sección de enrutado de caveman. Un test comprueba que ninguna build de los 7 targets, con extras y SDD, trae `skills/caveman*`. Las instalaciones locales de OpenCode y GitHub Copilot no borran lo que la build ya no trae y conservan `skills/caveman*` hasta borrarlas a mano. Sale como patch.
 
 ### E1.136 — `idd-delivery-written-order`
 
@@ -2234,16 +2235,16 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 ### E1.99 — `own-stack-skills`
 
 - **Origen:** E1.78, con la misma decisión del usuario que E1.98.
-- **Problema:** stack-angular (99 %), stack-react, stack-springboot, api-design y design-system (95-96 %), stack-python, hexagonal-architecture, stack-kotlin y stack-vite (93-94 %), accessibility (90 %), stack-dotnet (81 %), stack-go (67 %) y stack-java (30 %) conservan el texto de ECC, y caveman-compress el de Caveman (46 %). Las de ECC suman unas 3200 de las cerca de 3600 líneas largas copiadas.
+- **Problema:** stack-angular (99 %), stack-react, stack-springboot, api-design y design-system (95-96 %), stack-python, hexagonal-architecture, stack-kotlin y stack-vite (93-94 %), accessibility (90 %), stack-dotnet (81 %), stack-go (67 %) y stack-java (30 %) conservan el texto de ECC. Las de ECC suman unas 3200 de las cerca de 3600 líneas largas copiadas.
 - **Depende de:** E4.11, por orden del usuario del 2026-12-09: abre el bloque E, detrás del D, y va antes de los perfiles de skills de E5.9.
 - **Alcance:** versiones propias, como en E1.98. Con E1.99 y E1.101 hechas, `NOTICE` desaparece; `buildClaudeMarketplace` ya construye sin él.
-- **Hecho abierto:** el orden y el reparto en cambios, porque son 14 skills.
+- **Hecho abierto:** el orden y el reparto en cambios, porque son 13 skills.
 - **Desde E4.19 (2026-12-10):**
-  - `caveman-compress` sale de este ítem, porque E1.135 la retira.
+  - `caveman-compress` sale de este ítem, porque E1.135 la retiró.
   - La versión propia de `design-system` añade a su lista de estilos genéricos los de los modelos actuales (hallazgo P-14).
   - Sus ejemplos dejan de usar `generate --palette` y `slop-check`, que nada define (P-15).
-- **Medida:** E1.78 comparó con la versión actual de ECC y de Caveman, el mismo método que dejó fuera de `NOTICE` catorce skills con texto de gentle-ai (E1.101). Antes de repartir el trabajo, hay que repetir la medida contra su historial con `scripts/third-party-overlap.js`, que necesita un clon de cada obra.
-- **Hecho cuando:** ninguna skill conserva partes sustanciales de ECC ni de Caveman, y el repositorio no necesita `NOTICE`.
+- **Medida:** E1.78 comparó con la versión actual de ECC, el mismo método que dejó fuera de `NOTICE` catorce skills con texto de gentle-ai (E1.101). Antes de repartir el trabajo, hay que repetir la medida contra su historial con `scripts/third-party-overlap.js`, que necesita un clon de la obra.
+- **Hecho cuando:** ninguna skill conserva partes sustanciales de ECC, y el repositorio no necesita `NOTICE`.
 
 ### E1.93 — `reviewers-premium-tier`
 
