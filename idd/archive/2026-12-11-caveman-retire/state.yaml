@@ -1,0 +1,609 @@
+{
+  "schema": "idd-state/v1",
+  "change": "caveman-retire",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (E1.135 caveman-retire: retirar skills/caveman y skills/caveman-compress; quitar sus menciones de los README, del handbook, de los specs y del paquete --with-extras; quitar sus tests de Python de scripts/check.js; quitar la entrada de Caveman de NOTICE; quitar caveman-compress de E1.99; targets: los 7; hecho cuando ninguna build ni target instala ninguna de las dos skills, NOTICE no nombra Caveman y node scripts/check.js pasa sin la fase de Python)",
+    "requested_at": "2026-12-11T07:50:17.071Z",
+    "kind": "feature",
+    "summary": "Retirar las skills caveman y caveman-compress de todas las builds y targets, con sus menciones, sus tests de Python y su entrada en NOTICE",
+    "acceptance": "Ninguna build ni target instala caveman ni caveman-compress, NOTICE no nombra Caveman y node scripts/check.js pasa sin la fase de Python"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/skill-extras.js",
+          "line": 13
+        }
+      },
+      {
+        "category": "uniqueness",
+        "question": "caveman reclama los triggers 'commit message' y 'review the diff' (skills/caveman/SKILL.md:3); work-unit-commits también reclama 'commit message'. ¿Las reglas de su modo commit (<=50 caracteres, devolver solo el mensaje) y de su modo review (una línea por hallazgo) se van con la skill o pasan a work-unit-commits u otra skill?"
+      },
+      {
+        "category": "persistence",
+        "question": "Para quien ya tiene el plugin instalado: (a) el install-target local de opencode y github-copilot nunca borra lo que ya no trae la build (openspec/specs/install/spec.md:221), así que un repositorio con instalación local conserva skills/caveman* tras reinstalar: ¿se acepta en silencio o el CHANGELOG avisa de que hay que borrarlas a mano? (b) ¿retirar dos skills publicadas es un cambio mayor (3.0.0), o sale como patch según AGENTS.md (minor solo con ### Added)?"
+      },
+      {
+        "category": "copy",
+        "question": "Con una sola obra de terceros: ¿NOTICE, README (two works), README.es y handbook/legal/license.md (dos obras) pasan a singular; qué skill sustituye a caveman como ejemplo en los escenarios 7.1 y 7.2 de openspec/specs/skills/spec.md y en installer-adapter.js; y en E1.99 se quita también Caveman de la Medida y del Hecho cuando?"
+      },
+      {
+        "category": "url-state",
+        "cite": {
+          "kind": "request",
+          "text": "retirar skills/caveman y skills/caveman-compress"
+        }
+      },
+      {
+        "category": "accessibility",
+        "cite": {
+          "kind": "request",
+          "text": "NOTICE no nombra Caveman"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/check.js",
+          "line": 397
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "CHANGELOG.md",
+      "NOTICE",
+      "README.es.md",
+      "README.md",
+      "agents/sdd-orchestrator.agent.md",
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/agentes/catalogo.md",
+      "handbook/empezar/instalacion.md",
+      "handbook/legal/license.md",
+      "openspec/specs/generator/spec.md",
+      "openspec/specs/skills/spec.md",
+      "scripts/check.js",
+      "scripts/check.test.js",
+      "scripts/configure/installer-adapter.js",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/skill-extras.js",
+      "scripts/lib/skill-extras.test.js",
+      "skills/caveman-compress/README.md",
+      "skills/caveman-compress/SECURITY.md",
+      "skills/caveman-compress/SKILL.md",
+      "skills/caveman-compress/scripts/__init__.py",
+      "skills/caveman-compress/scripts/__main__.py",
+      "skills/caveman-compress/scripts/benchmark.py",
+      "skills/caveman-compress/scripts/cli.py",
+      "skills/caveman-compress/scripts/compress.py",
+      "skills/caveman-compress/scripts/detect.py",
+      "skills/caveman-compress/scripts/test_caveman.py",
+      "skills/caveman-compress/scripts/validate.py",
+      "skills/caveman/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "findPython sale de scripts/check.js con la fase de Python, porque solo la servía",
+      "runStep de scripts/check.js pierde las opciones command y cwd, que solo servían a la fase de Python, y vuelve a lanzar Node desde la raíz",
+      "La entrada del CHANGELOG va en ### Removed con la línea de ospec record changelog, para que ospec close no la repita en ### Added y la versión salga como patch",
+      "skill-extras.test.js comprueba en los 7 targets, con extras y SDD, que ninguna build trae skills/caveman ni skills/caveman-compress",
+      "El orquestador SDD pierde entera la sección Communication Skill Routing, que solo enrutaba caveman",
+      "Los techos de contexto de scripts/fixtures/context-baseline.json bajan con --update a 33 skills instaladas, 27 listadas y 4478 B de listado en los 7 targets",
+      "El escenario 7.2 de la spec de skills usa una descripción al estilo de branch-pr sin punto final, porque extractTriggers conserva el punto del último trigger; el escenario anterior prometía cortar en el punto y el código no lo hace"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1075
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1075
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components generator, skills: ADR 0001, 0003, 0006, 0010 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1075
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/check.js imports scripts/hooks/lib/staged-validator.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1077
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "Las dos skills salen de la fuente canónica y cada target deja de instalarlas al regenerarse desde ella; no se edita a mano ningún árbol generado"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "none",
+      "reason": "Retira prosa de dos skills de estilo y compresión que no describen ni deciden ninguna regla de proceso del CLI"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "Ninguna de las dos skills ni la fase de Python de check.js toca la memoria entre sesiones"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Quita del repositorio el único código Python y la dependencia opcional de un intérprete Python en check.js; el runtime sigue sin dependencias"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "No añade llamadas de red ni dependencias; solo retira skills y una fase local de tests"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Los siete targets pierden las dos skills a la vez porque salen de la fuente común; cli.test.js sigue comparando cada árbol generado"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff no añade prosa a ninguna skill, agente ni regla: borra skills/caveman y skills/caveman-compress y quita 4 líneas del orquestador SDD (git diff --numstat de skills, agents y rules: 0 líneas añadidas); ninguna regla de cálculo pasa a prosa",
+      "recorded_at": "2026-12-11T08:06:41.942Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Las líneas añadidas del diff no contienen llamadas de red (sin fetch, http, https ni net; la única URL es el enlace a NOTICE de la página de licencia, ya existente); el cambio borra el único código que llamaba a una API, el de caveman-compress, y no toca la memoria entre sesiones; ospec check pasó con el estado en disco",
+      "recorded_at": "2026-12-11T08:06:42.153Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1075,
+      "answer": "vamos con las recomendadas: 1) las reglas de los modos commit y review se van con la skill; 2a) una línea en el CHANGELOG avisa de que las instalaciones locales de opencode y github-copilot conservan skills/caveman* y hay que borrarlas a mano; 2b) sin major, patch según AGENTS.md; 3) NOTICE, README, README.es y handbook/legal/license.md en singular, branch-pr sustituye a caveman en los escenarios 7.1 y 7.2, installer-adapter.js usa issue-creation, judgment-day, stack-webmcp… como ejemplo, y en E1.99 se quita Caveman también de la Medida y del Hecho cuando",
+      "source": "user",
+      "resolved_at": "2026-12-11T07:54:35.576Z",
+      "resolved_turn": 1076
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-11T08:03:28.728Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:2636040aac6f64bac0330397596290ed1075bbb3fba2286995e7b31cecaa3215",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-11T08:05:42.544Z",
+      "detail": {
+        "tree": "sha256:f380102f6acf958db880b3691ecbbf49be4a11d8bd74b8abbf89e6e83011e16f",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-11T08:05:42.544Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:f380102f6acf958db880b3691ecbbf49be4a11d8bd74b8abbf89e6e83011e16f",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-11T08:06:28.676Z",
+      "detail": {
+        "run": "run-13",
+        "tree": "sha256:bbe6b9ffc100c2a5d4669cbd30a65e8be182d97bf34205dc7db98a5c6a0a7932",
+        "plan": "No se migra ningún dato: las instalaciones que llevan manifiesto de propiedad podan las skills caveman y caveman-compress al reinstalar (pruneStaleFiles); la instalación local de OpenCode y GitHub Copilot conserva los ficheros sin contrapartida en la build, así que skills/caveman* queda en el repositorio y el CHANGELOG avisa de borrarlas a mano. Para volver atrás basta reinstalar la versión anterior."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-11T08:09:43.132Z",
+      "detail": {
+        "tree": "sha256:491288d511fbbae2685c16c48f36364964b43fbc10ad30a231e86f04443efbe1",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-11T08:09:43.132Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:491288d511fbbae2685c16c48f36364964b43fbc10ad30a231e86f04443efbe1",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-11T08:10:03.798Z",
+      "detail": {
+        "run": "run-20",
+        "tree": "sha256:2ad7e557731974ec71a7242aa330c3b274722c9dbb21ed0ed1a41de7a47e94a5",
+        "plan": "No se migra ningún dato: las instalaciones que llevan manifiesto de propiedad podan las skills caveman y caveman-compress al reinstalar (pruneStaleFiles); la instalación local de OpenCode y GitHub Copilot conserva los ficheros sin contrapartida en la build, así que skills/caveman* queda en el repositorio y el CHANGELOG avisa de borrarlas a mano. Para volver atrás basta reinstalar la versión anterior."
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-11T08:10:09.463Z"
+    }
+  ],
+  "base": "ea0e0681b7fdbfb529d9c5da2c7d20d1a4f93819",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7b100a1140d3bfe214650275208c6eaaada6d4549e0891e51917d30532c12100",
+      "tree": "sha256:2636040aac6f64bac0330397596290ed1075bbb3fba2286995e7b31cecaa3215",
+      "recorded_at": "2026-12-11T08:03:28.728Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:41613d1c35ad88a64e5e7c8e0d26e9686462f9882a30d878718930c82f97ffe8",
+      "tree": "sha256:2636040aac6f64bac0330397596290ed1075bbb3fba2286995e7b31cecaa3215",
+      "recorded_at": "2026-12-11T08:03:28.728Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6b3ed453fd3045df15b11aa21309de7ba59c2a5369038366726f52737a94c687",
+      "tree": "sha256:2636040aac6f64bac0330397596290ed1075bbb3fba2286995e7b31cecaa3215",
+      "recorded_at": "2026-12-11T08:03:28.728Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:2636040aac6f64bac0330397596290ed1075bbb3fba2286995e7b31cecaa3215",
+      "recorded_at": "2026-12-11T08:03:28.728Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:601494ada4fc9338ed41a42923b36149beed367f093770090751bfae818c17cd",
+      "tree": "sha256:2636040aac6f64bac0330397596290ed1075bbb3fba2286995e7b31cecaa3215",
+      "recorded_at": "2026-12-11T08:03:28.728Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3503b0f5e83bb96b5ff43d3546593248856cf0bc83a16a78246c2987a152f09b",
+      "tree": "sha256:2636040aac6f64bac0330397596290ed1075bbb3fba2286995e7b31cecaa3215",
+      "recorded_at": "2026-12-11T08:03:28.728Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:af1e1ea0619aa4e6543440d4202c73cebdce954972bd8d639095ff88b3d401e4",
+      "tree": "sha256:f380102f6acf958db880b3691ecbbf49be4a11d8bd74b8abbf89e6e83011e16f",
+      "recorded_at": "2026-12-11T08:05:42.544Z",
+      "tests": 5397,
+      "tests_passed": 5391,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fd586586f41b3c695a83cba349e2fa2524f69a09f41d4ee25ebd29fcb3e5f063",
+      "tree": "sha256:f380102f6acf958db880b3691ecbbf49be4a11d8bd74b8abbf89e6e83011e16f",
+      "recorded_at": "2026-12-11T08:05:42.544Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:473a46cb5160117e86e902bcaa865548ab8d312acb97a30ddc3587258c659273",
+      "tree": "sha256:f380102f6acf958db880b3691ecbbf49be4a11d8bd74b8abbf89e6e83011e16f",
+      "recorded_at": "2026-12-11T08:05:42.544Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f380102f6acf958db880b3691ecbbf49be4a11d8bd74b8abbf89e6e83011e16f",
+      "recorded_at": "2026-12-11T08:05:42.544Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9178890a3d9f354c7635573f15d0bffe9aceeac0e4cfc4079d58a0dd6d3113eb",
+      "tree": "sha256:f380102f6acf958db880b3691ecbbf49be4a11d8bd74b8abbf89e6e83011e16f",
+      "recorded_at": "2026-12-11T08:05:42.544Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:49e3940ceab74943a85da77d94c17453bf989258658966b0410cf6056386e66d",
+      "tree": "sha256:f380102f6acf958db880b3691ecbbf49be4a11d8bd74b8abbf89e6e83011e16f",
+      "recorded_at": "2026-12-11T08:05:42.544Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-13",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-engine.test.js scripts/configure/install-target.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:434aecb6ffe15a6cccc52cf1b1192e9d3ca442f4a58cdea720e5d8c1d09df57a",
+      "tree": "sha256:bbe6b9ffc100c2a5d4669cbd30a65e8be182d97bf34205dc7db98a5c6a0a7932",
+      "recorded_at": "2026-12-11T08:06:28.676Z",
+      "tests": 50,
+      "tests_passed": 50,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:13eeb8545f2f9ba9845fd491b5b9c6c3952802f19e58c89b5067c204fa290575",
+      "tree": "sha256:491288d511fbbae2685c16c48f36364964b43fbc10ad30a231e86f04443efbe1",
+      "recorded_at": "2026-12-11T08:09:43.132Z",
+      "tests": 5397,
+      "tests_passed": 5391,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e5290138e01a7b772694e69264d0ac438e31da9ff027cd7b35482a67c396525d",
+      "tree": "sha256:491288d511fbbae2685c16c48f36364964b43fbc10ad30a231e86f04443efbe1",
+      "recorded_at": "2026-12-11T08:09:43.132Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:92996bb89ac7eee05fb5f59a3ea2a4a2bcffd540f3f80d8876373f234324bfac",
+      "tree": "sha256:491288d511fbbae2685c16c48f36364964b43fbc10ad30a231e86f04443efbe1",
+      "recorded_at": "2026-12-11T08:09:43.132Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:491288d511fbbae2685c16c48f36364964b43fbc10ad30a231e86f04443efbe1",
+      "recorded_at": "2026-12-11T08:09:43.132Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a7770ead0ba404b63ecb203d81e5d8961dd403b25d8c3c12abb6733810c2d38d",
+      "tree": "sha256:491288d511fbbae2685c16c48f36364964b43fbc10ad30a231e86f04443efbe1",
+      "recorded_at": "2026-12-11T08:09:43.132Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4a52d22453bb5113420e0f7e233b9e0b5cca4b64371f9c3e8860e990c5d700c0",
+      "tree": "sha256:491288d511fbbae2685c16c48f36364964b43fbc10ad30a231e86f04443efbe1",
+      "recorded_at": "2026-12-11T08:09:43.132Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-20",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-engine.test.js scripts/configure/install-target.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cd90ba456bd49fd0079e603ee8da421a00b9390bf6b4b1b78fc0868e54862b72",
+      "tree": "sha256:2ad7e557731974ec71a7242aa330c3b274722c9dbb21ed0ed1a41de7a47e94a5",
+      "recorded_at": "2026-12-11T08:10:03.798Z",
+      "tests": 50,
+      "tests_passed": 50,
+      "tests_skipped": 0
+    }
+  ],
+  "changelog_line": "Se retiran las skills `caveman` y `caveman-compress` de las builds de los 7 targets, con sus menciones, sus tests de Python y la entrada de Caveman en `NOTICE` (E1.135, de E4.19)",
+  "closed_at": "2026-12-11T08:10:09.463Z"
+}

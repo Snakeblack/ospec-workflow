@@ -91,7 +91,7 @@ Cada grupo indica en qué instalaciones aparece.
 | Ramas y entrega | `branch-pr`, `chained-pr`, `work-unit-commits` | Procedimientos para PR, PR encadenados y commits por unidad de revisión. Las ramas, commits y PR siguen siendo decisión del usuario. |
 | Diseño y calidad | `api-design`, `accessibility`, `design-system`, `hexagonal-architecture`, `cognitive-doc-design`, `cncf-landscape` | Guías de diseño y revisión de dominio. |
 | Revisión | `review-trust`, `review-correction`, `review-change`, `review-runtime`, `review-evolution`, `review-efficiency` | Las skills de los revisores de la tabla anterior. |
-| Herramientas | `caveman`, `skill-creator`, `skill-registry` | Estilo de respuesta, creación de skills y el registro de skills. |
+| Herramientas | `skill-creator`, `skill-registry` | Creación de skills y el registro de skills. |
 | Stacks | `stack-angular`, `stack-dotnet`, `stack-go`, `stack-java`, `stack-kafka`, `stack-kotlin`, `stack-postgres`, `stack-python`, `stack-react`, `stack-springboot`, `stack-sqlserver`, `stack-starlight`, `stack-vite` | Buenas prácticas por tecnología. |
 | Soporte | `skills/_shared/` | Ficheros compartidos de resolución de skills, presupuesto de tokens y protocolos de fase. Se instalan siempre porque IDD los usa, aunque la mayoría describen protocolos de SDD. |
 
@@ -101,7 +101,7 @@ Las skills `skills/sdd-*` (procedimiento de cada fase SDD) y los comandos `/sdd-
 
 ### Solo con `--with-extras`
 
-`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day`, `caveman-compress` y `stack-webmcp`. Son de colaboración y nicho; ninguna instalación por defecto las incluye.
+`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day` y `stack-webmcp`. Son de colaboración y nicho; ninguna instalación por defecto las incluye.
 
 ---
 

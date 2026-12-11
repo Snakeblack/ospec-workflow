@@ -2,12 +2,11 @@ ospec-workflow
 Copyright (c) 2026 Manuel Michael Retamozo García
 Licensed under the MIT License with the Commons Clause condition; see LICENSE.
 
-This product includes text from the third-party works below, each used under
-the MIT License. The skills and files listed under each work keep text from it,
-measured against every version in that work's history. ospec-workflow changed
-them, and its own changes are licensed under LICENSE. Each work's copyright
-notice and the MIT License permission notice, which applies to both of them,
-follow.
+This product includes text from the third-party work below, used under the
+MIT License. The skills and files listed under it keep text from it, measured
+against every version in that work's history. ospec-workflow changed them, and
+its own changes are licensed under LICENSE. The work's copyright notice and the
+MIT License permission notice follow.
 
 1. ECC (Everything Claude Code)
    https://github.com/affaan-m/ECC
@@ -15,12 +14,6 @@ follow.
    Skills: accessibility, api-design, design-system, hexagonal-architecture,
    stack-angular, stack-dotnet, stack-go, stack-java, stack-kotlin,
    stack-python, stack-react, stack-springboot and stack-vite.
-
-2. Caveman
-   https://github.com/JuliusBrussee/caveman
-   Copyright (c) 2026 Julius Brussee
-   Taken while Caveman was licensed under the MIT License, before its 3.0.0.
-   Skills: caveman-compress.
 
 MIT License
 

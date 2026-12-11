@@ -38,7 +38,7 @@ Identifying traits:
 ### 1.2 Utility / Communication Skills (`skills/{name}/SKILL.md`)
 
 Skills that encode task patterns or communication modes usable by any agent or
-directly by the user. Examples: `caveman`, `branch-pr`, `chained-pr`, `skill-creator`,
+directly by the user. Examples: `branch-pr`, `chained-pr`, `skill-creator`,
 `judgment-day`, `review-trust`, `stack-go`, `work-unit-commits`.
 
 Identifying traits:
@@ -85,7 +85,7 @@ Identifying traits:
 
 ### 1.5 Optional Extras Package
 
-`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day`, `caveman-compress` and `stack-webmcp` stay in `skills/` and follow every rule of their tier, but no target installs them by default: they ship only with `--with-extras` (REQ-generator-021, REQ-install-032). The list lives in `scripts/lib/skill-extras.js`. Phase agents and the orchestrator MUST NOT depend on an extra skill.
+`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day` and `stack-webmcp` stay in `skills/` and follow every rule of their tier, but no target installs them by default: they ship only with `--with-extras` (REQ-generator-021, REQ-install-032). The list lives in `scripts/lib/skill-extras.js`. Phase agents and the orchestrator MUST NOT depend on an extra skill.
 
 ---
 
@@ -385,9 +385,8 @@ Skills MUST NOT duplicate long documentation inside `SKILL.md`; supporting detai
 belongs in `references/` or `assets/`. References MUST point to local files, not
 external URLs.
 
-Some skills carry additional implementation scripts or data files (e.g.,
-`caveman-compress/scripts/` contains Python utilities). These are skill-private
-implementation files not consumed by the registry.
+Some skills carry additional implementation scripts or data files. These are
+skill-private implementation files not consumed by the registry.
 
 ---
 
@@ -488,17 +487,17 @@ Its rules section MUST forbid secrets, personal data and vulnerabilities in a pu
 ### 7.1 Skill Discovery Filter
 
 **Given** the following skill directories:
-`skills/caveman/`, `skills/sdd-apply/`, `skills/_shared/`, `skills/skill-registry/`,
+`skills/branch-pr/`, `skills/sdd-apply/`, `skills/_shared/`, `skills/skill-registry/`,
 **When** `discoverSkills` scans them,
-**Then** only `skills/caveman/SKILL.md` is included as a registry entry; the other
+**Then** only `skills/branch-pr/SKILL.md` is included as a registry entry; the other
 three are excluded by the filter but all four SKILL.md files contribute to the
 fingerprint.
 
 ### 7.2 Trigger Extraction
 
-**Given** a description `"Trigger: caveman mode, talk like caveman. Compress replies."`,
+**Given** a description `"Take a change from its branch to a merged pull request. Trigger: create branch, open PR, pull request, merge PR"`,
 **When** `extractTriggers` processes it,
-**Then** the resulting triggers array is `["caveman mode", "talk like caveman"]`.
+**Then** the resulting triggers array is `["create branch", "open PR", "pull request", "merge PR"]`.
 
 **Given** a description with no `Trigger:` token,
 **When** `extractTriggers` processes it,

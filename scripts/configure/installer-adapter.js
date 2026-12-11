@@ -16,7 +16,7 @@ const TARGET_INFO = { claude: ["Claude", "Install the Claude marketplace plugin"
 // keeps the installer default, which keeps a previous SDD install.
 const PACKAGES = [
   { id: "sdd", flag: "--with-sdd", label: "Modo SDD", description: "Fases SDD (/sdd-*), orquestador y agentes de fase. IDD no lo necesita; una instalación anterior con SDD lo conserva." },
-  { id: "extras", flag: "--with-extras", label: "Extras", description: "Skills opcionales de colaboración y de nicho (issue-creation, judgment-day, caveman-compress…)." },
+  { id: "extras", flag: "--with-extras", label: "Extras", description: "Skills opcionales de colaboración y de nicho (issue-creation, judgment-day, stack-webmcp…)." },
 ];
 
 function requestError(message) { const err = new Error(`invalid install request: ${message}`); err.exitCode = 2; return err; }

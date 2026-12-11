@@ -352,10 +352,6 @@ For each sub-agent launch:
 
 At session start or first delegation, read `result.capabilities` from the session cache produced by `runSessionStart`; if the key is absent or empty, skip stack-skill injection silently. Otherwise resolve, filter, and append **stack-skill** compact rules to the `## Project Standards (auto-resolved)` block per `_shared/skill-resolver.md` § Stack-Skill Candidate Resolution — name intersection (case-sensitive) sorted by `id`, semantic judgment filter, combined utility + stack cap of **5 skill blocks**, and NO stack skills in `sdd-archive` or `sdd-init` dispatches.
 
-### Communication Skill Routing
-
-Use `caveman` through the registry only; never hard-load its full `SKILL.md` into phase agents. Inject it in chat mode only when the user activated caveman mode (affects user-facing summaries, not OpenSpec artifacts), in `review` mode only for review/PR-review output, and in `commit` mode only for commit-message generation; never auto-inject its `help` mode or `caveman-compress`. Keep all persisted SDD artifacts in normal precise prose unless the user explicitly asks to compress them.
-
 ### Skill Resolution Feedback
 
 After every delegation, check the returned `skill_resolution` field: `injected` means compact rules arrived correctly; `fallback-registry`, `fallback-path`, or `none` means the orchestrator dropped context — re-read the registry cache immediately and inject compact rules in all subsequent delegations. Do NOT ignore fallback reports.

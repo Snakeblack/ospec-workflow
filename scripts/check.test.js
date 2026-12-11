@@ -6,7 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const { main, generateTarget, runStep, claudeCliAvailable, findPython, listTestFiles, releaseChanges, RELEASE_PATHS, RELEASE_TESTS, SERIAL_TESTS } = require("./check.js");
+const { main, generateTarget, runStep, claudeCliAvailable, listTestFiles, releaseChanges, RELEASE_PATHS, RELEASE_TESTS, SERIAL_TESTS } = require("./check.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const [CODEX_SHELL, LAUNCHER] = ["scripts/configure/codex-hook-shell.test.js", "scripts/hooks/ospec-hooks-launch.test.js"];
@@ -46,20 +46,6 @@ test("runStep throws a clear error when spawnSync cannot start", () => {
   );
 
   assert.match(stderr.join(""), /failed to start: boom/);
-});
-
-test("runStep runs another program in another directory when asked", () => {
-  const calls = [];
-  runStep("Python tests", ["-m", "unittest"], {
-    spawnSync: (file, args, options) => {
-      calls.push({ file, args, cwd: options.cwd });
-      return { status: 0 };
-    },
-    stdout: { write: () => {} },
-    command: "python3",
-    cwd: "/tmp/skill",
-  });
-  assert.deepEqual(calls, [{ file: "python3", args: ["-m", "unittest"], cwd: "/tmp/skill" }]);
 });
 
 test("runStep throws a clear error when the child exits non-zero", () => {
@@ -111,7 +97,6 @@ test("main includes cursor and skips claude validation when the claude CLI is un
     serialTests: SERIAL,
     runStep: recordSteps(steps),
     claudeCliAvailable: () => false,
-    findPython: () => null,
     generateTarget: (target, validate) => generated.push({ target, validate }),
     process: {
       stdout: { write: (text) => stdout.push(text) },
@@ -137,45 +122,7 @@ test("main includes cursor and skips claude validation when the claude CLI is un
     { target: "antigravity", validate: true },
   ]);
   assert.match(stdout.join(""), /claude CLI not found/);
-  assert.match(stdout.join(""), /Python 3 not found — skipping the caveman-compress tests/);
-});
-
-// The caveman-compress skill ships Python code with its own unittest suite.
-test("main runs the caveman-compress Python tests when Python 3 is available", () => {
-  const steps = [];
-  let exitCode;
-  main({
-    listTestFiles: () => TEST_FILES,
-    serialTests: SERIAL,
-    runStep: recordSteps(steps),
-    claudeCliAvailable: () => true,
-    findPython: () => "python3",
-    generateTarget: () => {},
-    process: {
-      stdout: { write: () => {} },
-      stderr: { write: () => {} },
-      exit: (code) => {
-        exitCode = code;
-      },
-    },
-  });
-  assert.equal(exitCode, undefined);
-  assert.deepEqual(steps.slice(2), [{
-    name: "Python tests (caveman-compress)",
-    args: ["-B", "-m", "unittest", "scripts.test_caveman"],
-    options: { command: "python3", cwd: path.join(__dirname, "..", "skills", "caveman-compress") },
-  }]);
-});
-
-test("findPython takes the first Python 3 on PATH and skips a failing probe", () => {
-  const probed = [];
-  const spawn = (bin) => {
-    probed.push(bin);
-    return bin === "python3" ? { status: 9009 } : { status: 0 };
-  };
-  assert.equal(findPython({ spawnSync: spawn }), "python");
-  assert.deepEqual(probed, ["python3", "python"]);
-  assert.equal(findPython({ spawnSync: () => ({ error: new Error("ENOENT") }) }), null);
+  assert.doesNotMatch(stdout.join(""), /Python/);
 });
 
 function runSharded(argv, files = TEST_FILES, serialTests = SERIAL) {
@@ -190,7 +137,6 @@ function runSharded(argv, files = TEST_FILES, serialTests = SERIAL) {
     serialTests,
     runStep: recordSteps(steps),
     claudeCliAvailable: () => false,
-    findPython: () => null,
     generateTarget: (target) => generated.push(target),
     process: {
       stdout: { write: (text) => stdout.push(text) },
@@ -301,7 +247,6 @@ test("main reports generation failures and exits with status 1", () => {
   main({
     runStep: recordSteps([]),
     claudeCliAvailable: () => true,
-    findPython: () => null,
     generateTarget: (target) => {
       if (target === "codex") {
         throw new Error("codex exploded");
@@ -485,7 +430,6 @@ test("check.js ends with the counts of both Node phases summed, which ospec reco
     serialTests: SERIAL,
     runStep: recordSteps([], (name) => tapSummary(phases[name])),
     claudeCliAvailable: () => false,
-    findPython: () => null,
     generateTarget: () => stdout.push("\n==> Generate\nvalid\n"),
     process: { stdout: { write: (text) => stdout.push(text) }, stderr: { write: () => {} }, exit: (code) => { exitCode = code; } },
   });
@@ -533,7 +477,6 @@ test("a failing Node phase names the test files that failed, and a phase without
       serialTests: SERIAL,
       runStep: runStepDouble,
       claudeCliAvailable: () => false,
-      findPython: () => null,
       generateTarget: () => assert.fail("nothing is generated after a failing phase"),
       process: { stdout: { write: () => {} }, stderr: { write: (text) => stderr.push(text) }, exit: (code) => { exitCode = code; } },
     });
@@ -572,7 +515,6 @@ function runRelease(argv, { changes = { committed: ["package.json", "CHANGELOG.m
     },
     runStep: report === "fails" ? failingStep(steps, `not ok 1 - x\n  ---\n  location: '${path.join(ROOT, "scripts", "manifest-sync.test.js")}:9:1'\n`) : recordSteps(steps),
     claudeCliAvailable: () => assert.fail("a release check validates no target"),
-    findPython: () => assert.fail("a release check runs no Python tests"),
     generateTarget: (target) => generated.push(target),
     process: { stdout: { write: (text) => stdout.push(text) }, stderr: { write: (text) => stderr.push(text) }, exit: (code) => { exitCode = code; } },
   });

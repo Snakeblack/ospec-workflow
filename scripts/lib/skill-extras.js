@@ -10,7 +10,6 @@ const EXTRA_SKILLS = Object.freeze([
   "comment-writer",
   "gh-release-notes",
   "judgment-day",
-  "caveman-compress",
   "stack-webmcp",
 ]);
 
