@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.200.0] - 2026-12-11
+
 ### Added
-- Cuando el proyecto declara por escrito su orden de entrega, la skill idd lo sigue y solo pregunta lo que ese orden reserva al usuario (delivery-written-order)
+- Cuando el proyecto declara por escrito su orden de entrega, la skill idd lo sigue y solo pregunta lo que ese orden reserva al usuario (E1.136, de E4.19) (delivery-written-order)
+  - **Por qué**: la skill proponía la estrategia de entrega y pedía el OK de la versión aunque el proyecto ya tuviera su orden escrito, como el `AGENTS.md` de este repositorio (hallazgo P-3 de E4.19)
+  - **La clave**: `delivery.order` en `idd/config.yaml` es una ruta relativa a un fichero del proyecto; una ruta que no existe, absoluta o fuera del repositorio es `config-invalid`, también en `ospec team`, `close` y `doctor`
+  - **`next` y `close`**: devuelven `order` con sus `reasons` y su `how` en el bloque `delivery`; `next` deja de proponer `team.delivery_strategy` y las claves `*-undeclared`, y las reglas de la release `per-change` o `batched` remiten al orden y conservan las suyas para lo que calla
+  - **Las skills**: `idd`, `branch-pr`, `work-unit-commits` y `chained-pr` saltan las aprobaciones que el orden ya decide y solo preguntan lo que reserva al usuario o calla; los gates de IDD siguen parando, y si el orden contradice a `idd/config.yaml` gana el config y el agente avisa
+  - **Este repositorio**: declara `order: AGENTS.md`
+  - **Compatibilidad**: un CLI anterior rechaza una configuración con `delivery.order`; quitar la línea es la vuelta atrás
+
+**Verificación directa**: `node scripts/check.js` (5396 tests pasando, 0 fallos y 6 omitidos), cifras de la evidencia `run-14` que nombra `checks_cover` de `ospec close`; `ospec check` del cambio en verde; el test de migración (`ospec.close`, `idd-config` y `team-profile`, 62 tests) en verde; `node scripts/check.js --release` sobre el árbol que dio `ospec close` (815 tests pasando, 0 fallos y 3 omitidos).
 
 ## [2.199.7] - 2026-12-11
 
