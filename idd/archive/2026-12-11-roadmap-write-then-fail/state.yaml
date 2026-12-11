@@ -1,0 +1,87 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-write-then-fail",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "apunta como item del roadmap el fallo (ospec record impact, con idd/config.yaml inválido para el CLI instalado, respondió ok:false y aun así guardó 6 de los 13 impactos)",
+    "requested_at": "2026-12-11T14:38:07.965Z",
+    "kind": "docs",
+    "summary": "Apuntar en el roadmap el defecto de las órdenes de ospec que escriben el estado y luego fallan al leer la configuración",
+    "acceptance": "docs/roadmaps/harness-evolution.md tiene un ítem E1.137 con su fila, su ficha (problema con la causa en scripts/ospec.js, alcance y hecho cuando) y su sitio en el orden del bloque C"
+  },
+  "facts": {
+    "open": [
+      "¿Dónde entra E1.137 en el orden del bloque C: (a) justo detrás de E1.117, que es el siguiente; (b) delante de E1.117, como siguiente; (c) al final de las fricciones del bloque C?",
+      "¿La ficha fija ya cómo se arregla: (a) la orden valida la configuración antes de escribir y, si falla, no escribe nada; (b) escribe y responde ok con un aviso de que no pudo calcular el siguiente paso; o (c) lo deja como hecho abierto para cuando se construya?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1088
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1088,
+      "answer": "1a, 2a (1: E1.137 justo detrás de E1.117; 2: la orden valida la configuración antes de escribir y, si falla, no escribe nada)",
+      "source": "user",
+      "resolved_at": "2026-12-11T14:43:20.864Z",
+      "resolved_turn": 1089
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-11T14:45:47.085Z",
+      "detail": {
+        "tree": "sha256:ad3214331eae5b72bb075fcc66f0f09ead87f3d4ce2780ac48b1810f520b96dc",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "d92b1d4738331cb3536560ac4559aa9426eecf1e",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7ec539eec729b0f0c3015eb31995cb189d267d19da24ca427f09d5d8c66fd369",
+      "tree": "sha256:ad3214331eae5b72bb075fcc66f0f09ead87f3d4ce2780ac48b1810f520b96dc",
+      "recorded_at": "2026-12-11T14:45:47.085Z",
+      "tests": 5402,
+      "tests_passed": 5396,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-11T14:45:47.174Z"
+}
