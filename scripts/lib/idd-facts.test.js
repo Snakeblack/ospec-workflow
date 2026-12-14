@@ -13,7 +13,9 @@ const {
   featureCommand,
   featureCoverageHow,
   isConcrete,
+  missingUiCategories,
   projectCategories,
+  recordedFeatureCommand,
   resolveFeatureCoverage,
   testCounts,
 } = require("./idd-facts.js");
@@ -165,21 +167,63 @@ test("a manifest cite is refused however its path is spelled (B6)", () => {
   assert.notStrictEqual(canonical.error?.code, "cite-unresolved", "a leading ./ still names the file");
 });
 
-// E4.16: url-state and accessibility belong to a user interface.
-test("a project with code and no UI file covers the five core categories", () => {
+// E4.16, E1.117: url-state and accessibility belong to a change of a user
+// interface.
+test("in a project with code the plan decides whether a feature covers the UI categories", () => {
   const { classifyPath } = require("./idd-signals.js");
-  const cli = projectCategories({ files: ["src/cli.js", "test/cli.test.js", "README.md"], classify: classifyPath });
-  assert.deepStrictEqual(cli.categories, [...CORE_CATEGORY_IDS]);
-  assert.deepStrictEqual(cli.omitted, ["url-state", "accessibility"]);
-  assert.match(cli.reason, /no UI file/);
-  for (const ui of ["public/index.html", "src/App.tsx", "src/styles.scss", "src/Page.vue", "src/page.astro"]) {
-    assert.deepStrictEqual(projectCategories({ files: ["src/cli.js", ui], classify: classifyPath }).categories, [...CATEGORY_IDS], ui);
+  const covered = (files, planPaths) => projectCategories({ files, planPaths, classify: classifyPath });
+  const UI = ["public/index.html", "src/App.tsx", "src/styles.scss", "src/Page.vue", "src/page.astro"];
+  for (const files of [["src/cli.js", "README.md"], ["test/cli.test.js"], ["src/cli.js", ...UI]]) {
+    for (const planPaths of [undefined, ["src/cli.js", "README.md"]]) {
+      const cli = covered(files, planPaths);
+      assert.deepStrictEqual([cli.categories, cli.omitted], [[...CORE_CATEGORY_IDS], ["url-state", "accessibility"]], `${files} with ${planPaths}`);
+      assert.match(cli.reason, /a --path with a UI file adds them/);
+    }
+    for (const ui of UI) assert.deepStrictEqual(covered(files, ["src/cli.js", ui]), { categories: [...CATEGORY_IDS], omitted: [] }, `${files} with ${ui}`);
   }
-  // A UI file the plan declares brings them back; a project without code,
-  // or whose files cannot be read, covers all seven.
-  assert.deepStrictEqual(projectCategories({ files: ["src/cli.js"], planPaths: ["src/view.jsx"], classify: classifyPath }).categories, [...CATEGORY_IDS]);
-  assert.deepStrictEqual(projectCategories({ files: ["README.md", "package.json"], classify: classifyPath }).categories, [...CATEGORY_IDS]);
-  assert.deepStrictEqual(projectCategories({ files: null, classify: classifyPath }).categories, [...CATEGORY_IDS]);
+  // A project without code, with only UI files or whose files cannot be read
+  // covers all seven, whatever the plan.
+  for (const files of [["README.md", "package.json"], ["index.html", "styles.css"], ["src/App.tsx", "src/App.test.tsx"], null]) {
+    assert.deepStrictEqual(covered(files, ["src/cli.js"]).categories, [...CATEGORY_IDS], String(files));
+  }
+});
+
+test("a feature lacks the UI categories it left out once a path is a UI file (E1.117)", () => {
+  const coverage = citedCoverage();
+  const without = (...ids) => ({ coverage: coverage.filter((entry) => !ids.includes(entry.category)) });
+  assert.deepStrictEqual(missingUiCategories(without("url-state", "accessibility"), ["src/cli.js", "web/app.css", "web/b.html"]), { file: "web/app.css", missing: ["url-state", "accessibility"] });
+  assert.deepStrictEqual(missingUiCategories(without("accessibility"), ["web/app.css"]).missing, ["accessibility"]);
+  assert.strictEqual(missingUiCategories(without("url-state", "accessibility"), ["src/cli.js"]), null);
+  assert.strictEqual(missingUiCategories({ coverage }, ["web/app.css"]), null);
+  // Another kind, and a state recorded before the coverage, owe none.
+  for (const facts of [undefined, { basis: "The request fixes it." }, { open: ["Which?"] }]) assert.strictEqual(missingUiCategories(facts, ["web/app.css"]), null);
+});
+
+test("a recorded feature takes the UI categories it lacks alone, without reading its cites again (E1.117)", () => {
+  const recorded = [
+    { category: "inputs", question: "¿el título admite más de 200 caracteres?" },
+    ...CORE_CATEGORY_IDS.slice(1).map((category, index) => ({ category, cite: { kind: "path", path: "gone.md", line: index + 1 } })),
+  ];
+  const readFile = filesOf({ "README.md": "one\ntwo\n" });
+  const given = { openFacts: ['url-state:¿el filtro va en "?q="?'], cites: ["accessibility=README.md:1"], readFile, categories: CORE_CATEGORY_IDS };
+  const joined = resolveFeatureCoverage({ ...given, recorded });
+  assert.strictEqual(joined.error, undefined);
+  assert.deepStrictEqual(joined.coverage.map((entry) => entry.category), [...CATEGORY_IDS]);
+  assert.deepStrictEqual(joined.coverage.filter((entry) => CORE_CATEGORY_IDS.includes(entry.category)), recorded);
+  // A cite the feature already uses, a core category with them and a change
+  // without coverage are judged as before.
+  assert.match(resolveFeatureCoverage({ ...given, recorded: recorded.map((entry) => (entry.category === "copy" ? { category: "copy", cite: { kind: "path", path: "README.md", line: 1 } } : entry)) }).error.message, /reuses the cite of/);
+  assert.match(resolveFeatureCoverage({ ...given, openFacts: ["inputs:¿se admiten 0 tareas?"], recorded }).error.message, /must cover uniqueness, persistence, copy, errors$/);
+  assert.match(resolveFeatureCoverage(given).error.message, /must cover inputs, uniqueness, persistence, copy, errors$/);
+});
+
+test("the record intent of a recorded feature repeats its intent as one shell word each", () => {
+  const intent = { summary: "Show totals.", acceptance: 'The footer says "2 pages".' };
+  assert.strictEqual(
+    recordedFeatureCommand({ change: "add-totals", intent }),
+    `ospec record intent --change add-totals --kind feature --summary "Show totals." --acceptance 'The footer says "2 pages".'`,
+  );
+  assert.ok(recordedFeatureCommand({ change: "add-totals", intent: { ...intent, request: "Show the totals." } }).endsWith(' --request "Show the totals."'));
 });
 
 test("the template asks every category the project covers, and its refusal names it", () => {

@@ -686,7 +686,8 @@ test("[REQ-idd-014] a feature with one question closes with five calls: intent, 
 
 // E4.16 cli-terse-output: the next of a new change prints the template of the
 // categories the project covers, so the record intent refusals reproduced
-// from idd-7 had it before failing; a project with code and no UI covers five.
+// from idd-7 had it before failing; a project with code covers five, and all
+// seven when the plan has a UI file (E1.117).
 const CLI_FEATURE = ["record", "intent", "--change", "add-priority", "--kind", "feature", "--summary", "Tasks take a priority.", "--acceptance", "add --priority high stores it.", "--request", "Las tareas tienen prioridad"];
 const CORE_ASKED = [
   "inputs:¿Qué prioridad recibe una tarea creada sin --priority?",
@@ -709,7 +710,7 @@ test("[REQ-idd-018] the next of a new change prints the categories of the projec
   assert.match(next.feature.command, /--kind feature [^]*--open-fact inputs:"<question>" --open-fact uniqueness:"<question>"/);
   const text = ospec(root, "next").stdout;
   assert.ok(text.includes(`feature: ${next.feature.command}\n`), text);
-  assert.match(text, /left out: url-state, accessibility \(the project has code and no UI file/);
+  assert.match(text, /left out: url-state, accessibility \(only a change that touches a UI file covers them; a --path with a UI file adds them\)/);
 
   // The idd-7 refusals: no category, a category of its own, one twice and the
   // plain form; each prints the template next gave before failing.
@@ -723,20 +724,86 @@ test("[REQ-idd-018] the next of a new change prints the categories of the projec
     assert.strictEqual(refused.json.error.code, "facts-undeclared", facts.join(" "));
     assert.ok(refused.json.error.how.startsWith(next.feature.command), refused.json.error.how);
   }
-  // The regulated refusal: without url-state and accessibility the change opens.
+  // Without url-state and accessibility the change opens.
   const opened = ospec(root, ...CLI_FEATURE, ...CORE_ASKED, "--json");
   assert.strictEqual(opened.code, 0, opened.stdout);
   assert.deepStrictEqual(stateOf(root, "add-priority").facts.coverage.map((entry) => entry.category), ["inputs", "uniqueness", "persistence", "copy", "errors"]);
 
-  // A UI file in the plan, or in the project, asks all seven.
-  const withUi = ospec(root, ...CLI_FEATURE.map((arg) => (arg === "add-priority" ? "priority-badge" : arg)), ...CORE_ASKED, "--path", "src/badge.tsx", "--json");
-  assert.strictEqual(withUi.json.error.message, "a feature must cover url-state, accessibility");
-  const web = tempRoot(t);
-  writeFile(web, "src/tasks.js", "module.exports = [];\n");
-  writeFile(web, "public/index.html", "<main></main>\n");
-  const webNext = ospec(web, "next", "--json").json.next_step.feature;
-  assert.deepStrictEqual([webNext.categories.length, webNext.omitted], [7, undefined]);
-  assert.strictEqual(ospec(tempRoot(t), "next", "--json").json.next_step.feature.categories.length, 7, "a project without code");
+  // A project without code covers all seven, with a UI or not.
+  assert.strictEqual(ospec(tempRoot(t), "next", "--json").json.next_step.feature.categories.length, 7);
+  const page = tempRoot(t);
+  writeFile(page, "index.html", "<main></main>\n");
+  const pageNext = ospec(page, "next", "--json").json.next_step.feature;
+  assert.deepStrictEqual([pageNext.categories.length, pageNext.omitted], [7, undefined]);
+  assert.strictEqual(ospec(page, ...CLI_FEATURE, ...CORE_ASKED, "--json").json.error.message, "a feature must cover url-state, accessibility");
+});
+
+// E1.117: in a project with code and a UI, the files of the change decide.
+const UI_CITES = ["--cite", "url-state=README.md:1", "--cite", "accessibility=README.md:2"];
+const ANSWER_FACTS = ["record", "gate", "--change", "add-priority", "--gate", "open-facts", "--resolve", "--answer", "normal; no; sí; sí; sí", "--source", "user", "--json"];
+
+function webProject(t) {
+  const { root, git } = project(t);
+  writeFile(root, "src/tasks.js", "module.exports = [];\n");
+  writeFile(root, "web/index.html", "<main></main>\n");
+  writeFile(root, "README.md", "The filter has no URL.\nThe badge has a label.\n");
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "web");
+  return root;
+}
+
+test("[REQ-idd-018] in a project with a UI, a feature covers url-state and accessibility only when its plan has a UI file (E1.117)", (t) => {
+  const root = webProject(t);
+  assert.deepStrictEqual(ospec(root, "next", "--json").json.next_step.feature.omitted, ["url-state", "accessibility"]);
+  const ui = ospec(root, ...CLI_FEATURE, ...CORE_ASKED, "--path", "src/tasks.js", "--path", "web/index.html", "--json");
+  assert.deepStrictEqual([ui.json.error.code, ui.json.error.message], ["facts-undeclared", "a feature must cover url-state, accessibility"]);
+  assert.match(ui.json.error.how, /--open-fact url-state:"<question>" --open-fact accessibility:"<question>"/);
+  const cli = ospec(root, ...CLI_FEATURE, ...CORE_ASKED, "--path", "src/tasks.js", "--json");
+  assert.strictEqual(cli.code, 0, cli.stdout);
+  assert.deepStrictEqual(stateOf(root, "add-priority").facts.coverage.map((entry) => entry.category), ["inputs", "uniqueness", "persistence", "copy", "errors"]);
+});
+
+test("[REQ-idd-018] check and close refuse a feature that touches a UI file until it covers the UI categories (E1.117)", (t) => {
+  const root = webProject(t);
+  assert.strictEqual(ospec(root, ...CLI_FEATURE, ...CORE_ASKED, "--path", "src/tasks.js", "--json").code, 0);
+  assert.strictEqual(ospec(root, ...ANSWER_FACTS).code, 0);
+  const refusedBy = (command) => {
+    const refused = ospec(root, command, "--change", "add-priority", "--json");
+    assert.strictEqual(refused.json.error?.code, "facts-undeclared", refused.stdout);
+    assert.strictEqual(refused.json.error.message, "web/index.html is a UI file: the feature must cover url-state, accessibility");
+    assert.ok(refused.json.error.how.startsWith('ospec record intent --change add-priority --kind feature --summary "Tasks take a priority."'), refused.json.error.how);
+  };
+  // The diff touches it.
+  writeFile(root, "src/pages.txt", "2");
+  writeFile(root, "web/index.html", "<main>[alta]</main>\n");
+  refusedBy("check");
+  // The plan names it, once the checks passed without it.
+  writeFile(root, "web/index.html", "<main></main>\n");
+  assert.strictEqual(ospec(root, "check", "--change", "add-priority", "--json").json.verdict, "ready");
+  assert.strictEqual(ospec(root, "signals", "--change", "add-priority", "--path", "web/index.html", "--json").code, 0);
+  refusedBy("close");
+  // The command of the refusal, with a cite or a question for each category.
+  const asked = ospec(root, ...CLI_FEATURE, "--open-fact", 'accessibility:¿La etiqueta lleva aria-label "alta"?', ...UI_CITES.slice(0, 2), "--json");
+  assert.strictEqual(asked.code, 0, asked.stdout);
+  assert.strictEqual(asked.json.next.pending_decision.gate, "open-facts");
+  assert.ok(asked.json.next.pending_decision.questions.includes('¿La etiqueta lleva aria-label "alta"?'));
+  assert.deepStrictEqual(stateOf(root, "add-priority").facts.coverage.map((entry) => entry.category), ["inputs", "uniqueness", "persistence", "copy", "url-state", "accessibility", "errors"]);
+  ospec(root, ...ANSWER_FACTS);
+  const closed = ospec(root, "close", "--change", "add-priority", "--json");
+  assert.strictEqual(closed.code, 0, closed.stdout);
+});
+
+test("[REQ-idd-018] a change raised to feature counts the UI files of the plan it already declared (E1.117)", (t) => {
+  const root = webProject(t);
+  const refactor = ["record", "intent", "--change", "add-priority", "--kind", "refactor", "--summary", "Tasks take a priority.", "--acceptance", "add --priority high stores it."];
+  assert.strictEqual(ospec(root, ...refactor, "--no-open-facts", "--basis", "The request fixes it.", "--path", "web/index.html", "--json").code, 0);
+  const raised = ospec(root, ...CLI_FEATURE, ...CORE_ASKED, "--json");
+  assert.strictEqual(raised.json.error.message, "a feature must cover url-state, accessibility");
+  assert.strictEqual(stateOf(root, "add-priority").intent.kind, "refactor", "the refused raise writes nothing");
+  const covered = ospec(root, ...CLI_FEATURE, ...CORE_ASKED, ...UI_CITES, "--json");
+  assert.strictEqual(covered.code, 0, covered.stdout);
+  // The replay of a recorded feature stays a no-op.
+  assert.strictEqual(ospec(root, ...CLI_FEATURE, ...CORE_ASKED, ...UI_CITES, "--json").json.changed, false);
 });
 
 // E1.75: the question #390 asked of every feature is asked only with a

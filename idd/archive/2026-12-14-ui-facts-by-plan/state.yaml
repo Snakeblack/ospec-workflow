@@ -1,0 +1,983 @@
+{
+  "schema": "idd-state/v1",
+  "change": "ui-facts-by-plan",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (siguiente ítem del roadmap, E1.117 ui-facts-by-plan, #574: pedir url-state y accessibility cuando el plan o el diff tocan un fichero de UI; un proyecto sin código y con UI sigue pidiendo las siete. Hecho cuando: un feature que solo toca CLI en un repositorio con UI pide cinco categorías, y uno que toca UI pide siete, con tests)",
+    "requested_at": "2026-12-14T23:06:27.365Z",
+    "kind": "feature",
+    "summary": "Pedir url-state y accessibility a un feature solo cuando su plan o su diff tocan un fichero de UI",
+    "acceptance": "En un repositorio con UI y código, un feature cuyo plan solo toca la CLI pide cinco categorías y uno que toca un fichero de UI pide las siete; un proyecto sin código y con UI sigue pidiendo las siete; hay tests que lo fijan"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "En un proyecto con código y UI, ¿cuántas categorías pide un record intent de feature sin ningún --path: 5 o 7?"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Qué cuenta como código en «un proyecto sin código y con UI sigue pidiendo las 7»: solo un fichero de producto o test que no sea de UI, o también un .html, .css o .tsx?"
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "path",
+          "path": "openspec/specs/idd/spec.md",
+          "line": 2497
+        }
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué plantilla imprime ospec next antes de abrir el cambio, cuando aún no hay plan, en un proyecto con código y UI: la de 5 categorías con un aviso de que un --path de UI añade 2, o la de 7?"
+      },
+      {
+        "category": "url-state",
+        "cite": {
+          "kind": "path",
+          "path": "openspec/specs/idd/spec.md",
+          "line": 2496
+        }
+      },
+      {
+        "category": "accessibility",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/idd-facts.js",
+          "line": 24
+        }
+      },
+      {
+        "category": "errors",
+        "question": "Si un feature grabado con 5 categorías toca después un fichero de UI (ospec signals --path o el diff), ¿check y close lo rechazan hasta añadir las 2 que faltan, o no hacen nada?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "agents/idd-explorer.agent.md",
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/idd-protocol.test.js",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/idd-facts.js",
+      "scripts/lib/idd-facts.test.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/lib/idd-record.js",
+      "scripts/lib/idd-record.test.js",
+      "scripts/lib/idd-refusals.js",
+      "scripts/lib/idd-signals.js",
+      "scripts/lib/idd-signals.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.output.test.js",
+      "skills/idd/references/open-facts.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Respuesta 1a del usuario: con código y UI en el proyecto, deciden los ficheros que toca el cambio y no los del proyecto; un feature cuyo plan no nombra un fichero de UI pide cinco categorías, también cuando no declara ningún --path",
+      "Respuesta 2a: código es un fichero product o test de classifyPath que no sea de UI (UI_FILE); un proyecto cuyo único código es de UI, como un index.html, sigue pidiendo las siete",
+      "Respuesta 3a: ospec next imprime la plantilla de cinco categorías con omitted y un reason que sirva también al proyecto con UI y diga que un --path con un fichero de UI añade url-state y accessibility",
+      "Respuesta 4a: ospec check y ospec close rechazan, junto a cite-outside-plan en requireDeclaredCeremony, un feature grabado sin url-state o accessibility cuyo plan o diff toca un fichero de UI, y su how da el record intent que añade las que faltan",
+      "record intent acepta añadir a un intent de feature ya grabado solo las categorías de UI que le faltan, sin tocar las demás; una añadida como --open-fact abre el gate open-facts",
+      "Al subir un cambio a feature, record intent mira también los ficheros del plan ya grabado, no solo los --path de esa orden",
+      "La negativa de check y close reutiliza el código facts-undeclared, el mismo de record intent cuando falta una categoría, con su propio how",
+      "Repetir el intent de un feature ya grabado sigue sin cambiar nada: no mira el plan grabado, así que de un --path de UI posterior avisan check y close"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1104
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1104
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, generator, idd-engine, skills: ADR 0001, 0003, 0004, 0005, 0006, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1104
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1105
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La skill idd y el agente idd-explorer se editan solo en la fuente; cada target los recibe de la generación"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI decide qué categorías cubre un feature y las pide; la skill remite a ospec next y a la orden que da la negativa"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "Un feature solo cubre url-state y accessibility cuando su plan o su diff tocan un fichero de UI"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "check y close se niegan mientras falte una categoría de UI que el plan o el diff piden; no cambia ninguna evidencia"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "El cambio no lee ni escribe memoria entre sesiones"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo usa módulos propios y la biblioteca estándar de Node; no añade dependencias"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "Solo toca el estado de IDD; no lee ni escribe el de SDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "Una categoría de UI añadida como pregunta abre otra entrada de open-facts, que sigue las mismas reglas de la respuesta delegada"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No cambia cuándo ni a quién delega ospec next la construcción"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "conforms",
+      "reason": "El explorador sigue siendo de solo lectura y con las mismas secciones; solo cambia cuándo incluye las categorías de UI"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La plantilla de ospec next depende solo de los ficheros del proyecto, y la negativa de check y close del estado en disco y del diff"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El cambio no añade llamadas de red ni de memoria al CLI ni a las skills"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La skill y el agente cambian en la fuente y los targets se regeneran desde ella"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La regla está en projectCategories y missingUiCategories (scripts/lib/idd-facts.js), con tests en scripts/lib/idd-facts.test.js, idd-signals.test.js e idd-record.test.js; references/open-facts.md remite a ospec next, ospec check y ospec close",
+      "recorded_at": "2026-12-14T23:20:38.440Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff no añade llamadas de red ni de memoria al CLI, los hooks ni las skills; scripts/ospec.output.test.js (next, check y close incluidos), idd-next.test.js e idd-facts.test.js pasan en un espacio de red vacío (unshare -rn): 104 de 104",
+      "recorded_at": "2026-12-14T23:20:43.245Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1104,
+      "answer": "lo recomendado",
+      "source": "user",
+      "resolved_at": "2026-12-14T23:10:03.370Z",
+      "resolved_turn": 1105
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "detail": {
+        "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "detail": {
+        "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/idd-protocol.test.js",
+          "scripts/lib/idd-facts.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-signals.test.js",
+          "scripts/ospec.output.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "detail": {
+        "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "detail": {
+        "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+        "check": "ev-4",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/idd-protocol.test.js",
+          "scripts/lib/idd-facts.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-signals.test.js",
+          "scripts/ospec.output.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "detail": {
+        "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+        "runs": [
+          "run-27"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "detail": {
+        "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+        "check": "ev-7",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/idd-protocol.test.js",
+          "scripts/lib/idd-facts.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-signals.test.js",
+          "scripts/ospec.output.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+        "fitness": [
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34",
+          "run-35",
+          "run-36",
+          "run-37",
+          "run-38",
+          "run-39"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-14T23:25:07.286Z"
+    }
+  ],
+  "base": "9792ca7d2794746a446aedd2c7ad869004863f76",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0267d8695c98c0519b842bf6fa3c3fb58bb4235cf71a36b1c5538895f07c701a",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 5410,
+      "tests_passed": 5404,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:24eb938c1345b06f55917ec4a9ca4ea9f811db163811bbc3639ca148ca78f8f1",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c365684319ba03c283ae865290f1fff8633a7d3c93be270c7834da52a6dd47dc",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fb8cf38175af057f034f96743e908d4306bcb6eaae0484a31818c28585659f7c",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e063f055a96f30dda0b6704902c116648924df4c026220c8c7c7c0331c82b67a",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bfdf9b6198557ea816f6bee991ca6193104a2ceb8ce9c79cf9d0cc1ddc21dfc4",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6a47044d4179cc4b29f6c6e006be350014f0bc2ada1c812dcb78564091419b69",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d6fb59574f71e658b04d7061f1ef09826871f5b8da71b089cb268c5e066fafad",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:78b46abc99474ae9acf8fa87ce74fe70821f20a682935aa28a8dc5cc83ce9b9e",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0da53a4e86fd6cb18352dd42066bca75ff8c99871954042578324859b56be33f",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4ff9f7e9214784b26726a18c89f9e32c302b2bc947be9ed029d5b51f46349dfd",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a8ba291f28cb52d64c57adb0f59f0699032f02b16b63d7e47c2b29992a585336",
+      "tree": "sha256:ef7858a30453620bbffe819df7adac028df7c056cb2bf58238478f6ad736142f",
+      "recorded_at": "2026-12-14T23:20:07.372Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:55759d3ff40a0b436d88538baf8aee26ab4d7fb92c2cc22091f8649f33de8e83",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 5410,
+      "tests_passed": 5404,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:08555774662f2de564793ff90335a40487476ac3b9c577ef5064650cc9f75cf9",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c05411d79884ed1d0c2f407048b634d2fd0653d786b5955e26401e1b9d35cb95",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7d1d363d08e25c73b7b5f3dc6b045f13203962674564e32343b87265d003bb2c",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3882207270fee5875f8658ecb5494dc435f36a2d4a934477c2bb3bf03f06a603",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z"
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d6e0694011c7f42a4cc04cc488c111f604b91014f533d736dd427795bcfbdba0",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f7ab37477446627eba31dab8d61209ff39e2c5f0cb58b1f34ece7a7a950f0998",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:26c8ed6830829a6e1e43ad9171d2ff6ae5311e3ebd986c000d2a07159534a1b1",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9a579636b371cb95de0fbdd0c8aa9425411493836bf679c354bbd0c3a11b5751",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:27dc8985bc933a5492ffa7373ea19a13ddd46c6429851f87a18d5ce9fdc4d89b",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:92f7663473ac986b24552029352e7c9f05a84d540a05e0bceac8dd685f4f0cff",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1e5b326cc1c06bb0221e0175345414ab58ec5878a4fa18bc222e2b0b62fdd515",
+      "tree": "sha256:1cc1ab0ac9ec52135c7d4e5f09b9a545a4ce45ba8d9250a7cc561a925c93c43b",
+      "recorded_at": "2026-12-14T23:22:33.138Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-27",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:63eb26e6c40a664b875b5b2d10d9f2bc1bb838949ec30c4f3319fd5269833674",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 5410,
+      "tests_passed": 5404,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0670d442a46689f6094a9365e0784baaa7080de5d4b30321862f38c021a1a5c8",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6f2059ee380f815bfc94f221118f59324768eb6a16ea95d0c67bde0622097626",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:36026230a1a85304a971ddd77ab06910140a1cf53a9b3ddbb7652e8128cd3c9e",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:66599787647060d9e752722c73205a1af9b0fb028b62ce16fb319bb4bc24ef9f",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z"
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3f65b837684bf0e9042c2016821dd8532671e483fc46b22b272dbd3b72823692",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fa515e66efff74c81befd461e384db8e9a1a34cbdc0eafe24c2ea7fdd58acb2c",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:623723c02693c0dc4534fb690cc878e0af79182cf7ee18e28f318d45df45df59",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d847b989249d36865c63d90d70474e78b83534a8d4e8793f2ff5c7eb6ab144e0",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:165c7dc1288bf01b1ee95f82cbb04d5ed5db2d2bd084ca16bd2b74b1f4279f82",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-38",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e9c23dcb9c85e5ba07699ac7439f9e8d840227c5c0dd6b8dd9fe324b8502c088",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-39",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1ee3a141f0bf10fb8102ee4654d1ed2846a8bd35409098cf20d79e5b5cd98388",
+      "tree": "sha256:5b6de61bb3caddccc24fe2442b051a0bd053178d26a913a6e9f833adf951b7a4",
+      "recorded_at": "2026-12-14T23:25:07.085Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-14T23:25:07.286Z"
+}

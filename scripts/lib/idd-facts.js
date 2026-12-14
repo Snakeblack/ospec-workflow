@@ -19,8 +19,8 @@ const FEATURE_CATEGORIES = Object.freeze([
 ]);
 
 const CATEGORY_IDS = Object.freeze(FEATURE_CATEGORIES.map((category) => category.id));
-// The categories only a user interface has (E4.16): a project with code and
-// no UI file covers the other five, which every feature covers.
+// The categories only a user interface has (E4.16): a feature covers them when
+// it touches a UI file (E1.117), and the other five always.
 const UI_CATEGORY_IDS = Object.freeze(["url-state", "accessibility"]);
 const CORE_CATEGORY_IDS = Object.freeze(CATEGORY_IDS.filter((id) => !UI_CATEGORY_IDS.includes(id)));
 const UI_FILE = /\.(?:html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro)$/i;
@@ -37,18 +37,47 @@ const COVERAGE_RULES = [
   "A question that only names the category is refused.",
 ].join(" ");
 
+function isUiFile(file) {
+  return UI_FILE.test(file);
+}
+
 /**
- * The categories a feature of this project covers (E4.16). `files` lists the
- * project's files, or null when they cannot be read; `planPaths` the paths the
- * intent declares; `classify(path)` is classifyPath of idd-signals.js. A
- * project with code and no UI file, in its files or its plan, leaves out
- * url-state and accessibility; one without code covers all seven.
+ * The categories a feature covers (E4.16). `files` lists the project's files,
+ * or null when they cannot be read; `planPaths` the paths of the plan;
+ * `classify(path)` is classifyPath of idd-signals.js. In a project with code,
+ * a product or test file that is not a UI file, the plan decides (E1.117):
+ * without a UI file it leaves out url-state and accessibility, whatever UI the
+ * project has. A project without that code covers all seven.
  */
 function projectCategories({ files, planPaths = [], classify }) {
-  const code = Array.isArray(files) && files.some((file) => ["product", "test"].includes(classify(file)));
-  const ui = [...(files || []), ...planPaths].some((file) => UI_FILE.test(file));
-  if (!code || ui) return { categories: [...CATEGORY_IDS], omitted: [] };
-  return { categories: [...CORE_CATEGORY_IDS], omitted: [...UI_CATEGORY_IDS], reason: "the project has code and no UI file; a --path with a UI file adds them" };
+  const code = Array.isArray(files) && files.some((file) => !isUiFile(file) && ["product", "test"].includes(classify(file)));
+  if (!code || planPaths.some(isUiFile)) return { categories: [...CATEGORY_IDS], omitted: [] };
+  return { categories: [...CORE_CATEGORY_IDS], omitted: [...UI_CATEGORY_IDS], reason: "only a change that touches a UI file covers them; a --path with a UI file adds them" };
+}
+
+/**
+ * The UI categories a recorded feature leaves out although one of `paths`,
+ * its plan and its diff, is a UI file (E1.117), with the first such file, or
+ * null. A state recorded before the coverage existed owes none.
+ */
+function missingUiCategories(facts, paths) {
+  if (!Array.isArray(facts?.coverage)) return null;
+  const missing = UI_CATEGORY_IDS.filter((id) => !facts.coverage.some((entry) => entry.category === id));
+  const file = paths.find(isUiFile);
+  return missing.length > 0 && file !== undefined ? { file, missing } : null;
+}
+
+// One shell word in bash, zsh and fish: double quotes, or single quotes for a
+// value whose quotes, $, backticks or backslashes double quotes would expand.
+function shellArg(value) {
+  return /["$`\\]/.test(value) ? `'${value.replace(/'/g, "'\\''")}'` : `"${value}"`;
+}
+
+// The record intent that repeats the intent of a recorded feature, for the
+// caller to add the coverage.
+function recordedFeatureCommand({ change, intent }) {
+  const request = intent.request != null ? ` --request ${shellArg(intent.request)}` : "";
+  return `ospec record intent --change ${change} --kind feature --summary ${shellArg(intent.summary)} --acceptance ${shellArg(intent.acceptance)}${request}`;
 }
 
 // The record intent of a feature with one question per category, to fill in.
@@ -205,13 +234,14 @@ function reusedCite(entries) {
  * classifyPath of idd-signals.js; `canonical(path)` is the file the path
  * reaches inside the project, symlinks resolved, or null. `categories` are
  * the ones the project covers (projectCategories); another category is
- * accepted when given.
+ * accepted when given. `recorded` is the coverage the change already has: the
+ * UI categories it lacks may be given alone, and the rest stay as recorded.
  */
 function resolveFeatureCoverage({ categories = CATEGORY_IDS, ...input }) {
   return withHow(coverageOf(input, categories), categories);
 }
 
-function coverageOf({ openFacts = [], cites = [], quotes = [], request, readFile, classify = () => null, canonical = (file) => file }, categories) {
+function coverageOf({ openFacts = [], cites = [], quotes = [], request, readFile, classify = () => null, canonical = (file) => file, recorded = [] }, categories) {
   const found = new Map();
   for (const raw of openFacts) {
     const failed = parseOpenFact(raw, found);
@@ -224,6 +254,10 @@ function coverageOf({ openFacts = [], cites = [], quotes = [], request, readFile
   for (const raw of quotes) {
     const failed = parseQuote(raw, found, request);
     if (failed) return failed;
+  }
+  const joins = (id) => UI_CATEGORY_IDS.includes(id) && !recorded.some((entry) => entry.category === id);
+  if (found.size > 0 && [...found.keys()].every(joins)) {
+    for (const entry of recorded) found.set(entry.category, entry);
   }
   const reused = reusedCite(found.values());
   if (reused) return reused;
@@ -323,7 +357,10 @@ module.exports = {
   featureCoverageHow,
   isConcrete,
   lineCount,
+  missingUiCategories,
   projectCategories,
+  recordedFeatureCommand,
   resolveFeatureCoverage,
+  shellArg,
   testCounts,
 };

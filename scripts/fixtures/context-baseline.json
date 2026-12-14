@@ -11,7 +11,7 @@
       "default_flow_bytes": 14784,
       "memory_flow_bytes": 17732,
       "agent_read_bytes": {
-        "idd-explorer": 2668,
+        "idd-explorer": 2666,
         "idd-worker": 14039,
         "review-change": 4757,
         "review-correction": 5373,
@@ -31,7 +31,7 @@
       "default_flow_bytes": 15024,
       "memory_flow_bytes": 17972,
       "agent_read_bytes": {
-        "idd-explorer": 2810,
+        "idd-explorer": 2808,
         "idd-worker": 14157,
         "review-change": 4754,
         "review-correction": 5370,
@@ -51,7 +51,7 @@
       "default_flow_bytes": 15024,
       "memory_flow_bytes": 17972,
       "agent_read_bytes": {
-        "idd-explorer": 2663,
+        "idd-explorer": 2661,
         "idd-worker": 14010,
         "review-change": 4740,
         "review-correction": 5356,
@@ -71,7 +71,7 @@
       "default_flow_bytes": 14702,
       "memory_flow_bytes": 17650,
       "agent_read_bytes": {
-        "idd-explorer": 2676,
+        "idd-explorer": 2674,
         "idd-worker": 14035,
         "review-change": 4752,
         "review-correction": 5364,
@@ -91,7 +91,7 @@
       "default_flow_bytes": 14705,
       "memory_flow_bytes": 17653,
       "agent_read_bytes": {
-        "idd-explorer": 2694,
+        "idd-explorer": 2692,
         "idd-worker": 14028,
         "review-change": 4797,
         "review-correction": 5413,
@@ -111,7 +111,7 @@
       "default_flow_bytes": 15032,
       "memory_flow_bytes": 17980,
       "agent_read_bytes": {
-        "idd-explorer": 2629,
+        "idd-explorer": 2627,
         "idd-worker": 13942,
         "review-change": 4706,
         "review-correction": 5322,
@@ -131,7 +131,7 @@
       "default_flow_bytes": 15034,
       "memory_flow_bytes": 17982,
       "agent_read_bytes": {
-        "idd-explorer": 2713,
+        "idd-explorer": 2711,
         "idd-worker": 14037,
         "review-change": 4801,
         "review-correction": 5417,

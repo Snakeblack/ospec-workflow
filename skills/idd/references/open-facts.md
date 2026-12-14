@@ -14,12 +14,15 @@ user sees the plan of a risky change before it is built.
 - `accessibility`: accessibility.
 - `errors`: errors.
 
-A project that has code and no UI file (`.html`, `.css`, `.scss`, `.jsx`,
-`.tsx`, `.vue`, `.svelte`, `.astro` and the like) leaves out `url-state` and
-`accessibility`, unless the plan declares a UI file. A project without code
-covers all seven. Before the first `record intent`, `ospec next` prints the
-template of this project: one `--open-fact <category>:"<question>"` per
-category it covers. Fill it in.
+In a project with code, the files of the change decide: one that touches no UI
+file (`.html`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.astro` and
+the like) leaves out `url-state` and `accessibility`. A project without code, or
+with only UI files, covers all seven. Before the first `record intent`, `ospec
+next` prints the template, one `--open-fact <category>:"<question>"` per
+category: fill it in, and add the two it leaves out when a `--path` is a UI
+file. If a UI file joins the plan or the diff later, `ospec check` and `ospec
+close` refuse until you run the `record intent` of the refusal, which adds
+those two and keeps the rest.
 
 ## How each one is covered
 

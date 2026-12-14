@@ -155,7 +155,8 @@ const USAGE = `Usage:
                       (--open-fact <category>:<question> | --cite <category>=<path:line> | --quote <category>=<fragment>)...
                       categories: ${CATEGORY_IDS.join(", ")}; at least one is an --open-fact with
                       public-contract, persistent-data or security-boundary among the signals;
-                      ${UI_CATEGORY_IDS.join(" and ")} only with a UI file or no code (ospec next prints the template)
+                      ${UI_CATEGORY_IDS.join(" and ")} only with a UI file in the plan or the diff,
+                      or in a project without other code (ospec next prints the template)
                       [<plan>]: [--path <file>]... [--work-units <n>] [--decision <text>]... [--operation <op>]...
                                 [--adr <id>]... [--quality <id>]... [--security], declared as ospec signals does
   ospec record intent --change <id> --ambiguous --request <text>
@@ -376,7 +377,7 @@ function reducerFor(type, values, root) {
         if (answered && !state?.gates.some((gate) => gate.id === "ambiguous-intent")) {
           throw new UsageError(`--answer and --source resolve an ambiguous intent: change ${values.change} has none`);
         }
-        const covered = feature ? featureCoverage(root, values) : null;
+        const covered = feature ? featureCoverage(root, values, state) : null;
         const recorded = recordIntent(state, {
           base: state ? undefined : readHead(root),
           change: values.change,
@@ -690,12 +691,17 @@ function citeTarget(root, file) {
 }
 
 // The categories of the project's profile (E4.16): its files and the plan of
-// the intent decide whether url-state and accessibility apply. Returns the
-// coverage and those categories.
-function featureCoverage(root, values) {
-  const { categories } = projectCategories({ files: readProjectFiles(root), planPaths: values.path || [], classify: classifyPath });
+// the intent decide whether url-state and accessibility apply. A change that
+// becomes a feature counts the plan it already declared (E1.117); repeating
+// the intent of a feature changes nothing, so there ospec check asks for what
+// a later plan adds. Returns the coverage and those categories.
+function featureCoverage(root, values, state) {
+  const recorded = state?.intent?.kind === "feature";
+  const planPaths = [...(values.path || []), ...(recorded ? [] : state?.plan?.paths || [])];
+  const { categories } = projectCategories({ files: readProjectFiles(root), planPaths, classify: classifyPath });
   const resolved = resolveFeatureCoverage({
     categories,
+    recorded: recorded ? state.facts?.coverage : undefined,
     openFacts: values["open-fact"] || [],
     cites: values.cite || [],
     quotes: values.quote || [],

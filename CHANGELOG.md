@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Pedir url-state y accessibility a un feature solo cuando su plan o su diff tocan un fichero de UI (ui-facts-by-plan)
+
 ### Changed
 - El roadmap añade E1.137 `config-before-write`, detrás de E1.117: las órdenes de `ospec` que escriben el estado leerán la configuración antes de escribir, porque hoy guardan y después responden `ok: false` con un `idd/config.yaml` inválido (roadmap-write-then-fail)
 
