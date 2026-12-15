@@ -64,8 +64,8 @@ for (const entry of corpus.shell) {
 }
 
 // The read exemption of a file a path key names: the redaction runs in the
-// mode of the file, and a generic credential counts only in a file sensitive
-// by name.
+// mode of the file, and a placeholder or letters-only password counts only in
+// a file sensitive by name.
 for (const entry of corpus.read) {
   test(`read exemption: ${entry.name}`, () => {
     const options = redact.redactionOptionsFor([entry.file]);

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AGENTS.md` trata una ejecución de `ospec auto` como una sola entrega, de ordinario de 2 o 3 ítems, y el roadmap añade E1.138 `scan-redaction-parity` detrás de E1.137: con la censura de salida activa, una credencial genérica que el escaneo marca y la censura no tapa deja de parar la lectura (auto-run-delivery)
 
 ### Fixed
-- Con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una contraseña o un secreto que la censura deja sin tapar ya no pide confirmación fuera de un fichero sensible por nombre, y una clave privada, un token de formato conocido o una clave de proveedor con valor opaco la siguen pidiendo (E1.138) (scan-redaction-parity)
+- Con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una contraseña o un secreto que la censura deja sin tapar, un placeholder o un valor solo de letras, ya no pide confirmación fuera de un fichero sensible por nombre, y una clave privada, un token de formato conocido, una clave de proveedor con valor opaco o una contraseña que no es un placeholder y tiene forma de secreto (un `:`, un espacio, un `-` inicial o un dígito) la siguen pidiendo (E1.138) (scan-redaction-parity)
 - Un `feature` que toca una plantilla de servidor (`.cshtml`, `.razor`, `.erb`, `.ejs`, `.hbs`, `.handlebars`, `.jinja`, `.jinja2`, `.j2` o `.twig`) cubre también los hechos abiertos de estado en la URL y de accesibilidad, como uno que toca un `.html` o un `.vue` (E1.104) (ui-file-server-templates)
 
 ## [2.201.1] - 2026-12-15

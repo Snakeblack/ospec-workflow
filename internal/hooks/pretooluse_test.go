@@ -1283,8 +1283,8 @@ func TestPreToolUse_RedactionExemptionScope(t *testing.T) {
 	}
 }
 
-// E1.138: a generic credential the redaction keeps asks only in a file
-// sensitive by name. Mirrors pre-tool-use.test.js.
+// E1.138: a placeholder or letters-only password the redaction keeps asks
+// only in a file sensitive by name. Mirrors pre-tool-use.test.js.
 func TestPreToolUse_RedactionGenericCredential(t *testing.T) {
 	t.Setenv("DISABLE_AGENT_SHIELD", "")
 	t.Setenv("DISABLE_SECRET_REDACTION", "")
@@ -1305,6 +1305,7 @@ func TestPreToolUse_RedactionGenericCredential(t *testing.T) {
 	envFile := write(".env", password+` = "changeme"`+"\n")
 	keyHeader := write("notes.md", "-----BEGIN "+"PRIVATE KEY-----\n")
 	vendorKey := write("llm.py", "azure_openai_"+`key = "`+strings.Repeat("a1B2c3D4", 4)+`"`+"\n")
+	shaped := write("db.py", "db_"+password+` = "`+"aBxYkM"+":"+"aB3xY7kM"+`"`+"\n")
 	decision := func(input map[string]interface{}) string {
 		stdin, _ := json.Marshal(input)
 		got, _ := runPreToolUse(t, stdin)
@@ -1328,6 +1329,9 @@ func TestPreToolUse_RedactionGenericCredential(t *testing.T) {
 		// A vendor key the redaction keeps to leave identifiers readable still asks.
 		{"vendor key", map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": vendorKey}}, "ask"},
 		{"vendor key by Grep", map[string]interface{}{"tool_name": "Grep", "tool_input": map[string]interface{}{"pattern": "azure", "path": vendorKey}}, "ask"},
+		// A password the redaction leaves although it has a secret shape (a ':' and digits) still asks.
+		{"secret-shaped password", map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": shaped}}, "ask"},
+		{"secret-shaped password by Grep", map[string]interface{}{"tool_name": "Grep", "tool_input": map[string]interface{}{"pattern": "db", "path": shaped}}, "ask"},
 		// A shell read never has the exemption.
 		{"shell", map[string]interface{}{"tool_name": "Bash", "tool_input": map[string]interface{}{"command": "cat " + code}}, "ask"},
 	} {

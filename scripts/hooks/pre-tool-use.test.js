@@ -995,7 +995,7 @@ test("output redaction: the read exemption needs a read tool, live redaction and
   });
 });
 
-test("output redaction: a generic credential the redaction keeps asks only in a file sensitive by name (E1.138)", (t) => {
+test("output redaction: a placeholder or letters-only password the redaction keeps asks only in a file sensitive by name (E1.138)", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-redaction-generic-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   // The secret-shaped fixtures are split so that this file does not match the scan itself.
@@ -1008,6 +1008,8 @@ test("output redaction: a generic credential the redaction keeps asks only in a 
   fs.writeFileSync(keyHeader, "-----BEGIN " + "PRIVATE KEY-----\n");
   const vendorKey = path.join(root, "llm.py");
   fs.writeFileSync(vendorKey, `azure_openai_${"key"} = "${"a1B2c3D4".repeat(4)}"\n`);
+  const shaped = path.join(root, "db.py");
+  fs.writeFileSync(shaped, `db_${password} = "${"aBxYkM"}:${"aB3xY7kM"}"\n`);
   const decision = (input) => evaluateToolUse(input)?.hookSpecificOutput?.permissionDecision ?? null;
   withEnvVars({ DISABLE_AGENT_SHIELD: undefined, DISABLE_SECRET_REDACTION: undefined, OSPEC_OUTPUT_REDACTION: "1", OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () => {
     // Its only finding is a credential the redaction leaves as is: no prompt, in any read tool.
@@ -1023,6 +1025,9 @@ test("output redaction: a generic credential the redaction keeps asks only in a 
     // A vendor key the redaction keeps to leave identifiers readable still asks.
     assert.equal(decision({ tool_name: "Read", tool_input: { file_path: vendorKey } }), "ask", "vendor key");
     assert.equal(decision({ tool_name: "Grep", tool_input: { pattern: "azure", path: vendorKey } }), "ask", "vendor key by Grep");
+    // A password the redaction leaves although it has a secret shape (a ':' and digits) still asks.
+    assert.equal(decision({ tool_name: "Read", tool_input: { file_path: shaped } }), "ask", "secret-shaped password");
+    assert.equal(decision({ tool_name: "Grep", tool_input: { pattern: "db", path: shaped } }), "ask", "secret-shaped password by Grep");
     // A shell read never has the exemption.
     assert.equal(decision({ tool_name: "Bash", tool_input: { command: `cat ${code}` } }), "ask", "shell");
   });

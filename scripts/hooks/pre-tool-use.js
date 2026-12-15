@@ -426,8 +426,8 @@ function fileHoldsSecrets(filePath) {
 
 // The read exemption holds only when the redacted content leaves nothing the
 // guard asks about (an unreadable or oversized file asks): no private key, no
-// known token and no generic credential, except a password outside a file
-// sensitive by name (isCoveredByRedaction).
+// known token and no generic credential, except a placeholder or letters-only
+// password outside a file sensitive by name (isCoveredByRedaction).
 // The mode of the file counts only when PostToolUse will use it too (`named`:
 // a path key of the call names the file); a file named any other way, as the
 // glob of a search, is redacted in normal mode. Its name counts either way.

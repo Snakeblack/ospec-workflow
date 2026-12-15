@@ -17,6 +17,10 @@ const redactionMarkerPrefix = "[REDACTED:"
 
 var redactionMarkerRe = regexp.MustCompile(`\[REDACTED:[a-z0-9-]+\]`)
 
+// lettersOnlyRe: solo letras (también la `ñ`), unidas a lo sumo por un `-`,
+// `_` o `.` interior.
+var lettersOnlyRe = regexp.MustCompile(`^\p{L}+(?:[-_.]\p{L}+)*$`)
+
 func redactionMarker(kind string) string {
 	return redactionMarkerPrefix + kind + "]"
 }
@@ -489,9 +493,10 @@ func containsRedactionMarker(text string) bool {
 // Ni una clave privada, ni un token de formato conocido, ni una credencial
 // genérica sin tapar quedan cubiertos. La excepción es el valor de una
 // contraseña o un secreto (nombre human) fuera de un fichero sensible por su
-// nombre (sensitiveName, como un `.env`): la censura lo dejó porque no tiene
-// forma de secreto. El `key` con un prefijo desconocido sigue contando (ver
-// secret-redact.js).
+// nombre (sensitiveName, como un `.env`) que no tiene forma de secreto: un
+// placeholder (isPlaceholder) o solo letras (lettersOnlyRe). El que la
+// censura deja aunque la tiene y el `key` con un prefijo desconocido siguen
+// contando (ver secret-redact.js).
 func isCoveredByRedaction(content string, options redactOptions, sensitiveName bool) bool {
 	text, kinds := redactSecrets(content, options)
 	// A private key is never covered: a partial read (offset, Grep) returns
@@ -507,10 +512,15 @@ func isCoveredByRedaction(content string, options redactOptions, sensitiveName b
 		}
 	}
 	for _, match := range findGenericCredentials(text) {
-		if containsRedactionMarker(match) || (!sensitiveName && credentialClass(match) == "human") {
+		if containsRedactionMarker(match) {
 			continue
 		}
-		return false
+		if sensitiveName || credentialClass(match) != "human" {
+			return false
+		}
+		if value := credentialValue(match); !isPlaceholder(value, true) && !lettersOnlyRe.MatchString(value) {
+			return false
+		}
 	}
 	return true
 }

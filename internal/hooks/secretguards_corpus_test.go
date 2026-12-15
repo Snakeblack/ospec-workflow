@@ -92,8 +92,8 @@ func TestSecretGuards_SharedCorpus(t *testing.T) {
 		}
 	}
 	// The read exemption of a file a path key names: the redaction runs in
-	// the mode of the file, and a generic credential counts only in a file
-	// sensitive by name.
+	// the mode of the file, and a placeholder or letters-only password counts
+	// only in a file sensitive by name.
 	for _, tc := range corpus.Read {
 		options := redactOptionsFor([]string{tc.File}, nil)
 		if got := isCoveredByRedaction(expandCorpus(tc.Input), options, options.sensitiveFile); got != tc.Covered {

@@ -172,6 +172,16 @@ func credentialClass(assignment string) string {
 	return nameClass(m[1])
 }
 
+// credentialValue: el valor de una asignación que devuelve
+// findGenericCredentials, o "" si no lo es.
+func credentialValue(assignment string) string {
+	m := genericAssignmentRe.FindStringSubmatch(assignment)
+	if m == nil {
+		return ""
+	}
+	return m[2]
+}
+
 // findGenericCredentials devuelve las asignaciones genéricas de content que
 // cuentan como credencial: nombre human con cualquier valor, machine con
 // forma de secreto, y generic o unqualified con un token opaco.

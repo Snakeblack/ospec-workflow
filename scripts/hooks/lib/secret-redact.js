@@ -39,6 +39,7 @@ const {
   MARKER_PREFIX,
   classifySensitiveFile,
   credentialClass,
+  credentialValue,
   findGenericCredentials,
   isConfigFile,
   isOpaqueToken,
@@ -306,6 +307,9 @@ function containsRedactionMarker(text) {
   return typeof text === "string" && MARKER_RE.test(text);
 }
 
+// Solo letras (también la `ñ`), unidas a lo sumo por un `-`, `_` o `.` interior.
+const LETTERS_ONLY = /^\p{L}+(?:[-_.]\p{L}+)*$/u;
+
 /**
  * True cuando, tras censurar `content`, no queda nada por lo que PreToolUse
  * deba preguntar antes de leer; solo entonces deja de preguntar. Una clave
@@ -314,10 +318,11 @@ function containsRedactionMarker(text) {
  * formato conocido que quede tras censurar, ni una credencial genérica sin
  * tapar. La excepción es el valor de una contraseña o un secreto (nombre
  * `human`) fuera de un fichero sensible por su nombre (`sensitiveName`, como
- * un `.env`): la censura lo dejó porque no tiene forma de secreto (un
- * placeholder, solo letras, un `:` sin tramo opaco). El `key` con un prefijo
- * desconocido sigue contando: la censura lo deja para no ocultar
- * identificadores, no porque no sea secreto.
+ * un `.env`) que no tiene forma de secreto: un placeholder (isPlaceholder) o
+ * solo letras (LETTERS_ONLY). El que la censura deja aunque la tiene (un `:`
+ * sin tramo opaco, un `-` inicial, un blanco, un valor corto con dígitos)
+ * sigue contando. El `key` con un prefijo desconocido también: la censura lo
+ * deja para no ocultar identificadores, no porque no sea secreto.
  */
 function isCoveredByRedaction(content, options = {}, sensitiveName = false) {
   const { text, kinds } = redactSecrets(content, options);
@@ -325,8 +330,12 @@ function isCoveredByRedaction(content, options = {}, sensitiveName = false) {
   for (const { regex } of KNOWN_TOKEN_PATTERNS) {
     if (regex.test(text)) return false;
   }
-  return findGenericCredentials(text).every((assignment) => containsRedactionMarker(assignment)
-    || (!sensitiveName && credentialClass(assignment) === "human"));
+  return findGenericCredentials(text).every((assignment) => {
+    if (containsRedactionMarker(assignment)) return true;
+    if (sensitiveName || credentialClass(assignment) !== "human") return false;
+    const value = credentialValue(assignment);
+    return isPlaceholder(value) || LETTERS_ONLY.test(value);
+  });
 }
 
 /**

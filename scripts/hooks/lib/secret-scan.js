@@ -192,6 +192,12 @@ function credentialClass(assignment) {
   return match ? nameClass(match[1]) : null;
 }
 
+/** El valor de una asignación que devuelve findGenericCredentials, o null. */
+function credentialValue(assignment) {
+  const match = new RegExp(GENERIC_ASSIGNMENT_REGEX.source).exec(assignment);
+  return match ? match[2] : null;
+}
+
 /**
  * Las asignaciones genéricas de `content` que cuentan como credencial: nombre
  * `human` con cualquier valor, `machine` con forma de secreto, y `generic` o
@@ -353,6 +359,7 @@ module.exports = {
   scanContentForSecrets,
   scanFileForSecrets,
   credentialClass,
+  credentialValue,
   findGenericCredentials,
   isOpaqueToken,
   isPlaceholder,
