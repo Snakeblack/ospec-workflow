@@ -7,9 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.202.0] - 2026-12-15
+
 ### Added
-- `ospec record intent` rechaza una cita de código cuyo fichero no está en el plan ni en el diff antes de que se construya nada, y `ospec check` avisa cuando la línea citada ya no dice lo mismo, con la línea donde está ahora si solo se movió (E1.118) (cites-checked-at-record)
-- Un `refactor` cuyo plan declara un documento de contrato recibe al registrarlo, en `ospec record intent` y `ospec signals`, un aviso con la orden que sube el kind, en vez de enterarse del rechazo `kind-mismatch` en `ospec check`, y `ospec record intent` con plan devuelve los avisos de un mapa de componentes o de conocimiento roto, como `ospec signals` (E1.91) (refactor-contract-warning)
+- `ospec record intent` rechaza una cita de código cuyo fichero no está en el plan ni en el diff antes de que se construya nada, y `ospec check` avisa cuando la línea citada ya no dice lo mismo (E1.118, #575) (cites-checked-at-record)
+  - **Por qué**: una cita fuera del plan solo se rechazaba en `check` y `close`, cuando el cambio ya estaba hecho, y una cita cuya línea cambiaba después seguía dándose por buena
+  - **Al registrar**: `record intent` rechaza sin escribir nada, con `cite-outside-plan`, una cita de código cuyo fichero no está en el `--path` de la misma orden, en el plan ni en el diff; el `how` añade el `--path` a la misma orden en un cambio nuevo
+  - **En `check`**: cada cita nueva guarda la huella sha256 de su línea, sin espacios en los extremos ni el `\r` final, así que reindentarla o pasarla a CRLF no avisa. Si la línea ya no dice lo mismo, `check` avisa con `cite <categoría>=<fichero>:<línea> no longer reads as recorded`, la línea a la que se movió si solo se movió y el remedio
+  - **Compatibilidad**: una cita guardada antes, sin huella, sigue siendo válida y `check` no la comprueba; un `record intent` repetido con la misma cita conserva la entrada guardada
+- Un `refactor` cuyo plan declara un documento de contrato recibe el aviso al registrarlo, con la orden que sube el kind, en vez de enterarse del rechazo `kind-mismatch` en `ospec check` (E1.91, #520) (refactor-contract-warning)
+  - **El aviso**: `record intent` y `signals` lo dan una vez por orden, con todos los documentos de contrato del plan grabado, mientras el kind sea `refactor`, también en una repetición sin cambios; las rutas del diff siguen siendo cosa de `check`
+  - **De paso**: `record intent` con plan devuelve también los avisos de un mapa de componentes o de conocimiento que no se lee o no valida, como ya hacía `signals`
+
+**Verificación directa**: `node scripts/check.js` (5463 tests pasando, 0 fallos y 6 omitidos) y `node scripts/check.js --release` en verde.
 
 ## [2.201.2] - 2026-12-15
 
