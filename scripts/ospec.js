@@ -70,6 +70,7 @@ const {
   recordAbandon,
   recordAssumption,
   recordChangelog,
+  recordCommitMessage,
   recordCompletes,
   requireCompletable,
   recordAttestation,
@@ -166,6 +167,9 @@ const USAGE = `Usage:
   ospec record assumption --change <id> --text <text>
   ospec record changelog --change <id> (--line <text> | --clear)
                          the line ospec close writes to the changelog in place of the summary of the intent
+  ospec record commit-message --change <id> (--subject <text> [--body <text>] | --clear)
+                              the commit message ospec auto commits the closed change with, and close returns:
+                              a Conventional Commits subject and a body, neither crediting an AI model or tool
   ospec record completes --change <id> (--of <closed change> | --clear)
                          a follow-up of a closed change whose entry is still under [Unreleased]:
                          it passes its whole ceremony and adds no changelog entry of its own
@@ -286,6 +290,8 @@ const OPTIONS = {
   quote: { type: "string", multiple: true },
   text: { type: "string" },
   line: { type: "string" },
+  subject: { type: "string" },
+  body: { type: "string" },
   clear: { type: "boolean" },
   of: { type: "string" },
   answer: { type: "string" },
@@ -421,6 +427,10 @@ function reducerFor(type, values, root) {
     case "changelog":
       if (Boolean(values.clear) === (values.line !== undefined)) throw new UsageError("record changelog needs --line <text> or --clear");
       return existing((state) => recordChangelog(state, { line: values.line, clear: values.clear }));
+    case "commit-message":
+      if (Boolean(values.clear) === (values.subject !== undefined)) throw new UsageError("record commit-message needs --subject <text> [--body <text>] or --clear");
+      if (values.clear && values.body !== undefined) throw new UsageError("record commit-message --clear takes no --body");
+      return existing((state) => recordCommitMessage(state, { subject: values.subject, body: values.body, clear: values.clear }));
     case "completes":
       if (Boolean(values.clear) === (values.of !== undefined)) throw new UsageError("record completes needs --of <closed change> or --clear");
       // The closed change and its entry are read from the project; a change
@@ -1447,6 +1457,8 @@ async function close(root, values) {
       // Each answer an automatic run recorded (REQ-idd-030); compact JSON
       // leaves the empty list out.
       delegated_answers: delegatedAnswers(state),
+      // The message the change recorded for its commit (E1.140).
+      ...(state.commit_message ? { commit_message: state.commit_message } : {}),
       ...(warnings.length ? { warnings } : {}),
       records: readKnowledgeRecords(root, state, archive.destination),
       ...(delivery ?? closeDelivery(root, state, { write: false })),
@@ -2336,7 +2348,7 @@ function describeClose(result) {
   const delegated = result.delegated_answers?.length ? `\ndelegated answers: ${describeDelegated(result.delegated_answers)}` : "";
   const body = `${line}\nassumptions:\n${listed}${reviews}${delegated}`;
   const records = result.records || [];
-  const lines = [body, ...(result.warnings || []).map((warning) => `warning: ${warning}`), ...describeCloseDelivery(result), ...describeChecksCover(result.checks_cover)];
+  const lines = [body, ...(result.warnings || []).map((warning) => `warning: ${warning}`), ...describeCloseDelivery(result), ...(result.commit_message ? [`commit: ${result.commit_message.subject}`] : []), ...describeChecksCover(result.checks_cover)];
   // Each topic, since agents read the text (E1.47); --json adds the rest.
   if (records.length) {
     lines.push(`${records.length} knowledge record(s) to keep in cross-session memory under its topic; summary and provenance: ospec close --change ${result.change} --json`);

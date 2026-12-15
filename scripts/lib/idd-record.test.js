@@ -14,6 +14,7 @@ const {
   requireAskedRisk,
   recordAssumption,
   recordChangelog,
+  recordCommitMessage,
   recordCompletes,
   recordAttestation,
   recordBase,
@@ -1331,6 +1332,38 @@ test("[REQ-idd-025] a changelog line is folded to one line, replaced by the next
   assert.deepStrictEqual(declared.state.intent, open.intent, "the intent stays as recorded");
   assertCode(() => recordChangelog(open, { line: " " }), "changelog-line-required");
   assertCode(() => recordChangelog({ ...declared.state, status: "closed" }, { line: "Late." }), "change-closed");
+});
+
+// A line that credits an AI model or tool, composed at run time so no file
+// holds one literally.
+const TOOL = ["Cla", "ude"].join("");
+const CREDIT_TRAILER = `${["Co", "Authored", "By"].join("-")}: ${TOOL} <noreply@example.com>`;
+const CREDIT_PHRASE = [["Gene", "rated"].join(""), "with", TOOL, "Code"].join(" ");
+
+test("[REQ-idd-025] a commit message is a Conventional Commits subject and an optional body, replaced by the next (E1.140)", () => {
+  const open = recordIntent(null, { ...BUG_INTENT, change: "fix-pages" }).state;
+  const body = "Las entregas reescribían cada commit a mano.\n\n- `ospec auto` confirma con el mensaje registrado (E1.140).\n- Sin mensaje, sigue con el de hoy.";
+  const declared = recordCommitMessage(open, { subject: "  fix(idd): confirmar el cambio con su mensaje ", body: `\r\n  \r\n${body.replace(/\n/g, "\r\n")} \r\n\r\n` });
+  assert.deepStrictEqual([declared.changed, declared.state.commit_message], [true, { subject: "fix(idd): confirmar el cambio con su mensaje", body }]);
+  assert.strictEqual(recordCommitMessage(declared.state, { subject: "fix(idd): confirmar el cambio con su mensaje", body }).changed, false);
+  assert.deepStrictEqual(recordCommitMessage(declared.state, { subject: "test(hooks)!: aislar los tests", body: " \n " }).state.commit_message, { subject: "test(hooks)!: aislar los tests" });
+  for (const subject of ["feat: añadir la orden", "docs(roadmap): poner E1.140 en done", "refactor!: quitar el alias"]) {
+    assert.strictEqual(recordCommitMessage(open, { subject }).state.commit_message.subject, subject);
+  }
+  assert.ok(!("commit_message" in recordCommitMessage(declared.state, { clear: true }).state));
+  assert.strictEqual(recordCommitMessage(open, { clear: true }).changed, false);
+  assert.deepStrictEqual(declared.state.intent, open.intent, "the intent stays as recorded");
+
+  assertCode(() => recordCommitMessage(open, { subject: " " }), "commit-subject-required");
+  for (const subject of ["confirmar el cambio", "fix confirmar el cambio", "fix:confirmar", "fix(): confirmar", "fix(i dd): confirmar", "feature: confirmar", "Fix: confirmar", "fix: confirmar\notra línea"]) {
+    assertCode(() => recordCommitMessage(open, { subject }), "commit-subject-invalid");
+  }
+  // The rule of the commit-msg hook, in the subject or in the body; naming a tool is no credit.
+  assertCode(() => recordCommitMessage(open, { subject: "fix: confirmar", body: `Por qué.\n\n${CREDIT_TRAILER}` }), "commit-message-attribution");
+  assertCode(() => recordCommitMessage(open, { subject: "fix: confirmar", body: CREDIT_PHRASE }), "commit-message-attribution");
+  assertCode(() => recordCommitMessage(open, { subject: `fix: confirmar 🤖` }), "commit-message-attribution");
+  assert.strictEqual(recordCommitMessage(open, { subject: `fix(${TOOL.toLowerCase()}): leer su transcript` }).changed, true);
+  assertCode(() => recordCommitMessage({ ...declared.state, status: "closed" }, { subject: "fix: tarde" }), "change-closed");
 });
 
 test("[REQ-idd-025] a changelog line keeps the spaces of its code spans and the change id it ends with (#577)", () => {

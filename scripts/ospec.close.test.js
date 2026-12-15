@@ -57,6 +57,25 @@ test("a documentation change closes without review and is archived by date", (t)
   assert.match(ospec(root, "close", "--change", "fix-readme").stdout, /already archived in idd\/archive\//);
 });
 
+test("[REQ-idd-025] close returns the commit message the change recorded, and nothing without one (E1.140)", (t) => {
+  const { root } = project(t);
+  ospec(root, ...OPEN_DOCS);
+  const message = { subject: "docs(readme): corregir la errata", body: "Por qué.\n\n- Qué cambia (E1.140)." };
+  assert.strictEqual(ospec(root, "record", "commit-message", "--change", "fix-readme", "--subject", message.subject, "--body", message.body).code, 0);
+  assert.match(ospec(root, "record", "commit-message", "--change", "fix-readme", "--clear", "--body", "x").stderr, /--clear takes no --body/);
+  writeFile(root, "src/pages.txt", "2");
+  assert.strictEqual(ospec(root, "check", "--change", "fix-readme", "--json").json.verdict, "ready");
+  const closed = ospec(root, "close", "--change", "fix-readme", "--json");
+  assert.deepStrictEqual(closed.json.commit_message, message);
+  assert.match(ospec(root, "close", "--change", "fix-readme").stdout, /\ncommit: docs\(readme\): corregir la errata\n/);
+
+  const other = project(t).root;
+  ospec(other, ...OPEN_DOCS);
+  writeFile(other, "src/pages.txt", "2");
+  assert.strictEqual(ospec(other, "check", "--change", "fix-readme", "--json").json.verdict, "ready");
+  assert.ok(!("commit_message" in ospec(other, "close", "--change", "fix-readme", "--json").json));
+});
+
 // E3.5 knowledge records (REQ-idd-024): close derives them from the archive.
 test("close returns the decisions of the archived change as knowledge records", (t) => {
   const { root } = project(t);

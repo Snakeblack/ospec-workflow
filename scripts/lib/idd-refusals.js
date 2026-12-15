@@ -30,6 +30,9 @@ const REFUSALS = Object.freeze({
   "completes-released": "ospec record completes --change <id> --clear, so this change writes its own entry under [Unreleased]",
   "completes-without-changelog": "declare delivery.changelog in idd/config.yaml first, or leave the change without a follow-up declaration: close writes no entry there",
   "changelog-line-required": 'ospec record changelog --change <id> --line "<the line the changelog publishes>", or --clear to return to the summary of the intent',
+  "commit-subject-required": 'ospec record commit-message --change <id> --subject "<type>(<scope>): <summary>" [--body "<why, and what changes>"], or --clear to commit with <type>: <summary of the intent>',
+  "commit-subject-invalid": 'ospec record commit-message --change <id> --subject "<type>(<scope>): <summary>", one line whose type is build, chore, ci, docs, feat, fix, perf, refactor, revert, style or test; the scope and a ! before the colon are optional',
+  "commit-message-attribution": "record the message again without the line that credits an AI model or tool (rules/no-model-attribution.instructions.md): naming one the change is about, as in fix(claude): …, is no credit",
   "attestation-conflict": `nothing to record: the fitness evidence already recorded stands; ${NEXT}`,
   "base-missing": "a change opened before the first commit diffs against the empty tree and has no base to move: close it as it is",
   "base-not-descendant":

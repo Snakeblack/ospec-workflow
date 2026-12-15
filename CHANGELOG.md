@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- La sesión registra el mensaje de commit del cambio con `ospec record commit-message`, que el CLI valida, y `ospec auto` confirma con él el cambio cerrado (E1.140) (auto-commit-message)
+
 ## [2.205.0] - 2026-12-15
 
 ### Added

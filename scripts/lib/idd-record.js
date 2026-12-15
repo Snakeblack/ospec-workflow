@@ -39,6 +39,7 @@ const {
   unaskedRisk,
 } = require("./idd-contract.js");
 const { foldLine } = require("./idd-changelog.js");
+const { findAttribution } = require("../hooks/commit-msg-hook.js");
 const { factsFromCoverage } = require("./idd-facts.js");
 const { normalizePath } = require("./idd-impact.js");
 
@@ -978,6 +979,38 @@ function recordChangelog(state, { line, clear = false } = {}) {
   return { state: { ...structuredClone(state), changelog_line: folded }, changed: true };
 }
 
+// The types of a Conventional Commits subject, those of commitlint's
+// conventional configuration; the scope and the `!` are optional.
+const COMMIT_TYPES = Object.freeze(["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"]);
+const COMMIT_SUBJECT = new RegExp(`^(?:${COMMIT_TYPES.join("|")})(?:\\([^()\\s]+\\))?!?: \\S`);
+
+// The commit message of the change (E1.140), which `ospec auto` commits the
+// closed change with and close returns: a subject of one Conventional Commits
+// line and an optional body, its line breaks as LF and without blank lines at
+// either end. Neither may credit an AI model or tool, by the rule of the
+// commit-msg hook. The last one replaces the one before, and `clear` removes it.
+function recordCommitMessage(state, { subject, body, clear = false } = {}) {
+  requireOpen(state);
+  if (isIntentAmbiguous(state)) refuse("ambiguous-intent-open", "no commit message is declared while the intent is ambiguous");
+  if (clear) {
+    if (!("commit_message" in state)) return unchanged(state);
+    const next = structuredClone(state);
+    delete next.commit_message;
+    return { state: next, changed: true };
+  }
+  requireText(subject, "commit-subject-required", "a commit message needs a subject");
+  const line = subject.trim();
+  if (/[\r\n]/.test(line) || !COMMIT_SUBJECT.test(line)) {
+    refuse("commit-subject-invalid", `the subject ${JSON.stringify(line)} is not one line of the form <type>(<scope>): <summary>, with a type among ${COMMIT_TYPES.join(", ")}`);
+  }
+  const text = typeof body === "string" ? body.replace(/\r\n?/g, "\n").replace(/^(?:[ \t]*\n)+/, "").trimEnd() : "";
+  const credited = findAttribution(text ? `${line}\n${text}` : line);
+  if (credited !== null) refuse("commit-message-attribution", `the commit message credits an AI model or tool in the line ${JSON.stringify(credited)}`);
+  const message = text ? { subject: line, body: text } : { subject: line };
+  if (sameJson(state.commit_message, message)) return unchanged(state);
+  return { state: { ...structuredClone(state), commit_message: message }, changed: true };
+}
+
 // What refuses a follow-up of `of` (#513), read from the project in `target`:
 // whether a changelog is declared, the archived state of `of` and whether its
 // entry is still under ## [Unreleased].
@@ -1018,6 +1051,7 @@ module.exports = {
   IddRecordError,
   recordAssumption,
   recordChangelog,
+  recordCommitMessage,
   recordCompletes,
   requireCompletable,
   recordAttestation,

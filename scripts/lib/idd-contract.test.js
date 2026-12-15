@@ -829,6 +829,15 @@ test("[REQ-idd-003] changelog_line is optional and one line of text (#512)", () 
   }
 });
 
+test("[REQ-idd-003] commit_message is optional, a subject of one line and an optional body (E1.140)", () => {
+  for (const good of [{ subject: "fix(idd): confirmar" }, { subject: "fix(idd): confirmar", body: "Por qué.\n\n- Qué." }]) {
+    assert.deepStrictEqual(contract.validateState(validState({ commit_message: good })), { ok: true, errors: [] });
+  }
+  for (const bad of ["fix: confirmar", null, [], {}, { subject: " " }, { subject: "fix: a\nb" }, { subject: "fix: a", body: "" }, { subject: "fix: a", body: 3 }, { subject: "fix: a", trailer: "x" }]) {
+    assert.strictEqual(contract.validateState(validState({ commit_message: bad })).ok, false, JSON.stringify(bad));
+  }
+});
+
 test("[REQ-idd-003] completes is optional and names another change (#513)", () => {
   assert.deepStrictEqual(contract.validateState(validState({ completes: "other-change" })), { ok: true, errors: [] });
   for (const bad of ["", 3, null, validState().change]) {

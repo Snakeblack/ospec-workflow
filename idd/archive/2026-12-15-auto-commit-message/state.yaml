@@ -1,0 +1,472 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-commit-message",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.140 auto-commit-message de docs/roadmaps/harness-evolution.md (su sección «### E1.140») como un cambio IDD con id auto-commit-message, cumpliendo su Alcance y su «Hecho cuando». Un mensaje con asunto <tipo>(<ámbito>): <resumen> y un cuerpo en español que dice el porqué y, en viñetas, qué cambia, citando el ítem del roadmap, debe pasar la validación. Las reglas de atribución son las de rules/no-model-attribution.instructions.md, con el mismo findAttribution que usa el hook commit-msg, sin reglas nuevas.",
+    "requested_at": "2026-12-15T15:24:11.998Z",
+    "kind": "feature",
+    "summary": "registrar el mensaje de commit que usa ospec auto al confirmar",
+    "acceptance": "Con un host simulado, el commit de ospec auto lleva el mensaje registrado con ospec record commit-message; uno con atribución o sin formato Conventional Commits se rechaza al registrarlo; sin mensaje registrado, el commit sigue siendo <tipo>: <resumen>."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué formato exige la orden al asunto (qué tipos admite, si el ámbito y el ! son opcionales, si tiene longitud máxima, una sola línea) y al cuerpo (obligatorio u opcional, de varias líneas, cómo se normaliza)?"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿El tipo del asunto tiene que coincidir con el kind del cambio (bug→fix, feature→feat, refactor→refactor, docs→docs) o vale cualquier tipo admitido, como test(hooks) en un bug?"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Dónde vive el mensaje (un campo opcional de state.yaml que pasa al archivo con close) y cuándo se registra: solo con el cambio abierto, antes de close, sustituyendo el último al anterior, con --clear para quitarlo?"
+      },
+      {
+        "category": "copy",
+        "question": "Fuera de ospec auto, ¿devuelve close el mensaje registrado (un campo commit_message en el resultado JSON y una línea en el texto) para el commit que hace la sesión?"
+      },
+      {
+        "category": "errors",
+        "question": "¿Con qué códigos se rechaza un mensaje inválido (asunto vacío, de varias líneas o sin formato Conventional Commits; atribución en asunto o cuerpo, con la línea encontrada) y qué hace el conductor si el mensaje del estado archivado falla?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/entrega.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/idd-contract.js",
+      "scripts/lib/idd-contract.test.js",
+      "scripts/lib/idd-record.js",
+      "scripts/lib/idd-record.test.js",
+      "scripts/lib/idd-refusals.js",
+      "scripts/ospec.close.test.js",
+      "scripts/ospec.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La validación del asunto y de la atribución vive en recordCommitMessage de idd-record.js, que importa findAttribution de scripts/hooks/commit-msg-hook.js; el contrato del estado solo comprueba la forma del campo, para no atar validateState al hook.",
+      "El conductor pasa asunto y cuerpo a git commit como dos -m, así que git los separa con una línea en blanco y los hooks del usuario siguen siendo la última barrera."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1180
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1180
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, cli, idd-engine: ADR 0003, 0004, 0005, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1180
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1181
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/idd-store.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1181
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La validación del mensaje (formato Conventional Commits y atribución con findAttribution) la decide el CLI en ospec record commit-message, con tests en scripts/lib/idd-record.test.js; ninguna skill la describe por su cuenta."
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia la ceremonia ni las señales: la orden no abre gates ni obligaciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "El cierre sigue ligado a la evidencia: close solo devuelve el mensaje registrado, y el conductor confirma solo un cambio que close archivó."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas: reutiliza findAttribution de scripts/hooks/commit-msg-hook.js, que el runtime ya distribuye."
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "El mensaje vive en idd/<cambio>/state.yaml y su archivo; no toca openspec/ ni el modo SDD."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Las respuestas delegadas no cambian: la orden no abre ni responde gates."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No cambia el reparto entre la sesión principal y el worker."
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No cambia la lectura previa del explorador."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El mensaje queda en el disco (state.yaml y su archivo), así que el conductor lo lee al confirmar sin depender de la conversación."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La orden y el commit del conductor no añaden llamadas de red."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "recordCommitMessage valida en el CLI el asunto y la atribución, y sus tests están en scripts/lib/idd-record.test.js; ninguna skill describe la regla.",
+      "recorded_at": "2026-12-15T15:24:57.042Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "La orden solo lee y escribe state.yaml, y el conductor solo llama a git commit en local: ninguna llamada de red nueva en el CLI, los hooks ni las skills.",
+      "recorded_at": "2026-12-15T15:24:57.271Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1180,
+      "recommendations": [
+        {
+          "question": "¿Qué formato exige la orden al asunto (qué tipos admite, si el ámbito y el ! son opcionales, si tiene longitud máxima, una sola línea) y al cuerpo (obligatorio u opcional, de varias líneas, cómo se normaliza)?",
+          "answer": "Asunto de una sola línea con la forma <tipo>(<ámbito>)!: <resumen>: el tipo, uno de build, chore, ci, docs, feat, fix, perf, refactor, revert, style o test (los de la convención de Conventional Commits que usa commitlint); el ámbito entre paréntesis y el ! opcionales; un espacio tras los dos puntos y un resumen no vacío; sin longitud máxima. Se recortan sus espacios de los extremos. El cuerpo es opcional y de varias líneas: sus saltos CRLF pasan a LF, se quitan las líneas en blanco del principio y del final, y un cuerpo solo de espacios cuenta como ausente."
+        },
+        {
+          "question": "¿El tipo del asunto tiene que coincidir con el kind del cambio (bug→fix, feature→feat, refactor→refactor, docs→docs) o vale cualquier tipo admitido, como test(hooks) en un bug?",
+          "answer": "No tiene que coincidir: vale cualquier tipo admitido. El kind decide la sección del changelog y el tipo dice qué es el commit; en las entregas del 2026-12-15 un bug se confirmó como test(hooks)."
+        },
+        {
+          "question": "¿Dónde vive el mensaje (un campo opcional de state.yaml que pasa al archivo con close) y cuándo se registra: solo con el cambio abierto, antes de close, sustituyendo el último al anterior, con --clear para quitarlo?",
+          "answer": "Un campo opcional commit_message de state.yaml, con subject y, si lo hay, body, que pasa al archivo con close como el resto del estado. Se registra con ospec record commit-message --change <id> --subject <asunto> [--body <cuerpo>] mientras el cambio está abierto, antes de close, como record changelog: el último sustituye al anterior, el mismo no cambia nada, --clear lo quita, y un cambio cerrado o con el intent ambiguo se rechaza como en todo record. No abre ningún gate."
+        },
+        {
+          "question": "Fuera de ospec auto, ¿devuelve close el mensaje registrado (un campo commit_message en el resultado JSON y una línea en el texto) para el commit que hace la sesión?",
+          "answer": "Sí: cuando hay mensaje registrado, close devuelve commit_message (subject y body) en el resultado y el texto lo muestra en una línea commit: <asunto>; sin mensaje, close no devuelve nada nuevo."
+        },
+        {
+          "question": "¿Con qué códigos se rechaza un mensaje inválido (asunto vacío, de varias líneas o sin formato Conventional Commits; atribución en asunto o cuerpo, con la línea encontrada) y qué hace el conductor si el mensaje del estado archivado falla?",
+          "answer": "commit-subject-required para un asunto vacío o solo de espacios; commit-subject-invalid para uno de varias líneas o sin la forma Conventional Commits, con la forma esperada en el remedio; commit-message-attribution cuando findAttribution encuentra una línea en el asunto o en el cuerpo, citándola. Nada se escribe al rechazar. El contrato del estado solo comprueba la forma del campo (asunto de una línea, cuerpo de texto); el conductor usa el mensaje tal como quedó registrado, y los hooks de git del usuario siguen siendo la última barrera: un commit rechazado falla como commit-failed, como hoy."
+        }
+      ],
+      "answer": "¿Qué formato exige la orden al asunto (qué tipos admite, si el ámbito y el ! son opcionales, si tiene longitud máxima, una sola línea) y al cuerpo (obligatorio u opcional, de varias líneas, cómo se normaliza)? → Asunto de una sola línea con la forma <tipo>(<ámbito>)!: <resumen>: el tipo, uno de build, chore, ci, docs, feat, fix, perf, refactor, revert, style o test (los de la convención de Conventional Commits que usa commitlint); el ámbito entre paréntesis y el ! opcionales; un espacio tras los dos puntos y un resumen no vacío; sin longitud máxima. Se recortan sus espacios de los extremos. El cuerpo es opcional y de varias líneas: sus saltos CRLF pasan a LF, se quitan las líneas en blanco del principio y del final, y un cuerpo solo de espacios cuenta como ausente.\n¿El tipo del asunto tiene que coincidir con el kind del cambio (bug→fix, feature→feat, refactor→refactor, docs→docs) o vale cualquier tipo admitido, como test(hooks) en un bug? → No tiene que coincidir: vale cualquier tipo admitido. El kind decide la sección del changelog y el tipo dice qué es el commit; en las entregas del 2026-12-15 un bug se confirmó como test(hooks).\n¿Dónde vive el mensaje (un campo opcional de state.yaml que pasa al archivo con close) y cuándo se registra: solo con el cambio abierto, antes de close, sustituyendo el último al anterior, con --clear para quitarlo? → Un campo opcional commit_message de state.yaml, con subject y, si lo hay, body, que pasa al archivo con close como el resto del estado. Se registra con ospec record commit-message --change <id> --subject <asunto> [--body <cuerpo>] mientras el cambio está abierto, antes de close, como record changelog: el último sustituye al anterior, el mismo no cambia nada, --clear lo quita, y un cambio cerrado o con el intent ambiguo se rechaza como en todo record. No abre ningún gate.\nFuera de ospec auto, ¿devuelve close el mensaje registrado (un campo commit_message en el resultado JSON y una línea en el texto) para el commit que hace la sesión? → Sí: cuando hay mensaje registrado, close devuelve commit_message (subject y body) en el resultado y el texto lo muestra en una línea commit: <asunto>; sin mensaje, close no devuelve nada nuevo.\n¿Con qué códigos se rechaza un mensaje inválido (asunto vacío, de varias líneas o sin formato Conventional Commits; atribución en asunto o cuerpo, con la línea encontrada) y qué hace el conductor si el mensaje del estado archivado falla? → commit-subject-required para un asunto vacío o solo de espacios; commit-subject-invalid para uno de varias líneas o sin la forma Conventional Commits, con la forma esperada en el remedio; commit-message-attribution cuando findAttribution encuentra una línea en el asunto o en el cuerpo, citándola. Nada se escribe al rechazar. El contrato del estado solo comprueba la forma del campo (asunto de una línea, cuerpo de texto); el conductor usa el mensaje tal como quedó registrado, y los hooks de git del usuario siguen siendo la última barrera: un commit rechazado falla como commit-failed, como hoy.",
+      "source": "delegated",
+      "run": "auto-20261215-152226",
+      "resolved_at": "2026-12-15T15:24:32.078Z",
+      "resolved_turn": 1181
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "detail": {
+        "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "detail": {
+        "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.close.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 conforms",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-15T15:30:41.125Z",
+      "detail": {
+        "run": "run-11",
+        "tree": "sha256:14c9b5b3c2727c3a493ab114e929b08cf774253fb15622f47c6e169f7a2e4768",
+        "plan": "commit_message es un campo opcional de state.yaml: un estado anterior, sin él, sigue siendo válido y ninguno se reescribe; sin mensaje registrado, close no devuelve nada nuevo y ospec auto confirma con <tipo>: <resumen> como antes. Un CLI anterior rechaza como state-invalid solo un estado que ya lo tenga; para volver atrás basta ospec record commit-message --clear con el cambio abierto."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T15:30:49.137Z"
+    }
+  ],
+  "base": "0673952afa60b03e0335902e8fc6b457b4a92036",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:db9facbf7a8a863243bf04009a9cae6bbec48b21c2283194651ae4d7769f8e25",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "tests": 5493,
+      "tests_passed": 5487,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8cd7de6c065de57726dc165c80b277b5490ad0bf865391435585695cbc035062",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:742c3c5ec9632d61afb48cd86a073b8f89cc61c9d66a14498c56a9350962647c",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e2aa241c19f8f67682fd84485dcc32ec7ab8ccddf33b4c740173faffde0d4df7",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:29b2956438d4c9c7d1a582439426c16538ec89080ddd86bba832312fd038eaee",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:93613ad869548c3983ae72c88df10e4206acc77cb901535be45dca838bcbad3b",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ddca167601f731b39c2269ff9314470957142a71ebc8be1a8b23ae61c01ad2fe",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:07092fd9c6df861ee3cca638a830b8c41757985ca8174eddde14b034d58fac65",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:99364d2dbc8a519da61219d94e5ae3741846583053258a67c8117681ba14a4b0",
+      "tree": "sha256:1cc04e17630db1b804110804f38babea5978eca6ef826f66a251cead195a5607",
+      "recorded_at": "2026-12-15T15:30:32.787Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern=\"commit_message is optional|a minimal open state validates|close returns the commit message\" scripts/lib/idd-contract.test.js scripts/ospec.close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a9c273efbf0e59b77d65c161021045f64ab65ed3adbbfc243d2f6d799e69d2d3",
+      "tree": "sha256:14c9b5b3c2727c3a493ab114e929b08cf774253fb15622f47c6e169f7a2e4768",
+      "recorded_at": "2026-12-15T15:30:41.125Z",
+      "tests": 3,
+      "tests_passed": 3,
+      "tests_skipped": 0
+    }
+  ],
+  "changelog_line": "La sesión registra el mensaje de commit del cambio con `ospec record commit-message`, que el CLI valida, y `ospec auto` confirma con él el cambio cerrado (E1.140)",
+  "closed_at": "2026-12-15T15:30:49.137Z"
+}

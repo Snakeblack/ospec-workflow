@@ -77,7 +77,7 @@ artifacts there.
 `refactor`, `docs`, plus `summary` and `acceptance`, and optionally the original
 `request` with `requested_at`, the time it was first recorded, E1.77), `facts` (the open-facts declaration of REQ-idd-018: either `open`,
 the list of open questions, `basis`, why none is open, or `coverage` for a
-feature), `assumptions` (text recorded with `ospec record assumption`), optionally `changelog_line` (the one line of text `ospec record changelog` declares, REQ-idd-025) and `completes` (the id of the closed change a follow-up completes, never its own, REQ-idd-025), `signals` (each with `id`, `reason` and `source`, `declaration` or
+feature), `assumptions` (text recorded with `ospec record assumption`), optionally `changelog_line` (the one line of text `ospec record changelog` declares, REQ-idd-025), `commit_message` (the `subject` and optional `body` `ospec record commit-message` declares, REQ-idd-025) and `completes` (the id of the closed change a follow-up completes, never its own, REQ-idd-025), `signals` (each with `id`, `reason` and `source`, `declaration` or
 `diff`, and the turn count of its record, `recorded_turn`, which a signal
 recorded before the turn fence covered retractions lacks, REQ-idd-008), `obligations` (each with `id`, `signal`, `status` in `pending`,
 `satisfied`, `withdrawn`, the `evidence` ids that satisfy it and, when
@@ -122,7 +122,7 @@ lineage, with its `lineage_id`, `status`, `finding_ids`, `paths`,
 `changed_lines`, `candidate_tree`, `diff_hash`, `recorded_at` and, once
 decided, the `validation` it got), plus `closed_at` once the change is
 closed (REQ-idd-017), an ISO 8601 UTC timestamp, since it names the archive. A state without `base`, `base_moves`, `plan`, `retracted`, `impacts`,
-`attestations`, `runs`, `reviews`, `advisory_corrections`, `facts`, `assumptions`, `changelog_line` or `completes`, and a request or an answer without its time, MUST stay valid, as the states written before they existed. `requested_at` and `resolved_at` MUST be ISO 8601 UTC timestamps, and only of a request or of a resolved answer. While the
+`attestations`, `runs`, `reviews`, `advisory_corrections`, `facts`, `assumptions`, `changelog_line`, `commit_message` or `completes`, and a request or an answer without its time, MUST stay valid, as the states written before they existed. `requested_at` and `resolved_at` MUST be ISO 8601 UTC timestamps, and only of a request or of a resolved answer. While the
 `ambiguous-intent` gate is open, `intent.kind`, `intent.summary` and
 `intent.acceptance` MUST be null, `intent.request` MUST hold the original
 request, and `signals` and `obligations` MUST be empty. `state.yaml` MUST be
@@ -3627,6 +3627,28 @@ without `delivery.changelog` MUST keep the line all the same, since close
 writes no entry there. `record intent` with another summary MUST still be
 refused with `intent-conflict`, and its remedy MUST name this command.
 
+`ospec record commit-message --change <id> --subject <text> [--body <text>]`
+MUST record in `commit_message` the message the change is committed with
+(E1.140): `ospec auto` commits the closed change with it (REQ-idd-031), and
+`ospec close` MUST return it as `commit_message` and print its subject in a
+`commit:` line. The subject, trimmed, MUST be one line of the form
+`<type>(<scope>)!: <summary>`, whose type is one of `build`, `chore`, `ci`,
+`docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` or `test` and need
+not match the kind of the change, whose scope, without spaces, and `!` are
+optional, and whose summary follows one space; it has no length limit. The
+body is optional: its line breaks MUST become LF and its blank lines at either
+end MUST be dropped, and a body of spaces only counts as none. A subject
+that is empty or only spaces MUST be refused with `commit-subject-required`,
+one that breaks this form with `commit-subject-invalid`, and a message whose
+subject or body credits an AI model or tool, by the `findAttribution` of the
+commit-msg hook (rules/no-model-attribution.instructions.md), with
+`commit-message-attribution` and the line it found; a refusal writes nothing.
+As with `record changelog`, the command opens no gate, the last message MUST
+replace the one before, the same one MUST change nothing, `--clear` MUST
+remove it, an ambiguous intent MUST be refused with `ambiguous-intent-open`
+and a closed change as every `record` refuses it; `--subject` together with
+`--clear`, or neither, or `--body` with `--clear` is a usage error.
+
 `ospec record completes --change <id> --of <closed change>` MUST record in
 `completes` the closed change an open one follows up, so an adjustment asked
 after a close and before its release adds no entry of its own (#513). The
@@ -4414,8 +4436,11 @@ disk, not the session's words:
 the item's change is the only change its session opened, and a session that
 opened two MUST fail the run with `several-changes`. A change archived by
 `ospec close` MUST be committed by the conductor on the current branch with
-the subject `<type>: <summary>`, from the kind (`fix`, `feat`, `refactor`,
-`docs`) and the summary of its intent, through the user's git hooks; a
+the `commit_message` its session recorded (REQ-idd-025), its subject and its
+body as separate paragraphs, or without one with the subject
+`<type>: <summary>`, from the kind (`fix`, `feat`, `refactor`, `docs`) and the
+summary of its intent, through the user's git hooks; the brief of each item
+MUST ask the session to record that message before `ospec close`; a
 refused commit MUST fail the run with `commit-failed`, and nothing MUST be
 pushed. An open `open-facts` whose every question has a recommendation MUST be
 answered with the source `delegated` and the run's id in the environment of
