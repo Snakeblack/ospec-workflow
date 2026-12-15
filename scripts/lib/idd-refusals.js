@@ -59,7 +59,7 @@ const REFUSALS = Object.freeze({
   "still-blocked": 'answer the block with ospec auto resume --answer "<the user\'s words>", or in the session the run names, then ospec auto resume',
   "change-open": { byDesign: "only ospec close archives a change, after closing it; no agent input reaches it" },
   "changelog-invalid": "fix the changelog entry or heading at the line the message names: an entry goes once, under '## [Unreleased]' or '## [x.y.z] - YYYY-MM-DD'",
-  "cite-outside-plan": "add the cited file to the plan with ospec signals --change <id> --path <file>, or cite a file of the plan or the diff",
+  "cite-outside-plan": "add the cited file to the plan with ospec signals --change <id> --path <file>, or with --path <file> on the record intent that opens the change, or cite a file of the plan or the diff",
   "cite-unresolved": "cite path:line of a file inside the project, from the documentation or the code that settles the category, or ask it as an --open-fact",
   "close-refused": "settle what the message lists, run ospec check --change <id>, then ospec close --change <id> again",
   "config-invalid": "fix idd/config.yaml as the message says (JSON text, valid YAML 1.2), keeping its other keys, then run the command again",

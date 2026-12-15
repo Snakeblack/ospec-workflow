@@ -798,6 +798,11 @@ function validateCoverage(coverage, { gate, asking }, fail) {
       fail(`facts.coverage ${entry.category} needs a question or a cite`);
       return;
     }
+    // The fingerprint of the cited line (E1.118); a cite recorded before has none.
+    if (cite?.kind === "path" && cite.sha256 !== undefined && !(typeof cite.sha256 === "string" && /^[0-9a-f]{64}$/.test(cite.sha256))) {
+      fail(`facts.coverage ${entry.category} cite sha256 must be 64 hex characters`);
+      return;
+    }
     if (question) questions += 1;
   }
   if (questions > 0 && !gate) fail("open facts need the open-facts gate");

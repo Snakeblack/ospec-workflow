@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `ospec record intent` rechaza una cita de código cuyo fichero no está en el plan ni en el diff antes de que se construya nada, y `ospec check` avisa cuando la línea citada ya no dice lo mismo, con la línea donde está ahora si solo se movió (E1.118) (cites-checked-at-record)
+
 ## [2.201.2] - 2026-12-15
 
 ### Changed

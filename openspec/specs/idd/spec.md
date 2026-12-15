@@ -2588,8 +2588,20 @@ lockfile MUST be refused with `cite-unresolved`, since it settles no behavior.
 The rules MUST judge the file the cite reaches inside the project, with its
 spelling normalized (`./a`, `a/./b`, a trailing slash) and symlinks resolved,
 and the coverage MUST store that file. A cite outside the documentation MUST name a file of the plan or the diff,
-which `check` and `close` verify (REQ-idd-014). A state recorded before these
-rules MUST stay valid. An intent raised to another kind (REQ-idd-011) keeps the
+which `record intent` verifies once the plan of its own write is declared,
+refusing with `cite-outside-plan` and writing nothing, and `check` and `close`
+verify again (REQ-idd-014). The `how` of that refusal in `record intent` MUST
+be the `ospec signals --path` of `check` on a change that exists, and the
+`--path` of the same write on the write that opens the change (E1.118). A path
+cite MUST store, as `sha256`, the sha256 in hex of its line without the spaces
+at either end, and a repeated intent MUST keep the cite already recorded, with
+its fingerprint or without one. `check` MUST warn, without refusing, of each
+cite whose line in the working tree no longer has that fingerprint: the warning
+names the nearest line that has it, the earlier on a tie, or else that the file
+is gone, is not text, has no such line or holds other text there, and asks to
+check that the code still settles the category or to ask it with the
+`user-decision` gate. A state recorded before these rules MUST stay valid, and
+a cite without a fingerprint is not compared. An intent raised to another kind (REQ-idd-011) keeps the
 answered `open-facts` entries of the facts it replaced, so only an open entry
 MUST have open questions. A basis that cites nothing MUST
 be refused, and the refusal MUST include the command. A refused feature
@@ -2623,9 +2635,24 @@ batch, so they are asked together before the change is built.
 - GIVEN a feature that cites `package.json:2` for one category
 - WHEN `record intent` runs
 - THEN it MUST be refused with `cite-unresolved`, naming the manifest
-- AND a cite of `src/store.js:1` MUST open the change, and `check` MUST refuse
-  it with `cite-outside-plan` until `ospec signals --path src/store.js`
-  declares the file or the diff touches it
+- AND a cite of `src/store.js:1` MUST be refused with `cite-outside-plan`,
+  writing nothing, with `add --path src/store.js to this record intent` as its
+  `how` (E1.118)
+- AND while the diff touches `src/store.js` the same cite MUST open the
+  change, and once the diff leaves it `check` MUST refuse it with
+  `cite-outside-plan` until `ospec signals --path src/store.js` declares the
+  file
+
+#### Scenario: A cited line that changed warns in check
+
+- GIVEN a feature that cites `src/store.js:1`, a file of its plan
+- WHEN a line is inserted above it, and `check` runs
+- THEN `check` MUST warn `cite persistence=src/store.js:1 no longer reads as
+  recorded: it is now at line 2`, with the way to ask the category, and refuse
+  nothing
+- AND the same line indented or ending in CRLF MUST NOT warn
+- AND a repeated `record intent` MUST keep the recorded fingerprint, so the
+  warning stays until the line reads as recorded again
 
 #### Scenario: A feature asks at least one category when it has a risk signal
 

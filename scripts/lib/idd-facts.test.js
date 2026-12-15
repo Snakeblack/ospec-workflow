@@ -7,6 +7,9 @@ const {
   CATEGORY_IDS,
   CORE_CATEGORY_IDS,
   COVERAGE_RULES,
+  changedCiteWarning,
+  changedCites,
+  citeLineHash,
   citedCoverage,
   countTests,
   factsFromCoverage,
@@ -53,6 +56,62 @@ test("a feature cite must be a real line or a fragment of the request", () => {
     "cite-unresolved",
   );
   assert.strictEqual(resolveFeatureCoverage({ openFacts: ["inputs:¿límites?"], readFile: filesOf(tree) }).error.code, "facts-undeclared");
+});
+
+test("a path cite keeps the sha256 of its line, and a cite already recorded keeps its entry (E1.118)", () => {
+  const sha256 = (text) => require("node:crypto").createHash("sha256").update(text).digest("hex");
+  assert.strictEqual(citeLineHash("  line two \r"), sha256("line two"), "the spaces at either end and a CR are not the line");
+  const given = {
+    openFacts: ["inputs:¿el título admite más de 200 caracteres?"],
+    cites: ["persistence=README.md:2"],
+    quotes: ["uniqueness=Build a task list", "copy=that stores items", "errors=task list that"],
+    request: REQUEST,
+    readFile: filesOf({ "README.md": "line one\r\n\tline two\r\n" }),
+    categories: CORE_CATEGORY_IDS,
+  };
+  const persistence = (result) => result.coverage.find((entry) => entry.category === "persistence");
+  assert.deepStrictEqual(persistence(resolveFeatureCoverage(given)).cite, { kind: "path", path: "README.md", line: 2, sha256: sha256("line two") });
+  // Repeating the intent keeps the recorded entry, with its fingerprint or
+  // without one; another line of the same category is fingerprinted anew.
+  const recorded = (cite) => [{ category: "persistence", cite: { kind: "path", path: "README.md", ...cite } }];
+  for (const cite of [{ line: 2 }, { line: 2, sha256: sha256("an older line") }]) {
+    assert.deepStrictEqual(persistence(resolveFeatureCoverage({ ...given, recorded: recorded(cite) })), recorded(cite)[0]);
+  }
+  assert.strictEqual(persistence(resolveFeatureCoverage({ ...given, recorded: recorded({ line: 1 }) })).cite.sha256, sha256("line two"));
+  // Stored coverage keeps a valid fingerprint and refuses another.
+  const stored = (cite) => factsFromCoverage(citedCoverage().map((entry) => (entry.category === "persistence" ? { category: "persistence", cite: { kind: "path", path: "README.md", line: 2, ...cite } } : entry)));
+  assert.strictEqual(stored({ sha256: sha256("line two") }).facts.coverage.find((entry) => entry.category === "persistence").cite.sha256, sha256("line two"));
+  assert.strictEqual(stored({}).facts.coverage.find((entry) => entry.category === "persistence").cite.sha256, undefined);
+  assert.strictEqual(stored({ sha256: "abc" }).error.code, "facts-undeclared");
+});
+
+test("a cite whose line no longer reads as recorded names where it is now, or why there is none (E1.118)", () => {
+  const coverage = [
+    { category: "inputs", cite: { kind: "path", path: "a.js", line: 3, sha256: citeLineHash("b") } },
+    { category: "copy", cite: { kind: "path", path: "old.js", line: 1 } },
+    { category: "errors", cite: { kind: "request", text: "the request settles errors" } },
+    { category: "uniqueness", question: "¿se admiten 2 títulos iguales?" },
+  ];
+  const changed = (text) => changedCites(coverage, (file) => (file === "a.js" ? text : "anything"));
+  const at = (extra) => [{ category: "inputs", path: "a.js", line: 3, ...extra }];
+  assert.deepStrictEqual(changed("x\ny\n  b\r\n"), [], "the same line, indented and with CRLF");
+  assert.deepStrictEqual(changed("b\nx\ny\nb\n"), at({ now: 4 }), "the nearest line with the same text");
+  assert.deepStrictEqual(changed("b\nx\ny\nz\nb\n"), at({ now: 1 }), "on a tie, the earlier one");
+  assert.deepStrictEqual(changed("x\ny\nz\n"), at({}));
+  assert.deepStrictEqual(changed("x\n"), at({ missing: "line" }));
+  assert.deepStrictEqual(changed(null), at({ missing: "file" }));
+  assert.deepStrictEqual(changed("x\0y"), at({ missing: "text" }));
+
+  const remedy = 'check that the code still settles inputs, and if it does not, ask it with ospec record gate --change tasks --gate user-decision --open --reason "<question>"';
+  for (const [extra, where] of [
+    [{ now: 4 }, "it is now at line 4"],
+    [{}, "the line holds other text"],
+    [{ missing: "line" }, "a.js has no line 3"],
+    [{ missing: "file" }, "a.js is gone"],
+    [{ missing: "text" }, "a.js is not text"],
+  ]) {
+    assert.strictEqual(changedCiteWarning("tasks", at(extra)[0]), `cite inputs=a.js:3 no longer reads as recorded: ${where}; ${remedy}`);
+  }
 });
 
 test("a quoted value needs three characters besides spaces", () => {

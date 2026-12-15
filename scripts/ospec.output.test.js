@@ -585,7 +585,12 @@ test("[REQ-idd-014] what check refuses leaves the run of the check a test run, w
   const { root } = project(t);
   const cover = [...FEATURE_COVER];
   cover.splice(cover.indexOf("persistence=fixes every behavior") - 1, 2, "--cite", "persistence=verify.js:1");
+  // record intent takes the cite while the diff touches verify.js (E1.118);
+  // once the diff leaves it, check refuses it.
+  const verify = fs.readFileSync(path.join(root, "verify.js"), "utf8");
+  writeFile(root, "verify.js", `${verify}// touched\n`);
   openFeature(root, "record", "intent", "--change", "add-index", "--kind", "feature", "--summary", "Faster search.", "--acceptance", "Search under 50 ms.", ...cover);
+  writeFile(root, "verify.js", verify);
   writeFile(root, "src/pages.txt", "2");
   writeFile(root, "db/migrations/004_add_index.sql", "CREATE INDEX customers_name ON customers (name);\n");
   ospec(root, "signals", "--change", "add-index", "--diff");

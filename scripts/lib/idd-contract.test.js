@@ -96,6 +96,26 @@ test("each signal derives one distinct obligation", () => {
   assert.deepStrictEqual(sorted(obligations), sorted(contract.OBLIGATIONS.map((o) => o.id)));
 });
 
+test("a path cite of a feature may keep the sha256 of its line, and only as 64 hex characters (E1.118)", () => {
+  const featureState = (cite) =>
+    validState({
+      intent: { kind: "feature", summary: "Allow 50 per page.", acceptance: "size=50 works." },
+      signals: [{ id: "always", reason: "every change", source: "declaration" }],
+      obligations: [{ id: "checks-pass", signal: "always", status: "pending", evidence: [] }],
+      facts: {
+        coverage: [
+          { category: "inputs", cite: { kind: "path", path: "src/store.js", line: 1, ...cite } },
+          ...["uniqueness", "persistence", "copy", "errors"].map((category) => ({ category, cite: { kind: "request", text: `the request settles ${category}` } })),
+        ],
+      },
+    });
+  assert.deepStrictEqual(contract.validateState(featureState({})), { ok: true, errors: [] }, "a cite recorded before has none");
+  assert.deepStrictEqual(contract.validateState(featureState({ sha256: "0".repeat(64) })), { ok: true, errors: [] });
+  for (const sha256 of ["0".repeat(63), "G".repeat(64), "A".repeat(64), 7, null]) {
+    assert.ok(contract.validateState(featureState({ sha256 })).errors.includes("facts.coverage inputs cite sha256 must be 64 hex characters"), String(sha256));
+  }
+});
+
 test("a state keeps each move of its base, and base-moved names the move it asks about (REQ-idd-014)", () => {
   const from = "a".repeat(40);
   const to = "b".repeat(40);

@@ -709,6 +709,23 @@ function citesOutsidePlan(state, diff) {
 }
 
 /**
+ * Refuses a feature cite outside the plan and the diff with
+ * `cite-outside-plan` (B6). ospec check and ospec close refuse it, and so does
+ * record intent once the plan of its own write is declared (E1.118): `opening`
+ * marks the write that opens the change, which ospec signals cannot reach yet,
+ * so its `how` adds the file to that same write.
+ */
+function requireCitesInPlan(state, diff, { opening = false } = {}) {
+  const outside = citesOutsidePlan(state, diff);
+  if (outside.length === 0) return;
+  const cites = outside.map((cite) => `${cite.category}=${cite.path}:${cite.line}`).join(", ");
+  const error = new IddRecordError("cite-outside-plan", `${cites} cites a file that is neither in the plan nor in the diff`);
+  const paths = [...new Set(outside.map((cite) => `--path ${cite.path}`))].join(" ");
+  error.how = opening ? `add ${paths} to this record intent, when the change works on it` : `ospec signals --change ${state.change} ${paths}, when the change works on it`;
+  throw error;
+}
+
+/**
  * What `ospec check` and `ospec close` refuse before anything else (E1.44):
  * a kind the diff contradicts, a cite outside the plan, then a UI file of the
  * plan or the diff whose categories the feature left out (E1.117). Each
@@ -736,13 +753,7 @@ function requireDeclaredCeremony(state, { diff, contractPatterns, openRemoval = 
     }
     throw error;
   }
-  const outside = citesOutsidePlan(state, diff);
-  if (outside.length > 0) {
-    const cites = outside.map((cite) => `${cite.category}=${cite.path}:${cite.line}`).join(", ");
-    const error = new IddRecordError("cite-outside-plan", `${cites} cites a file that is neither in the plan nor in the diff`);
-    error.how = `ospec signals --change ${state.change} ${[...new Set(outside.map((cite) => `--path ${cite.path}`))].join(" ")}, when the change works on it`;
-    throw error;
-  }
+  requireCitesInPlan(state, diff);
   const ui = missingUiCategories(state.facts, [...(state.plan?.paths || []), ...(diff.paths || [])]);
   if (ui) {
     const error = new IddRecordError("facts-undeclared", `${ui.file} is a UI file: the feature must cover ${ui.missing.join(", ")}`);
@@ -965,6 +976,7 @@ module.exports = {
   kindMismatch,
   persistentHits,
   removedContractHits,
+  requireCitesInPlan,
   requireDeclaredCeremony,
   securityHits,
 };

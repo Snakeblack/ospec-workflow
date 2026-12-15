@@ -52,7 +52,7 @@ Un cambio admite como máximo 3 revisiones de confianza. Cuando se agotan, `ospe
 
 Con `delegation: auto`, `ospec next` sin un cambio abierto también devuelve un bloque `delegation`, con el agente `idd-explorer`. La sesión principal le pasa solo tu petición, tal cual, y el explorador lee el código que toca con su propia ventana de contexto. Es de solo lectura: no edita, no ejecuta órdenes ni registra nada. Devuelve como mucho 80 líneas en secciones fijas: el tipo de cambio probable, la ambigüedad si la hay, los ficheros que tocará, las citas `categoría=ruta:línea` y los hechos abiertos candidatos, sin decidir ninguno.
 
-Con eso la sesión principal abre el cambio con `ospec record intent` y te pregunta los hechos abiertos, sin releer lo que el explorador cita: `record intent` ya comprueba que cada fichero y línea existen. El retorno no se guarda en ningún sitio. En una herramienta sin subagentes, o si el explorador falla, la sesión principal lee el código ella misma.
+Con eso la sesión principal abre el cambio con `ospec record intent` y te pregunta los hechos abiertos, sin releer lo que el explorador cita: `record intent` ya comprueba que cada fichero y línea existen, y que una cita de código nombra un fichero del plan o del diff. El retorno no se guarda en ningún sitio. En una herramienta sin subagentes, o si el explorador falla, la sesión principal lee el código ella misma.
 
 ### El worker que construye
 

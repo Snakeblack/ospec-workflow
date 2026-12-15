@@ -35,8 +35,11 @@ category once, with one of:
 - `--cite <category>=<path:line>`: a line that exists and holds a letter or a
   digit, and that settles the behavior. It never names a manifest or a
   lockfile. Outside the documentation, it names a file the plan declares
-  (`ospec signals --path`) or the diff touches: `ospec check` refuses it
-  otherwise.
+  (`--path` on the same `record intent`, or `ospec signals --path`) or the
+  diff touches: `record intent` refuses it otherwise, and so does `ospec
+  check`. The cite keeps a fingerprint of its line, and `ospec check` warns
+  once that line no longer reads as recorded: check that the code still
+  settles the category, and ask the user if it does not.
 - `--quote <category>="<fragment>"`: a literal fragment of `--request`, at
   least 12 characters long.
 
