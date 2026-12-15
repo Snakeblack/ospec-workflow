@@ -87,3 +87,26 @@ test("[REQ-idd-025] the entry of a change is found and rewritten only under [Unr
   assert.strictEqual(replaceUnreleasedEntry(replaced.text, "fix-it", "Fix it and more.").written, false);
   assert.deepStrictEqual(replaceUnreleasedEntry(text, "pages", "Other."), { text, written: false, entry: null });
 });
+
+test("[REQ-idd-025] a code span keeps its spaces and a line that already ends with its change id does not repeat it (#577)", () => {
+  const entry = (changelog_line) => changelogEntry({ change: "fix-exit", intent: { kind: "bug", summary: "Fix it." }, changelog_line }).line;
+  // Inside a code span a line break becomes a space and spaces and tabs stay; outside it every run of whitespace folds.
+  assert.strictEqual(entry(" Keep  `exit 1:  (none)`\n and\r\n`a\r\nb\tc`  now. "), "- Keep `exit 1:  (none)` and `a b\tc` now. (fix-exit)");
+  // As in CommonMark, a run of backticks closes only with the next run of the same length.
+  assert.strictEqual(entry("Run ``a  ` b``  and `c  d``  e`"), "- Run ``a  ` b`` and `c  d``  e` (fix-exit)");
+  // A run without its closing one is text, and what follows folds as text.
+  assert.strictEqual(entry("A `stray  tick and ``one  more"), "- A `stray tick and ``one more (fix-exit)");
+  // The id is added unless the line already ends with " (<id>)", trailing spaces aside.
+  assert.strictEqual(entry("Fix the exit. (fix-exit)  "), "- Fix the exit. (fix-exit)");
+  assert.strictEqual(entry("Fix the exit.(fix-exit)"), "- Fix the exit.(fix-exit) (fix-exit)");
+  assert.strictEqual(entry("Fix the exit (fix-exit)."), "- Fix the exit (fix-exit). (fix-exit)");
+  assert.strictEqual(entry("Fix the exit (other-change)"), "- Fix the exit (other-change) (fix-exit)");
+  assert.strictEqual(changelogEntry({ change: "fix-exit", intent: { kind: "bug", summary: "Fix  `a  b` (fix-exit)" } }).line, "- Fix `a  b` (fix-exit)");
+
+  const text = "## [Unreleased]\n\n### Fixed\n- Fix it. (fix-it)\n";
+  const replaced = replaceUnreleasedEntry(text, "fix-it", "Fix `exit 1:  (none)`\n too. (fix-it)");
+  assert.deepStrictEqual(replaced.entry, { section: "Fixed", line: "- Fix `exit 1:  (none)` too. (fix-it)" });
+  assert.strictEqual(replaced.text, "## [Unreleased]\n\n### Fixed\n- Fix `exit 1:  (none)` too. (fix-it)\n");
+  // The id of the follow-up itself is not the id of the entry, so it stays and the entry's id follows.
+  assert.strictEqual(replaceUnreleasedEntry(text, "fix-it", "Fix it again. (fix-more)").entry.line, "- Fix it again. (fix-more) (fix-it)");
+});

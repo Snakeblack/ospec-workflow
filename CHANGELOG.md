@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- La línea que `ospec close` escribe en el changelog conserva los espacios de sus bloques de código y no repite el id del cambio cuando ya termina con él (E1.120, #577) (changelog-code-spans)
+
 ## [2.203.0] - 2026-12-15
 
 ### Added

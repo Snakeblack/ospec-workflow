@@ -1,0 +1,534 @@
+{
+  "schema": "idd-state/v1",
+  "change": "changelog-code-spans",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.120 changelog-code-spans de docs/roadmaps/harness-evolution.md (su sección «### E1.120», issue #577) como un cambio IDD con id changelog-code-spans, cumpliendo su Alcance y su «Hecho cuando». Dentro del cambio, antes del último ospec check: pon su fila de la tabla «Estado y orden» de docs/roadmaps/harness-evolution.md en done con lo que hizo y actualiza la documentación que afecte (handbook/, openspec/specs/, skills/). Resuelve en el mismo cambio lo que nazca de él. Haz el cambio más pequeño que cumpla el «Hecho cuando».",
+    "requested_at": "2026-12-15T12:32:11.218Z",
+    "kind": "bug",
+    "summary": "conservar los bloques de código y no repetir el id en el changelog",
+    "acceptance": "Al cerrar, una línea del changelog con un bloque de código de espacios dobles llega igual a CHANGELOG.md, y una que ya termina con (<cambio>) no lo repite; tests de idd-changelog, record y close lo cubren"
+  },
+  "facts": {
+    "open": [
+      "Fuera de un bloque de código, ¿se sigue colapsando todo espacio repetido a uno solo, como hoy, o solo los saltos de línea?",
+      "Dentro de un bloque de código, ¿un salto de línea pasa a un espacio y los espacios y tabuladores se conservan tal cual, o también se tocan?",
+      "¿Qué cuenta como bloque de código: una tira de comillas invertidas cerrada por otra de la misma longitud (CommonMark) o solo pares de una comilla? ¿Una comilla sin cerrar deja el resto como texto normal?",
+      "¿Dónde se evita el (<cambio>) repetido: close no lo añade si la línea ya termina con él, record changelog lo quita al guardar, o record changelog rechaza la línea?",
+      "¿Qué es «ya termina con él»: exactamente ' (<cambio>)' tras quitar los espacios finales, o también sin espacio delante o con un punto detrás?",
+      "En un seguimiento (completes), ¿vale la misma regla para ' (<completes>)', y una línea que termina con el id del propio seguimiento se deja como está?",
+      "¿Las otras salidas que colapsan igual, las decisiones que close manda a knowledge y el asunto del commit de ospec auto, se quedan como están?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/entrega.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-changelog.js",
+      "scripts/lib/idd-changelog.test.js",
+      "scripts/lib/idd-record.js",
+      "scripts/lib/idd-record.test.js",
+      "scripts/ospec.lifecycle.test.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1159
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1159
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component idd-engine: ADR 0003, 0004, 0005, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume",
+      "source": "declaration",
+      "recorded_turn": 1159
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El plegado de la línea y la regla del id viven en scripts/lib/idd-changelog.js, con tests en idd-changelog.test.js, idd-record.test.js y ospec.lifecycle.test.js; ninguna skill describe la regla"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No toca señales ni obligaciones: solo el texto de la línea del changelog"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "close sigue exigiendo la misma evidencia; solo cambia el texto de la entrada que escribe tras cerrar"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No toca la separación de SDD e IDD en disco; changelog_line sigue en el estado del cambio IDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas ni los hechos abiertos"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No toca la delegación de la construcción en el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No toca la lectura previa delegada en el explorador"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "El siguiente paso y las obligaciones no dependen del texto de la línea del changelog; el plegado es determinista"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La regla de plegado (foldLine) y la del id (entryLine) viven en scripts/lib/idd-changelog.js, que usan ospec close y ospec record changelog, con tests en scripts/lib/idd-changelog.test.js y scripts/lib/idd-record.test.js; el handbook y REQ-idd-025 describen la regla citando ospec close y ospec record changelog, y ninguna skill la describe",
+      "recorded_at": "2026-12-15T12:36:36.126Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1159,
+      "recommendations": [
+        {
+          "question": "Fuera de un bloque de código, ¿se sigue colapsando todo espacio repetido a uno solo, como hoy, o solo los saltos de línea?",
+          "answer": "Fuera de un bloque de código se sigue colapsando todo espacio repetido a uno solo, como hoy; los tests que ya lo comprueban siguen igual."
+        },
+        {
+          "question": "Dentro de un bloque de código, ¿un salto de línea pasa a un espacio y los espacios y tabuladores se conservan tal cual, o también se tocan?",
+          "answer": "Dentro de un bloque de código cada salto de línea pasa a un espacio, porque la línea sigue siendo una sola, y los espacios y tabuladores se conservan tal cual."
+        },
+        {
+          "question": "¿Qué cuenta como bloque de código: una tira de comillas invertidas cerrada por otra de la misma longitud (CommonMark) o solo pares de una comilla? ¿Una comilla sin cerrar deja el resto como texto normal?",
+          "answer": "Como CommonMark: una tira de comillas invertidas abre el bloque y lo cierra la siguiente tira de la misma longitud; una tira sin cierre es texto normal y lo que sigue se colapsa como texto."
+        },
+        {
+          "question": "¿Dónde se evita el (<cambio>) repetido: close no lo añade si la línea ya termina con él, record changelog lo quita al guardar, o record changelog rechaza la línea?",
+          "answer": "close no lo añade cuando la línea ya termina con él (la entrada nueva y la que sustituye un seguimiento); así vale también para el resumen del intent y para las líneas ya guardadas, y record changelog no rechaza nada."
+        },
+        {
+          "question": "¿Qué es «ya termina con él»: exactamente ' (<cambio>)' tras quitar los espacios finales, o también sin espacio delante o con un punto detrás?",
+          "answer": "Exactamente ' (<cambio>)' al final de la entrada tras quitar los espacios finales, la misma regla con la que close encuentra la entrada bajo [Unreleased]; sin espacio delante o con un punto detrás se añade como hoy."
+        },
+        {
+          "question": "En un seguimiento (completes), ¿vale la misma regla para ' (<completes>)', y una línea que termina con el id del propio seguimiento se deja como está?",
+          "answer": "Sí: la línea de un seguimiento que ya termina con ' (<completes>)' no lo repite, y una que termina con el id del propio seguimiento se deja como está, porque no es una repetición."
+        },
+        {
+          "question": "¿Las otras salidas que colapsan igual, las decisiones que close manda a knowledge y el asunto del commit de ospec auto, se quedan como están?",
+          "answer": "Se quedan como están: no son el changelog; el asunto del commit es una sola línea de git y las decisiones de knowledge no se publican en CHANGELOG.md."
+        }
+      ],
+      "answer": "Fuera de un bloque de código, ¿se sigue colapsando todo espacio repetido a uno solo, como hoy, o solo los saltos de línea? → Fuera de un bloque de código se sigue colapsando todo espacio repetido a uno solo, como hoy; los tests que ya lo comprueban siguen igual.\nDentro de un bloque de código, ¿un salto de línea pasa a un espacio y los espacios y tabuladores se conservan tal cual, o también se tocan? → Dentro de un bloque de código cada salto de línea pasa a un espacio, porque la línea sigue siendo una sola, y los espacios y tabuladores se conservan tal cual.\n¿Qué cuenta como bloque de código: una tira de comillas invertidas cerrada por otra de la misma longitud (CommonMark) o solo pares de una comilla? ¿Una comilla sin cerrar deja el resto como texto normal? → Como CommonMark: una tira de comillas invertidas abre el bloque y lo cierra la siguiente tira de la misma longitud; una tira sin cierre es texto normal y lo que sigue se colapsa como texto.\n¿Dónde se evita el (<cambio>) repetido: close no lo añade si la línea ya termina con él, record changelog lo quita al guardar, o record changelog rechaza la línea? → close no lo añade cuando la línea ya termina con él (la entrada nueva y la que sustituye un seguimiento); así vale también para el resumen del intent y para las líneas ya guardadas, y record changelog no rechaza nada.\n¿Qué es «ya termina con él»: exactamente ' (<cambio>)' tras quitar los espacios finales, o también sin espacio delante o con un punto detrás? → Exactamente ' (<cambio>)' al final de la entrada tras quitar los espacios finales, la misma regla con la que close encuentra la entrada bajo [Unreleased]; sin espacio delante o con un punto detrás se añade como hoy.\nEn un seguimiento (completes), ¿vale la misma regla para ' (<completes>)', y una línea que termina con el id del propio seguimiento se deja como está? → Sí: la línea de un seguimiento que ya termina con ' (<completes>)' no lo repite, y una que termina con el id del propio seguimiento se deja como está, porque no es una repetición.\n¿Las otras salidas que colapsan igual, las decisiones que close manda a knowledge y el asunto del commit de ospec auto, se quedan como están? → Se quedan como están: no son el changelog; el asunto del commit es una sola línea de git y las decisiones de knowledge no se publican en CHANGELOG.md.",
+      "source": "delegated",
+      "run": "auto-20261215-122827",
+      "resolved_at": "2026-12-15T12:32:59.695Z",
+      "resolved_turn": 1160
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-15T12:35:27.821Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T12:37:39.564Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume none"
+        ],
+        "records": [],
+        "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "detail": {
+        "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume none"
+        ],
+        "records": [],
+        "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20"
+        ]
+      }
+    }
+  ],
+  "base": "43051cca4eeb2eec5cccdb4e276fba66ca43d935",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=#577 scripts/lib/idd-changelog.test.js scripts/lib/idd-record.test.js scripts/ospec.lifecycle.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7bdbebace8ab336b164c8901d5f85bcc077dec27eb1b3fee9d2cf1834498f1b1",
+      "tree": "sha256:149610becb4616726c9fe6af4ee3ab4df79c150bc9973563d85a9c7dd2f38e5d",
+      "recorded_at": "2026-12-15T12:34:58.823Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=#577 scripts/lib/idd-changelog.test.js scripts/lib/idd-record.test.js scripts/ospec.lifecycle.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:47e21b3bebee6dbe4c70b9d972f390b7cfd67d92ad7055ec28df300e2520b22e",
+      "tree": "sha256:9c91b6c7cab1a6a67b56adbd503597276401f2ed3b9916dfd2e361611aee8c69",
+      "recorded_at": "2026-12-15T12:35:27.821Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "43051cca4eeb2eec5cccdb4e276fba66ca43d935",
+      "mount": "sha256:d654059f4f08df3c96ed687c34f77520663d98cae2d34c2f2a4a95a9a9c2440f",
+      "command": "node --test --test-name-pattern=#577 scripts/lib/idd-changelog.test.js scripts/lib/idd-record.test.js scripts/ospec.lifecycle.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7bf9b843f489719c3385f81feadafe26553d52ed3835e234eef6e9faee982cd9",
+      "tree": "sha256:9c91b6c7cab1a6a67b56adbd503597276401f2ed3b9916dfd2e361611aee8c69",
+      "recorded_at": "2026-12-15T12:35:27.821Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "43051cca4eeb2eec5cccdb4e276fba66ca43d935",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=#577 scripts/lib/idd-changelog.test.js scripts/lib/idd-record.test.js scripts/ospec.lifecycle.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f1dce20365fc4b3717f244bea2623b8b35a3a5d2e44e4f75b262cb13fc6e14db",
+      "tree": "sha256:9c91b6c7cab1a6a67b56adbd503597276401f2ed3b9916dfd2e361611aee8c69",
+      "recorded_at": "2026-12-15T12:35:27.821Z",
+      "tests": 3,
+      "tests_passed": 3,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:4474aa116786864284c1139470d3b5b1e5180fadcfe17cbe2f333739e7c4e87b",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:37:39.564Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0660b5fc1b62501cb503517ac3124a34b489d2066781cbd8a5267b2716faa14e",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:37:39.564Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7f05f0bbe2eaa3d54a845b52b6c8a7b2e0f88b2883e935b6bee6be63f8ffe7de",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:37:39.564Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3356aaf424e7cddb27e9c83767c93ce956e5fed9d339449828f59e527afca69c",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:37:39.564Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:11a7a5ee598cdbb9029e54cbadba6ae815df098f464d8ec65c31bb288958e51a",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:37:39.564Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e804868c1abd221df6f29ca64866f768a4197f2ecf7e87abeea640a42f7f1192",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:37:39.564Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6934f66467d8b009994e6b5b6ad997708127c09e567a6e92111f6fb9e4ee869b",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:37:39.564Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b71fe25ba311e9ef1eb11e5939f16b2e166ae8a1226c48adcf211af4b4fcaf91",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:37:39.564Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e00cdfa96a7c60487b7c8a82611721dd3f63471854aa042a6ffd877891325ade",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "tests": 5478,
+      "tests_passed": 5472,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:907636125335f3cd262dc23c1a58963b4439fa020acfde7699f1c93d428e381b",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fef991e4e6479cde5c6e6eaf01c3a58ab523c8d4e12f116c5a8ecaf12605b86e",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:654e2f2f9903c06bc2d3cdf6eb452ecc23c18da1f8fcea0a421de2f059a97168",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e9d7cddc0af18fbeec8ab5e2fd78fb8e5ac2b003787265107b5319765b673884",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c9a60982a337ed7a92fc5fa77732be4aa27f00e0b400c1161192fdabf485c23f",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9d9e56758f5d132490ca6107e2cfe1c7d7c65184d3df1294c8bd81dba16b03f0",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fb23742d0feb58a57d2f912ea5cbe77e1655507677ed643447790da3f8e30f8a",
+      "tree": "sha256:95d686b92b50f34c8dba15ab5459646174122b8d8aad7d48746e50762942b990",
+      "recorded_at": "2026-12-15T12:41:16.168Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    }
+  ],
+  "changelog_line": "La línea que `ospec close` escribe en el changelog conserva los espacios de sus bloques de código y no repite el id del cambio cuando ya termina con él (E1.120, #577)",
+  "closed_at": "2026-12-15T12:41:56.767Z"
+}

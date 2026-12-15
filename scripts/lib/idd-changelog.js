@@ -22,9 +22,50 @@ const UNRELEASED_HEADING = /^##\s+\[Unreleased\]/i;
 const VERSION_HEADING = /^##\s+\[?v?(\d+)\.(\d+)\.(\d+)([-+][^\]\s]*)?\]?(\s|$)/;
 const SECTION_HEADING = /^###\s+(.+?)\s*$/;
 
+const BACKTICKS = /`+/g;
+
+/**
+ * The text on one line (#577): outside a code span every run of whitespace
+ * folds to one space; inside one, a line break becomes a space and the rest
+ * stays. As in CommonMark, a run of backticks opens a code span that the next
+ * run of the same length closes, and a run without one is text.
+ * @param {string} text
+ * @returns {string}
+ */
+function foldLine(text) {
+  const source = String(text);
+  const fold = (plain) => plain.replace(/\s+/g, " ");
+  let folded = "";
+  let from = 0;
+  let at = 0;
+  for (;;) {
+    BACKTICKS.lastIndex = at;
+    const open = BACKTICKS.exec(source);
+    if (!open) break;
+    let close;
+    do close = BACKTICKS.exec(source);
+    while (close && close[0].length !== open[0].length);
+    if (!close) {
+      at = open.index + open[0].length;
+      continue;
+    }
+    const end = close.index + close[0].length;
+    folded += fold(source.slice(from, open.index)) + source.slice(open.index, end).replace(/\r\n|\r|\n/g, " ");
+    from = end;
+    at = end;
+  }
+  return (folded + fold(source.slice(from))).trim();
+}
+
+// The entry line of `text`, with the id of change `changeId` unless the line
+// already ends with it (#577), the rule that finds the entry under [Unreleased].
+function entryLine(text, changeId) {
+  const line = `- ${foldLine(text)}`;
+  return line.endsWith(` (${changeId})`) ? line : `${line} (${changeId})`;
+}
+
 function changelogEntry(state) {
-  const summary = (state.changelog_line ?? state.intent.summary).replace(/\s+/g, " ").trim();
-  return { section: SECTION_BY_KIND[state.intent.kind], line: `- ${summary} (${state.change})` };
+  return { section: SECTION_BY_KIND[state.intent.kind], line: entryLine(state.changelog_line ?? state.intent.summary, state.change) };
 }
 
 function isBlank(line) {
@@ -135,7 +176,7 @@ function replaceUnreleasedEntry(text, changeId, summary) {
   const lines = text.split(/\r?\n/);
   const found = findUnreleased(lines, changeId);
   if (!found) return { text, written: false, entry: null };
-  const line = `- ${summary.replace(/\s+/g, " ").trim()} (${changeId})`;
+  const line = entryLine(summary, changeId);
   if (found.line === line) return { text, written: false, entry: { section: found.section, line } };
   lines[found.index] = line;
   return { text: lines.join(text.includes("\r\n") ? "\r\n" : "\n"), written: true, entry: { section: found.section, line } };
@@ -173,6 +214,7 @@ module.exports = {
   VERSION_HEADING,
   addEntry,
   changelogEntry,
+  foldLine,
   proposeRelease,
   replaceUnreleasedEntry,
   unreleasedEntry,

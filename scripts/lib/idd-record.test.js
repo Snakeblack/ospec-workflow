@@ -1333,6 +1333,14 @@ test("[REQ-idd-025] a changelog line is folded to one line, replaced by the next
   assertCode(() => recordChangelog({ ...declared.state, status: "closed" }, { line: "Late." }), "change-closed");
 });
 
+test("[REQ-idd-025] a changelog line keeps the spaces of its code spans and the change id it ends with (#577)", () => {
+  const open = recordIntent(null, { ...BUG_INTENT, change: "fix-pages" }).state;
+  const declared = recordChangelog(open, { line: " Report  `exit 1:  (none)`\n as\tit came. (fix-pages) " });
+  assert.strictEqual(declared.state.changelog_line, "Report `exit 1:  (none)` as it came. (fix-pages)");
+  assert.strictEqual(validateState(declared.state).ok, true, "the line is still one line");
+  assert.strictEqual(recordChangelog(declared.state, { line: "Report `exit 1:  (none)` as it came. (fix-pages)" }).changed, false);
+});
+
 test("[REQ-idd-025] a follow-up names one closed change whose entry is unpublished (#513)", () => {
   const open = recordIntent(null, { ...BUG_INTENT, change: "fix-pages" }).state;
   const target = { changelog: "CHANGELOG.md", archived: { change: "fix-readme" }, unreleased: { section: "Changed", line: "- Fix a typo. (fix-readme)" } };

@@ -515,6 +515,24 @@ test("[REQ-idd-025] record changelog replaces the line close writes and keeps th
   assert.strictEqual(record("--line", "Late.").json.error?.code, ospec(root, "record", "assumption", "--change", "fix-readme", "--text", "Late.", "--json").json.error?.code);
 });
 
+// #577: the line keeps the spaces of its code spans, and one that already ends
+// with the id of its change does not get it twice.
+test("[REQ-idd-025] close writes a code span as declared and no id the line already ends with (#577)", (t) => {
+  const { root } = project(t, { checks: DECLARED_DELIVERY });
+  writeFile(root, "CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n## [1.4.2] - 2026-10-01\n");
+  ospec(root, ...OPEN_DOCS);
+  const line = "Report the reason `exit 1:  (none)` as it came. (fix-readme)";
+  const recorded = ospec(root, "record", "changelog", "--change", "fix-readme", "--line", `${line} `, "--json");
+  assert.strictEqual(recorded.code, 0, recorded.stderr);
+  assert.strictEqual(stateOf(root, "fix-readme").changelog_line, line);
+
+  writeFile(root, "src/pages.txt", "2");
+  assert.strictEqual(ospec(root, "check", "--change", "fix-readme", "--json").json.verdict, "ready");
+  const closed = ospec(root, "close", "--change", "fix-readme", "--json");
+  assert.deepStrictEqual(closed.json.changelog, { path: "CHANGELOG.md", section: "Changed", entry: `- ${line}`, written: true });
+  assert.strictEqual(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8"), `# Changelog\n\n## [Unreleased]\n\n### Changed\n- ${line}\n\n## [1.4.2] - 2026-10-01\n`);
+});
+
 test("[REQ-idd-025] record changelog --clear returns to the summary, and an ambiguous intent declares no line (#512)", (t) => {
   // Without delivery.changelog the line is kept all the same.
   const { root } = project(t);
@@ -572,6 +590,16 @@ test("[REQ-idd-025] a follow-up that declares a changelog line rewrites the entr
   const closed = close("--json");
   assert.deepStrictEqual(closed.json.changelog, { path: "CHANGELOG.md", completes: "fix-readme", section: "Changed", entry: "- Fix a typo and the dates. (fix-readme)", written: true });
   assert.strictEqual(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8"), CLOSED_DOCS_CHANGELOG.replace("Fix a typo.", "Fix a typo and the dates."));
+});
+
+test("[REQ-idd-025] a follow-up line that ends with the id of the change it completes keeps one id and its code spans (#577)", (t) => {
+  const { root, completes, close } = followUpProject(t);
+  completes("--of", "fix-readme");
+  const line = "Fix a typo and `the  dates`. (fix-readme)";
+  ospec(root, "record", "changelog", "--change", "fix-dates", "--line", line);
+  const closed = close("--json");
+  assert.deepStrictEqual(closed.json.changelog, { path: "CHANGELOG.md", completes: "fix-readme", section: "Changed", entry: `- ${line}`, written: true });
+  assert.strictEqual(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8"), CLOSED_DOCS_CHANGELOG.replace("- Fix a typo. (fix-readme)", `- ${line}`));
 });
 
 test("[REQ-idd-025] a follow-up is refused for an unknown, released or follow-up change, and --clear writes its own entry (#513)", (t) => {

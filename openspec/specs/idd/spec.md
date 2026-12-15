@@ -3574,7 +3574,13 @@ closed without its entry MUST add it before archiving:
 under `## [Unreleased]`, in the section its kind gives (`feature` → `Added`,
 `bug` → `Fixed`, `refactor` and `docs` → `Changed`), as the line `- <summary>
 (<change-id>)` with the summary on one line, or with the line the change
-declared in its place. A missing section MUST be added
+declared in its place. That text MUST be folded to one line: outside a code
+span every run of whitespace becomes one space, and inside one only a line
+break becomes a space, so its spaces and tabs stay as written (#577). As in
+CommonMark, a run of backticks opens a code span that the next run of the same
+length closes, and a run without one is text. The id MUST NOT be added when
+the folded line already ends with ` (<change-id>)`, the suffix that finds the
+entry under `## [Unreleased]`. A missing section MUST be added
 in the order `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`,
 `Security`; a missing `## [Unreleased]` MUST go before the latest version, and
 a missing file MUST be created with the Keep a Changelog header. The file's
@@ -3586,7 +3592,7 @@ MUST return it with `written: false` and write nothing.
 
 `ospec record changelog --change <id> --line <text>` MUST record in
 `changelog_line` the line an open change publishes in place of the summary of
-its intent, with its whitespace folded to single spaces, so a change whose
+its intent, folded to one line as the entry is, so a change whose
 scope grew says so in the changelog (#512). The intent, its acceptance and the
 section its kind gives MUST stay as recorded, and the command opens no gate:
 it changes the text the change publishes, never what is checked. The last line
@@ -3618,7 +3624,8 @@ MUST check the declaration again before it records anything and refuse with
 entry as remedy, when the entry was published in between. Closing a follow-up
 MUST NOT add an entry: the one of the change it completes stands, and when
 the follow-up declared a `changelog_line` close MUST replace the text of that
-entry with it, keeping the id of the completed change. The result MUST return
+entry with it, keeping the id of the completed change, which MUST NOT be
+added again when the line already ends with it. The result MUST return
 `changelog` with `completes`, the `section` and `entry` that stand and whether
 this close `written` them, and the text output MUST say that the changelog
 gets no entry and which change the follow-up completes.
@@ -3654,6 +3661,17 @@ before this requirement. SDD MUST NOT read them (ADR 0011).
   and `intent.summary` MUST still be `Fix a typo.`
 - AND `record intent` with the summary `Fix two typos.` MUST be refused with
   `intent-conflict`, whose remedy names `ospec record changelog`
+
+#### Scenario: A code span keeps its spaces and the id is not repeated
+
+- GIVEN `delivery: { changelog: CHANGELOG.md }` and an open `docs` change
+  `fix-readme`
+- WHEN ``ospec record changelog --change fix-readme --line "Report the reason
+  `exit 1:  (none)` as it came. (fix-readme)"`` runs and the change closes
+- THEN the entry MUST be ``- Report the reason `exit 1:  (none)` as it came.
+  (fix-readme)``, with both spaces inside the code span and the id once
+- AND a line ending with `(fix-readme).` or `.(fix-readme)` MUST still get
+  ` (fix-readme)` added
 
 #### Scenario: A follow-up adds no entry and may rewrite the one it completes
 
