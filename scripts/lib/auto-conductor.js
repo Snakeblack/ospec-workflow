@@ -59,6 +59,7 @@ function brief(run, item) {
     "- Work it as one IDD change until `ospec close` succeeds, and start no other change.",
     "- Before you end a turn with the questions of a gate, record your recommended answer to each with `ospec record recommendation`. The run answers open-facts from them; any other gate waits for the user.",
     "- Do not commit, push, open a pull request or cut a release: the run commits each closed change.",
+    "- Before `ospec close`, record the commit message of the change with `ospec record commit-message --change <id> --subject \"<type>(<scope>): <summary>\" --body \"<why, and what changes>\"`: the run commits the closed change with it, and without one with `<type>: <summary of the intent>`.",
     "- If a problem of the task or of the environment that you cannot solve stops you (a missing credential, tool or file, or a check that fails for a cause outside the change), run `ospec auto alert --reason \"<the problem>\"` and end your turn: the run stops on this item and shows the problem to the user.",
     `- ${left(run, item)}`,
   ].join("\n");
@@ -302,10 +303,14 @@ async function stopWith(root, run, status, reason, emit, detail = null, reply = 
 
 async function commitItem(root, run, item, archive, deps) {
   const state = readState(root, archive.dir);
-  const subject = `${KIND_TYPES[state.intent?.kind] || "chore"}: ${String(state.intent?.summary || archive.id).replace(/\s+/g, " ").trim()}`;
+  // The message the session recorded (E1.140), or the kind and the summary of the intent.
+  const recorded = state.commit_message;
+  const message = recorded?.subject
+    ? ["-m", recorded.subject, ...(recorded.body ? ["-m", recorded.body] : [])]
+    : ["-m", `${KIND_TYPES[state.intent?.kind] || "chore"}: ${String(state.intent?.summary || archive.id).replace(/\s+/g, " ").trim()}`];
   if (treeStatus(deps.git).length > 0) {
     const added = deps.git(["add", "-A"]);
-    const committed = added.status === 0 ? deps.git(["commit", "-q", "-m", subject]) : added;
+    const committed = added.status === 0 ? deps.git(["commit", "-q", ...message]) : added;
     if (committed.status !== 0) {
       return { failed: (committed.stderr || committed.stdout).trim().split("\n").slice(-5).join(" ") || "git commit failed" };
     }

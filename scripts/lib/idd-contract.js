@@ -53,6 +53,7 @@ const STATE_FIELDS = Object.freeze([
   "advisory_corrections",
   "assumptions",
   "changelog_line",
+  "commit_message",
   "completes",
   "closed_at",
   "abandoned",
@@ -319,6 +320,13 @@ function validateState(state) {
   }
   if ("changelog_line" in state && !(isText(state.changelog_line) && !/[\r\n]/.test(state.changelog_line))) {
     fail("changelog_line must be one line of text");
+  }
+  if ("commit_message" in state) {
+    const message = state.commit_message;
+    const shaped = message !== null && typeof message === "object" && !Array.isArray(message) && Object.keys(message).every((key) => key === "subject" || key === "body");
+    if (!shaped || !(isText(message.subject) && !/[\r\n]/.test(message.subject)) || ("body" in message && !isText(message.body))) {
+      fail("commit_message must hold a subject of one line of text and, optionally, a body of text");
+    }
   }
   if ("completes" in state && !(isText(state.completes) && state.completes !== state.change)) fail("completes must name another change");
   // An abandoned change holds when and why, the change that replaces it when

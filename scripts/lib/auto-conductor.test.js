@@ -136,6 +136,31 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts f
   assert.equal(runIsRunning(root, run.id), false);
 });
 
+test("[REQ-idd-031] the run commits a closed change with the message its session recorded, which the CLI validates first (E1.140)", async (t) => {
+  const { root, git } = runProject(t);
+  const subject = "docs(readme): corregir la errata del README";
+  const body = "La errata confundía a quien leía la instalación.\n\n- Corrige la palabra del README (E1.140).\n- #12 queda resuelto.";
+  // A line that credits an AI model or tool, composed at run time so no file holds one.
+  const credit = `${["Co", "Authored", "By"].join("-")}: ${["Cla", "ude"].join("")} <noreply@example.com>`;
+  const refused = [];
+  const host = scriptedHost([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      refused.push(ospecWith(SESSION_ENV, cwd, "record", "commit-message", "--change", "fix-readme", "--subject", subject, "--body", `${body}\n\n${credit}`, "--json").json.error?.code);
+      refused.push(ospecWith(SESSION_ENV, cwd, "record", "commit-message", "--change", "fix-readme", "--subject", "Corregir la errata", "--json").json.error?.code);
+      session(cwd, "record", "commit-message", "--change", "fix-readme", "--subject", subject, "--body", body);
+      writeFile(cwd, "src/pages.txt", "2");
+      assert.match(session(cwd, "check", "--change", "fix-readme", "--close").stdout, /\ncommit: docs\(readme\): corregir la errata del README\n/);
+    },
+  ]);
+  const run = await startRun({ root, items: ["Fix the typo of the README."], host: "claude", deps: deps(host) });
+
+  assert.equal(run.status, "done");
+  assert.deepEqual(refused, ["commit-message-attribution", "commit-subject-invalid"]);
+  assert.equal(git("log", "-1", "--format=%B").trim(), `${subject}\n\n${body}`);
+  assert.match(host.prompts[0].prompt, /\n- Before `ospec close`, record the commit message of the change with `ospec record commit-message --change <id> --subject "<type>\(<scope>\): <summary>" --body "<why, and what changes>"`: the run commits the closed change with it, and without one with `<type>: <summary of the intent>`\.\n/);
+});
+
 test("[REQ-idd-031] a gate only the user answers blocks the run; resume refuses while it is open and --answer reaches the session as the user's reply", async (t) => {
   const { root } = runProject(t);
   const host = scriptedHost([

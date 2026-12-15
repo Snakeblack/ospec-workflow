@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.206.0] - 2026-12-15
+
+### Added
+- La sesión registra el mensaje de commit del cambio con `ospec record commit-message`, que el CLI valida, y `ospec auto` confirma con él el cambio cerrado (E1.140) (auto-commit-message)
+  - **Por qué**: los commits de `ospec auto` eran `<tipo>: <resumen>`, sin ámbito ni cuerpo, y en las entregas del 2026-12-15 se reescribieron todos a mano
+  - **La orden**: `ospec record commit-message --change <id> --subject "<tipo>(<ámbito>): <resumen>" [--body "<cuerpo>"]` guarda el mensaje en `state.yaml` mientras el cambio está abierto; el último sustituye al anterior y `--clear` lo quita
+  - **La validación**: el asunto, de una línea, sigue Conventional Commits (ámbito y `!` opcionales); ni el asunto ni el cuerpo pueden atribuir el trabajo, con el mismo `findAttribution` del hook `commit-msg`. Se rechaza con `commit-subject-required`, `commit-subject-invalid` o `commit-message-attribution`, sin escribir nada
+  - **Dónde se usa**: `ospec auto` confirma el cambio cerrado con ese mensaje y, sin él, sigue con `<tipo>: <resumen>`; el encargo de cada sesión lo pide. Fuera de auto, `ospec close` devuelve el mensaje registrado para el commit de la sesión
+
+**Verificación directa**: `node scripts/check.js` (5487 tests pasando, 0 fallos y 6 omitidos) y `node scripts/check.js --release` en verde.
+
 ## [2.205.0] - 2026-12-15
 
 ### Added
