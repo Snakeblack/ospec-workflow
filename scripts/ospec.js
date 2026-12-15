@@ -108,7 +108,7 @@ const { DecisionGapError, nextRound, recordAnswer } = require("./lib/decision-ga
 const { DoctorUsageError, renderDoctor, runDoctor } = require("./lib/ospec-doctor.js");
 const { RegistryError, renderRegistry, runRegistry } = require("./lib/ospec-registry.js");
 const claudeRouter = require("./lib/claude-router.js");
-const { IRREVERSIBLE_OPERATIONS, addedTests, answerHits, applyDerivation, citesOutsidePlan, classifyPath, deriveSignals, inlineTests, requireCitesInPlan, requireDeclaredCeremony, securityHits } = require("./lib/idd-signals.js");
+const { IRREVERSIBLE_OPERATIONS, addedTests, answerHits, applyDerivation, citesOutsidePlan, classifyPath, deriveSignals, inlineTests, refactorContractWarning, requireCitesInPlan, requireDeclaredCeremony, securityHits } = require("./lib/idd-signals.js");
 const { CHANGELOG_NONE, TeamProfileError, resolveTeam } = require("./lib/team-profile.js");
 const { writeFileAtomic } = require("./lib/atomic-write.js");
 const { blockHints, resumeRun, spent, startRun, stopRun } = require("./lib/auto-conductor.js");
@@ -407,7 +407,8 @@ function reducerFor(type, values, root) {
         if (covered && citesOutsidePlan(result.state, {}).length > 0) {
           requireCitesInPlan(result.state, readGitDiff(root, { base: diffBase({}, result.state) }), { opening: !state });
         }
-        return result;
+        // The warnings of the maps the plan read, as signals returns them.
+        return plan?.warnings.length ? { ...result, planWarnings: plan.warnings } : result;
       };
     }
     case "assumption":
@@ -626,7 +627,9 @@ async function signals(root, values) {
   if (values.diff || values.base) plan.diff = readGitDiff(root, { base: diffBase(values, await readChange(root, values.change)) });
   const declared = await mutateChange(root, values.change, existing((current) => declarePlan(current, plan)));
   const result = { change: declared.state.change, changed: declared.changed, ...derivationView(declared), next: nextAfterWrite(root, declared.state) };
-  if (plan.warnings.length) result.warnings = plan.warnings;
+  const contract = refactorContractWarning(declared.state, plan.context.contractPatterns);
+  const warnings = [...plan.warnings, ...(contract ? [contract] : [])];
+  if (warnings.length) result.warnings = warnings;
   return result;
 }
 
@@ -2012,6 +2015,7 @@ async function run(command, positionals, values) {
     // The configuration comes before the change (E1.137): an invalid one
     // refuses the record with nothing written, a replay included.
     readProjectConfig(root);
+    const contractPatterns = type === "intent" ? readProjectContext(root).contractPatterns : null;
     const recorded = await mutateChange(root, values.change, reducer);
     const { state, changed } = recorded;
     // The answer to the abandon gate archives the change (REQ-idd-028).
@@ -2021,9 +2025,13 @@ async function run(command, positionals, values) {
     const query = type === "intent" ? intentMemoryQuery(root, state) : null;
     // The signals the plan of record intent derived, as signals reports them.
     const plan = recorded.derivation ? { plan: derivationView(recorded) } : {};
-    // The answers the turn fence recorded user-unverified (E1.49).
-    const warnings = (recorded.unverified || []).map(({ gate, retract, reason, remedy }) =>
-      `${gate ? `gate ${gate}` : `retract ${retract}`} recorded user-unverified: ${reason}; this answer stays user-unverified and close lists it; ${remedy}`);
+    // The maps the plan of record intent read and its contract documents, as
+    // signals warns of them (E1.91), then the answers the turn fence recorded
+    // user-unverified (E1.49).
+    const contract = contractPatterns ? refactorContractWarning(state, contractPatterns) : null;
+    const warnings = [...(recorded.planWarnings || []), ...(contract ? [contract] : [])];
+    warnings.push(...(recorded.unverified || []).map(({ gate, retract, reason, remedy }) =>
+      `${gate ? `gate ${gate}` : `retract ${retract}`} recorded user-unverified: ${reason}; this answer stays user-unverified and close lists it; ${remedy}`));
     return { record: type, change: state.change, changed, ...(query ? { memory_query: query } : {}), ...plan, ...(warnings.length ? { warnings } : {}), next: nextAfterWrite(root, state) };
   }
   throw new UsageError(`unknown command: ${command ?? "(none)"}`);

@@ -263,6 +263,10 @@ test("[REQ-idd-021] a broken component map warns and gives no references, and no
   assert.strictEqual(planned.code, 0, planned.stderr);
   assert.ok(!planned.json.signals.some((entry) => entry.id === "adr-or-quality-attribute"));
   assert.match(planned.json.warnings[0], /component-map\.yaml is not JSON text/);
+  const tidy = ["record", "intent", "--change", "tidy-orders", "--kind", "refactor", "--summary", "Tidy the orders.", "--acceptance", "Same orders.", "--no-open-facts", "--basis", "The behavior stays.", "--path", "src/orders/place.js", "--json"];
+  const recorded = ospec(root, ...tidy);
+  assert.strictEqual(recorded.code, 0, recorded.stderr);
+  assert.match(recorded.json.warnings?.[0] ?? "", /component-map\.yaml is not JSON text/, "record intent with a plan warns as signals does (E1.91)");
   const next = ospec(root, "next", "--change", "order-events", "--json");
   assert.strictEqual(next.code, 0, next.stderr);
   assert.strictEqual(next.json.references, undefined);
@@ -274,6 +278,7 @@ test("[REQ-idd-021] a broken component map warns and gives no references, and no
   fs.rmSync(path.join(root, "docs/architecture/component-map.yaml"));
   const bare = ospec(root, "next", "--change", "order-events", "--json");
   assert.deepStrictEqual([bare.json.references, bare.json.warnings], [undefined, undefined]);
+  assert.strictEqual(ospec(root, ...tidy).json.warnings, undefined);
 });
 
 // E1.47 (B8): the ADRs and components the CLI derives from the paths a new
@@ -961,6 +966,65 @@ test("[B9] a refactor that removes a documentation line that only reads like a c
   const restored = ospec(root, "check", "--change", "tidy-guide", "--json");
   assert.strictEqual(restored.json.verdict, "ready", JSON.stringify(restored.json));
   assert.deepStrictEqual(stateOf(root, "tidy-guide").gates.filter((gate) => gate.id === "contract-removal").map((gate) => gate.status), ["resolved"], "the entry nobody answered goes with its line");
+});
+
+test("[E1.91] a refactor whose plan declares a contract document is warned of B9 when it is recorded, and check and close still refuse", (t) => {
+  const { root, git } = project(t);
+  writeFile(root, "api/openapi.yaml", "openapi: 3.1.0\npaths:\n  /orders: {}\n  /pages: {}\n");
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "api");
+  const intent = (kind, ...plan) => ["record", "intent", "--change", "tidy-api", "--kind", kind, "--summary", "Tidy the API.", "--acceptance", "Same answers.", "--no-open-facts", "--basis", "The behavior stays.", ...plan, "--json"];
+
+  const docs = ospec(root, ...intent("docs", "--path", "api/openapi.yaml", "--path", "test/api.test.js"));
+  assert.strictEqual(docs.code, 0, docs.stdout);
+  assert.strictEqual(docs.json.warnings, undefined, "another kind is not warned");
+  writeFile(root, "api/openapi.yaml", "openapi: 3.1.0\npaths:\n  /orders: {}\n");
+  writeFile(root, "test/api.test.js", "require('node:assert').ok(true);\n");
+  writeFile(root, "src/pages.txt", "2");
+  const ready = ospec(root, "check", "--change", "tidy-api", "--json");
+  assert.strictEqual(ready.json.verdict, "ready", JSON.stringify(ready.json));
+
+  const raised = ospec(root, ...intent("refactor"));
+  assert.strictEqual(raised.code, 0, raised.stdout);
+  assert.strictEqual(stateOf(root, "tidy-api").intent.kind, "refactor", "the warning refuses nothing");
+  assert.strictEqual(raised.json.warnings.length, 1, JSON.stringify(raised.json.warnings));
+  const [warning] = raised.json.warnings;
+  const prefix = "kind refactor, but the plan declares a contract document: api/openapi.yaml; ospec check and ospec close refuse removing a line of it with kind-mismatch (B9); if the change may remove one, raise the kind now: ";
+  assert.ok(warning.startsWith(prefix), warning);
+  const command = warning.slice(prefix.length);
+  assert.match(command, /^ospec record intent --change tidy-api --kind <bug\|feature> /);
+
+  const replay = ospec(root, ...intent("refactor"));
+  assert.strictEqual(replay.json.changed, false);
+  assert.deepStrictEqual(replay.json.warnings, [warning], "a replay warns again");
+  const planned = ospec(root, "signals", "--change", "tidy-api", "--path", "src/pages.txt", "--json");
+  assert.strictEqual(planned.code, 0, planned.stdout);
+  assert.deepStrictEqual(planned.json.warnings, [warning], "the recorded plan warns, not only the paths of the call");
+  assert.match(ospec(root, "signals", "--change", "tidy-api").stdout, /^warning: kind refactor, but the plan declares a contract document: api\/openapi\.yaml;/m);
+
+  const closed = ospec(root, "close", "--change", "tidy-api", "--json");
+  assert.strictEqual(closed.json.error?.code, "kind-mismatch", closed.stdout);
+  const refused = ospec(root, "check", "--change", "tidy-api", "--json");
+  assert.strictEqual(refused.json.error?.code, "kind-mismatch", refused.stdout);
+  assert.ok(refused.json.error.how.startsWith(command), "the warning names the record intent of kind-mismatch");
+
+  const bug = ospec(root, ...intent("bug"));
+  assert.strictEqual(bug.code, 0, bug.stdout);
+  assert.strictEqual(bug.json.warnings, undefined, "a raised kind is not warned");
+});
+
+test("[E1.91] a refactor without a contract document in its plan is not warned, even when its diff touches one", (t) => {
+  const { root, git } = project(t);
+  writeFile(root, "api/openapi.yaml", "openapi: 3.1.0\npaths:\n  /orders: {}\n");
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "api");
+  const opened = ospec(root, "record", "intent", "--change", "tidy-pages", "--kind", "refactor", "--summary", "Tidy the pages.", "--acceptance", "Same pages.", "--no-open-facts", "--basis", "The behavior stays.", "--path", "src/pages.txt", "--path", "docs/guide.md", "--json");
+  assert.strictEqual(opened.code, 0, opened.stdout);
+  assert.strictEqual(opened.json.warnings, undefined, JSON.stringify(opened.json.warnings));
+  writeFile(root, "api/openapi.yaml", "openapi: 3.1.0\npaths:\n  /orders: {}\n  /pages: {}\n");
+  const diffed = ospec(root, "signals", "--change", "tidy-pages", "--diff", "--json");
+  assert.strictEqual(diffed.code, 0, diffed.stdout);
+  assert.strictEqual(diffed.json.warnings, undefined, "check reads the paths of the diff");
 });
 
 test("[E1.44 B3] a test deleted or emptied before the first check does not stand for a new one", (t) => {

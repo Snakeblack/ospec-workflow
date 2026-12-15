@@ -14,7 +14,7 @@ const { SIGNALS } = require("./idd-contract.js");
 const { IMPACT_SIGNALS, resolvePatterns } = require("./idd-impact.js");
 const { recordGate, recordIntent, recordSignal } = require("./idd-record.js");
 const { resolveContractPatterns } = require("./idd-contracts.js");
-const { FLOOR_SIGNALS, IRREVERSIBLE_OPERATIONS, addedTests, applyDerivation, citesOutsidePlan, classifyPath, deriveSignals, kindMismatch, removedContractHits, requireDeclaredCeremony } = require("./idd-signals.js");
+const { FLOOR_SIGNALS, IRREVERSIBLE_OPERATIONS, addedTests, applyDerivation, citesOutsidePlan, classifyPath, deriveSignals, kindMismatch, refactorContractWarning, removedContractHits, requireDeclaredCeremony } = require("./idd-signals.js");
 
 const FIXTURES_DIR = path.join(__dirname, "..", "fixtures", "idd");
 
@@ -1066,6 +1066,34 @@ test("[B9] the user's answer covers the documentation lines a refactor removes t
     reason: 'kind refactor, but the diff removes a line of a contract: specs/orders.md: "Orders MUST list 50 per page."',
     kinds: ["bug", "feature"],
   }, "a contract document states the contract itself");
+});
+
+test("[E1.91] a refactor whose plan declares a contract document is warned of B9, with the record intent that raises the kind", () => {
+  const state = (kind, paths) => ({ change: "tidy-api", intent: { kind }, plan: { paths } });
+  const warning = refactorContractWarning(state("refactor", ["src/api.js", "specs/orders.md", "API/OpenAPI.yaml", "./specs/orders.md"]), CONTRACTS);
+  assert.ok(
+    warning.startsWith(
+      "kind refactor, but the plan declares a contract document: API/OpenAPI.yaml, specs/orders.md; " +
+        "ospec check and ospec close refuse removing a line of it with kind-mismatch (B9); if the change may remove one, raise the kind now: ",
+    ),
+    warning,
+  );
+  let how;
+  try {
+    requireDeclaredCeremony(state("refactor", []), { diff: { paths: ["specs/orders.md"], removedLines: { "specs/orders.md": ["Orders MUST list 50."] }, addedLines: {} }, contractPatterns: CONTRACTS });
+  } catch (error) {
+    assert.strictEqual(error.code, "kind-mismatch");
+    how = error.how;
+  }
+  assert.ok(how && warning.endsWith(`raise the kind now: ${how}`), "the same command as the how of kind-mismatch");
+  assert.match(how, /^ospec record intent --change tidy-api --kind <bug\|feature> /);
+
+  for (const kind of ["docs", "bug", "feature"]) assert.strictEqual(refactorContractWarning(state(kind, ["specs/orders.md"]), CONTRACTS), null, kind);
+  assert.strictEqual(refactorContractWarning(state("refactor", ["src/api.js", "README.md", "specs.md"]), CONTRACTS), null, "no contract document");
+  assert.strictEqual(refactorContractWarning({ change: "tidy-api", intent: { kind: "refactor" } }, CONTRACTS), null, "no plan");
+  assert.strictEqual(refactorContractWarning({ change: "tidy-api", intent: { ambiguous: true } }, CONTRACTS), null, "an ambiguous intent");
+  const off = resolveContractPatterns({ contracts: { defaults: false } });
+  assert.strictEqual(refactorContractWarning(state("refactor", ["api/openapi.yaml"]), off), null, "contracts.documents decides");
 });
 
 test("a feature cite outside the documentation names a file of the plan or the diff", () => {

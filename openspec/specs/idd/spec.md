@@ -799,8 +799,9 @@ with `lock-lost` and write nothing. `record intent` MAY take the plan flags of
 `ospec signals` (`--path`, `--work-units`, `--decision <text>`, `--operation`, `--adr`,
 `--quality` and `--security`, REQ-idd-012) and MUST then declare the plan and record the
 signals it derives in the same write, returning them in `plan` as `signals`
-reports them (E4.15): a refused intent or plan MUST write neither, and with
-`--ambiguous` a plan flag MUST be a usage error. A change id
+reports them (E4.15), and the `warnings` `signals` would return (E1.91): a
+refused intent or plan MUST write neither, and with `--ambiguous` a plan flag
+MUST be a usage error. A change id
 MUST be kebab-case before it reaches the filesystem. `next` MUST be a read-only
 function of the stored state and, when check evidence is next, the project's
 check configuration and command suggestion, before anything is built, the
@@ -1897,6 +1898,18 @@ anything, `check` MUST contrast the declaration with the diff and refuse:
   and its `how` MUST hold the `record intent` that adds them. A feature
   recorded before the coverage existed owes none.
 
+That refusal reads only the diff, so a `refactor` is warned of it before
+anything is built (E1.91). While the kind is `refactor` and the recorded plan
+holds a contract document (`contracts.documents`, REQ-idd-015, matched without
+case), `record intent` and `signals` MUST record as they would without it and
+return one entry in `warnings` naming every such document of the plan, sorted,
+the rule B9 and `kind-mismatch`, and the `record intent` that raises the kind,
+the same command as the `how` of that refusal. Every write MUST warn again, a
+replay included, also a `signals` that names none of those paths and a
+`record intent` that raises a `docs` change whose plan already holds one.
+Another kind, a plan without a contract document and the paths of the diff
+MUST NOT warn: `check` reads the diff.
+
 A `refactor` whose diff removes documentation lines outside the contract
 documents that state a contract as `public-contract` reads it
 (REQ-idd-012), unless the same text comes back in a contract document or in
@@ -2048,6 +2061,19 @@ one `ospec review` returns.
 - AND after `record intent` raises the kind, `check` MUST run
 - AND for the `openapi.yaml` line, a contract document, `check` MUST NOT open
   `contract-removal`
+
+#### Scenario: A refactor that plans a contract document is warned when it is recorded
+
+- GIVEN a `docs` change whose plan declares `api/openapi.yaml`, with no warning
+- WHEN `record intent` raises it to `refactor`, runs again, and
+  `signals --path src/pages.txt` runs
+- THEN each MUST record and return one warning naming `api/openapi.yaml`, B9
+  and `kind-mismatch`, whose command is the `record intent` of the `how` of
+  `kind-mismatch`
+- AND once the diff removes `/pages` from it, `check` and `close` MUST still be
+  refused with `kind-mismatch`
+- AND the change raised to `bug`, and a `refactor` whose plan holds no contract
+  document while its diff touches `api/openapi.yaml`, MUST get no such warning
 
 #### Scenario: A refactor that removes an example asks the user
 
@@ -3082,8 +3108,9 @@ truth the change is held to.
 
 A project without a component map, or with a v1 map, MUST get no references
 and no warnings. A component map or knowledge map that does not parse or does
-not validate MUST be a warning in `next`, `signals` and `check` and give no
-references; it MUST NOT stop them.
+not validate MUST be a warning in `next`, `signals`, `check` and a
+`record intent` that declares a plan (E1.91), and give no references; it MUST
+NOT stop them.
 
 #### Scenario: A change receives only the references of the component it touches
 
@@ -3105,7 +3132,7 @@ references; it MUST NOT stop them.
 #### Scenario: A broken map warns without blocking
 
 - GIVEN a component map that is not JSON text
-- WHEN `signals`, `check` and `next` run
+- WHEN `signals`, `check`, `next` and a `record intent` with `--path` run
 - THEN each MUST succeed with a warning naming the map and no references
 
 ### Requirement: Fitness Functions In Check {#REQ-idd-022}

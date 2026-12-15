@@ -81,6 +81,7 @@ Una señal que aparece en el diff se añade en el momento, con su obligación pe
 ### Lo declarado no puede bajar la ceremonia
 
 - `ospec check` y `ospec close` rechazan un cambio `docs` que cambia el código de un fichero de producto, o un `refactor` que borra una línea de un contrato (`kind-mismatch`), hasta que la intención se registra con el kind que corresponde. Si las líneas borradas solo parecen un contrato y están en la documentación, fuera de los documentos de contrato, `ospec check` abre `contract-removal` y tu respuesta decide.
+- Ese rechazo solo lee el diff, así que un `refactor` cuyo plan declara un documento de contrato recibe el aviso antes de editar: `ospec record intent` y `ospec signals` lo registran igual y devuelven en `warnings` los documentos, la regla B9 y la orden que sube el kind. Subirlo entonces no cuesta nada; si no, el rechazo llega después de la revisión y los checks.
 - `boundary-tests` solo cuenta código que el diff añade a un test: ni un comentario ni un fixture.
 - La configuración tampoco baja la ceremonia sin que lo veas: un cambio en los checks o en `strict_tdd`, `impact` o `contracts` espera tu respuesta en el gate `checks-changed`.
 
