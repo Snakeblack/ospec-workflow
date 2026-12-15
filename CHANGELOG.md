@@ -7,11 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.204.0] - 2026-12-15
+
 ### Added
 - Una contraprueba o un control que falla guarda su salida en `.ospec/runs/<cambio>/`, y `ospec run` y `ospec check` citan la ruta (E1.90, #522) (counterproof-failure-log)
+  - **Por qué**: una contraprueba o un control que fallaba solo dejaba su código de salida, sin la salida con la que diagnosticarlo
+  - **La cita**: en texto, una línea `full output: <ruta>` bajo la de la contraprueba, como la de los checks; en JSON, `output_file` en cada `counterproof.runs[]`, con el mismo nombre que en checks y run. Una contraprueba o un control reutilizado cita el log previo si sigue en disco
+  - **Limpieza**: `close` y `abandon` siguen borrando `.ospec/runs/<cambio>/`, y un `check --close` que cierra el cambio no cita lo que su propio `close` borra. `handbook/empezar/primer-cambio.md` enseña la línea nueva
 
 ### Fixed
 - La línea que `ospec close` escribe en el changelog conserva los espacios de sus bloques de código y no repite el id del cambio cuando ya termina con él (E1.120, #577) (changelog-code-spans)
+  - **Bloques de código**: delimitados como en CommonMark (una tira de comillas invertidas que cierra otra de la misma longitud), conservan espacios y tabuladores, y cada salto de línea pasa a un espacio; fuera de ellos, todo espacio repetido se sigue colapsando
+  - **El id**: `close` no añade `(<cambio>)` cuando la entrada ya termina exactamente con él tras quitar los espacios finales, también en la entrada que sustituye un seguimiento
+
+**Verificación directa**: `node scripts/check.js` (5474 tests pasando, 0 fallos y 6 omitidos) y `node scripts/check.js --release` en verde.
 
 ## [2.203.0] - 2026-12-15
 
