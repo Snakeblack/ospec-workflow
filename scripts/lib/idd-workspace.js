@@ -70,7 +70,7 @@ function checkDeliveryOrder(root, config) {
 // reads it before the write (E1.137), so an invalid one refuses the command
 // with nothing written.
 function readProjectConfig(root) {
-  return checkDeliveryOrder(root, parseIddConfig(readIddConfig(root)));
+  return checkDeliveryOrder(root, parseIddConfig(readIddConfig(root) ?? ""));
 }
 
 function readProjectContext(root) {
@@ -90,12 +90,18 @@ function readProjectContext(root) {
   };
 }
 
+// The text of idd/config.yaml, or null when it is missing. A file that exists
+// and cannot be read, or a directory in its place, is an invalid
+// configuration whose message keeps the system's code and no path.
 function readIddConfig(root) {
   try {
     return fs.readFileSync(path.join(root, CONFIG_FILE), "utf8");
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-    return "";
+    if (error.code === "ENOENT") return null;
+    throw new IddConfigError(
+      `${CONFIG_FILE} cannot be read (${error.code})`,
+      `make ${CONFIG_FILE} a readable file, or remove it for the empty configuration, then run the command again`,
+    );
   }
 }
 
@@ -712,7 +718,7 @@ function readBaseConfig(root, base) {
 }
 
 /** Identity for a check run: the source tree plus the effective verifier list. */
-function readCheckTreeFingerprint(root, checks = parseIddConfig(readIddConfig(root)).checks) {
+function readCheckTreeFingerprint(root, checks = parseIddConfig(readIddConfig(root) ?? "").checks) {
   const hash = crypto.createHash("sha256");
   hash.update(`check-tree\0${readTreeFingerprint(root)}\0${JSON.stringify(checks)}`);
   return `sha256:${hash.digest("hex")}`;
@@ -1190,6 +1196,7 @@ module.exports = {
   readGitDiff,
   readBaseMove,
   readHead,
+  readIddConfig,
   readKnowledgeSources,
   readProjectConfig,
   readProjectContext,

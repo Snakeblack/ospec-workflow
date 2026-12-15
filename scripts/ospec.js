@@ -134,6 +134,7 @@ const {
   readGitDiff,
   readBaseMove,
   readHead,
+  readIddConfig,
   readKnowledgeSources,
   readProjectConfig,
   readProjectContext,
@@ -1719,7 +1720,7 @@ function readText(file) {
 // openspec/config.yaml (ADR 0011).
 function readTeam(root, mode = null) {
   if (mode !== null && !["idd", "sdd"].includes(mode)) throw new UsageError(`team --mode must be idd or sdd, got ${mode}`);
-  const iddText = mode === "sdd" ? null : readText(path.join(root, CONFIG_FILE));
+  const iddText = mode === "sdd" ? null : readIddConfig(root);
   return resolveTeam({
     idd: iddText == null ? null : checkDeliveryOrder(root, parseIddConfig(iddText)),
     openspecText: mode === "idd" ? null : readText(path.join(root, "openspec", "config.yaml")),
@@ -1776,7 +1777,7 @@ function nextTeamContext(root) {
 // as it leaves out the team.
 function nextDelegation(root) {
   try {
-    return { delegation: parseIddConfig(readText(path.join(root, CONFIG_FILE)) ?? "").delegation };
+    return { delegation: parseIddConfig(readIddConfig(root) ?? "").delegation };
   } catch (error) {
     if (error instanceof IddConfigError) return {};
     throw error;

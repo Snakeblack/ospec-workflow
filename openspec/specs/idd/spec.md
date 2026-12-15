@@ -1483,7 +1483,11 @@ irreversible operation no entry lists opens its own (REQ-idd-008). While
 The IDD configuration of a project MUST live in `idd/config.yaml`, next to its
 changes, and IDD MUST NOT read its configuration from `openspec/`, whose
 `config.yaml` configures only the SDD mode. The file is optional; when it is
-absent every key takes its default. Its top-level keys MUST be only `mode`
+absent every key takes its default. A file that exists and cannot be read
+(without read permission, or a directory in its place) MUST be refused with
+`config-invalid` and the message `idd/config.yaml cannot be read (<code>)`,
+the system's error code without a path, whose `how` asks to make it a readable
+file or remove it. Its top-level keys MUST be only `mode`
 (`idd` or `sdd`, the project mode of REQ-idd-001; absent means none),
 `strict_tdd` (`true` or `false`; absent, the team profile decides it and,
 without a profile, `false`), `delegation` (`off` or `auto`, who reads before a
@@ -1512,7 +1516,8 @@ Every command that writes a change (`record` of every type, `signals`,
 `check`, `check --close`, `run`, `review start`, `record`, `correct` and
 `validate`, `abandon` and `close`) MUST read and validate this file, the file
 `delivery.order` names included, before it writes anything (E1.137). An
-invalid configuration MUST refuse the command with its code and leave
+invalid configuration, a file that cannot be read included, MUST refuse the
+command with its code and leave
 `state.yaml` and `change.md` byte for byte as they were, create no
 `idd/<change>/` and move nothing to `idd/archive/`, so `ok: false` always
 means the state did not change. The refusal MUST come after the usage errors
@@ -1571,6 +1576,20 @@ placeholder MUST produce no candidate; the guidance MUST ask for a command.
   they were
 - AND for a change that does not exist the code MUST still be
   `config-invalid`, and no `idd/<change>/` MUST be created
+
+#### Scenario: A configuration that cannot be read refuses a write with nothing written
+
+- GIVEN an open change and a directory in place of `idd/config.yaml`, or a
+  file without read permission
+- WHEN `ospec record assumption` or any other command that writes the change
+  runs
+- THEN it MUST exit with 1 and the error code `config-invalid`, with the
+  message `idd/config.yaml cannot be read (<code>)` (`EACCES` for the file
+  without read permission)
+- AND the change's `state.yaml` and `change.md` MUST stay byte for byte as
+  they were
+- AND the close that resumes a closed change MUST skip it, as it skips any
+  invalid configuration
 
 #### Scenario: A value on more lines is refused
 

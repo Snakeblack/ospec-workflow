@@ -19,10 +19,11 @@ const DELEGATION_VALUES = Object.freeze(["off", "auto"]);
 const SECTION_KEYS = new Set(["team", "delivery", "checks", "impact", "contracts"]);
 
 class IddConfigError extends Error {
-  constructor(message) {
+  constructor(message, how) {
     super(message);
     this.name = "IddConfigError";
     this.code = "config-invalid";
+    if (how) this.how = how;
   }
 }
 

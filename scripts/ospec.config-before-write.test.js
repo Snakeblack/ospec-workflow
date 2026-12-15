@@ -30,14 +30,26 @@ const CONFIG = "idd/config.yaml";
 const BUG = OPEN_BUG.filter((arg) => arg !== "--json");
 const WARNING = { severity: "WARNING", summary: "The TTL is a magic number.", acceptance_criteria: "The TTL has a name." };
 
-// Two invalid forms of a valid configuration: an unknown key, and a
-// delivery.order that names no file of the project, which only the disk tells.
+const UNREADABLE_HOW = "make idd/config.yaml a readable file, or remove it for the empty configuration, then run the command again";
+
+// Three invalid forms of a valid configuration: an unknown key, a
+// delivery.order that names no file of the project, which only the disk tells,
+// and a directory in place of the file, which no system can read as one (its
+// code depends on the system). A null text is the directory.
 function invalidConfigs(valid) {
   const order = valid.includes("delivery:\n") ? valid.replace("delivery:\n", "delivery:\n  order: AGENTS.md\n") : `${valid}delivery:\n  order: AGENTS.md\n`;
   return [
     { text: `${valid}schema: spec-driven\n`, message: /^unknown idd config key: schema$/ },
     { text: order, message: /^delivery\.order must name a file of the project, and AGENTS\.md is not one$/ },
+    { text: null, message: /^idd\/config\.yaml cannot be read \([A-Z]+\)$/, how: UNREADABLE_HOW },
   ];
+}
+
+// Writes idd/config.yaml with `text`, or a directory in its place for null.
+function writeConfig(root, text) {
+  fs.rmSync(path.join(root, CONFIG), { recursive: true, force: true });
+  if (text === null) fs.mkdirSync(path.join(root, CONFIG));
+  else writeFile(root, CONFIG, text);
 }
 
 // What a write of `change` leaves on disk: whether its directory exists, its
@@ -240,16 +252,17 @@ for (const { name, setup, writes = true } of CASES) {
   test(`[REQ-idd-013] ${name} reads idd/config.yaml before it writes: an invalid one refuses it and leaves the change byte for byte`, (t) => {
     const { root, change, args } = setup(t);
     const valid = fs.readFileSync(path.join(root, CONFIG), "utf8");
-    for (const { text, message } of invalidConfigs(valid)) {
-      writeFile(root, CONFIG, text);
+    for (const { text, message, how } of invalidConfigs(valid)) {
+      writeConfig(root, text);
       const before = snapshot(root, change);
       const refused = ospec(root, ...args, "--json");
       assert.deepStrictEqual([refused.code, refused.json.ok, refused.json.error?.code], [1, false, "config-invalid"], refused.stdout);
       assert.match(refused.json.error.message, message);
+      if (how) assert.strictEqual(refused.json.error.how, how);
       assert.deepStrictEqual(snapshot(root, change), before, "a refused command writes nothing");
     }
     // The same call writes once the configuration is valid again.
-    writeFile(root, CONFIG, valid);
+    writeConfig(root, valid);
     const before = snapshot(root, change);
     const done = ospec(root, ...args, "--json");
     assert.strictEqual(done.json.ok, true, done.stdout);
@@ -261,26 +274,44 @@ for (const { name, setup, writes = true } of CASES) {
 test("[REQ-idd-013] config-invalid comes after the usage errors and before the refusals of the change", (t) => {
   const { root } = project(t);
   ospec(root, "record", "intent", "--change", "fix-vague", "--ambiguous", "--request", "Make the pages better.");
-  writeFile(root, CONFIG, "schema: spec-driven\n");
-  for (const args of [
-    ["record", "assumption", "--change", "nope", "--text", "Ten items fill a page."],
-    ["signals", "--change", "nope", "--path", "src/pages.txt"],
-    ["check", "--change", "nope"],
-    ["run", "--change", "nope", "--obligation", "repro-test", "--command", "node verify.js"],
-    ["review", "start", "--change", "nope"],
-    ["abandon", "--change", "nope", "--reason", "Opened by mistake."],
-    ["close", "--change", "nope"],
-    // An ambiguous intent: check answered it without writing, run refused it.
-    ["check", "--change", "fix-vague"],
-    ["run", "--change", "fix-vague", "--obligation", "repro-test", "--command", "node verify.js"],
-  ]) {
-    assert.strictEqual(ospec(root, ...args, "--json").json.error?.code, "config-invalid", args.join(" "));
+  // An unknown key, and a directory in place of the file.
+  for (const text of ["schema: spec-driven\n", null]) {
+    writeConfig(root, text);
+    for (const args of [
+      ["record", "assumption", "--change", "nope", "--text", "Ten items fill a page."],
+      ["signals", "--change", "nope", "--path", "src/pages.txt"],
+      ["check", "--change", "nope"],
+      ["run", "--change", "nope", "--obligation", "repro-test", "--command", "node verify.js"],
+      ["review", "start", "--change", "nope"],
+      ["abandon", "--change", "nope", "--reason", "Opened by mistake."],
+      ["close", "--change", "nope"],
+      // An ambiguous intent: check answered it without writing, run refused it.
+      ["check", "--change", "fix-vague"],
+      ["run", "--change", "fix-vague", "--obligation", "repro-test", "--command", "node verify.js"],
+    ]) {
+      assert.strictEqual(ospec(root, ...args, "--json").json.error?.code, "config-invalid", `${args.join(" ")} (${text === null ? "a directory" : text.trim()})`);
+    }
+    assert.ok(!fs.existsSync(path.join(root, "idd", "nope")), "no directory for a change that does not exist");
+    assert.ok(!fs.existsSync(path.join(root, "idd", "archive")));
+    assert.strictEqual(ospec(root, "check", "--json").code, 2, "a usage error comes first");
+    assert.strictEqual(ospec(root, "record", "assumption", "--change", "nope", "--json").code, 2);
   }
-  assert.ok(!fs.existsSync(path.join(root, "idd", "nope")), "no directory for a change that does not exist");
-  assert.ok(!fs.existsSync(path.join(root, "idd", "archive")));
-  assert.strictEqual(ospec(root, "check", "--json").code, 2, "a usage error comes first");
-  assert.strictEqual(ospec(root, "record", "assumption", "--change", "nope", "--json").code, 2);
 });
+
+test(
+  "[REQ-idd-013] an idd/config.yaml without read permission refuses a write with config-invalid and EACCES",
+  { skip: (process.platform === "win32" && "Windows has no read bit") || (process.getuid?.() === 0 && "root reads any file") },
+  (t) => {
+    const { root } = project(t);
+    const args = BUG.map((arg) => (arg === "fix-pagination" ? "fix-header" : arg));
+    fs.chmodSync(path.join(root, CONFIG), 0o000);
+    const before = snapshot(root, "fix-header");
+    const refused = ospec(root, ...args, "--json");
+    assert.deepStrictEqual([refused.code, refused.json.ok, refused.json.error?.code], [1, false, "config-invalid"], refused.stdout);
+    assert.deepStrictEqual([refused.json.error.message, refused.json.error.how], ["idd/config.yaml cannot be read (EACCES)", UNREADABLE_HOW]);
+    assert.deepStrictEqual(snapshot(root, "fix-header"), before, "a refused command writes nothing");
+  },
+);
 
 test("[REQ-idd-025] the close that resumes a closed change still skips an invalid configuration", (t) => {
   const root = readyDocs(t);
@@ -288,7 +319,7 @@ test("[REQ-idd-025] the close that resumes a closed change still skips an invali
   assert.strictEqual(closed.code, 0, closed.stdout);
   const valid = fs.readFileSync(path.join(root, CONFIG), "utf8");
   for (const { text } of invalidConfigs(valid)) {
-    writeFile(root, CONFIG, text);
+    writeConfig(root, text);
     const again = ospec(root, "close", "--change", "fix-readme", "--json");
     assert.strictEqual(again.json.archive?.already_complete, true, again.stdout);
   }
