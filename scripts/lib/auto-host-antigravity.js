@@ -12,7 +12,7 @@
 // workspace plugin overrides the global one and `--print` without `--mode auto`
 // runs `ask` and `force_ask` without prompting, a run starts only once every
 // enabled ospec PreToolUse copy Antigravity discovers stops a critical call
-// for the user (E1.111, REQ-hooks-035).
+// for the user (E1.111, REQ-hooks-035). The run's effort goes in `--effort`.
 
 const fs = require("node:fs");
 const os = require("node:os");
@@ -38,15 +38,18 @@ const OSPEC_HOOK_CMD = /^node\s+(?:"([^"]+)"|'([^']+)'|(\S+))\s+pre-tool-use$/;
 const OSPEC_HOOK_MENTION = /ospec-(?:antigravity-hook|hooks-launch)\.js/;
 const UNSAFE_SHELL_CHARS = /[\0\r\n$`|&;<>()%]/;
 const UNQUOTED_SHELL_CHARS = /['"\\*?[\]]/;
+// The levels `agy --help` lists for --effort.
+const EFFORTS = Object.freeze(["none", "low", "medium", "high", "xhigh", "max"]);
 
 const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-function antigravityTurnArgs({ prompt, model = null, sessionId = null }) {
+function antigravityTurnArgs({ prompt, model = null, effort = null, sessionId = null }) {
   return [
     `--print=${prompt}`,
     "--output-format", "stream-json",
     "--mode", "auto",
     ...(model ? ["--model", model] : []),
+    ...(effort ? ["--effort", effort] : []),
     ...(sessionId ? ["--conversation", sessionId] : []),
   ];
 }
@@ -321,7 +324,7 @@ function antigravityGuardRefusal({ root, home = os.homedir(), baseEnv = process.
   return probeFailures.length === 0 ? null : { reason: probeFailures.join("; "), fix: UPDATE };
 }
 
-function createAntigravityHost({ model = null, baseEnv = process.env, resolveExecutable = () => resolveCli("agy"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS, home = os.homedir(), stops = stopsCriticalCall } = {}) {
+function createAntigravityHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = () => resolveCli("agy"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS, home = os.homedir(), stops = stopsCriticalCall } = {}) {
   let executable = null;
   const resolve = () => {
     executable = executable || resolveExecutable();
@@ -333,9 +336,9 @@ function createAntigravityHost({ model = null, baseEnv = process.env, resolveExe
     return { ...result, stderr: firstLine(String(result.stderr || "").split("\n").filter((line) => !/^warning:/i.test(line.trim())).join("\n")) };
   };
   const turn = ({ cwd, prompt, sessionId = null, transcriptPath, signal = null, vars = {} }) =>
-    headlessTurn({ run: errorLine, executable: resolve(), args: antigravityTurnArgs({ prompt, model, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: "", transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeAntigravityTurn);
+    headlessTurn({ run: errorLine, executable: resolve(), args: antigravityTurnArgs({ prompt, model, effort, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: "", transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeAntigravityTurn);
   const guardRefusal = (root) => antigravityGuardRefusal({ root, home, baseEnv, stops });
-  return { name: "antigravity", reportsCost: false, reviewsActions: false, reviewNote: REVIEW_NOTE, resolve, turn, guardRefusal, resumeCommand: (sessionId) => `agy --conversation ${sessionId}` };
+  return { name: "antigravity", reportsCost: false, reviewsActions: false, reviewNote: REVIEW_NOTE, efforts: EFFORTS, resolve, turn, guardRefusal, resumeCommand: (sessionId) => `agy --conversation ${sessionId}` };
 }
 
 module.exports = { antigravityGuardRefusal, antigravityTurnArgs, createAntigravityHost, ospecAntigravityHooks, parseAntigravityHookScript, stopsCriticalCall, summarizeAntigravityTurn };

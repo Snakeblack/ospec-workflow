@@ -4368,7 +4368,17 @@ Antigravity where its account has it) or else approving whatever its configurati
 does not deny (`--auto` in OpenCode, `--allow-all-tools` in GitHub Copilot, whose
 assisted-approval judge denies every edit headless, with `--add-dir` on
 Copilot's own home, where its ospec install lives; Antigravity's default mode
-where its account lacks `--mode auto`), which the run's first line MUST say. Its environment MUST NOT hold `OSPEC_AUTO_RUN` nor the markers
+where its account lacks `--mode auto`), which the run's first line MUST say.
+`--effort <level>` MUST be a level its host lists, compared as given, and
+every turn of the run, after `resume` too, MUST carry it as the host takes it:
+`low`, `medium`, `high`, `xhigh` or `max` as `--effort` in Claude Code;
+`minimal`, `low`, `medium`, `high` or `xhigh` as
+`-c model_reasoning_effort=<level>`, before `resume`, in Codex; `none`,
+`minimal`, `low`, `medium`, `high`, `xhigh` or `max` as `--reasoning-effort`
+in GitHub Copilot; and `none`, `low`, `medium`, `high`, `xhigh` or `max` as
+`--effort` in Antigravity. Cursor and OpenCode, whose model names carry the
+effort, take none. Without `--effort` no turn MUST carry one, and an empty
+`--effort` MUST be a usage error. Its environment MUST NOT hold `OSPEC_AUTO_RUN` nor the markers
 of a Claude Code session that launched the conductor; each turn's MUST hold
 `OSPEC_AUTO_SESSION` with the absolute path of the run's directory, for ospec's
 guard (REQ-hooks-035), and `OSPEC_AUTO_ALLOW` only in the turn after an
@@ -4385,7 +4395,9 @@ sent, so a `resume` that raises a cap shows it; the text of `--answer` MUST
 reach the session as it is. An item whose session has no id yet, as one the
 run stopped before its first turn, MUST start from the brief when the run
 resumes. Before the first item `start` MUST be refused with its
-code and how to get past it: `invalid-items`, `invalid-limit`, `run-active`
+code and how to get past it: `invalid-items`, `invalid-limit`,
+`invalid-effort` for a level the host does not list or a host that takes no
+effort, `run-active`
 while another run is running with a live conductor, blocked or paused,
 `open-change`, `detached-head`, `default-branch` on the branch of
 `origin/HEAD` or, without it, on `init.defaultBranch`, `main` or `master`,
@@ -4509,7 +4521,7 @@ the least Copilot takes, are left. The run is `done` when every item is closed.
 
 The run MUST be recorded in `.ospec/auto/<run>/run.json`, written atomically
 after every step, with its id `auto-<YYYYMMDD>-<HHMMSS>` in UTC, schema
-`ospec-auto-run/v1`, host, branch, limits, what it counts as spent (`spend`:
+`ospec-auto-run/v1`, host, model, effort, branch, limits, what it counts as spent (`spend`:
 `cost`, or `tokens` on a host without cost), status (`running`, `blocked`,
 `paused`, `stopped`, `failed` or `done`), reason, the last reply of a stop for
 no progress, conductor pid, current item
@@ -4617,6 +4629,16 @@ exit 0 only when the run is `done`.
 - WHEN its next turn starts
 - THEN the turn MUST carry `--max-budget-usd 1.2500`
 - AND when that cap ends the turn, the run MUST fail with `max-cost`
+
+#### Scenario: Every turn of Claude Code carries the run's effort
+
+- GIVEN `ospec auto start --effort high` on Claude Code, whose session stops
+  at a gate only the user answers
+- WHEN the run resumes with `ospec auto resume --answer "<answer>"`
+- THEN its first turn and the resumed one MUST carry `--effort high`
+- AND `--effort turbo`, or `--effort high` with `--host cursor`, MUST be
+  refused with `invalid-effort` before the run exists
+- AND without `--effort` no turn MUST carry one
 
 #### Scenario: Cursor runs only with ospec's guard stopping critical calls
 

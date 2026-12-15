@@ -51,6 +51,7 @@ const REFUSALS = Object.freeze({
   "host-unavailable": "pass --host with a host ospec auto drives (ospec --help lists them), or leave it out for claude",
   "invalid-allow": "--allow approves only the calls of a permission block: resume without it, or pass the user's reply with --answer",
   "invalid-answer": "pass the user's reply to the block with --answer, or resume without it",
+  "invalid-effort": "pass --effort a level the host's CLI lists, as the message names them, or leave it out; cursor and opencode take none: name the model with the effort you want in --model",
   "invalid-items": "pass 1 to 20 --item flags, each the request of one change",
   "invalid-limit": "--max-turns takes a whole number from 1; --max-cost-usd, a positive amount, caps a host that reports its cost, --max-tokens, a whole number, one that does not, and --max-ai-credits, a positive number, GitHub Copilot",
   "no-run": `${AUTO_STATUS}; start one with ospec auto start --item "<request>"`,

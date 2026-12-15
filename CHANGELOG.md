@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `ospec auto start --effort <nivel>` fija el effort de cada sesión de la ejecución, también al reanudar, en Claude Code, Codex, GitHub Copilot y Antigravity, y rechaza con `invalid-effort` un nivel que el host no admite o un host sin effort (E1.141) (auto-effort)
+
 ### Changed
 - El roadmap saca a ítems propios lo que queda de la auditoría E4.19: E1.141 `auto-effort` (H-8, hoy en E1.94) y E1.142 `design-system-generic-styles` (P-14 y P-15, hoy en E1.99), detrás de E1.140; H-9 se cumple con la medida de E4.13 (audit-remainder-roadmap)
 

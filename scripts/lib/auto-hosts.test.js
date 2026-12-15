@@ -13,6 +13,7 @@ const { HOSTS, claudeTurnArgs, createClaudeHost, createHost, sessionEnv, unavail
 test("[REQ-idd-031] a Claude turn runs headless in the auto permission mode and resumes its session", () => {
   assert.deepEqual(claudeTurnArgs(), ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto"]);
   assert.deepEqual(claudeTurnArgs({ model: "haiku", sessionId: "s-1" }).slice(-4), ["--model", "haiku", "--resume", "s-1"]);
+  assert.deepEqual(claudeTurnArgs({ model: "haiku", effort: "high", sessionId: "s-1" }).slice(-6), ["--model", "haiku", "--effort", "high", "--resume", "s-1"]);
   assert.deepEqual(claudeTurnArgs({ budgetUsd: 2.5 }).slice(-2), ["--max-budget-usd", "2.5000"]);
   assert.deepEqual(claudeTurnArgs({ budgetUsd: 0 }).slice(-2), ["--max-budget-usd", "0.0000"]);
   assert.equal(createHost("agy"), null);
@@ -27,6 +28,38 @@ test("[REQ-idd-031] every host the run drives has an adapter that declares its c
   }
   assert.match(unavailableReason("vscode"), /no headless mode/);
   assert.match(unavailableReason("agy"), /not a host ospec knows \(claude, cursor/);
+});
+
+test("[REQ-idd-031] a host takes the effort levels its CLI lists and passes the run's effort into every turn; Cursor and OpenCode take none", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-host-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const levels = {
+    claude: ["low", "medium", "high", "xhigh", "max"],
+    codex: ["minimal", "low", "medium", "high", "xhigh"],
+    "github-copilot": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+    antigravity: ["none", "low", "medium", "high", "xhigh", "max"],
+  };
+  // How each CLI takes the effort, as in its help.
+  const flag = { claude: ["--effort", "xhigh"], codex: ["-c", "model_reasoning_effort=xhigh"], "github-copilot": ["--reasoning-effort", "xhigh"], antigravity: ["--effort", "xhigh"] };
+  for (const name of HOSTS) {
+    const args = [];
+    const run = async (options) => {
+      args.push(options.args);
+      if (options.stdoutPath) fs.writeFileSync(options.stdoutPath, "");
+      return { code: 0, error: null, timedOut: false, aborted: false, stdout: "", stderr: "", wall_ms: 1 };
+    };
+    const host = createHost(name, { effort: "xhigh", baseEnv: { PATH: "/bin" }, resolveExecutable: () => name, run });
+    assert.deepEqual(host.efforts, levels[name], name);
+    for (const sessionId of [null, "s-1"]) await host.turn({ cwd: dir, prompt: "Fix it.", sessionId, transcriptPath: path.join(dir, name, `${args.length}.jsonl`) });
+    for (const turn of args) {
+      const at = turn.indexOf(flag[name]?.[0] ?? "--effort");
+      assert.deepEqual(at === -1 ? [] : turn.slice(at, at + 2), flag[name] || [], name);
+    }
+    // Without an effort, the turn's arguments are those of before --effort.
+    args.length = 0;
+    await createHost(name, { baseEnv: { PATH: "/bin" }, resolveExecutable: () => name, run }).turn({ cwd: dir, prompt: "Fix it.", transcriptPath: path.join(dir, name, "plain.jsonl") });
+    assert.equal(args[0].includes((flag[name] || ["--effort"])[0]), false, name);
+  }
 });
 
 test("[REQ-idd-031] the session never gets the run's mark nor the markers of the session that launched the conductor", () => {
