@@ -1,0 +1,785 @@
+{
+  "schema": "idd-state/v1",
+  "change": "archive-scan-friction",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.97 `archive-scan-friction` de docs/roadmaps/harness-evolution.md (su sección «### E1.97») como un cambio IDD con id `archive-scan-friction`, cumpliendo su Alcance y su «Hecho cuando». Dentro del cambio, antes del último `ospec check`: pon su fila de la tabla «Estado y orden» de docs/roadmaps/harness-evolution.md en `done` con lo que hizo y actualiza la documentación que afecte (handbook/, openspec/specs/, skills/). Escribe el resumen del intent en español, en minúscula, en infinitivo y en menos de 70 caracteres: será el asunto del commit. Fija la línea del changelog con `ospec record changelog --change <id> --line \"<frase>\"`, en el estilo de las entradas de CHANGELOG.md: una frase que dice qué cambia para quien usa ospec, con el ítem del roadmap entre paréntesis. Resuelve en el mismo cambio lo que nazca de él: no dejes fuera como pendiente un caso relacionado con el arreglo. Haz el cambio más pequeño que cumpla el «Hecho cuando». No escribas en ningún fichero un ejemplo literal con forma de secreto: scripts/repo-secret-scan.test.js lo rechaza; forma esos ejemplos por partes en ejecución. La entrega (push, PR, versión y release) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-15T11:29:50.341Z",
+    "kind": "bug",
+    "summary": "censurar las formas de secreto de los hallazgos al registrarlos",
+    "acceptance": "El state.yaml archivado de un cambio cuyos hallazgos de review citan un ejemplo con forma de secreto pasa el pre-commit sin DISABLE_AGENT_SHIELD, y una línea con un secreto real añadida a ese mismo state.yaml sigue bloqueando el commit."
+  },
+  "facts": {
+    "open": [
+      "Mecanismo: ¿el archivo pasa el escáner porque el CLI censura el texto de los revisores al registrarlo (el pre-commit no cambia), o porque el pre-commit exime los state.yaml que escribe el CLI (y entonces qué impide esconder ahí un secreto real)?",
+      "Alcance del texto censurado: ¿solo summary y acceptance_criteria de los hallazgos de review record; además regression.evidence y follow_ups de review validate; o además todo texto que el CLI guarda (petición, intent, decisiones, supuestos, respuestas, línea del changelog)?",
+      "Qué cuenta como forma de secreto: ¿lo que el pre-commit bloquearía en la línea tal como queda en state.yaml (detectSecret en modo de configuración sobre el JSON serializado), o solo lo que tapa la censura de salida (redactSecrets), que deja sin tapar una credencial genérica bajo un nombre de contraseña?",
+      "Forma del reemplazo: ¿se tapa el tramo mínimo con el marcador de la censura sin comillas (un token con su tipo, una credencial genérica con nombre y valor), solo el valor (que vuelve a bloquear bajo un nombre de contraseña) o la cadena entera; y si tras tapar la línea aún bloquearía, se rechaza el resultado, se tapa la cadena entera o se registra con aviso?",
+      "Aviso: ¿la censura es silenciosa, o review record y review validate avisan en sus warnings nombrando el hallazgo y el tipo censurado, nunca el valor?",
+      "Duplicados: dos hallazgos que solo difieren en el valor censurado quedan iguales y freezeFindings los rechaza como duplicados; ¿se deja ese rechazo, se rechaza antes con un mensaje propio o se desambiguan?",
+      "SDD: sus hallazgos los escribe el agente de verify en state.yaml y verify-report.md, no el CLI; ¿entran en este cambio o quedan fuera?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/revision.md",
+      "handbook/proteccion/guardrails.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/hooks/pre-commit-hook.test.js",
+      "scripts/lib/idd-review.js",
+      "scripts/lib/idd-review.test.js",
+      "scripts/repo-secret-scan.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El CLI censura el texto de los revisores después de comprobar el recibo y antes de normalizar: summary y acceptance_criteria de cada hallazgo, regression.evidence y follow_ups; solo cuando el pre-commit bloquearía su línea de state.yaml (detectSecret en modo de configuración sobre el JSON).",
+      "Tramo mínimo: una credencial genérica pierde nombre y valor, y después pasan la censura de salida en modo de configuración y los tokens del escáner; si la línea aún bloquea o el texto ya no cabe en su límite, el texto entero es el marcador; un texto fuera de límite queda tal cual para que lo rechace el formato.",
+      "La validación bloqueante guarda regression solo con detected y evidence, como la advisory, para que ningún texto del validador quede guardado sin censurar."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1152
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1152
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/pre-commit-hook.test.js (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1152
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components hooks, idd-engine: ADR 0003, 0004, 0005, 0008, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1152
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1153
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La censura del texto de los revisores es código del CLI con tests en scripts/lib/idd-review.test.js; ninguna skill la describe en prosa."
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia las señales ni las obligaciones que derivan la ceremonia."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "La evidencia frozen-review y su atestación no cambian; solo se censura el texto guardado tras comprobar el recibo."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "El pre-commit no cambia: una línea con un secreto real en state.yaml sigue bloqueando el commit, y el archivo pasa porque el CLI ya no guarda la forma de secreto."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Reutiliza secret-redact.js y secret-scan.js, de la biblioteca estándar; no añade dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No cambia dónde viven los cambios IDD ni SDD; SDD queda fuera."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas ni los gates."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No toca la construcción delegada en el worker."
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No toca la lectura previa delegada."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "El estado se lee y se escribe igual; el siguiente paso no depende de la censura."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "El commit de un secreto real sigue bloqueado: el test del pre-commit lo comprueba en el mismo state.yaml archivado."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1152,
+      "recommendations": [
+        {
+          "question": "Mecanismo: ¿el archivo pasa el escáner porque el CLI censura el texto de los revisores al registrarlo (el pre-commit no cambia), o porque el pre-commit exime los state.yaml que escribe el CLI (y entonces qué impide esconder ahí un secreto real)?",
+          "answer": "El CLI censura el texto de los revisores al registrarlo, después de comprobar el recibo de SubagentStop y antes de normalizar, calcular los ids y el digest; el pre-commit no cambia. Así el archivo pasa el escáner por construcción, una línea con forma de secreto que llega a state.yaml por otra vía (a mano, otro campo) sigue bloqueando, y un secreto real que cite un revisor nunca llega al repositorio. Eximir los ficheros del CLI abriría un hueco que nada cierra."
+        },
+        {
+          "question": "Alcance del texto censurado: ¿solo summary y acceptance_criteria de los hallazgos de review record; además regression.evidence y follow_ups de review validate; o además todo texto que el CLI guarda (petición, intent, decisiones, supuestos, respuestas, línea del changelog)?",
+          "answer": "Todo texto que viene del resultado de un revisor y el CLI guarda: los hallazgos de review record (summary, acceptance_criteria y cualquier otro texto libre del hallazgo) y lo que review validate copia (regression.evidence, follow_ups). Es el texto que el agente no puede reformular. La petición, el intent, las decisiones, los supuestos y la línea del changelog quedan fuera: los escribe el agente o el usuario, que pueden evitar la forma, y el pre-commit los sigue frenando como hoy."
+        },
+        {
+          "question": "Qué cuenta como forma de secreto: ¿lo que el pre-commit bloquearía en la línea tal como queda en state.yaml (detectSecret en modo de configuración sobre el JSON serializado), o solo lo que tapa la censura de salida (redactSecrets), que deja sin tapar una credencial genérica bajo un nombre de contraseña?",
+          "answer": "Lo que el pre-commit bloquearía en la línea tal como queda en state.yaml: detectSecret en modo de configuración sobre el valor serializado en JSON (con las comillas escapadas), porque es lo que ve el commit; redactSecrets solo no basta."
+        },
+        {
+          "question": "Forma del reemplazo: ¿se tapa el tramo mínimo con el marcador de la censura sin comillas (un token con su tipo, una credencial genérica con nombre y valor), solo el valor (que vuelve a bloquear bajo un nombre de contraseña) o la cadena entera; y si tras tapar la línea aún bloquearía, se rechaza el resultado, se tapa la cadena entera o se registra con aviso?",
+          "answer": "El tramo mínimo, con el marcador de la censura sin comillas: un token con su tipo, una credencial genérica con nombre y valor. Si tras eso la línea aún bloquearía, la cadena entera pasa a ser el marcador del tipo detectado. Nunca se rechaza el resultado por esto: se perdería la review."
+        },
+        {
+          "question": "Aviso: ¿la censura es silenciosa, o review record y review validate avisan en sus warnings nombrando el hallazgo y el tipo censurado, nunca el valor?",
+          "answer": "Avisar: review record y review validate añaden a sus warnings un aviso por texto censurado que nombra el hallazgo (su id o su posición) y el tipo, nunca el valor."
+        },
+        {
+          "question": "Duplicados: dos hallazgos que solo difieren en el valor censurado quedan iguales y freezeFindings los rechaza como duplicados; ¿se deja ese rechazo, se rechaza antes con un mensaje propio o se desambiguan?",
+          "answer": "Dejar el rechazo de duplicados que ya existe: es un caso raro y el revisor puede reformular; no añade código."
+        },
+        {
+          "question": "SDD: sus hallazgos los escribe el agente de verify en state.yaml y verify-report.md, no el CLI; ¿entran en este cambio o quedan fuera?",
+          "answer": "Fuera: en SDD el CLI no escribe los hallazgos, los escribe el agente de verify, que puede reformularlos o usar el marcador ospec:allow-secret en sus ficheros."
+        }
+      ],
+      "answer": "Mecanismo: ¿el archivo pasa el escáner porque el CLI censura el texto de los revisores al registrarlo (el pre-commit no cambia), o porque el pre-commit exime los state.yaml que escribe el CLI (y entonces qué impide esconder ahí un secreto real)? → El CLI censura el texto de los revisores al registrarlo, después de comprobar el recibo de SubagentStop y antes de normalizar, calcular los ids y el digest; el pre-commit no cambia. Así el archivo pasa el escáner por construcción, una línea con forma de secreto que llega a state.yaml por otra vía (a mano, otro campo) sigue bloqueando, y un secreto real que cite un revisor nunca llega al repositorio. Eximir los ficheros del CLI abriría un hueco que nada cierra.\nAlcance del texto censurado: ¿solo summary y acceptance_criteria de los hallazgos de review record; además regression.evidence y follow_ups de review validate; o además todo texto que el CLI guarda (petición, intent, decisiones, supuestos, respuestas, línea del changelog)? → Todo texto que viene del resultado de un revisor y el CLI guarda: los hallazgos de review record (summary, acceptance_criteria y cualquier otro texto libre del hallazgo) y lo que review validate copia (regression.evidence, follow_ups). Es el texto que el agente no puede reformular. La petición, el intent, las decisiones, los supuestos y la línea del changelog quedan fuera: los escribe el agente o el usuario, que pueden evitar la forma, y el pre-commit los sigue frenando como hoy.\nQué cuenta como forma de secreto: ¿lo que el pre-commit bloquearía en la línea tal como queda en state.yaml (detectSecret en modo de configuración sobre el JSON serializado), o solo lo que tapa la censura de salida (redactSecrets), que deja sin tapar una credencial genérica bajo un nombre de contraseña? → Lo que el pre-commit bloquearía en la línea tal como queda en state.yaml: detectSecret en modo de configuración sobre el valor serializado en JSON (con las comillas escapadas), porque es lo que ve el commit; redactSecrets solo no basta.\nForma del reemplazo: ¿se tapa el tramo mínimo con el marcador de la censura sin comillas (un token con su tipo, una credencial genérica con nombre y valor), solo el valor (que vuelve a bloquear bajo un nombre de contraseña) o la cadena entera; y si tras tapar la línea aún bloquearía, se rechaza el resultado, se tapa la cadena entera o se registra con aviso? → El tramo mínimo, con el marcador de la censura sin comillas: un token con su tipo, una credencial genérica con nombre y valor. Si tras eso la línea aún bloquearía, la cadena entera pasa a ser el marcador del tipo detectado. Nunca se rechaza el resultado por esto: se perdería la review.\nAviso: ¿la censura es silenciosa, o review record y review validate avisan en sus warnings nombrando el hallazgo y el tipo censurado, nunca el valor? → Avisar: review record y review validate añaden a sus warnings un aviso por texto censurado que nombra el hallazgo (su id o su posición) y el tipo, nunca el valor.\nDuplicados: dos hallazgos que solo difieren en el valor censurado quedan iguales y freezeFindings los rechaza como duplicados; ¿se deja ese rechazo, se rechaza antes con un mensaje propio o se desambiguan? → Dejar el rechazo de duplicados que ya existe: es un caso raro y el revisor puede reformular; no añade código.\nSDD: sus hallazgos los escribe el agente de verify en state.yaml y verify-report.md, no el CLI; ¿entran en este cambio o quedan fuera? → Fuera: en SDD el CLI no escribe los hallazgos, los escribe el agente de verify, que puede reformularlos o usar el marcador ospec:allow-secret en sus ficheros.",
+      "source": "delegated",
+      "run": "auto-20261215-112213",
+      "resolved_at": "2026-12-15T11:30:17.228Z",
+      "resolved_turn": 1153
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-15T11:39:19.885Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "detail": {
+        "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+        "runs": [
+          "run-17"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume none",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+        "fitness": [
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-15T11:49:00.489Z",
+      "detail": {
+        "lineage_id": "sha256:6cdd359e0e472d5d1acaf6c50c8dfe7353fd0ea46bd8c053007f54d8ec1c880b",
+        "candidate_id": "sha256:f6a8761aa4b9bd177684e251e9e4b3cef9f22f54d359445f6055be3e330e0dac",
+        "candidate_tree": "d19be2d540bd36c037ec91f0015ab1186fe8a3e8",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T11:49:12.384Z"
+    }
+  ],
+  "base": "11b7de0d9f78e7df264b393b703e6ec01b0ef07f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"quote secret-shaped\" scripts/hooks/pre-commit-hook.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f46557f6caa48cf1d57d1f6a91693dd4fe953ad32318dd1e26941ae58f439daf",
+      "tree": "sha256:ae760eb04fec973d706e2afa74f57be58322ef5212dcfe1f629e91b6f716afa6",
+      "recorded_at": "2026-12-15T11:36:22.382Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"quote secret-shaped\" scripts/hooks/pre-commit-hook.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:95995265d04b42ee51a143b1dd8ea7d2c59a11c4ef18e3f18f0a7bc058b25dca",
+      "tree": "sha256:52667b7dc14f89ebc118f789a692ce33f0b2be497374007dde1d69b1c21eb286",
+      "recorded_at": "2026-12-15T11:39:19.885Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "11b7de0d9f78e7df264b393b703e6ec01b0ef07f",
+      "mount": "sha256:da099ef6617121410b9b7fa54c25dc2fdb4f501de4c1a1e1d24ce2eec01c6041",
+      "command": "node --test --test-name-pattern=\"quote secret-shaped\" scripts/hooks/pre-commit-hook.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:cde07f491d349cb4941ee081838b9679bdbbc0f9eabfff73f18975a29187448e",
+      "tree": "sha256:52667b7dc14f89ebc118f789a692ce33f0b2be497374007dde1d69b1c21eb286",
+      "recorded_at": "2026-12-15T11:39:19.885Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "11b7de0d9f78e7df264b393b703e6ec01b0ef07f",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=\"quote secret-shaped\" scripts/hooks/pre-commit-hook.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:335321e95064218e0b1e00b72a78760861fa3cabfdf2cdc4305c0fed7e474c4d",
+      "tree": "sha256:52667b7dc14f89ebc118f789a692ce33f0b2be497374007dde1d69b1c21eb286",
+      "recorded_at": "2026-12-15T11:39:19.885Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:55644fcde938107c1b376d9920442ba6325f696ccfecb5cadd38a8693c71aba5",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5ed492a64287d9244c7de975b71759c41deb13e255dc47e87cc7a0a4a1ba7933",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6b65d0a1c96684edf73a266cccee4b83e91ac233ef853fad96f88e6581361926",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b812a2c19cbeb0297447561e7218c9b684682d5ff87eed28175a2f3cad034b63",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b8e545dc854924a978cdd2fed861499d23116a75578fa6bebbe030e386ca4ca4",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8b3829eda23e23132f169def0c5f2a1acc3fe1e59b9b77d887413132138b7fce",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0659b27d881241a1c6dfa7c766fe433957468f0a541a04f85bc751307894ed8a",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0f7cba17b1d6125680fbd4b30cc656829286bf31e1efa87ed436c0ff7b441778",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dc7e51c14d9126a4e2a34eb50fda1f6d1ae435d417d009338e21502f3d0b6dfa",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b09fe822cb318a740cc1c83fc589b9c2e5b2dceb3cfea19e864a503dd8503924",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:a34b19a90a6bd7bbb9afe8068192cdd02e6032b936115dbdf6abe5ebc0f33d26",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:42:55.200Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0c0cc58fd08608296323409ab6d603c373643220c36129e66b699661964cb97e",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 5472,
+      "tests_passed": 5466,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:673e80f062422afca53e170fb5b0d3efdad2f84ecd3a8894798f9db09f726286",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a240bc7e6c0139c3a3d79db8756a3fa4f4d301508aa13bf2b4ebd3e8df07dedb",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:483f13494078e4a98b974ac7d9563ab7da942e34895123064ca5bb2f90658857",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 101,
+      "tests_passed": 101,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z"
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:240fcbe4e6b46523ea4d7f98a9a90e40ff51268642388e6dbe884f3498ca4ba6",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2cd76324cb8f4248c4cb4460eb48d4707a14f525e4bf4fdbb9d9ff027223c2d1",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:14347898d44aca6b0ba42b147f4e437b1f8da475435820983fb011cd5cd9c379",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:826a558f94fa0a2dcc383a1be27047e022515adcdb8b098cb1ad3f94fb7114c7",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9976d824c1460d1d6b50c06490587efc587352e7cbb3da4588712645904f41f3",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5b7f031c493f3d81376efcd197d3400bb933cd8abfc43349dd03a26b64451f24",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3b3c4f8b0beaa84f5b135e19bcc8347156df5a6734659f1ed50419d834d726c1",
+      "tree": "sha256:68c1167f0c18f16aac130bcb86bfc8cbc62f94e65d3b87c768a5cde8e78bb994",
+      "recorded_at": "2026-12-15T11:45:16.059Z",
+      "tests": 101,
+      "tests_passed": 101,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:6cdd359e0e472d5d1acaf6c50c8dfe7353fd0ea46bd8c053007f54d8ec1c880b",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "2e75991ad9d623e189a9ef82a47aefb1c1fc7d8f",
+          "candidate_tree": "d19be2d540bd36c037ec91f0015ab1186fe8a3e8",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "handbook/idd/revision.md",
+            "handbook/proteccion/guardrails.md",
+            "openspec/specs/idd/spec.md",
+            "scripts/hooks/pre-commit-hook.test.js",
+            "scripts/lib/idd-review.js",
+            "scripts/lib/idd-review.test.js",
+            "scripts/repo-secret-scan.test.js"
+          ],
+          "diff_hash": "sha256:977c53fef698d73f296e2c74c5f5e0d841fe9f3984763a6cfde279765b560782",
+          "paths_digest": "sha256:a13d9e4f62200dfdf3e31340a12787fd01dbe58a2042b1d8c73a8dcaa47ac294",
+          "authored_lines": 308,
+          "original_changed_lines": 322
+        },
+        "candidate_id": "sha256:f6a8761aa4b9bd177684e251e9e4b3cef9f22f54d359445f6055be3e330e0dac",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/idd/revision.md",
+          "handbook/proteccion/guardrails.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/hooks/pre-commit-hook.test.js",
+          "scripts/lib/idd-review.js",
+          "scripts/lib/idd-review.test.js",
+          "scripts/repo-secret-scan.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "d19be2d540bd36c037ec91f0015ab1186fe8a3e8",
+        "original_changed_lines": 322,
+        "authored_lines": 308
+      },
+      "current_candidate_id": "sha256:f6a8761aa4b9bd177684e251e9e4b3cef9f22f54d359445f6055be3e330e0dac",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "2e75991ad9d623e189a9ef82a47aefb1c1fc7d8f",
+        "candidate_tree": "d19be2d540bd36c037ec91f0015ab1186fe8a3e8",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/idd/revision.md",
+          "handbook/proteccion/guardrails.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/hooks/pre-commit-hook.test.js",
+          "scripts/lib/idd-review.js",
+          "scripts/lib/idd-review.test.js",
+          "scripts/repo-secret-scan.test.js"
+        ],
+        "diff_hash": "sha256:977c53fef698d73f296e2c74c5f5e0d841fe9f3984763a6cfde279765b560782",
+        "paths_digest": "sha256:a13d9e4f62200dfdf3e31340a12787fd01dbe58a2042b1d8c73a8dcaa47ac294",
+        "authored_lines": 308,
+        "original_changed_lines": 322
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "archive-scan-friction:lens-start:1:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "archive-scan-friction:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 161,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "changelog_line": "El archivo de un cambio IDD cuyos revisores citan un ejemplo con forma de secreto se confirma sin desactivar el escáner: `ospec review record` y `ospec review validate` guardan ese texto censurado y avisan, y un secreto real en `state.yaml` sigue bloqueando el commit (E1.97)",
+  "closed_at": "2026-12-15T11:49:12.384Z"
+}

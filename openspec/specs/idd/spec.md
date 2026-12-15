@@ -2313,6 +2313,24 @@ validation approves the review, and its evidence takes the attestation of the
 validation result; a failing one MUST end the lineage, because IDD allows one
 correction per review. Results are passed as JSON with `--result`.
 
+Once a result is attested, and before its findings are normalized, given IDs
+and digested, `ospec review record` MUST censor the `summary` and
+`acceptance_criteria` of each finding, and `ospec review validate` each
+`regression.evidence` entry and follow-up `summary` it keeps, when the
+pre-commit would block the line that holds the text in `state.yaml`: a JSON
+string with its quotes escaped, in a configuration file
+(REQ-agent-shield-security-001). The smallest span MUST become
+`[REDACTED:<kind>]`: a token, a URL password or an assigned value alone, and a
+credential assignment with its name and value, since a password name blocks
+with any value. When the line would still block, or the censored text no
+longer fits its limit, the whole text MUST become the marker of the kind
+detected; a text already over its limit MUST stay as it is, for the format
+check to refuse. A result MUST NOT be refused for this, and each censored text
+MUST add a warning that names the finding ID or the position and the kinds,
+never the value. A blocking validation MUST keep `regression` as
+`{detected, evidence}`, as an advisory one does. The CLI MUST NOT censor any
+other text: the pre-commit still blocks what reaches `state.yaml` another way.
+
 A fix that does not fit one bounded correction (more changed lines since the
 reviewed candidate than the budget left, or a path outside the frozen ones)
 MUST NOT leave the change without a way on: `ospec review correct` MUST refuse
@@ -2396,6 +2414,17 @@ or that correction waits for its validation, `ospec check` MUST NOT open
 - AND the same result, in any key order, MUST approve the review with
   `attestation: subagent-stop`, while without a receipt it is `relayed` with a
   warning
+
+#### Scenario: A reviewer's secret-shaped example is recorded censored
+
+- GIVEN a trust review in progress whose result, attested by its receipt,
+  has a finding that quotes a single-quoted password and a vendor token
+- WHEN `ospec review record` records it
+- THEN the frozen finding MUST hold `[REDACTED:generic-credential]` and
+  `[REDACTED:github-token]` in their place, with `attestation: subagent-stop`,
+  and a warning per censored text MUST name the finding and the kind
+- AND the archived `state.yaml` MUST pass the pre-commit, while a line with a
+  real secret added to it MUST block the commit
 
 #### Scenario: Approved review goes stale with the reviewed code
 

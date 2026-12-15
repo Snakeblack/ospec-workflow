@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- El archivo de un cambio IDD cuyos revisores citan un ejemplo con forma de secreto se confirma sin desactivar el escáner: `ospec review record` y `ospec review validate` guardan ese texto censurado y avisan, y un secreto real en `state.yaml` sigue bloqueando el commit (E1.97) (archive-scan-friction)
+
 ## [2.202.0] - 2026-12-15
 
 ### Added

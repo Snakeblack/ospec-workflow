@@ -45,7 +45,7 @@ flowchart TD
 
 1. **`ospec review start`** congela el candidato: las rutas que el diff cambia frente a la base del cambio, con un resumen de su contenido. Devuelve la petición para el revisor.
 2. **`review-trust`** la revisa sin poder editar nada. Su resultado tiene que citar `ruta:línea` de **cada** ruta del candidato, y cada hallazgo grave, el lugar exacto. Un resultado que no cumple el formato se rechaza sin registrar nada.
-3. **`ospec review record`** registra los hallazgos tal cual y los congela. Sin `BLOCKER` ni `CRITICAL`, la revisión queda aprobada.
+3. **`ospec review record`** registra los hallazgos y los congela. Sin `BLOCKER` ni `CRITICAL`, la revisión queda aprobada.
 4. **Si hay hallazgos graves, se permite una corrección.** `ospec review correct` solo la acepta dentro de las rutas congeladas y de un presupuesto de líneas: la mitad de las líneas cambiadas, con un máximo de 200.
 5. **`review-correction`** comprueba solo esos hallazgos congelados, sin buscar problemas nuevos, y `ospec review validate` aplica su veredicto. Si la validación falla, esa revisión termina.
 
@@ -72,6 +72,12 @@ Esta vía no existe si la revisión no dejó avisos o si ya gastó su correcció
 ## ¿Cómo se sabe que revisó un agente independiente?
 
 El agente principal pasa al CLI el resultado del revisor. El CLI comprueba lo que el resultado cita, pero no puede ver quién lo escribió, y lo registra como `attestation: relayed`. Cuando el hook `SubagentStop` de la herramienta deja un recibo del subagente `review-trust` en `.ospec/review-receipts/`, el CLI compara el resultado con ese recibo: si no coincide, lo rechaza; si coincide, lo registra como `attestation: subagent-stop`. `ospec close` muestra la atestación de cada revisión. El recibo es un indicio, no una prueba: el hook impide editarlo con las herramientas de escritura, pero un comando de shell todavía podría escribirlo.
+
+---
+
+## Ejemplos con forma de secreto
+
+`state.yaml` guarda lo que escriben los revisores, y el pre-commit bloquea una línea con forma de secreto. Por eso, después de comprobar el recibo, el CLI censura el texto que guarda: el resumen y el criterio de aceptación de cada hallazgo, y la evidencia de regresión y los seguimientos de una validación. Solo toca un texto cuya línea bloquearía el pre-commit, y lo hace en el tramo mínimo: un token, la contraseña de una URL o un valor asignado pasan a ser `[REDACTED:<tipo>]`, y una asignación a un nombre de credencial pierde también el nombre, porque bajo un nombre de contraseña cualquier valor bloquea. Si la línea aún bloquearía, o el texto ya no cabe en su límite, el texto entero pasa a ser el marcador. La revisión nunca se rechaza por esto: `ospec review record` y `ospec review validate` avisan de cada texto censurado con el hallazgo o la posición y el tipo, nunca el valor. Dos hallazgos que solo se distinguían por el valor censurado quedan iguales y se rechazan como duplicados: el revisor tiene que reformularlos.
 
 ---
 

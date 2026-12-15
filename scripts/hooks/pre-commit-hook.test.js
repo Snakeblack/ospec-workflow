@@ -819,3 +819,70 @@ test("blocks a vendor key under an unqualified name in every way of writing it [
     assert.equal(findAddedSecret([{ number: 1, text }]).finding, null, text.replace(opaque, "<opaque>"));
   }
 });
+
+// E1.97: the state.yaml of an IDD change keeps what its reviewers returned.
+// When a review of the secret guards quotes an example with the shape of a
+// secret, the archive must still commit without skipping the scanner, and a
+// real secret added to that file must still block.
+test("the archive of a change whose reviewers quote secret-shaped examples commits, and a real secret in it still blocks [REQ-agent-shield-security-001]", (t) => {
+  const { recordIntent, recordSignal } = require("../lib/idd-record.js");
+  const { citedCoverage } = require("../lib/idd-facts.js");
+  const { buildCandidate, correctTrustReview, recordTrustFindings, startTrustReview, validateTrustCorrection } = require("../lib/idd-review.js");
+  const { serializeState } = require("../lib/idd-store.js");
+
+  const file = "src/auth/guard.js";
+  const assign = (name, value, quote = "'") => [name, ": ", quote, value, quote].join("");
+  const password = assign("password", "hunter".repeat(2));
+  const token = ["gh", "p_", OPAQUE.repeat(3)].join("");
+  const envLine = ['"API_KEY', "=", OPAQUE, '"'].join("");
+
+  let { state } = recordIntent(null, { change: "guard-review", kind: "feature", summary: "Guard reads.", acceptance: "Secrets are asked.", coverage: citedCoverage() });
+  ({ state } = recordSignal(state, { id: "security-boundary", reason: `touches ${file}`, source: "diff" }));
+  const candidate = (tree) => buildCandidate({
+    baseTree: "b".repeat(40),
+    candidateTree: tree,
+    numstat: [{ path: file, added: 4, deleted: 0 }],
+    baseBlobs: new Map(),
+    candidateBlobs: new Map([[file, tree.slice(0, 1).repeat(40)]]),
+  });
+  const lineCount = (cited) => (cited === file ? 20 : null);
+  const started = startTrustReview(state, { candidate: candidate("c".repeat(40)), reviewedChanged: true });
+  const findings = [
+    { severity: "BLOCKER", summary: `A glob gets normal mode, so ${password} is not covered.`, acceptance_criteria: `A read of ${token} asks first.`, location: `${file}:3` },
+    { severity: "WARNING", summary: `The corpus has no case for ${envLine}.`, acceptance_criteria: "A case covers it." },
+  ];
+  const recorded = recordTrustFindings(started.state, {
+    result: { request_digest: started.request.request_digest, reviewed: [{ path: file, cites: [`${file}:1-20`] }], findings },
+    recordedAt: "2026-12-15T10:00:00.000Z",
+    lineCount,
+  });
+  const corrected = correctTrustReview(recorded.state, { changes: [{ path: file, added: 2, deleted: 0 }], candidateTree: "d".repeat(40), diffHash: `sha256:${"9".repeat(64)}` });
+  const { validate } = corrected;
+  const approved = validateTrustCorrection(corrected.state, {
+    result: {
+      request_digest: validate.request_digest,
+      reviewed: [{ path: file, cites: [`${file}:1`] }],
+      outcomes: validate.finding_ids.map((id) => ({ id, status: "resolved" })),
+      regression: { detected: false, evidence: [`The test reads ${password} through a glob and asks.`] },
+      follow_ups: [{ owner: "trust", summary: `Cover ${envLine} in Go too.` }],
+    },
+    recordedAt: "2026-12-15T10:05:00.000Z",
+    lineCount,
+  });
+  const archived = serializeState({ ...approved.state, status: "closed" });
+  const archive = "idd/archive/2026-12-15-guard-review/state.yaml";
+
+  const clean = stagedBlob(t, archived, archive);
+  runPreCommit();
+  assert.equal(clean.exitCode, 0, clean.errors.join("\n"));
+  t.mock.restoreAll();
+
+  const lines = archived.split("\n");
+  lines.splice(1, 0, `  "db_password": "${OPAQUE}",`);
+  const leaked = stagedBlob(t, lines.join("\n"), archive);
+  runPreCommit();
+  assert.equal(leaked.exitCode, 1);
+  const banner = leaked.errors.join("\n");
+  assert.match(banner, /Línea: 2\n/);
+  assert.match(banner, /Patrón detectado: assigned-secret/);
+});
