@@ -29,12 +29,20 @@ const TIMED_OUT_EXIT = 124;
 // control run in different worktrees and still compare.
 const MASKED_PATH = "<worktree>";
 
+// A path of `mask` in every spelling the output may give it: each \ also as
+// a / or escaped once or more (a Windows path inside a JSON or a quoted
+// string). A path without \ reads as it is.
+function spellingsOf(entry) {
+  const segments = entry.split("\\").map((segment) => segment.replace(/[.*+?^${}()|[\]]/g, "\\$&"));
+  return new RegExp(segments.join(String.raw`(?:\\+|/)`), "g");
+}
+
 // Each path of `mask` replaced by MASKED_PATH, the longest first, since one
 // may end another (/private/var/x and /var/x on macOS).
 function masked(output, mask) {
   if (!mask?.length) return output;
   let text = output.toString("utf8");
-  for (const entry of [...mask].filter(Boolean).sort((left, right) => right.length - left.length)) text = text.split(entry).join(MASKED_PATH);
+  for (const entry of [...mask].filter(Boolean).sort((left, right) => right.length - left.length)) text = text.replace(spellingsOf(entry), MASKED_PATH);
   return Buffer.from(text, "utf8");
 }
 
@@ -93,6 +101,11 @@ function keepRunOutput(root, change, runId, output) {
   return `${RUN_OUTPUT_DIR}/${change}/${runId}.log`;
 }
 
+/** The path from the root of the output kept for run `runId`, or null once it is gone. */
+function keptRunOutput(root, change, runId) {
+  return fs.existsSync(path.join(runOutputDir(root, change), `${runId}.log`)) ? `${RUN_OUTPUT_DIR}/${change}/${runId}.log` : null;
+}
+
 function dropRunOutputs(root, change) {
   fs.rmSync(runOutputDir(root, change), { recursive: true, force: true });
 }
@@ -103,5 +116,7 @@ module.exports = {
   captureCommand,
   dropRunOutputs,
   keepRunOutput,
+  keptRunOutput,
+  masked,
   runCommand,
 };

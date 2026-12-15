@@ -1095,8 +1095,9 @@ function copyLink(from, to, { tops, tree }) {
  * paths as the working tree holds them, absent where the diff deletes them,
  * and a copy of the ignored dependency directories of the project and of the
  * repository root (#518). No hook runs and no LFS object is downloaded. `cwd`
- * is the project root inside it; `mask` lists the spellings of the worktree a
- * command may print, which runCommand masks so that two worktrees compare;
+ * is the project root inside it; `mask` lists the paths of the worktree, which
+ * runCommand masks in every spelling a command may print them so that two
+ * worktrees compare;
  * `env` is `env` with its repository paths pointing into the worktree (#523);
  * `remove` deletes it, never following a link, and prunes its git entry.
  */
@@ -1155,7 +1156,7 @@ function mountCounterproof(root, { base, paths, env = process.env }) {
       }
     }
     const realTree = fs.realpathSync(tree);
-    const mask = [...new Set([tree, realTree, tree.replace(/\\/g, "/"), realTree.replace(/\\/g, "/")])];
+    const mask = [...new Set([tree, realTree])];
     return { cwd, mask, env: rebaseEnvironment(env, context), remove };
   } catch (error) {
     remove();

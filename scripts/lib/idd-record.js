@@ -38,6 +38,7 @@ const {
   signalGaps,
   unaskedRisk,
 } = require("./idd-contract.js");
+const { foldLine } = require("./idd-changelog.js");
 const { factsFromCoverage } = require("./idd-facts.js");
 const { normalizePath } = require("./idd-impact.js");
 
@@ -972,7 +973,7 @@ function recordChangelog(state, { line, clear = false } = {}) {
     return { state: next, changed: true };
   }
   requireText(line, "changelog-line-required", "a changelog line needs text");
-  const folded = line.replace(/\s+/g, " ").trim();
+  const folded = foldLine(line);
   if (state.changelog_line === folded) return unchanged(state);
   return { state: { ...structuredClone(state), changelog_line: folded }, changed: true };
 }

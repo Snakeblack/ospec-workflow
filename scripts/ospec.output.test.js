@@ -920,8 +920,9 @@ test("[REQ-idd-004] a change of several units without a decision closes with emp
 // what that step needs, within a ceiling of bytes; --json leaves out null, []
 // and {} and the intent of the next. The ceilings are about 1.3 times the
 // sizes E4.16 measured (190, 180, 124, 872 and 830 bytes of text); v2.161.0
-// printed 518, 500, 347, 2380 and 2308.
-const TEXT_CEILINGS = Object.freeze({ intent: 256, signals: 256, assumption: 192, green: 1152, check: 1152 });
+// printed 518, 500, 347, 2380 and 2308. The green one grows by the line that
+// names the kept output of its failing counterproof (E1.90).
+const TEXT_CEILINGS = Object.freeze({ intent: 256, signals: 256, assumption: 192, green: 1216, check: 1152 });
 const JSON_CEILINGS = Object.freeze({ intent: 1600, signals: 1400, assumption: 1024, green: 4608, check: 4736 });
 
 function emptyFields(value, at = "$") {

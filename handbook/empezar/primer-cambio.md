@@ -111,11 +111,12 @@ Después arregla el código y vuelve a ejecutar **el mismo comando**:
 $ ospec run --change precio-negativo --obligation repro-test --command "node --test test/precio.test.js"
 run-3: exit 0; recorded evidence ev-1
 counterproof run-4: exit 1 on base b06aebb2b653
+  full output: .ospec/runs/precio-negativo/run-4.log
 counterproof run-5: exit 0 on base b06aebb2b653 without the tests of the diff
 next (checks-pass): ospec check --change precio-negativo --close
 ```
 
-Las dos líneas `counterproof` son la **contraprueba**. El CLI monta el código de antes del cambio con el test nuevo encima y comprueba que ahí falla (`exit 1`), y que sin el test nuevo pasa (`exit 0`). Así demuestra que el test detecta este bug y no es un test que pasa siempre. Ver [Evidencia y tests](/handbook/idd/evidencia.md).
+Las dos líneas `counterproof` son la **contraprueba**. El CLI monta el código de antes del cambio con el test nuevo encima y comprueba que ahí falla (`exit 1`), y que sin el test nuevo pasa (`exit 0`). Así demuestra que el test detecta este bug y no es un test que pasa siempre. La salida de la que falla queda en el fichero de `full output`, por si quieres ver cómo falló. Ver [Evidencia y tests](/handbook/idd/evidencia.md).
 
 ### 5. Los checks y el cierre
 

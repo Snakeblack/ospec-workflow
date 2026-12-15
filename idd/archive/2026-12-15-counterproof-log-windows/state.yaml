@@ -1,0 +1,544 @@
+{
+  "schema": "idd-state/v1",
+  "change": "counterproof-log-windows",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz un seguimiento del cambio cerrado counterproof-failure-log (E1.90) como un cambio IDD de tipo bug con id counterproof-log-windows. El CI de Windows falla en scripts/ospec.counterproof.test.js:206: el log guardado en .ospec/runs/<cambio>/<run>.log contiene la ruta temporal del árbol de la contraprueba, porque masked() en scripts/lib/idd-exec.js:34 solo sustituye cada ruta tal cual, y en Windows la salida de node --test la repite también con las barras invertidas escapadas, una o dos veces. Arréglalo para que cada ruta de mask se tape también en sus formas escapadas (y con barras normales si Node la imprime así), lo que vale igual para la comparación entre contraprueba y control de E1.48; pruébalo en Linux con un test de masked() que use una ruta de Windows en todas esas formas, y comprueba que el test de E1.90 sigue pasando.",
+    "requested_at": "2026-12-15T13:17:20.593Z",
+    "kind": "bug",
+    "summary": "tapar la ruta de la contraprueba también escapada en windows",
+    "acceptance": "masked() tapa cada ruta de mask tal cual, con barras normales y con cada barra invertida escapada una o dos veces; un test de masked() en Linux con una ruta de Windows en todas esas formas lo prueba, y el test de E1.90 de scripts/ospec.counterproof.test.js sigue pasando"
+  },
+  "facts": {
+    "open": [
+      "¿Qué formas tapa masked() por cada entrada de mask: (a) un conjunto fijo (tal cual, con /, con cada \\ doblado y con cada \\ cuadruplicado) o (b) cualquier nivel de escape, con una expresión regular cuyo separador sea una o más \\ o una /, que cubre también separadores mezclados?",
+      "¿Dónde se derivan las formas con /: (a) en masked(), dejando la mask de scripts/lib/idd-workspace.js:1158 en [tree, realTree] y corrigiendo su comentario, o (b) masked() deriva solo las escapadas y idd-workspace.js sigue como está?",
+      "¿Cómo se prueba en Linux: (a) exportando masked() de idd-exec.js y probándola directamente con R:\\tmp\\ospec-counterproof-XXXX\\tree en todas sus formas, o (b) a través de runCommand con un comando que imprima esas formas?",
+      "¿Se tapa la ruta también con otra letra de unidad en minúscula o mayúscula (r:\\tmp cuando mask dice R:\\tmp), o la comparación sigue distinguiendo mayúsculas como hoy?",
+      "¿Se precisa en openspec/specs/idd/spec.md (líneas 1721-1722) que la ruta del worktree se tapa también escapada y con /, o se deja como está porque «the path of the worktree reads as <worktree>» ya lo cubre?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "scripts/lib/idd-exec.js",
+      "scripts/lib/idd-exec.test.js",
+      "scripts/lib/idd-workspace.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "masked() deriva las grafías de cada ruta de mask: una expresión regular por entrada, con sus segmentos escapados y unidos por una o más barras invertidas o una barra normal; la mask de idd-workspace.js queda en [tree, realTree]"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1165
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1165
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component idd-engine: ADR 0003, 0004, 0005, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume",
+      "source": "declaration",
+      "recorded_turn": 1165
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1166
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "la regla de qué grafías de una ruta se tapan vive en masked() de scripts/lib/idd-exec.js, con su test en scripts/lib/idd-exec.test.js"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "no toca la derivación de señales ni de obligaciones"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "la contraprueba y su control comparan su salida enmascarada también en Windows, así que la evidencia que registra el CLI no depende de la ruta temporal del árbol"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "no lee ni escribe el estado de otro modo; solo cambia cómo se enmascara la salida de una orden"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "no toca las respuestas delegadas ni los gates"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "no toca la delegación de la construcción en un worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "no toca el explorador de lectura previa"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "no cambia el estado en disco ni cómo next calcula el siguiente paso"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "la regla de las grafías que se tapan está en masked() de scripts/lib/idd-exec.js y la prueba el test [E1.90] de scripts/lib/idd-exec.test.js; ninguna skill de skills/ describe el enmascarado de la ruta (grep de <worktree> y masked sin resultados)",
+      "recorded_at": "2026-12-15T13:20:35.182Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1165,
+      "recommendations": [
+        {
+          "question": "¿Qué formas tapa masked() por cada entrada de mask: (a) un conjunto fijo (tal cual, con /, con cada \\ doblado y con cada \\ cuadruplicado) o (b) cualquier nivel de escape, con una expresión regular cuyo separador sea una o más \\ o una /, que cubre también separadores mezclados?",
+          "answer": "(b) cualquier nivel de escape: una expresión regular por entrada, con sus segmentos escapados y unidos por una o más \\ o una /; cubre una, dos o más barras escapadas y los separadores mezclados sin enumerar formas, y una entrada POSIX sin \\ sigue tapando lo mismo que hoy"
+        },
+        {
+          "question": "¿Dónde se derivan las formas con /: (a) en masked(), dejando la mask de scripts/lib/idd-workspace.js:1158 en [tree, realTree] y corrigiendo su comentario, o (b) masked() deriva solo las escapadas y idd-workspace.js sigue como está?",
+          "answer": "(a) en masked(): la mask de scripts/lib/idd-workspace.js queda en las rutas [tree, realTree] y su comentario dice que masked() tapa sus formas; así las grafías se derivan en un solo sitio"
+        },
+        {
+          "question": "¿Cómo se prueba en Linux: (a) exportando masked() de idd-exec.js y probándola directamente con R:\\tmp\\ospec-counterproof-XXXX\\tree en todas sus formas, o (b) a través de runCommand con un comando que imprima esas formas?",
+          "answer": "(a) exportar masked() de idd-exec.js y probarla directamente con R:\\tmp\\ospec-counterproof-XXXX\\tree tal cual, con /, con \\ doblada y cuadruplicada, sin depender del entrecomillado del shell"
+        },
+        {
+          "question": "¿Se tapa la ruta también con otra letra de unidad en minúscula o mayúscula (r:\\tmp cuando mask dice R:\\tmp), o la comparación sigue distinguiendo mayúsculas como hoy?",
+          "answer": "No: la comparación sigue distinguiendo mayúsculas como hoy; el fallo del CI no lo pide y tree y realTree ya están en mask tal como los da el sistema"
+        },
+        {
+          "question": "¿Se precisa en openspec/specs/idd/spec.md (líneas 1721-1722) que la ruta del worktree se tapa también escapada y con /, o se deja como está porque «the path of the worktree reads as <worktree>» ya lo cubre?",
+          "answer": "Dejar openspec/specs/idd/spec.md como está: «the path of the worktree reads as <worktree>» ya cubre la ruta escrita escapada o con /, y el arreglo hace que el código lo cumpla"
+        }
+      ],
+      "answer": "¿Qué formas tapa masked() por cada entrada de mask: (a) un conjunto fijo (tal cual, con /, con cada \\ doblado y con cada \\ cuadruplicado) o (b) cualquier nivel de escape, con una expresión regular cuyo separador sea una o más \\ o una /, que cubre también separadores mezclados? → (b) cualquier nivel de escape: una expresión regular por entrada, con sus segmentos escapados y unidos por una o más \\ o una /; cubre una, dos o más barras escapadas y los separadores mezclados sin enumerar formas, y una entrada POSIX sin \\ sigue tapando lo mismo que hoy\n¿Dónde se derivan las formas con /: (a) en masked(), dejando la mask de scripts/lib/idd-workspace.js:1158 en [tree, realTree] y corrigiendo su comentario, o (b) masked() deriva solo las escapadas y idd-workspace.js sigue como está? → (a) en masked(): la mask de scripts/lib/idd-workspace.js queda en las rutas [tree, realTree] y su comentario dice que masked() tapa sus formas; así las grafías se derivan en un solo sitio\n¿Cómo se prueba en Linux: (a) exportando masked() de idd-exec.js y probándola directamente con R:\\tmp\\ospec-counterproof-XXXX\\tree en todas sus formas, o (b) a través de runCommand con un comando que imprima esas formas? → (a) exportar masked() de idd-exec.js y probarla directamente con R:\\tmp\\ospec-counterproof-XXXX\\tree tal cual, con /, con \\ doblada y cuadruplicada, sin depender del entrecomillado del shell\n¿Se tapa la ruta también con otra letra de unidad en minúscula o mayúscula (r:\\tmp cuando mask dice R:\\tmp), o la comparación sigue distinguiendo mayúsculas como hoy? → No: la comparación sigue distinguiendo mayúsculas como hoy; el fallo del CI no lo pide y tree y realTree ya están en mask tal como los da el sistema\n¿Se precisa en openspec/specs/idd/spec.md (líneas 1721-1722) que la ruta del worktree se tapa también escapada y con /, o se deja como está porque «the path of the worktree reads as <worktree>» ya lo cubre? → Dejar openspec/specs/idd/spec.md como está: «the path of the worktree reads as <worktree>» ya cubre la ruta escrita escapada o con /, y el arreglo hace que el código lo cumpla",
+      "source": "delegated",
+      "run": "auto-20261215-131426",
+      "resolved_at": "2026-12-15T13:18:01.645Z",
+      "resolved_turn": 1166
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-15T13:19:44.636Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T13:21:16.212Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume none"
+        ],
+        "records": [],
+        "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "detail": {
+        "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume none"
+        ],
+        "records": [],
+        "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T13:24:36.470Z"
+    }
+  ],
+  "base": "b31d00b30261fb0636317df1c03e4ba2ca0d7ffe",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/idd-exec.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:486c6107b6ad7c23972f99bfec010afeaae760594d17cac07aa79064eff72b2d",
+      "tree": "sha256:e8ac95ebd6d7bb3e37a38808404790c1112ab6f874fb82fb39b3edb031627a46",
+      "recorded_at": "2026-12-15T13:19:27.259Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/idd-exec.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6b98bca2a23151db129f268de3306fd981ce8edf19d0695c492c59380b7b832c",
+      "tree": "sha256:068a4f3ff2c04875c3edd069cac3f7d50103372483ec731462ceb06308aa2a74",
+      "recorded_at": "2026-12-15T13:19:44.636Z",
+      "tests": 6,
+      "tests_passed": 6,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "b31d00b30261fb0636317df1c03e4ba2ca0d7ffe",
+      "mount": "sha256:8d0c68a227eb79d8f62b8065e92196ead214ed98c01ed7157f69f2b81e7c5f9a",
+      "command": "node --test scripts/lib/idd-exec.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:4d9a9c566efdc0a9dae5e880f4a21428e2de77a5302e16f70fdd497e75fd1990",
+      "tree": "sha256:068a4f3ff2c04875c3edd069cac3f7d50103372483ec731462ceb06308aa2a74",
+      "recorded_at": "2026-12-15T13:19:44.636Z",
+      "tests_passed": 5,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "b31d00b30261fb0636317df1c03e4ba2ca0d7ffe",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/lib/idd-exec.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:923833681e666f99d6b2ceae4c989b884f177a43316548e82747c9b92689bfbb",
+      "tree": "sha256:068a4f3ff2c04875c3edd069cac3f7d50103372483ec731462ceb06308aa2a74",
+      "recorded_at": "2026-12-15T13:19:44.636Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:9f8b64ec371ecbe6df45da95e833644d2927c036e8bd9de3a3bd81a038f26f48",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:21:16.212Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e465a41a006abf93d3cd010006029c8818b206b55dd0a02416ecf26d3f89213a",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:21:16.212Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fb75969eb17a1205a61b10d17c5bcc1240404724cadeaa0065e4b20dd4b91cd2",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:21:16.212Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c582a71b3f5870dd51c8ab127e0f02538c74701494a67a8e03018e3ed51e3bde",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:21:16.212Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f38f110fde942abefaad72d4523fe31693caadd8edf5cc6bb275bbee7edf7239",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:21:16.212Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3c6da8a6fbb909a4f8a391e30aeca78de3f3baa6554a5339d078873f1bced74",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:21:16.212Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3a3b3d6510fd940c0d2bbc67cf31a2b47186c0c9a306bf7c7932044e66ceda72",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:21:16.212Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2c50af86966734fef0355f3593b040e89a49d2fe14ad8b45251b5524330e5652",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:21:16.212Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:946e125da6b4ecf5f6c88e605c60c574d6753b26053f068aa54b9e43b4ce0f78",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "tests": 5481,
+      "tests_passed": 5475,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3875ef7923b4c82c410e798d0e9059ec2f7717c2676c0056d31681002022e788",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9d77d28749950b13be4f0aaef99a6fe205c082a25c8cbfd3dabe5da015b4d5ef",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0df318c25c49fcc0d1313252446249c66f901a9352a26dc7030229d1db4a50ef",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b7daf1770de67a9ae21dfc3c32c96b2a384331cb205eedc2ccaf893b83ff7b90",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d5d0796659632fc50d63f71fc17486a9b6923f23b58eebb08797e3379e36ab68",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cfda354f386df72874156c0aece2a0769bb0891c89f50d9f641029d889202536",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e8c2a01cc67276b1c644e584180833547dc3fdc5e7e13a50ccd3b9401a822841",
+      "tree": "sha256:62ead51eab224e492df456dddcfead5cb5b123d034026c44d1dd5ae3ec498433",
+      "recorded_at": "2026-12-15T13:23:37.705Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    }
+  ],
+  "completes": "counterproof-failure-log",
+  "closed_at": "2026-12-15T13:24:36.470Z"
+}

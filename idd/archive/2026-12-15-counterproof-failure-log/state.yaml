@@ -1,0 +1,571 @@
+{
+  "schema": "idd-state/v1",
+  "change": "counterproof-failure-log",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.90 `counterproof-failure-log` de docs/roadmaps/harness-evolution.md (su sección «### E1.90», issue #522) como un cambio IDD con id `counterproof-failure-log`, cumpliendo su Alcance y su «Hecho cuando». Dentro del cambio, antes del último `ospec check`: pon su fila de la tabla «Estado y orden» de docs/roadmaps/harness-evolution.md en `done` con lo que hizo y actualiza la documentación que afecte (handbook/, openspec/specs/, skills/). Escribe el resumen del intent en español, en minúscula, en infinitivo y en menos de 70 caracteres: será el asunto del commit. Fija la línea del changelog con `ospec record changelog --change <id> --line \"<frase>\"`, en el estilo de las entradas de CHANGELOG.md: una frase que dice qué cambia para quien usa ospec, con el ítem del roadmap entre paréntesis. Resuelve en el mismo cambio lo que nazca de él: no dejes fuera como pendiente un caso relacionado con el arreglo. Haz el cambio más pequeño que cumpla el «Hecho cuando». No escribas en ningún fichero un ejemplo literal con forma de secreto: scripts/repo-secret-scan.test.js lo rechaza. La entrega (push, PR, versión y release) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-15T12:48:08.764Z",
+    "kind": "feature",
+    "summary": "guardar la salida de la contraprueba que falla y citar su ruta",
+    "acceptance": "una contraprueba o un control que falla deja su salida, con el árbol temporal enmascarado, en .ospec/runs/<cambio>/<run>.log; ospec run y ospec check citan esa ruta en texto y en JSON, y un test lo fija"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 1052,
+          "sha256": "4958eede2d334e84011689e5cdd6f002a0933d6bb9a0528c430d8bab1d9bbcb2"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "question": "Una contraprueba o un control reutilizado de una llamada anterior no se vuelve a ejecutar: ¿cita la ruta .ospec/runs/<cambio>/<id previo>.log cuando ese fichero sigue en disco, o no cita ninguna porque esa llamada no escribió nada?"
+      },
+      {
+        "category": "persistence",
+        "question": "Hoy close y abandon borran entero .ospec/runs/<cambio>/. Un check --close cuya contraprueba detecta y cierra el cambio citaría un log que su propio close borra: ¿close lo sigue borrando todo y check --close deja de citar lo que borra, close lo borra todo aunque la ruta citada desaparezca, o close conserva los logs de la contraprueba?"
+      },
+      {
+        "category": "copy",
+        "question": "¿Cómo se cita la ruta? En texto, ¿una línea sangrada «  full output: <ruta>» bajo la línea «counterproof run-N: …», como la de los checks, o un sufijo en la misma línea? En JSON, ¿un campo output_file en cada counterproof.runs[]? ¿Se imprimen también las últimas líneas de la salida o solo la ruta, y el ejemplo de handbook/empezar/primer-cambio.md enseña la línea nueva?"
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 806,
+          "sha256": "9d37c20d9568aac5c9e45c08d38d2569d4d62800d6731f6963a605d0ed944108"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/empezar/primer-cambio.md",
+      "handbook/idd/evidencia.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-exec.js",
+      "scripts/lib/idd-exec.test.js",
+      "scripts/ospec.counterproof.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.lifecycle.test.js",
+      "scripts/ospec.test.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1161
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1161
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component cli: ADR 0003, 0010 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1161
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/idd-exec.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1162
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "Qué salida se guarda y qué ruta se cita lo decide el CLI en código (runCounterproof, keepCounterproofOutputs, checkAndClose) con tests en scripts/ospec.counterproof.test.js; ninguna skill describe la regla"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas: solo node:fs y node:path, ya usados por idd-exec.js"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "state.yaml no cambia de forma: el log y su ruta quedan fuera del estado, así que next y check dan el mismo paso tras una interrupción"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Solo escribe y lee ficheros locales en .ospec/runs/; no añade llamadas de red al CLI, los hooks ni las skills"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia qué señales ni obligaciones deriva un cambio: solo guarda y cita la salida de la contraprueba que ya corría"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "La evidencia sigue siendo la que el CLI observa; el log es diagnóstico local fuera de state.yaml, y close lo sigue borrando"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "El log vive en .ospec/runs/, como los de E1.72; no toca idd/ ni openspec/"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas de una ejecución automática"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No toca la delegación de la construcción en el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No toca la lectura previa delegada en el explorador"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La regla de qué se guarda y qué se cita está en scripts/ospec.js (keepCounterproofOutputs, counterproofView, checkAndClose) y scripts/lib/idd-exec.js (keptRunOutput), con tests E1.90 en scripts/ospec.counterproof.test.js; el handbook solo describe la salida",
+      "recorded_at": "2026-12-15T12:55:40.436Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff solo añade fs.existsSync y la escritura existente de keepRunOutput en .ospec/runs/; ninguna llamada de red en el CLI, los hooks ni las skills",
+      "recorded_at": "2026-12-15T12:55:40.750Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1161,
+      "recommendations": [
+        {
+          "question": "Una contraprueba o un control reutilizado de una llamada anterior no se vuelve a ejecutar: ¿cita la ruta .ospec/runs/<cambio>/<id previo>.log cuando ese fichero sigue en disco, o no cita ninguna porque esa llamada no escribió nada?",
+          "answer": "La cita: una contraprueba o un control reutilizado que falló cita .ospec/runs/<cambio>/<id previo>.log cuando ese fichero sigue en disco; si no está (un run anterior a este cambio, o el fichero borrado a mano), no cita nada."
+        },
+        {
+          "question": "Hoy close y abandon borran entero .ospec/runs/<cambio>/. Un check --close cuya contraprueba detecta y cierra el cambio citaría un log que su propio close borra: ¿close lo sigue borrando todo y check --close deja de citar lo que borra, close lo borra todo aunque la ruta citada desaparezca, o close conserva los logs de la contraprueba?",
+          "answer": "close y abandon lo siguen borrando todo, como en E1.72, y un check --close que cierra el cambio no cita las rutas que su propio close borra: los logs son diagnóstico del cambio en curso y no quedan huérfanos."
+        },
+        {
+          "question": "¿Cómo se cita la ruta? En texto, ¿una línea sangrada «  full output: <ruta>» bajo la línea «counterproof run-N: …», como la de los checks, o un sufijo en la misma línea? En JSON, ¿un campo output_file en cada counterproof.runs[]? ¿Se imprimen también las últimas líneas de la salida o solo la ruta, y el ejemplo de handbook/empezar/primer-cambio.md enseña la línea nueva?",
+          "answer": "En texto, una línea sangrada «  full output: <ruta>» bajo la línea «counterproof run-N: …», como la de los checks; en JSON, el campo output_file en cada counterproof.runs[], con el mismo nombre que en checks y run; solo la ruta, sin las últimas líneas, porque la contraprueba que detecta falla a propósito; y el ejemplo de handbook/empezar/primer-cambio.md enseña la línea nueva."
+        }
+      ],
+      "answer": "Una contraprueba o un control reutilizado de una llamada anterior no se vuelve a ejecutar: ¿cita la ruta .ospec/runs/<cambio>/<id previo>.log cuando ese fichero sigue en disco, o no cita ninguna porque esa llamada no escribió nada? → La cita: una contraprueba o un control reutilizado que falló cita .ospec/runs/<cambio>/<id previo>.log cuando ese fichero sigue en disco; si no está (un run anterior a este cambio, o el fichero borrado a mano), no cita nada.\nHoy close y abandon borran entero .ospec/runs/<cambio>/. Un check --close cuya contraprueba detecta y cierra el cambio citaría un log que su propio close borra: ¿close lo sigue borrando todo y check --close deja de citar lo que borra, close lo borra todo aunque la ruta citada desaparezca, o close conserva los logs de la contraprueba? → close y abandon lo siguen borrando todo, como en E1.72, y un check --close que cierra el cambio no cita las rutas que su propio close borra: los logs son diagnóstico del cambio en curso y no quedan huérfanos.\n¿Cómo se cita la ruta? En texto, ¿una línea sangrada «  full output: <ruta>» bajo la línea «counterproof run-N: …», como la de los checks, o un sufijo en la misma línea? En JSON, ¿un campo output_file en cada counterproof.runs[]? ¿Se imprimen también las últimas líneas de la salida o solo la ruta, y el ejemplo de handbook/empezar/primer-cambio.md enseña la línea nueva? → En texto, una línea sangrada «  full output: <ruta>» bajo la línea «counterproof run-N: …», como la de los checks; en JSON, el campo output_file en cada counterproof.runs[], con el mismo nombre que en checks y run; solo la ruta, sin las últimas líneas, porque la contraprueba que detecta falla a propósito; y el ejemplo de handbook/empezar/primer-cambio.md enseña la línea nueva.",
+      "source": "delegated",
+      "run": "auto-20261215-122827",
+      "resolved_at": "2026-12-15T12:48:28.943Z",
+      "resolved_turn": 1162
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-15T12:57:55.212Z",
+      "detail": {
+        "run": "run-11",
+        "tree": "sha256:c75ff3ffb8922c263db68dcf94869294ac83f4cae5ad5ba955061d80da85f8dc",
+        "plan": "No cambia ningún formato guardado: state.yaml y el archivo quedan igual, sin output_file. Los logs de la contraprueba son ficheros locales nuevos en .ospec/runs/<cambio>/, que close y abandon ya borran; una contraprueba registrada antes de este cambio no tiene log y no cita nada. Volver atrás es revertir el commit y borrar .ospec/runs/."
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "detail": {
+        "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "detail": {
+        "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+        "check": "ev-2",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/ospec.counterproof.test.js",
+          "scripts/ospec.lifecycle.test.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0010 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "adr:0004 none",
+          "adr:0005 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none"
+        ],
+        "records": [],
+        "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21"
+        ]
+      }
+    }
+  ],
+  "base": "691107d661f65db576b52e2027cea3ba789ee42c",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:6f8e59016eeae54d2bef94279e63a85ca0f9dccd8baed671d1aa57449157dae3",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:83c615dad342a90622e97f756dcce13bf1ffdbe67f5cab27e2312c507ba92c5d",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2ba44381e49140846783e50a2c7d0e826dccf0107ef5f838a4516a2c483d6e8e",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:89337bee6f0e3af9497ec70103eecfc15cfbd21da9378b02aea26d5fd4453cb8",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:65632060721970601ba4b6bb844f1fe0400a3103680513bd60c1d0b28e41a8cf",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1c33b7b94f09c60fe3c7391dc1f294a48f5b005fef4f1ff8f433857057f5e833",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:54f79799b61fa0ac5ad3dfc3a0e2d71b0c332cc1657ec6a2c99fecd1e86078e9",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3730eef5f1ffe110fa66a8370053874b8558b91f4188ffa3842b12bd58f0789b",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:45e81b8fd6c11239a91c526ca65d0e368b5d10cd81f13105eac25d93eef20801",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T12:56:24.927Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern='E1.90|#511' scripts/ospec.counterproof.test.js scripts/ospec.lifecycle.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:12099bb8947f360711b1ae95665e466985b492e7575fac2940f2a628cd845926",
+      "tree": "sha256:c75ff3ffb8922c263db68dcf94869294ac83f4cae5ad5ba955061d80da85f8dc",
+      "recorded_at": "2026-12-15T12:57:55.212Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:501028044b6fbd9791f99ba1ac535896a72dd37ddeafb105d494efab41231f70",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "tests": 5480,
+      "tests_passed": 5474,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z"
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6cf914a037b4c4dc9a1a67dbc511e32e0fc83840ad852c1fe0e76760aa4550c8",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e2fac65909dcef1847cbc487a6e44508907852767a244894946ebe73160cef78",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fcd0393b6067f4dda567220d675a798cce6adc62a9dadb0e0a3a0b9bab0e1e75",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c99045f10d317787b09e6adb5bcbd6e60fd640499f62b44f85b830766e2a97ef",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ea6571441cc79aac2d329c1d0ec7c6e53b42c2bf305de034068b66d95876c5b2",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9da692ffb4d36365d6ba3c7bd21150cfe68c7d7f98592442bbe5c577850b426a",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c2746705c7feabcfd91353bc7179975338d27a06ebbabcd8dd9754ed45a182f4",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:471f54803cb0ce48981f8e479d4940f98c25b7df9e7faaf218049e8bb6b84b64",
+      "tree": "sha256:272de446718491cd6fc77267be5c32cc7f505ed06bac6d64eff8fcd2e6a8ce59",
+      "recorded_at": "2026-12-15T13:00:19.999Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    }
+  ],
+  "assumptions": [
+    "El check en verde corrió con env -u OSPEC_AUTO_SESSION: dentro de ospec auto, scripts/hooks/parity-contract.test.js hereda esa marca (cleanEnv no la quita) y 3 casos dan deny en vez de ask; es un defecto del test, ajeno a este cambio."
+  ],
+  "changelog_line": "Una contraprueba o un control que falla guarda su salida en `.ospec/runs/<cambio>/`, y `ospec run` y `ospec check` citan la ruta (E1.90, #522)",
+  "closed_at": "2026-12-15T13:01:15.828Z"
+}
