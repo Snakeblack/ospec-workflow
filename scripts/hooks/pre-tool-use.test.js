@@ -289,12 +289,16 @@ test("a configuration file is read in its own redaction mode", (t) => {
   const decision = (input) => evaluateToolUse(input)?.hookSpecificOutput?.permissionDecision ?? null;
   withEnvVars({ DISABLE_AGENT_SHIELD: undefined, DISABLE_SECRET_REDACTION: undefined, OSPEC_OUTPUT_REDACTION: "1", OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () => {
     // The redaction covers the letters-only password of a configuration file,
-    // so its read needs no prompt; in code it still asks.
+    // so its read needs no prompt.
     assert.equal(decision({ tool_name: "Read", tool_input: { file_path: config } }), null, "configuration file");
-    assert.equal(decision({ tool_name: "Read", tool_input: { file_path: code } }), "ask", "code");
-    // PostToolUse redacts a file named only by a glob in normal mode: the prompt stays.
-    assert.equal(decision({ tool_name: "Grep", tool_input: { pattern: "password", glob: config, output_mode: "content" } }), "ask", "glob");
-    assert.equal(decision({ tool_name: "grep", tool_input: { pattern: "password", include: config } }), "ask", "include");
+    // E1.138: in code the redaction leaves it, and outside a file sensitive by
+    // name a generic credential it leaves does not ask.
+    assert.equal(decision({ tool_name: "Read", tool_input: { file_path: code } }), null, "code");
+    // PostToolUse redacts a file named only by a glob in normal mode, which
+    // leaves that password; the file is not sensitive by name, so no prompt,
+    // as in a search over its directory.
+    assert.equal(decision({ tool_name: "Grep", tool_input: { pattern: "password", glob: config, output_mode: "content" } }), null, "glob");
+    assert.equal(decision({ tool_name: "grep", tool_input: { pattern: "password", include: config } }), null, "include");
     // The model saw the marker instead of that password: writing it back is denied.
     assert.equal(decision({ tool_name: "Write", tool_input: { file_path: config, content: `password: ${marker}\n` } }), "deny");
   });
@@ -971,20 +975,16 @@ test("output redaction: the read exemption needs a read tool, live redaction and
   const keyBody = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7" + "x".repeat(20);
   const serviceAccount = path.join(root, "sa.json");
   const credentials = path.join(root, "credentials");
-  const example = path.join(root, "fixture.js");
   fs.writeFileSync(envFile, "DB_PASSWORD=s3cr3t-Pass\n");
   // The secret-shaped fixtures are split so that this file does not match the scan itself.
   fs.writeFileSync(serviceAccount, JSON.stringify({ private_key: `-----BEGIN ` + `PRIVATE KEY-----\n${keyBody}\n${keyBody}\n-----END PRIVATE KEY-----\n` }));
   fs.writeFileSync(credentials, "[default]\naws_secret_access_key = wJalrXUtnFEMIK7MDENGbPxRfiCYzR4tQ7nLpK12\n");
-  fs.writeFileSync(example, 'const sample = { password' + ': "superSecretAdmin123" };\n');
   const decision = (input) => evaluateToolUse(input)?.hookSpecificOutput?.permissionDecision ?? null;
   withEnvVars({ DISABLE_AGENT_SHIELD: undefined, DISABLE_SECRET_REDACTION: undefined, OSPEC_OUTPUT_REDACTION: "1", OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () => {
     // Review N1: a private key is never covered, a partial read loses its header.
     assert.equal(decision({ tool_name: "Read", tool_input: { file_path: serviceAccount, offset: 2 } }), "ask", "PEM in JSON");
     // T2: covered once redacted in sensitive-file mode.
     assert.equal(decision({ tool_name: "read", tool_input: { filePath: credentials } }), null, "credentials file");
-    // The scanner still sees a credential the redaction keeps: ask as before.
-    assert.equal(decision({ tool_name: "Read", tool_input: { file_path: example } }), "ask");
     // T4: only read tools are exempt.
     assert.equal(decision({ tool_name: "Write", tool_input: { file_path: envFile, content: "FOO=bar\n" } }), "ask");
     assert.equal(decision({ tool_name: "mcp__drive__upload_file", tool_input: { path: envFile } }), "ask");
@@ -992,6 +992,42 @@ test("output redaction: the read exemption needs a read tool, live redaction and
   // T5: switching the redaction off restores the prompt.
   withEnvVars({ DISABLE_AGENT_SHIELD: undefined, DISABLE_SECRET_REDACTION: "true", OSPEC_OUTPUT_REDACTION: "1", OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () => {
     assert.equal(decision({ tool_name: "Read", tool_input: { file_path: envFile } }), "ask");
+  });
+});
+
+test("output redaction: a generic credential the redaction keeps asks only in a file sensitive by name (E1.138)", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-redaction-generic-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  // The secret-shaped fixtures are split so that this file does not match the scan itself.
+  const password = "pass" + "word";
+  const code = path.join(root, "fixture.js");
+  const envFile = path.join(root, ".env");
+  const keyHeader = path.join(root, "notes.md");
+  fs.writeFileSync(code, `const sample = { ${password}: "superSecretAdmin123" };\n`);
+  fs.writeFileSync(envFile, `${password} = "changeme"\n`);
+  fs.writeFileSync(keyHeader, "-----BEGIN " + "PRIVATE KEY-----\n");
+  const vendorKey = path.join(root, "llm.py");
+  fs.writeFileSync(vendorKey, `azure_openai_${"key"} = "${"a1B2c3D4".repeat(4)}"\n`);
+  const decision = (input) => evaluateToolUse(input)?.hookSpecificOutput?.permissionDecision ?? null;
+  withEnvVars({ DISABLE_AGENT_SHIELD: undefined, DISABLE_SECRET_REDACTION: undefined, OSPEC_OUTPUT_REDACTION: "1", OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () => {
+    // Its only finding is a credential the redaction leaves as is: no prompt, in any read tool.
+    assert.equal(decision({ tool_name: "Read", tool_input: { file_path: code } }), null, "Read");
+    assert.equal(decision({ tool_name: "Grep", tool_input: { pattern: password, path: code } }), null, "Grep");
+    assert.equal(decision({ tool_name: "read", tool_input: { filePath: code } }), null, "OpenCode read");
+    assert.equal(decision({ tool_name: "view_file", tool_input: { AbsolutePath: code } }), null, "view_file");
+    // In a file sensitive by name it still counts, also when no path key names it.
+    assert.equal(decision({ tool_name: "Read", tool_input: { file_path: envFile } }), "ask", ".env");
+    assert.equal(decision({ tool_name: "Grep", tool_input: { pattern: password, glob: envFile } }), "ask", ".env by glob");
+    // A private key header the redaction keeps still asks.
+    assert.equal(decision({ tool_name: "Grep", tool_input: { pattern: "BEGIN", path: keyHeader } }), "ask", "private key header");
+    // A vendor key the redaction keeps to leave identifiers readable still asks.
+    assert.equal(decision({ tool_name: "Read", tool_input: { file_path: vendorKey } }), "ask", "vendor key");
+    assert.equal(decision({ tool_name: "Grep", tool_input: { pattern: "azure", path: vendorKey } }), "ask", "vendor key by Grep");
+    // A shell read never has the exemption.
+    assert.equal(decision({ tool_name: "Bash", tool_input: { command: `cat ${code}` } }), "ask", "shell");
+  });
+  withEnvVars({ DISABLE_AGENT_SHIELD: undefined, OSPEC_OUTPUT_REDACTION: undefined, OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () => {
+    assert.equal(decision({ tool_name: "Read", tool_input: { file_path: code } }), "ask", "without output redaction");
   });
 });
 

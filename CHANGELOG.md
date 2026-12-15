@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `AGENTS.md` trata una ejecución de `ospec auto` como una sola entrega, de ordinario de 2 o 3 ítems, y el roadmap añade E1.138 `scan-redaction-parity` detrás de E1.137: con la censura de salida activa, una credencial genérica que el escaneo marca y la censura no tapa deja de parar la lectura (auto-run-delivery)
 
+### Fixed
+- Con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una contraseña o un secreto que la censura deja sin tapar ya no pide confirmación fuera de un fichero sensible por nombre, y una clave privada, un token de formato conocido o una clave de proveedor con valor opaco la siguen pidiendo (E1.138) (scan-redaction-parity)
+
 ## [2.201.1] - 2026-12-15
 
 ### Fixed

@@ -1,0 +1,832 @@
+{
+  "schema": "idd-state/v1",
+  "change": "scan-redaction-parity",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.138 scan-redaction-parity de docs/roadmaps/harness-evolution.md (su sección «### E1.138») como un cambio IDD con id scan-redaction-parity, cumpliendo su Alcance y su «Hecho cuando», con paridad entre scripts/hooks (JS) e internal/hooks (Go). Dentro del cambio, antes del último ospec check: pon su fila de la tabla «Estado y orden» en done con lo que hizo y actualiza la documentación que afecte (handbook/, openspec/specs/, skills/).",
+    "requested_at": "2026-12-15T08:46:16.774Z",
+    "kind": "bug",
+    "summary": "dejar de preguntar al leer con Read o Grep una credencial genérica",
+    "acceptance": "Con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una credencial genérica no pregunta, y uno con una clave de formato conocido (clave privada, token que la censura no tapa) sigue preguntando donde hoy lo hace, con tests en JS y Go"
+  },
+  "facts": {
+    "open": [
+      "Mecanismo: ¿(a) la censura tapa toda credencial genérica que marca el escaneo, también placeholders como changeme y contraseñas solo de letras, o (b) la exención de lectura deja de contar las credenciales genéricas que la censura deja sin tapar y solo mira la clave privada y los tokens de formato conocido?",
+      "Shell: ¿una orden de shell de solo lectura recibe la misma exención, o sigue preguntando como hoy porque su salida puede salir de la máquina?",
+      "Fichero sensible por nombre (.env*, credentials, secrets.json): si le queda una credencial genérica sin tapar, ¿sigue preguntando como hoy, o se exime también?",
+      "Herramientas: ¿la regla nueva vale para todas las herramientas de lectura que hoy tienen la exención (read, grep, glob, ls, list, viewfile, notebookread) o solo para Read y Grep?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/proteccion/guardrails.md",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/pretooluse_test.go",
+      "internal/hooks/secretguards_corpus_test.go",
+      "internal/hooks/secretredact.go",
+      "internal/hooks/secretscan.go",
+      "internal/testdata/secret-guards/cases.json",
+      "openspec/specs/agent-shield-security/spec.md",
+      "scripts/hooks/lib/secret-guards.corpus.test.js",
+      "scripts/hooks/lib/secret-redact.js",
+      "scripts/hooks/lib/secret-scan.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/pre-tool-use.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Los fixtures con forma de secreto de los tests se arman por partes en ejecución, como pre-tool-use.test.js:976-979 y pretooluse_test.go:1258-1261: scripts/repo-secret-scan.test.js rechaza un literal en cualquier fichero del repositorio.",
+      "isCoveredByRedaction recibe aparte si el fichero es sensible por nombre, sacado de su ruta aunque la censura vaya en modo normal (un fichero que no nombra una clave de ruta, como el glob de Grep): solo entonces cuenta una credencial genérica sin tapar; las opciones de censura siguen siendo las que usará PostToolUse.",
+      "El corpus compartido de los guards (internal/testdata/secret-guards/cases.json) gana una sección read con la exención de lectura de cada caso, que comprueban igual JS y Go.",
+      "Fuera de un fichero sensible por nombre, la exención solo deja de contar una credencial genérica sin tapar cuando su nombre es de contraseña o de secreto (clase human de keyWordClass, vía credentialClass en secret-scan.js y secretscan.go): la censura la dejó por no tener forma de secreto. Un key con prefijo desconocido y valor opaco (azure_openai_key) sigue contando, porque la censura lo deja para no ocultar identificadores (hallazgo CRITICAL F-7d4fda0e83ef5ee3 de la review de confianza)."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1134
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1134
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches internal/hooks/secretguards_corpus_test.go and 5 more (matches **/*secret*)",
+      "source": "declaration",
+      "recorded_turn": 1134
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1134
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1135
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Solo deja de preguntar por una credencial genérica que la censura de salida ya juzgó no secreta, fuera de un fichero sensible por nombre. Los deny no cambian, y una lectura que el guard no puede comprobar (ilegible, de 1 MB o más) sigue preguntando, igual que una clave privada o un token conocido que quede tras censurar."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "No añade dependencias: cambia la misma función en JS (secret-redact.js, pre-tool-use.js) y en Go (secretredact.go, pretooluse.go), y el corpus compartido de los guards fija la paridad."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Ninguna operación destructiva ni commit de un secreto cambia de decisión; el pre-commit y el escáner quedan igual, y la exención sigue sin aplicarse cuando el guard no puede leer el fichero."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1134,
+      "recommendations": [
+        {
+          "question": "Mecanismo: ¿(a) la censura tapa toda credencial genérica que marca el escaneo, también placeholders como changeme y contraseñas solo de letras, o (b) la exención de lectura deja de contar las credenciales genéricas que la censura deja sin tapar y solo mira la clave privada y los tokens de formato conocido?",
+          "answer": "(b): la exención deja de contar las credenciales genéricas que la censura deja sin tapar y sigue negándose con una clave privada o un token de formato conocido que quede tras censurar. La censura sigue siendo quien decide qué ve el modelo (los placeholders siguen sin censurarse, como pide la spec), la salida no cambia en ningún host y el escáner del pre-commit queda igual. Coste: el modelo lee sin pregunta lo que la censura ya consideraba no secreto, como una contraseña corta o solo de letras en código."
+        },
+        {
+          "question": "Shell: ¿una orden de shell de solo lectura recibe la misma exención, o sigue preguntando como hoy porque su salida puede salir de la máquina?",
+          "answer": "El shell sigue fuera de la exención y pregunta como hoy: su salida puede salir de la máquina en vez de llegar al modelo, y el «Hecho cuando» no lo pide."
+        },
+        {
+          "question": "Fichero sensible por nombre (.env*, credentials, secrets.json): si le queda una credencial genérica sin tapar, ¿sigue preguntando como hoy, o se exime también?",
+          "answer": "Sigue preguntando como hoy: en un fichero sensible por nombre, una credencial genérica que la censura deja sin tapar cuenta contra la exención, porque ahí el valor es más probable que sea real. La regla nueva solo exime los ficheros que no son sensibles por nombre (código, documentación)."
+        },
+        {
+          "question": "Herramientas: ¿la regla nueva vale para todas las herramientas de lectura que hoy tienen la exención (read, grep, glob, ls, list, viewfile, notebookread) o solo para Read y Grep?",
+          "answer": "Vale para todas las herramientas de lectura que hoy tienen la exención: la regla vive en una sola función, y otros hosts llaman a su Read viewfile o notebookread; limitarla a Read y Grep añadiría una rama y quitaría la exención a esos hosts."
+        }
+      ],
+      "answer": "Mecanismo: ¿(a) la censura tapa toda credencial genérica que marca el escaneo, también placeholders como changeme y contraseñas solo de letras, o (b) la exención de lectura deja de contar las credenciales genéricas que la censura deja sin tapar y solo mira la clave privada y los tokens de formato conocido? → (b): la exención deja de contar las credenciales genéricas que la censura deja sin tapar y sigue negándose con una clave privada o un token de formato conocido que quede tras censurar. La censura sigue siendo quien decide qué ve el modelo (los placeholders siguen sin censurarse, como pide la spec), la salida no cambia en ningún host y el escáner del pre-commit queda igual. Coste: el modelo lee sin pregunta lo que la censura ya consideraba no secreto, como una contraseña corta o solo de letras en código.\nShell: ¿una orden de shell de solo lectura recibe la misma exención, o sigue preguntando como hoy porque su salida puede salir de la máquina? → El shell sigue fuera de la exención y pregunta como hoy: su salida puede salir de la máquina en vez de llegar al modelo, y el «Hecho cuando» no lo pide.\nFichero sensible por nombre (.env*, credentials, secrets.json): si le queda una credencial genérica sin tapar, ¿sigue preguntando como hoy, o se exime también? → Sigue preguntando como hoy: en un fichero sensible por nombre, una credencial genérica que la censura deja sin tapar cuenta contra la exención, porque ahí el valor es más probable que sea real. La regla nueva solo exime los ficheros que no son sensibles por nombre (código, documentación).\nHerramientas: ¿la regla nueva vale para todas las herramientas de lectura que hoy tienen la exención (read, grep, glob, ls, list, viewfile, notebookread) o solo para Read y Grep? → Vale para todas las herramientas de lectura que hoy tienen la exención: la regla vive en una sola función, y otros hosts llaman a su Read viewfile o notebookread; limitarla a Read y Grep añadiría una rama y quitaría la exención a esos hosts.",
+      "source": "delegated",
+      "run": "auto-20261215-084032",
+      "resolved_at": "2026-12-15T08:46:38.565Z",
+      "resolved_turn": 1135
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-15T08:53:21.590Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T09:00:02.044Z",
+      "detail": {
+        "tree": "sha256:37e26050bcac56d9ad5eb569286d0ec5d2a8248836d928e7626f86e5c954de0c",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T09:00:02.044Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:37e26050bcac56d9ad5eb569286d0ec5d2a8248836d928e7626f86e5c954de0c",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-15T09:15:58.922Z",
+      "detail": {
+        "lineage_id": "sha256:4c506a301cee90297e392814bc46d87b5459f893d9db8d4b4d88cd381f293a29",
+        "candidate_id": "sha256:d4884146838a3cceffb17e7533d4b0f845afad07bd4965cdd4c0c8996a307ad8",
+        "candidate_tree": "bd6345e9284e262b32604b17dcb0cae50736e450",
+        "findings_digest": "sha256:c485ccfbe07681f437893aeb813dd852cbe0f7e01588742bbdeb75878dc4df30",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-15T09:19:37.544Z",
+      "detail": {
+        "lineage_id": "sha256:4c506a301cee90297e392814bc46d87b5459f893d9db8d4b4d88cd381f293a29",
+        "candidate_id": "sha256:d4884146838a3cceffb17e7533d4b0f845afad07bd4965cdd4c0c8996a307ad8",
+        "candidate_tree": "74ddc056399820db73e2b3768e44ebea89965469",
+        "findings_digest": "sha256:c485ccfbe07681f437893aeb813dd852cbe0f7e01588742bbdeb75878dc4df30",
+        "correction": "advisory",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-correction",
+          "recorded_at": "2026-12-15T09:19:25.656Z",
+          "result_digest": "sha256:58194d270dac6550f320382be72d077bfc702c57f9b3f2c9e9f2ab78ce2dfff8"
+        }
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T09:21:57.393Z",
+      "detail": {
+        "tree": "sha256:5951ce3a9612c38c74daf02c4737057fc87472b0a61202d820ce745e3dfa19ae",
+        "runs": [
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T09:21:57.393Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:5951ce3a9612c38c74daf02c4737057fc87472b0a61202d820ce745e3dfa19ae",
+        "fitness": [
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T09:22:02.286Z"
+    }
+  ],
+  "base": "5d9bdf11fc0d7e5882c1844f8fb10ef4d2f47d6d",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.138 scripts/hooks/pre-tool-use.test.js && go test ./internal/hooks -run TestPreToolUse_RedactionGenericCredential -count=1",
+      "exit_code": 1,
+      "output_sha256": "sha256:bd4bd3820014819ce965b71466b73920e70d6802f8590f315634d8c008c9064b",
+      "tree": "sha256:feec181b1d6454c837436b75d6a0272a93836069efae655bb4c2cba8ee4b67a7",
+      "recorded_at": "2026-12-15T08:52:35.120Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.138 scripts/hooks/pre-tool-use.test.js && go test ./internal/hooks -run TestPreToolUse_RedactionGenericCredential -count=1",
+      "exit_code": 0,
+      "output_sha256": "sha256:45954e12dfbf3eecee26818ed7aec17c1b4a9b26656bf6374159ec0f4729c02f",
+      "tree": "sha256:6e4a5641afffb53e7bbf219b5eeb1dca6f73a421dd863968a94cef632769f0b6",
+      "recorded_at": "2026-12-15T08:53:21.590Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "5d9bdf11fc0d7e5882c1844f8fb10ef4d2f47d6d",
+      "mount": "sha256:016b640e329dfce43e9d150e3169d45eeb106db2ecdd769348aad18b84838310",
+      "command": "node --test --test-name-pattern=E1.138 scripts/hooks/pre-tool-use.test.js && go test ./internal/hooks -run TestPreToolUse_RedactionGenericCredential -count=1",
+      "exit_code": 1,
+      "output_sha256": "sha256:f5bab26dff9a9b9d541765d743461b6ad18226ab813dd691fbee92b7b95c36f4",
+      "tree": "sha256:6e4a5641afffb53e7bbf219b5eeb1dca6f73a421dd863968a94cef632769f0b6",
+      "recorded_at": "2026-12-15T08:53:21.590Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "5d9bdf11fc0d7e5882c1844f8fb10ef4d2f47d6d",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=E1.138 scripts/hooks/pre-tool-use.test.js && go test ./internal/hooks -run TestPreToolUse_RedactionGenericCredential -count=1",
+      "exit_code": 0,
+      "output_sha256": "sha256:b577404f881b278ff5d6e64cee9da4fea7614268d8b34ac487f162bce7cf0066",
+      "tree": "sha256:6e4a5641afffb53e7bbf219b5eeb1dca6f73a421dd863968a94cef632769f0b6",
+      "recorded_at": "2026-12-15T08:53:21.590Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:913d1acce5fee960a2919b28ec4f6dec3f051712953d2860d40b30aff5193c6a",
+      "tree": "sha256:37e26050bcac56d9ad5eb569286d0ec5d2a8248836d928e7626f86e5c954de0c",
+      "recorded_at": "2026-12-15T09:00:02.044Z",
+      "tests": 5447,
+      "tests_passed": 5441,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a1a00cfdc4bab6b93897c4fef8c27ca4acef4fc8365b09003fdd5961dd50472c",
+      "tree": "sha256:37e26050bcac56d9ad5eb569286d0ec5d2a8248836d928e7626f86e5c954de0c",
+      "recorded_at": "2026-12-15T09:00:02.044Z",
+      "tests": 101,
+      "tests_passed": 101,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:37e26050bcac56d9ad5eb569286d0ec5d2a8248836d928e7626f86e5c954de0c",
+      "recorded_at": "2026-12-15T09:00:02.044Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:310ad88f4d5275fef7db9163c326c31921f5031547475139b1addcc47c316fc0",
+      "tree": "sha256:37e26050bcac56d9ad5eb569286d0ec5d2a8248836d928e7626f86e5c954de0c",
+      "recorded_at": "2026-12-15T09:00:02.044Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cb624df17444eed9644888411d7d70d47f2ab4b5f400aacebc40356a898b8718",
+      "tree": "sha256:37e26050bcac56d9ad5eb569286d0ec5d2a8248836d928e7626f86e5c954de0c",
+      "recorded_at": "2026-12-15T09:00:02.044Z",
+      "tests": 101,
+      "tests_passed": 101,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b64b98f38a5b71a5af4d377b5dbb83b302e19053b73b5386fcd8b083b098cf14",
+      "tree": "sha256:5951ce3a9612c38c74daf02c4737057fc87472b0a61202d820ce745e3dfa19ae",
+      "recorded_at": "2026-12-15T09:21:57.393Z",
+      "tests": 5452,
+      "tests_passed": 5446,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:80ff2a57a68ebc20f5c520c4cdb3da22cc31ce313fb27c9d7b36158c9cd4be6c",
+      "tree": "sha256:5951ce3a9612c38c74daf02c4737057fc87472b0a61202d820ce745e3dfa19ae",
+      "recorded_at": "2026-12-15T09:21:57.393Z",
+      "tests": 101,
+      "tests_passed": 101,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:5951ce3a9612c38c74daf02c4737057fc87472b0a61202d820ce745e3dfa19ae",
+      "recorded_at": "2026-12-15T09:21:57.393Z"
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:425f872a4f385b0d307c5ef5c36ad47dc7b42d1b27856ccfa91fae07d22d73ae",
+      "tree": "sha256:5951ce3a9612c38c74daf02c4737057fc87472b0a61202d820ce745e3dfa19ae",
+      "recorded_at": "2026-12-15T09:21:57.393Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f7f27160daaf512f77405f75dcb9e5b1d8a0601c316a125619b6ff043a5d33fa",
+      "tree": "sha256:5951ce3a9612c38c74daf02c4737057fc87472b0a61202d820ce745e3dfa19ae",
+      "recorded_at": "2026-12-15T09:21:57.393Z",
+      "tests": 101,
+      "tests_passed": 101,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:0bf2dea5030ba57bb1ad03a55050efa395736e6ac71a72c1582f20137b4ae5a6",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 4,
+      "status": "escalated",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "b2e6cbfff87a997a012afc09ab0fe7c4b4de55fc",
+          "candidate_tree": "97ef034bede893282494444fbbea8438d73af808",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "handbook/proteccion/guardrails.md",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_test.go",
+            "internal/hooks/secretguards_corpus_test.go",
+            "internal/hooks/secretredact.go",
+            "internal/testdata/secret-guards/cases.json",
+            "openspec/specs/agent-shield-security/spec.md",
+            "scripts/hooks/lib/secret-guards.corpus.test.js",
+            "scripts/hooks/lib/secret-redact.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js"
+          ],
+          "diff_hash": "sha256:6e17ed63ef9d0f836dc24292fa3452bde3560923a14b9543002de49c9f595636",
+          "paths_digest": "sha256:a2ffbbd69cc8d4517a08dedc3296104ac58d79f9ca7085636c835ac31a56b618",
+          "authored_lines": 193,
+          "original_changed_lines": 237
+        },
+        "candidate_id": "sha256:a78dcba1c2d6b63f8031b2740ccc0f37723f8ec8fc234cb462c183937a2cb90e",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/secretguards_corpus_test.go",
+          "internal/hooks/secretredact.go",
+          "internal/testdata/secret-guards/cases.json",
+          "openspec/specs/agent-shield-security/spec.md",
+          "scripts/hooks/lib/secret-guards.corpus.test.js",
+          "scripts/hooks/lib/secret-redact.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "97ef034bede893282494444fbbea8438d73af808",
+        "original_changed_lines": 237,
+        "authored_lines": 193
+      },
+      "current_candidate_id": "sha256:a78dcba1c2d6b63f8031b2740ccc0f37723f8ec8fc234cb462c183937a2cb90e",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "b2e6cbfff87a997a012afc09ab0fe7c4b4de55fc",
+        "candidate_tree": "97ef034bede893282494444fbbea8438d73af808",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/secretguards_corpus_test.go",
+          "internal/hooks/secretredact.go",
+          "internal/testdata/secret-guards/cases.json",
+          "openspec/specs/agent-shield-security/spec.md",
+          "scripts/hooks/lib/secret-guards.corpus.test.js",
+          "scripts/hooks/lib/secret-redact.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "diff_hash": "sha256:6e17ed63ef9d0f836dc24292fa3452bde3560923a14b9543002de49c9f595636",
+        "paths_digest": "sha256:a2ffbbd69cc8d4517a08dedc3296104ac58d79f9ca7085636c835ac31a56b618",
+        "authored_lines": 193,
+        "original_changed_lines": 237
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "scan-redaction-parity:lens-start:1:0",
+          "result_digest": "sha256:a756136ef930d13d71b2e773ddc502ba2f1ccf5b219d1462b95f7c9f96703f0e",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "secret-redact.js:324 (Go: secretredact.go:507-509) now ignores every generic credential the redaction leaves, outside a file sensitive by name. That set includes an opaque 16+ char token under an unqualified key (azure_openai_key = \"<opaque>\", openaiKey: \"...\"): the scanner flags it (cases.json:15) and the output redaction never masks it by design (secret-scan.js:56-60, guardrails.md:99,124). With OSPEC_OUTPUT_REDACTION=1, a Read or Grep of a .py/.js/.yaml holding it goes to readCoveredByRedaction (pre-tool-use.js:433-437, pretooluse.go:828-838), which finds no kinds, no known token and sensitiveName false, so the read counts as covered and is skipped (pre-tool-use.js:651). Result: no ask, and PostToolUse hands the key unmasked to the model. Before E1.138 this read asked. The decision's stated cost and spec.md:40 name only placeholders and letters-only passwords.",
+                "acceptance_criteria": "With output redaction on, in both JS and Go: a Read or Grep whose path key names a file not sensitive by name, and whose only finding is an opaque token under an unqualified key (e.g. azure_openai_key = \"<32 alnum>\" in a .py, azure_openai_key: \"<32 alnum>\" in a .yaml), returns ask. Read-corpus cases with covered: false pin this. The letters-only and placeholder password-in-code cases (cases.json:302-303) stay covered: true, and the existing E1.138 assertions keep their results. spec.md:40 and guardrails.md:107 state which uncovered generic credentials still ask.",
+                "location": "scripts/hooks/lib/secret-redact.js:324"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "scan-redaction-parity:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-7d4fda0e83ef5ee3",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "secret-redact.js:324 (Go: secretredact.go:507-509) now ignores every generic credential the redaction leaves, outside a file sensitive by name. That set includes an opaque 16+ char token under an unqualified key (azure_openai_key = \"<opaque>\", openaiKey: \"...\"): the scanner flags it (cases.json:15) and the output redaction never masks it by design (secret-scan.js:56-60, guardrails.md:99,124). With OSPEC_OUTPUT_REDACTION=1, a Read or Grep of a .py/.js/.yaml holding it goes to readCoveredByRedaction (pre-tool-use.js:433-437, pretooluse.go:828-838), which finds no kinds, no known token and sensitiveName false, so the read counts as covered and is skipped (pre-tool-use.js:651). Result: no ask, and PostToolUse hands the key unmasked to the model. Before E1.138 this read asked. The decision's stated cost and spec.md:40 name only placeholders and letters-only passwords.",
+          "acceptance_criteria": "With output redaction on, in both JS and Go: a Read or Grep whose path key names a file not sensitive by name, and whose only finding is an opaque token under an unqualified key (e.g. azure_openai_key = \"<32 alnum>\" in a .py, azure_openai_key: \"<32 alnum>\" in a .yaml), returns ask. Read-corpus cases with covered: false pin this. The letters-only and placeholder password-in-code cases (cases.json:302-303) stay covered: true, and the existing E1.138 assertions keep their results. spec.md:40 and guardrails.md:107 state which uncovered generic credentials still ask.",
+          "location": "scripts/hooks/lib/secret-redact.js:324",
+          "blocking": true,
+          "resolution": "unresolved"
+        }
+      ],
+      "findings_digest": "sha256:9d43a655a9a1bd599a25c9571efebe1ccf6bb44afe364e6098cf33a8685ae233",
+      "correction_budget": {
+        "limit_lines": 119,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "the correction does not fit one bounded correction (line budget or frozen paths): a successor review checks it"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:4c506a301cee90297e392814bc46d87b5459f893d9db8d4b4d88cd381f293a29",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:0bf2dea5030ba57bb1ad03a55050efa395736e6ac71a72c1582f20137b4ae5a6",
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "b2e6cbfff87a997a012afc09ab0fe7c4b4de55fc",
+          "candidate_tree": "bd6345e9284e262b32604b17dcb0cae50736e450",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "handbook/proteccion/guardrails.md",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_test.go",
+            "internal/hooks/secretguards_corpus_test.go",
+            "internal/hooks/secretredact.go",
+            "internal/hooks/secretscan.go",
+            "internal/testdata/secret-guards/cases.json",
+            "openspec/specs/agent-shield-security/spec.md",
+            "scripts/hooks/lib/secret-guards.corpus.test.js",
+            "scripts/hooks/lib/secret-redact.js",
+            "scripts/hooks/lib/secret-scan.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js"
+          ],
+          "diff_hash": "sha256:a4082d9d97eaa9926f0d9c3ba70aefd11415f34c4a330eb3da1598dc83836637",
+          "paths_digest": "sha256:e5d7a3ff4c7937de122f7c6d30c1f22040134390cab6026ee4643bc181b097e9",
+          "authored_lines": 248,
+          "original_changed_lines": 305
+        },
+        "candidate_id": "sha256:d4884146838a3cceffb17e7533d4b0f845afad07bd4965cdd4c0c8996a307ad8",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/secretguards_corpus_test.go",
+          "internal/hooks/secretredact.go",
+          "internal/hooks/secretscan.go",
+          "internal/testdata/secret-guards/cases.json",
+          "openspec/specs/agent-shield-security/spec.md",
+          "scripts/hooks/lib/secret-guards.corpus.test.js",
+          "scripts/hooks/lib/secret-redact.js",
+          "scripts/hooks/lib/secret-scan.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "bd6345e9284e262b32604b17dcb0cae50736e450",
+        "original_changed_lines": 305,
+        "authored_lines": 248
+      },
+      "current_candidate_id": "sha256:d4884146838a3cceffb17e7533d4b0f845afad07bd4965cdd4c0c8996a307ad8",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "b2e6cbfff87a997a012afc09ab0fe7c4b4de55fc",
+        "candidate_tree": "bd6345e9284e262b32604b17dcb0cae50736e450",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/proteccion/guardrails.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/secretguards_corpus_test.go",
+          "internal/hooks/secretredact.go",
+          "internal/hooks/secretscan.go",
+          "internal/testdata/secret-guards/cases.json",
+          "openspec/specs/agent-shield-security/spec.md",
+          "scripts/hooks/lib/secret-guards.corpus.test.js",
+          "scripts/hooks/lib/secret-redact.js",
+          "scripts/hooks/lib/secret-scan.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "diff_hash": "sha256:a4082d9d97eaa9926f0d9c3ba70aefd11415f34c4a330eb3da1598dc83836637",
+        "paths_digest": "sha256:e5d7a3ff4c7937de122f7c6d30c1f22040134390cab6026ee4643bc181b097e9",
+        "authored_lines": 248,
+        "original_changed_lines": 305
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "scan-redaction-parity:lens-start:2:0",
+          "result_digest": "sha256:15134fdec33e0d79ce687eadaf955805f96c3e9f4308ffbe88148a6af81a6395",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "secret-redact.js:327-328 (Go secretredact.go:508-509) exempts every human-class assignment (password and secret names) the output redaction leaves, outside a file sensitive by name. spec.md:40, guardrails.md:107 and harness-evolution.md:262 describe that set as placeholders or letters-only passwords, and spec.md:40 says any other uncovered generic credential MUST ask. The redaction also leaves secret-shaped values (spec.md:210; isStrictSecret, secret-scan.js:153-161): a ':' with no 16-char alnum run, a leading '-', a blank, or letters plus '-'/'_'/'.'. Trigger: with OSPEC_OUTPUT_REDACTION=1, a Read of src/db.py holding db_password = \"Pg:Xk9!mQ2vR\" (or jwt_secret = \"hs256:Kp9!vR7zQm\"): QUOTED_ASSIGN leaves it, credentialClass is human, readCoveredByRedaction is true (pre-tool-use.js:651), and the value reaches the model unmasked with no ask. Before E1.138 it asked. cases.json:302-303 pin only the documented shapes.",
+                "acceptance_criteria": "The documented scope and the code agree in JS and Go. Either spec.md:40, guardrails.md:107 and harness-evolution.md:262 state that any password- or secret-named value the output redaction leaves unmasked (including values with ':', a leading '-', blanks, or only letters and separators) skips the prompt outside a file sensitive by name, or the exemption is limited to the documented shapes (placeholder, letters-only) and such values ask. Read-corpus cases pin the stated covered result for a password-named value with ':' and digits in a non-sensitive code file, and for a secret-named value. The existing read-corpus cases (cases.json:302-312) and the E1.138 assertions keep their results.",
+                "location": "scripts/hooks/lib/secret-redact.js:327"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "scan-redaction-parity:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-93b971cf82a4cb54",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "secret-redact.js:327-328 (Go secretredact.go:508-509) exempts every human-class assignment (password and secret names) the output redaction leaves, outside a file sensitive by name. spec.md:40, guardrails.md:107 and harness-evolution.md:262 describe that set as placeholders or letters-only passwords, and spec.md:40 says any other uncovered generic credential MUST ask. The redaction also leaves secret-shaped values (spec.md:210; isStrictSecret, secret-scan.js:153-161): a ':' with no 16-char alnum run, a leading '-', a blank, or letters plus '-'/'_'/'.'. Trigger: with OSPEC_OUTPUT_REDACTION=1, a Read of src/db.py holding db_password = \"Pg:Xk9!mQ2vR\" (or jwt_secret = \"hs256:Kp9!vR7zQm\"): QUOTED_ASSIGN leaves it, credentialClass is human, readCoveredByRedaction is true (pre-tool-use.js:651), and the value reaches the model unmasked with no ask. Before E1.138 it asked. cases.json:302-303 pin only the documented shapes.",
+          "acceptance_criteria": "The documented scope and the code agree in JS and Go. Either spec.md:40, guardrails.md:107 and harness-evolution.md:262 state that any password- or secret-named value the output redaction leaves unmasked (including values with ':', a leading '-', blanks, or only letters and separators) skips the prompt outside a file sensitive by name, or the exemption is limited to the documented shapes (placeholder, letters-only) and such values ask. Read-corpus cases pin the stated covered result for a password-named value with ':' and digits in a non-sensitive code file, and for a secret-named value. The existing read-corpus cases (cases.json:302-312) and the E1.138 assertions keep their results.",
+          "location": "scripts/hooks/lib/secret-redact.js:327",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:c485ccfbe07681f437893aeb813dd852cbe0f7e01588742bbdeb75878dc4df30",
+      "correction_budget": {
+        "limit_lines": 153,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:4c506a301cee90297e392814bc46d87b5459f893d9db8d4b4d88cd381f293a29",
+      "status": "passed",
+      "finding_ids": [
+        "F-93b971cf82a4cb54"
+      ],
+      "paths": [
+        "docs/roadmaps/harness-evolution.md",
+        "handbook/proteccion/guardrails.md",
+        "internal/hooks/secretredact.go",
+        "internal/testdata/secret-guards/cases.json",
+        "openspec/specs/agent-shield-security/spec.md",
+        "scripts/hooks/lib/secret-redact.js"
+      ],
+      "changed_lines": 28,
+      "candidate_tree": "74ddc056399820db73e2b3768e44ebea89965469",
+      "diff_hash": "sha256:9cffdc74e88cef55ae5db19687205d8009d65fc6c1b598d0d13237a086b599bd",
+      "recorded_at": "2026-12-15T09:16:55.433Z",
+      "validation": {
+        "recorded_at": "2026-12-15T09:19:37.544Z",
+        "outcomes": [
+          {
+            "id": "F-93b971cf82a4cb54",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "Not executed; read only. The predicate is unchanged: secret-redact.js:328-329 and secretredact.go:510 keep `(!sensitiveName && credentialClass(...) === \"human\")`. The correction widened the docs instead, so the E1.138 assertions (pre-tool-use.test.js:998-1018, pretooluse_test.go, both outside the correction paths) exercise the same predicate.",
+            "spec.md:40, guardrails.md:107 and harness-evolution.md:262 now say a password- or secret-named value the redaction leaves 'because it has no secret shape' skips the prompt outside a file sensitive by name (.env*, credentials, secrets.json). spec.md:127 defines secret shape exactly as isStrictSecret (secret-scan.js:153-161, secretredact.go:227-235): ':' without opaque run, leading '-', blank, letters plus separators.",
+            "cases.json:304 (db_password = \"{{alpha:6}}:{{fill:8}}\", src/db.py; fill has digits, no 16-char opaque run) and :305 (jwt_secret = \"{{alpha:6}}-{{alpha:6}}\", src/auth.js) pin covered:true. Traced: the scanner flags both (human name) and the redaction leaves both, so covered comes only from the exemption.",
+            "Both corpus runners assert the read section with the same expansion cycles: secret-guards.corpus.test.js:69-73 and secretguards_corpus_test.go:97-102 (cycles in secretredact_test.go:19-20).",
+            "Cases 302-303 are unchanged; the other 9 earlier read cases shifted to 306-314 (.env and credentials placeholders false, .env mode redacts true, provider token true, three vendor-key cases false, two private-key cases false), consistent with spec.md:40. The previous-generation file was not available to diff."
+          ]
+        },
+        "follow_ups": [
+          {
+            "owner": "evolution",
+            "summary": "The example lists after 'no secret shape' differ: spec.md:40 lists placeholder, letters only, ':' without opaque run, leading '-', blank; guardrails.md:107 lists placeholder, letters only, ':', blank; harness-evolution.md:262 lists placeholder, letters only, ':'. None names letters plus '-'/'_'/'.'. Aligning them, or marking them as examples of spec.md:127, would stop a reader taking a list as complete."
+          }
+        ]
+      }
+    }
+  ],
+  "assumptions": [
+    "Un fichero de configuración que no es sensible por nombre y que la llamada nombra solo con un glob o un include (la censura lo trata en modo normal) queda dentro de la regla nueva: su contraseña solo de letras, que esa censura deja, ya no pregunta con Grep, como ya no preguntaba una búsqueda sobre su directorio. Cambia la confirmación que fijaba E1.95 para ese caso.",
+    "Los tests y ospec check se corren con env -u OSPEC_AUTO_SESSION: dentro de ospec auto, los tests de hooks heredan la marca de la sesión automática, responden deny y escriben peticiones de permiso falsas en la ejecución real. Es un defecto de los tests, fuera de este cambio."
+  ],
+  "changelog_line": "Con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una contraseña o un secreto que la censura deja sin tapar ya no pide confirmación fuera de un fichero sensible por nombre, y una clave privada, un token de formato conocido o una clave de proveedor con valor opaco la siguen pidiendo (E1.138)",
+  "closed_at": "2026-12-15T09:22:02.286Z"
+}

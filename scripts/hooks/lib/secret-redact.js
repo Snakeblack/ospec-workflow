@@ -38,6 +38,7 @@ const {
   KNOWN_TOKEN_PATTERNS,
   MARKER_PREFIX,
   classifySensitiveFile,
+  credentialClass,
   findGenericCredentials,
   isConfigFile,
   isOpaqueToken,
@@ -306,19 +307,26 @@ function containsRedactionMarker(text) {
 }
 
 /**
- * True cuando, tras censurar `content`, el escáner de secret-scan.js no
- * encuentra nada fuera de los marcadores: la censura cubre todo lo que antes
- * pedía confirmación. PreToolUse solo deja de preguntar en ese caso. Una clave
+ * True cuando, tras censurar `content`, no queda nada por lo que PreToolUse
+ * deba preguntar antes de leer; solo entonces deja de preguntar. Una clave
  * privada nunca queda cubierta: una lectura parcial (offset, Grep) devuelve
- * líneas del cuerpo sin la cabecera que las delata.
+ * líneas del cuerpo sin la cabecera que las delata. Tampoco un token de
+ * formato conocido que quede tras censurar, ni una credencial genérica sin
+ * tapar. La excepción es el valor de una contraseña o un secreto (nombre
+ * `human`) fuera de un fichero sensible por su nombre (`sensitiveName`, como
+ * un `.env`): la censura lo dejó porque no tiene forma de secreto (un
+ * placeholder, solo letras, un `:` sin tramo opaco). El `key` con un prefijo
+ * desconocido sigue contando: la censura lo deja para no ocultar
+ * identificadores, no porque no sea secreto.
  */
-function isCoveredByRedaction(content, options = {}) {
+function isCoveredByRedaction(content, options = {}, sensitiveName = false) {
   const { text, kinds } = redactSecrets(content, options);
   if (kinds.includes("private-key")) return false;
   for (const { regex } of KNOWN_TOKEN_PATTERNS) {
     if (regex.test(text)) return false;
   }
-  return findGenericCredentials(text).every(containsRedactionMarker);
+  return findGenericCredentials(text).every((assignment) => containsRedactionMarker(assignment)
+    || (!sensitiveName && credentialClass(assignment) === "human"));
 }
 
 /**

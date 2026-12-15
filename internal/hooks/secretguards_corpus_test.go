@@ -35,11 +35,17 @@ func TestSecretGuards_SharedCorpus(t *testing.T) {
 			Deny    bool      `json:"deny"`
 			Reads   *[]string `json:"reads"`
 		} `json:"shell"`
+		Read []struct {
+			Name    string `json:"name"`
+			File    string `json:"file"`
+			Input   string `json:"input"`
+			Covered bool   `json:"covered"`
+		} `json:"read"`
 	}
 	if err := json.Unmarshal(data, &corpus); err != nil {
 		t.Fatal(err)
 	}
-	if len(corpus.Content) == 0 || len(corpus.Files) == 0 || len(corpus.Shell) == 0 {
+	if len(corpus.Content) == 0 || len(corpus.Files) == 0 || len(corpus.Shell) == 0 || len(corpus.Read) == 0 {
 		t.Fatal("empty corpus")
 	}
 	for _, tc := range corpus.Content {
@@ -83,6 +89,15 @@ func TestSecretGuards_SharedCorpus(t *testing.T) {
 					t.Errorf("%s: reads %v, want %v", tc.Name, got, *tc.Reads)
 				}
 			}
+		}
+	}
+	// The read exemption of a file a path key names: the redaction runs in
+	// the mode of the file, and a generic credential counts only in a file
+	// sensitive by name.
+	for _, tc := range corpus.Read {
+		options := redactOptionsFor([]string{tc.File}, nil)
+		if got := isCoveredByRedaction(expandCorpus(tc.Input), options, options.sensitiveFile); got != tc.Covered {
+			t.Errorf("%s: covered %v, want %v", tc.Name, got, tc.Covered)
 		}
 	}
 }

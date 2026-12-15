@@ -1258,7 +1258,6 @@ func TestPreToolUse_RedactionExemptionScope(t *testing.T) {
 	// The secret-shaped fixtures are split so that this file does not match the scan itself.
 	serviceAccount := write("sa.json", `{"private_key":"-----BEGIN `+`PRIVATE KEY-----\n`+keyBody+`\n`+keyBody+`\n-----END PRIVATE KEY-----\n"}`)
 	credentials := write("credentials", "[default]\naws_secret_access_key = wJalrXUtnFEMIK7MDENGbPxRfiCYzR4tQ7nLpK12\n")
-	example := write("fixture.js", `const sample = { password`+`: "superSecretAdmin123" };`+"\n")
 	decision := func(input map[string]interface{}) string {
 		stdin, _ := json.Marshal(input)
 		got, _ := runPreToolUse(t, stdin)
@@ -1271,7 +1270,6 @@ func TestPreToolUse_RedactionExemptionScope(t *testing.T) {
 		// Review N1: a private key is never covered, a partial read loses its header.
 		{map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": serviceAccount, "offset": 2}}, "ask"},
 		{map[string]interface{}{"tool_name": "read", "tool_input": map[string]interface{}{"filePath": credentials}}, noDecision},
-		{map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": example}}, "ask"},
 		{map[string]interface{}{"tool_name": "Write", "tool_input": map[string]interface{}{"file_path": envFile, "content": "FOO=bar\n"}}, "ask"},
 		{map[string]interface{}{"tool_name": "mcp__drive__upload_file", "tool_input": map[string]interface{}{"path": envFile}}, "ask"},
 	} {
@@ -1282,6 +1280,64 @@ func TestPreToolUse_RedactionExemptionScope(t *testing.T) {
 	t.Setenv("DISABLE_SECRET_REDACTION", "true")
 	if got := decision(map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": envFile}}); got != "ask" {
 		t.Errorf("with redaction disabled a .env read asks, got %q", got)
+	}
+}
+
+// E1.138: a generic credential the redaction keeps asks only in a file
+// sensitive by name. Mirrors pre-tool-use.test.js.
+func TestPreToolUse_RedactionGenericCredential(t *testing.T) {
+	t.Setenv("DISABLE_AGENT_SHIELD", "")
+	t.Setenv("DISABLE_SECRET_REDACTION", "")
+	t.Setenv("OSPEC_TARGET", "")
+	t.Setenv("OSPEC_CODEX_WRAPPER", "")
+	t.Setenv("OSPEC_OUTPUT_REDACTION", "1")
+	root := t.TempDir()
+	write := func(name, content string) string {
+		file := filepath.Join(root, name)
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	// The secret-shaped fixtures are split so that this file does not match the scan itself.
+	password := "pass" + "word"
+	code := write("fixture.js", `const sample = { `+password+`: "superSecretAdmin123" };`+"\n")
+	envFile := write(".env", password+` = "changeme"`+"\n")
+	keyHeader := write("notes.md", "-----BEGIN "+"PRIVATE KEY-----\n")
+	vendorKey := write("llm.py", "azure_openai_"+`key = "`+strings.Repeat("a1B2c3D4", 4)+`"`+"\n")
+	decision := func(input map[string]interface{}) string {
+		stdin, _ := json.Marshal(input)
+		got, _ := runPreToolUse(t, stdin)
+		return got.PermissionDecision
+	}
+	for _, tc := range []struct {
+		name  string
+		input map[string]interface{}
+		want  string
+	}{
+		// Its only finding is a credential the redaction leaves as is: no prompt, in any read tool.
+		{"Read", map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": code}}, noDecision},
+		{"Grep", map[string]interface{}{"tool_name": "Grep", "tool_input": map[string]interface{}{"pattern": password, "path": code}}, noDecision},
+		{"OpenCode read", map[string]interface{}{"tool_name": "read", "tool_input": map[string]interface{}{"filePath": code}}, noDecision},
+		{"view_file", map[string]interface{}{"tool_name": "view_file", "tool_input": map[string]interface{}{"AbsolutePath": code}}, noDecision},
+		// In a file sensitive by name it still counts, also when no path key names it.
+		{".env", map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": envFile}}, "ask"},
+		{".env by glob", map[string]interface{}{"tool_name": "Grep", "tool_input": map[string]interface{}{"pattern": password, "glob": envFile}}, "ask"},
+		// A private key header the redaction keeps still asks.
+		{"private key header", map[string]interface{}{"tool_name": "Grep", "tool_input": map[string]interface{}{"pattern": "BEGIN", "path": keyHeader}}, "ask"},
+		// A vendor key the redaction keeps to leave identifiers readable still asks.
+		{"vendor key", map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": vendorKey}}, "ask"},
+		{"vendor key by Grep", map[string]interface{}{"tool_name": "Grep", "tool_input": map[string]interface{}{"pattern": "azure", "path": vendorKey}}, "ask"},
+		// A shell read never has the exemption.
+		{"shell", map[string]interface{}{"tool_name": "Bash", "tool_input": map[string]interface{}{"command": "cat " + code}}, "ask"},
+	} {
+		if got := decision(tc.input); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	t.Setenv("OSPEC_OUTPUT_REDACTION", "")
+	if got := decision(map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": code}}); got != "ask" {
+		t.Errorf("without output redaction a read of the credential asks, got %q", got)
 	}
 }
 
@@ -1518,15 +1574,19 @@ func TestPreToolUse_ConfigFileRedactionMode(t *testing.T) {
 	if got := decision(map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": config}}); got != noDecision {
 		t.Errorf("configuration file: got %q, want no decision", got)
 	}
-	if got := decision(map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": code}}); got != "ask" {
-		t.Errorf("code: got %q, want ask", got)
+	// E1.138: in code the redaction leaves it, and outside a file sensitive by
+	// name a generic credential it leaves does not ask.
+	if got := decision(map[string]interface{}{"tool_name": "Read", "tool_input": map[string]interface{}{"file_path": code}}); got != noDecision {
+		t.Errorf("code: got %q, want no decision", got)
 	}
-	// PostToolUse redacts a file named only by a glob in normal mode: the prompt stays.
-	if got := decision(map[string]interface{}{"tool_name": "Grep", "tool_input": map[string]interface{}{"pattern": "password", "glob": config, "output_mode": "content"}}); got != "ask" {
-		t.Errorf("glob: got %q, want ask", got)
+	// PostToolUse redacts a file named only by a glob in normal mode, which
+	// leaves that password; the file is not sensitive by name, so no prompt,
+	// as in a search over its directory.
+	if got := decision(map[string]interface{}{"tool_name": "Grep", "tool_input": map[string]interface{}{"pattern": "password", "glob": config, "output_mode": "content"}}); got != noDecision {
+		t.Errorf("glob: got %q, want no decision", got)
 	}
-	if got := decision(map[string]interface{}{"tool_name": "grep", "tool_input": map[string]interface{}{"pattern": "password", "include": config}}); got != "ask" {
-		t.Errorf("include: got %q, want ask", got)
+	if got := decision(map[string]interface{}{"tool_name": "grep", "tool_input": map[string]interface{}{"pattern": "password", "include": config}}); got != noDecision {
+		t.Errorf("include: got %q, want no decision", got)
 	}
 	if got := decision(map[string]interface{}{"tool_name": "Write", "tool_input": map[string]interface{}{"file_path": config, "content": "pass" + "word: " + marker + "\n"}}); got != "deny" {
 		t.Errorf("marker over the configuration file: got %q, want deny", got)

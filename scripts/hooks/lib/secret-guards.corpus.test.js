@@ -63,6 +63,16 @@ for (const entry of corpus.shell) {
   });
 }
 
+// The read exemption of a file a path key names: the redaction runs in the
+// mode of the file, and a generic credential counts only in a file sensitive
+// by name.
+for (const entry of corpus.read) {
+  test(`read exemption: ${entry.name}`, () => {
+    const options = redact.redactionOptionsFor([entry.file]);
+    assert.equal(redact.isCoveredByRedaction(expand(entry.input), options, options.sensitiveFile), entry.covered);
+  });
+}
+
 test("secret guards: the corpus file holds nothing the pre-commit would block", () => {
   raw.split("\n").forEach((line, index) => {
     assert.equal(redact.detectSecret(line), null, `line ${index + 1}`);

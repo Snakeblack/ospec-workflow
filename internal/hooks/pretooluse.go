@@ -819,17 +819,23 @@ func fileHoldsSecrets(filePath string) bool {
 }
 
 // readCoveredByRedaction: the read exemption holds only when the redacted
-// content leaves nothing the secret scan would still ask about (an unreadable
-// or oversized file asks). The mode of the file counts only when PostToolUse
-// will use it too (named: a path key of the call names the file); a file named
-// any other way, as the glob of a search, is redacted in normal mode.
+// content leaves nothing the guard asks about (an unreadable or oversized file
+// asks): no private key, no known token and no generic credential, except a
+// password outside a file sensitive by name (isCoveredByRedaction). The mode
+// of the file counts only when PostToolUse will use it too (named: a path key
+// of the call names the file); a file named any other way, as the glob of a
+// search, is redacted in normal mode. Its name counts either way.
 func readCoveredByRedaction(filePath string, named bool) bool {
 	content, ok := readSmallFile(filePath)
+	if !ok {
+		return false
+	}
+	fileOptions := redactOptionsFor([]string{filePath}, nil)
 	options := redactOptions{}
 	if named {
-		options = redactOptionsFor([]string{filePath}, nil)
+		options = fileOptions
 	}
-	return ok && isCoveredByRedaction(content, options)
+	return isCoveredByRedaction(content, options, fileOptions.sensitiveFile)
 }
 
 var shellOperandSeparatorRe = regexp.MustCompile("[ \t\r\n\f\v;|&<>\"'`]+")
@@ -1466,9 +1472,9 @@ func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, i
 		}
 		// With output redaction (the launcher's --output-redaction flag) the
 		// model only ever sees the redacted result of a read tool, so a read
-		// whose content the redaction fully covers needs no prompt. A shell
-		// command keeps it: its output may leave the machine instead of
-		// reaching the model.
+		// whose redacted content leaves nothing to ask about needs no prompt
+		// (readCoveredByRedaction). A shell command keeps it: its output may
+		// leave the machine instead of reaching the model.
 		readsRedacted := os.Getenv("OSPEC_OUTPUT_REDACTION") == "1" &&
 			os.Getenv("DISABLE_SECRET_REDACTION") != "true" &&
 			len(cmds) == 0 &&
