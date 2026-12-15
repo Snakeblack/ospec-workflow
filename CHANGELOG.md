@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Cuando el guard de atribución deniega un cuerpo de commit o PR que no puede leer, el motivo dice cómo seguir si otra orden genera ese texto: escribirlo en un fichero en una llamada anterior y pasar después su ruta literal (E1.119, #576) (attribution-body-same-command)
+
 ### Fixed
 - El archivo de un cambio IDD cuyos revisores citan un ejemplo con forma de secreto se confirma sin desactivar el escáner: `ospec review record` y `ospec review validate` guardan ese texto censurado y avisan, y un secreto real en `state.yaml` sigue bloqueando el commit (E1.97) (archive-scan-friction)
 

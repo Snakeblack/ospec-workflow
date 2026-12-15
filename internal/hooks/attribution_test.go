@@ -94,6 +94,45 @@ func TestCommitAttribution_DeniesAMessageFileItCannotRead(t *testing.T) {
 	}
 }
 
+// attribution-body-same-command: a body another command generates in the same
+// command line is still denied, and both reasons say how to go on.
+const generatedBodyHintText = "Si otra orden genera el texto, haz que lo escriba en un fichero en una llamada anterior y pasa después ese fichero por su ruta literal (-F <fichero> o --body-file <fichero>)."
+
+func TestCommitAttribution_TellsHowToPassABodyAnotherCommandGenerates(t *testing.T) {
+	workspace := messageWorkspace(t, nil)
+	for _, cmd := range []string{
+		`./gen.sh > pr.md && gh pr create --title "feat: x" --body-file pr.md`,
+		"git log -1 --format=%B > msg.txt; git commit --amend -F msg.txt",
+		"git commit -F missing.txt",
+	} {
+		reason := checkCommitAttribution(cmd, workspace)
+		if !strings.Contains(reason, "no se pudo leer") || !strings.Contains(reason, "-F - / --body-file - con un heredoc.") || !strings.HasSuffix(reason, " "+generatedBodyHintText) {
+			t.Errorf("expected the unreadable-file denial with the generated-body hint for %q, got %q", cmd, reason)
+		}
+	}
+	for _, c := range []struct{ cmd, program string }{
+		{`./gen.sh | gh pr create --title "feat: x" --body-file -`, "gen.sh"},
+		{"git log -1 --format=%B | git commit --amend -F -", "git"},
+	} {
+		reason := checkCommitAttribution(c.cmd, workspace)
+		if !strings.Contains(reason, "llega por stdin desde `"+c.program+"`") || !strings.HasSuffix(reason, " "+generatedBodyHintText) {
+			t.Errorf("expected the unreadable-stdin denial with the generated-body hint for %q, got %q", c.cmd, reason)
+		}
+	}
+}
+
+// The guard reads the file as it stands before the command runs: what another
+// segment of the same line writes into it is left to the commit-msg hook and CI.
+func TestCommitAttribution_ReadsAnExistingBodyFileBeforeTheCommandThatRewritesItRuns(t *testing.T) {
+	workspace := messageWorkspace(t, map[string]string{"clean.md": "feat: x\n", "signed.md": "feat: x\n\n" + attributionTrailer + "\n"})
+	if reason := checkCommitAttribution(`./gen.sh > clean.md && gh pr create --title "feat: x" --body-file clean.md`, workspace); reason != "" {
+		t.Errorf("expected no denial for a clean existing body file, got %q", reason)
+	}
+	if reason := checkCommitAttribution(`./gen.sh > signed.md && gh pr create --title "feat: x" --body-file signed.md`, workspace); reason != attributionReason {
+		t.Errorf("expected the attribution denial for an existing signed body file, got %q", reason)
+	}
+}
+
 // Trust review of attribution-guard-gaps: the command may sit behind a wrapper
 // with options, a reserved word, a group or a nested shell, and the message
 // file is read from the directory git uses.

@@ -38,8 +38,12 @@ var forbiddenAttributionRE = regexp.MustCompile(
 
 const attributionReason = "Bloqueado: el commit o la PR atribuye el trabajo a una IA o herramienta (trailer *-by: que la nombra, «generated with/by …» o 🤖). Nombrar un agente sí está permitido: quita solo la atribución. Consulta rules/no-model-attribution.instructions.md."
 
+// The guard reads a message before the command runs, so a body another command
+// of the same line generates cannot be checked: it goes in an earlier call.
+const generatedMessageHint = "Si otra orden genera el texto, haz que lo escriba en un fichero en una llamada anterior y pasa después ese fichero por su ruta literal (-F <fichero> o --body-file <fichero>)."
+
 func unreadableStdinReason(program string) string {
-	return "Bloqueado: el mensaje llega por stdin desde `" + program + "`, cuya salida el guard no puede leer para comprobar que el commit o la PR no atribuye el trabajo a una IA o herramienta. Pasa el texto en la propia orden: -m o --body, o -F - / --body-file - con un heredoc."
+	return "Bloqueado: el mensaje llega por stdin desde `" + program + "`, cuya salida el guard no puede leer para comprobar que el commit o la PR no atribuye el trabajo a una IA o herramienta. Pasa el texto en la propia orden: -m o --body, o -F - / --body-file - con un heredoc. " + generatedMessageHint
 }
 
 // Programs piped into a message read from stdin: file readers, whose files are
@@ -57,7 +61,7 @@ var (
 )
 
 func unreadableMessageReason(file string) string {
-	return "Bloqueado: no se pudo leer `" + file + "` para comprobar que el commit o la PR no atribuye el trabajo a una IA o herramienta (no existe, no es un fichero, supera 1 MiB o depende de una variable). Pasa el texto en la propia orden: -m o --body, o -F - / --body-file - con un heredoc."
+	return "Bloqueado: no se pudo leer `" + file + "` para comprobar que el commit o la PR no atribuye el trabajo a una IA o herramienta (no existe, no es un fichero, supera 1 MiB o depende de una variable). Pasa el texto en la propia orden: -m o --body, o -F - / --body-file - con un heredoc. " + generatedMessageHint
 }
 
 // What may come before the program of a simple command (mirrors
@@ -874,8 +878,12 @@ func makeDecision(decision, reason string) []byte {
 			PermissionDecisionReason: reason,
 		},
 	}
-	b, _ := json.Marshal(out)
-	return b
+	var b strings.Builder
+	encoder := json.NewEncoder(&b)
+	// JSON.stringify never escapes <, > or &: keep the bytes identical.
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(out)
+	return []byte(strings.TrimSuffix(b.String(), "\n"))
 }
 
 func findWorkspaceRoot() string {

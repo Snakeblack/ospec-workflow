@@ -113,7 +113,9 @@ gh pr create --base <base> --title "<title>" --body-file <file> --label <label>
 
 Pass the body as inline text or as a literal file path. The ospec guard reads
 the title and the body before the command runs, and it refuses a body it
-cannot read, such as a path held in a shell variable or text piped in.
+cannot read, such as a path held in a shell variable or text piped in. When
+another command generates the body, have it write the file in an earlier call,
+then pass that file by its literal path.
 
 Without `gh`, or on a host that is not GitHub, push the branch and use that
 host's CLI when it is installed. Without one, give the user the title, the

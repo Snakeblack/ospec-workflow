@@ -785,12 +785,17 @@ async function main() {
 const ATTRIBUTION_REASON =
   "Bloqueado: el commit o la PR atribuye el trabajo a una IA o herramienta (trailer *-by: que la nombra, «generated with/by …» o 🤖). Nombrar un agente sí está permitido: quita solo la atribución. Consulta rules/no-model-attribution.instructions.md.";
 
+// The guard reads a message before the command runs, so a body another command
+// of the same line generates cannot be checked: it goes in an earlier call.
+const GENERATED_MESSAGE_HINT =
+  "Si otra orden genera el texto, haz que lo escriba en un fichero en una llamada anterior y pasa después ese fichero por su ruta literal (-F <fichero> o --body-file <fichero>).";
+
 function unreadableStdinReason(program) {
-  return `Bloqueado: el mensaje llega por stdin desde \`${program}\`, cuya salida el guard no puede leer para comprobar que el commit o la PR no atribuye el trabajo a una IA o herramienta. Pasa el texto en la propia orden: -m o --body, o -F - / --body-file - con un heredoc.`;
+  return `Bloqueado: el mensaje llega por stdin desde \`${program}\`, cuya salida el guard no puede leer para comprobar que el commit o la PR no atribuye el trabajo a una IA o herramienta. Pasa el texto en la propia orden: -m o --body, o -F - / --body-file - con un heredoc. ${GENERATED_MESSAGE_HINT}`;
 }
 
 function unreadableMessageReason(file) {
-  return `Bloqueado: no se pudo leer \`${file}\` para comprobar que el commit o la PR no atribuye el trabajo a una IA o herramienta (no existe, no es un fichero, supera 1 MiB o depende de una variable). Pasa el texto en la propia orden: -m o --body, o -F - / --body-file - con un heredoc.`;
+  return `Bloqueado: no se pudo leer \`${file}\` para comprobar que el commit o la PR no atribuye el trabajo a una IA o herramienta (no existe, no es un fichero, supera 1 MiB o depende de una variable). Pasa el texto en la propia orden: -m o --body, o -F - / --body-file - con un heredoc. ${GENERATED_MESSAGE_HINT}`;
 }
 
 // What may come before the program of a simple command: environment
