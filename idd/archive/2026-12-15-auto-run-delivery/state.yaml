@@ -1,0 +1,116 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-run-delivery",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz un cambio IDD de tipo docs con id `auto-run-delivery` que recoja dos decisiones del usuario del 2026-12-15 («resuélvelo con prioridad con lo recomendado»). (1) AGENTS.md, en inglés como el resto del fichero: una ejecución de `ospec auto` es una sola entrega. Su rama, creada como dice el paso 2 y con el nombre de su primer cambio, lleva un commit por cambio cerrado y, si publica versión, el commit de release al final. Se dimensiona para que su diff quepa en el presupuesto de revisión que imprime `ospec team` (de ordinario 2 o 3 ítems) y se entrega con los pasos 5 a 7 cuando `ospec auto status` la da por done; solo hay una ejecución en vuelo, como una sola PR. Los pasos 2, 3 y 5 y el Post-Archive Flow dicen «un cambio, o una ejecución de ospec auto» donde hoy dicen solo un cambio. (2) docs/roadmaps/harness-evolution.md, en español: en «Cómo se ejecuta este roadmap», una viñeta que remite a esa regla de AGENTS.md; y entra el ítem E1.138 `scan-redaction-parity` (bugfix), justo detrás de E1.137 y delante de E1.104 en el orden del bloque C, con su fila pending en la tabla, un párrafo de entrada fechado como el de E1.137 y una sección «### E1.138» con: Origen: el 2026-12-15 la primera sesión de ospec auto para E1.137 quedó blocked at permission en su primer turno ($2,05) porque cada lectura del roadmap pedía permiso: scanFileForSecrets marcaba generic-credential en el texto de E1.97 y redactSecrets no tapaba nada (kinds vacío); la PR #623 limpió el contenido del repositorio y el desajuste del harness sigue. Problema: scripts/hooks/pre-tool-use.js:641-672 exime una lectura con Read o Grep solo cuando la censura de salida cubre todo lo que el escaneo encontraría (readCoveredByRedaction); el escaneo marca como generic-credential una asignación entre comillas a una clave como password o db_password que la censura deja tal cual, así que esa lectura pregunta siempre; en modo interactivo es una pregunta de más y en ospec auto para la ejecución hasta un --allow del usuario; las lecturas por shell nunca tienen la exención. Fila y garantía: el principio 1 y la garantía guard-fail-closed del ADR 0008, que se conserva: una clave de formato conocido sigue preguntando. Decisión del usuario (2026-12-15): con prioridad, detrás de E1.137. Alcance: la paridad entre escaneo y censura en JS y Go para Read y Grep; el cambio decide como hechos abiertos si se censura la credencial genérica o si deja de preguntar cuando la censura no la taparía, y si una orden de shell de solo lectura recibe la misma exención. Hecho cuando: con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una credencial genérica no pregunta, y uno con una clave de formato conocido sigue preguntando donde hoy lo hace, con tests en JS y Go. No escribas en ningún fichero un ejemplo literal con forma de secreto: scripts/repo-secret-scan.test.js lo rechaza. Escribe el resumen del intent en español, en minúscula, en infinitivo y en menos de 70 caracteres: será el asunto del commit. La entrega (push, PR y merge) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-15T08:24:39.942Z",
+    "kind": "docs",
+    "summary": "documentar la entrega de ospec auto y anotar la paridad del guard",
+    "acceptance": "AGENTS.md trata una ejecución de ospec auto como una sola entrega (rama con el nombre de su primer cambio, un commit por cambio cerrado y la release al final, dentro del presupuesto de revisión de ospec team, entregada con los pasos 5 a 7 cuando ospec auto status la da por done, una sola en vuelo) y los pasos 2, 3 y 5 y el Post-Archive Flow la nombran junto al cambio; el roadmap remite a esa regla en «Cómo se ejecuta este roadmap» y recoge E1.138 scan-redaction-parity pending detrás de E1.137 y delante de E1.104, con fila, párrafo de entrada y sección; node scripts/check.js pasa"
+  },
+  "facts": {
+    "open": [
+      "Dónde va en AGENTS.md la regla de la ejecución de ospec auto: (a) un párrafo de la introducción de Delivery Order, tras el de la aprobación permanente, que no renumera los pasos, o (b) un paso numerado nuevo, que renumera los pasos 5 a 7 que el propio pedido, AGENTS.md:45-54, CHANGELOG.md:421 y el roadmap citan por número",
+      "Qué hace el agente con una ejecución que no llega a done: blocked o paused siguen en vuelo (se reanudan con ospec auto resume o se pregunta al usuario); para stopped o failed, (a) para por el usuario como una decisión que estas reglas dejan abierta, sin entregar la rama a medias, o (b) entrega la rama con los cambios que cerró"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1129
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1129,
+      "recommendations": [
+        {
+          "question": "Dónde va en AGENTS.md la regla de la ejecución de ospec auto: (a) un párrafo de la introducción de Delivery Order, tras el de la aprobación permanente, que no renumera los pasos, o (b) un paso numerado nuevo, que renumera los pasos 5 a 7 que el propio pedido, AGENTS.md:45-54, CHANGELOG.md:421 y el roadmap citan por número",
+          "answer": "(a) Un párrafo en la introducción de Delivery Order, tras el de la aprobación permanente: no renumera los pasos, así que «los pasos 5 a 7» del pedido y las remisiones por número de AGENTS.md, CHANGELOG.md y el roadmap siguen siendo ciertas."
+        },
+        {
+          "question": "Qué hace el agente con una ejecución que no llega a done: blocked o paused siguen en vuelo (se reanudan con ospec auto resume o se pregunta al usuario); para stopped o failed, (a) para por el usuario como una decisión que estas reglas dejan abierta, sin entregar la rama a medias, o (b) entrega la rama con los cambios que cerró",
+          "answer": "(a) Una ejecución blocked o paused sigue en vuelo: se reanuda con ospec auto resume o se pregunta al usuario. Una que acaba stopped o failed no se entrega: para por el usuario, como una decisión que estas reglas dejan abierta, porque su último cambio puede quedar abierto y el paso 1 exige que no lo haya."
+        }
+      ],
+      "answer": "Dónde va en AGENTS.md la regla de la ejecución de ospec auto: (a) un párrafo de la introducción de Delivery Order, tras el de la aprobación permanente, que no renumera los pasos, o (b) un paso numerado nuevo, que renumera los pasos 5 a 7 que el propio pedido, AGENTS.md:45-54, CHANGELOG.md:421 y el roadmap citan por número → (a) Un párrafo en la introducción de Delivery Order, tras el de la aprobación permanente: no renumera los pasos, así que «los pasos 5 a 7» del pedido y las remisiones por número de AGENTS.md, CHANGELOG.md y el roadmap siguen siendo ciertas.\nQué hace el agente con una ejecución que no llega a done: blocked o paused siguen en vuelo (se reanudan con ospec auto resume o se pregunta al usuario); para stopped o failed, (a) para por el usuario como una decisión que estas reglas dejan abierta, sin entregar la rama a medias, o (b) entrega la rama con los cambios que cerró → (a) Una ejecución blocked o paused sigue en vuelo: se reanuda con ospec auto resume o se pregunta al usuario. Una que acaba stopped o failed no se entrega: para por el usuario, como una decisión que estas reglas dejan abierta, porque su último cambio puede quedar abierto y el paso 1 exige que no lo haya.",
+      "source": "delegated",
+      "run": "auto-20261215-081932",
+      "resolved_at": "2026-12-15T08:25:05.372Z",
+      "resolved_turn": 1130
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T08:29:21.504Z",
+      "detail": {
+        "tree": "sha256:f8f83ec8fe4ad654b28c8069556f92db89fca3c4b49fb19d9cfff715c852df73",
+        "runs": [
+          "run-2"
+        ]
+      }
+    }
+  ],
+  "base": "b687fc9f429254c13e55e0fb909604379c2bc72d",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:8347e5b4b4043202251317fe035f86eeb37e11609a3aec9939954583e15c4176",
+      "tree": "sha256:f8f83ec8fe4ad654b28c8069556f92db89fca3c4b49fb19d9cfff715c852df73",
+      "recorded_at": "2026-12-15T08:27:04.347Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:104b36a6c341defe48715b781f46085713f115dba74a94c962961a1eaaf9f2c5",
+      "tree": "sha256:f8f83ec8fe4ad654b28c8069556f92db89fca3c4b49fb19d9cfff715c852df73",
+      "recorded_at": "2026-12-15T08:29:21.504Z",
+      "tests": 5438,
+      "tests_passed": 5432,
+      "tests_skipped": 6
+    }
+  ],
+  "assumptions": [
+    "La rama de una ejecución de ospec auto toma el tipo de su primer cambio, como dice el paso 2 (<type>/<change-id>).",
+    "Una ejecución cuyo diff supera el presupuesto pese al dimensionado se entrega como cadena: el paso 5 dice «un cambio, o una ejecución» también en la frase de la cadena.",
+    "La introducción y el paso 1 de Delivery Order no cambian: el pedido nombra solo los pasos 2, 3 y 5 y el Post-Archive Flow.",
+    "La viñeta nueva del roadmap va detrás de «Al cerrar un ítem», que ya remite al orden de entrega de AGENTS.md.",
+    "El check corre sin OSPEC_AUTO_SESSION, como en CI: con ella, scripts/hooks/parity-contract.test.js la hereda en los hooks que lanza y 3 de sus ask pasan a deny (26 pasan sin ella); es un defecto del test, fuera de este cambio."
+  ],
+  "closed_at": "2026-12-15T08:29:21.592Z"
+}
