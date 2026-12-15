@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.201.1] - 2026-12-15
+
 ### Fixed
 - Los ficheros del repositorio que lee una sesión automática ya no disparan el guard de secretos (secret-shaped-examples)
+  - **Por qué**: una sesión de `ospec auto` se paraba con un bloqueo de permiso al leer el roadmap, porque el texto de E1.97 citaba una contraseña de ejemplo y el guard pregunta antes de leer un fichero en el que el escaneo de secretos encuentra algo
+  - **El arreglo**: el roadmap describe el ejemplo con palabras, y cinco tests del escaneo y del guard forman sus ejemplos por partes, partidos justo después del nombre de la clave; el valor en ejecución no cambia
+  - **La regresión**: `scripts/repo-secret-scan.test.js` recorre los ficheros versionados y falla si alguno dispara el escaneo, salvo los archivos de IDD y OpenSpec y tres entradas de prueba con nombre, que a su vez deben seguir disparándolo
+- Las órdenes de ospec que escriben el estado de un cambio validan `idd/config.yaml` antes de escribir y, si es inválido o no se puede leer, no escriben nada (E1.137) (config-before-write)
+  - **Por qué**: `record` y las demás órdenes que escriben guardaban el estado y después respondían `ok: false` al leer una configuración inválida; el agente creía que no se había guardado nada y repetía
+  - **La regla**: `record`, `signals`, `check`, `run`, `review`, `abandon` y `close` leen y validan la configuración, con el fichero de `delivery.order`, antes de abrir o escribir el cambio. `config-invalid` sale antes que cualquier otra negativa del cambio, y `state.yaml` y `change.md` quedan igual byte a byte; ningún cambio se crea ni se archiva. Solo el `close` que reanuda un cambio ya cerrado sigue sin leerla
+  - **Un fichero ilegible**: sin permiso de lectura, o un directorio en su lugar, responde `config-invalid` con `idd/config.yaml cannot be read (<código>)` y un `how` que pide hacerlo legible o quitarlo, en vez del error del sistema; un fichero ausente sigue siendo la configuración vacía (config-unreadable)
+  - **Contrato**: REQ-idd-013 y `handbook/idd/estado.md` lo describen, y `scripts/ospec.config-before-write.test.js` cubre cada orden y subcomando que escribe, también con un directorio en lugar del fichero
+
+**Verificación directa**: `node scripts/check.js` (5432 tests pasando, 0 fallos y 6 omitidos) y `node scripts/check.js --release` en verde.
 
 ## [2.201.0] - 2026-12-15
 

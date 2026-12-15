@@ -1,0 +1,661 @@
+{
+  "schema": "idd-state/v1",
+  "change": "config-before-write",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.137 `config-before-write` de docs/roadmaps/harness-evolution.md (su sección «### E1.137») como un cambio IDD con id `config-before-write`, cumpliendo su Alcance y su «Hecho cuando». Escribe el resumen del intent en español: será el mensaje del commit. Dentro del cambio, antes del último `ospec check`: pon su fila de la tabla «Estado y orden» en `done` con lo que hizo y actualiza la documentación que afecte (handbook/, openspec/specs/, skills/). La entrega (push, PR, versión y release) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-15T07:31:13.256Z",
+    "kind": "bug",
+    "summary": "Las órdenes de ospec que escriben el estado de un cambio validan idd/config.yaml antes de escribir y, si es inválido, no escriben nada",
+    "acceptance": "Con un idd/config.yaml inválido (también un delivery.order que no existe en disco), cada orden que escribe el estado de un cambio (record de cada tipo, signals, check, check --close, run, review, abandon y close) responde ok: false con config-invalid y deja state.yaml igual byte a byte; un test por orden lo comprueba"
+  },
+  "facts": {
+    "open": [
+      "Orden de las negativas: ¿config-invalid sale antes que las negativas del cambio (unknown-change, change-closed, ambiguous-intent-open) en todas las órdenes que escriben, o después, como hoy en check y run, que abren el cambio antes de leer la configuración? Los errores de uso y not-a-git-repo siguen yendo primero.",
+      "Una repetición que no cambia nada (changed: false) con la configuración inválida: ¿se rechaza con config-invalid, porque la configuración se lee siempre antes, o responde ok porque no escribe?",
+      "Archivar un cambio ya abandonado (abandon sin flags) mueve su directorio sin escribir state.yaml: ¿se rechaza también con config-invalid o queda como hoy?",
+      "Un idd/config.yaml que no se puede leer (EACCES, o un directorio en su lugar) hoy rompe la orden con el error del sistema en vez de config-invalid, aunque con el arreglo no llegaría a escribir: ¿se arregla en este cambio o queda fuera?",
+      "¿Qué comprueba cada test además de state.yaml: también que change.md no cambia y que un record intent rechazado no crea idd/<cambio>/?",
+      "Granularidad de «un test por orden»: ¿uno por orden de primer nivel (record, signals, check, check --close, run, review, abandon, close) o uno por subcomando y tipo (review start, record y validate; cada tipo de record)? ¿En ospec.test.js o en un fichero de test nuevo?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/estado.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-workspace.js",
+      "scripts/ospec.close.test.js",
+      "scripts/ospec.config-before-write.test.js",
+      "scripts/ospec.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "**Una sola lectura de la configuración:** readProjectConfig (scripts/lib/idd-workspace.js) lee y valida idd/config.yaml con el fichero de delivery.order; record, abandon y close la llaman antes de leer el cambio, y check, run y review adelantan la lectura de readProjectContext, que la usa, a antes de abrir el cambio.",
+      "**close valida antes de crear idd/archive:** la comprobación va antes del mkdir y del lock, así una negativa no deja ni el directorio; para la excepción del close que se reanuda, lee el estado sin lock y deja pasar solo un IddConfigError de un cambio cerrado o archivado.",
+      "**abandon sin --reason sobre un cambio abierto:** ese error de uso depende del estado del cambio (sin flags es válido para terminar un archivo), así que con la configuración inválida responde antes config-invalid, como el resto de negativas del cambio."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1118
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1118
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1118
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component cli: ADR 0003, 0010 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1118
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/idd-exec.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1120
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1120
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La regla de leer la configuración antes de escribir vive en ospec.js y la prueba un test por orden en scripts/ospec.config-before-write.test.js; ninguna skill la reimplementa"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo usa la biblioteca estándar de Node: no añade dependencias"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Una orden rechazada por config-invalid deja state.yaml y change.md igual byte a byte, así que al arreglar la configuración el cambio retoma con el mismo siguiente paso"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La validación lee idd/config.yaml y el fichero de delivery.order en disco; no añade llamadas de red"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia qué señales ni obligaciones deriva un cambio; solo cuándo se lee la configuración"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "La evidencia sigue saliendo solo de ejecuciones observadas; una orden rechazada no registra ninguna"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "La validación lee solo idd/config.yaml, nunca la configuración de openspec/"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Las respuestas delegadas no cambian; con la configuración inválida se rechazan como cualquier record"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "El bloque delegation de ospec next no cambia"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "La lectura previa delegada no cambia"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La regla vive en scripts/ospec.js y scripts/lib/idd-workspace.js; scripts/ospec.config-before-write.test.js la prueba en cada orden y subcomando que escribe; ninguna skill la describe en prosa",
+      "recorded_at": "2026-12-15T07:46:57.385Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff solo lee idd/config.yaml y el fichero de delivery.order en disco; no añade llamadas de red al CLI, los hooks ni las skills",
+      "recorded_at": "2026-12-15T07:46:57.750Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1118,
+      "recommendations": [
+        {
+          "question": "Orden de las negativas: ¿config-invalid sale antes que las negativas del cambio (unknown-change, change-closed, ambiguous-intent-open) en todas las órdenes que escriben, o después, como hoy en check y run, que abren el cambio antes de leer la configuración? Los errores de uso y not-a-git-repo siguen yendo primero.",
+          "answer": "config-invalid sale antes que las negativas del cambio en todas las órdenes que escriben, justo detrás de los errores de uso y de not-a-git-repo; check y run pasan a leer la configuración antes de abrir el cambio. Un fallo del proyecto bloquea cualquier escritura, la regla es una sola y el test de ospec.close.test.js:205 sigue valiendo. Queda la excepción que ya existe: el close que se reanuda sobre un cambio ya cerrado sigue omitiendo una configuración ilegible (REQ-idd-025)."
+        },
+        {
+          "question": "Una repetición que no cambia nada (changed: false) con la configuración inválida: ¿se rechaza con config-invalid, porque la configuración se lee siempre antes, o responde ok porque no escribe?",
+          "answer": "Se rechaza con config-invalid: la configuración se lee siempre antes de la escritura, así ok: false significa una sola cosa y la respuesta no depende de si el registro ya existía."
+        },
+        {
+          "question": "Archivar un cambio ya abandonado (abandon sin flags) mueve su directorio sin escribir state.yaml: ¿se rechaza también con config-invalid o queda como hoy?",
+          "answer": "Se rechaza también con config-invalid: mover el cambio a idd/archive también escribe, y la regla vale igual para toda orden que escribe un cambio; el cambio se queda donde estaba."
+        },
+        {
+          "question": "Un idd/config.yaml que no se puede leer (EACCES, o un directorio en su lugar) hoy rompe la orden con el error del sistema en vez de config-invalid, aunque con el arreglo no llegaría a escribir: ¿se arregla en este cambio o queda fuera?",
+          "answer": "Queda fuera: con el arreglo la lectura falla antes de escribir, así que la garantía de no escribir nada se cumple; el código de error de un fichero ilegible es otro defecto, que se cuenta al cerrar."
+        },
+        {
+          "question": "¿Qué comprueba cada test además de state.yaml: también que change.md no cambia y que un record intent rechazado no crea idd/<cambio>/?",
+          "answer": "Sí: cada test compara state.yaml y change.md byte a byte antes y después, y el de record intent de un cambio nuevo comprueba que idd/<cambio>/ no llega a existir; el de abandon, que el cambio sigue fuera de idd/archive."
+        },
+        {
+          "question": "Granularidad de «un test por orden»: ¿uno por orden de primer nivel (record, signals, check, check --close, run, review, abandon, close) o uno por subcomando y tipo (review start, record y validate; cada tipo de record)? ¿En ospec.test.js o en un fichero de test nuevo?",
+          "answer": "Un caso por orden y por subcomando que escribe (cada tipo de record, signals, check, check --close, run, review start, record, correct y validate, abandon y close), como una tabla en un fichero de test nuevo, scripts/ospec.config-before-write.test.js: la tabla hace barato cubrirlos todos."
+        }
+      ],
+      "answer": "Orden de las negativas: ¿config-invalid sale antes que las negativas del cambio (unknown-change, change-closed, ambiguous-intent-open) en todas las órdenes que escriben, o después, como hoy en check y run, que abren el cambio antes de leer la configuración? Los errores de uso y not-a-git-repo siguen yendo primero. → config-invalid sale antes que las negativas del cambio en todas las órdenes que escriben, justo detrás de los errores de uso y de not-a-git-repo; check y run pasan a leer la configuración antes de abrir el cambio. Un fallo del proyecto bloquea cualquier escritura, la regla es una sola y el test de ospec.close.test.js:205 sigue valiendo. Queda la excepción que ya existe: el close que se reanuda sobre un cambio ya cerrado sigue omitiendo una configuración ilegible (REQ-idd-025).\nUna repetición que no cambia nada (changed: false) con la configuración inválida: ¿se rechaza con config-invalid, porque la configuración se lee siempre antes, o responde ok porque no escribe? → Se rechaza con config-invalid: la configuración se lee siempre antes de la escritura, así ok: false significa una sola cosa y la respuesta no depende de si el registro ya existía.\nArchivar un cambio ya abandonado (abandon sin flags) mueve su directorio sin escribir state.yaml: ¿se rechaza también con config-invalid o queda como hoy? → Se rechaza también con config-invalid: mover el cambio a idd/archive también escribe, y la regla vale igual para toda orden que escribe un cambio; el cambio se queda donde estaba.\nUn idd/config.yaml que no se puede leer (EACCES, o un directorio en su lugar) hoy rompe la orden con el error del sistema en vez de config-invalid, aunque con el arreglo no llegaría a escribir: ¿se arregla en este cambio o queda fuera? → Queda fuera: con el arreglo la lectura falla antes de escribir, así que la garantía de no escribir nada se cumple; el código de error de un fichero ilegible es otro defecto, que se cuenta al cerrar.\n¿Qué comprueba cada test además de state.yaml: también que change.md no cambia y que un record intent rechazado no crea idd/<cambio>/? → Sí: cada test compara state.yaml y change.md byte a byte antes y después, y el de record intent de un cambio nuevo comprueba que idd/<cambio>/ no llega a existir; el de abandon, que el cambio sigue fuera de idd/archive.\nGranularidad de «un test por orden»: ¿uno por orden de primer nivel (record, signals, check, check --close, run, review, abandon, close) o uno por subcomando y tipo (review start, record y validate; cada tipo de record)? ¿En ospec.test.js o en un fichero de test nuevo? → Un caso por orden y por subcomando que escribe (cada tipo de record, signals, check, check --close, run, review start, record, correct y validate, abandon y close), como una tabla en un fichero de test nuevo, scripts/ospec.config-before-write.test.js: la tabla hace barato cubrirlos todos.",
+      "source": "delegated",
+      "run": "auto-20261215-072540",
+      "resolved_at": "2026-12-15T07:31:57.500Z",
+      "resolved_turn": 1119
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-15T07:41:50.718Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "check test fails on the base without the tests of the diff (counterproof run-5): the worktree lacks something the tests need, such as a build or a dependency it does not link, or the base already has the failure the change fixes, so the red proves nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "detail": {
+        "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+        "runs": [
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "detail": {
+        "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+        "check": "ev-2",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/ospec.close.test.js",
+          "scripts/ospec.config-before-write.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0010 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none"
+        ],
+        "records": [],
+        "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+        "fitness": [
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-15T07:47:18.993Z",
+      "detail": {
+        "run": "run-26",
+        "tree": "sha256:9279574e4f688a835e99093d79f9048cf1a42554dc4520623134bf85e20aabe4",
+        "plan": "El formato de state.yaml y change.md no cambia: un estado existente se lee y se escribe como antes, y una orden rechazada por config-invalid lo deja igual byte a byte. No hay datos que migrar; volver atrás es revertir el commit."
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T07:48:02.861Z"
+    }
+  ],
+  "base": "80c2016234642b3ab4f5f6f5b1468272201fb9bd",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/ospec.config-before-write.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:8a92e68435a3685cd8ae8132e76198ff5c2f8e5ee36149629ed71ea4a4d7d631",
+      "tree": "sha256:dbd2577763d24a2c1c31bb943176399404196545e3ea8cef39e6a0b81e1a8366",
+      "recorded_at": "2026-12-15T07:40:03.217Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/ospec.config-before-write.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:418a286e6dd5dad9374c463e06153930ce673e92d1943977e6b1dd162db8faf0",
+      "tree": "sha256:ea0d0c04fe4df01d7bfe6dcb3ee3c237126e50b0de1ab5b963c0012181970181",
+      "recorded_at": "2026-12-15T07:41:50.718Z",
+      "tests": 25,
+      "tests_passed": 25,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "80c2016234642b3ab4f5f6f5b1468272201fb9bd",
+      "mount": "sha256:f4e2c5981dbdc367899440fd97375b8ff3cbd28bf86b14505a739dbd191954fe",
+      "command": "node --test scripts/ospec.config-before-write.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:c469e1e16c3def50f2e5b49083629d3702355af5e5337a7c797c9f36caa83a31",
+      "tree": "sha256:ea0d0c04fe4df01d7bfe6dcb3ee3c237126e50b0de1ab5b963c0012181970181",
+      "recorded_at": "2026-12-15T07:41:50.718Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "80c2016234642b3ab4f5f6f5b1468272201fb9bd",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/ospec.config-before-write.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:590868f04a4d90096e6a498c28352bb6ed02c435662a31eba3a7b244e7158292",
+      "tree": "sha256:ea0d0c04fe4df01d7bfe6dcb3ee3c237126e50b0de1ab5b963c0012181970181",
+      "recorded_at": "2026-12-15T07:41:50.718Z",
+      "tests": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "name": "test",
+      "base": "80c2016234642b3ab4f5f6f5b1468272201fb9bd",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7594ae97e028d4ecb649dc60dfee22287bfcfc6c1f05b37d743cd757f0631c6b",
+      "tree": "sha256:ea0d0c04fe4df01d7bfe6dcb3ee3c237126e50b0de1ab5b963c0012181970181",
+      "recorded_at": "2026-12-15T07:41:50.718Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ce42e14a4625ea6be34971b7b1dedaf956924a759527f62cdcff653640ed2f3a",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:2df5cf47b3877b45a680d563350e9d5090f2f1cca978c9bc91cc762650a68188",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:63c991955a15e083ca156333060011e09a3e8e6ffebc89cf5a00f170e3bd9bba",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c20278a74235439ff3a6d1f4ee862a2d59c8a184606e9d2f46b947db3e699568",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b89d4fb5a5f5e0ad4f9c4a69e4bf80d3cd8cf6bd24534acbdd7424fe1eeeb3a6",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dcfed22349db6681bc77c41fcfa9d6b027c4b92d23d6c3c76a2cf4cee49866ce",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:506a8e84c246dea6f4201499e6b7f1061150188b9f33fd742ebe5656c9f7d374",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a2cb4277ed978ccaa8aa1965ea2267be7f8eef46cd8d468c69c799afc406f2e4",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a93946b2db677d8d229f8caecef0c04bd3443e778e6a4943c3d8fe1b261e1f9d",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:44:38.405Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:447d08a39533f4348387b0d58bc0c9c80533df4912dd617f0fd2c7a3e2dd6762",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "tests": 5437,
+      "tests_passed": 5431,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5bf179f6dc9863d9eefc44d4edc83aa1f6f05bf46c0d3550742237972729e996",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fd268e852001d6a810f8ba5b6a1241df3634bd0e6eb6aa14a2d6896a9c4cd5e1",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:22066b06f894234138854168814a8471ea611152e27998f3623976ee994ee6ad",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a8e37f5d2ef32be0b0b7c7d5ec40f477fb4f93a34f16124666c15a7db3d16132",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:339a241224e4e0cd87e885d84271852c314d9b3c51c2184aa04bf12082f55b50",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7bbe63474affc4878ef46ab2020140241a0409a192ed4fb3eb579ea00060a5e9",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ec0579084dc638c0d081168bed1f7399e8ef4f8059aea81f2478b5ace19e08e3",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ea309c782b1a347a86d0c3943787bade7fd536c4bfab35b778e6696aaf969adf",
+      "tree": "sha256:f4eb992587068e483969723505424537812f91db287ac3f5c497a652e627b8a6",
+      "recorded_at": "2026-12-15T07:46:48.955Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ospec.config-before-write.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3b609d666f33bff02a1112510be085c59f286b1b9b81734027be919bc5382c86",
+      "tree": "sha256:9279574e4f688a835e99093d79f9048cf1a42554dc4520623134bf85e20aabe4",
+      "recorded_at": "2026-12-15T07:47:18.993Z",
+      "tests": 44,
+      "tests_passed": 44,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-15T07:48:02.861Z"
+}

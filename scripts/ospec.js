@@ -134,7 +134,9 @@ const {
   readGitDiff,
   readBaseMove,
   readHead,
+  readIddConfig,
   readKnowledgeSources,
+  readProjectConfig,
   readProjectContext,
   readProjectFiles,
   readTreeFingerprint,
@@ -995,13 +997,14 @@ async function awaitBeforeRun(root, values, context, inputs) {
 // settles checks-pass on the tree the checks finished on.
 async function check(root, values) {
   if (!values.change) throw new UsageError("check needs --change <id>");
+  // The configuration comes before the change (E1.137).
+  const context = readProjectContext(root);
   const current = await openChange(root, values.change);
   if (isIntentAmbiguous(current)) {
     const verdict = checkVerdict(current);
     return { change: current.change, changed: false, added: { signals: [], gates: [] }, checks: [], ...verdict, next: nextForChange(current) };
   }
 
-  const context = readProjectContext(root);
   const inputs = readCheckInputs(root, values, current, context);
   if (!checksApproved(current, inputs.configChange) || inputs.removal || inputs.declarations.length > 0) return awaitBeforeRun(root, values, context, inputs);
   const treeBefore = readTreeFingerprint(root);
@@ -1099,13 +1102,14 @@ async function runObligation(root, values) {
   if (!values.change) throw new UsageError("run needs --change <id>");
   if (!values.command) throw new UsageError("run needs --command <cmd>");
   if (migration && !values.plan?.trim()) throw new UsageError("a migration test run needs --plan <compatibility or rollback plan>");
+  // The configuration comes before the change (E1.137).
+  const context = readProjectContext(root);
   const current = await openChange(root, values.change);
   if (isIntentAmbiguous(current)) throw new IddRecordError("ambiguous-intent-open", "nothing runs while the intent is ambiguous");
   const target = current.obligations.find((entry) => entry.id === values.obligation);
   if (!target) throw new IddRecordError("unknown-obligation", `change ${current.change} has no obligation ${values.obligation}; derive its signals with ospec signals`);
   if (target.status === "withdrawn") throw new IddRecordError("obligation-withdrawn", `obligation ${values.obligation} is withdrawn`);
 
-  const context = readProjectContext(root);
   const [onlyCheck] = context.checks.length === 1 && context.checks[0].command.trim() === values.command.trim() ? context.checks : [];
   const warnings = [];
   let inputs = null;
@@ -1321,9 +1325,23 @@ function readCompleted(root, changeId) {
   return { changelog: file, archived, unreleased };
 }
 
+// The configuration comes before the change and anything close writes
+// (E1.137), but the close that resumes a closed change skips an invalid one,
+// as its changelog entry does (REQ-idd-025).
+async function requireCloseConfig(root, changeId) {
+  try {
+    readProjectConfig(root);
+  } catch (error) {
+    if (!(error instanceof IddConfigError)) throw error;
+    const state = await readChange(root, changeId);
+    if (!(state ? state.status === "closed" : readArchived(root, changeId))) throw error;
+  }
+}
+
 async function close(root, values) {
   if (!values.change) throw new UsageError("close needs --change <id>");
   changeDir(root, values.change);
+  await requireCloseConfig(root, values.change);
   await fsp.mkdir(path.join(root, ...ARCHIVE_ROOT.split("/")), { recursive: true });
   const lockTarget = path.join(root, ...ARCHIVE_ROOT.split("/"), `${values.change}.close`);
   let cover;
@@ -1427,6 +1445,9 @@ async function abandon(root, values) {
   changeDir(root, values.change);
   const asks = values.reason !== undefined || values["superseded-by"] !== undefined;
   if (values.cancel && asks) throw new UsageError("abandon --cancel takes no --reason or --superseded-by");
+  // The configuration comes before the change (E1.137), also when abandon
+  // only finishes an archive.
+  readProjectConfig(root);
   const current = await readChange(root, values.change);
   if (!current) {
     const last = readArchives(root, values.change).at(-1);
@@ -1572,11 +1593,12 @@ async function review(root, positionals, values) {
   }
   if (!values.change) throw new UsageError(`review ${action} needs --change <id>`);
   const result = action === "record" || action === "validate" ? readResult(values.result) : null;
+  // The configuration comes before the change (E1.137).
+  const context = readProjectContext(root);
   const current = await openChange(root, values.change);
   if (isIntentAmbiguous(current)) throw new IddRecordError("ambiguous-intent-open", "no review runs while the intent is ambiguous");
   const recordedAt = new Date().toISOString();
-  const context = action === "start" || action === "correct" ? readProjectContext(root) : null;
-  const trees = context ? reviewTrees(root, values, current) : null;
+  const trees = action === "start" || action === "correct" ? reviewTrees(root, values, current) : null;
   // A start reads the diff for the files that gained a security sink (E1.50).
   const startDiff = action === "start" ? readGitDiff(root, { base: diffBase(values, current) }) : {};
   // The SubagentStop hook's receipt of a reviewer result (REQ-hooks-027).
@@ -1625,7 +1647,6 @@ async function review(root, positionals, values) {
     }),
   );
   const lineage = currentReview(state);
-  const verdictContext = context || readProjectContext(root);
   const summary = { lineage_id: lineage.lineage_id, generation: lineage.generation, status: lineage.status };
   if (outcome.request) summary.request = outcome.request;
   if (outcome.validate) summary.validate = outcome.validate;
@@ -1638,7 +1659,7 @@ async function review(root, positionals, values) {
     review: summary,
     evidence: outcome.evidence ?? null,
     ...(outcome.warnings?.length ? { warnings: outcome.warnings } : {}),
-    ...checkVerdict(state, { checks: verdictContext.checks, candidateCommand: verdictContext.candidateCommand, livingDoc: readLivingDoc(root, state) }),
+    ...checkVerdict(state, { checks: context.checks, candidateCommand: context.candidateCommand, livingDoc: readLivingDoc(root, state) }),
     next: nextAfterWrite(root, state),
   };
 }
@@ -1699,7 +1720,7 @@ function readText(file) {
 // openspec/config.yaml (ADR 0011).
 function readTeam(root, mode = null) {
   if (mode !== null && !["idd", "sdd"].includes(mode)) throw new UsageError(`team --mode must be idd or sdd, got ${mode}`);
-  const iddText = mode === "sdd" ? null : readText(path.join(root, CONFIG_FILE));
+  const iddText = mode === "sdd" ? null : readIddConfig(root);
   return resolveTeam({
     idd: iddText == null ? null : checkDeliveryOrder(root, parseIddConfig(iddText)),
     openspecText: mode === "idd" ? null : readText(path.join(root, "openspec", "config.yaml")),
@@ -1756,7 +1777,7 @@ function nextTeamContext(root) {
 // as it leaves out the team.
 function nextDelegation(root) {
   try {
-    return { delegation: parseIddConfig(readText(path.join(root, CONFIG_FILE)) ?? "").delegation };
+    return { delegation: parseIddConfig(readIddConfig(root) ?? "").delegation };
   } catch (error) {
     if (error instanceof IddConfigError) return {};
     throw error;
@@ -1980,6 +2001,9 @@ async function run(command, positionals, values) {
     if (type === "intent") requireWorkTree(root);
     const reducer = reducerFor(type, values, root);
     if (!values.change) throw new UsageError(`record ${type} needs --change <id>`);
+    // The configuration comes before the change (E1.137): an invalid one
+    // refuses the record with nothing written, a replay included.
+    readProjectConfig(root);
     const recorded = await mutateChange(root, values.change, reducer);
     const { state, changed } = recorded;
     // The answer to the abandon gate archives the change (REQ-idd-028).

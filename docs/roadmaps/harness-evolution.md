@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.201.0, 2026-12-15.
+> **Versión de referencia:** v2.201.1, 2026-12-15.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -257,7 +257,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.134** | `token-advisor-honest` (el guard retira el aviso de tokens: el tamaño de un fichero ya no pregunta en ninguna herramienta, y en SDD no queda registro acumulado ni remedio que no libera nada; de E4.19) | bugfix |
 | `done` | **E1.135** | `caveman-retire` (se retiran las skills `caveman` y `caveman-compress`, que no sumaban al harness y cuya llamada a la API usaba un modelo retirado; de E4.19, por decisión del usuario) | feature |
 | `done` | **E1.136** | `idd-delivery-written-order` (la skill `idd` sigue el orden de entrega que el proyecto ya tiene escrito, `delivery.order`, y solo pregunta lo que ese orden reserva al usuario o calla; de E4.19) | feature |
-| `pending` | **E1.137** | `config-before-write` (las órdenes de `ospec` que escriben leen la configuración antes de escribir: hoy `record` y otras guardan el estado y después responden `ok: false` al leer un `idd/config.yaml` inválido; de E1.136) | bugfix |
+| `done` | **E1.137** | `config-before-write` (toda orden de `ospec` que escribe un cambio, cada `record`, `signals`, `check`, `run`, `review`, `abandon` y `close`, lee y valida `idd/config.yaml`, también el fichero de `delivery.order`, antes de escribir: si no es válido responde `config-invalid` antes que las negativas del cambio y deja `state.yaml` y `change.md` igual byte a byte; solo el `close` que reanuda un cambio cerrado sigue sin leerla; de E1.136) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
