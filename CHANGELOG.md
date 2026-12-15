@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.201.2] - 2026-12-15
+
 ### Changed
-- `AGENTS.md` trata una ejecución de `ospec auto` como una sola entrega, de ordinario de 2 o 3 ítems, y el roadmap añade E1.138 `scan-redaction-parity` detrás de E1.137: con la censura de salida activa, una credencial genérica que el escaneo marca y la censura no tapa deja de parar la lectura (auto-run-delivery)
+- `AGENTS.md` trata una ejecución de `ospec auto` como una sola entrega, y el roadmap añade E1.138 `scan-redaction-parity` detrás de E1.137 (auto-run-delivery)
+  - **Por qué**: `ospec auto` commitea cada cambio cerrado en la misma rama y no hace push ni PR, mientras que el orden de entrega pedía una PR por cambio
+  - **La regla**: la rama de una ejecución lleva un commit por cambio cerrado y el de release al final, se dimensiona al presupuesto de revisión (de ordinario 2 o 3 ítems) y se entrega cuando `ospec auto status` la da por `done`. Una ejecución `blocked` o `paused` sigue en vuelo; una `stopped` o `failed` no se entrega
 
 ### Fixed
-- Con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una contraseña o un secreto que la censura deja sin tapar, un placeholder o un valor solo de letras, ya no pide confirmación fuera de un fichero sensible por nombre, y una clave privada, un token de formato conocido, una clave de proveedor con valor opaco o una contraseña que no es un placeholder y tiene forma de secreto (un `:`, un espacio, un `-` inicial o un dígito) la siguen pidiendo (E1.138) (scan-redaction-parity)
+- Con la censura de salida activa, leer con Read o Grep una contraseña o un secreto sin forma de secreto ya no pide confirmación fuera de un fichero sensible por nombre (E1.138) (scan-redaction-parity)
+  - **Por qué**: la lectura solo quedaba exenta cuando la censura cubría todo lo que el escaneo marca, y el escaneo marca como credencial genérica asignaciones que la censura deja tal cual. Esa lectura preguntaba siempre, y en `ospec auto` paraba la ejecución hasta un `--allow` del usuario
+  - **La exención**: vale para un valor bajo un nombre de contraseña o de secreto que la censura deja porque es un placeholder (lo que `isPlaceholder` trata como tal, también un valor que contiene `password`, `secret` o `token` aunque lleve dígitos) o solo letras, unidas a lo sumo por un `-`, `_` o `.`; el modelo ve ese valor
+  - **Sigue preguntando**: en un fichero sensible por nombre; con una clave privada, un token de formato conocido o una clave sin calificar con valor opaco; con una contraseña que no es un placeholder y tiene forma de secreto (un `:`, un espacio, un `-` inicial o un dígito), que la censura deja ver; y con cualquier orden de shell (scan-redaction-shapes)
+  - **Contrato**: paridad entre `scripts/hooks` e `internal/hooks`, con casos nuevos en el corpus compartido `internal/testdata/secret-guards/cases.json`; la spec de `agent-shield-security`, `handbook/proteccion/guardrails.md` y el roadmap dicen lo mismo que el código
 - Un `feature` que toca una plantilla de servidor (`.cshtml`, `.razor`, `.erb`, `.ejs`, `.hbs`, `.handlebars`, `.jinja`, `.jinja2`, `.j2` o `.twig`) cubre también los hechos abiertos de estado en la URL y de accesibilidad, como uno que toca un `.html` o un `.vue` (E1.104) (ui-file-server-templates)
+
+**Verificación directa**: `node scripts/check.js` (5455 tests pasando, 0 fallos y 6 omitidos), la puerta de Go (`gofmt`, `go vet` y `go test ./...`) y `node scripts/check.js --release` en verde.
 
 ## [2.201.1] - 2026-12-15
 
