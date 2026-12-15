@@ -7,14 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.205.0] - 2026-12-15
+
 ### Added
-- La sesión de `ospec auto` sabe los turnos y el gasto que le quedan y avisa con `ospec auto alert --reason` de un problema que no puede resolver, que para la ejecución en ese ítem como `blocked at alert`; tras un turno cortado o un error del host se le dice cuál fue y que ejecute `ospec next`, y la parada por falta de avance muestra la última respuesta del modelo (E1.131) (auto-resource-signals)
+- La sesión de `ospec auto` sabe los turnos y el gasto que le quedan y puede avisar de un problema que no puede resolver (E1.131) (auto-resource-signals)
+  - **Por qué**: la sesión de cada ítem no veía sus topes, no tenía cómo avisar de un problema de la tarea o del entorno y, tras un turno cortado o un error del host, se reanudaba con «Continue where you left off.» sin saber qué pasó (H-4, H-7 y H-10 de E4.19)
+  - **Los topes**: el encargo y cada mensaje del conductor terminan con los turnos que le quedan al ítem y, si la ejecución tiene tope de gasto, lo que queda de él
+  - **El aviso**: `ospec auto alert --reason "<problema>"`, solo dentro de una ejecución en curso, para la ejecución en ese ítem como `blocked at alert`, con los siguientes esperando. Se sigue con `ospec auto resume --answer` o, resuelto el problema, con `ospec auto resume`. Fuera de una ejecución en curso se rechaza con `not-in-run` sin escribir nada
+  - **Reanudar y parar**: tras un turno cortado por el tope de tiempo o un error del host, el mensaje dice cuál de los dos fue y manda a `ospec next`; la parada por `no-progress` muestra en `ospec auto status` la última respuesta del modelo, recortada
+  - **Lo que no cambia**: el tope de 60 minutos por turno, porque en los 31 turnos medidos el 2026-12-15 la mediana fue 6,3 minutos y el máximo 36,1, y un tope alcanzado sigue en `failed` (REQ-idd-031)
 
 ### Changed
 - `AGENTS.md` dice cómo seguir cuando el CI de una PR falla después del commit de release, y el roadmap añade E1.139 `auto-session-test-env` por delante de E1.131 y E1.140 `auto-commit-message` detrás (auto-frictions-roadmap)
 
 ### Fixed
-- Los tests del guard y del lanzador quitan del entorno heredado `OSPEC_AUTO_RUN`, `OSPEC_AUTO_SESSION` y `OSPEC_AUTO_ALLOW`: `node scripts/check.js` y `go test ./...` dan lo mismo dentro y fuera de una ejecución de `ospec auto` y no escriben peticiones de permiso en su carpeta (E1.139) (auto-session-test-env)
+- Los tests del guard y del lanzador quitan del entorno heredado las marcas de una ejecución de `ospec auto` (E1.139) (auto-session-test-env)
+  - **Por qué**: dentro de `ospec auto`, los tests que lanzan un hook heredaban `OSPEC_AUTO_SESSION`; el guard denegaba donde el test esperaba que preguntara y escribía peticiones de permiso falsas en la carpeta de la ejecución real
+  - **El arreglo**: los tests de JS que lanzan hooks y `TestMain` en `internal/hooks` y `cmd/ospec-hooks` quitan `OSPEC_AUTO_RUN`, `OSPEC_AUTO_SESSION` y `OSPEC_AUTO_ALLOW`; `node scripts/check.js` y `go test ./...` dan lo mismo dentro y fuera de una ejecución
+
+**Verificación directa**: `node scripts/check.js` (5483 tests pasando, 0 fallos y 6 omitidos) y `node scripts/check.js --release` en verde.
 
 ## [2.204.0] - 2026-12-15
 
