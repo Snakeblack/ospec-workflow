@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Los ficheros del repositorio que lee una sesión automática ya no disparan el guard de secretos (secret-shaped-examples)
+
 ## [2.201.0] - 2026-12-15
 
 ### Added

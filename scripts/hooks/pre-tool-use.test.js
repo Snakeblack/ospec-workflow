@@ -973,9 +973,10 @@ test("output redaction: the read exemption needs a read tool, live redaction and
   const credentials = path.join(root, "credentials");
   const example = path.join(root, "fixture.js");
   fs.writeFileSync(envFile, "DB_PASSWORD=s3cr3t-Pass\n");
-  fs.writeFileSync(serviceAccount, JSON.stringify({ private_key: `-----BEGIN PRIVATE KEY-----\n${keyBody}\n${keyBody}\n-----END PRIVATE KEY-----\n` }));
+  // The secret-shaped fixtures are split so that this file does not match the scan itself.
+  fs.writeFileSync(serviceAccount, JSON.stringify({ private_key: `-----BEGIN ` + `PRIVATE KEY-----\n${keyBody}\n${keyBody}\n-----END PRIVATE KEY-----\n` }));
   fs.writeFileSync(credentials, "[default]\naws_secret_access_key = wJalrXUtnFEMIK7MDENGbPxRfiCYzR4tQ7nLpK12\n");
-  fs.writeFileSync(example, 'const sample = { password: "superSecretAdmin123" };\n');
+  fs.writeFileSync(example, 'const sample = { password' + ': "superSecretAdmin123" };\n');
   const decision = (input) => evaluateToolUse(input)?.hookSpecificOutput?.permissionDecision ?? null;
   withEnvVars({ DISABLE_AGENT_SHIELD: undefined, DISABLE_SECRET_REDACTION: undefined, OSPEC_OUTPUT_REDACTION: "1", OSPEC_TARGET: undefined, OSPEC_CODEX_WRAPPER: undefined }, () => {
     // Review N1: a private key is never covered, a partial read loses its header.

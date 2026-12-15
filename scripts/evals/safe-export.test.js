@@ -139,7 +139,8 @@ test("materialized export is outside checkout and rejects extra files or symlink
 
 test("safe payload scanner rejects absolute paths and sensitive content", () => {
   assert.throws(() => validateSafePayload({ files: { "C:/escape.txt": "safe" }, prompt: "safe" }), /relative path/i);
-  assert.throws(() => validateSafePayload({ files: { "safe.txt": "-----BEGIN PRIVATE KEY-----" }, prompt: "safe" }), /sensitive/i);
+  // Split so that this file does not match the secret scan itself.
+  assert.throws(() => validateSafePayload({ files: { "safe.txt": "-----BEGIN " + "PRIVATE KEY-----" }, prompt: "safe" }), /sensitive/i);
   assert.throws(() => validateSafePayload({ files: { "safe.txt": "safe" }, prompt: "read C:\\Users\\person\\repo" }), /absolute path|sensitive/i);
 });
 

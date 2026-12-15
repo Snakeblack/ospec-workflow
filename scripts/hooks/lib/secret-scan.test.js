@@ -114,12 +114,14 @@ test("classifySensitiveFile: config fuera de .git no es git-config", () => {
 // scanContentForSecrets — tokens conocidos
 // ---------------------------------------------------------------------------
 
+// Los ejemplos con forma de secreto de este fichero van por partes: escritos de
+// una pieza, el guard preguntaría antes de leerlo (scripts/repo-secret-scan.test.js).
 const KNOWN_TOKEN_SAMPLES = [
   ["openai-api-key", "const k = 'sk-" + "a".repeat(48) + "';"],
   ["google-api-key", "key=AIzaSy" + "B".repeat(33)],
   ["aws-access-key", "AWS_KEY=AKIA" + "Z".repeat(16)],
-  ["slack-token", "token xoxb-1234567890abcd"],
-  ["jwt", "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc123-_"],
+  ["slack-token", "token xoxb" + "-1234567890abcd"],
+  ["jwt", "Bearer eyJhbGciOiJIUzI1NiJ9" + ".eyJzdWIiOiIxIn0.abc123-_"],
   // Construidos en tiempo de ejecución: un literal con formato real activaría
   // el push protection de GitHub.
   ...["p", "o", "u", "s", "r"].map((kind) => ["github-token", `GH_TOKEN=gh${kind}_${"aB3".repeat(12)}`]),
@@ -161,15 +163,16 @@ test("KNOWN_TOKEN_PATTERNS: cada patrón tiene id y regex", () => {
 // scanContentForSecrets — credencial genérica (verdaderos positivos)
 // ---------------------------------------------------------------------------
 
+// Por partes, como los tokens de arriba.
 const GENERIC_TRUE_POSITIVES = [
-  'password: "superSecretAdmin123"',
+  'password' + ': "superSecretAdmin123"',
   "db_password = \"superSecretAdmin123\"",
-  "api_key = 'abcdef123456'",
-  'token: "abcdef123456"',
-  'contraseña = "miClaveSegura"',
+  "api_key" + " = 'abcdef123456'",
+  'token' + ': "abcdef123456"',
+  'contraseña' + ' = "miClaveSegura"',
   // Una clave generada tiene forma de secreto: se construye en ejecución.
   'private_key: "' + "0x4c0883a6".repeat(4) + '"',
-  'SECRET="deploy-secret-value"',
+  'SECRET' + '="deploy-secret-value"',
 ];
 
 for (const sample of GENERIC_TRUE_POSITIVES) {
@@ -212,7 +215,7 @@ test("scanContentForSecrets: contenido vacío o no-string → no match", () => {
 });
 
 test("scanContentForSecrets: keyword al inicio de línea posterior sí dispara", () => {
-  const sample = 'línea uno\npassword: "superSecretAdmin123"';
+  const sample = 'línea uno\npassword' + ': "superSecretAdmin123"';
   assert.equal(scanContentForSecrets(sample).patternId, "generic-credential");
 });
 
@@ -250,7 +253,7 @@ test("findGenericCredentials: una tira larga de caracteres de nombre no cuesta t
 // ---------------------------------------------------------------------------
 
 test("scanFileForSecrets: archivo con credencial → matched", (t) => {
-  const filePath = withTempFile(t, 'db_password = "superSecretAdmin123"');
+  const filePath = withTempFile(t, 'db_password' + ' = "superSecretAdmin123"');
   const result = scanFileForSecrets(filePath);
   assert.equal(result.matched, true);
   assert.equal(result.patternId, "generic-credential");
