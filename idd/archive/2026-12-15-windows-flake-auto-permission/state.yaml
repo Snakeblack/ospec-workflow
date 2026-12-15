@@ -1,0 +1,79 @@
+{
+  "schema": "idd-state/v1",
+  "change": "windows-flake-auto-permission",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz un cambio IDD de tipo docs con id windows-flake-auto-permission que anota en la sección «### E1.30 — windows-flake-repair» de docs/roadmaps/harness-evolution.md, al final y en el formato de sus entradas «Flake en main tras v…», un fallo intermitente nuevo, por decisión del usuario del 2026-12-16 (qué falló, causa probable, siguiente paso posible y plazo, con los hechos dados).",
+    "requested_at": "2026-12-15T23:20:49.823Z",
+    "kind": "docs",
+    "summary": "anotar el flake del lanzador en los tests de permiso automático",
+    "acceptance": "La sección «### E1.30 — `windows-flake-repair`» de docs/roadmaps/harness-evolution.md termina con una entrada «Flake en `main` tras v2.207.0» en el formato de las anteriores, con qué falló (run 49665168752, test de scripts/hooks/pre-tool-use-auto.test.js:66, deny por ETIMEDOUT en 8370 ms, relanzado en verde, 2 fallos en 40 runs), la causa probable (contención: 4000 ms de CHILD_TIMEOUT_MS y fail-closed de E1.111, con los tres ficheros auto fuera de SERIAL_TESTS), el siguiente paso posible y el plazo; la fila de E1.30 de la tabla no cambia."
+  },
+  "facts": {
+    "basis": "La petición fija los hechos comprobados, el sitio, el formato y el plazo. La fila de E1.30 de la tabla enumera los tres tests originales sin contar flakes y las entradas de flakes anteriores no la cambiaron, así que su texto no pide decir que hay uno más. Las variantes pre-tool-use-auto-cursor.test.js y pre-tool-use-auto-antigravity.test.js existen y lanzan ospec-hooks-launch.js (la segunda por ospec-antigravity-hook.js); ninguna de las tres está en SERIAL_TESTS."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1193
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T23:23:13.297Z",
+      "detail": {
+        "tree": "sha256:51cfb514e4810efccf0d510345834227b8bec6379c25ced98735081f0d6fe18b",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "4c627fe7443b84653471e20985ae78825d64a31d",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:69d169e29a69243cae839d4494276e3ce8a0a58b60e640fec056e8649f69e272",
+      "tree": "sha256:51cfb514e4810efccf0d510345834227b8bec6379c25ced98735081f0d6fe18b",
+      "recorded_at": "2026-12-15T23:23:13.297Z",
+      "tests": 5498,
+      "tests_passed": 5492,
+      "tests_skipped": 6
+    }
+  ],
+  "changelog_line": "El roadmap anota en E1.30 el flake de Windows en main tras v2.207.0: un test de pre-tool-use-auto.test.js recibió deny por ETIMEDOUT del lanzador, por contención en la fase paralela, y el siguiente paso posible es pasar los tres tests auto a SERIAL_TESTS o darles más plazo solo en los tests",
+  "commit_message": {
+    "subject": "docs(roadmap): anotar el flake del lanzador en los tests de permiso automático",
+    "body": "Tras el merge de la PR #634 (v2.207.0), el test de permiso automático por el lanzador falló en Windows en main con deny por ETIMEDOUT y bloqueó Publish Marketplace hasta relanzar el job. El usuario decidió el 2026-12-16 dejarlo anotado en E1.30.\n\nLa sección de E1.30 suma la entrada «Flake en main tras v2.207.0»: qué falló (run 49665168752), la causa probable (contención: el plazo de 4000 ms del lanzador y el fail-closed de E1.111, con pre-tool-use-auto.test.js y sus variantes de Cursor y Antigravity fuera de SERIAL_TESTS), el siguiente paso posible y que E1.30 sigue abierto y sin plazo. La fila de la tabla no cambia."
+  },
+  "closed_at": "2026-12-15T23:23:13.385Z"
+}

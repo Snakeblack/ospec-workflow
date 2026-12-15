@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- El roadmap anota en E1.30 el flake de Windows en main tras v2.207.0: un test de pre-tool-use-auto.test.js recibió deny por ETIMEDOUT del lanzador, por contención en la fase paralela, y el siguiente paso posible es pasar los tres tests auto a SERIAL_TESTS o darles más plazo solo en los tests (windows-flake-auto-permission)
+
 ## [2.207.0] - 2026-12-15
 
 ### Added
