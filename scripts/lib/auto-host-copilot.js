@@ -10,7 +10,8 @@
 // on a session's first turn; each turn reports the session's AI credits so
 // far, which the run caps, passing what is left to Copilot's own
 // `--max-ai-credits` from its minimum of 30 credits. The conductor counts each
-// turn end, so the run does not depend on the version of ospec's hook.
+// turn end, so the run does not depend on the version of ospec's hook. The
+// run's effort goes in `--reasoning-effort`.
 
 const os = require("node:os");
 const path = require("node:path");
@@ -22,14 +23,17 @@ const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const MIN_CREDIT_CAP = 30;
 const NANO = 1e9;
 const QUOTA = /quota|rate limit|usage limit|monthly limit|premium requests?|out of (ai )?credits|insufficient/i;
+// The levels `copilot --help` lists for --reasoning-effort.
+const EFFORTS = Object.freeze(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
 
-function copilotTurnArgs({ home, model = null, sessionId = null, budgetCredits = null }) {
+function copilotTurnArgs({ home, model = null, effort = null, sessionId = null, budgetCredits = null }) {
   return [
     "--output-format", "json",
     "--allow-all-tools",
     "--add-dir", home,
     "--no-ask-user",
     ...(model ? ["--model", model] : []),
+    ...(effort ? ["--reasoning-effort", effort] : []),
     ...(sessionId ? ["--resume", sessionId] : []),
     ...(budgetCredits !== null && budgetCredits >= MIN_CREDIT_CAP ? ["--max-ai-credits", String(Math.floor(budgetCredits))] : []),
   ];
@@ -54,7 +58,7 @@ function summarizeCopilotTurn(bytes) {
   return { session_id: sessionId, final_text: text, cost_usd: 0, session_credits: credits, is_error: false, quota_exhausted: false };
 }
 
-function createCopilotHost({ model = null, baseEnv = process.env, resolveExecutable = () => resolveCli("copilot"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS } = {}) {
+function createCopilotHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = () => resolveCli("copilot"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS } = {}) {
   let executable = null;
   const resolve = () => {
     executable = executable || resolveExecutable();
@@ -63,8 +67,8 @@ function createCopilotHost({ model = null, baseEnv = process.env, resolveExecuta
   // Copilot's home: COPILOT_HOME, or .copilot in the user's home.
   const home = baseEnv.COPILOT_HOME || path.join(baseEnv.HOME || baseEnv.USERPROFILE || os.homedir(), ".copilot");
   const turn = ({ cwd, prompt, sessionId = null, transcriptPath, signal = null, budgetCredits = null, vars = {} }) =>
-    headlessTurn({ run, executable: resolve(), args: copilotTurnArgs({ home, model, sessionId, budgetCredits }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeCopilotTurn);
-  return { name: "github-copilot", spend: "credits", reportsCost: false, reviewsActions: false, countsTurnEnds: false, resolve, turn, resumeCommand: (sessionId) => `copilot --resume ${sessionId}` };
+    headlessTurn({ run, executable: resolve(), args: copilotTurnArgs({ home, model, effort, sessionId, budgetCredits }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeCopilotTurn);
+  return { name: "github-copilot", spend: "credits", reportsCost: false, reviewsActions: false, countsTurnEnds: false, efforts: EFFORTS, resolve, turn, resumeCommand: (sessionId) => `copilot --resume ${sessionId}` };
 }
 
 module.exports = { copilotTurnArgs, createCopilotHost, summarizeCopilotTurn };

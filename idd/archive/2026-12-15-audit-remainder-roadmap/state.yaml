@@ -1,0 +1,113 @@
+{
+  "schema": "idd-state/v1",
+  "change": "audit-remainder-roadmap",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz un cambio IDD de tipo docs con id audit-remainder-roadmap que saca al roadmap como ítems propios lo que queda de la auditoría E4.19 (docs/analysis/2026-12-10-harness-audit.md), por decisión del usuario del 2026-12-15 («continúa con lo que queda de la auditoría»).",
+    "requested_at": "2026-12-15T21:57:29.487Z",
+    "kind": "docs",
+    "summary": "sacar a E1.141 y E1.142 lo que queda de la auditoría E4.19",
+    "acceptance": "docs/roadmaps/harness-evolution.md tiene E1.141 auto-effort y E1.142 design-system-generic-styles como pending, con su fila detrás de E1.140, el párrafo de entrada del 2026-12-15, su sección y su sitio en el bloque C (─ E1.140 ─ E1.141 ─ E1.142 ─ E1.123 ─); E1.94 y E1.99 dicen que H-8, P-14 y P-15 salieron a esos ítems, y E4.13 que measure-session-context.js ya da el modelo de cada ventana, así que H-9 se cumple al hacer la medida"
+  },
+  "facts": {
+    "open": [
+      "¿La cadena «Modo automático» (─ E1.140 ─ E1.123 ─) y los «Tramos que faltan» de E1.111 también reciben E1.141 y E1.142 detrás de E1.140, como hizo el cambio que añadió E1.139 y E1.140, o solo cambia el orden del bloque C?",
+      "¿En E1.94 y E1.99 la viñeta «Desde E4.19» sustituye el texto de H-8, P-14 y P-15 por la nota de que salieron a E1.141 y E1.142, o conserva ese texto y añade la nota?",
+      "¿Las secciones de E1.141 y E1.142 llevan una viñeta «Depende de» con su puesto por orden del usuario del 2026-12-15, como la de E1.140, o el puesto queda solo en el párrafo de entrada y en el orden del bloque C?",
+      "¿Cambia también docs/analysis/2026-12-10-harness-audit.md, cuya tabla y lista dicen que H-8 se suma a E1.94 y P-14 y P-15 a E1.99, o queda como registro fechado de la auditoría?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1185
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1185,
+      "recommendations": [
+        {
+          "question": "¿La cadena «Modo automático» (─ E1.140 ─ E1.123 ─) y los «Tramos que faltan» de E1.111 también reciben E1.141 y E1.142 detrás de E1.140, como hizo el cambio que añadió E1.139 y E1.140, o solo cambia el orden del bloque C?",
+          "answer": "Sí: la cadena «Modo automático» y los «Tramos que faltan» de E1.111 reciben E1.141 y E1.142 detrás de E1.140 (puestos el 2026-12-15), como hizo el cambio que añadió E1.139 y E1.140, para que los tres órdenes digan lo mismo."
+        },
+        {
+          "question": "¿En E1.94 y E1.99 la viñeta «Desde E4.19» sustituye el texto de H-8, P-14 y P-15 por la nota de que salieron a E1.141 y E1.142, o conserva ese texto y añade la nota?",
+          "answer": "Sustituir: en E1.94 la viñeta dice que H-8 salió a E1.141 el 2026-12-15 y que E1.94 decidirá cómo conviven el perfil calculado y el --effort del usuario; en E1.99 las dos subviñetas de P-14 y P-15 pasan a una que dice que salieron a E1.142 el 2026-12-15, que los arregla en el texto actual. Conservar el texto anterior contradiría a los ítems nuevos."
+        },
+        {
+          "question": "¿Las secciones de E1.141 y E1.142 llevan una viñeta «Depende de» con su puesto por orden del usuario del 2026-12-15, como la de E1.140, o el puesto queda solo en el párrafo de entrada y en el orden del bloque C?",
+          "answer": "Sí: como E1.140, E1.141 lleva «Depende de: E1.140» y E1.142 «Depende de: E1.141», por orden del usuario del 2026-12-15; es solo el puesto, no una dependencia técnica."
+        },
+        {
+          "question": "¿Cambia también docs/analysis/2026-12-10-harness-audit.md, cuya tabla y lista dicen que H-8 se suma a E1.94 y P-14 y P-15 a E1.99, o queda como registro fechado de la auditoría?",
+          "answer": "Queda como está: es el informe fechado de la auditoría del 2026-12-10, que dice dónde se sumó cada hallazgo ese día; el roadmap lleva el sitio actual."
+        }
+      ],
+      "answer": "¿La cadena «Modo automático» (─ E1.140 ─ E1.123 ─) y los «Tramos que faltan» de E1.111 también reciben E1.141 y E1.142 detrás de E1.140, como hizo el cambio que añadió E1.139 y E1.140, o solo cambia el orden del bloque C? → Sí: la cadena «Modo automático» y los «Tramos que faltan» de E1.111 reciben E1.141 y E1.142 detrás de E1.140 (puestos el 2026-12-15), como hizo el cambio que añadió E1.139 y E1.140, para que los tres órdenes digan lo mismo.\n¿En E1.94 y E1.99 la viñeta «Desde E4.19» sustituye el texto de H-8, P-14 y P-15 por la nota de que salieron a E1.141 y E1.142, o conserva ese texto y añade la nota? → Sustituir: en E1.94 la viñeta dice que H-8 salió a E1.141 el 2026-12-15 y que E1.94 decidirá cómo conviven el perfil calculado y el --effort del usuario; en E1.99 las dos subviñetas de P-14 y P-15 pasan a una que dice que salieron a E1.142 el 2026-12-15, que los arregla en el texto actual. Conservar el texto anterior contradiría a los ítems nuevos.\n¿Las secciones de E1.141 y E1.142 llevan una viñeta «Depende de» con su puesto por orden del usuario del 2026-12-15, como la de E1.140, o el puesto queda solo en el párrafo de entrada y en el orden del bloque C? → Sí: como E1.140, E1.141 lleva «Depende de: E1.140» y E1.142 «Depende de: E1.141», por orden del usuario del 2026-12-15; es solo el puesto, no una dependencia técnica.\n¿Cambia también docs/analysis/2026-12-10-harness-audit.md, cuya tabla y lista dicen que H-8 se suma a E1.94 y P-14 y P-15 a E1.99, o queda como registro fechado de la auditoría? → Queda como está: es el informe fechado de la auditoría del 2026-12-10, que dice dónde se sumó cada hallazgo ese día; el roadmap lleva el sitio actual.",
+      "source": "delegated",
+      "run": "auto-20261215-215542",
+      "resolved_at": "2026-12-15T21:57:56.278Z",
+      "resolved_turn": 1186
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T22:00:45.380Z",
+      "detail": {
+        "tree": "sha256:8988f6318779af6c5caf5ca5860a6c139c4b5c726cf91c9f66f5bfb8860b510f",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "4227829962b59db6a17e744aba921fb9b0930fe3",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:111738dab42750d0aa14f3e3f18f77eb4dabf9a2a39515ab8ea508f28a459b62",
+      "tree": "sha256:8988f6318779af6c5caf5ca5860a6c139c4b5c726cf91c9f66f5bfb8860b510f",
+      "recorded_at": "2026-12-15T22:00:45.380Z",
+      "tests": 5493,
+      "tests_passed": 5487,
+      "tests_skipped": 6
+    }
+  ],
+  "changelog_line": "El roadmap saca a ítems propios lo que queda de la auditoría E4.19: E1.141 `auto-effort` (H-8, hoy en E1.94) y E1.142 `design-system-generic-styles` (P-14 y P-15, hoy en E1.99), detrás de E1.140; H-9 se cumple con la medida de E4.13",
+  "commit_message": {
+    "subject": "docs(roadmap): sacar a E1.141 y E1.142 lo que queda de la auditoría E4.19",
+    "body": "Los hallazgos que quedaban de la auditoría E4.19 esperaban dentro de ítems\ncon dependencias: H-8 en E1.94 (detrás de E1.79), P-14 y P-15 en E1.99\n(bloque E, detrás de E4.11) y H-9 en E4.13. Por decisión del usuario del\n2026-12-15, salen a ítems propios:\n\n- E1.141 auto-effort (H-8): ospec auto start --effort <nivel>, guardado en\n  la ejecución y aplicado a cada sesión, también al reanudar, como --model.\n- E1.142 design-system-generic-styles (P-14 y P-15): la lista de estilos\n  genéricos de design-system y sus ejemplos, arreglados en el texto actual.\n- Orden: E1.140 ─ E1.141 ─ E1.142 ─ E1.123, en el bloque C, en la cadena\n  del modo automático y en los tramos que faltan de E1.111.\n\nE1.94 y E1.99 dicen que esos hallazgos salieron a los ítems nuevos.\nE4.13 recoge que measure-session-context.js ya da el modelo de cada\nventana, así que H-9 no pide código y se cumple al hacer la medida."
+  },
+  "closed_at": "2026-12-15T22:00:45.470Z"
+}

@@ -50,6 +50,7 @@ const result = (id, extra = {}) => ({ event: "result", result: { conversation_id
 test("[REQ-idd-031] an Antigravity turn passes the prompt to --print, asks for --mode auto and resumes its conversation", () => {
   assert.deepEqual(antigravityTurnArgs({ prompt: "- Fix it." }), ["--print=- Fix it.", "--output-format", "stream-json", "--mode", "auto"]);
   assert.deepEqual(antigravityTurnArgs({ prompt: "x", model: "Gemini 3.8 Flash (High)", sessionId: "3d02" }).slice(5), ["--model", "Gemini 3.8 Flash (High)", "--conversation", "3d02"]);
+  assert.deepEqual(antigravityTurnArgs({ prompt: "x", effort: "none", sessionId: "3d02" }).slice(5), ["--effort", "none", "--conversation", "3d02"]);
 });
 
 test("[REQ-idd-031] Antigravity events give the conversation, the response and the turn's total tokens", () => {

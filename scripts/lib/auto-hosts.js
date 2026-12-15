@@ -8,7 +8,8 @@
 // carries it (ADR 0013). Each turn carries instead the marks of the run's
 // permission policy (scripts/lib/auto-permission.js), which only make ospec's
 // guard stricter. A host is listed in HOSTS once a run closed a change on it
-// live; any other names why it cannot run.
+// live; any other names why it cannot run. A host whose CLI takes an effort
+// lists its levels in `efforts`, and each turn carries the run's effort.
 
 const fs = require("node:fs");
 const os = require("node:os");
@@ -23,6 +24,8 @@ const UNAVAILABLE = Object.freeze({
   vscode: "VS Code has no headless mode: its agent runs only inside the editor",
 });
 const TURN_TIMEOUT_MS = 60 * 60 * 1000;
+// The levels `claude --help` lists for --effort.
+const CLAUDE_EFFORTS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
 // What the session that launched the conductor leaves in the environment: the
 // markers of a running Claude Code session, which a nested `claude -p` would
 // take as its own, and the run's mark, which only the conductor's call holds.
@@ -104,19 +107,20 @@ async function headlessTurn({ run, executable, args, cwd, env, input, transcript
 // `--permission-mode auto` reviews every action with Claude Code's classifier;
 // a prompt nobody can answer in `-p` is denied, never waited on.
 // `--max-budget-usd` caps what this invocation spends, inside the turn.
-function claudeTurnArgs({ model = null, sessionId = null, budgetUsd = null } = {}) {
+function claudeTurnArgs({ model = null, effort = null, sessionId = null, budgetUsd = null } = {}) {
   return [
     "-p",
     "--output-format", "stream-json",
     "--verbose",
     "--permission-mode", "auto",
     ...(model ? ["--model", model] : []),
+    ...(effort ? ["--effort", effort] : []),
     ...(sessionId ? ["--resume", sessionId] : []),
     ...(budgetUsd !== null ? ["--max-budget-usd", budgetUsd.toFixed(4)] : []),
   ];
 }
 
-function createClaudeHost({ model = null, baseEnv = process.env, resolveExecutable = resolveClaudeExecutable, run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS } = {}) {
+function createClaudeHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = resolveClaudeExecutable, run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS } = {}) {
   let executable = null;
 
   /** The claude binary; throws when it is not installed. */
@@ -126,7 +130,7 @@ function createClaudeHost({ model = null, baseEnv = process.env, resolveExecutab
   }
 
   function turn({ cwd, prompt, sessionId = null, transcriptPath, signal = null, budgetUsd = null, vars = {} }) {
-    return headlessTurn({ run, executable: resolve(), args: claudeTurnArgs({ model, sessionId, budgetUsd }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeTurn);
+    return headlessTurn({ run, executable: resolve(), args: claudeTurnArgs({ model, effort, sessionId, budgetUsd }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeTurn);
   }
 
   /** How the user opens the session to answer in it. */
@@ -134,7 +138,7 @@ function createClaudeHost({ model = null, baseEnv = process.env, resolveExecutab
     return `claude --resume ${sessionId}`;
   }
 
-  return { name: "claude", reportsCost: true, reviewsActions: true, resolve, turn, resumeCommand };
+  return { name: "claude", reportsCost: true, reviewsActions: true, efforts: CLAUDE_EFFORTS, resolve, turn, resumeCommand };
 }
 
 function createHost(name, options) {

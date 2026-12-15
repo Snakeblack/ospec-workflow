@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.207.0] - 2026-12-15
+
+### Added
+- `ospec auto start --effort <nivel>` fija el effort de cada sesión de la ejecución, también al reanudar (E1.141) (auto-effort)
+  - **Por qué**: ninguna ruta de Claude fijaba el effort; `ospec auto` no tenía `--effort` y `claude -p` usaba el de Claude Code o el de los ajustes del usuario (hallazgo H-8 de la auditoría E4.19)
+  - **Por host**: `--effort` en Claude Code y Antigravity, `-c model_reasoning_effort=<nivel>` en Codex y `--reasoning-effort` en GitHub Copilot, con los niveles que lista la ayuda de cada CLI. En Cursor y OpenCode, que llevan el effort en el nombre del modelo, se rechaza y se pide ponerlo en `--model`
+  - **Rechazo**: un nivel que el host no admite, o un host sin effort, se rechaza con `invalid-effort` antes de crear la ejecución. Sin `--effort` los argumentos de cada turno no cambian
+
+### Changed
+- El roadmap saca a ítems propios lo que queda de la auditoría E4.19: E1.141 `auto-effort` (H-8, antes en E1.94) y E1.142 `design-system-generic-styles` (P-14 y P-15, antes en E1.99), detrás de E1.140. H-9 no pide código: `scripts/measure-session-context.js` ya da el modelo de cada ventana (audit-remainder-roadmap)
+
+### Fixed
+- La skill `design-system` reconoce los estilos genéricos que producen hoy los modelos, y sus ejemplos solo piden sus tres modos (E1.142) (design-system-generic-styles)
+  - **Por qué**: su lista de «AI Slop Detection» no recogía los patrones actuales, y sus ejemplos usaban `generate --palette` y `slop-check`, que nada define (hallazgos P-14 y P-15 de E4.19)
+  - **El arreglo**: la lista suma nueve patrones (tipografía y paleta por defecto, texto con degradado, emojis como iconos, rejillas de tarjetas iguales, sombras y bordes de acento, fondos decorativos, prueba social inventada y texto de relleno), y los ejemplos pasan a peticiones en lenguaje natural que nombran el modo 1, 2 o 3. La versión propia de la skill, sin texto de ECC, sigue en E1.99
+
+**Verificación directa**: `node scripts/check.js` (5492 tests pasando, 0 fallos y 6 omitidos) y `node scripts/check.js --release` en verde.
+
 ## [2.206.0] - 2026-12-15
 
 ### Added

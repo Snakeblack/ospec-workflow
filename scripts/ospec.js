@@ -205,11 +205,13 @@ const USAGE = `Usage:
                 opened by mistake; only when the user asked for it, never to get past an obligation.
                 Their answer archives it as abandoned, without checks, reviews or a changelog entry;
                 without --reason or --cancel it finishes an archive that was interrupted
-  ospec auto start --item <request>... [--host <host>] [--model <model>] [--max-turns <n>]
+  ospec auto start --item <request>... [--host <host>] [--model <model>] [--effort <level>] [--max-turns <n>]
                    [--max-cost-usd <usd> | --max-tokens <n> | --max-ai-credits <credits>]
                    works each request as one IDD change in a new headless session, in order: answers
                    open-facts from the recommendations, stops at any other gate and commits each closed change;
-                   --host is claude (the default), cursor, opencode, codex, github-copilot or antigravity; a spending cap is optional:
+                   --host is claude (the default), cursor, opencode, codex, github-copilot or antigravity;
+                   --effort is a level the host's CLI lists, kept on resume; cursor and opencode take none, since
+                   the name of their --model carries it; a spending cap is optional:
                    --max-cost-usd on a host that reports its cost, which Claude Code also applies inside each turn,
                    --max-tokens on one that does not, --max-ai-credits on GitHub Copilot, which also applies it from 30 credits
   ospec auto status [--run <id>]
@@ -347,6 +349,7 @@ const OPTIONS = {
   item: { type: "string", multiple: true },
   host: { type: "string" },
   model: { type: "string" },
+  effort: { type: "string" },
   "max-turns": { type: "string" },
   "max-cost-usd": { type: "string" },
   "max-tokens": { type: "string" },
@@ -1926,11 +1929,13 @@ async function auto(root, [sub], values) {
   let run;
   if (sub === "start") {
     if (!values.item) throw new UsageError("auto start needs --item <request>, once per request");
+    if (values.effort === "") throw new UsageError('--effort takes a level of the host\'s CLI, got ""');
     const host = values.host ?? "claude";
-    run = await startRun({ root, items: values.item, host, model: values.model ?? null, ...limits, deps: { host: createHost(host, { model: values.model ?? null }), onEvent } });
+    const options = { model: values.model ?? null, effort: values.effort ?? null };
+    run = await startRun({ root, items: values.item, host, ...options, ...limits, deps: { host: createHost(host, options), onEvent } });
   } else {
     const stored = selectRun(root, values.run);
-    run = await resumeRun({ root, id: stored.id, answer: values.answer, allow: values.allow === true, ...limits, deps: { host: createHost(stored.host, { model: stored.model }), onEvent } });
+    run = await resumeRun({ root, id: stored.id, answer: values.answer, allow: values.allow === true, ...limits, deps: { host: createHost(stored.host, { model: stored.model, effort: stored.effort }), onEvent } });
   }
   return { auto: sub, run, exit_code: run.status === "done" ? 0 : 1 };
 }

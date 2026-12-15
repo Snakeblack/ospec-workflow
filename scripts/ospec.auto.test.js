@@ -51,6 +51,17 @@ test("[REQ-idd-031] ospec auto names its subcommands and refuses a bad call befo
   assert.match(ospec(root, "auto", "resume", "--max-ai-credits", "many").stderr, /--max-ai-credits takes an amount, got "many"/);
   const main = ospec(root, "auto", "start", "--item", "x", "--json");
   assert.strictEqual(main.json.error.code, "default-branch");
+  // --effort: a level of the host's CLI, checked before the run's other conditions; only start takes it.
+  const blank = ospec(root, "auto", "start", "--item", "x", "--effort", "", "--json");
+  assert.deepStrictEqual([blank.code, blank.json.error.code], [2, "usage"]);
+  assert.match(blank.json.error.message, /--effort takes a level of the host's CLI, got ""/);
+  const codex = ospec(root, "auto", "start", "--item", "x", "--host", "codex", "--effort", "max", "--json");
+  assert.deepStrictEqual([codex.code, codex.json.error.code, codex.json.error.message], [1, "invalid-effort", 'codex takes --effort minimal, low, medium, high, xhigh, got "max"']);
+  const opencode = ospec(root, "auto", "start", "--item", "x", "--host", "opencode", "--effort", "high", "--json");
+  assert.deepStrictEqual([opencode.json.error.code, opencode.json.error.how], ["invalid-effort", "leave --effort out and name the model with the effort you want in --model"]);
+  assert.strictEqual(ospec(root, "auto", "start", "--item", "x", "--host", "github-copilot", "--effort", "none", "--json").json.error.code, "default-branch");
+  assert.strictEqual(fs.existsSync(path.join(root, ".ospec", "auto")), false, "a refused start creates no run");
+  assert.match(ospec(root, "auto", "resume", "--effort", "high").stderr, /auto resume does not take --effort/);
   assert.strictEqual(ospec(plainRoot(t), "auto", "start", "--item", "x", "--json").json.error.code, "not-a-git-repo");
 });
 

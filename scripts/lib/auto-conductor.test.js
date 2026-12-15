@@ -11,6 +11,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const { resumeRun, startRun, stopRun } = require("./auto-conductor.js");
+const { createHost } = require("./auto-hosts.js");
 const { REQUESTS_FILE, callKey } = require("./auto-permission.js");
 const { readRun, runDir, runIsRunning } = require("./auto-run.js");
 const { countTurnEnd } = require("./turn-fence.js");
@@ -77,6 +78,21 @@ function scriptedHost(turns, traits = {}) {
 }
 
 const deps = (host, events = []) => ({ host, failingCheck: () => null, onEvent: (line) => events.push(line) });
+
+// The process of Claude's real adapter, scripted: each call plays `turns` in
+// order, records its arguments, counts its turn end, as the Stop hook does,
+// and leaves the result of session s-1.
+function claudeProcess(turns, calls) {
+  return async ({ args, cwd, input, stdoutPath }) => {
+    calls.push(args);
+    const play = turns[calls.length - 1];
+    if (!play) throw new Error(`no turn ${calls.length} scripted`);
+    await play({ root: cwd, prompt: input });
+    await countTurnEnd(cwd);
+    fs.writeFileSync(stdoutPath, `${JSON.stringify({ type: "result", subtype: "success", is_error: false, session_id: "s-1", result: "", total_cost_usd: 0.01, num_turns: 1, modelUsage: {} })}\n`);
+    return { code: 0, error: null, timedOut: false, aborted: false, stderr: "", wall_ms: 1 };
+  };
+}
 
 test("[REQ-idd-031] a run works each item in a new session, answers open-facts from the recommendations and commits each closed change", async (t) => {
   const { root, git } = runProject(t);
@@ -192,6 +208,74 @@ test("[REQ-idd-031] a gate only the user answers blocks the run; resume refuses 
   assert.equal(done.status, "done");
   assert.deepEqual(host.prompts[1], { prompt: "Sí, adelante: las páginas viejas no se usan.", sessionId: "s-1" });
   assert.equal(done.block, undefined);
+});
+
+test("[REQ-idd-031] --effort is kept in the run and every Claude turn carries it, after resume too; a level the host does not list, or a host without levels, is refused before the run exists", async (t) => {
+  const { root } = runProject(t);
+  const calls = [];
+  const run = claudeProcess([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop the old pages");
+    },
+    ({ root: cwd, prompt }) => {
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--resolve", "--answer", prompt, "--source", "user");
+      writeFile(cwd, "src/pages.txt", "2");
+      closeChange(cwd, "fix-readme");
+    },
+  ], calls);
+  const claude = (options) => createHost("claude", { ...options, baseEnv: SESSION_ENV, resolveExecutable: () => "claude", run });
+  const refused = (promise, message, how) => assert.rejects(promise, (error) => error.code === "invalid-effort" && message.test(error.message) && how.test(error.how));
+
+  await refused(startRun({ root, items: ["x"], host: "claude", effort: "turbo", deps: deps(claude({ effort: "turbo" })) }), /^claude takes --effort low, medium, high, xhigh, max, got "turbo"$/, /^pass one of low, medium, high, xhigh, max, or leave --effort out$/);
+  // A level is compared as given.
+  await refused(startRun({ root, items: ["x"], host: "claude", effort: "High", deps: deps(claude({ effort: "High" })) }), /got "High"/, /pass one of/);
+  await refused(startRun({ root, items: ["x"], host: "claude", effort: " high", deps: deps(claude({ effort: " high" })) }), /got " high"/, /pass one of/);
+  const cursor = createHost("cursor", { effort: "high", resolveExecutable: () => "cursor-agent", run });
+  await refused(startRun({ root, items: ["x"], host: "cursor", effort: "high", deps: deps(cursor) }), /^cursor takes no --effort: the name of its model carries the effort$/, /in --model$/);
+  assert.equal(fs.existsSync(path.join(root, ".ospec", "auto")), false, "no run is created");
+  assert.equal(calls.length, 0);
+
+  const blocked = await startRun({ root, items: ["Fix the typo."], host: "claude", effort: "high", deps: deps(claude({ effort: "high" })) });
+  assert.equal(blocked.status, "blocked");
+  // ospec auto resume creates the host from the run's record.
+  const stored = readRun(root, blocked.id);
+  assert.deepEqual([stored.model, stored.effort], [null, "high"]);
+  const done = await resumeRun({ root, answer: "Sí, adelante.", deps: deps(claude({ model: stored.model, effort: stored.effort })) });
+  assert.equal(done.status, "done");
+  assert.equal(calls.length, 2);
+  for (const args of calls) assert.deepEqual(args.slice(6, 8), ["--effort", "high"], args.join(" "));
+  assert.deepEqual(calls[1].slice(-2), ["--resume", "s-1"]);
+});
+
+test("[REQ-idd-031] a run recorded before --effort keeps its schema and resumes with no effort on its turns", async (t) => {
+  const { root } = runProject(t);
+  const calls = [];
+  const run = claudeProcess([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop the old pages");
+    },
+    ({ root: cwd, prompt }) => {
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--resolve", "--answer", prompt, "--source", "user");
+      writeFile(cwd, "src/pages.txt", "2");
+      closeChange(cwd, "fix-readme");
+    },
+  ], calls);
+  const blocked = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(createHost("claude", { baseEnv: SESSION_ENV, resolveExecutable: () => "claude", run })) });
+  assert.equal(blocked.effort, null);
+  const file = path.join(runDir(root, blocked.id), "run.json");
+  const { effort: _effort, ...old } = JSON.parse(fs.readFileSync(file, "utf8"));
+  fs.writeFileSync(file, JSON.stringify(old));
+
+  // ospec auto resume creates the host from the run's record, which names no effort.
+  const stored = readRun(root, blocked.id);
+  assert.deepEqual([stored.schema, "effort" in stored], ["ospec-auto-run/v1", false]);
+  const done = await resumeRun({ root, answer: "Sí.", deps: deps(createHost(stored.host, { model: stored.model, effort: stored.effort, baseEnv: SESSION_ENV, resolveExecutable: () => "claude", run })) });
+  assert.equal(done.status, "done");
+  assert.deepEqual(calls.map((args) => args.includes("--effort")), [false, false]);
+  assert.deepEqual(calls[1], ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--resume", "s-1"]);
+  assert.equal(readRun(root, blocked.id).schema, "ospec-auto-run/v1");
 });
 
 test("[REQ-idd-031] a call ospec's guard stops blocks the run at permission; --allow approves exactly that call for the next turn and --answer alone declines it", async (t) => {

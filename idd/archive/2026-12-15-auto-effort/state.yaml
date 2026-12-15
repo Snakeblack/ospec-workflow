@@ -1,0 +1,702 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-effort",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.141 `auto-effort` de docs/roadmaps/harness-evolution.md (su sección «### E1.141», hallazgo H-8 de docs/analysis/2026-12-10-harness-audit.md) como un cambio IDD con id `auto-effort`, cumpliendo su Alcance y su «Hecho cuando». Dentro del cambio, antes del último `ospec check`: pon su fila de la tabla «Estado y orden» de docs/roadmaps/harness-evolution.md en `done` con lo que hizo y actualiza la documentación que afecte (handbook/, openspec/specs/, skills/). Escribe el resumen del intent en español, en minúscula, en infinitivo y en menos de 70 caracteres. Antes de `ospec close`, registra el mensaje de commit con `ospec record commit-message`: asunto Conventional Commits en español con ámbito (por ejemplo `feat(idd): …` o `fix(skills): …`) y un cuerpo que dice por qué y, en viñetas, qué cambia, citando el ítem del roadmap. Fija la línea del changelog con `ospec record changelog --change <id> --line \"<frase>\"`, en el estilo de las entradas de CHANGELOG.md: una frase que dice qué cambia para quien usa ospec, con el ítem del roadmap entre paréntesis. Resuelve en el mismo cambio lo que nazca de él: no dejes fuera como pendiente un caso relacionado. Haz el cambio más pequeño que cumpla el «Hecho cuando». No escribas en ningún fichero un ejemplo literal con forma de secreto. La entrega (push, PR, versión y release) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-15T22:06:07.436Z",
+    "kind": "feature",
+    "summary": "fijar el effort de cada sesión de ospec auto con --effort",
+    "acceptance": "Con un host simulado, ospec auto start --effort high lanza cada turno de Claude con --effort high, también tras ospec auto resume; un nivel no admitido o un host sin effort se rechaza al arrancar sin crear la ejecución; sin --effort, los argumentos son los de hoy."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué niveles acepta --effort en cada host y cómo se comparan? Propuesta: la lista de la ayuda de cada CLI, comparada tal cual, sin recortar ni pasar a minúsculas: claude low|medium|high|xhigh|max, codex minimal|low|medium|high|xhigh, github-copilot none|minimal|low|medium|high|xhigh|max, antigravity none|low|medium|high|xhigh|max; --effort \"\" es un error de uso."
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 2597,
+          "sha256": "150058fad1fcfd71870ff379b200616dbcd5ec93b7767db1a939028353ff439a"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/auto-conductor.js",
+          "line": 604,
+          "sha256": "f29cc924ce1f3cc1df3008d698bc4bc0b9feab33e156ccdb6b00d9fa328ca744"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/auto-conductor.js",
+          "line": 620,
+          "sha256": "e8e4955ca1a4d7c3c0df05f0b53149c7bb94914083ae68e36b5309fd9edd89ac"
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué hace --effort en los hosts que no son Claude y con qué código se rechaza? Propuesta: traducirlo donde el host tiene opción propia (codex -c model_reasoning_effort=<nivel>, github-copilot --reasoning-effort <nivel>, antigravity --effort <nivel>), rechazarlo en cursor y opencode, que lo llevan en el nombre del modelo de --model, y rechazar con un código nuevo invalid-effort antes de crear la ejecución."
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/auto-host-antigravity.js",
+      "scripts/lib/auto-host-antigravity.test.js",
+      "scripts/lib/auto-host-codex.js",
+      "scripts/lib/auto-host-codex.test.js",
+      "scripts/lib/auto-host-copilot.js",
+      "scripts/lib/auto-host-copilot.test.js",
+      "scripts/lib/auto-hosts.js",
+      "scripts/lib/auto-hosts.test.js",
+      "scripts/lib/idd-refusals.js",
+      "scripts/ospec.auto.test.js",
+      "scripts/ospec.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Cada adaptador declara efforts, los niveles que admite su CLI; el conductor rechaza --effort con invalid-effort antes de crear la ejecución cuando el host no declara la lista o el nivel no está en ella.",
+      "La ejecución guarda effort en run.json junto a model, y resume crea el host con el valor guardado, como hoy con --model.",
+      "resume no vuelve a validar el effort guardado en run.json: viene de un start que ya lo validó, igual que --model."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1187
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1187
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1187
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, cli, idd-engine: ADR 0003, 0004, 0005, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1187
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/auto-host-antigravity.js imports scripts/lib/headless-session.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1188
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La validación del effort contra la lista de cada host y su paso a cada turno los decide el CLI (auto-conductor y adaptadores), con tests en auto-conductor.test.js y auto-host*.test.js; ninguna skill describe la regla."
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia las señales ni las obligaciones que derivan la ceremonia."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "No cambia el cierre ni la evidencia que exige; el conductor sigue confirmando solo un cambio archivado por ospec close."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas: solo node y los CLI de cada host, que ya lanzaba."
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No toca idd/ ni openspec/changes/; el effort vive en .ospec/auto/<run>/run.json."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No cambia las respuestas delegadas: el effort solo fija cómo corre la sesión del host."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No cambia la construcción delegada en el worker."
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No cambia la lectura previa delegada en el explorador."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "resume crea el host con el effort guardado en run.json, así que la sesión reanudada corre con el mismo effort; una ejecución anterior sin effort se reanuda sin él."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "No añade llamadas de red al CLI, los hooks ni las skills: el effort es un argumento más del CLI del host."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La regla de --effort la decide el CLI (refuseEffort en scripts/lib/auto-conductor.js y la lista efforts de cada adaptador), con tests en scripts/lib/auto-conductor.test.js (REQ-idd-031), scripts/ospec.auto.test.js y los tests de cada adaptador; ninguna skill describe la regla.",
+      "recorded_at": "2026-12-15T22:19:06.185Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff solo añade argumentos a los procesos de host que ya lanzaba el conductor y una validación local; no añade llamadas de red al CLI, a los hooks ni a las skills (grep de fetch, http y net sobre el diff de scripts/ sin resultados).",
+      "recorded_at": "2026-12-15T22:19:06.397Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1187,
+      "recommendations": [
+        {
+          "question": "¿Qué niveles acepta --effort en cada host y cómo se comparan? Propuesta: la lista de la ayuda de cada CLI, comparada tal cual, sin recortar ni pasar a minúsculas: claude low|medium|high|xhigh|max, codex minimal|low|medium|high|xhigh, github-copilot none|minimal|low|medium|high|xhigh|max, antigravity none|low|medium|high|xhigh|max; --effort \"\" es un error de uso.",
+          "answer": "La lista que da la ayuda de cada CLI, comparada tal cual, sin recortar ni pasar a minúsculas: claude low|medium|high|xhigh|max, codex minimal|low|medium|high|xhigh (sin max, que su referencia de configuración no recoge), github-copilot none|minimal|low|medium|high|xhigh|max, antigravity none|low|medium|high|xhigh|max. Un nivel fuera de la lista se rechaza nombrando los admitidos; --effort \"\" es un error de uso."
+        },
+        {
+          "question": "¿Qué hace --effort en los hosts que no son Claude y con qué código se rechaza? Propuesta: traducirlo donde el host tiene opción propia (codex -c model_reasoning_effort=<nivel>, github-copilot --reasoning-effort <nivel>, antigravity --effort <nivel>), rechazarlo en cursor y opencode, que lo llevan en el nombre del modelo de --model, y rechazar con un código nuevo invalid-effort antes de crear la ejecución.",
+          "answer": "Traducirlo donde el host tiene opción propia: codex -c model_reasoning_effort=<nivel> (antes de resume), github-copilot --reasoning-effort <nivel> y antigravity --effort <nivel>. Rechazarlo en cursor y opencode, que llevan el effort en el nombre del modelo, con un arreglo que dice que lo pongan en --model. El rechazo usa un código nuevo invalid-effort, con su entrada en idd-refusals y en REQ-idd-031, y llega antes de crear la ejecución."
+        }
+      ],
+      "answer": "¿Qué niveles acepta --effort en cada host y cómo se comparan? Propuesta: la lista de la ayuda de cada CLI, comparada tal cual, sin recortar ni pasar a minúsculas: claude low|medium|high|xhigh|max, codex minimal|low|medium|high|xhigh, github-copilot none|minimal|low|medium|high|xhigh|max, antigravity none|low|medium|high|xhigh|max; --effort \"\" es un error de uso. → La lista que da la ayuda de cada CLI, comparada tal cual, sin recortar ni pasar a minúsculas: claude low|medium|high|xhigh|max, codex minimal|low|medium|high|xhigh (sin max, que su referencia de configuración no recoge), github-copilot none|minimal|low|medium|high|xhigh|max, antigravity none|low|medium|high|xhigh|max. Un nivel fuera de la lista se rechaza nombrando los admitidos; --effort \"\" es un error de uso.\n¿Qué hace --effort en los hosts que no son Claude y con qué código se rechaza? Propuesta: traducirlo donde el host tiene opción propia (codex -c model_reasoning_effort=<nivel>, github-copilot --reasoning-effort <nivel>, antigravity --effort <nivel>), rechazarlo en cursor y opencode, que lo llevan en el nombre del modelo de --model, y rechazar con un código nuevo invalid-effort antes de crear la ejecución. → Traducirlo donde el host tiene opción propia: codex -c model_reasoning_effort=<nivel> (antes de resume), github-copilot --reasoning-effort <nivel> y antigravity --effort <nivel>. Rechazarlo en cursor y opencode, que llevan el effort en el nombre del modelo, con un arreglo que dice que lo pongan en --model. El rechazo usa un código nuevo invalid-effort, con su entrada en idd-refusals y en REQ-idd-031, y llega antes de crear la ejecución.",
+      "source": "delegated",
+      "run": "auto-20261215-215542",
+      "resolved_at": "2026-12-15T22:06:27.964Z",
+      "resolved_turn": 1188
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-15T22:13:44.453Z",
+      "detail": {
+        "run": "run-1",
+        "tree": "sha256:76492544d9d6131e86010954057144f3de86135084b4db55f034df400404b299",
+        "plan": "run.json gana el campo effort sin cambiar su esquema ospec-auto-run/v1: una ejecución registrada antes no lo tiene, se lee igual y se reanuda sin effort en sus turnos, como hoy; un ospec anterior ignora el campo y reanuda sin effort. Para volver atrás basta con la versión anterior: no hay que reescribir ningún run.json."
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "detail": {
+        "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+        "runs": [
+          "run-2"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "detail": {
+        "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+        "check": "ev-2",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-host-antigravity.test.js",
+          "scripts/lib/auto-host-codex.test.js",
+          "scripts/lib/auto-host-copilot.test.js",
+          "scripts/lib/auto-hosts.test.js",
+          "scripts/ospec.auto.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+        "fitness": [
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-15T22:16:25.873Z",
+      "detail": {
+        "run": "run-12",
+        "tree": "sha256:961514238a535f86304d1e9ef6d6963b3c1a9a6bac1b168e5c5812df803bb1d3",
+        "plan": "run.json gana el campo effort sin cambiar su esquema ospec-auto-run/v1: una ejecución registrada antes no lo tiene, se lee igual y se reanuda sin effort en sus turnos, como hoy; un ospec anterior ignora el campo y reanuda sin effort. Para volver atrás basta con la versión anterior: no hay que reescribir ningún run.json."
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "detail": {
+        "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "detail": {
+        "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+        "check": "ev-6",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-host-antigravity.test.js",
+          "scripts/lib/auto-host-codex.test.js",
+          "scripts/lib/auto-host-copilot.test.js",
+          "scripts/lib/auto-hosts.test.js",
+          "scripts/ospec.auto.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T22:19:08.583Z"
+    }
+  ],
+  "base": "f2f170a4b26b470621369aaffcc64f904839a94e",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d98e85039911162de08262a18557c5913255fd4a7094788d7caa8f7658770772",
+      "tree": "sha256:76492544d9d6131e86010954057144f3de86135084b4db55f034df400404b299",
+      "recorded_at": "2026-12-15T22:13:44.453Z",
+      "tests": 25,
+      "tests_passed": 25,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:13271a8603d0f52cf16f5c3ba7499a4fd2b9d9bad383970c7a0296a77afc1a51",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "tests": 5496,
+      "tests_passed": 5490,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:73104ef0dc0792d426b6656030b0ea04f6ab088898747dc83051675ecae48fa9",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2a2f6dabc98eae60553cec5241117b8beb67f0ea6c7db001cd6ee94a291cf7ca",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:10684bebbc3670c5d958e0d8b9fb322bf3fa2d1eab3cf06b17638ee981190adc",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d42d74b9850dd3c1517b97a52b0becb94a399f5ea06ef5a1a8718f77a991afe8",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6beda7acd52c675d1b236218ce1f6d3eb38e38a824168225e765c659a929263d",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b5d2d1fa68bcc3c1c320e07041876ac22b1c6f5cc5763b0e53288fd25d207286",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f91d788e2fc763807c65ab5b1f779c94ebd1bab5447c55c61865c4b70623041b",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f6f45f8de5a0926fa27edc8b38cc367b9c0c3048435d87bcb95d3137b3132c4b",
+      "tree": "sha256:1d705d45a838fc18a9aa27ec95dbefc324d5b3008114eece5f2761bdcaec9788",
+      "recorded_at": "2026-12-15T22:15:38.827Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f23411dc43a30864d9959d46b0db013d20904569ac9a5b409216879d63c3db50",
+      "tree": "sha256:961514238a535f86304d1e9ef6d6963b3c1a9a6bac1b168e5c5812df803bb1d3",
+      "recorded_at": "2026-12-15T22:16:25.873Z",
+      "tests": 25,
+      "tests_passed": 25,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:831653b8cba1dd7794122bd403b21e4eaeab631af2782a9983c89f23d391619a",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "tests": 5496,
+      "tests_passed": 5490,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c29ec4e01fab2b526e7ba1f4d79ed5caebafc5e68e6924fde2d51f9f05873cd1",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e5ad545c8d5b6586a6acfbaf8d6c21cfc012a372903e10ea99eae0a4d1c6a79f",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5328685cbdf8231f58289e2b2c46db5b98b9751a239b0312dff2aef37b57db0c",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4592d2b1123dc6554f7e1d299a4b4f5bf57be99b4083e637bcf136ca36213168",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:66ddf5ae2ab9db913647f4e6c1abf1e33d3505fabaef9b72bd0aed9c7f24ae92",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:44203d17b68d4cb7f97fcbe1fe5c30c0c3c75b2fda4a64abcf318740315284c8",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fa8e0b30c5a235dc1379c0b09153942639e5237041005cd49b4236339e24cf7a",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6d2686f3887ab24c8ab00259a1b2ec2e4a44fa6b596abdce5d9c8c461725957e",
+      "tree": "sha256:e0c9c6d33ba8f0ec0a5412e38a24b5f120e369d774b330119f05253636f3c61e",
+      "recorded_at": "2026-12-15T22:18:17.704Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    }
+  ],
+  "changelog_line": "`ospec auto start --effort <nivel>` fija el effort de cada sesión de la ejecución, también al reanudar, en Claude Code, Codex, GitHub Copilot y Antigravity, y rechaza con `invalid-effort` un nivel que el host no admite o un host sin effort (E1.141)",
+  "commit_message": {
+    "subject": "feat(idd): fijar el effort de cada sesión de ospec auto con --effort",
+    "body": "Ninguna ruta de Claude fijaba el effort: ospec auto no tenía --effort y claude -p usaba el de Claude Code o el de los ajustes del usuario (hallazgo H-8 de E4.19). E1.141 da al usuario esa elección para la sesión sin interfaz, como --model.\n\n- ospec auto start --effort <nivel> guarda el effort en run.json junto al modelo, y cada turno lo lleva, también tras resume: --effort en Claude Code y Antigravity, -c model_reasoning_effort=<nivel> antes de resume en Codex y --reasoning-effort en GitHub Copilot.\n- Cada adaptador declara en efforts los niveles que lista la ayuda de su CLI, comparados tal cual; un nivel fuera de la lista, o --effort en Cursor y OpenCode, que llevan el effort en el nombre del modelo, se rechaza con invalid-effort antes de crear la ejecución.\n- --effort vacío es un error de uso; sin --effort los argumentos de cada turno no cambian, y una ejecución anterior se reanuda sin effort.\n- REQ-idd-031, idd-refusals, el handbook y la matriz de capacidades lo recogen; la fila de E1.141 del roadmap pasa a done."
+  },
+  "closed_at": "2026-12-15T22:19:08.583Z"
+}

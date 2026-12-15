@@ -19,6 +19,7 @@ const apiError = (status, code, text) => JSON.stringify({ type: "error", status,
 test("[REQ-idd-031] a Codex turn runs codex exec with --approve-for-me and resumes its session with the options before resume", () => {
   assert.deepEqual(codexTurnArgs(), ["exec", "--json", "--approve-for-me", "-"]);
   assert.deepEqual(codexTurnArgs({ model: "gpt-5.5-codex", sessionId: "01a2" }), ["exec", "--json", "--approve-for-me", "--model", "gpt-5.5-codex", "resume", "01a2", "-"]);
+  assert.deepEqual(codexTurnArgs({ effort: "high", sessionId: "01a2" }), ["exec", "--json", "--approve-for-me", "-c", "model_reasoning_effort=high", "resume", "01a2", "-"]);
 });
 
 test("[REQ-idd-031] Codex events give the session, the last message and the turn's tokens, cached input counted once", () => {

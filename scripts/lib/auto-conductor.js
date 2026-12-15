@@ -561,6 +561,14 @@ function limitsFrom({ maxTurns, maxCostUsd, maxTokens, maxAiCredits }, base, hos
   return limits;
 }
 
+// --effort takes a level of the host's own list; a host without one, as
+// Cursor and OpenCode, whose model names carry the effort, takes none.
+function refuseEffort(effort, host) {
+  if (effort === null) return;
+  if (!host.efforts) throw new AutoError("invalid-effort", `${host.name} takes no --effort: the name of its model carries the effort`, "leave --effort out and name the model with the effort you want in --model");
+  if (!host.efforts.includes(effort)) throw new AutoError("invalid-effort", `${host.name} takes --effort ${host.efforts.join(", ")}, got ${JSON.stringify(effort)}`, `pass one of ${host.efforts.join(", ")}, or leave --effort out`);
+}
+
 function refuseHost(name) {
   const reason = unavailableReason(name);
   if (reason) throw new AutoError("host-unavailable", `ospec auto cannot drive ${JSON.stringify(name)}: ${reason}`);
@@ -572,16 +580,18 @@ function refuseActive(run) {
 
 /**
  * Starts a run of `items` on `host` and drives it until it is done or stops.
- * `deps.host` is the host adapter (auto-hosts.js); the other deps default to
- * the real git, ospec, checks and clock.
+ * `deps.host` is the host adapter (auto-hosts.js), created with the run's
+ * model and effort; the other deps default to the real git, ospec, checks
+ * and clock.
  */
-async function startRun({ root, items, host, model = null, maxTurns, maxCostUsd, maxTokens, maxAiCredits, deps: given = {} }) {
+async function startRun({ root, items, host, model = null, effort = null, maxTurns, maxCostUsd, maxTokens, maxAiCredits, deps: given = {} }) {
   const deps = dependencies(root, given);
   refuseHost(host);
   if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS) throw new AutoError("invalid-items", `a run takes 1 to ${MAX_ITEMS} items, got ${items?.length ?? 0}`);
   const blank = items.findIndex((text) => typeof text !== "string" || text.trim() === "");
   if (blank !== -1) throw new AutoError("invalid-items", `item ${blank + 1} is empty: each --item is the request of one change`);
   const limits = limitsFrom({ maxTurns, maxCostUsd, maxTokens, maxAiCredits }, DEFAULT_LIMITS, deps.host);
+  refuseEffort(effort, deps.host);
   const kind = spendOf(deps.host);
   const active = activeRun(root, deps.alive);
   if (active) refuseActive(active);
@@ -602,6 +612,7 @@ async function startRun({ root, items, host, model = null, maxTurns, maxCostUsd,
     id: newRunId(created),
     host,
     model,
+    effort,
     branch,
     limits,
     spend: kind,

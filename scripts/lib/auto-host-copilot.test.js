@@ -19,6 +19,7 @@ const result = (sessionId, exitCode = 0) => ({ type: "result", sessionId, exitCo
 test("[REQ-idd-031] a Copilot turn allows every tool and its own home, never asks, resumes its session and takes what is left of the credit cap from 30 credits up", () => {
   assert.deepEqual(copilotTurnArgs({ home: "/home/u/.copilot" }), ["--output-format", "json", "--allow-all-tools", "--add-dir", "/home/u/.copilot", "--no-ask-user"]);
   assert.deepEqual(copilotTurnArgs({ home: "/h", model: "gpt-5.5", sessionId: "e13d", budgetCredits: 41.7 }).slice(6), ["--model", "gpt-5.5", "--resume", "e13d", "--max-ai-credits", "41"]);
+  assert.deepEqual(copilotTurnArgs({ home: "/h", effort: "minimal", sessionId: "e13d" }).slice(6), ["--reasoning-effort", "minimal", "--resume", "e13d"]);
   // Copilot refuses a cap below 30 credits: the run checks it between turns.
   assert.deepEqual(copilotTurnArgs({ home: "/h", budgetCredits: 29.9 }), copilotTurnArgs({ home: "/h" }));
 });

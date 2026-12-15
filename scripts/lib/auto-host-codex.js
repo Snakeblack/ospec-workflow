@@ -7,7 +7,8 @@
 // Codex reports the tokens of each turn and no cost, so the run caps tokens.
 // `codex exec` runs only the hooks approved in `/hooks`, so the conductor
 // counts each turn end itself. Codex logs to stderr, and its errors come in
-// the events, so a failure leaves those log lines out.
+// the events, so a failure leaves those log lines out. The run's effort goes
+// in `-c model_reasoning_effort`, whose levels Codex's configuration lists.
 
 const { headlessTurn, resolveCli, sessionEnv } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
@@ -15,13 +16,15 @@ const { parseEvents, runProcess } = require("./headless-session.js");
 const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const QUOTA = /usage[ _]limit|rate[ _]limit|quota|insufficient[ _]quota|"status":\s*429/i;
 const LOG_LINE = /^\d{4}-\d{2}-\d{2}T\S+\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s/;
+const EFFORTS = Object.freeze(["minimal", "low", "medium", "high", "xhigh"]);
 
-function codexTurnArgs({ model = null, sessionId = null } = {}) {
+function codexTurnArgs({ model = null, effort = null, sessionId = null } = {}) {
   return [
     "exec",
     "--json",
     "--approve-for-me",
     ...(model ? ["--model", model] : []),
+    ...(effort ? ["-c", `model_reasoning_effort=${effort}`] : []),
     ...(sessionId ? ["resume", sessionId] : []),
     "-",
   ];
@@ -58,7 +61,7 @@ function summarizeCodexTurn(bytes) {
   return { session_id: sessionId, final_text: text, cost_usd: 0, tokens, is_error: false, quota_exhausted: false };
 }
 
-function createCodexHost({ model = null, baseEnv = process.env, resolveExecutable = () => resolveCli("codex"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS } = {}) {
+function createCodexHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = () => resolveCli("codex"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS } = {}) {
   let executable = null;
   const resolve = () => {
     executable = executable || resolveExecutable();
@@ -69,8 +72,8 @@ function createCodexHost({ model = null, baseEnv = process.env, resolveExecutabl
     return { ...result, stderr: String(result.stderr || "").split("\n").filter((line) => !LOG_LINE.test(line)).join("\n") };
   };
   const turn = ({ cwd, prompt, sessionId = null, transcriptPath, signal = null, vars = {} }) =>
-    headlessTurn({ run: withoutLogs, executable: resolve(), args: codexTurnArgs({ model, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeCodexTurn);
-  return { name: "codex", reportsCost: false, reviewsActions: true, countsTurnEnds: false, resolve, turn, resumeCommand: (sessionId) => `codex resume ${sessionId}` };
+    headlessTurn({ run: withoutLogs, executable: resolve(), args: codexTurnArgs({ model, effort, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeCodexTurn);
+  return { name: "codex", reportsCost: false, reviewsActions: true, countsTurnEnds: false, efforts: EFFORTS, resolve, turn, resumeCommand: (sessionId) => `codex resume ${sessionId}` };
 }
 
 module.exports = { codexTurnArgs, createCodexHost, summarizeCodexTurn };
