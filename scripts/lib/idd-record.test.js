@@ -237,6 +237,50 @@ test("a feature owes a question once a risk signal joins its cites, and asks it 
   assert.strictEqual(unaskedRisk(recordSignal(opened(), signal).state), null);
 });
 
+// E1.117: the UI categories a feature lacks join it once the change touches a
+// UI file; everything else it recorded stays.
+test("a recorded feature takes only the UI categories it lacks, and a question of them opens open-facts (E1.117)", () => {
+  const { UI_CATEGORY_IDS, citedCoverage } = require("./idd-facts.js");
+  const all = citedCoverage();
+  const core = all.filter((entry) => !UI_CATEGORY_IDS.includes(entry.category));
+  const cited = recordIntent(null, { ...FEATURE, coverage: core }).state;
+  assert.strictEqual(recordIntent(cited, { ...FEATURE, coverage: core }).changed, false);
+
+  // Cited, they join without a gate.
+  const joined = recordIntent(cited, { ...FEATURE, coverage: all });
+  assert.strictEqual(joined.changed, true);
+  assertValid(joined.state);
+  assert.deepStrictEqual(joined.state.facts.coverage, all);
+  assert.deepStrictEqual(joined.state.gates, []);
+
+  // Asked, they open open-facts, after the answer to what was already asked.
+  const ask = (coverage, category, question) => coverage.map((entry) => (entry.category === category ? { category, question } : entry));
+  const asking = ask(core, "inputs", "¿Se admiten más de 200 códigos?");
+  const open = recordIntent(null, { ...FEATURE, coverage: asking }).state;
+  const withUi = ask(ask(all, "inputs", "¿Se admiten más de 200 códigos?"), "url-state", '¿El código va en "?code="?');
+  assertCode(() => recordIntent(open, { ...FEATURE, coverage: withUi }), "open-facts-open");
+  const answered = recordGate(open, { id: "open-facts", action: "resolve", answer: "No.", source: "user" }).state;
+  const { state } = recordIntent(answered, { ...FEATURE, coverage: withUi });
+  assertValid(state);
+  assert.deepStrictEqual(state.gates, [
+    answered.gates[0],
+    { id: "open-facts", status: "open", reason: "the change touches a UI file: url-state joins the feature, and the questions already answered keep their answer" },
+  ]);
+
+  // Nothing recorded changes or leaves with them, nor the intent.
+  assertCode(() => recordIntent(answered, { ...FEATURE, coverage: ask(withUi, "copy", '¿Dice "código caducado"?') }), "intent-conflict");
+  assertCode(() => recordIntent(answered, { ...FEATURE, coverage: all }), "intent-conflict");
+  assertCode(() => recordIntent(joined.state, { ...FEATURE, coverage: core }), "intent-conflict");
+  assertCode(() => recordIntent(cited, { ...FEATURE, summary: "Other codes.", coverage: all }), "intent-conflict");
+
+  // A risk signal that owes its question takes it from a UI category too.
+  const signal = { id: "persistent-data", reason: "persistent data: touches db/migrations/001.sql", source: "diff" };
+  const risky = recordIntent(recordSignal(cited, signal).state, { ...FEATURE, coverage: ask(all, "accessibility", "¿El aviso se lee con role=alert?") }).state;
+  assertValid(risky);
+  assert.strictEqual(unaskedRisk(risky), null);
+  assert.deepStrictEqual(risky.gates, [{ id: "open-facts", status: "open", reason: `${signal.reason}: ${RISK_ASKS}` }]);
+});
+
 test("no open facts records the basis and opens no gate", () => {
   const { state } = recordIntent(null, { ...FEATURE, kind: "bug", ...NO_OPEN_FACTS });
   assertValid(state);

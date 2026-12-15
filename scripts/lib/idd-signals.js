@@ -11,6 +11,7 @@ const crypto = require("node:crypto");
 const { classifyChange } = require("./change-classification.js");
 const { SIGNALS, isIntentAmbiguous } = require("./idd-contract.js");
 const { classifyContractPaths } = require("./idd-contracts.js");
+const { CORE_CATEGORY_IDS, UI_CATEGORY_IDS, missingUiCategories, recordedFeatureCommand } = require("./idd-facts.js");
 const { IMPACT_SIGNALS, isBuildScript, isExcluded, matchImpact, normalizePath } = require("./idd-impact.js");
 const { IRREVERSIBLE_PREFIX, IddRecordError, recordGate, recordPlan, recordReferences, recordSignal } = require("./idd-record.js");
 const { derivedReferences, resolveReferences } = require("./idd-knowledge.js");
@@ -709,11 +710,13 @@ function citesOutsidePlan(state, diff) {
 
 /**
  * What `ospec check` and `ospec close` refuse before anything else (E1.44):
- * a kind the diff contradicts, then a cite outside the plan. Each refusal
- * carries the command that raises the ceremony. A refactor that only removes
- * documentation lines that read like a contract is returned as `removal`
- * when `openRemoval` lets the caller open contract-removal for the user's
- * answer, as ospec check does; otherwise it is refused, naming that check.
+ * a kind the diff contradicts, a cite outside the plan, then a UI file of the
+ * plan or the diff whose categories the feature left out (E1.117). Each
+ * refusal carries the command that raises the ceremony. A refactor that only
+ * removes documentation lines that read like a contract is returned as
+ * `removal` when `openRemoval` lets the caller open contract-removal for the
+ * user's answer, as ospec check does; otherwise it is refused, naming that
+ * check.
  */
 function requireDeclaredCeremony(state, { diff, contractPatterns, openRemoval = false }) {
   const mismatch = kindMismatch(state.intent, diff, contractPatterns, state.gates);
@@ -722,7 +725,7 @@ function requireDeclaredCeremony(state, { diff, contractPatterns, openRemoval = 
     const error = new IddRecordError("kind-mismatch", mismatch.reason);
     error.how =
       `ospec record intent --change ${state.change} --kind <${mismatch.kinds.join("|")}> --summary "<what>" --acceptance "<observable result>" ` +
-      'with its open facts (--open-fact "<question>", or --no-open-facts --basis "<why>"; a feature covers the seven categories): the kind may only rise';
+      `with its open facts (--open-fact "<question>", or --no-open-facts --basis "<why>"; a feature covers ${CORE_CATEGORY_IDS.join(", ")}, and ${UI_CATEGORY_IDS.join(" and ")} with a UI file): the kind may only rise`;
     if (mismatch.answerable) {
       error.how += `. If the removed lines only read like a contract, ospec check --change ${state.change} opens contract-removal for the user's answer instead`;
     }
@@ -738,6 +741,14 @@ function requireDeclaredCeremony(state, { diff, contractPatterns, openRemoval = 
     const cites = outside.map((cite) => `${cite.category}=${cite.path}:${cite.line}`).join(", ");
     const error = new IddRecordError("cite-outside-plan", `${cites} cites a file that is neither in the plan nor in the diff`);
     error.how = `ospec signals --change ${state.change} ${[...new Set(outside.map((cite) => `--path ${cite.path}`))].join(" ")}, when the change works on it`;
+    throw error;
+  }
+  const ui = missingUiCategories(state.facts, [...(state.plan?.paths || []), ...(diff.paths || [])]);
+  if (ui) {
+    const error = new IddRecordError("facts-undeclared", `${ui.file} is a UI file: the feature must cover ${ui.missing.join(", ")}`);
+    error.how =
+      `${recordedFeatureCommand(state)} ${ui.missing.map((id) => `--open-fact ${id}:"<question>"`).join(" ")}: ` +
+      "each one may be a --cite <category>=<path:line> or a --quote instead; the categories already recorded stay as they are, and a question opens open-facts";
     throw error;
   }
   return { removal };

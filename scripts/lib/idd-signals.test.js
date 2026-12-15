@@ -14,7 +14,7 @@ const { SIGNALS } = require("./idd-contract.js");
 const { IMPACT_SIGNALS, resolvePatterns } = require("./idd-impact.js");
 const { recordGate, recordIntent, recordSignal } = require("./idd-record.js");
 const { resolveContractPatterns } = require("./idd-contracts.js");
-const { FLOOR_SIGNALS, IRREVERSIBLE_OPERATIONS, addedTests, applyDerivation, citesOutsidePlan, classifyPath, deriveSignals, kindMismatch, removedContractHits } = require("./idd-signals.js");
+const { FLOOR_SIGNALS, IRREVERSIBLE_OPERATIONS, addedTests, applyDerivation, citesOutsidePlan, classifyPath, deriveSignals, kindMismatch, removedContractHits, requireDeclaredCeremony } = require("./idd-signals.js");
 
 const FIXTURES_DIR = path.join(__dirname, "..", "fixtures", "idd");
 
@@ -710,6 +710,32 @@ function openChange(kind = "feature") {
   }
   return recordIntent(null, input).state;
 }
+
+// E1.117: what a feature left out of its coverage is owed once its plan or
+// its diff touches a UI file.
+test("a feature without the UI categories is refused once its plan or its diff touches a UI file", () => {
+  const contractPatterns = resolveContractPatterns({});
+  const refusal = (state, paths) => {
+    try {
+      requireDeclaredCeremony(state, { diff: { paths, addedLines: {}, removedLines: {} }, contractPatterns });
+      return null;
+    } catch (error) {
+      return error;
+    }
+  };
+  const all = openChange();
+  const core = structuredClone(all);
+  core.facts.coverage = core.facts.coverage.filter((entry) => !["url-state", "accessibility"].includes(entry.category));
+  const planned = { ...core, plan: { paths: ["src/cli.js", "web/app.css"], work_units: 1, decision: false, operations: [] } };
+
+  for (const refused of [refusal(core, ["src/cli.js", "web/app.css"]), refusal(planned, ["src/cli.js"])]) {
+    assert.deepStrictEqual([refused?.code, refused?.message], ["facts-undeclared", "web/app.css is a UI file: the feature must cover url-state, accessibility"]);
+    assert.ok(refused.how.startsWith('ospec record intent --change c --kind feature --summary "s" --acceptance "a" --open-fact url-state:"<question>" --open-fact accessibility:"<question>": '), refused.how);
+  }
+  assert.strictEqual(refusal(core, ["src/cli.js", "README.md"]), null);
+  assert.strictEqual(refusal(all, ["web/app.css"]), null);
+  assert.strictEqual(refusal(openChange("bug"), ["web/app.css"]), null);
+});
 
 test("applyDerivation records new signals and gates and is idempotent", () => {
   const derivation = deriveSignals({

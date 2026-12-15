@@ -259,14 +259,18 @@ test("project next picks the only open change, asks to choose among several, or 
       'ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" ((--open-fact "<question>")... | --no-open-facts --basis "<why>")',
     feature: { command: featureCommand(), how: COVERAGE_RULES, categories: ["inputs", "uniqueness", "persistence", "copy", "url-state", "accessibility", "errors"] },
   });
-  // E4.16: a project with code and no UI file gets the five core categories.
-  assert.deepStrictEqual(nextForProject([], { projectFiles: ["src/cli.js"] }).next_step.feature, {
-    command: featureCommand(["inputs", "uniqueness", "persistence", "copy", "errors"]),
-    how: COVERAGE_RULES,
-    categories: ["inputs", "uniqueness", "persistence", "copy", "errors"],
-    omitted: ["url-state", "accessibility"],
-    reason: "the project has code and no UI file; a --path with a UI file adds them",
-  });
+  // E4.16, E1.117: a project with code, with or without a UI, gets the five
+  // core categories, since there is no plan yet.
+  for (const projectFiles of [["src/cli.js"], ["src/cli.js", "web/index.html"]]) {
+    assert.deepStrictEqual(nextForProject([], { projectFiles }).next_step.feature, {
+      command: featureCommand(["inputs", "uniqueness", "persistence", "copy", "errors"]),
+      how: COVERAGE_RULES,
+      categories: ["inputs", "uniqueness", "persistence", "copy", "errors"],
+      omitted: ["url-state", "accessibility"],
+      reason: "only a change that touches a UI file covers them; a --path with a UI file adds them",
+    });
+  }
+  assert.strictEqual(nextForProject([], { projectFiles: ["web/index.html"] }).next_step.feature.categories.length, 7);
   assert.strictEqual(nextForProject([a, closed]).change, "b-change");
   assert.deepStrictEqual(nextForProject([a, b, closed]), {
     change: null,

@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.201.0] - 2026-12-15
+
+### Added
+- Un `feature` solo cubre `url-state` y `accessibility` cuando su plan o su diff tocan un fichero de UI (E1.117, #574) (ui-facts-by-plan)
+  - **Por qué**: bastaba con que el proyecto tuviera algún fichero de UI para pedir las dos categorías a todo `feature`, y los cambios solo de CLI las cubrían con citas sin relación
+  - **La regla**: en un proyecto con código deciden los ficheros del cambio; sin un fichero de UI en el plan, o sin ningún `--path`, se piden cinco categorías. Código es un fichero de producto o de test que no sea de UI, así que un proyecto con solo un `index.html` sigue pidiendo las siete
+  - **`next`**: antes de abrir el cambio imprime la plantilla de cinco, con `omitted` y un `reason` que dice que un `--path` con un fichero de UI añade las otras dos
+  - **`check` y `close`**: si el fichero de UI llega después, por `ospec signals --path` o por el diff, se niegan con `facts-undeclared`, nombran el fichero y dan el `record intent` que añade las que faltan
+  - **`record intent`**: repetido sobre un `feature` ya grabado, acepta las categorías de UI que le faltan, deja las demás como están y abre `open-facts` si una es pregunta; un cambio que sube a `feature` cuenta también el plan ya grabado
+  - **Compatibilidad**: un cambio grabado con las siete categorías, o antes de que existieran, sigue siendo válido
+
 ### Changed
 - El roadmap añade E1.137 `config-before-write`, detrás de E1.117: las órdenes de `ospec` que escriben el estado leerán la configuración antes de escribir, porque hoy guardan y después responden `ok: false` con un `idd/config.yaml` inválido (roadmap-write-then-fail)
+
+**Verificación directa**: `node scripts/check.js` (5404 tests pasando, 0 fallos y 6 omitidos), cifras de la evidencia `run-27` que nombra `checks_cover` de `ospec close`; `ospec check` del cambio en verde; el commit del cambio dejó `HEAD^{tree}` igual al árbol que dio `ospec close`, y el commit de release pasó `node scripts/check.js --release` sobre ese árbol.
 
 ## [2.200.0] - 2026-12-11
 

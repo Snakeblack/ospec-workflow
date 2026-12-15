@@ -679,9 +679,10 @@ since a hand edit can break them (REQ-idd-003):
   adds and the state lacks, `checks-changed` included while no resolved entry
   approves the current checks and settings;
 - close MUST refuse what `ospec check` refuses before it runs anything
-  (REQ-idd-014): a kind the diff contradicts (`kind-mismatch`) and a cite
-  outside the plan and the diff (`cite-outside-plan`), each with the command
-  that raises the ceremony as its way out;
+  (REQ-idd-014): a kind the diff contradicts (`kind-mismatch`), a cite
+  outside the plan and the diff (`cite-outside-plan`) and a feature that
+  touches a UI file without its UI categories (`facts-undeclared`), each with
+  the command that raises the ceremony as its way out;
 - while `boundary-tests` is satisfied and the diff against the change's base
   adds no code to a test (REQ-idd-012), close MUST be refused naming
   `boundary-tests`, since a check against another `--base` may have counted
@@ -789,7 +790,8 @@ always for a `feature`, which asks its categories as a feature recorded from
 scratch does, even a question answered for the lower kind (E1.53). A raise MUST
 keep the recorded `request`, the user's words its quotes come from: another
 `--request` MUST be refused with `intent-conflict`, and only an intent without
-one MAY record it. Every write
+one MAY record it. The intent of a recorded `feature` MAY also take the UI
+categories it lacks, or the question it owes (REQ-idd-018). Every write
 MUST run under the state file's lock and replace the file atomically and
 durably (REQ-idd-027), so an interrupted `record` leaves the last committed
 state readable. A write whose lock another process took over MUST be refused
@@ -852,9 +854,10 @@ change's summary, acceptance, request and cites, with `signal` and a `how`
 that turns at least one cite into an `--open-fact` (REQ-idd-018); `open-change` names the
 `record intent` template and carries `feature`, the `record intent` of a
 feature with one `--open-fact <category>:"<question>"` per category its
-project covers (REQ-idd-018), the rules of the categories and, when
-`url-state` and `accessibility` are left out, `omitted` with the reason
-(E4.16); `choose-change` carries `commands`, one `ospec next` per open change;
+project covers before there is a plan (REQ-idd-018), the rules of the
+categories and, when `url-state` and `accessibility` are left out, `omitted`
+with the `reason`, which says that a `--path` with a UI file adds them
+(E4.16, E1.117); `choose-change` carries `commands`, one `ospec next` per open change;
 and `none` carries a null `command`. The text output of `next` MUST print
 each one on a `run:` line.
 
@@ -1842,7 +1845,12 @@ anything, `check` MUST contrast the declaration with the diff and refuse:
   `record intent` that raises the kind (REQ-idd-011);
 - with `cite-outside-plan` a feature cite outside the documentation whose file
   is neither in the plan nor in the diff (REQ-idd-018); its `how` MUST name the
-  `ospec signals --path` that declares it.
+  `ospec signals --path` that declares it;
+- with `facts-undeclared` a feature whose coverage lacks `url-state` or
+  `accessibility` while a file of its plan or its diff is a UI file
+  (REQ-idd-018, E1.117); the message MUST name that file and the categories,
+  and its `how` MUST hold the `record intent` that adds them. A feature
+  recorded before the coverage existed owes none.
 
 A `refactor` whose diff removes documentation lines outside the contract
 documents that state a contract as `public-contract` reads it
@@ -2490,10 +2498,12 @@ or `--no-open-facts` with the `--basis` that settles every behavior, never both
 and never neither; otherwise `record intent` MUST be refused with
 `facts-undeclared`. A `feature` MUST instead cover every category its project
 covers (E4.16): `inputs`, `uniqueness`, `persistence`, `copy` and `errors`
-always, and `url-state` and `accessibility` unless the project has code (a
-product or test file) and no UI file (`.html`, `.htm`, `.css`, `.scss`,
-`.sass`, `.less`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.astro`) among its files
-and the paths of the plan; those two MUST be accepted when given, and a
+always, and `url-state` and `accessibility` when the plan has a UI file
+(`.html`, `.htm`, `.css`, `.scss`, `.sass`, `.less`, `.jsx`, `.tsx`, `.vue`,
+`.svelte`, `.astro`), whatever UI the project has (E1.117), or when the
+project has no code, a product or test file that is not a UI file. The plan is
+the `--path` of the same write and, for a change that becomes a `feature`, the
+paths it had already declared. Those two MUST be accepted when given, and a
 stored state MAY leave them out. Each category is covered
 with a concrete `--open-fact` that names a value, limit or format, a `--cite`
 of `path:line` that exists in the tree, or a `--quote` of at least 12 characters
@@ -2516,7 +2526,14 @@ one or more categories into `--open-fact` questions, keeping every other
 category with its cite; it MUST then replace the facts and open a new
 `open-facts` entry whose reason names the signal, and any other change of the
 coverage MUST be refused with `intent-conflict`, as a repeated intent with
-other facts is once a category asks. A question is concrete when it holds a digit, a quoted
+other facts is once a category asks. When the plan or the diff of a feature
+recorded without `url-state` or `accessibility` touches a UI file later,
+`check` and `close` MUST refuse until it covers them (REQ-idd-014). The
+`record intent` that repeats its intent MUST take the ones it lacks and keep
+every other category as recorded (E1.117): given alone, the recorded cites are
+not read again, since the diff may have moved their lines. One added as an `--open-fact` MUST open a
+new `open-facts` entry whose reason names it, and MUST be refused with
+`open-facts-open` while the questions already asked have no answer. A question is concrete when it holds a digit, a quoted
 value of at least 3 characters besides spaces, or a word beyond the category's
 own name. A cited line MUST hold a letter or a digit, and no two categories MAY
 share the same `path:line` or the same fragment. A cite of a manifest or a
@@ -2529,8 +2546,8 @@ rules MUST stay valid. An intent raised to another kind (REQ-idd-011) keeps the
 answered `open-facts` entries of the facts it replaced, so only an open entry
 MUST have open questions. A basis that cites nothing MUST
 be refused, and the refusal MUST include the command. A refused feature
-coverage MUST print the template of the categories its project covers, the one
-`next` gives before the change opens. The CLI usage MUST list
+coverage MUST print the template of the categories it has to cover: without a
+UI file in the plan, the one `next` gives before the change opens. The CLI usage MUST list
 the seven categories and the rule that at least one is a question with those
 signals. The declaration MUST be stored in `facts`, with repeated
 questions recorded once. Open facts MUST open the `open-facts` gate, which only
@@ -2588,15 +2605,30 @@ batch, so they are asked together before the change is built.
 - AND a cite changed or a category dropped at the same time MUST be refused
   with `intent-conflict`
 
-#### Scenario: A project without a UI covers five categories
+#### Scenario: A feature that touches no UI file covers five categories
 
-- GIVEN a project with `src/tasks.js` and no UI file
+- GIVEN a project with `src/tasks.js`, with or without `web/index.html`
 - WHEN `next` runs before any change
 - THEN its `feature` template MUST ask `inputs`, `uniqueness`, `persistence`,
   `copy` and `errors`, and name `url-state` and `accessibility` as left out
 - AND a `record intent` refused for a question without its category MUST
-  print that template, the five categories asked MUST open the change, and a
-  `--path src/badge.tsx` MUST ask all seven
+  print that template, the five categories asked MUST open the change with
+  `--path src/tasks.js` or without a `--path`, and `--path web/index.html`
+  MUST ask all seven
+- AND a project whose only code is `index.html`, or without code, MUST get
+  the template of the seven and refuse the five
+
+#### Scenario: A UI file that comes later asks its categories
+
+- GIVEN a feature recorded with five categories and its questions answered
+- WHEN its diff changes `web/index.html`, or `ospec signals --path
+  web/index.html` adds it to the plan
+- THEN `check` and `close` MUST refuse with `facts-undeclared`, naming that
+  file, `url-state` and `accessibility`, and the `record intent` that adds them
+- AND that `record intent` with a cite for `url-state` and an `--open-fact` for
+  `accessibility` MUST keep the five as recorded and open `open-facts`
+- AND a recorded category changed at the same time MUST be refused with
+  `intent-conflict`
 
 #### Scenario: No open facts records its basis
 

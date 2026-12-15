@@ -7,7 +7,7 @@
 
 const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, currentRecommendations, delegatedAnswers, owedQuestion } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
-const { COVERAGE_RULES, featureCommand, projectCategories } = require("./idd-facts.js");
+const { COVERAGE_RULES, featureCommand, projectCategories, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
 const { classifyPath, floorOf } = require("./idd-signals.js");
 
@@ -59,12 +59,6 @@ const HOW = Object.freeze({
 const INTENT_FACTS = '((--open-fact "<question>")... | --no-open-facts --basis "<why>")';
 const INTENT_FIELDS = `--kind <${INTENT_KINDS.join("|")}> --summary "<what>" --acceptance "<observable result>" ${INTENT_FACTS}`;
 const USER_ANSWER = '--answer "<the user\'s words>" --source user';
-
-// One shell word in bash, zsh and fish: double quotes, or single quotes for a
-// value whose quotes, $, backticks or backslashes double quotes would expand.
-function shellArg(value) {
-  return /["$`\\]/.test(value) ? `'${value.replace(/'/g, "'\\''")}'` : `"${value}"`;
-}
 
 // The run purpose of each obligation `ospec run` proves.
 const RUN_PURPOSE = Object.freeze({
@@ -211,11 +205,9 @@ function declarePlanStep(change) {
 // The record intent a feature that owes a question runs (E1.75): its intent
 // and cites as recorded, for the agent to turn one cite into a question.
 function askOpenFactsStep(state, owed) {
-  const { change, intent, facts } = state;
-  const cites = facts.coverage.map(({ category, cite }) =>
+  const cites = state.facts.coverage.map(({ category, cite }) =>
     cite.kind === "path" ? `--cite ${shellArg(`${category}=${cite.path}:${cite.line}`)}` : `--quote ${shellArg(`${category}=${cite.text}`)}`,
   );
-  const request = intent.request != null ? ` --request ${shellArg(intent.request)}` : "";
   return {
     action: "ask-open-facts",
     signal: owed.signal,
@@ -223,7 +215,7 @@ function askOpenFactsStep(state, owed) {
       `${owed.reason}. ` +
       'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>"; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
       "The questions open open-facts.",
-    command: `ospec record intent --change ${change} --kind feature --summary ${shellArg(intent.summary)} --acceptance ${shellArg(intent.acceptance)}${request} ${cites.join(" ")}`,
+    command: `${recordedFeatureCommand(state)} ${cites.join(" ")}`,
   };
 }
 
@@ -430,6 +422,7 @@ function nextForProject(states, { change, ...context } = {}) {
   if (open.length === 0) {
     // A feature gets the template of the categories its project covers
     // (E4.16), so its first record intent need not be refused to learn them.
+    // There is no plan yet, so a project with code gets five (E1.117).
     const { categories, omitted, reason } = projectCategories({ files: context.projectFiles, classify: classifyPath });
     const feature = { command: featureCommand(categories), how: COVERAGE_RULES, categories };
     if (omitted.length > 0) Object.assign(feature, { omitted, reason });

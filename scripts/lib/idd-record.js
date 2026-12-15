@@ -186,22 +186,35 @@ function requireAskedRisk(state, how) {
   refuse("facts-undeclared", `${risk.reason}: ${RISKY_FEATURE} must ask at least one category with --open-fact; cites and quotes cover the rest`, how);
 }
 
-// A risk signal that joined a feature after its cites leaves the question
-// owed (E1.75): the repeated intent that asks only turns cited categories
-// into questions, keeps every other cite and opens open-facts.
-function askRisk(state, input, risk) {
+// What the repeated intent of a recorded feature may change of its coverage.
+// The UI categories it lacks join it, once the change touches a UI file
+// (E1.117). A risk signal that joined after its cites leaves the question owed
+// (E1.75), so it also turns cited categories into questions. Every other
+// category stays as recorded, and a new question opens open-facts.
+function extendCoverage(state, input, risk) {
   const facts = factsFor(input);
   const stored = new Map(state.facts.coverage.map((entry) => [entry.category, entry]));
-  const asked = new Set(facts.coverage.map((entry) => entry.category));
-  const changed =
-    facts.coverage.find((entry) => !stored.has(entry.category) || (entry.question == null && !sameJson(entry, stored.get(entry.category))))?.category ??
-    [...stored.keys()].find((category) => !asked.has(category));
+  const given = new Set(facts.coverage.map((entry) => entry.category));
+  const kept = (entry) => !stored.has(entry.category) || sameJson(entry, stored.get(entry.category)) || (risk && entry.question != null);
+  const changed = facts.coverage.find((entry) => !kept(entry))?.category ?? [...stored.keys()].find((category) => !given.has(category));
   if (changed !== undefined) {
-    refuse("intent-conflict", `change ${state.change} asks for ${risk.id} by turning cited categories into --open-fact questions; the other categories keep their cites, and ${changed} does not`);
+    refuse("intent-conflict", risk
+      ? `change ${state.change} asks for ${risk.id} by turning cited categories into --open-fact questions; the other categories keep their cites, and ${changed} does not`
+      : `change ${state.change} already has a different resolved intent: its coverage only takes the UI categories it lacks, and ${changed} is not as recorded`);
   }
   const next = structuredClone(state);
   next.facts = facts;
-  next.gates.push({ id: "open-facts", status: "open", reason: `${risk.reason}: ${RISKY_FEATURE} asks at least one category` });
+  const asked = facts.coverage.filter((entry) => entry.question != null && stored.get(entry.category)?.question == null).map((entry) => entry.category);
+  if (asked.length > 0) {
+    // An open entry may have been shown without the new question.
+    if (state.gates.some((gate) => gate.id === "open-facts" && gate.status === "open")) {
+      refuse("open-facts-open", `the open facts already asked have no answer yet: resolve open-facts before ${asked.join(", ")} joins them`);
+    }
+    const reason = risk
+      ? `${risk.reason}: ${RISKY_FEATURE} asks at least one category`
+      : `the change touches a UI file: ${asked.join(", ")} joins the feature, and the questions already answered keep their answer`;
+    next.gates.push({ id: "open-facts", status: "open", reason });
+  }
   return { state: next, changed: true };
 }
 
@@ -271,14 +284,10 @@ function recordIntent(state, input = {}) {
         return raiseIntent(state, { ...rest, request });
       }
       const candidate = resolvedIntent({ ...rest, request, requested_at: state.intent.requested_at });
-      const risk = unaskedRisk(state);
-      if (risk && !input.ambiguous && input.kind === "feature" && input.coverage != null && sameJson(candidate, state.intent) && !sameFacts(state, input)) {
-        return askRisk(state, input, risk);
-      }
-      if (input.ambiguous || !sameJson(candidate, state.intent) || !sameFacts(state, input)) {
-        refuse("intent-conflict", `change ${state.change} already has a different resolved intent`);
-      }
-      return unchanged(state);
+      const repeated = !input.ambiguous && sameJson(candidate, state.intent);
+      if (repeated && sameFacts(state, input)) return unchanged(state);
+      if (repeated && input.kind === "feature" && Array.isArray(state.facts?.coverage)) return extendCoverage(state, input, unaskedRisk(state));
+      refuse("intent-conflict", `change ${state.change} already has a different resolved intent`);
     }
     if (input.ambiguous) {
       if (input.request != null && input.request !== state.intent.request) {
