@@ -51,6 +51,7 @@ const REFUSALS = Object.freeze({
   "invalid-items": "pass 1 to 20 --item flags, each the request of one change",
   "invalid-limit": "--max-turns takes a whole number from 1; --max-cost-usd, a positive amount, caps a host that reports its cost, --max-tokens, a whole number, one that does not, and --max-ai-credits, a positive number, GitHub Copilot",
   "no-run": `${AUTO_STATUS}; start one with ospec auto start --item "<request>"`,
+  "not-in-run": "only a session of an automatic run in progress raises an alert: outside one, say the problem in your reply to the user",
   "open-change": "close or abandon it first: ospec status lists it",
   "run-active": `one automatic run at a time: ${AUTO_STATUS}; stop it with ospec auto stop, or continue it with ospec auto resume`,
   "run-done": 'every item of that run is closed: start a new one with ospec auto start --item "<request>"',

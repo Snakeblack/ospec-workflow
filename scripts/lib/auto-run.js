@@ -10,13 +10,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { writeFileAtomic } = require("./atomic-write.js");
-const { REQUESTS_FILE } = require("./auto-permission.js");
+const { REQUESTS_FILE, SESSION_ENV } = require("./auto-permission.js");
 const { isAutoRunId } = require("./idd-contract.js");
 const { mkdirOspec } = require("./ospec-gitignore.js");
 
 const AUTO_ROOT = ".ospec/auto";
 const RUN_FILE = "run.json";
 const STOP_FILE = "stop";
+// The alert of the session in its turn (ospec auto alert).
+const ALERT_FILE = "alert.json";
 const RUN_SCHEMA = "ospec-auto-run/v1";
 const RUN_STATUSES = Object.freeze(["running", "blocked", "paused", "stopped", "failed", "done"]);
 // Only one run per repository is active: running, or waiting for the user.
@@ -210,15 +212,56 @@ function clearPermissionRequests(root, id) {
   fs.rmSync(path.join(runDir(root, id), REQUESTS_FILE), { force: true });
 }
 
+/**
+ * Records the alert of a session of the run in progress whose directory
+ * `sessionDir` names (SESSION_ENV): a problem of the task or the environment
+ * it cannot solve. Each alert replaces the one before; the conductor reads it
+ * when the turn ends. Refused, writing nothing, outside such a session.
+ */
+async function recordAlert(sessionDir, reason, { alive = processAlive, now = new Date() } = {}) {
+  const dir = typeof sessionDir === "string" && sessionDir !== "" ? path.resolve(sessionDir) : null;
+  const id = dir ? path.basename(dir) : null;
+  const root = dir ? path.resolve(dir, "..", "..", "..") : null;
+  if (!dir || runDir(root, id) !== dir || !runIsRunning(root, id, alive)) {
+    throw new AutoError("not-in-run", dir ? `${SESSION_ENV} names no automatic run in progress: ${dir}` : `${SESSION_ENV} is not set: ospec auto alert works only in a session of an automatic run`);
+  }
+  // Replaced by rename, so a link or FIFO left there is never written through.
+  await writeFileAtomic(path.join(dir, ALERT_FILE), `${JSON.stringify({ reason, at: now.toISOString() })}\n`);
+  return { id, reason };
+}
+
+/** The reason of the alert the session left in the run, or null; the alert is cleared either way. */
+function takeAlert(root, id) {
+  const file = path.join(runDir(root, id), ALERT_FILE);
+  let reason = null;
+  try {
+    // Only a regular file, as the permission requests.
+    if (fs.lstatSync(file).isFile()) {
+      const alert = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (isObject(alert) && typeof alert.reason === "string" && alert.reason.trim() !== "") reason = alert.reason;
+    }
+  } catch {
+    reason = null;
+  }
+  clearAlert(root, id);
+  return reason;
+}
+
+function clearAlert(root, id) {
+  fs.rmSync(path.join(runDir(root, id), ALERT_FILE), { recursive: true, force: true });
+}
+
 module.exports = {
   ACTIVE_STATUSES,
   AUTO_ROOT,
   AutoError,
+  ALERT_FILE,
   ITEM_STATUSES,
   MAX_ITEMS,
   RUN_SCHEMA,
   RUN_STATUSES,
   activeRun,
+  clearAlert,
   clearPermissionRequests,
   clearStop,
   isStale,
@@ -227,10 +270,12 @@ module.exports = {
   permissionRequests,
   processAlive,
   readRun,
+  recordAlert,
   requestStop,
   runDir,
   runIsRunning,
   selectRun,
   stopRequested,
+  takeAlert,
   writeRun,
 };
