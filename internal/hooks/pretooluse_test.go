@@ -29,6 +29,16 @@ type preToolUseStdout struct {
 // writes nothing (OSP-017).
 const noDecision = ""
 
+// TestMain runs the package's tests outside an automatic run: its marks change
+// what the guard decides and make it record permission requests in the run's
+// folder. The tests of the automatic run set them again with t.Setenv.
+func TestMain(m *testing.M) {
+	for _, name := range []string{"OSPEC_AUTO_RUN", "OSPEC_AUTO_SESSION", "OSPEC_AUTO_ALLOW"} {
+		os.Unsetenv(name)
+	}
+	m.Run()
+}
+
 func decodePreToolUse(t *testing.T, out []byte) hookOutput {
 	t.Helper()
 	if len(out) == 0 {

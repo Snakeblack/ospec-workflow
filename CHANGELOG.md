@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `AGENTS.md` dice cómo seguir cuando el CI de una PR falla después del commit de release, y el roadmap añade E1.139 `auto-session-test-env` por delante de E1.131 y E1.140 `auto-commit-message` detrás (auto-frictions-roadmap)
+
+### Fixed
+- Los tests del guard y del lanzador quitan del entorno heredado `OSPEC_AUTO_RUN`, `OSPEC_AUTO_SESSION` y `OSPEC_AUTO_ALLOW`: `node scripts/check.js` y `go test ./...` dan lo mismo dentro y fuera de una ejecución de `ospec auto` y no escriben peticiones de permiso en su carpeta (E1.139) (auto-session-test-env)
+
 ## [2.204.0] - 2026-12-15
 
 ### Added

@@ -14,6 +14,10 @@ const {
   checkCommitAttribution,
 } = require("./pre-tool-use.js");
 
+// The marks of an automatic run change what the guard decides and make it
+// record permission requests in the run's folder: these tests run outside one.
+for (const name of ["OSPEC_AUTO_RUN", "OSPEC_AUTO_SESSION", "OSPEC_AUTO_ALLOW"]) delete process.env[name];
+
 // A call without objection makes no decision (OSP-017): evaluateToolUse
 // returns null and the hook writes nothing.
 const NO_DECISION = { permissionDecision: null };

@@ -18,6 +18,10 @@ const path = require("node:path");
 const test = require("node:test");
 const { spawnSync } = require("node:child_process");
 
+// The marks of an automatic run change what the guard decides and make it
+// record permission requests in the run's folder: these tests run outside one.
+for (const name of ["OSPEC_AUTO_RUN", "OSPEC_AUTO_SESSION", "OSPEC_AUTO_ALLOW"]) delete process.env[name];
+
 const ROOT = path.resolve(__dirname, "..", "..");
 const FIXTURES_DIR = path.join(ROOT, "internal", "testdata", "parity");
 

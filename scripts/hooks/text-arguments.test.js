@@ -12,6 +12,10 @@ const test = require("node:test");
 
 const { evaluateToolUse } = require("./pre-tool-use.js");
 
+// The marks of an automatic run change what the guard decides and make it
+// record permission requests in the run's folder: these tests run outside one.
+for (const name of ["OSPEC_AUTO_RUN", "OSPEC_AUTO_SESSION", "OSPEC_AUTO_ALLOW"]) delete process.env[name];
+
 const CASES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "internal", "testdata", "text-arguments", "cases.json"), "utf8"));
 const ON_BRANCH = "fix/x";
 const ON_DEFAULT = "main";
