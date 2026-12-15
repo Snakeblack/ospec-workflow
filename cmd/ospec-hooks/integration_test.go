@@ -16,6 +16,16 @@ import (
 	"testing"
 )
 
+// TestMain runs the binary outside an automatic run: it inherits the test's
+// environment, and the marks of a run change what its guard decides and make
+// it record permission requests in the run's folder.
+func TestMain(m *testing.M) {
+	for _, name := range []string{"OSPEC_AUTO_RUN", "OSPEC_AUTO_SESSION", "OSPEC_AUTO_ALLOW"} {
+		os.Unsetenv(name)
+	}
+	m.Run()
+}
+
 // buildBinary compiles the ospec-hooks binary into a temp directory and
 // returns its path. The binary is built from the package in the current
 // directory (cmd/ospec-hooks).

@@ -1,0 +1,480 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-session-test-env",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.139 `auto-session-test-env` de docs/roadmaps/harness-evolution.md (su sección «### E1.139») como un cambio IDD con id `auto-session-test-env`, cumpliendo su Alcance y su «Hecho cuando». Comprueba el «Hecho cuando» con la marca puesta, sin `env -u`: `OSPEC_AUTO_SESSION=<directorio vacío creado con mktemp -d>` delante de `node scripts/check.js` y de `go test ./...`, y que ese directorio sigue vacío; también `gofmt -l cmd internal` sin salida y `go vet ./...`. Dentro del cambio, antes del último `ospec check`: pon su fila de la tabla «Estado y orden» en `done` con lo que hizo y actualiza la documentación que afecte. Escribe el resumen del intent en español, en minúscula, en infinitivo y en menos de 70 caracteres: será el asunto del commit. Fija la línea del changelog con `ospec record changelog --change auto-session-test-env --line \"<frase>\"`, en el estilo de las entradas de CHANGELOG.md, con el ítem del roadmap entre paréntesis. Resuelve en el mismo cambio lo que nazca de él: no dejes fuera como pendiente un caso relacionado. Haz el cambio más pequeño que cumpla el «Hecho cuando». No escribas en ningún fichero un ejemplo literal con forma de secreto. La entrega (push, PR, versión y release) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-15T14:12:11.036Z",
+    "kind": "bug",
+    "summary": "aislar los tests del guard de las marcas de ospec auto",
+    "acceptance": "Con OSPEC_AUTO_SESSION apuntando a un directorio vacío, node scripts/check.js y go test ./... dan el mismo resultado que sin la marca y el directorio sigue vacío; gofmt -l cmd internal no imprime nada y go vet ./... pasa"
+  },
+  "facts": {
+    "open": [
+      "¿Qué tests quitan las marcas OSPEC_AUTO_RUN, OSPEC_AUTO_SESSION y OSPEC_AUTO_ALLOW: (a) solo los que hoy fallan o escriben con ellas (parity-contract, pre-tool-use, ospec-hooks-launch y text-arguments en JS, y el paquete internal/hooks en Go); (b) esos y además los que lanzan el guard o el lanzador sin que hoy cambie su resultado (scripts/configure/codex-hook-shell.test.js y cmd/ospec-hooks/integration_test.go); o (c) todos los que lanzan cualquier hook, también post-tool-use, stop, idd-nudge.parity y staged-validator.integration, cuyos hooks no leen las marcas?",
+      "¿Se añade un test permanente que corra la suite con OSPEC_AUTO_SESSION puesta y compruebe que su directorio sigue vacío, o la reproducción y la contraprueba son la ejecución del «Hecho cuando» con la marca, sin test nuevo?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "cmd/ospec-hooks/integration_test.go",
+      "docs/roadmaps/harness-evolution.md",
+      "internal/hooks/pretooluse_test.go",
+      "scripts/configure/codex-hook-shell.test.js",
+      "scripts/hooks/ospec-hooks-launch.test.js",
+      "scripts/hooks/parity-contract.test.js",
+      "scripts/hooks/pre-tool-use.test.js",
+      "scripts/hooks/text-arguments.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "En JS, cada fichero de test afectado borra las tres marcas de process.env al cargarse: cubre los hijos que lanza con process.env, las llamadas al guard en proceso y el entorno por defecto del lanzador, y el caso que prueba launcherFailure con la marca la guarda y la restaura como hasta ahora",
+      "En Go, un TestMain del binario de test de internal/hooks quita las tres marcas antes de m.Run; los pretooluse_auto*_test.go las vuelven a fijar con t.Setenv, que al terminar las deja sin fijar",
+      "Los tres nombres se escriben literales en los tests: Go no puede leer la lista de JS, y SESSION_MARKERS de auto-hosts.js incluye marcas de Claude que algún test fija a propósito",
+      "cmd/ospec-hooks tiene su propio TestMain que quita las tres marcas, porque el binario que lanza hereda el entorno del test"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1172
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1172
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1172
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/ospec-hooks-launch.test.js and 3 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1172
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1172
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "none",
+      "reason": "solo cambian los tests: quitan del entorno heredado las marcas de una sesión automática; el guard y sus denegaciones siguen igual, y los tests de auto las fijan a propósito"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "solo cambian los tests; no se añade ninguna dependencia y la paridad Go/JS se comprueba igual, ahora sin heredar las marcas de ospec auto"
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "none",
+      "reason": "el guard bloquea igual que antes; los tests que lo comprueban dejan de heredar las marcas de ospec auto, que cambiaban su respuesta y escribían peticiones de permiso falsas"
+    },
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "none",
+      "reason": "solo cambia un test del instalador de Codex, que deja de heredar las marcas de ospec auto; la generación desde una fuente no cambia"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "solo cambian tests: no añaden red ni dependencias y el trabajo local sigue igual"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "none",
+      "reason": "ningún target ni fixture golden cambia; el test del hook de Codex solo deja de heredar las marcas de ospec auto"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1172,
+      "recommendations": [
+        {
+          "question": "¿Qué tests quitan las marcas OSPEC_AUTO_RUN, OSPEC_AUTO_SESSION y OSPEC_AUTO_ALLOW: (a) solo los que hoy fallan o escriben con ellas (parity-contract, pre-tool-use, ospec-hooks-launch y text-arguments en JS, y el paquete internal/hooks en Go); (b) esos y además los que lanzan el guard o el lanzador sin que hoy cambie su resultado (scripts/configure/codex-hook-shell.test.js y cmd/ospec-hooks/integration_test.go); o (c) todos los que lanzan cualquier hook, también post-tool-use, stop, idd-nudge.parity y staged-validator.integration, cuyos hooks no leen las marcas?",
+          "answer": "(b): quitan las tres marcas los tests que hoy fallan o escriben con ellas y además los que lanzan el guard o el lanzador sin que hoy cambie su resultado (scripts/configure/codex-hook-shell.test.js y cmd/ospec-hooks/integration_test.go). Solo el guard (pre-tool-use.js y pretooluse.go) y el lanzador (ospec-hooks-launch.js) leen las marcas, así que con (b) ningún test que ejecute ese código las hereda, como dice el Alcance; (c) tocaría ficheros cuyos hooks no las leen sin cambiar nada."
+        },
+        {
+          "question": "¿Se añade un test permanente que corra la suite con OSPEC_AUTO_SESSION puesta y compruebe que su directorio sigue vacío, o la reproducción y la contraprueba son la ejecución del «Hecho cuando» con la marca, sin test nuevo?",
+          "answer": "Sin test permanente nuevo: la reproducción son los tests que hoy fallan corridos con OSPEC_AUTO_SESSION apuntando a un directorio vacío de mktemp -d (rojo antes, verde después) y la contraprueba es la ejecución del «Hecho cuando» con la marca, que además comprueba que el directorio sigue vacío. Un test permanente tendría que correr la suite otra vez con la marca, lo que duplica el tiempo de check.js y va más allá del cambio más pequeño."
+        }
+      ],
+      "answer": "¿Qué tests quitan las marcas OSPEC_AUTO_RUN, OSPEC_AUTO_SESSION y OSPEC_AUTO_ALLOW: (a) solo los que hoy fallan o escriben con ellas (parity-contract, pre-tool-use, ospec-hooks-launch y text-arguments en JS, y el paquete internal/hooks en Go); (b) esos y además los que lanzan el guard o el lanzador sin que hoy cambie su resultado (scripts/configure/codex-hook-shell.test.js y cmd/ospec-hooks/integration_test.go); o (c) todos los que lanzan cualquier hook, también post-tool-use, stop, idd-nudge.parity y staged-validator.integration, cuyos hooks no leen las marcas? → (b): quitan las tres marcas los tests que hoy fallan o escriben con ellas y además los que lanzan el guard o el lanzador sin que hoy cambie su resultado (scripts/configure/codex-hook-shell.test.js y cmd/ospec-hooks/integration_test.go). Solo el guard (pre-tool-use.js y pretooluse.go) y el lanzador (ospec-hooks-launch.js) leen las marcas, así que con (b) ningún test que ejecute ese código las hereda, como dice el Alcance; (c) tocaría ficheros cuyos hooks no las leen sin cambiar nada.\n¿Se añade un test permanente que corra la suite con OSPEC_AUTO_SESSION puesta y compruebe que su directorio sigue vacío, o la reproducción y la contraprueba son la ejecución del «Hecho cuando» con la marca, sin test nuevo? → Sin test permanente nuevo: la reproducción son los tests que hoy fallan corridos con OSPEC_AUTO_SESSION apuntando a un directorio vacío de mktemp -d (rojo antes, verde después) y la contraprueba es la ejecución del «Hecho cuando» con la marca, que además comprueba que el directorio sigue vacío. Un test permanente tendría que correr la suite otra vez con la marca, lo que duplica el tiempo de check.js y va más allá del cambio más pequeño.",
+      "source": "delegated",
+      "run": "auto-20261215-134948",
+      "resolved_at": "2026-12-15T14:12:35.144Z",
+      "resolved_turn": 1173
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-15T14:16:29.625Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data, documentation or CI configuration, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T14:21:54.142Z",
+      "detail": {
+        "tree": "sha256:1e1243b43d84d94e5bd52e0925a99b27fb474eb82af74c5f4247144165deb91f",
+        "runs": [
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T14:21:54.142Z",
+      "detail": {
+        "refs": [
+          "adr:0008 none",
+          "adr:0010 none",
+          "scenario:guard-fail-closed none",
+          "adr:0001 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity none"
+        ],
+        "records": [],
+        "tree": "sha256:1e1243b43d84d94e5bd52e0925a99b27fb474eb82af74c5f4247144165deb91f",
+        "fitness": [
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-15T14:24:54.646Z",
+      "detail": {
+        "lineage_id": "sha256:42f59ecf141ac557a7e32ff1b10fd7e0700e00df5e0f48e55b41d8a4783649c9",
+        "candidate_id": "sha256:330b918eade98e8800a653f9b8583765e73b98c2f5c13d5c66a7ab173e1d9fac",
+        "candidate_tree": "783cfa8bf19a011bfc8550de12d8fbb616558e8c",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T14:25:01.815Z"
+    }
+  ],
+  "base": "e7817dcf5b29e6445f3ebb7f38b6405548e66a18",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "d=$(mktemp -d) && OSPEC_AUTO_SESSION=$d node --test scripts/hooks/parity-contract.test.js scripts/hooks/pre-tool-use.test.js scripts/hooks/ospec-hooks-launch.test.js scripts/hooks/text-arguments.test.js scripts/configure/codex-hook-shell.test.js && OSPEC_AUTO_SESSION=$d go test -count=1 ./internal/hooks/ ./cmd/ospec-hooks/ && test -z \"$(ls -A \"$d\")\"",
+      "exit_code": 1,
+      "output_sha256": "sha256:3fefdd40b290cd0aafe70a6028f13f6590c364f399e55900cd78ab55bcc4f7db",
+      "tree": "sha256:c64801964193b225e1ab1a0d83f30c85decc43440bdc7c74452c0c356a5bdfa3",
+      "recorded_at": "2026-12-15T14:15:30.032Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "d=$(mktemp -d) && OSPEC_AUTO_SESSION=$d node --test scripts/hooks/parity-contract.test.js scripts/hooks/pre-tool-use.test.js scripts/hooks/ospec-hooks-launch.test.js scripts/hooks/text-arguments.test.js scripts/configure/codex-hook-shell.test.js && OSPEC_AUTO_SESSION=$d go test -count=1 ./internal/hooks/ ./cmd/ospec-hooks/ && test -z \"$(ls -A \"$d\")\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:d114816284838b611a0048d0ac11be4a4a050b9b438bcbeafb9e06278ec5bbc6",
+      "tree": "sha256:9c96bcd6ca9d593ea3f6e94bbe96e1a661f283340974142b07e49c655c87a943",
+      "recorded_at": "2026-12-15T14:16:29.625Z",
+      "tests": 193,
+      "tests_passed": 193,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e7381fd867d2ba7d35b7635f60d6ef9b761dfcae6c3adad4b9b7fe70512eff42",
+      "tree": "sha256:1e1243b43d84d94e5bd52e0925a99b27fb474eb82af74c5f4247144165deb91f",
+      "recorded_at": "2026-12-15T14:21:54.142Z",
+      "tests": 5481,
+      "tests_passed": 5475,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4a483916460d451c661a3d9864beb9841172846d25c6611f07f31039250517c",
+      "tree": "sha256:1e1243b43d84d94e5bd52e0925a99b27fb474eb82af74c5f4247144165deb91f",
+      "recorded_at": "2026-12-15T14:21:54.142Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1e1243b43d84d94e5bd52e0925a99b27fb474eb82af74c5f4247144165deb91f",
+      "recorded_at": "2026-12-15T14:21:54.142Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7b0a0c0d530481c1fb2026c5c0a11bf3290804aa619d3a532221b946effe044a",
+      "tree": "sha256:1e1243b43d84d94e5bd52e0925a99b27fb474eb82af74c5f4247144165deb91f",
+      "recorded_at": "2026-12-15T14:21:54.142Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:66618b76b441cfb7d10a8206c4f666901ea40ea680b616c95ed95f978d947f18",
+      "tree": "sha256:1e1243b43d84d94e5bd52e0925a99b27fb474eb82af74c5f4247144165deb91f",
+      "recorded_at": "2026-12-15T14:21:54.142Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:11a020768a92b72c7d9d939595fc97062841c0c0fd6f483abd4647a97361b6c7",
+      "tree": "sha256:1e1243b43d84d94e5bd52e0925a99b27fb474eb82af74c5f4247144165deb91f",
+      "recorded_at": "2026-12-15T14:21:54.142Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a6a446ed020caab69c1a6ae1b4260c5a69cf343265f0b7de5a132d444d31122b",
+      "tree": "sha256:1e1243b43d84d94e5bd52e0925a99b27fb474eb82af74c5f4247144165deb91f",
+      "recorded_at": "2026-12-15T14:21:54.142Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:42f59ecf141ac557a7e32ff1b10fd7e0700e00df5e0f48e55b41d8a4783649c9",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "97c3eeb4350ce32f1c07b5893431965188ce8b2e",
+          "candidate_tree": "783cfa8bf19a011bfc8550de12d8fbb616558e8c",
+          "paths": [
+            "cmd/ospec-hooks/integration_test.go",
+            "docs/roadmaps/harness-evolution.md",
+            "internal/hooks/pretooluse_test.go",
+            "scripts/configure/codex-hook-shell.test.js",
+            "scripts/hooks/ospec-hooks-launch.test.js",
+            "scripts/hooks/parity-contract.test.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/hooks/text-arguments.test.js"
+          ],
+          "diff_hash": "sha256:15aa07cd92a7cae1fd37c7cf77938a5323415ae4201056383eba3a1e4c93eb93",
+          "paths_digest": "sha256:fa24fb8bb318b57d4fa203cab97db86758f6738e71f8effed45f8667f5e50d83",
+          "authored_lines": 41,
+          "original_changed_lines": 42
+        },
+        "candidate_id": "sha256:330b918eade98e8800a653f9b8583765e73b98c2f5c13d5c66a7ab173e1d9fac",
+        "paths": [
+          "cmd/ospec-hooks/integration_test.go",
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/pretooluse_test.go",
+          "scripts/configure/codex-hook-shell.test.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/hooks/text-arguments.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "783cfa8bf19a011bfc8550de12d8fbb616558e8c",
+        "original_changed_lines": 42,
+        "authored_lines": 41
+      },
+      "current_candidate_id": "sha256:330b918eade98e8800a653f9b8583765e73b98c2f5c13d5c66a7ab173e1d9fac",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "97c3eeb4350ce32f1c07b5893431965188ce8b2e",
+        "candidate_tree": "783cfa8bf19a011bfc8550de12d8fbb616558e8c",
+        "paths": [
+          "cmd/ospec-hooks/integration_test.go",
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/pretooluse_test.go",
+          "scripts/configure/codex-hook-shell.test.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/hooks/text-arguments.test.js"
+        ],
+        "diff_hash": "sha256:15aa07cd92a7cae1fd37c7cf77938a5323415ae4201056383eba3a1e4c93eb93",
+        "paths_digest": "sha256:fa24fb8bb318b57d4fa203cab97db86758f6738e71f8effed45f8667f5e50d83",
+        "authored_lines": 41,
+        "original_changed_lines": 42
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "auto-session-test-env:lens-start:1:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "auto-session-test-env:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 21,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "changelog_line": "Los tests del guard y del lanzador quitan del entorno heredado `OSPEC_AUTO_RUN`, `OSPEC_AUTO_SESSION` y `OSPEC_AUTO_ALLOW`: `node scripts/check.js` y `go test ./...` dan lo mismo dentro y fuera de una ejecución de `ospec auto` y no escriben peticiones de permiso en su carpeta (E1.139)",
+  "closed_at": "2026-12-15T14:25:01.815Z"
+}

@@ -9,6 +9,10 @@ const test = require("node:test");
 const { runConfigure } = require("./cli.js");
 const { copyCodexRuntime, syncCodexSkills, installCodexHooks, main } = require("./install-codex.js");
 
+// The marks of an automatic run change what the guard decides and make it
+// record permission requests in the run's folder: these tests run outside one.
+for (const name of ["OSPEC_AUTO_RUN", "OSPEC_AUTO_SESSION", "OSPEC_AUTO_ALLOW"]) delete process.env[name];
+
 const SOURCE = path.resolve(__dirname, "../..");
 let generated;
 test.before(() => {
