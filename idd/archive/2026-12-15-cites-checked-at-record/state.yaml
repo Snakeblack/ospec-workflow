@@ -1,0 +1,446 @@
+{
+  "schema": "idd-state/v1",
+  "change": "cites-checked-at-record",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.118 cites-checked-at-record de docs/roadmaps/harness-evolution.md (su sección «### E1.118», issue #575) como un cambio IDD con id cites-checked-at-record, cumpliendo su Alcance y su «Hecho cuando». Alcance: Aplicar la regla al registrar, con el mismo how, y guardar con la cita el texto o el hash de la línea para avisar si cambia. Hecho cuando: record intent rechaza una cita de código fuera del plan y check avisa de una cita cuya línea cambió, con tests.",
+    "requested_at": "2026-12-15T10:29:14.061Z",
+    "kind": "feature",
+    "summary": "rechazar al registrar la cita fuera del plan y avisar si su línea cambia",
+    "acceptance": "ospec record intent rechaza con cite-outside-plan una cita de código cuyo fichero no está en el plan ni en el diff, y ospec check avisa de una cita cuya línea ya no es la que se registró; los tests lo fijan"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿`ospec check` compara la línea citada con el fichero del árbol de trabajo, como la leyó `record intent` (avisa también cuando el propio cambio mueve o edita esa línea), o con el fichero en la base del cambio (solo avisa tras `record base --to` o si la cita leyó una línea sin confirmar)?"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿La huella guardada es el sha256 en hex (64 caracteres) de la línea sin los espacios de los extremos ni el `\\r` final, de modo que reindentarla no avisa, y cuando esa línea está en otra posición del fichero el aviso nombra la más cercana a la citada?"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Una cita guardada antes de este cambio, sin huella, sigue siendo válida y `check` no la comprueba, y un `record intent` repetido con la misma `categoría=fichero:línea` conserva la huella guardada en vez de calcular la de ahora?"
+      },
+      {
+        "category": "copy",
+        "question": "¿El aviso de `check`, en inglés como los demás, dice `cite <categoría>=<fichero>:<línea> no longer reads as recorded`, añade `it is now at line <n>` cuando la línea solo se movió, y termina con qué hacer: comprobar que el código aún resuelve la categoría y, si no, preguntarla abriendo el gate `user-decision`?"
+      },
+      {
+        "category": "errors",
+        "question": "¿`record intent` rechaza sin escribir nada, con `cite-outside-plan`, una cita de código cuyo fichero no está en el `--path` de la misma orden, ni en el plan ni en el diff, con el `how` de `check` (`ospec signals --change <id> --path <fichero>`) si el cambio ya existe y `add --path <fichero> to this record intent` si es nuevo; y `check` solo avisa, sin rechazar, cuando el fichero citado ya no existe o tiene menos líneas que la citada?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/agentes/catalogo.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-contract.js",
+      "scripts/lib/idd-contract.test.js",
+      "scripts/lib/idd-facts.js",
+      "scripts/lib/idd-facts.test.js",
+      "scripts/lib/idd-refusals.js",
+      "scripts/lib/idd-signals.js",
+      "scripts/ospec.impact.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.output.test.js",
+      "skills/idd/references/open-facts.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La huella se calcula en parseCite, que ya lee la línea, y se guarda como cite.sha256",
+      "record intent reutiliza citesOutsidePlan de idd-signals.js sobre el estado ya con su plan, y lee el diff solo si alguna cita queda fuera del plan"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1146
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1146
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1146
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, idd-engine, skills: ADR 0003, 0004, 0005, 0006, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1146
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La regla de la cita fuera del plan, la huella de la línea y el aviso los decide el CLI (idd-facts.js, idd-signals.js), no la prosa de la skill"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "La regla de cite-outside-plan ya existía en check; el cambio la adelanta a record intent sin añadir ceremonia, y el aviso de check no bloquea"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "El cierre sigue ligado a la evidencia: el aviso de una cita cambiada no satisface ni bloquea ninguna obligación"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No toca la memoria entre sesiones"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La huella usa node:crypto, sin dependencias nuevas"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "Solo cambia el estado IDD bajo idd/; openspec/ no se lee ni se escribe"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No cambia qué responde una ejecución automática"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No cambia la delegación en el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "conforms",
+      "reason": "El explorador sigue devolviendo citas que record intent comprueba; ahora también que una de código está en el plan o el diff, sin que la sesión principal relea nada"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La huella vive en state.yaml y el aviso se recalcula en cada check desde el disco, igual tras una sesión nueva"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La comparación lee solo el fichero local y git, sin red ni memoria"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1146,
+      "recommendations": [
+        {
+          "question": "¿`ospec check` compara la línea citada con el fichero del árbol de trabajo, como la leyó `record intent` (avisa también cuando el propio cambio mueve o edita esa línea), o con el fichero en la base del cambio (solo avisa tras `record base --to` o si la cita leyó una línea sin confirmar)?",
+          "answer": "Con el árbol de trabajo, como la leyó record intent: las citas que se registran con el cambio ya empezado (categorías de UI que se suman, un kind que sube) leen líneas ya editadas, y compararlas con la base avisaría en falso en cada check. Que el propio cambio mueva la línea también deja el número desfasado, y el aviso dice dónde está ahora."
+        },
+        {
+          "question": "¿La huella guardada es el sha256 en hex (64 caracteres) de la línea sin los espacios de los extremos ni el `\\r` final, de modo que reindentarla no avisa, y cuando esa línea está en otra posición del fichero el aviso nombra la más cercana a la citada?",
+          "answer": "Sí: sha256 en hex de la línea sin espacios en los extremos ni el \\r final (reindentar o pasar a CRLF no cambia lo que resuelve), y si la misma huella está en otras líneas, el aviso nombra la más cercana a la citada (con empate, la anterior)."
+        },
+        {
+          "question": "¿Una cita guardada antes de este cambio, sin huella, sigue siendo válida y `check` no la comprueba, y un `record intent` repetido con la misma `categoría=fichero:línea` conserva la huella guardada en vez de calcular la de ahora?",
+          "answer": "Sí: la huella es opcional en el estado; una cita sin ella sigue válida y check no la comprueba, y un record intent repetido con la misma categoría=fichero:línea conserva la entrada guardada, con su huella o sin ella, para no bendecir una línea que quizá ya cambió."
+        },
+        {
+          "question": "¿El aviso de `check`, en inglés como los demás, dice `cite <categoría>=<fichero>:<línea> no longer reads as recorded`, añade `it is now at line <n>` cuando la línea solo se movió, y termina con qué hacer: comprobar que el código aún resuelve la categoría y, si no, preguntarla abriendo el gate `user-decision`?",
+          "answer": "Sí, en inglés: cite <categoría>=<fichero>:<línea> no longer reads as recorded, con it is now at line <n> cuando solo se movió (o el motivo cuando el fichero o la línea ya no existen), y el remedio: comprobar que el código aún resuelve la categoría y, si no, preguntarla con ospec record gate --gate user-decision --open."
+        },
+        {
+          "question": "¿`record intent` rechaza sin escribir nada, con `cite-outside-plan`, una cita de código cuyo fichero no está en el `--path` de la misma orden, ni en el plan ni en el diff, con el `how` de `check` (`ospec signals --change <id> --path <fichero>`) si el cambio ya existe y `add --path <fichero> to this record intent` si es nuevo; y `check` solo avisa, sin rechazar, cuando el fichero citado ya no existe o tiene menos líneas que la citada?",
+          "answer": "Sí a las dos: record intent rechaza sin escribir nada con cite-outside-plan, contando el --path de la misma orden, el plan y el diff como check; el how es el de check en un cambio que ya existe y añadir --path <fichero> a la misma orden en uno nuevo, porque ospec signals no abre cambios. check solo avisa cuando el fichero ya no existe o es más corto."
+        }
+      ],
+      "answer": "¿`ospec check` compara la línea citada con el fichero del árbol de trabajo, como la leyó `record intent` (avisa también cuando el propio cambio mueve o edita esa línea), o con el fichero en la base del cambio (solo avisa tras `record base --to` o si la cita leyó una línea sin confirmar)? → Con el árbol de trabajo, como la leyó record intent: las citas que se registran con el cambio ya empezado (categorías de UI que se suman, un kind que sube) leen líneas ya editadas, y compararlas con la base avisaría en falso en cada check. Que el propio cambio mueva la línea también deja el número desfasado, y el aviso dice dónde está ahora.\n¿La huella guardada es el sha256 en hex (64 caracteres) de la línea sin los espacios de los extremos ni el `\\r` final, de modo que reindentarla no avisa, y cuando esa línea está en otra posición del fichero el aviso nombra la más cercana a la citada? → Sí: sha256 en hex de la línea sin espacios en los extremos ni el \\r final (reindentar o pasar a CRLF no cambia lo que resuelve), y si la misma huella está en otras líneas, el aviso nombra la más cercana a la citada (con empate, la anterior).\n¿Una cita guardada antes de este cambio, sin huella, sigue siendo válida y `check` no la comprueba, y un `record intent` repetido con la misma `categoría=fichero:línea` conserva la huella guardada en vez de calcular la de ahora? → Sí: la huella es opcional en el estado; una cita sin ella sigue válida y check no la comprueba, y un record intent repetido con la misma categoría=fichero:línea conserva la entrada guardada, con su huella o sin ella, para no bendecir una línea que quizá ya cambió.\n¿El aviso de `check`, en inglés como los demás, dice `cite <categoría>=<fichero>:<línea> no longer reads as recorded`, añade `it is now at line <n>` cuando la línea solo se movió, y termina con qué hacer: comprobar que el código aún resuelve la categoría y, si no, preguntarla abriendo el gate `user-decision`? → Sí, en inglés: cite <categoría>=<fichero>:<línea> no longer reads as recorded, con it is now at line <n> cuando solo se movió (o el motivo cuando el fichero o la línea ya no existen), y el remedio: comprobar que el código aún resuelve la categoría y, si no, preguntarla con ospec record gate --gate user-decision --open.\n¿`record intent` rechaza sin escribir nada, con `cite-outside-plan`, una cita de código cuyo fichero no está en el `--path` de la misma orden, ni en el plan ni en el diff, con el `how` de `check` (`ospec signals --change <id> --path <fichero>`) si el cambio ya existe y `add --path <fichero> to this record intent` si es nuevo; y `check` solo avisa, sin rechazar, cuando el fichero citado ya no existe o tiene menos líneas que la citada? → Sí a las dos: record intent rechaza sin escribir nada con cite-outside-plan, contando el --path de la misma orden, el plan y el diff como check; el how es el de check en un cambio que ya existe y añadir --path <fichero> a la misma orden en uno nuevo, porque ospec signals no abre cambios. check solo avisa cuando el fichero ya no existe o es más corto.",
+      "source": "delegated",
+      "run": "auto-20261215-102445",
+      "resolved_at": "2026-12-15T10:29:41.678Z",
+      "resolved_turn": 1147
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "detail": {
+        "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "detail": {
+        "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-facts.test.js",
+          "scripts/ospec.impact.test.js",
+          "scripts/ospec.output.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T10:38:49.759Z"
+    }
+  ],
+  "base": "eb281dd73a56baa99b08c0ac0effeb8b38f339fd",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:02aa629be17380d776596b825ece4bd6df776818f867c8e4a5556c10f28adda3",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 5466,
+      "tests_passed": 5460,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:99b352d1756952a3bb71a17729c8544e8a8806a45ab97044d416eea9ee6d8ea9",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a2cfcf6ac0aa52f24f3f48ed13efcf9fcd155af6f9fe14dadd05332ac49ca44b",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:937d9ea24c2f25f76632839ecc4596c838f5cd02fd674f1771b1823b179a34a3",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d76dc8bd88a884635a10268368bdffc658a3861c041a3cb0a8997c3a7210b5bc",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e5b3f35dfff2ff9202da86cbe84e2b0740a308add008ed9f056522ba4dfc145a",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ed72239c58c17f91cacfeb753acaa0c98e44572652859e15e9f8b693a84c39d5",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8bd187795f3e8ccfe8ae8825dc8689b2a4949b056ad96e0f3daaf181d6ccf22a",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f46fabbe5191963f8083f787fb3416755205aa770792e56a554f153e7f766644",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c86a63307b432f29fe8fb15c3cc7eec7502a358e7922023c9668a9ef15d08d61",
+      "tree": "sha256:3df45cbf7d68094dfaa969a8e78e9ee9c171546789b31fd5693567da2ba523a8",
+      "recorded_at": "2026-12-15T10:38:29.479Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    }
+  ],
+  "assumptions": [
+    "ospec check se corrió con env -u OSPEC_AUTO_SESSION: dentro de ospec auto, los tests de hooks heredan la marca de la sesión automática y fallan con deny en vez de ask (defecto conocido del test, ajeno a este cambio)"
+  ],
+  "changelog_line": "`ospec record intent` rechaza una cita de código cuyo fichero no está en el plan ni en el diff antes de que se construya nada, y `ospec check` avisa cuando la línea citada ya no dice lo mismo, con la línea donde está ahora si solo se movió (E1.118)",
+  "closed_at": "2026-12-15T10:38:49.759Z"
+}

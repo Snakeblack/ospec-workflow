@@ -6,6 +6,7 @@
 // signals (E1.75), which idd-record.js knows. Pure: the caller reads files and
 // the request.
 
+const crypto = require("node:crypto");
 const path = require("node:path");
 
 const FEATURE_CATEGORIES = Object.freeze([
@@ -27,6 +28,8 @@ const CORE_CATEGORY_IDS = Object.freeze(CATEGORY_IDS.filter((id) => !UI_CATEGORY
 // (E1.104), by their last extension.
 const UI_FILE = /\.(?:html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro|cshtml|razor|erb|ejs|hbs|handlebars|jinja2?|j2|twig)$/i;
 const MIN_QUOTE = 12;
+// The fingerprint a path cite keeps of its line (E1.118): sha256 in hex.
+const CITE_SHA256 = /^[0-9a-f]{64}$/;
 const STOP = new Set(
   "el la los las un una de del al y o en se es son por para con sin que qué como cómo cual cuál cuando the a an of to and or is are for what how does do if when this that not".split(" "),
 );
@@ -128,6 +131,18 @@ function isConcrete(question, categoryId) {
   return tokens.some((token) => token.length >= 4 && !STOP.has(token) && !labelWords.has(token));
 }
 
+// The fingerprint of a cited line (E1.118): its sha256 without the spaces at
+// either end, so indenting it or a CRLF ending reads as the same line.
+function citeLineHash(line) {
+  return crypto.createHash("sha256").update(String(line).trim(), "utf8").digest("hex");
+}
+
+// The lines of a text file, without their endings, or null when it is not text.
+function textLines(text) {
+  const count = lineCount(text);
+  return count == null ? null : text.replace(/\r\n/g, "\n").split("\n").slice(0, count);
+}
+
 function lineCount(text) {
   if (typeof text !== "string" || text.includes("\0")) return null;
   if (text === "") return 0;
@@ -191,13 +206,13 @@ function parseCite(raw, found, { readFile, classify, canonical }) {
   }
   const body = readFile(file);
   if (typeof body !== "string") return problem("cite-unresolved", `${file} does not exist`);
-  const count = lineCount(body);
-  if (count == null) return problem("cite-unresolved", `${file} is not text`);
-  if (line > count) return problem("cite-unresolved", `${file} has no line ${line}`);
-  if (!/[\p{L}\p{N}]/u.test(body.replace(/\r\n/g, "\n").split("\n")[line - 1])) {
+  const lines = textLines(body);
+  if (lines == null) return problem("cite-unresolved", `${file} is not text`);
+  if (line > lines.length) return problem("cite-unresolved", `${file} has no line ${line}`);
+  if (!/[\p{L}\p{N}]/u.test(lines[line - 1])) {
     return problem("cite-unresolved", `${file}:${line} has no letter or digit`);
   }
-  return take(found, categoryId, { category: categoryId, cite: { kind: "path", path: file, line } });
+  return take(found, categoryId, { category: categoryId, cite: { kind: "path", path: file, line, sha256: citeLineHash(lines[line - 1]) } });
 }
 
 function parseQuote(raw, found, request) {
@@ -257,6 +272,14 @@ function coverageOf({ openFacts = [], cites = [], quotes = [], request, readFile
     const failed = parseQuote(raw, found, request);
     if (failed) return failed;
   }
+  // A cite already recorded keeps its entry, fingerprint included, so repeating
+  // the intent never fingerprints a line that may have changed since (E1.118).
+  for (const [id, entry] of found) {
+    const stored = recorded.find((other) => other.category === id);
+    if (entry.cite?.kind === "path" && stored?.cite?.kind === "path" && stored.cite.path === entry.cite.path && stored.cite.line === entry.cite.line) {
+      found.set(id, stored);
+    }
+  }
   const joins = (id) => UI_CATEGORY_IDS.includes(id) && !recorded.some((entry) => entry.category === id);
   if (found.size > 0 && [...found.keys()].every(joins)) {
     for (const entry of recorded) found.set(entry.category, entry);
@@ -291,11 +314,13 @@ function storedFacts(coverage) {
       continue;
     }
     const cite = entry.cite;
-    const pathCite = cite?.kind === "path" && safeRelative(cite.path) === cite.path && Number.isInteger(cite.line) && cite.line >= 1;
+    // A path cite recorded before E1.118 has no fingerprint.
+    const pathCite =
+      cite?.kind === "path" && safeRelative(cite.path) === cite.path && Number.isInteger(cite.line) && cite.line >= 1 && (cite.sha256 === undefined || CITE_SHA256.test(cite.sha256));
     const requestCite = cite?.kind === "request" && typeof cite.text === "string" && cite.text.trim().length >= MIN_QUOTE;
     if (!pathCite && !requestCite) return problem("facts-undeclared", `${entry.category || "a category"} needs a question or a resolved cite`);
     const stored = pathCite
-      ? { category: entry.category, cite: { kind: "path", path: cite.path, line: cite.line } }
+      ? { category: entry.category, cite: { kind: "path", path: cite.path, line: cite.line, ...(cite.sha256 === undefined ? {} : { sha256: cite.sha256 }) } }
       : { category: entry.category, cite: { kind: "request", text: cite.text } };
     const failed = take(found, entry.category, stored);
     if (failed) return failed;
@@ -305,6 +330,47 @@ function storedFacts(coverage) {
   const missing = CORE_CATEGORY_IDS.filter((id) => !found.has(id));
   if (missing.length > 0) return problem("facts-undeclared", `a feature must cover ${missing.join(", ")}`);
   return { facts: { coverage: CATEGORY_IDS.filter((id) => found.has(id)).map((id) => found.get(id)) } };
+}
+
+/**
+ * The path cites whose line no longer reads as recorded (E1.118): `readFile`
+ * returns the file as record intent read it, or null when it is missing. A
+ * cite without a fingerprint, recorded before, is not compared. Each one names
+ * the line where the same text is now, the nearest to the cited one and the
+ * earlier on a tie, or why there is none.
+ */
+function changedCites(coverage, readFile) {
+  const changed = [];
+  for (const { category, cite } of coverage || []) {
+    if (cite?.kind !== "path" || typeof cite.sha256 !== "string") continue;
+    const body = readFile(cite.path);
+    const lines = typeof body === "string" ? textLines(body) : null;
+    if (lines && cite.line <= lines.length && citeLineHash(lines[cite.line - 1]) === cite.sha256) continue;
+    const entry = { category, path: cite.path, line: cite.line };
+    if (typeof body !== "string") entry.missing = "file";
+    else if (lines == null) entry.missing = "text";
+    else {
+      const at = lines.flatMap((text, index) => (citeLineHash(text) === cite.sha256 ? [index + 1] : []));
+      if (at.length > 0) entry.now = at.reduce((best, line) => (Math.abs(line - cite.line) < Math.abs(best - cite.line) ? line : best));
+      else if (cite.line > lines.length) entry.missing = "line";
+    }
+    changed.push(entry);
+  }
+  return changed;
+}
+
+// What ospec check warns of a changed cite, with what to do about it.
+function changedCiteWarning(change, { category, path: file, line, now, missing }) {
+  const where =
+    now != null ? `it is now at line ${now}`
+    : missing === "file" ? `${file} is gone`
+    : missing === "text" ? `${file} is not text`
+    : missing === "line" ? `${file} has no line ${line}`
+    : "the line holds other text";
+  return (
+    `cite ${category}=${file}:${line} no longer reads as recorded: ${where}; check that the code still settles ${category}, ` +
+    `and if it does not, ask it with ospec record gate --change ${change} --gate user-decision --open --reason "<question>"`
+  );
 }
 
 function citedCoverage(text = "the user asked for this behavior") {
@@ -352,6 +418,9 @@ module.exports = {
   FEATURE_COVERAGE_HOW,
   MIN_QUOTE,
   UI_CATEGORY_IDS,
+  changedCiteWarning,
+  changedCites,
+  citeLineHash,
   citedCoverage,
   countTests,
   factsFromCoverage,

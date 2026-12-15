@@ -60,7 +60,7 @@ const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStat
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
 const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, counterproofDetects, delegatedAnswers, isIntentAmbiguous } = require("./lib/idd-contract.js");
 const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, runCommand } = require("./lib/idd-exec.js");
-const { CATEGORY_IDS, UI_CATEGORY_IDS, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
+const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
 const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, nextForChange, nextForProject, retractOffer, statusOf } = require("./lib/idd-next.js");
@@ -108,7 +108,7 @@ const { DecisionGapError, nextRound, recordAnswer } = require("./lib/decision-ga
 const { DoctorUsageError, renderDoctor, runDoctor } = require("./lib/ospec-doctor.js");
 const { RegistryError, renderRegistry, runRegistry } = require("./lib/ospec-registry.js");
 const claudeRouter = require("./lib/claude-router.js");
-const { IRREVERSIBLE_OPERATIONS, addedTests, answerHits, applyDerivation, classifyPath, deriveSignals, inlineTests, requireDeclaredCeremony, securityHits } = require("./lib/idd-signals.js");
+const { IRREVERSIBLE_OPERATIONS, addedTests, answerHits, applyDerivation, citesOutsidePlan, classifyPath, deriveSignals, inlineTests, refactorContractWarning, requireCitesInPlan, requireDeclaredCeremony, securityHits } = require("./lib/idd-signals.js");
 const { CHANGELOG_NONE, TeamProfileError, resolveTeam } = require("./lib/team-profile.js");
 const { writeFileAtomic } = require("./lib/atomic-write.js");
 const { blockHints, resumeRun, spent, startRun, stopRun } = require("./lib/auto-conductor.js");
@@ -401,7 +401,14 @@ function reducerFor(type, values, root) {
         // The facts this write records ask a category once its plan has a
         // public contract, persistent data or a security boundary (E1.75).
         if (covered && JSON.stringify(state?.facts) !== JSON.stringify(recorded.state.facts)) requireAskedRisk(result.state, featureCoverageHow(covered.categories));
-        return result;
+        // A cite outside the plan of this write and the diff is refused here,
+        // as ospec check refuses it, before any code is built (E1.118). The
+        // diff is read only for a cite the plan leaves out.
+        if (covered && citesOutsidePlan(result.state, {}).length > 0) {
+          requireCitesInPlan(result.state, readGitDiff(root, { base: diffBase({}, result.state) }), { opening: !state });
+        }
+        // The warnings of the maps the plan read, as signals returns them.
+        return plan?.warnings.length ? { ...result, planWarnings: plan.warnings } : result;
       };
     }
     case "assumption":
@@ -620,7 +627,9 @@ async function signals(root, values) {
   if (values.diff || values.base) plan.diff = readGitDiff(root, { base: diffBase(values, await readChange(root, values.change)) });
   const declared = await mutateChange(root, values.change, existing((current) => declarePlan(current, plan)));
   const result = { change: declared.state.change, changed: declared.changed, ...derivationView(declared), next: nextAfterWrite(root, declared.state) };
-  if (plan.warnings.length) result.warnings = plan.warnings;
+  const contract = refactorContractWarning(declared.state, plan.context.contractPatterns);
+  const warnings = [...plan.warnings, ...(contract ? [contract] : [])];
+  if (warnings.length) result.warnings = warnings;
   return result;
 }
 
@@ -893,6 +902,8 @@ function readCheckInputs(root, values, current, context) {
   const preview = applyDerivation(current, derivation).state;
   const fitness = changeFitness(root, preview);
   warnings.push(...fitness.warnings);
+  // A cite whose line no longer reads as recorded warns (E1.118).
+  for (const cite of changedCites(current.facts?.coverage, (file) => readCiteFile(root, file))) warnings.push(changedCiteWarning(current.change, cite));
   const records = readDecisionRecords(root, (preview.impacts || []).filter((entry) => entry.record).map((entry) => entry.record));
   const declarations = missingDeclarations(preview, { references: derivation.references, records });
   return { diff, configChange, scope, knowledge: { map, sources }, fitness, warnings, removal, declarations };
@@ -2004,6 +2015,7 @@ async function run(command, positionals, values) {
     // The configuration comes before the change (E1.137): an invalid one
     // refuses the record with nothing written, a replay included.
     readProjectConfig(root);
+    const contractPatterns = type === "intent" ? readProjectContext(root).contractPatterns : null;
     const recorded = await mutateChange(root, values.change, reducer);
     const { state, changed } = recorded;
     // The answer to the abandon gate archives the change (REQ-idd-028).
@@ -2013,9 +2025,13 @@ async function run(command, positionals, values) {
     const query = type === "intent" ? intentMemoryQuery(root, state) : null;
     // The signals the plan of record intent derived, as signals reports them.
     const plan = recorded.derivation ? { plan: derivationView(recorded) } : {};
-    // The answers the turn fence recorded user-unverified (E1.49).
-    const warnings = (recorded.unverified || []).map(({ gate, retract, reason, remedy }) =>
-      `${gate ? `gate ${gate}` : `retract ${retract}`} recorded user-unverified: ${reason}; this answer stays user-unverified and close lists it; ${remedy}`);
+    // The maps the plan of record intent read and its contract documents, as
+    // signals warns of them (E1.91), then the answers the turn fence recorded
+    // user-unverified (E1.49).
+    const contract = contractPatterns ? refactorContractWarning(state, contractPatterns) : null;
+    const warnings = [...(recorded.planWarnings || []), ...(contract ? [contract] : [])];
+    warnings.push(...(recorded.unverified || []).map(({ gate, retract, reason, remedy }) =>
+      `${gate ? `gate ${gate}` : `retract ${retract}`} recorded user-unverified: ${reason}; this answer stays user-unverified and close lists it; ${remedy}`));
     return { record: type, change: state.change, changed, ...(query ? { memory_query: query } : {}), ...plan, ...(warnings.length ? { warnings } : {}), next: nextAfterWrite(root, state) };
   }
   throw new UsageError(`unknown command: ${command ?? "(none)"}`);

@@ -799,8 +799,9 @@ with `lock-lost` and write nothing. `record intent` MAY take the plan flags of
 `ospec signals` (`--path`, `--work-units`, `--decision <text>`, `--operation`, `--adr`,
 `--quality` and `--security`, REQ-idd-012) and MUST then declare the plan and record the
 signals it derives in the same write, returning them in `plan` as `signals`
-reports them (E4.15): a refused intent or plan MUST write neither, and with
-`--ambiguous` a plan flag MUST be a usage error. A change id
+reports them (E4.15), and the `warnings` `signals` would return (E1.91): a
+refused intent or plan MUST write neither, and with `--ambiguous` a plan flag
+MUST be a usage error. A change id
 MUST be kebab-case before it reaches the filesystem. `next` MUST be a read-only
 function of the stored state and, when check evidence is next, the project's
 check configuration and command suggestion, before anything is built, the
@@ -1897,6 +1898,18 @@ anything, `check` MUST contrast the declaration with the diff and refuse:
   and its `how` MUST hold the `record intent` that adds them. A feature
   recorded before the coverage existed owes none.
 
+That refusal reads only the diff, so a `refactor` is warned of it before
+anything is built (E1.91). While the kind is `refactor` and the recorded plan
+holds a contract document (`contracts.documents`, REQ-idd-015, matched without
+case), `record intent` and `signals` MUST record as they would without it and
+return one entry in `warnings` naming every such document of the plan, sorted,
+the rule B9 and `kind-mismatch`, and the `record intent` that raises the kind,
+the same command as the `how` of that refusal. Every write MUST warn again, a
+replay included, also a `signals` that names none of those paths and a
+`record intent` that raises a `docs` change whose plan already holds one.
+Another kind, a plan without a contract document and the paths of the diff
+MUST NOT warn: `check` reads the diff.
+
 A `refactor` whose diff removes documentation lines outside the contract
 documents that state a contract as `public-contract` reads it
 (REQ-idd-012), unless the same text comes back in a contract document or in
@@ -2048,6 +2061,19 @@ one `ospec review` returns.
 - AND after `record intent` raises the kind, `check` MUST run
 - AND for the `openapi.yaml` line, a contract document, `check` MUST NOT open
   `contract-removal`
+
+#### Scenario: A refactor that plans a contract document is warned when it is recorded
+
+- GIVEN a `docs` change whose plan declares `api/openapi.yaml`, with no warning
+- WHEN `record intent` raises it to `refactor`, runs again, and
+  `signals --path src/pages.txt` runs
+- THEN each MUST record and return one warning naming `api/openapi.yaml`, B9
+  and `kind-mismatch`, whose command is the `record intent` of the `how` of
+  `kind-mismatch`
+- AND once the diff removes `/pages` from it, `check` and `close` MUST still be
+  refused with `kind-mismatch`
+- AND the change raised to `bug`, and a `refactor` whose plan holds no contract
+  document while its diff touches `api/openapi.yaml`, MUST get no such warning
 
 #### Scenario: A refactor that removes an example asks the user
 
@@ -2588,8 +2614,20 @@ lockfile MUST be refused with `cite-unresolved`, since it settles no behavior.
 The rules MUST judge the file the cite reaches inside the project, with its
 spelling normalized (`./a`, `a/./b`, a trailing slash) and symlinks resolved,
 and the coverage MUST store that file. A cite outside the documentation MUST name a file of the plan or the diff,
-which `check` and `close` verify (REQ-idd-014). A state recorded before these
-rules MUST stay valid. An intent raised to another kind (REQ-idd-011) keeps the
+which `record intent` verifies once the plan of its own write is declared,
+refusing with `cite-outside-plan` and writing nothing, and `check` and `close`
+verify again (REQ-idd-014). The `how` of that refusal in `record intent` MUST
+be the `ospec signals --path` of `check` on a change that exists, and the
+`--path` of the same write on the write that opens the change (E1.118). A path
+cite MUST store, as `sha256`, the sha256 in hex of its line without the spaces
+at either end, and a repeated intent MUST keep the cite already recorded, with
+its fingerprint or without one. `check` MUST warn, without refusing, of each
+cite whose line in the working tree no longer has that fingerprint: the warning
+names the nearest line that has it, the earlier on a tie, or else that the file
+is gone, is not text, has no such line or holds other text there, and asks to
+check that the code still settles the category or to ask it with the
+`user-decision` gate. A state recorded before these rules MUST stay valid, and
+a cite without a fingerprint is not compared. An intent raised to another kind (REQ-idd-011) keeps the
 answered `open-facts` entries of the facts it replaced, so only an open entry
 MUST have open questions. A basis that cites nothing MUST
 be refused, and the refusal MUST include the command. A refused feature
@@ -2623,9 +2661,24 @@ batch, so they are asked together before the change is built.
 - GIVEN a feature that cites `package.json:2` for one category
 - WHEN `record intent` runs
 - THEN it MUST be refused with `cite-unresolved`, naming the manifest
-- AND a cite of `src/store.js:1` MUST open the change, and `check` MUST refuse
-  it with `cite-outside-plan` until `ospec signals --path src/store.js`
-  declares the file or the diff touches it
+- AND a cite of `src/store.js:1` MUST be refused with `cite-outside-plan`,
+  writing nothing, with `add --path src/store.js to this record intent` as its
+  `how` (E1.118)
+- AND while the diff touches `src/store.js` the same cite MUST open the
+  change, and once the diff leaves it `check` MUST refuse it with
+  `cite-outside-plan` until `ospec signals --path src/store.js` declares the
+  file
+
+#### Scenario: A cited line that changed warns in check
+
+- GIVEN a feature that cites `src/store.js:1`, a file of its plan
+- WHEN a line is inserted above it, and `check` runs
+- THEN `check` MUST warn `cite persistence=src/store.js:1 no longer reads as
+  recorded: it is now at line 2`, with the way to ask the category, and refuse
+  nothing
+- AND the same line indented or ending in CRLF MUST NOT warn
+- AND a repeated `record intent` MUST keep the recorded fingerprint, so the
+  warning stays until the line reads as recorded again
 
 #### Scenario: A feature asks at least one category when it has a risk signal
 
@@ -3055,8 +3108,9 @@ truth the change is held to.
 
 A project without a component map, or with a v1 map, MUST get no references
 and no warnings. A component map or knowledge map that does not parse or does
-not validate MUST be a warning in `next`, `signals` and `check` and give no
-references; it MUST NOT stop them.
+not validate MUST be a warning in `next`, `signals`, `check` and a
+`record intent` that declares a plan (E1.91), and give no references; it MUST
+NOT stop them.
 
 #### Scenario: A change receives only the references of the component it touches
 
@@ -3078,7 +3132,7 @@ references; it MUST NOT stop them.
 #### Scenario: A broken map warns without blocking
 
 - GIVEN a component map that is not JSON text
-- WHEN `signals`, `check` and `next` run
+- WHEN `signals`, `check`, `next` and a `record intent` with `--path` run
 - THEN each MUST succeed with a warning naming the map and no references
 
 ### Requirement: Fitness Functions In Check {#REQ-idd-022}

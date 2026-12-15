@@ -669,6 +669,37 @@ function removedLineReason({ file, line }) {
   return `kind refactor, but the diff removes a line of a contract: ${file}: ${JSON.stringify(line.slice(0, 80))}`;
 }
 
+// The kinds a refactor rises to when it removes a line of a contract (B9).
+const REFACTOR_RISES = Object.freeze(["bug", "feature"]);
+
+// The record intent that raises the kind to one of `kinds`: the how of
+// kind-mismatch and the warning of a refactor whose plan declares a contract
+// document (E1.91) name the same command.
+function raiseKindCommand(change, kinds) {
+  return (
+    `ospec record intent --change ${change} --kind <${kinds.join("|")}> --summary "<what>" --acceptance "<observable result>" ` +
+    `with its open facts (--open-fact "<question>", or --no-open-facts --basis "<why>"; a feature covers ${CORE_CATEGORY_IDS.join(", ")}, and ${UI_CATEGORY_IDS.join(" and ")} with a UI file): the kind may only rise`
+  );
+}
+
+/**
+ * The warning of a refactor whose recorded plan declares a contract document,
+ * or null (E1.91): B9 refuses removing a line of one only from the diff, in
+ * check and close, so record intent and signals name every such document of
+ * the plan, sorted, with the record intent that raises the kind, before
+ * anything is built. The paths of the diff do not warn: check reads them.
+ */
+function refactorContractWarning(state, contractPatterns) {
+  if (state?.intent?.kind !== "refactor") return null;
+  const { documents } = classifyContractPaths(state.plan?.paths, contractPatterns);
+  if (documents.length === 0) return null;
+  return (
+    `kind refactor, but the plan declares a contract document: ${documents.join(", ")}; ` +
+    "ospec check and ospec close refuse removing a line of it with kind-mismatch (B9); " +
+    `if the change may remove one, raise the kind now: ${raiseKindCommand(state.change, REFACTOR_RISES)}`
+  );
+}
+
 /**
  * Why the diff contradicts the declared kind (B9), with the kinds that may
  * replace it, or null: a docs change changes the code of a product file, a
@@ -686,12 +717,12 @@ function kindMismatch(intent, diff, contractPatterns, gates = []) {
   }
   if (intent?.kind === "refactor") {
     const { document, hits } = removedContractHits(diff, contractPatterns);
-    if (document) return { reason: removedLineReason(document), kinds: ["bug", "feature"] };
+    if (document) return { reason: removedLineReason(document), kinds: REFACTOR_RISES };
     const answered = removalAnswers(gates);
     if (hits.length === 0 || coveredByOne(answered, hits)) return null;
     const seen = new Set(answered.flatMap((gate) => gate.hits));
     const first = hits.find((hit) => !seen.has(hit.key)) ?? hits[0];
-    return { reason: removedLineReason(first), kinds: ["bug", "feature"], answerable: true, first, hits: hits.map((hit) => hit.key) };
+    return { reason: removedLineReason(first), kinds: REFACTOR_RISES, answerable: true, first, hits: hits.map((hit) => hit.key) };
   }
   return null;
 }
@@ -709,6 +740,23 @@ function citesOutsidePlan(state, diff) {
 }
 
 /**
+ * Refuses a feature cite outside the plan and the diff with
+ * `cite-outside-plan` (B6). ospec check and ospec close refuse it, and so does
+ * record intent once the plan of its own write is declared (E1.118): `opening`
+ * marks the write that opens the change, which ospec signals cannot reach yet,
+ * so its `how` adds the file to that same write.
+ */
+function requireCitesInPlan(state, diff, { opening = false } = {}) {
+  const outside = citesOutsidePlan(state, diff);
+  if (outside.length === 0) return;
+  const cites = outside.map((cite) => `${cite.category}=${cite.path}:${cite.line}`).join(", ");
+  const error = new IddRecordError("cite-outside-plan", `${cites} cites a file that is neither in the plan nor in the diff`);
+  const paths = [...new Set(outside.map((cite) => `--path ${cite.path}`))].join(" ");
+  error.how = opening ? `add ${paths} to this record intent, when the change works on it` : `ospec signals --change ${state.change} ${paths}, when the change works on it`;
+  throw error;
+}
+
+/**
  * What `ospec check` and `ospec close` refuse before anything else (E1.44):
  * a kind the diff contradicts, a cite outside the plan, then a UI file of the
  * plan or the diff whose categories the feature left out (E1.117). Each
@@ -723,9 +771,7 @@ function requireDeclaredCeremony(state, { diff, contractPatterns, openRemoval = 
   const removal = mismatch?.answerable && openRemoval ? mismatch : null;
   if (mismatch && !removal) {
     const error = new IddRecordError("kind-mismatch", mismatch.reason);
-    error.how =
-      `ospec record intent --change ${state.change} --kind <${mismatch.kinds.join("|")}> --summary "<what>" --acceptance "<observable result>" ` +
-      `with its open facts (--open-fact "<question>", or --no-open-facts --basis "<why>"; a feature covers ${CORE_CATEGORY_IDS.join(", ")}, and ${UI_CATEGORY_IDS.join(" and ")} with a UI file): the kind may only rise`;
+    error.how = raiseKindCommand(state.change, mismatch.kinds);
     if (mismatch.answerable) {
       error.how += `. If the removed lines only read like a contract, ospec check --change ${state.change} opens contract-removal for the user's answer instead`;
     }
@@ -736,13 +782,7 @@ function requireDeclaredCeremony(state, { diff, contractPatterns, openRemoval = 
     }
     throw error;
   }
-  const outside = citesOutsidePlan(state, diff);
-  if (outside.length > 0) {
-    const cites = outside.map((cite) => `${cite.category}=${cite.path}:${cite.line}`).join(", ");
-    const error = new IddRecordError("cite-outside-plan", `${cites} cites a file that is neither in the plan nor in the diff`);
-    error.how = `ospec signals --change ${state.change} ${[...new Set(outside.map((cite) => `--path ${cite.path}`))].join(" ")}, when the change works on it`;
-    throw error;
-  }
+  requireCitesInPlan(state, diff);
   const ui = missingUiCategories(state.facts, [...(state.plan?.paths || []), ...(diff.paths || [])]);
   if (ui) {
     const error = new IddRecordError("facts-undeclared", `${ui.file} is a UI file: the feature must cover ${ui.missing.join(", ")}`);
@@ -964,7 +1004,9 @@ module.exports = {
   isTestPath,
   kindMismatch,
   persistentHits,
+  refactorContractWarning,
   removedContractHits,
+  requireCitesInPlan,
   requireDeclaredCeremony,
   securityHits,
 };

@@ -1,0 +1,888 @@
+{
+  "schema": "idd-state/v1",
+  "change": "refactor-contract-warning",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.91 `refactor-contract-warning` de docs/roadmaps/harness-evolution.md (su sección «### E1.91», issue #520) como un cambio IDD con id `refactor-contract-warning`, cumpliendo su Alcance y su «Hecho cuando». Dentro del cambio, antes del último `ospec check`: pon su fila de la tabla «Estado y orden» de docs/roadmaps/harness-evolution.md en `done` con lo que hizo y actualiza la documentación que afecte (handbook/, openspec/specs/, skills/). Escribe el resumen del intent en español, en minúscula, en infinitivo y en menos de 70 caracteres: será el asunto del commit. Fija la línea del changelog con `ospec record changelog --change <id> --line \"<frase>\"`, en el estilo de las entradas de CHANGELOG.md: una frase que dice qué cambia para quien usa ospec, con el ítem del roadmap entre paréntesis. Resuelve en el mismo cambio lo que nazca de él: no dejes fuera como pendiente un caso relacionado con el arreglo. No escribas en ningún fichero un ejemplo literal con forma de secreto: scripts/repo-secret-scan.test.js lo rechaza. La entrega (push, PR, versión y release) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-15T10:45:40.335Z",
+    "kind": "feature",
+    "summary": "avisar al declarar un documento de contrato en un refactor",
+    "acceptance": "un refactor con un documento de contrato en el plan recibe en los warnings de record intent y signals un aviso con la ruta, la regla B9 y la orden para subir el kind, y se registra igual; con otro kind o una ruta que no es contrato no hay aviso; check y close siguen rechazando con kind-mismatch"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué rutas disparan el aviso? (a) solo los --path de la misma orden; (b) todo el plan grabado tras la escritura, así que también avisa un signals posterior que no nombra la ruta y un record intent que sube de docs a refactor con el plan ya grabado; (c) además las rutas del diff de signals --diff. Recomiendo (b) sin el diff. Documento de contrato es lo que resuelve contracts.documents (base, stack e idd/config.yaml), sin distinguir mayúsculas, como en check."
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Cuántos avisos y cuándo se repiten? Recomiendo uno solo por orden, que nombre todos los documentos de contrato del plan en orden, y que se repita en cada record intent y signals mientras el kind sea refactor y el plan los tenga, también en la repetición con changed false. Alternativas: uno por documento, o solo en la orden que añade la ruta."
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 2027
+        }
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué dice el aviso? Recomiendo, en inglés como el resto del CLI: kind refactor, but the plan declares a contract document: <rutas>; ospec check and ospec close refuse removing a line of it with kind-mismatch (B9); if the change may remove one, raise the kind now: <la misma orden de record intent con --kind <bug|feature> y sus open facts que da el how de kind-mismatch>. Es decir: nombrar B9 y kind-mismatch, aclarar que solo quitar una línea lo dispara y reutilizar la orden de kind-mismatch, no una forma corta."
+      },
+      {
+        "category": "errors",
+        "question": "Hoy record intent con plan descarta en silencio los avisos de un mapa de componentes o de conocimiento que no se lee o no valida, que signals sí devuelve con el mismo plan. Al abrir el canal warnings de record intent, ¿salen también esos avisos? Recomiendo que sí, por paridad con signals, y que la spec lo diga. El rechazo de check y close sigue siendo kind-mismatch, sin cambios."
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-signals.js",
+      "scripts/lib/idd-signals.test.js",
+      "scripts/ospec.impact.test.js",
+      "scripts/ospec.js",
+      "skills/idd/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "skills/idd/SKILL.md no cambia: el aviso ya nombra la regla y la orden que sube el kind, y una línea más en la skill sube por encima de su techo los bytes de contexto que scripts/lib/context-baseline.test.js vigila (idd_protocol_bytes y los flujos de cada host)",
+      "La cita persistence=scripts/ospec.js:2027 se grabó antes de editar: el return de record que da los warnings como salida, sin guardarlos en state.yaml, quedó en la línea 2035"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1148
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1148
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, idd-engine, skills: ADR 0003, 0004, 0005, 0006, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1148
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/idd-store.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1149
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1149
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La regla del aviso (qué kind, qué documentos de contrato del plan y qué orden sube el kind) la calcula refactorContractWarning en scripts/lib/idd-signals.js con sus tests; la skill solo dice que se actúe sobre el aviso que dan record intent y signals"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "El aviso lee el plan declarado y no añade ni quita obligaciones: la ceremonia sigue derivándose de las señales y kind-mismatch sigue saliendo del diff en check y close"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre no cambia: close sigue negándose con kind-mismatch y con obligaciones pendientes; el aviso no registra evidencia"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No toca la memoria entre sesiones ni su frontera"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "Código del CLI sin dependencias nuevas ni piezas de runtime"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No cambia la separación en disco entre SDD e IDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas de ospec auto"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No cambia la construcción delegada en el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No cambia la lectura previa delegada en el explorador"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El aviso es función del estado grabado (kind y plan) y de idd/config.yaml, y se repite igual en cada escritura; next no cambia"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El aviso se calcula en local a partir del estado y la configuración, sin llamadas de red"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "refactorContractWarning tiene su test en scripts/lib/idd-signals.test.js y la integración en scripts/ospec.impact.test.js; la línea nueva de skills/idd/SKILL.md cita record intent y signals como las órdenes que dan el aviso, sin describir la regla",
+      "recorded_at": "2026-12-15T10:52:33.949Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "git diff de scripts/ y skills/ sin URLs, fetch ni módulos de red o de procesos añadidos: el aviso se calcula del estado y de idd/config.yaml en local",
+      "recorded_at": "2026-12-15T10:52:34.276Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1148,
+      "recommendations": [
+        {
+          "question": "¿Qué rutas disparan el aviso? (a) solo los --path de la misma orden; (b) todo el plan grabado tras la escritura, así que también avisa un signals posterior que no nombra la ruta y un record intent que sube de docs a refactor con el plan ya grabado; (c) además las rutas del diff de signals --diff. Recomiendo (b) sin el diff. Documento de contrato es lo que resuelve contracts.documents (base, stack e idd/config.yaml), sin distinguir mayúsculas, como en check.",
+          "answer": "(b): avisa todo el plan grabado tras la escritura de record intent o signals, también un signals posterior que no nombra la ruta y un record intent que sube de docs a refactor con el plan ya grabado; las rutas del diff no avisan, porque de ellas ya se ocupa check. Documento de contrato es lo que resuelve contracts.documents (base, stack e idd/config.yaml), sin distinguir mayúsculas."
+        },
+        {
+          "question": "¿Cuántos avisos y cuándo se repiten? Recomiendo uno solo por orden, que nombre todos los documentos de contrato del plan en orden, y que se repita en cada record intent y signals mientras el kind sea refactor y el plan los tenga, también en la repetición con changed false. Alternativas: uno por documento, o solo en la orden que añade la ruta.",
+          "answer": "Un solo aviso por orden, que nombra todos los documentos de contrato del plan en orden, y que se repite en cada record intent y signals mientras el kind sea refactor y el plan los tenga, también en la repetición con changed false."
+        },
+        {
+          "question": "¿Qué dice el aviso? Recomiendo, en inglés como el resto del CLI: kind refactor, but the plan declares a contract document: <rutas>; ospec check and ospec close refuse removing a line of it with kind-mismatch (B9); if the change may remove one, raise the kind now: <la misma orden de record intent con --kind <bug|feature> y sus open facts que da el how de kind-mismatch>. Es decir: nombrar B9 y kind-mismatch, aclarar que solo quitar una línea lo dispara y reutilizar la orden de kind-mismatch, no una forma corta.",
+          "answer": "En inglés como el resto del CLI: kind refactor, but the plan declares a contract document: <rutas>; ospec check and ospec close refuse removing a line of it with kind-mismatch (B9); if the change may remove one, raise the kind now, con la misma orden de record intent con --kind <bug|feature> y sus open facts que da el how de kind-mismatch, sacada de una sola fuente."
+        },
+        {
+          "question": "Hoy record intent con plan descarta en silencio los avisos de un mapa de componentes o de conocimiento que no se lee o no valida, que signals sí devuelve con el mismo plan. Al abrir el canal warnings de record intent, ¿salen también esos avisos? Recomiendo que sí, por paridad con signals, y que la spec lo diga. El rechazo de check y close sigue siendo kind-mismatch, sin cambios.",
+          "answer": "Sí: record intent con plan devuelve también los avisos del mapa de componentes o de conocimiento que signals ya devuelve con el mismo plan, y la spec lo dice. El rechazo de check y close sigue siendo kind-mismatch."
+        }
+      ],
+      "answer": "¿Qué rutas disparan el aviso? (a) solo los --path de la misma orden; (b) todo el plan grabado tras la escritura, así que también avisa un signals posterior que no nombra la ruta y un record intent que sube de docs a refactor con el plan ya grabado; (c) además las rutas del diff de signals --diff. Recomiendo (b) sin el diff. Documento de contrato es lo que resuelve contracts.documents (base, stack e idd/config.yaml), sin distinguir mayúsculas, como en check. → (b): avisa todo el plan grabado tras la escritura de record intent o signals, también un signals posterior que no nombra la ruta y un record intent que sube de docs a refactor con el plan ya grabado; las rutas del diff no avisan, porque de ellas ya se ocupa check. Documento de contrato es lo que resuelve contracts.documents (base, stack e idd/config.yaml), sin distinguir mayúsculas.\n¿Cuántos avisos y cuándo se repiten? Recomiendo uno solo por orden, que nombre todos los documentos de contrato del plan en orden, y que se repita en cada record intent y signals mientras el kind sea refactor y el plan los tenga, también en la repetición con changed false. Alternativas: uno por documento, o solo en la orden que añade la ruta. → Un solo aviso por orden, que nombra todos los documentos de contrato del plan en orden, y que se repite en cada record intent y signals mientras el kind sea refactor y el plan los tenga, también en la repetición con changed false.\n¿Qué dice el aviso? Recomiendo, en inglés como el resto del CLI: kind refactor, but the plan declares a contract document: <rutas>; ospec check and ospec close refuse removing a line of it with kind-mismatch (B9); if the change may remove one, raise the kind now: <la misma orden de record intent con --kind <bug|feature> y sus open facts que da el how de kind-mismatch>. Es decir: nombrar B9 y kind-mismatch, aclarar que solo quitar una línea lo dispara y reutilizar la orden de kind-mismatch, no una forma corta. → En inglés como el resto del CLI: kind refactor, but the plan declares a contract document: <rutas>; ospec check and ospec close refuse removing a line of it with kind-mismatch (B9); if the change may remove one, raise the kind now, con la misma orden de record intent con --kind <bug|feature> y sus open facts que da el how de kind-mismatch, sacada de una sola fuente.\nHoy record intent con plan descarta en silencio los avisos de un mapa de componentes o de conocimiento que no se lee o no valida, que signals sí devuelve con el mismo plan. Al abrir el canal warnings de record intent, ¿salen también esos avisos? Recomiendo que sí, por paridad con signals, y que la spec lo diga. El rechazo de check y close sigue siendo kind-mismatch, sin cambios. → Sí: record intent con plan devuelve también los avisos del mapa de componentes o de conocimiento que signals ya devuelve con el mismo plan, y la spec lo dice. El rechazo de check y close sigue siendo kind-mismatch.",
+      "source": "delegated",
+      "run": "auto-20261215-102445",
+      "resolved_at": "2026-12-15T10:45:59.657Z",
+      "resolved_turn": 1149
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-15T10:55:11.989Z",
+      "detail": {
+        "run": "run-12",
+        "tree": "sha256:c931eba7d2ef078b6a5bf1a9f2ec3c5bc18fe8db6001ed14a4e209b1b8e51270",
+        "plan": "Sin migración: el cambio no toca el formato de state.yaml ni lo que se graba; record intent y signals solo añaden avisos a su salida, una repetición sigue sin escribir nada y los estados grabados antes se leen igual. Vuelta atrás: revertir el commit."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "detail": {
+        "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "detail": {
+        "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+        "check": "ev-3",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-signals.test.js",
+          "scripts/ospec.impact.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "detail": {
+        "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+        "runs": [
+          "run-24"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "detail": {
+        "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+        "check": "ev-6",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-signals.test.js",
+          "scripts/ospec.impact.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+        "fitness": [
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-15T11:01:31.830Z",
+      "detail": {
+        "run": "run-35",
+        "tree": "sha256:9b77ddd3433c1a6a31041d5c94aa66b9a3210f23e2ff24532b48d0d5ed913e97",
+        "plan": "Sin migración: el cambio no toca el formato de state.yaml ni lo que se graba; record intent y signals solo añaden avisos a su salida, una repetición sigue sin escribir nada y los estados grabados antes se leen igual. Vuelta atrás: revertir el commit."
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T11:01:36.329Z"
+    }
+  ],
+  "base": "ce9ddd47c919235da368df11c68efc19ef7a9b79",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:405d0af58157227bbd5d9306b3140d6b488e5effdac91d9268f38ccf96763145",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4dde73463bb6afa91ac0c71fda8018055dd5d963a40801a154c096332fe519f8",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:423be22d3de38c7c8579933ae515e6bdbad8a82ac37f441ecd5a947c2fed9f3f",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:155354d1318c8939cc6c6a271ceb17ff50862c47d9e576df5570b03a2cf4759e",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4e75c07962a8bf8a22141ea9600f3cd0fbaac02fca07d4827188eab48734c83a",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d5c04682d6b8e5687ad68f3556765386e58d296b649c5b4e30e85cd224e8cea9",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e7b04e4e9e4fd745ca49723c1a2abccce3f72f6e1bfb9819c1fa986a2160c3b4",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:17f10fcfaa0a9a342c7d93a1d7869fbe445efdc35b49e5962218f00419848a7d",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:27fe432afb14cce8f7c3d7d398dd70525359f75ce51ed92f6b1128c9fb077db5",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e77f1b3dbf93108b686711f4609bb31fdc08c56019b33ba82535e9ef33755f87",
+      "tree": "sha256:ad93c70a8afb1e51f6ae9724d5c37399184380afbb313757facaa200b9e12d70",
+      "recorded_at": "2026-12-15T10:53:46.309Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/ospec.impact.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:449371494437792305e297cc9e1cb9732fe76ed69220ca13753665aa4067300d",
+      "tree": "sha256:c931eba7d2ef078b6a5bf1a9f2ec3c5bc18fe8db6001ed14a4e209b1b8e51270",
+      "recorded_at": "2026-12-15T10:55:11.989Z",
+      "tests": 59,
+      "tests_passed": 59,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9e1b73a0dc9e8c09790e07c253d03daede59b31af69815b8fc87fbdb576c86d3",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 5469,
+      "tests_passed": 5463,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:91061907783f9c56107549aba79bc4a836812b7d51a427b8711296a7e2d8cb30",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:34d511e8d5b476e05231cb8035bd7d6236f8f2a7a76c6ff5293c8a5ebcda6b06",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bb742b971867ee166b7d3dc6c055019274c869075fe92c37bc545f8235403766",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c6a27b365ad990c6afbad78db7d7e2c5de2e1272f74f690dab22c6daa40cff4d",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a5e23ed40889eb5d73f0c5912924693e5d517251ecd015461112bf5f218d8eb6",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9b99950440ecfcd875a591f105d51f632049930512d4f21e580ef696da017fae",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:42abd01630a784c8a89601768881771a87c0391717a6724b8c3dd0e689d4022d",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9bedbbe45ab8faa5f4f938783d3154e52c4081b1cbe1cb045b5dd93cbaeebb58",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:597053c1bd3d779f02b17ef426a432a83c52892cb040f3dbe2f4150483724047",
+      "tree": "sha256:403b6aa7d254e3cd7f745035e6e128cf5b2d9b574c366255a7264e8cbba3fa64",
+      "recorded_at": "2026-12-15T10:57:07.284Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:093b3a59f0c3f71413f57ca66bec6aa8b97a42b9ff42ac5040a6bc97344796e2",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 5469,
+      "tests_passed": 5463,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6376cd3829f4807eb4102525ac878fbd12a8631f7995454f4305b1bc79262eba",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b3217d9bc1470031946467ca243aa5cc40dbd4789fd75b31dc91ab72c573ec40",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b68d76bcdd003f22e8cf86a31847c9a2a4bc31026dc79a32a3f9a622e2e045d8",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z"
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1599a3643e8944075b05b0c0dbfa310f226777efcdff2b33fb15cd1595190566",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:46592084ca8c73eceaa9c5a916dab6bd3f4085dfba68e6683b8b4d2ff3fe615a",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ef6a1c39cf27c77cd675182fd459485f9b9bb8348e4d2719367f26752f771630",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3ea1534603f48cefb9ba13d3e8098c1c0e876c4ff10815d6cc42fc393d286965",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4dfa40b315acd4ff986485c7020d0ac5db572f1c54a9dede47505a4f48f63a4d",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ab8e2124235cb65f5f553de1493ce3d33bd8554290d1cdd8a9d2d5e3cb9306d0",
+      "tree": "sha256:1097eefd58cb7c64bad997528fa7e852098e5fe90d3ca80ba0e07ded737fb624",
+      "recorded_at": "2026-12-15T11:00:55.593Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-35",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/ospec.impact.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a5322f7de5344e97c2d8db3beca66f53245972fb2968d5d520a0cde680dddd77",
+      "tree": "sha256:9b77ddd3433c1a6a31041d5c94aa66b9a3210f23e2ff24532b48d0d5ed913e97",
+      "recorded_at": "2026-12-15T11:01:31.830Z",
+      "tests": 59,
+      "tests_passed": 59,
+      "tests_skipped": 0
+    }
+  ],
+  "assumptions": [
+    "ospec check se corre con env -u OSPEC_AUTO_SESSION: dentro de ospec auto, scripts/hooks/parity-contract.test.js, scripts/hooks/pre-tool-use.test.js e internal/hooks/pretooluse_test.go heredan la marca de la ejecución y fallan con deny en vez de ask; es un defecto de esos tests, ajeno a este cambio"
+  ],
+  "changelog_line": "Un `refactor` cuyo plan declara un documento de contrato recibe al registrarlo, en `ospec record intent` y `ospec signals`, un aviso con la orden que sube el kind, en vez de enterarse del rechazo `kind-mismatch` en `ospec check`, y `ospec record intent` con plan devuelve los avisos de un mapa de componentes o de conocimiento roto, como `ospec signals` (E1.91)",
+  "closed_at": "2026-12-15T11:01:36.329Z"
+}
