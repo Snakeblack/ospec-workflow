@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { OUTPUT_TAIL_LINES, TIMED_OUT_EXIT, runCommand } = require("./idd-exec.js");
+const { OUTPUT_TAIL_LINES, TIMED_OUT_EXIT, masked, runCommand } = require("./idd-exec.js");
 
 const node = JSON.stringify(process.execPath);
 
@@ -60,4 +60,26 @@ test("[E1.48] a masked path reads as <worktree> in the digest and the tail, so r
   assert.deepStrictEqual(first.output_tail, ["<worktree>/marker"]);
   assert.strictEqual(first.output_sha256, second.output_sha256);
   assert.strictEqual(first.output_sha256, `sha256:${crypto.createHash("sha256").update("<worktree>/marker\n").digest("hex")}`);
+});
+
+test("[E1.90] a Windows worktree reads as <worktree> as it is, with / and with each \\ escaped once or twice", () => {
+  const tree = String.raw`R:\tmp\ospec-counterproof-XXXX\tree`;
+  const spellings = [
+    tree,
+    tree.replace(/\\/g, "/"),
+    tree.replace(/\\/g, "\\\\"),
+    tree.replace(/\\/g, "\\\\\\\\"),
+    String.raw`R:\\tmp/ospec-counterproof-XXXX\tree`,
+  ];
+  const output = masked(Buffer.from(spellings.map((spelling) => `${spelling}\\test.js failed\n`).join(""), "utf8"), [tree]);
+  assert.ok(Buffer.isBuffer(output));
+  assert.deepStrictEqual(output.toString("utf8").split("\n").slice(0, -1), spellings.map(() => String.raw`<worktree>\test.js failed`));
+
+  const other = String.raw`r:\tmp\ospec-counterproof-XXXX\tree`;
+  assert.strictEqual(masked(Buffer.from(other), [tree]).toString("utf8"), other, "the drive letter keeps its case");
+  assert.strictEqual(
+    masked(Buffer.from(String.raw`/private/var/x/a /var/x/b \var\x`), ["/var/x", "/private/var/x"]).toString("utf8"),
+    String.raw`<worktree>/a <worktree>/b \var\x`,
+    "a POSIX path masks as it is, the longest first",
+  );
 });
