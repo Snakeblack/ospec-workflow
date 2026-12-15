@@ -16,7 +16,9 @@ const { readRun, runDir, runIsRunning } = require("./auto-run.js");
 const { countTurnEnd } = require("./turn-fence.js");
 const { ospecWith, project, stateOf, writeFile } = require("./test-support/ospec-cli.js");
 
-const { OSPEC_AUTO_RUN: _mark, ...SESSION_ENV } = process.env;
+// A session's environment holds only the marks its turn gives it, never those
+// of a run this test runs inside.
+const { OSPEC_AUTO_RUN: _mark, OSPEC_AUTO_SESSION: _session, OSPEC_AUTO_ALLOW: _allow, ...SESSION_ENV } = process.env;
 const session = (root, ...args) => {
   const result = ospecWith(SESSION_ENV, root, ...args);
   assert.equal(result.code, 0, `${args.join(" ")}: ${result.stderr}${result.stdout}`);
@@ -111,8 +113,13 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts f
   // Each item starts with the brief in a new session; the delegated answer resumes the same one.
   assert.match(host.prompts[0].prompt, /^Fix the typo of the README\.\n\nThis request runs inside the automatic ospec run auto-/);
   assert.match(host.prompts[0].prompt, /ospec record recommendation/);
+  assert.match(host.prompts[0].prompt, /\n- If a problem of the task or of the environment that you cannot solve stops you \(a missing credential, tool or file, or a check that fails for a cause outside the change\), run `ospec auto alert --reason "<the problem>"` and end your turn/);
   assert.deepEqual(host.prompts.map((entry) => entry.sessionId), [null, "s-1", null]);
   assert.match(host.prompts[1].prompt, /answered open-facts with your recommendations/);
+  // The brief names the item's turns, and each message of the conductor's own what is left of them.
+  assert.ok(host.prompts[0].prompt.endsWith("\n- This item has at most 30 turns left, this one included."), host.prompts[0].prompt);
+  assert.ok(host.prompts[1].prompt.endsWith("succeeds.\n\nThis item has at most 29 turns left, this one included."), host.prompts[1].prompt);
+  assert.ok(host.prompts[2].prompt.endsWith("\n- This item has at most 30 turns left, this one included."), "each item has its own turns");
   const archived = fs.readdirSync(path.join(root, "idd", "archive")).find((name) => name.endsWith("-fix-readme"));
   const gate = JSON.parse(fs.readFileSync(path.join(root, "idd", "archive", archived, "state.yaml"), "utf8")).gates[0];
   assert.deepEqual([gate.source, gate.run], ["delegated", run.id]);
@@ -216,13 +223,13 @@ test("[REQ-idd-031] a call ospec's guard stops blocks the run at permission; --a
   assert.equal(runIsRunning(root, blocked.id), false);
 
   const again = await resumeRun({ root, allow: true, deps: deps(host) });
-  assert.deepEqual(host.prompts[1], { prompt: "The user approved running `Bash: npm install`, `Bash: git clean -fd #\\u000d  - npm test [dangerouslyDisableSandbox=true]` in this turn, and nothing else: no gate is answered. Run each again exactly as written, then continue the change until `ospec close` succeeds.", sessionId: "s-1" });
+  assert.deepEqual(host.prompts[1], { prompt: "The user approved running `Bash: npm install`, `Bash: git clean -fd #\\u000d  - npm test [dangerouslyDisableSandbox=true]` in this turn, and nothing else: no gate is answered. Run each again exactly as written, then continue the change until `ospec close` succeeds.\n\nThis item has at most 29 turns left, this one included.", sessionId: "s-1" });
   assert.equal(host.vars[1].OSPEC_AUTO_ALLOW, `${callKey("Bash", { command: "npm install" })},${callKey("Bash", clean)}`);
   assert.deepEqual(decisions.slice(3), ["allow", "deny"]);
   assert.deepEqual([again.status, again.block.requests.map((request) => request.subject)], ["blocked", ["Bash: npm install left-pad"]]);
 
   const done = await resumeRun({ root, answer: "No: sin dependencias nuevas.", deps: deps(host) });
-  assert.equal(host.prompts[2].prompt, "The user did not approve `Bash: npm install left-pad`. Their answer: No: sin dependencias nuevas.");
+  assert.equal(host.prompts[2].prompt, "The user did not approve `Bash: npm install left-pad`. Their answer: No: sin dependencias nuevas.\n\nThis item has at most 28 turns left, this one included.");
   assert.equal(host.vars[2].OSPEC_AUTO_ALLOW, undefined, "an approval holds for one turn");
   assert.deepEqual(decisions.slice(5), ["deny", "deny"]);
   assert.equal(done.status, "done", "a call stopped in the turn that closes the change waits for nobody");
@@ -302,7 +309,7 @@ test("[REQ-idd-031] a spent quota pauses the run; host errors, the turn limit an
   const erring = scriptedHost([() => ({ is_error: true, error: "exit 1" }), () => ({ is_error: true, error: "exit 1" })]);
   const failed = await startRun({ root: errors, items: ["Fix it."], host: "claude", deps: deps(erring) });
   assert.deepEqual([failed.status, failed.reason, failed.current], ["failed", "host-error", 0]);
-  assert.equal(erring.prompts[1].prompt, "Continue where you left off.");
+  assert.equal(erring.prompts[1].prompt, "Your last turn ended with an error of the host, so what you were doing may be half done. Run `ospec next` before you go on.\n\nThis item has at most 29 turns left, this one included.");
 
   const idle = runProject(t).root;
   const stalled = await startRun({ root: idle, items: ["Fix it.", "Then this."], host: "claude", deps: deps(scriptedHost([() => {}, () => {}])) });
@@ -313,6 +320,140 @@ test("[REQ-idd-031] a spent quota pauses the run; host errors, the turn limit an
   assert.deepEqual([capped.status, capped.reason], ["failed", "max-turns"]);
   const raised = await resumeRun({ root: busy, maxTurns: 3, deps: deps(scriptedHost([({ root: cwd }) => { writeFile(cwd, "src/pages.txt", "2"); closeChange(cwd, "fix-readme"); }])) });
   assert.deepEqual([raised.status, raised.limits.max_turns], ["done", 3]);
+});
+
+test("[REQ-idd-031] after a turn cut at its time limit or ended by an error of the host the session is told which and sent to ospec next; two in a row fail the run", async (t) => {
+  const { root } = runProject(t);
+  const host = scriptedHost([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      return { is_error: true, timed_out: true, error: "timeout" };
+    },
+    () => {},
+    () => ({ is_error: true, error: "exit 1: overloaded" }),
+    () => ({ is_error: true, timed_out: true, error: "timeout" }),
+  ]);
+  const failed = await startRun({ root, items: ["Fix it."], host: "claude", deps: deps(host) });
+  assert.deepEqual([failed.status, failed.reason, failed.detail], ["failed", "host-error", "timeout"]);
+  assert.equal(host.prompts[1].prompt, "Your last turn was cut off at the time limit of a turn, so what you were doing may be half done. Run `ospec next --change fix-readme` before you go on.\n\nThis item has at most 29 turns left, this one included.");
+  assert.match(host.prompts[2].prompt, /^Continue the change until `ospec close` succeeds/);
+  assert.equal(host.prompts[3].prompt, "Your last turn ended with an error of the host, so what you were doing may be half done. Run `ospec next --change fix-readme` before you go on.\n\nThis item has at most 27 turns left, this one included.");
+  assert.equal(host.prompts.length, 4);
+});
+
+test("[REQ-idd-031] a stop for no progress shows the model's last reply in one line, cut to its end, until the run resumes", async (t) => {
+  const { root } = runProject(t);
+  const events = [];
+  const reply = `${"a".repeat(10)}\n\t${"b".repeat(295)}\u001b[31m?`;
+  const stalled = await startRun({ root, items: ["Fix it."], host: "claude", deps: deps(scriptedHost([() => ({ final_text: "Looking." }), () => ({ final_text: reply })]), events) });
+  // Its last 300 characters: 294 b, the escape and "[31m?".
+  const shown = `…${"b".repeat(294)}\\u001b[31m?`;
+  assert.deepEqual([stalled.status, stalled.reason, stalled.reply], ["failed", "no-progress", shown]);
+  assert.equal(readRun(root, stalled.id).reply, shown);
+  assert.deepEqual(events.slice(-3), [`run ${stalled.id} failed at item 1/1: no-progress: two turns in a row changed neither the change nor the tree`, `  last reply: ${shown}`, "  continue with: ospec auto resume"]);
+
+  const again = await resumeRun({ root, deps: deps(scriptedHost([() => ({ final_text: "Still looking." }), () => ({ final_text: " \n " })])) });
+  assert.deepEqual([again.reason, again.reply], ["no-progress", undefined], "a resumed run drops the reply, and an empty one is not kept");
+});
+
+test("[REQ-idd-031] an alert of the session, before or after it opens the change, blocks the run on its item with its reason; resume answers it or goes on once it is solved", async (t) => {
+  const { root } = runProject(t);
+  const alert = (cwd, vars, reason) => {
+    const result = ospecWith({ ...SESSION_ENV, ...vars }, cwd, "auto", "alert", "--reason", reason);
+    assert.equal(result.code, 0, result.stderr);
+    return result.stdout;
+  };
+  const host = scriptedHost([
+    // Before any change: a problem of the environment.
+    ({ root: cwd, vars }) => {
+      assert.match(alert(cwd, vars, "The hooks tests fail:\n  they inherit OSPEC_AUTO_SESSION\u0007 from the run."), /alert recorded; end your turn/);
+    },
+    // After opening it, twice and with a gate open: the last alert counts.
+    ({ root: cwd, vars }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      alert(cwd, vars, "first");
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop the old pages");
+      alert(cwd, vars, `${"x".repeat(299)}yz and more`);
+    },
+    // The turn that closes the change drops its alert.
+    ({ root: cwd, vars, prompt }) => {
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--resolve", "--answer", prompt, "--source", "user");
+      alert(cwd, vars, "never shown");
+      writeFile(cwd, "src/pages.txt", "2");
+      closeChange(cwd, "fix-readme");
+    },
+  ]);
+  const events = [];
+  const first = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host, events) });
+  const reason = "The hooks tests fail: they inherit OSPEC_AUTO_SESSION\\u0007 from the run.";
+  assert.deepEqual([first.status, first.reason, first.current, first.items[0].change], ["blocked", "alert", 0, null]);
+  assert.deepEqual(first.block, { gate: "alert", questions: [reason], session_id: "s-1" });
+  for (const line of ["item 1/1 blocked at alert", `  - ${reason}`, "  answer with: ospec auto resume --answer \"<your answer>\"", "  or, once the problem is solved: ospec auto resume", "  or in the session: claude --resume s-1, then: ospec auto resume"]) {
+    assert.ok(events.includes(line), `${line}\n${events.join("\n")}`);
+  }
+  assert.equal(fs.existsSync(path.join(runDir(root, first.id), "alert.json")), false, "the conductor clears the alert it read");
+  assert.equal(runIsRunning(root, first.id), false);
+
+  // Solved outside the run: resume goes on in the same session.
+  const second = await resumeRun({ root, deps: deps(host) });
+  assert.equal(host.prompts[1].sessionId, "s-1");
+  assert.match(host.prompts[1].prompt, /^Continue the change until `ospec close` succeeds\..*\n\nThis item has at most 29 turns left, this one included\.$/);
+  assert.deepEqual([second.status, second.reason, second.block.gate, second.block.questions, second.block.session_id], ["blocked", "alert", "alert", [`${"x".repeat(299)}y…`], "s-2"]);
+
+  // Its gate is still open: only an answer goes on.
+  await assert.rejects(resumeRun({ root, deps: deps(host) }), (error) => error.code === "still-blocked" && /irreversible-operation of fix-readme is still open/.test(error.message));
+  const done = await resumeRun({ root, answer: "Sí, adelante.", deps: deps(host) });
+  assert.deepEqual(host.prompts[2], { prompt: "Sí, adelante.", sessionId: "s-2" });
+  assert.deepEqual([done.status, done.block, done.items[0].change], ["done", undefined, "fix-readme"]);
+  assert.equal(fs.existsSync(path.join(runDir(root, done.id), "alert.json")), false);
+});
+
+test("[REQ-idd-031] an alert in a turn whose call ospec's guard stopped blocks the run at permission with the alert as its cause, so --allow still approves the call", async (t) => {
+  const { root } = runProject(t);
+  const host = scriptedHost([
+    ({ root: cwd, vars }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      assert.equal(guard(cwd, vars, "npm install"), "deny");
+      const said = ospecWith({ ...SESSION_ENV, ...vars }, cwd, "auto", "alert", "--reason", "The dependency is missing.");
+      assert.equal(said.code, 0, said.stderr);
+    },
+    ({ root: cwd }) => {
+      writeFile(cwd, "src/pages.txt", "2");
+      closeChange(cwd, "fix-readme");
+    },
+  ]);
+  const events = [];
+  const blocked = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host, events) });
+  assert.deepEqual([blocked.status, blocked.reason, blocked.block.gate, blocked.block.cause], ["blocked", "permission", "permission", "The dependency is missing."]);
+  assert.ok(events.includes("item 1/1 blocked at permission (The dependency is missing.)"), events.join("\n"));
+  const done = await resumeRun({ root, allow: true, deps: deps(host) });
+  assert.equal(done.status, "done");
+  assert.equal(host.vars[1].OSPEC_AUTO_ALLOW, callKey("Bash", { command: "npm install" }));
+});
+
+test("[REQ-idd-031] an item stopped before its first turn starts its session from the brief when the run resumes, with what is left of the raised cap", async (t) => {
+  const { root } = runProject(t);
+  const host = scriptedHost([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      writeFile(cwd, "src/pages.txt", "2");
+      closeChange(cwd, "fix-readme");
+      return { cost_usd: 1.5 };
+    },
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-notes", "Fix the notes."));
+      writeFile(cwd, "NOTES.md", "notes\n");
+      closeChange(cwd, "fix-notes");
+      return { cost_usd: 0.5 };
+    },
+  ]);
+  const failed = await startRun({ root, items: ["Fix the typo.", "Fix the notes."], host: "claude", maxCostUsd: 1, deps: deps(host) });
+  assert.deepEqual([failed.status, failed.reason, failed.current, failed.items[1].status, failed.items[1].turns], ["failed", "max-cost", 1, "running", 0]);
+  const done = await resumeRun({ root, maxCostUsd: 5, deps: deps(host) });
+  assert.equal(done.status, "done");
+  assert.equal(host.prompts[1].sessionId, null);
+  assert.match(host.prompts[1].prompt, /^Fix the notes\.\n\nThis request runs inside the automatic ospec run /);
+  assert.ok(host.prompts[1].prompt.endsWith("\n- This item has at most 30 turns left, this one included; the run has $3.50 left of its spending cap."), host.prompts[1].prompt);
 });
 
 test("[REQ-idd-031] a host that reports no cost is capped by tokens, per turn or as its session's total, and one without review says so", async (t) => {
@@ -344,6 +485,7 @@ test("[REQ-idd-031] a host that reports no cost is capped by tokens, per turn or
   ], { name: "cursor", reportsCost: false });
   const capped = await startRun({ root: busy, items: ["Fix it."], host: "cursor", maxTokens: 5000, deps: deps(totals) });
   assert.deepEqual([capped.status, capped.reason, capped.detail, capped.items[0].tokens], ["failed", "max-tokens", "9000 tokens", 9000]);
+  assert.ok(totals.prompts[1].prompt.endsWith("; the run has 1000 tokens left of its spending cap."), totals.prompts[1].prompt);
   await assert.rejects(resumeRun({ root: busy, maxCostUsd: 5, deps: deps(totals) }), (error) => error.code === "invalid-limit");
 });
 
@@ -375,6 +517,7 @@ test("[REQ-idd-031] GitHub Copilot is capped by the AI credits of its sessions, 
   const capped = await startRun({ root, items: ["Fix it."], host: "github-copilot", maxAiCredits: 40, deps: deps(copilot, events) });
   assert.deepEqual([capped.status, capped.reason, capped.detail, capped.spend, capped.limits, capped.items[0].credits], ["failed", "max-credits", "41.50 AI credits", "credits", { max_turns: 30, max_ai_credits: 40 }, 41.5]);
   assert.deepEqual(copilot.budgets, [40, 28]);
+  assert.ok(copilot.prompts[1].prompt.endsWith("; the run has 28.00 AI credits left of its spending cap."), copilot.prompts[1].prompt);
   assert.match(events[0], /on github-copilot \(at most 30 turns per item and 40\.00 AI credits; github-copilot runs every action its configuration does not deny, without review\)$/);
   assert.equal(events.at(-1), "  continue with: ospec auto resume --max-ai-credits <credits>");
   const other = scriptedHost([], { name: "github-copilot", spend: "credits", reportsCost: false });
@@ -397,6 +540,8 @@ test("[REQ-idd-031] a cost cap is optional; each turn gets what is left of it, a
   const failed = await startRun({ root, items: ["Fix it."], host: "claude", maxCostUsd: 2, deps: deps(capped, events) });
   assert.deepEqual([failed.status, failed.reason, failed.detail, failed.limits], ["failed", "max-cost", "$1.90", { max_turns: 30, max_cost_usd: 2 }]);
   assert.deepEqual(capped.budgets, [2, 1.25]);
+  assert.ok(capped.prompts[0].prompt.endsWith("\n- This item has at most 30 turns left, this one included; the run has $2.00 left of its spending cap."), capped.prompts[0].prompt);
+  assert.ok(capped.prompts[1].prompt.endsWith("\n\nThis item has at most 29 turns left, this one included; the run has $1.25 left of its spending cap."), capped.prompts[1].prompt);
   assert.match(events[0], /\(at most 30 turns per item and \$2\.00\)$/);
   assert.equal(events.at(-1), "  continue with: ospec auto resume --max-cost-usd <usd>");
   const tiny = await startRun({ root: runProject(t).root, items: ["Fix it."], host: "claude", maxCostUsd: 0.003, deps: deps(scriptedHost([() => ({ cost_usd: 0.0048, is_error: true, budget_exhausted: true })]), events) });

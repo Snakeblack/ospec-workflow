@@ -63,6 +63,24 @@ test("[REQ-idd-031] every host's session gets the turn's permission marks and no
   }
 });
 
+test("[REQ-idd-031] every host marks a turn cut at its time limit as timed_out, an error of the host that a stop does not take", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-host-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const name of HOSTS) {
+    const outcomes = [{ timedOut: true }, { timedOut: true, aborted: true }];
+    const run = async (options) => {
+      if (options.stdoutPath) fs.writeFileSync(options.stdoutPath, "");
+      return { code: null, error: null, timedOut: false, aborted: false, stdout: "", stderr: "", wall_ms: 1, ...outcomes.shift() };
+    };
+    const host = createHost(name, { baseEnv: { PATH: "/bin" }, resolveExecutable: () => name, run });
+    const cut = await host.turn({ cwd: dir, prompt: "Fix it.", transcriptPath: path.join(dir, name, "1.jsonl") });
+    assert.deepEqual([cut.is_error, cut.timed_out, cut.aborted], [true, true, false], name);
+    assert.match(cut.error, /^timeout/, name);
+    const stopped = await host.turn({ cwd: dir, prompt: "Fix it.", transcriptPath: path.join(dir, name, "2.jsonl") });
+    assert.deepEqual([stopped.is_error, stopped.timed_out, stopped.aborted], [true, undefined, true], name);
+  }
+});
+
 test("[REQ-idd-031] a Claude turn reports its transcript, and a stopped or failed process as an error", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-host-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -83,6 +101,8 @@ test("[REQ-idd-031] a Claude turn reports its transcript, and a stopped or faile
   const stopped = await createClaudeHost({ resolveExecutable: () => "claude", run: fake({ aborted: true, code: null }) }).turn({ cwd: dir, prompt: "x", transcriptPath: path.join(dir, "2.jsonl") });
   assert.deepEqual([stopped.is_error, stopped.error, stopped.aborted], [true, "stopped", true]);
   const failed = await createClaudeHost({ resolveExecutable: () => "claude", run: fake({ code: 1, stderr: "not logged in\n" }) }).turn({ cwd: dir, prompt: "x", transcriptPath: path.join(dir, "3.jsonl") });
-  assert.deepEqual([failed.is_error, failed.error], [true, "exit 1: not logged in"]);
+  assert.deepEqual([failed.is_error, failed.error, failed.timed_out], [true, "exit 1: not logged in", undefined]);
+  assert.equal(stopped.timed_out, undefined);
+  assert.equal(turn.timed_out, undefined);
   assert.throws(() => createClaudeHost({ resolveExecutable: () => { throw new Error("claude CLI not found on PATH"); } }).resolve(), /not found/);
 });

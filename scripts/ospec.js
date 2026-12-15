@@ -113,8 +113,9 @@ const { CHANGELOG_NONE, TeamProfileError, resolveTeam } = require("./lib/team-pr
 const { writeFileAtomic } = require("./lib/atomic-write.js");
 const { blockHints, resumeRun, spent, startRun, stopRun } = require("./lib/auto-conductor.js");
 const { createHost } = require("./lib/auto-hosts.js");
+const { SESSION_ENV } = require("./lib/auto-permission.js");
 const { executionMode } = require("./lib/auto-queue.js");
-const { AutoError, selectRun, runIsRunning } = require("./lib/auto-run.js");
+const { AutoError, recordAlert, selectRun, runIsRunning } = require("./lib/auto-run.js");
 const { IddStoreError, changeDir, listChanges, mutateChange, readChange, renderLivingDoc, serializeState } = require("./lib/idd-store.js");
 const { withFileLock } = require("./lib/ospec-state.js");
 const {
@@ -213,6 +214,9 @@ const USAGE = `Usage:
                     at a permission block, --allow approves exactly the calls it stopped for, for the next turn alone,
                     and --answer without it declines them
   ospec auto stop [--run <id>]
+  ospec auto alert --reason <problem>
+                   only in a session of an automatic run in progress: records a problem of the task or the
+                   environment the session cannot solve; once its turn ends, the run stops on the item, blocked at alert
   ospec doctor [--target <host>] [--repair] [--json]
   ospec registry [--json]
                  builds the skill registry cache of an OpenSpec project, as the SessionStart hook does,
@@ -1879,7 +1883,7 @@ function nextAfterWrite(root, state) {
 // belongs to; OSPEC_PLUGIN_ROOT names another, as it does for the hooks.
 const ROUTER_SUBCOMMANDS = ["install", "off", "remove", "status"];
 
-const AUTO_SUBCOMMANDS = Object.freeze(["start", "status", "resume", "stop"]);
+const AUTO_SUBCOMMANDS = Object.freeze(["start", "status", "resume", "stop", "alert"]);
 
 // A number of a flag of ospec auto, or undefined when the flag is absent.
 function autoNumber(values, flag, integer) {
@@ -1898,6 +1902,12 @@ async function auto(root, [sub], values) {
   if (!AUTO_SUBCOMMANDS.includes(sub)) throw new UsageError(`auto takes one of ${AUTO_SUBCOMMANDS.join(", ")}`);
   if (sub === "status") return { auto: sub, run: selectRun(root, values.run), exit_code: 0 };
   if (sub === "stop") return { auto: sub, ...(await stopRun({ root, id: values.run })), exit_code: 0 };
+  // The session's alert finds its run by the directory the conductor gave its turn.
+  if (sub === "alert") {
+    if (typeof values.reason !== "string" || values.reason.trim() === "") throw new UsageError('auto alert needs --reason "<problem>": what the session cannot solve');
+    const alert = await recordAlert(process.env[SESSION_ENV], values.reason.trim());
+    return { auto: sub, run: alert.id, reason: alert.reason, exit_code: 0 };
+  }
   requireWorkTree(root);
   const limits = { maxTurns: autoNumber(values, "max-turns", true), maxCostUsd: autoNumber(values, "max-cost-usd", false), maxTokens: autoNumber(values, "max-tokens", true), maxAiCredits: autoNumber(values, "max-ai-credits", false) };
   const onEvent = values.json ? () => {} : (line) => process.stdout.write(`${line}\n`);
@@ -1916,8 +1926,9 @@ async function auto(root, [sub], values) {
 function describeAutoRun(run) {
   const closed = run.items.filter((item) => item.status === "closed").length;
   const at = run.status === "done" ? "" : ` at item ${Math.min(run.current + 1, run.items.length)}/${run.items.length}`;
-  const reason = run.reason && !["gate", "permission"].includes(run.reason) ? ` (${run.reason}${run.detail ? `: ${run.detail}` : ""})` : "";
+  const reason = run.reason && !["gate", "permission", "alert"].includes(run.reason) ? ` (${run.reason}${run.detail ? `: ${run.detail}` : ""})` : "";
   const lines = [`run ${run.id}: ${run.status}${reason}${at}, ${closed}/${run.items.length} closed, ${spent(run)} on ${run.host}`];
+  if (run.reply) lines.push(`last reply: ${run.reply}`);
   if (run.status === "blocked" && run.block) {
     lines.push(`blocked at ${run.block.gate}${run.block.cause ? ` (${run.block.cause})` : ""}`, ...run.block.questions.map((question) => `  - ${question}`));
     if (run.block.file) lines.push(`each call in full: ${run.block.file}`);
@@ -1940,6 +1951,7 @@ function describeAuto(result) {
     return result.stopping ? `run ${result.run.id}: stop requested; its conductor ends the turn in progress and stops` : `run ${result.run.id}: stopped`;
   }
   if (result.auto === "status") return describeAutoRun(result.run);
+  if (result.auto === "alert") return `run ${result.run}: alert recorded; end your turn: the run stops on this item and shows it to the user`;
   return describeAutoRun(result.run).split("\n")[0];
 }
 

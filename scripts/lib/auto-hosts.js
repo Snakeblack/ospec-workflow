@@ -83,17 +83,19 @@ function resolveCli(bin) {
 /**
  * Runs one headless turn of a host and reads its transcript with
  * `summarize`. A stopped, timed-out or failed process is an error, whatever
- * the transcript says.
+ * the transcript says; one cut at the turn's time limit is marked `timed_out`.
  */
 async function headlessTurn({ run, executable, args, cwd, env, input, transcriptPath, timeoutMs, signal }, summarize) {
   fs.mkdirSync(path.dirname(transcriptPath), { recursive: true });
   const process_ = await run({ executable, args, cwd, env, input, stdoutPath: transcriptPath, timeoutMs, signal });
   const summary = await summarize(fs.readFileSync(transcriptPath));
   const stderr = process_.stderr.trim();
-  const failure = process_.aborted ? "stopped" : process_.timedOut ? "timeout" : process_.error ? process_.error.message : process_.code !== 0 ? `exit ${process_.code}${stderr ? `: ${stderr}` : ""}` : null;
+  const timedOut = !process_.aborted && process_.timedOut === true;
+  const failure = process_.aborted ? "stopped" : timedOut ? "timeout" : process_.error ? process_.error.message : process_.code !== 0 ? `exit ${process_.code}${stderr ? `: ${stderr}` : ""}` : null;
   return {
     ...summary,
     aborted: process_.aborted === true,
+    ...(timedOut ? { timed_out: true } : {}),
     wall_ms: process_.wall_ms,
     ...(failure ? { is_error: true, error: summary.is_error ? `${failure} (${summary.error})` : failure } : {}),
   };

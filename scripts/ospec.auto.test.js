@@ -6,8 +6,10 @@
 
 const test = require("node:test");
 const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
 
-const { ospec, plainRoot, project, writeFile } = require("./lib/test-support/ospec-cli.js");
+const { ospec, ospecWith, plainRoot, project, writeFile } = require("./lib/test-support/ospec-cli.js");
 
 const RUN = {
   schema: "ospec-auto-run/v1",
@@ -33,7 +35,7 @@ test("[REQ-idd-031] ospec auto names its subcommands and refuses a bad call befo
   const { root } = project(t);
   const unknown = ospec(root, "auto", "go");
   assert.strictEqual(unknown.code, 2);
-  assert.match(unknown.stderr, /auto takes one of start, status, resume, stop \(usage\)/);
+  assert.match(unknown.stderr, /auto takes one of start, status, resume, stop, alert \(usage\)/);
   assert.match(unknown.stderr, /ospec auto start --item <request>/);
   assert.match(ospec(root, "auto", "start").stderr, /auto start needs --item <request>, once per request/);
   assert.match(ospec(root, "auto", "start", "--item", "x", "--max-turns", "many").stderr, /--max-turns takes a whole number, got "many"/);
@@ -90,7 +92,74 @@ test("[REQ-idd-031] ospec auto status reports the latest run, its block and each
     "or answer with: ospec auto resume --answer \"<your answer>\"",
   ]);
 
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, reason: "alert", block: { gate: "alert", questions: ["The hooks tests fail: they inherit OSPEC_AUTO_SESSION."], session_id: "s-2" } }));
+  assert.deepStrictEqual(ospec(root, "auto", "status").stdout.split("\n").slice(0, 5), [
+    "run auto-20261126-090503: blocked at item 2/3, 1/3 closed, $0.75 on claude",
+    "blocked at alert",
+    "  - The hooks tests fail: they inherit OSPEC_AUTO_SESSION.",
+    "answer with: ospec auto resume --answer \"<your answer>\"",
+    "or, once the problem is solved: ospec auto resume",
+  ]);
+  const { block: _block, ...unblocked } = RUN;
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...unblocked, status: "failed", reason: "no-progress", detail: "two turns in a row changed neither the change nor the tree", reply: "…Which branch should the notes go to?" }));
+  assert.deepStrictEqual(ospec(root, "auto", "status").stdout.split("\n").slice(0, 3), [
+    "run auto-20261126-090503: failed (no-progress: two turns in a row changed neither the change nor the tree) at item 2/3, 1/3 closed, $0.75 on claude",
+    "last reply: …Which branch should the notes go to?",
+    "item 1/3 closed: fix-readme (2 turns, $0.50), commit 0123456, open-facts delegated 1",
+  ]);
+
   writeFile(root, `.ospec/auto/${RUN.id}/run.json`, "{");
   const invalid = ospec(root, "auto", "status", "--json");
   assert.deepStrictEqual([invalid.json.error.code, invalid.json.error.how], ["run-invalid", `nothing was changed; remove .ospec/auto/${RUN.id} to forget this run`]);
+});
+
+test("[REQ-idd-031] a run recorded before alerts and last replies keeps its schema and reads as before", (t) => {
+  const { root } = project(t);
+  const { block: _block, ...unblocked } = RUN;
+  const old = { ...unblocked, status: "failed", reason: "no-progress", detail: "two turns in a row changed neither the change nor the tree" };
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify(old));
+  assert.deepStrictEqual(ospec(root, "auto", "status").stdout.trimEnd().split("\n"), [
+    "run auto-20261126-090503: failed (no-progress: two turns in a row changed neither the change nor the tree) at item 2/3, 1/3 closed, $0.75 on claude",
+    "item 1/3 closed: fix-readme (2 turns, $0.50), commit 0123456, open-facts delegated 1",
+    "item 2/3 running: drop-pages (1 turns, $0.25), session s-2",
+    "item 3/3 pending: Then the notes.",
+  ]);
+  const read = ospec(root, "auto", "status", "--json").json.run;
+  assert.deepStrictEqual([read.schema, read.reply, fs.existsSync(path.join(root, ".ospec", "auto", RUN.id, "alert.json"))], ["ospec-auto-run/v1", undefined, false]);
+  // One with an alert and a reply keeps the same schema.
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...old, reply: "…done?" }));
+  assert.strictEqual(ospec(root, "auto", "status", "--json").json.run.schema, "ospec-auto-run/v1");
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, reason: "alert", block: { gate: "alert", questions: ["x"], session_id: "s-2" } }));
+  assert.strictEqual(ospec(root, "auto", "status", "--json").json.run.block.gate, "alert");
+});
+
+test("[REQ-idd-031] ospec auto alert records a reason only in a session of a run in progress, and writes nothing otherwise", (t) => {
+  const { root } = project(t);
+  const { OSPEC_AUTO_RUN: _run, OSPEC_AUTO_SESSION: _session, OSPEC_AUTO_ALLOW: _allow, ...env } = process.env;
+  const dir = path.join(root, ".ospec", "auto", RUN.id);
+  const alert = (session, ...args) => ospecWith(session === undefined ? env : { ...env, OSPEC_AUTO_SESSION: session }, root, "auto", "alert", ...args, "--json");
+  const refused = (result, code) => {
+    assert.deepStrictEqual([result.code, result.json.error.code], [code === "usage" ? 2 : 1, code]);
+    assert.strictEqual(fs.existsSync(path.join(dir, "alert.json")), false, "nothing is written");
+    return result.json.error;
+  };
+
+  const outside = refused(alert(undefined, "--reason", "The key is missing."), "not-in-run");
+  assert.match(outside.message, /OSPEC_AUTO_SESSION is not set/);
+  assert.strictEqual(outside.how, "only a session of an automatic run in progress raises an alert: outside one, say the problem in your reply to the user");
+  // A run waiting for the user, one whose conductor is gone and a directory that is no run.
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify(RUN));
+  assert.match(refused(alert(dir, "--reason", "x"), "not-in-run").message, /names no automatic run in progress/);
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, status: "running", reason: null }));
+  refused(alert(dir, "--reason", "x"), "not-in-run");
+  refused(alert(path.join(root, ".ospec", "auto"), "--reason", "x"), "not-in-run");
+
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, status: "running", reason: null, pid: process.pid }));
+  assert.match(refused(alert(dir), "usage").message, /auto alert needs --reason/);
+  refused(alert(dir, "--reason", "  "), "usage");
+  const recorded = alert(dir, "--reason", "  The key is missing.  ");
+  assert.deepStrictEqual([recorded.code, recorded.json.run, recorded.json.reason], [0, RUN.id, "The key is missing."]);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, "alert.json"), "utf8")).reason, "The key is missing.");
+  assert.strictEqual(alert(dir, "--reason", "The tool is missing.").code, 0);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, "alert.json"), "utf8")).reason, "The tool is missing.", "each alert replaces the one before");
 });

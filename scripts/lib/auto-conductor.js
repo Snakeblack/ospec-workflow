@@ -6,8 +6,9 @@
 // turn it reads the disk, never the model's words: a closed change is
 // committed and the next item starts; an open open-facts gate whose questions
 // all carry a recommendation is answered with the source `delegated`
-// (REQ-idd-030, ADR 0013); any other gate stops the run for the user. Every
-// step is written to .ospec/auto/<run>/run.json before the next one.
+// (REQ-idd-030, ADR 0013); any other gate, or an alert the session raised
+// with `ospec auto alert`, stops the run for the user. Every step is written
+// to .ospec/auto/<run>/run.json before the next one.
 
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -16,7 +17,7 @@ const { spawnSync } = require("node:child_process");
 
 const { writeFileAtomic } = require("./atomic-write.js");
 const { ALLOW_ENV, BLOCK_FILE, SESSION_ENV, callKey, describeCall, visible } = require("./auto-permission.js");
-const { AutoError, MAX_ITEMS, RUN_SCHEMA, activeRun, clearPermissionRequests, clearStop, isStale, newRunId, permissionRequests, processAlive, requestStop, runDir, selectRun, stopRequested, writeRun } = require("./auto-run.js");
+const { AutoError, MAX_ITEMS, RUN_SCHEMA, activeRun, clearAlert, clearPermissionRequests, clearStop, isStale, newRunId, permissionRequests, processAlive, requestStop, runDir, selectRun, stopRequested, takeAlert, writeRun } = require("./auto-run.js");
 const { unavailableReason } = require("./auto-hosts.js");
 const { ARCHIVE_ROOT, CHANGE_ROOT, STATE_FILE } = require("./idd-contract.js");
 const { CONFIG_FILE, parseIddConfig } = require("./idd-config.js");
@@ -37,10 +38,14 @@ const CAPS = Object.freeze({
 const OSPEC_SCRIPT = path.join(__dirname, "..", "ospec.js");
 const STOP_POLL_MS = 250;
 const TEXT_CLIP = 80;
+// How much of an alert's reason, or of the model's last reply, the user sees.
+const SHOWN_TEXT = 300;
 const KIND_TYPES = Object.freeze({ bug: "fix", feature: "feat", refactor: "refactor", docs: "docs" });
 const CONTINUE = "Continue the change until `ospec close` succeeds. If a gate is open, end your turn with its questions after recording your recommendations.";
 const DELEGATED = "The run answered open-facts with your recommendations (source delegated). Continue the change until `ospec close` succeeds.";
-const RESUME_AFTER_ERROR = "Continue where you left off.";
+// After a turn cut at its time limit or ended by an error of the host,
+// without the error's text.
+const afterError = (timedOut, change) => `Your last turn ${timedOut ? "was cut off at the time limit of a turn" : "ended with an error of the host"}, so what you were doing may be half done. Run \`${change ? `ospec next --change ${change}` : "ospec next"}\` before you go on.`;
 const calls = (requests) => requests.map((request) => `\`${request.subject}\``).join(", ");
 const approvedMessage = (requests, answer) => `The user approved running ${calls(requests)} in this turn, and nothing else: no gate is answered. Run ${requests.length === 1 ? "it" : "each"} again exactly as written, then continue the change until \`ospec close\` succeeds.${answer === undefined ? "" : ` The user also said: ${answer}`}`;
 const declinedMessage = (requests, answer) => `The user did not approve ${calls(requests)}. Their answer: ${answer}`;
@@ -54,7 +59,30 @@ function brief(run, item) {
     "- Work it as one IDD change until `ospec close` succeeds, and start no other change.",
     "- Before you end a turn with the questions of a gate, record your recommended answer to each with `ospec record recommendation`. The run answers open-facts from them; any other gate waits for the user.",
     "- Do not commit, push, open a pull request or cut a release: the run commits each closed change.",
+    "- If a problem of the task or of the environment that you cannot solve stops you (a missing credential, tool or file, or a check that fails for a cause outside the change), run `ospec auto alert --reason \"<the problem>\"` and end your turn: the run stops on this item and shows the problem to the user.",
+    `- ${left(run, item)}`,
   ].join("\n");
+}
+
+// What is left to the item's session when a message goes to it: its turns,
+// this one included, and what is left of the run's spending cap, if any.
+function left(run, item) {
+  const turns = Math.max(0, run.limits.max_turns - item.turns);
+  const { max_cost_usd: cost, max_tokens: tokens, max_ai_credits: credits } = run.limits;
+  const cap = cost !== undefined ? money(Math.max(0, cost - runCost(run))) : tokens !== undefined ? `${tokenCount(Math.max(0, tokens - runTokens(run)))} tokens` : credits !== undefined ? creditCount(Math.max(0, credits - runCredits(run))) : null;
+  return `This item has at most ${turns} ${turns === 1 ? "turn" : "turns"} left, this one included${cap ? `; the run has ${cap} left of its spending cap` : ""}.`;
+}
+
+// A message of the conductor's own, which ends with what is left when it is sent.
+const own = (text) => (run, item) => `${text}\n\n${left(run, item)}`;
+
+// One line of a text the session wrote, as the user reads it: its spaces
+// collapsed, its control characters as visible escapes, and its first
+// SHOWN_TEXT characters, or its last ones.
+function shown(text, { last = false } = {}) {
+  const chars = [...String(text).replace(/\s+/g, " ").trim()];
+  if (chars.length <= SHOWN_TEXT) return visible(chars.join(""));
+  return visible(last ? `…${chars.slice(-SHOWN_TEXT).join("")}` : `${chars.slice(0, SHOWN_TEXT).join("")}…`);
 }
 
 const clip = (text) => {
@@ -198,10 +226,15 @@ function allRecommended(decision) {
   return questions.length > 0 && questions.every((question) => recommended.has(question));
 }
 
-/** How the user answers a block: a permission block is approved or answered, a gate answered. */
+/**
+ * How the user answers a block: a permission block is approved or answered, a
+ * gate answered, and an alert answered or, once its problem is solved, resumed.
+ */
 function blockHints(block) {
   const answer = 'answer with: ospec auto resume --answer "<your answer>"';
-  return block.gate === "permission" ? ["approve with: ospec auto resume --allow", `or ${answer}`] : [answer];
+  if (block.gate === "permission") return ["approve with: ospec auto resume --allow", `or ${answer}`];
+  if (block.gate === "alert") return [answer, "or, once the problem is solved: ospec auto resume"];
+  return [answer];
 }
 
 function emitBlock(run, host, emit) {
@@ -230,8 +263,9 @@ function verifiedRequests(root, lines) {
 }
 
 // A turn's calls that ospec's guard stopped for the user: the run blocks on
-// them, once, and the guard's record is cleared.
-async function blockOnPermission(root, run, item, deps) {
+// them, once, with the session's alert of that turn as the cause, and the
+// guard's record is cleared.
+async function blockOnPermission(root, run, item, deps, alert = null) {
   const lines = permissionRequests(root, run.id);
   if (lines.length === 0) return null;
   clearPermissionRequests(root, run.id);
@@ -245,20 +279,22 @@ async function blockOnPermission(root, run, item, deps) {
   const requests = verified.map(({ tool, input, reason, sha256 }) => ({ tool: visible(tool), subject: describeCall(tool, input), reason: visible(reason), sha256 }));
   run.status = "blocked";
   run.reason = "permission";
-  run.block = { gate: "permission", questions: requests.map((request) => `${request.subject} (${request.reason})`), requests, file: path.relative(root, full).split(path.sep).join("/"), session_id: item.session_id };
+  run.block = { gate: "permission", questions: requests.map((request) => `${request.subject} (${request.reason})`), requests, file: path.relative(root, full).split(path.sep).join("/"), session_id: item.session_id, ...(alert ? { cause: shown(alert) } : {}) };
   await writeRun(root, run);
   emitBlock(run, deps.host, deps.onEvent);
   return run;
 }
 
-async function stopWith(root, run, status, reason, emit, detail = null) {
+async function stopWith(root, run, status, reason, emit, detail = null, reply = null) {
   run.status = status;
   run.reason = reason;
   if (detail) run.detail = detail;
   else delete run.detail;
+  if (reply) run.reply = reply;
   await writeRun(root, run);
   const label = `item ${Math.min(run.current + 1, run.items.length)}/${run.items.length}`;
   emit(`run ${run.id} ${status} at ${label}: ${reason}${detail ? `: ${detail}` : ""}`);
+  if (reply) emit(`  last reply: ${reply}`);
   const raise = { "max-turns": " --max-turns <n>", "max-cost": " --max-cost-usd <usd>", "max-tokens": " --max-tokens <n>", "max-credits": " --max-ai-credits <credits>" }[reason];
   if (status !== "done") emit(`  continue with: ospec auto resume${status === "failed" && raise ? raise : ""}`);
   return run;
@@ -282,8 +318,9 @@ async function commitItem(root, run, item, archive, deps) {
 }
 
 async function closeItem(root, run, item, label, archive, deps) {
-  // A call the guard stopped in the turn that closed the change waits for nobody.
+  // A call the guard stopped, or an alert, in the turn that closed the change waits for nobody.
   clearPermissionRequests(root, run.id);
+  clearAlert(root, run.id);
   const outcome = await commitItem(root, run, item, archive, deps);
   if (outcome.failed) return stopWith(root, run, "failed", "commit-failed", deps.onEvent, outcome.failed);
   await writeRun(root, run);
@@ -312,7 +349,9 @@ async function hostTurn(root, run, item, message, deps, approvals) {
 }
 
 // Drives the current item until its change is closed (null) or the run stops
-// (the run, with its status). `approvals` hold for the first turn only.
+// (the run, with its status). `approvals` hold for the first turn only. A
+// message is the user's text, sent as it is, or the conductor's, written when
+// it is sent.
 async function driveItem(root, run, item, label, deps, firstMessage, approvals = []) {
   const emit = deps.onEvent;
   let message = firstMessage;
@@ -324,7 +363,8 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     const seen = await observe(root, deps.git);
     const archive = seen.archived.find((entry) => entry.id === item.change) || (seen.open.length === 0 && seen.archived.length === 1 ? seen.archived[0] : null);
     if (archive) return closeItem(root, run, item, label, archive, deps);
-    message = CONTINUE;
+    // A new session starts from the item's brief.
+    message = item.session_id ? own(CONTINUE) : brief;
   }
 
   for (;;) {
@@ -337,8 +377,9 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     if (run.limits.max_tokens !== undefined && runTokens(run) >= run.limits.max_tokens) return stopWith(root, run, "failed", "max-tokens", emit, spent(run));
     if (run.limits.max_ai_credits !== undefined && runCredits(run) >= run.limits.max_ai_credits) return stopWith(root, run, "failed", "max-credits", emit, spent(run));
 
+    const prompt = typeof message === "function" ? message(run, item) : message;
     item.turns += 1;
-    const turn = await hostTurn(root, run, item, message, deps, approvals);
+    const turn = await hostTurn(root, run, item, prompt, deps, approvals);
     approvals = [];
     item.session_id = turn.session_id || item.session_id;
     // A resumed session reports its cost so far, not the turn's; tokens come
@@ -350,6 +391,8 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     // AI credits come as the session's total so far.
     if (run.spend === "credits") item.credits = Math.max(item.credits || 0, Number(turn.session_credits) || 0);
     await writeRun(root, run);
+    // The session's last alert of the turn, read once.
+    const alert = takeAlert(root, run.id);
 
     if (turn.aborted || stopRequested(root, run.id)) {
       clearStop(root, run.id);
@@ -366,15 +409,23 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     if (touched.length === 1) item.change = touched[0];
     const archive = seen.archived[0];
     if (archive) return closeItem(root, run, item, label, archive, deps);
-    const blocked = await blockOnPermission(root, run, item, deps);
+    const blocked = await blockOnPermission(root, run, item, deps, alert);
     if (blocked) return blocked;
+    if (alert) {
+      run.status = "blocked";
+      run.reason = "alert";
+      run.block = { gate: "alert", questions: [shown(alert)], session_id: item.session_id };
+      await writeRun(root, run);
+      emitBlock(run, deps.host, emit);
+      return run;
+    }
 
     if (turn.quota_exhausted) return stopWith(root, run, "paused", "host-quota", emit, turn.error || null);
     if (turn.budget_exhausted) return stopWith(root, run, "failed", "max-cost", emit, money(runCost(run)));
     if (turn.is_error) {
       errors += 1;
       if (errors >= 2 || !item.session_id) return stopWith(root, run, "failed", "host-error", emit, turn.error || null);
-      message = RESUME_AFTER_ERROR;
+      message = own(afterError(turn.timed_out === true, item.change));
       continue;
     }
     errors = 0;
@@ -391,7 +442,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
             item.delegated = (item.delegated || 0) + 1;
             await writeRun(root, run);
             emit(`${label}: open-facts answered from the recommendations`);
-            message = DELEGATED;
+            message = own(DELEGATED);
             stalls = 0;
             previous = fingerprint(root, deps.git, item.change);
             continue;
@@ -412,8 +463,11 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     const current = fingerprint(root, deps.git, item.change);
     stalls = current === previous ? stalls + 1 : 0;
     previous = current;
-    if (stalls >= 2) return stopWith(root, run, "failed", "no-progress", emit, "two turns in a row changed neither the change nor the tree");
-    message = CONTINUE;
+    if (stalls >= 2) {
+      const reply = String(turn.final_text || "").trim() ? shown(turn.final_text, { last: true }) : null;
+      return stopWith(root, run, "failed", "no-progress", emit, "two turns in a row changed neither the change nor the tree", reply);
+    }
+    message = own(CONTINUE);
   }
 }
 
@@ -430,6 +484,7 @@ async function drive(root, run, deps, firstMessage = null, approvals = []) {
   run.reason = null;
   delete run.block;
   delete run.detail;
+  delete run.reply;
   run.pid = deps.pid;
   clearStop(root, run.id);
   await writeRun(root, run);
@@ -443,7 +498,7 @@ async function drive(root, run, deps, firstMessage = null, approvals = []) {
       Object.assign(item, { status: "running", started_at: deps.now().toISOString() });
       await writeRun(root, run);
       deps.onEvent(`${label} started: ${clip(item.text)}`);
-      message = brief(run, item);
+      message = brief;
     }
     const stopped = await driveItem(root, run, item, label, deps, message, approvals);
     if (stopped) return stopped;
@@ -591,10 +646,10 @@ async function resumeRun({ root, id, answer, allow = false, maxTurns, maxCostUsd
   let message = answer === undefined ? null : answer;
   let approvals = [];
   if (requests && allow) {
-    message = approvedMessage(requests, answer);
+    message = own(approvedMessage(requests, answer));
     approvals = requests.map((request) => request.sha256);
   } else if (requests && answer !== undefined) {
-    message = declinedMessage(requests, answer);
+    message = own(declinedMessage(requests, answer));
   }
   deps.onEvent(`run ${run.id} resumed at item ${Math.min(run.current + 1, run.items.length)}/${run.items.length}`);
   return drive(root, run, deps, message, approvals);

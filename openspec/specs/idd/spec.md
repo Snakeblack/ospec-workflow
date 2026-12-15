@@ -4353,7 +4353,16 @@ guard (REQ-hooks-035), and `OSPEC_AUTO_ALLOW` only in the turn after an
 approval. Each item MUST start with its request followed by a brief that asks
 for one IDD change until `ospec close`, a recommendation per question before a
 turn ends with a gate's questions (REQ-idd-030), and no commit, push, pull
-request or release. Before the first item `start` MUST be refused with its
+request or release, that names `ospec auto alert` for a problem of the task or
+the environment the session cannot solve, and that ends with the turns left to
+the item, that turn included, and, when the run has a spending cap, what is
+left of it in dollars, tokens or AI credits. Every later message the conductor
+writes itself (to continue, after a delegated answer, after a host error, with
+approved or declined calls) MUST end with the same line, computed when it is
+sent, so a `resume` that raises a cap shows it; the text of `--answer` MUST
+reach the session as it is. An item whose session has no id yet, as one the
+run stopped before its first turn, MUST start from the brief when the run
+resumes. Before the first item `start` MUST be refused with its
 code and how to get past it: `invalid-items`, `invalid-limit`, `run-active`
 while another run is running with a live conductor, blocked or paused,
 `open-change`, `detached-head`, `default-branch` on the branch of
@@ -4427,11 +4436,37 @@ reason MUST be shown as visible escapes, and the block MUST name
 `permission-block.json` in the run's directory, which holds each call in full
 and is replaced, never written through a link.
 The request file, or a file a request names, that is not a regular file MUST
-NOT be read. A spent usage quota MUST stop it as
+NOT be read.
+`ospec auto alert --reason <problem>` MUST record the session's reason in
+`alert.json` of the run's directory that `OSPEC_AUTO_SESSION` names, written
+atomically, each alert replacing the one before, before or after the session
+opened its change; without that variable, or when it names no run that is
+running with a live conductor, it MUST be refused with `not-in-run`, and
+without a reason or with an empty one as a usage error, writing nothing. After
+each turn the conductor MUST read that file, only when it is a regular file,
+and clear it. In the turn that closes the change the alert MUST be dropped;
+with a call ospec's guard stopped, the `permission` block MUST carry the
+alert's reason as its cause; otherwise the alert MUST stop the run as
+`blocked` on its item, with the reason `alert` and a block at the gate `alert`
+whose only question is the reason, and the session, ahead of an open gate, a
+host error, a spent quota or a turn the host's cost cap ended, and the block
+MUST name `resume --answer` and
+`resume` once the problem is solved. A spent usage quota MUST stop it as
 `paused`, also when the host reports it only as a failed process (Cursor exits
 1 with it on stderr and no event); two host errors in a row, `--max-turns` turns of the item (default
 30) and two turns in a row that change neither the change's state nor the
-tree MUST stop it as `failed` on the item, with no later item started. A
+tree MUST stop it as `failed` on the item, with no later item started. A turn
+cut at its time limit (60 minutes, which the host adapter marks `timed_out`)
+counts as a host error. After one host error the session MUST be told whether
+its turn was cut at the time limit or ended with an error of the host, without
+the error's text, that what it was doing may be half done, and to run `ospec
+next --change <id>`, or `ospec next` with no change open, before it goes on.
+The stop for no progress MUST keep the model's last reply of the turn, when
+there is one, as `reply` of the run, which `resume` drops, and print it as
+`last reply:` in the stop and in `status`. The reason of an alert and that
+reply MUST be shown on one line, their spaces collapsed and their control and
+bidirectional characters as visible escapes: the reason's first 300
+characters, and the reply's last 300. A
 spending cap MUST NOT have a default: only when given, `--max-cost-usd` of the
 run on a host that reports its cost (Claude Code, OpenCode), from the cost
 each session reports so far and never the sum of its turns, and `--max-tokens` of the run on
@@ -4451,7 +4486,8 @@ The run MUST be recorded in `.ospec/auto/<run>/run.json`, written atomically
 after every step, with its id `auto-<YYYYMMDD>-<HHMMSS>` in UTC, schema
 `ospec-auto-run/v1`, host, branch, limits, what it counts as spent (`spend`:
 `cost`, or `tokens` on a host without cost), status (`running`, `blocked`,
-`paused`, `stopped`, `failed` or `done`), reason, conductor pid, current item
+`paused`, `stopped`, `failed` or `done`), reason, the last reply of a stop for
+no progress, conductor pid, current item
 and, per item, its request, status (`pending`, `running` or `closed`), change,
 session, turns, cost, tokens on a host without cost, delegated answers and
 commit; each turn's transcript
@@ -4504,6 +4540,26 @@ exit 0 only when the run is `done`.
   reason, and print `approve with: ospec auto resume --allow`
 - AND `resume --allow` MUST send the session a turn where that exact call is
   approved, and only that turn
+
+#### Scenario: A session's alert blocks the run on its item
+
+- GIVEN a session whose turn runs `ospec auto alert --reason <problem>`
+  before it opens a change
+- WHEN its turn ends
+- THEN the run MUST be `blocked` at `alert` with that reason as its only
+  question and the session, in `status` and in the run's output
+- AND `resume` MUST continue the same session with the message to continue,
+  and `resume --answer <text>` MUST send it that text
+
+#### Scenario: A turn cut at its time limit is named to the session
+
+- GIVEN a session whose change is open and whose turn the host cuts at its
+  time limit
+- WHEN the conductor resumes it
+- THEN the message MUST say the turn was cut at the time limit of a turn and
+  tell it to run `ospec next --change <id>` before it goes on, ending with the
+  turns left to the item
+- AND a second host error in a row MUST fail the run with `host-error`
 
 #### Scenario: Stop ends the turn in progress
 

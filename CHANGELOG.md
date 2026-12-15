@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- La sesión de `ospec auto` sabe los turnos y el gasto que le quedan y avisa con `ospec auto alert --reason` de un problema que no puede resolver, que para la ejecución en ese ítem como `blocked at alert`; tras un turno cortado o un error del host se le dice cuál fue y que ejecute `ospec next`, y la parada por falta de avance muestra la última respuesta del modelo (E1.131) (auto-resource-signals)
+
 ### Changed
 - `AGENTS.md` dice cómo seguir cuando el CI de una PR falla después del commit de release, y el roadmap añade E1.139 `auto-session-test-env` por delante de E1.131 y E1.140 `auto-commit-message` detrás (auto-frictions-roadmap)
 
