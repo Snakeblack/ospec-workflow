@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - El roadmap saca a ítems propios lo que queda de la auditoría E4.19: E1.141 `auto-effort` (H-8, hoy en E1.94) y E1.142 `design-system-generic-styles` (P-14 y P-15, hoy en E1.99), detrás de E1.140; H-9 se cumple con la medida de E4.13 (audit-remainder-roadmap)
 
+### Fixed
+- La skill `design-system` reconoce los estilos genéricos que producen hoy los modelos (tipografía y paleta por defecto, texto con degradado, emojis como iconos, rejillas de tarjetas iguales, fondos decorativos, prueba social inventada, texto de relleno) y sus ejemplos solo piden sus tres modos, sin órdenes ni opciones que nada define (E1.142) (design-system-generic-styles)
+
 ## [2.206.0] - 2026-12-15
 
 ### Added

@@ -1,0 +1,231 @@
+{
+  "schema": "idd-state/v1",
+  "change": "design-system-generic-styles",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.142 design-system-generic-styles de docs/roadmaps/harness-evolution.md (su sección «### E1.142», hallazgos P-14 y P-15 de docs/analysis/2026-12-10-harness-audit.md) como un cambio IDD con id design-system-generic-styles, cumpliendo su Alcance y su «Hecho cuando».",
+    "requested_at": "2026-12-15T22:22:21.868Z",
+    "kind": "bug",
+    "summary": "completar los estilos genéricos y arreglar ejemplos de design-system",
+    "acceptance": "Ningún ejemplo de skills/design-system/SKILL.md usa una orden o una opción que la skill no define, la lista de AI Slop Detection recoge los patrones genéricos que producen hoy los modelos y node scripts/check.js pasa"
+  },
+  "facts": {
+    "basis": "El Alcance y el Hecho cuando de E1.142 fijan el comportamiento: los ejemplos solo usan los tres modos que la skill define, la lista conserva sus entradas y suma los patrones genéricos actuales, y es un arreglo dentro del texto actual (la versión propia sigue en E1.99); no cambia ningún CLI, spec ni contrato"
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/design-system.test.js",
+      "skills/design-system/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Los ejemplos pasan a peticiones en lenguaje natural que nombran el modo (Mode 1, 2 o 3): la skill no define órdenes ni opciones, y /design-system con subórdenes no existe en ningún host",
+      "La lista de AI Slop Detection conserva sus siete entradas y suma, en el mismo estilo de una línea, los patrones genéricos de los modelos actuales (tipografía y paleta por defecto, texto con degradado, emojis como iconos, rejillas de tarjetas iguales, sombras y bordes de acento, fondos decorativos, prueba social inventada, texto de relleno)",
+      "Un test propio, scripts/design-system.test.js, como el de cncf-landscape, comprueba que los ejemplos no usan órdenes ni opciones y que la lista nombra los patrones actuales"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1189
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1189
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1189
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component skills: ADR 0003, 0006 and quality scenario offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1189
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "none",
+      "reason": "El cambio solo toca el texto de una skill de diseño visual y su test: no describe ninguna decisión de proceso ni regla de cálculo de IDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "El cambio no lee ni escribe memoria entre sesiones: solo cambia la lista de patrones y los ejemplos de design-system"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El cambio no añade llamadas de red al CLI, los hooks ni las skills del flujo IDD: los ejemplos nuevos son peticiones en lenguaje natural y el test lee un fichero local"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff solo cambia la lista de patrones y los ejemplos de skills/design-system/SKILL.md, la fila del roadmap y un test que lee ese fichero; la skill no describe ninguna regla de cálculo del proceso que deba decidir el CLI",
+      "recorded_at": "2026-12-15T22:24:03.839Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "scripts/design-system.test.js solo lee un fichero local con fs, sin red ni procesos; la skill no gana llamadas de red: la URL localhost del ejemplo de auditoría ya estaba, y el CLI y los hooks no cambian",
+      "recorded_at": "2026-12-15T22:24:04.036Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-15T22:23:47.147Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data, documentation or CI configuration, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T22:26:03.812Z",
+      "detail": {
+        "tree": "sha256:e68ece68ecafea4f97c5bae558c450fc51144edc4510406cfb498cd43077f8c6",
+        "runs": [
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T22:26:03.812Z",
+      "detail": {
+        "refs": [
+          "adr:0003 none",
+          "adr:0006 none",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:e68ece68ecafea4f97c5bae558c450fc51144edc4510406cfb498cd43077f8c6",
+        "fitness": [
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T22:26:34.662Z"
+    }
+  ],
+  "base": "ff01cbe9ad3553269abf688c2be575c420b15e4f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/design-system.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b47ee9f53b92a6309a1ad020822e19fe55c4fbd7fe7ada7a7a5b60f79faa283e",
+      "tree": "sha256:8eac0fc40b835ddacef3419f71b29e8371340287a5d1e8ba85ae65f6f63a6e6c",
+      "recorded_at": "2026-12-15T22:23:35.104Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/design-system.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9de2c663e2e3a5d42b6f0e518a3f80c86b28a168888bc2fde510c4954dccf94e",
+      "tree": "sha256:e0fba497b0001c6772626d2b5e685ba0615ac3ed848b907a98dee8e1688c7199",
+      "recorded_at": "2026-12-15T22:23:47.147Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:55fb8c130c5466320fbf73cb282b8484272f44f73db3873a777f5f5b56ee9341",
+      "tree": "sha256:e68ece68ecafea4f97c5bae558c450fc51144edc4510406cfb498cd43077f8c6",
+      "recorded_at": "2026-12-15T22:26:03.812Z",
+      "tests": 5498,
+      "tests_passed": 5492,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ba76a05c9b156bdec796934520af7fad67cf40037d57ed6b805714f18e1f4b02",
+      "tree": "sha256:e68ece68ecafea4f97c5bae558c450fc51144edc4510406cfb498cd43077f8c6",
+      "recorded_at": "2026-12-15T22:26:03.812Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    }
+  ],
+  "changelog_line": "La skill `design-system` reconoce los estilos genéricos que producen hoy los modelos (tipografía y paleta por defecto, texto con degradado, emojis como iconos, rejillas de tarjetas iguales, fondos decorativos, prueba social inventada, texto de relleno) y sus ejemplos solo piden sus tres modos, sin órdenes ni opciones que nada define (E1.142)",
+  "commit_message": {
+    "subject": "fix(skills): completar los estilos genéricos y los ejemplos de design-system",
+    "body": "La lista de «AI Slop Detection» de design-system no recogía los patrones genéricos de los modelos actuales, y sus ejemplos usaban órdenes y opciones que ni la skill ni ospec definen (hallazgos P-14 y P-15 de la auditoría E4.19, ítem E1.142 del roadmap).\n\n- La lista conserva sus siete entradas y suma nueve patrones actuales: tipografía y paleta por defecto, texto con degradado, emojis como iconos, rejillas de tarjetas iguales, sombras y bordes de acento, fondos decorativos, prueba social inventada y texto de relleno.\n- Los ejemplos dejan /design-system generate --palette, audit --url y slop-check por peticiones en lenguaje natural que nombran el modo 1, 2 o 3.\n- scripts/design-system.test.js comprueba que los ejemplos no usan órdenes ni opciones y que la lista nombra los patrones actuales.\n- La fila de E1.142 en docs/roadmaps/harness-evolution.md pasa a done."
+  },
+  "closed_at": "2026-12-15T22:26:34.662Z"
+}

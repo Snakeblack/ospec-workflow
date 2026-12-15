@@ -64,21 +64,30 @@ Identifies generic AI-generated design patterns:
 - Excessive animations on scroll
 - Generic hero with centered text over stock gradient
 - Sans-serif font stack with no personality
+- Default typography: Inter, Roboto or system-ui everywhere, with no type scale of its own
+- Default framework palette (Tailwind indigo, violet, slate) instead of the brand's colors
+- Gradient text on headings and key figures
+- Emoji as icons for features, buttons or headings
+- Grids of identical cards: icon, bold title, one line of text, three or four times
+- Soft shadows on every surface and a colored accent border on one side of cards
+- Decorative backgrounds: blurred blobs, glows, dot or grid patterns, noise
+- Invented social proof: placeholder logos, made-up testimonials, round-number stats
+- Filler copy: "seamless", "unlock", "elevate", "supercharge your workflow"
 ```
 
 ## Examples
 
-**Generate for a SaaS app:**
+**Generate for a SaaS app (Mode 1):**
 ```
-/design-system generate --style minimal --palette earth-tones
-```
-
-**Audit existing UI:**
-```
-/design-system audit --url http://localhost:3000 --pages / /pricing /docs
+Generate a design system for this SaaS app: minimal style, earth-tone palette.
 ```
 
-**Check for AI slop:**
+**Audit existing UI (Mode 2):**
 ```
-/design-system slop-check
+Audit the visual consistency of the app at http://localhost:3000, pages /, /pricing and /docs.
+```
+
+**Check for AI slop (Mode 3):**
+```
+Check this landing page for generic AI-generated design patterns.
 ```
