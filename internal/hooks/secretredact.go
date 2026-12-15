@@ -17,6 +17,10 @@ const redactionMarkerPrefix = "[REDACTED:"
 
 var redactionMarkerRe = regexp.MustCompile(`\[REDACTED:[a-z0-9-]+\]`)
 
+// lettersOnlyRe: solo letras (también la `ñ`), unidas a lo sumo por un `-`,
+// `_` o `.` interior.
+var lettersOnlyRe = regexp.MustCompile(`^\p{L}+(?:[-_.]\p{L}+)*$`)
+
 func redactionMarker(kind string) string {
 	return redactionMarkerPrefix + kind + "]"
 }
@@ -484,10 +488,16 @@ func containsRedactionMarker(text string) bool {
 	return redactionMarkerRe.MatchString(text)
 }
 
-// isCoveredByRedaction: tras censurar content, el escáner de secretscan.go no
-// encuentra nada fuera de los marcadores. PreToolUse solo deja de preguntar
-// en ese caso.
-func isCoveredByRedaction(content string, options redactOptions) bool {
+// isCoveredByRedaction: tras censurar content, no queda nada por lo que
+// PreToolUse deba preguntar antes de leer; solo entonces deja de preguntar.
+// Ni una clave privada, ni un token de formato conocido, ni una credencial
+// genérica sin tapar quedan cubiertos. La excepción es el valor de una
+// contraseña o un secreto (nombre human) fuera de un fichero sensible por su
+// nombre (sensitiveName, como un `.env`) que no tiene forma de secreto: un
+// placeholder (isPlaceholder) o solo letras (lettersOnlyRe). El que la
+// censura deja aunque la tiene y el `key` con un prefijo desconocido siguen
+// contando (ver secret-redact.js).
+func isCoveredByRedaction(content string, options redactOptions, sensitiveName bool) bool {
 	text, kinds := redactSecrets(content, options)
 	// A private key is never covered: a partial read (offset, Grep) returns
 	// body lines without the header that marks them.
@@ -502,7 +512,13 @@ func isCoveredByRedaction(content string, options redactOptions) bool {
 		}
 	}
 	for _, match := range findGenericCredentials(text) {
-		if !containsRedactionMarker(match) {
+		if containsRedactionMarker(match) {
+			continue
+		}
+		if sensitiveName || credentialClass(match) != "human" {
+			return false
+		}
+		if value := credentialValue(match); !isPlaceholder(value, true) && !lettersOnlyRe.MatchString(value) {
 			return false
 		}
 	}

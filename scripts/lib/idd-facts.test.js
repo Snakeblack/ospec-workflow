@@ -188,6 +188,35 @@ test("in a project with code the plan decides whether a feature covers the UI ca
   }
 });
 
+// E1.104: a server template is the view of the page it renders, so it is a UI
+// file by its last extension, whatever format a dotted name puts before it.
+test("a server template is a UI file", () => {
+  const { classifyPath } = require("./idd-signals.js");
+  const covered = (files, planPaths) => projectCategories({ files, planPaths, classify: classifyPath });
+  const TEMPLATES = [
+    "Views/Home/Index.cshtml",
+    "Pages/Counter.razor",
+    "app/views/posts/show.html.erb",
+    "views/index.ejs",
+    "views/layout.hbs",
+    "views/card.handlebars",
+    "templates/page.jinja",
+    "templates/page.jinja2",
+    "roles/web/templates/nginx.conf.j2",
+    "templates/base.html.twig",
+  ];
+  for (const template of TEMPLATES) {
+    assert.deepStrictEqual(covered(["src/app.py", template], ["src/app.py", template]), { categories: [...CATEGORY_IDS], omitted: [] }, template);
+    assert.deepStrictEqual(missingUiCategories(citedCoverageWithout("url-state", "accessibility"), ["src/app.py", template]), { file: template, missing: ["url-state", "accessibility"] }, template);
+  }
+  // Templates are no other code: a project of only templates covers all seven.
+  assert.deepStrictEqual(covered(["site.yml", ...TEMPLATES], ["site.yml"]).categories, [...CATEGORY_IDS]);
+});
+
+function citedCoverageWithout(...ids) {
+  return { coverage: citedCoverage().filter((entry) => !ids.includes(entry.category)) };
+}
+
 test("a feature lacks the UI categories it left out once a path is a UI file (E1.117)", () => {
   const coverage = citedCoverage();
   const without = (...ids) => ({ coverage: coverage.filter((entry) => !ids.includes(entry.category)) });

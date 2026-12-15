@@ -2545,7 +2545,9 @@ and never neither; otherwise `record intent` MUST be refused with
 covers (E4.16): `inputs`, `uniqueness`, `persistence`, `copy` and `errors`
 always, and `url-state` and `accessibility` when the plan has a UI file
 (`.html`, `.htm`, `.css`, `.scss`, `.sass`, `.less`, `.jsx`, `.tsx`, `.vue`,
-`.svelte`, `.astro`), whatever UI the project has (E1.117), or when the
+`.svelte`, `.astro`, and the server templates `.cshtml`, `.razor`, `.erb`,
+`.ejs`, `.hbs`, `.handlebars`, `.jinja`, `.jinja2`, `.j2` and `.twig` by their
+last extension, E1.104), whatever UI the project has (E1.117), or when the
 project has no code, a product or test file that is not a UI file. The plan is
 the `--path` of the same write and, for a change that becomes a `feature`, the
 paths it had already declared. Those two MUST be accepted when given, and a
@@ -2674,6 +2676,16 @@ batch, so they are asked together before the change is built.
   `accessibility` MUST keep the five as recorded and open `open-facts`
 - AND a recorded category changed at the same time MUST be refused with
   `intent-conflict`
+
+#### Scenario: A server template is a UI file
+
+- GIVEN a project with `src/app.py`
+- WHEN the plan or the diff of a feature has `Views/Home/Index.cshtml`,
+  `app/views/posts/show.html.erb`, `templates/page.jinja` or
+  `roles/web/templates/nginx.conf.j2`
+- THEN the feature MUST cover all seven categories
+- AND a project whose only code is server templates MUST cover all seven, as
+  one whose only code is `index.html`
 
 #### Scenario: No open facts records its basis
 

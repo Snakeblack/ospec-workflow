@@ -1,0 +1,560 @@
+{
+  "schema": "idd-state/v1",
+  "change": "ui-file-server-templates",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.104 ui-file-server-templates de docs/roadmaps/harness-evolution.md (su sección «### E1.104») como un cambio IDD con id ui-file-server-templates, cumpliendo su Alcance y su «Hecho cuando».",
+    "requested_at": "2026-12-15T09:25:09.161Z",
+    "kind": "bug",
+    "summary": "tratar las plantillas de servidor como ficheros de interfaz",
+    "acceptance": "un feature cuyo plan o diff toca un .cshtml, un .erb o un .jinja (o otra plantilla de servidor de E1.102: .razor, .ejs, .hbs, .handlebars, .jinja2, .j2, .twig) cubre las siete categorías de hechos abiertos, con url-state y accessibility, y check y close lo exigen si la plantilla llega después; con test"
+  },
+  "facts": {
+    "open": [
+      "Una plantilla cuyo nombre lleva delante otra extensión de datos, configuración o texto (nginx.conf.j2, database.yml.erb, welcome.text.erb), ¿cuenta como fichero de UI? Recomendada (a): sí, por la última extensión, como ya decide PRODUCT_EXT desde E1.102 y como cuenta cualquier .html; un falso positivo cuesta dos categorías cubiertas con una cita, y las alternativas dejan sin la pregunta de accesibilidad a vistas reales (show.turbo_stream.erb, create.js.erb). (b): solo sin extensión interior o con una de HTML (html, htm, xhtml). (c): todas salvo con una lista cerrada de formatos delante (yml, yaml, json, toml, ini, cfg, conf, env, properties, txt, text, sh, xml, sql).",
+      "Un proyecto cuyo único código de producto son plantillas de servidor (un repositorio de Ansible con .j2 y YAML) deja de contar como proyecto con código y cubre las siete en cada feature, como hoy uno con solo un index.html. ¿Se acepta? Recomendada (a): sí, una plantilla es UI en las dos preguntas, como decidió E1.117 para el index.html. (b): la plantilla cuenta como código para decidir si el proyecto tiene código y como UI solo en el plan, lo que da dos sentidos al mismo fichero."
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-facts.js",
+      "scripts/lib/idd-facts.test.js",
+      "skills/idd/references/open-facts.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1137
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1137
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components idd-engine, skills: ADR 0003, 0004, 0005, 0006, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1137
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "qué fichero es de UI lo decide UI_FILE en idd-facts.js; la skill y la spec solo lo describen"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "las categorías de UI siguen dependiendo de los ficheros que toca el cambio; una plantilla de servidor pasa a contar como fichero de UI"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "no cambia la evidencia que cierra un cambio"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "no toca la memoria entre sesiones"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "solo afecta a los hechos abiertos de IDD; SDD no los usa"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "no cambia qué gates responde una ejecución automática"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "no cambia la delegación de la construcción"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "no cambia la delegación de la lectura previa"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "UI_FILE es una expresión regular pura; el estado guardado no cambia de forma"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "la clasificación se hace por el nombre del fichero, sin red"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "la regla vive en UI_FILE de scripts/lib/idd-facts.js con su test en scripts/lib/idd-facts.test.js ('a server template is a UI file'); open-facts.md y el handbook solo dan ejemplos de la lista que decide el CLI",
+      "recorded_at": "2026-12-15T09:27:50.116Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "el diff solo amplía una expresión regular sobre nombres de fichero en idd-facts.js y textos de documentación; no añade llamadas de red al CLI, los hooks ni las skills",
+      "recorded_at": "2026-12-15T09:27:50.319Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1137,
+      "recommendations": [
+        {
+          "question": "Una plantilla cuyo nombre lleva delante otra extensión de datos, configuración o texto (nginx.conf.j2, database.yml.erb, welcome.text.erb), ¿cuenta como fichero de UI? Recomendada (a): sí, por la última extensión, como ya decide PRODUCT_EXT desde E1.102 y como cuenta cualquier .html; un falso positivo cuesta dos categorías cubiertas con una cita, y las alternativas dejan sin la pregunta de accesibilidad a vistas reales (show.turbo_stream.erb, create.js.erb). (b): solo sin extensión interior o con una de HTML (html, htm, xhtml). (c): todas salvo con una lista cerrada de formatos delante (yml, yaml, json, toml, ini, cfg, conf, env, properties, txt, text, sh, xml, sql).",
+          "answer": "(a): sí, cuenta por la última extensión, como PRODUCT_EXT desde E1.102 y como cualquier .html; un falso positivo (nginx.conf.j2) cuesta dos categorías cubiertas con una cita, y una regla por extensión interior dejaría sin la pregunta de accesibilidad vistas reales que no la tienen de HTML (show.turbo_stream.erb, create.js.erb) o necesitaría una lista que adivina formatos"
+        },
+        {
+          "question": "Un proyecto cuyo único código de producto son plantillas de servidor (un repositorio de Ansible con .j2 y YAML) deja de contar como proyecto con código y cubre las siete en cada feature, como hoy uno con solo un index.html. ¿Se acepta? Recomendada (a): sí, una plantilla es UI en las dos preguntas, como decidió E1.117 para el index.html. (b): la plantilla cuenta como código para decidir si el proyecto tiene código y como UI solo en el plan, lo que da dos sentidos al mismo fichero.",
+          "answer": "(a): sí, una plantilla de servidor es UI tanto en el plan como al decidir si el proyecto tiene código, como el index.html que decidió E1.117; un proyecto de solo plantillas cubre las siete"
+        }
+      ],
+      "answer": "Una plantilla cuyo nombre lleva delante otra extensión de datos, configuración o texto (nginx.conf.j2, database.yml.erb, welcome.text.erb), ¿cuenta como fichero de UI? Recomendada (a): sí, por la última extensión, como ya decide PRODUCT_EXT desde E1.102 y como cuenta cualquier .html; un falso positivo cuesta dos categorías cubiertas con una cita, y las alternativas dejan sin la pregunta de accesibilidad a vistas reales (show.turbo_stream.erb, create.js.erb). (b): solo sin extensión interior o con una de HTML (html, htm, xhtml). (c): todas salvo con una lista cerrada de formatos delante (yml, yaml, json, toml, ini, cfg, conf, env, properties, txt, text, sh, xml, sql). → (a): sí, cuenta por la última extensión, como PRODUCT_EXT desde E1.102 y como cualquier .html; un falso positivo (nginx.conf.j2) cuesta dos categorías cubiertas con una cita, y una regla por extensión interior dejaría sin la pregunta de accesibilidad vistas reales que no la tienen de HTML (show.turbo_stream.erb, create.js.erb) o necesitaría una lista que adivina formatos\nUn proyecto cuyo único código de producto son plantillas de servidor (un repositorio de Ansible con .j2 y YAML) deja de contar como proyecto con código y cubre las siete en cada feature, como hoy uno con solo un index.html. ¿Se acepta? Recomendada (a): sí, una plantilla es UI en las dos preguntas, como decidió E1.117 para el index.html. (b): la plantilla cuenta como código para decidir si el proyecto tiene código y como UI solo en el plan, lo que da dos sentidos al mismo fichero. → (a): sí, una plantilla de servidor es UI tanto en el plan como al decidir si el proyecto tiene código, como el index.html que decidió E1.117; un proyecto de solo plantillas cubre las siete",
+      "source": "delegated",
+      "run": "auto-20261215-084032",
+      "resolved_at": "2026-12-15T09:25:33.075Z",
+      "resolved_turn": 1138
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-15T09:25:57.907Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T09:27:39.133Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "detail": {
+        "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22"
+        ]
+      }
+    }
+  ],
+  "base": "cff1ba813c723b3e6492dbe6a1877cf8793bba23",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='a server template is a UI file' scripts/lib/idd-facts.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:c24f4a5e61d45b2b811008112b9c0be2682094ca66fb167ae7f66a3af934327a",
+      "tree": "sha256:ab69860366b424ce33b4a0d8682e4d10bce857dcb3cc67ce3ae16eb4fd47b001",
+      "recorded_at": "2026-12-15T09:25:51.133Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='a server template is a UI file' scripts/lib/idd-facts.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ef74a32c527328525c551f18ad771cca36b7ccffc2335cd3afc1174c17f9e56e",
+      "tree": "sha256:8b3240a4fb745325f6e18cefb38d4eff05531c38ede12015439a1ab2b986c8d0",
+      "recorded_at": "2026-12-15T09:25:57.907Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "cff1ba813c723b3e6492dbe6a1877cf8793bba23",
+      "mount": "sha256:07d5b70432344fb5996e5d41fe281f6b16b2b8751c5a7dc3ac192a8329886939",
+      "command": "node --test --test-name-pattern='a server template is a UI file' scripts/lib/idd-facts.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ced1a34f3a0ff0acc578f292b0d4c44afdc7c9ed8987f49381d5a6a484a71443",
+      "tree": "sha256:8b3240a4fb745325f6e18cefb38d4eff05531c38ede12015439a1ab2b986c8d0",
+      "recorded_at": "2026-12-15T09:25:57.907Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "cff1ba813c723b3e6492dbe6a1877cf8793bba23",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern='a server template is a UI file' scripts/lib/idd-facts.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:98840c4e626cbe09ef6044c3f43b15efcd801caf91172776e13c331df45319c4",
+      "tree": "sha256:8b3240a4fb745325f6e18cefb38d4eff05531c38ede12015439a1ab2b986c8d0",
+      "recorded_at": "2026-12-15T09:25:57.907Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e02217f77c1e271a1ab79e29998f66386f1288fc2da4678b6cb9fd7ea9e9c534",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:27:39.133Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:217149f03328a42db721ecb5449c59d5c34a6bb543aa4df5fc4b11d0a9617dbb",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:27:39.133Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2600a24905bae2fa267848c07235f7d43e14f1df915aa4160b7b0adbedd4772c",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:27:39.133Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f0983e526c3ac08bca8701c7e6c036592f1c6649f4bde7acb306a237d592521a",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:27:39.133Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c6c67db4fb154407101ce399cf05bdffb30b7715269f94b628fd48d9419696af",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:27:39.133Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0851219dce7a8a4ab075f713488f2c3e828cbc3962a63c2d898d8e3f2190fd82",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:27:39.133Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:81640a18ff785ba67a333a61edd6975eaccf052aa3c9585bfcb7092ebabad220",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:27:39.133Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3974bf84607766b28c252575fa1607bfefe7727228cdeee94264226f51c239c4",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:27:39.133Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:546613b14f927180b4a8ad93ac7a819dac940e3a2d7e9a15683ca9985d242347",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:27:39.133Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:81e51704780df4da8a7853da88bc7daaa403fc86b8957e9614462c7896e02595",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "tests": 5453,
+      "tests_passed": 5447,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5af72bebb55a41a151eeec38aa43c356b85ee4955c1da6fa5407968bba2fe13d",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9a1aa4adbef964e11723fc83ca20ed6c1cb724a63b52cce836294e5e962b4a07",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b41157dcfed7a233caf30d94711be324a5f728a4f968b24c7414c962772a8352",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d136195b5dd0b520b93872ee9016e3f52e6166a74df102f540f14204b17cf53b",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f9a369d3c26e89d3b4f52b2764c7ed57c22c1fdfd848f5f171c5bf0a50c8875a",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e9051d7a477a02d7233e738fe817183a213866b20a928b48f4983751e6b9cdf7",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:00862b04264db5121e5eb3eccac1365d97d49b03144af1c5e8e1a21dddc7ff38",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "tests": 47,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d77682eb15cd94bed65d843baf9b1f998b503c07f9e884668f9ac4f96bc57c02",
+      "tree": "sha256:6252c102442465634e23946b38e182d28d22c33a7c8ec28f2d69863ec267fd10",
+      "recorded_at": "2026-12-15T09:29:45.425Z",
+      "tests": 66,
+      "tests_passed": 66,
+      "tests_skipped": 0
+    }
+  ],
+  "assumptions": [
+    "ospec check corre con env -u OSPEC_AUTO_SESSION: dentro de ospec auto, scripts/hooks/parity-contract.test.js hereda la marca de la sesión automática y sus hooks responden deny en vez de ask; es un defecto del test (cleanEnv no la quita), ajeno a este cambio"
+  ],
+  "changelog_line": "Un `feature` que toca una plantilla de servidor (`.cshtml`, `.razor`, `.erb`, `.ejs`, `.hbs`, `.handlebars`, `.jinja`, `.jinja2`, `.j2` o `.twig`) cubre también los hechos abiertos de estado en la URL y de accesibilidad, como uno que toca un `.html` o un `.vue` (E1.104)",
+  "closed_at": "2026-12-15T09:29:45.563Z"
+}

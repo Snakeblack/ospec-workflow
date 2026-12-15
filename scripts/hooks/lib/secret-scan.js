@@ -180,6 +180,24 @@ function isOpaqueToken(value) {
  */
 const GENERIC_ASSIGNMENT_REGEX = /([A-Za-zñÑ_][A-Za-z0-9ñÑ_.-]{0,80})[ \t]*[:=][ \t]*["']([^"'\n]{6,})["']/g;
 
+/** La clase de la última palabra de un nombre (ver keyWordClass), o null. */
+function nameClass(name) {
+  const words = keyWords(name);
+  return words.length > 0 ? keyWordClass(words, words.length - 1) : null;
+}
+
+/** La clase del nombre de una asignación que devuelve findGenericCredentials. */
+function credentialClass(assignment) {
+  const match = new RegExp(GENERIC_ASSIGNMENT_REGEX.source).exec(assignment);
+  return match ? nameClass(match[1]) : null;
+}
+
+/** El valor de una asignación que devuelve findGenericCredentials, o null. */
+function credentialValue(assignment) {
+  const match = new RegExp(GENERIC_ASSIGNMENT_REGEX.source).exec(assignment);
+  return match ? match[2] : null;
+}
+
 /**
  * Las asignaciones genéricas de `content` que cuentan como credencial: nombre
  * `human` con cualquier valor, `machine` con forma de secreto, y `generic` o
@@ -192,8 +210,7 @@ function findGenericCredentials(content) {
   const regex = new RegExp(GENERIC_ASSIGNMENT_REGEX.source, "g");
   let match;
   while ((match = regex.exec(content)) !== null) {
-    const words = keyWords(match[1]);
-    const kind = words.length > 0 ? keyWordClass(words, words.length - 1) : null;
+    const kind = nameClass(match[1]);
     const value = match[2];
     if (kind === "human" || (kind === "machine" && isStrictSecret(value)) || ((kind === "generic" || kind === "unqualified") && isOpaqueToken(value))) {
       found.push(match[0]);
@@ -341,6 +358,8 @@ module.exports = {
   underSshDirectory,
   scanContentForSecrets,
   scanFileForSecrets,
+  credentialClass,
+  credentialValue,
   findGenericCredentials,
   isOpaqueToken,
   isPlaceholder,

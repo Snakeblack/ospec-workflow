@@ -152,6 +152,36 @@ func isOpaqueToken(value string) bool {
 	return !blankRe.MatchString(value) && !isPlaceholder(value, true) && hasOpaqueRun(value)
 }
 
+// nameClass: la clase de la última palabra de un nombre (ver keyWordClass), o
+// "" sin palabras.
+func nameClass(name string) string {
+	words := keyWords(name)
+	if len(words) == 0 {
+		return ""
+	}
+	return keyWordClass(words, len(words)-1)
+}
+
+// credentialClass: la clase del nombre de una asignación que devuelve
+// findGenericCredentials.
+func credentialClass(assignment string) string {
+	m := genericAssignmentRe.FindStringSubmatch(assignment)
+	if m == nil {
+		return ""
+	}
+	return nameClass(m[1])
+}
+
+// credentialValue: el valor de una asignación que devuelve
+// findGenericCredentials, o "" si no lo es.
+func credentialValue(assignment string) string {
+	m := genericAssignmentRe.FindStringSubmatch(assignment)
+	if m == nil {
+		return ""
+	}
+	return m[2]
+}
+
 // findGenericCredentials devuelve las asignaciones genéricas de content que
 // cuentan como credencial: nombre human con cualquier valor, machine con
 // forma de secreto, y generic o unqualified con un token opaco.
@@ -163,11 +193,7 @@ func findGenericCredentials(content string) []string {
 		if m == nil {
 			return found
 		}
-		words := keyWords(content[offset+m[2] : offset+m[3]])
-		kind := ""
-		if len(words) > 0 {
-			kind = keyWordClass(words, len(words)-1)
-		}
+		kind := nameClass(content[offset+m[2] : offset+m[3]])
 		value := content[offset+m[4] : offset+m[5]]
 		if kind == "human" || (kind == "machine" && isStrictSecret(value)) || ((kind == "generic" || kind == "unqualified") && isOpaqueToken(value)) {
 			found = append(found, content[offset+m[0]:offset+m[1]])

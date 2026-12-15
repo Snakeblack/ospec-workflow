@@ -15,8 +15,9 @@ user sees the plan of a risky change before it is built.
 - `errors`: errors.
 
 In a project with code, the files of the change decide: one that touches no UI
-file (`.html`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.astro` and
-the like) leaves out `url-state` and `accessibility`. A project without code, or
+file (`.html`, `.css`, `.scss`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.astro`, a
+server template such as `.cshtml`, `.erb` or `.jinja`, and the like) leaves out
+`url-state` and `accessibility`. A project without code, or
 with only UI files, covers all seven. Before the first `record intent`, `ospec
 next` prints the template, one `--open-fact <category>:"<question>"` per
 category: fill it in, and add the two it leaves out when a `--path` is a UI

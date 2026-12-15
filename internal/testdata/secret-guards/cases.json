@@ -1,5 +1,5 @@
 {
-  "description": "Shared corpus of the secret guards (E1.92). scripts/hooks/lib/secret-guards.corpus.test.js and internal/hooks/secretguards_corpus_test.go expand the templates of internal/testdata/secret-redaction/cases.json and require the same answers. content: what the commit scanner flags (scanner: its pattern id) and what the output redaction redacts in normal mode (redaction: its kinds); the pre-commit blocks a line when either one sees it, and also what commit names when neither does (the pre-commit is Node only, so Go skips that field). config: what the redaction redacts when the text comes from a configuration file (E1.95), the same as redaction when absent; the pre-commit blocks that too in such a file. files: whether a path is a configuration file (config) and whether the classifier denies it by name (deny). shell: whether a command names a file the classifier denies (deny) and, when given, the files it reads (reads).",
+  "description": "Shared corpus of the secret guards (E1.92). scripts/hooks/lib/secret-guards.corpus.test.js and internal/hooks/secretguards_corpus_test.go expand the templates of internal/testdata/secret-redaction/cases.json and require the same answers. content: what the commit scanner flags (scanner: its pattern id) and what the output redaction redacts in normal mode (redaction: its kinds); the pre-commit blocks a line when either one sees it, and also what commit names when neither does (the pre-commit is Node only, so Go skips that field). config: what the redaction redacts when the text comes from a configuration file (E1.95), the same as redaction when absent; the pre-commit blocks that too in such a file. files: whether a path is a configuration file (config) and whether the classifier denies it by name (deny). shell: whether a command names a file the classifier denies (deny) and, when given, the files it reads (reads). read: whether the read exemption of PreToolUse holds (covered) when a path key of a read tool names file and it holds input, with output redaction on (E1.138).",
   "content": [
     { "name": "camelCase api key", "input": "const apiKey = \"{{fill:24}}\";", "scanner": "generic-credential", "redaction": ["assigned-secret"] },
     { "name": "camelCase access token", "input": "accessToken: \"{{fill:20}}\"", "scanner": "generic-credential", "redaction": ["assigned-secret"] },
@@ -297,5 +297,28 @@
     { "name": "search in a directory whose name starts with id_", "command": "rg TODO id_service/", "deny": false, "reads": ["id_service/"] },
     { "name": "comparison of directories whose names start with id_", "command": "diff -r id_service/ id_legacy/", "deny": false },
     { "name": "tests inside a spaced subshell", "command": "( cd sub && npm test )", "deny": false, "reads": [] }
+  ],
+  "read": [
+    { "name": "letters-only password in code", "file": "src/fixture.js", "input": "const sample = { password: \"{{alpha:16}}\" };", "covered": true },
+    { "name": "placeholder password in code", "file": "app.js", "input": "const db_password = \"changeme\";", "covered": true },
+    { "name": "password with a colon and no opaque run in code", "file": "src/db.py", "input": "db_password = \"{{alpha:6}}:{{fill:8}}\"", "covered": false },
+    { "name": "secret name with a colon and digits in code", "file": "src/auth.js", "input": "const jwt_secret = \"{{alpha:5}}:{{fill:9}}\";", "covered": false },
+    { "name": "password with a colon between letters in code", "file": "src/db.py", "input": "db_password = \"{{alpha:6}}:{{alpha:6}}\"", "covered": false },
+    { "name": "password with a leading dash in code", "file": "src/db.py", "input": "db_password = \"-{{fill:9}}\"", "covered": false },
+    { "name": "password with a blank in code", "file": "src/db.py", "input": "db_password = \"{{alpha:4}} {{fill:6}}\"", "covered": false },
+    { "name": "short password with letters, a dash and digits in code", "file": "src/db.py", "input": "db_password = \"{{alpha:3}}-{{fill:3}}\"", "covered": false },
+    { "name": "short password with letters and digits in code", "file": "src/db.py", "input": "db_password = \"{{fill:7}}\"", "covered": false },
+    { "name": "password of letters with a trailing dash in code", "file": "src/db.py", "input": "db_password = \"{{alpha:8}}-\"", "covered": false },
+    { "name": "letters-only password with a non-ASCII letter in code", "file": "src/db.py", "input": "db_password = \"{{alpha:4}}ñ{{alpha:4}}\"", "covered": true },
+    { "name": "secret name with letters and dashes in code", "file": "src/auth.js", "input": "const jwt_secret = \"{{alpha:6}}-{{alpha:6}}\";", "covered": true },
+    { "name": "placeholder password in a .env file", "file": ".env", "input": "password = \"changeme\"", "covered": false },
+    { "name": "placeholder password in a credentials file", "file": "config/credentials", "input": "password = \"changeme\"", "covered": false },
+    { "name": "password the .env mode redacts", "file": ".env", "input": "password = \"{{alpha:16}}\"", "covered": true },
+    { "name": "provider token the redaction covers", "file": "config.txt", "input": "TOKEN=ghp_{{fill:36}}", "covered": true },
+    { "name": "vendor key with an opaque value in code", "file": "src/llm.py", "input": "azure_openai_key = \"{{fill:32}}\"", "covered": false },
+    { "name": "camelCase vendor key with an opaque value in code", "file": "src/llm.js", "input": "const openaiKey = \"{{fill:32}}\";", "covered": false },
+    { "name": "vendor key with an opaque value in a configuration file", "file": "config/app.yaml", "input": "azure_openai_key: \"{{fill:32}}\"", "covered": false },
+    { "name": "private key header in code", "file": "notes.md", "input": "{{dash5}}BEGIN PRIVATE KEY{{dash5}}", "covered": false },
+    { "name": "private key block next to a password in code", "file": "fixture.js", "input": "password = \"changeme\"\n{{dash5}}BEGIN PRIVATE KEY{{dash5}}\n{{fill:64}}\n{{dash5}}END PRIVATE KEY{{dash5}}", "covered": false }
   ]
 }

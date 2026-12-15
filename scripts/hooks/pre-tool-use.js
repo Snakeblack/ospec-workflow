@@ -425,13 +425,17 @@ function fileHoldsSecrets(filePath) {
 }
 
 // The read exemption holds only when the redacted content leaves nothing the
-// secret scan would still ask about (an unreadable or oversized file asks).
+// guard asks about (an unreadable or oversized file asks): no private key, no
+// known token and no generic credential, except a placeholder or letters-only
+// password outside a file sensitive by name (isCoveredByRedaction).
 // The mode of the file counts only when PostToolUse will use it too (`named`:
 // a path key of the call names the file); a file named any other way, as the
-// glob of a search, is redacted in normal mode.
+// glob of a search, is redacted in normal mode. Its name counts either way.
 function readCoveredByRedaction(filePath, named) {
   const content = readSmallFile(filePath);
-  return content !== null && isCoveredByRedaction(content, named ? redactionOptionsFor([filePath]) : {});
+  if (content === null) return false;
+  const options = redactionOptionsFor([filePath]);
+  return isCoveredByRedaction(content, named ? options : {}, options.sensitiveFile);
 }
 
 // Operands of a shell command that may name a file it writes.
@@ -635,9 +639,9 @@ function evaluateToolUseCore(input, opts) {
     }
     // With output redaction (the launcher's --output-redaction flag) the
     // model only ever sees the redacted result of a read tool, so a read
-    // whose content the redaction fully covers needs no prompt. A shell
-    // command keeps it: its output may leave the machine instead of reaching
-    // the model.
+    // whose redacted content leaves nothing to ask about needs no prompt
+    // (readCoveredByRedaction). A shell command keeps it: its output may
+    // leave the machine instead of reaching the model.
     const readsRedacted = process.env.OSPEC_OUTPUT_REDACTION === "1"
       && process.env.DISABLE_SECRET_REDACTION !== "true"
       && commands.length === 0
