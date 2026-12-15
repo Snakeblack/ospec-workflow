@@ -1216,6 +1216,46 @@ test("checkCommitAttribution denies a message file it cannot read, and says how 
   }
 });
 
+// attribution-body-same-command: a body another command generates in the same
+// command line is still denied, and both reasons say how to go on.
+const GENERATED_BODY_HINT =
+  "Si otra orden genera el texto, haz que lo escriba en un fichero en una llamada anterior y pasa después ese fichero por su ruta literal (-F <fichero> o --body-file <fichero>).";
+
+test("checkCommitAttribution tells how to pass a body another command generates", (t) => {
+  const workspace = messageWorkspace(t);
+  const unreadable = [
+    './gen.sh > pr.md && gh pr create --title "feat: x" --body-file pr.md',
+    "git log -1 --format=%B > msg.txt; git commit --amend -F msg.txt",
+    "git commit -F missing.txt",
+  ];
+  for (const cmd of unreadable) {
+    const reason = checkCommitAttribution(cmd, workspace) ?? "";
+    assert.match(reason, /no se pudo leer/, cmd);
+    assert.match(reason, /-F - \/ --body-file - con un heredoc\./, cmd);
+    assert.ok(reason.endsWith(` ${GENERATED_BODY_HINT}`), cmd);
+  }
+  const piped = [
+    ['./gen.sh | gh pr create --title "feat: x" --body-file -', "gen.sh"],
+    ["git log -1 --format=%B | git commit --amend -F -", "git"],
+  ];
+  for (const [cmd, program] of piped) {
+    const reason = checkCommitAttribution(cmd, workspace) ?? "";
+    assert.match(reason, new RegExp(`llega por stdin desde \`${program}\``), cmd);
+    assert.ok(reason.endsWith(` ${GENERATED_BODY_HINT}`), cmd);
+  }
+});
+
+// The guard reads the file as it stands before the command runs: what another
+// segment of the same line writes into it is left to the commit-msg hook and CI.
+test("checkCommitAttribution reads an existing body file before the command that rewrites it runs", (t) => {
+  const workspace = messageWorkspace(t, { "clean.md": "feat: x\n", "signed.md": `feat: x\n\n${TRAILER}\n` });
+  assert.equal(checkCommitAttribution('./gen.sh > clean.md && gh pr create --title "feat: x" --body-file clean.md', workspace), null);
+  assert.equal(
+    checkCommitAttribution('./gen.sh > signed.md && gh pr create --title "feat: x" --body-file signed.md', workspace),
+    ATTRIBUTION_DENIAL,
+  );
+});
+
 test("checkCommitAttribution lets clean files, heredocs and other commands through", (t) => {
   const workspace = messageWorkspace(t, {
     "msg.txt": "fix(claude): corregir el hook\n\nCo-Authored-By: Ana Pérez <ana@example.dev>\n",

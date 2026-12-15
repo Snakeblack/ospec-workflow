@@ -112,6 +112,8 @@ El hook `pre-commit` revisa las líneas que el commit añade y lo cancela si una
 
 Si la línea es un ejemplo y no un secreto (un fixture, la URL de una base de datos local), añádele `ospec:allow-secret` en un comentario. El commit pasa, el hook dice cuántas líneas saltó y la excepción queda a la vista en el diff.
 
+El `state.yaml` de un cambio IDD no admite ese marcador, porque lo escribe el CLI. Cuando un revisor cita un ejemplo con forma de secreto, `ospec review record` y `ospec review validate` lo guardan censurado y avisan (ver [Revisión](/handbook/idd/revision.md)), así que el archivo del cambio se confirma sin desactivar el escáner. Un secreto que llegue a ese fichero por otra vía sigue bloqueando el commit.
+
 ### Qué no cubren
 
 Los guards frenan la fuga accidental. No paran a un proceso que quiera leer:

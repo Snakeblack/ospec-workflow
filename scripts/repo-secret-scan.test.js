@@ -14,8 +14,8 @@ const ROOT = path.resolve(__dirname, "..");
 // Un test o un documento forma sus ejemplos con forma de secreto por partes,
 // en ejecución, y así el fichero en disco no la dispara.
 
-// Los archivos de los cambios cerrados los escribe el CLI y citan los
-// hallazgos de las reviews tal cual.
+// Los archivos de los cambios cerrados los escribe el CLI. Los de IDD
+// anteriores a E1.97 y los de SDD citan los hallazgos de las reviews tal cual.
 const ARCHIVE_PREFIXES = ["idd/archive/", "openspec/changes/archive/"];
 
 // Entradas de prueba que llevan el ejemplo escrito de una pieza.

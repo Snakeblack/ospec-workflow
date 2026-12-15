@@ -14,6 +14,8 @@
 
 const crypto = require("node:crypto");
 
+const { detectSecret, redactSecrets } = require("../hooks/lib/secret-redact.js");
+const { KNOWN_TOKEN_PATTERNS, MARKER_PREFIX, findGenericCredentials } = require("../hooks/lib/secret-scan.js");
 const { CHANGE_ROOT, LIVING_DOC_FILE, LIVING_DOC_SECTIONS, userLog } = require("./idd-contract.js");
 const { IddRecordError } = require("./idd-record.js");
 const { resultDigest } = require("./review-receipt.js");
@@ -48,8 +50,10 @@ const RECEIPTED = "subagent-stop";
 const CITE = /^(.+):([1-9][0-9]*)(?:-([1-9][0-9]*))?$/;
 // E1.37 (#415): each contract names the format limits the CLI enforces
 // (checkCoverage below, normalizeFinding, the regression and follow_ups checks
-// of review-lineage.js). The CLI never rewrites a result: that would change
-// its digest against the SubagentStop receipt.
+// of review-lineage.js). The CLI never rewrites a result to fit them: that
+// would change its digest against the SubagentStop receipt. Once the receipt
+// is checked, it only censors the secret forms of the text it keeps
+// (censorReviewerText).
 const CITES = "cites a non-empty list of strings \"<path>:<line>\" or \"<path>:<start>-<end>\" naming that path, "
   + "with start <= end <= its line count";
 const RESULT_CONTRACT = "Return JSON {request_digest, reviewed, findings}: request_digest copied from this request; "
@@ -425,6 +429,110 @@ function attest(result, { digest, agent, receiptFor }) {
   };
 }
 
+// The reviewer text state.yaml keeps and the limit of each (E1.97).
+const FINDING_TEXT = ["summary", "acceptance_criteria"];
+const FINDING_LIMIT = 1000;
+const VALIDATION_LIMIT = 500;
+const GENERIC_CREDENTIAL = "generic-credential";
+const TOKENS = KNOWN_TOKEN_PATTERNS.map(({ id, regex }) => ({ id, regex: new RegExp(regex.source, `g${regex.flags}`) }));
+
+function secretMarker(kind) {
+  return `${MARKER_PREFIX}${kind}]`;
+}
+
+// What the pre-commit blocks on the line of state.yaml that holds `text`: the
+// store writes it as one JSON string, its quotes escaped, and the scanner
+// reads state.yaml as a configuration file.
+function committedSecret(text) {
+  return detectSecret(JSON.stringify(text), { configFile: true });
+}
+
+/**
+ * A reviewer's text as state.yaml keeps it: unchanged unless the pre-commit
+ * would block its line. Then each secret form becomes the marker of its kind:
+ * a credential assignment with its name and value, since a password name
+ * blocks with any value, and a token, a URL password or an assigned value
+ * alone. When the line would still block, or the text no longer fits `max`,
+ * the whole text is the marker. A text over `max` stays as it is, for the
+ * format check to refuse.
+ *
+ * @returns {{text: *, kinds: string[]}} the kinds censored, empty when none
+ */
+function censorReviewerText(text, max) {
+  const detected = typeof text === "string" && text.length <= max ? committedSecret(text) : null;
+  if (!detected) return { text, kinds: [] };
+  const kinds = [];
+  const note = (kind) => {
+    if (!kinds.includes(kind)) kinds.push(kind);
+  };
+  let out = text;
+  for (const assignment of findGenericCredentials(out)) {
+    out = out.replaceAll(assignment, secretMarker(GENERIC_CREDENTIAL));
+    note(GENERIC_CREDENTIAL);
+  }
+  const redacted = redactSecrets(out, { configFile: true, unqualifiedKeys: true });
+  redacted.kinds.forEach(note);
+  out = redacted.text;
+  for (const { id, regex } of TOKENS) {
+    out = out.replace(regex, () => {
+      note(id);
+      return secretMarker(id);
+    });
+  }
+  const left = committedSecret(out);
+  if (left || out.length > max) {
+    note(left || detected);
+    out = secretMarker(left || detected);
+  }
+  return { text: out, kinds };
+}
+
+function censoredWarning(what, kinds) {
+  return `${what} held text the pre-commit would block (${kinds.join(", ")}): it is recorded censored`;
+}
+
+// The findings of a trust result with their text censored, and where it was.
+function censorFindings(findings) {
+  const censored = [];
+  if (!Array.isArray(findings)) return { findings, censored };
+  const kept = findings.map((finding, index) => {
+    if (!finding || typeof finding !== "object") return finding;
+    let next = finding;
+    for (const field of FINDING_TEXT) {
+      const { text, kinds } = censorReviewerText(finding[field], FINDING_LIMIT);
+      if (kinds.length === 0) continue;
+      next = { ...next, [field]: text };
+      censored.push({ index, field, kinds });
+    }
+    return next;
+  });
+  return { findings: kept, censored };
+}
+
+/**
+ * The regression and follow-ups of a validation result with their text
+ * censored, and a warning per censored text. The regression keeps only the
+ * fields of the contract, as the advisory verdict does; a malformed one passes
+ * unchanged, for the lineage to refuse.
+ */
+function censorValidation(regression, followUps) {
+  const warnings = [];
+  const censor = (value, where) => {
+    const { text, kinds } = censorReviewerText(value, VALIDATION_LIMIT);
+    if (kinds.length > 0) warnings.push(censoredWarning(where, kinds));
+    return text;
+  };
+  const kept = regression && typeof regression === "object" && Array.isArray(regression.evidence)
+    ? { detected: regression.detected, evidence: regression.evidence.map((item, index) => censor(item, `regression.evidence[${index}]`)) }
+    : regression;
+  const followed = Array.isArray(followUps)
+    ? followUps.map((entry, index) => (entry && typeof entry === "object" && typeof entry.summary === "string"
+      ? { ...entry, summary: censor(entry.summary, `follow_ups[${index}].summary`) }
+      : entry))
+    : followUps;
+  return { regression: kept, follow_ups: followed, warnings };
+}
+
 /**
  * Records the trust reviewer's findings and freezes them. `lineCount(path)`
  * gives the lines of a path in the candidate tree, or in the base tree when
@@ -437,16 +545,21 @@ function recordTrustFindings(state, { result, recordedAt, lineCount, receiptFor 
   if (!current || current.status !== "reviewing") refuse("review-refused", "no trust review is waiting for findings: run ospec review start");
   checkAttestation(current, result, lineCount);
   const attestation = attest(result, { digest: requestDigest(current), agent: REVIEWER, receiptFor });
+  const { findings, censored } = censorFindings(result.findings);
   const frozen = lineageStep(() => {
     const recorded = recordLensResult(current, {
       dimension: LENS,
-      result,
+      result: { ...result, findings },
       expected_revision: current.revision,
       request_id: requestId(state, "lens-result", current),
     });
     return freezeFindings(recorded, { expected_revision: recorded.revision, request_id: requestId(state, "freeze", recorded) });
   });
-  const { warnings } = attestation;
+  // The trust lens is the only one: the frozen findings keep the result's order.
+  const warnings = [
+    ...attestation.warnings,
+    ...censored.map(({ index, field, kinds }) => censoredWarning(`the ${field} of finding ${frozen.findings[index].id}`, kinds)),
+  ];
   if (frozen.status === "approved") return { ...approve(state, frozen, recordedAt, attestation), lineage: frozen, warnings };
   return { state: withReview(state, frozen), evidence: null, lineage: frozen, warnings };
 }
@@ -571,12 +684,14 @@ function validateAdvisory(state, lineage, correction, { result, recordedAt, line
   checkCoverage(result, { digest, paths: correction.paths, lineCount, fix });
   const verdict = advisoryVerdict(result, correction.finding_ids);
   const attestation = attest(result, { digest, agent: VALIDATOR, receiptFor });
+  const { warnings: censored, ...texts } = censorValidation(verdict.regression, verdict.follow_ups);
+  const warnings = [...attestation.warnings, ...censored];
   const passed = !verdict.regression.detected && verdict.outcomes.every((outcome) => outcome.status === "resolved");
   const next = structuredClone(state);
   const stored = advisoryCorrection(next, lineage);
-  Object.assign(stored, { status: passed ? "passed" : "failed", validation: { recorded_at: recordedAt, ...verdict } });
-  if (!passed) return { state: next, evidence: null, lineage, warnings: attestation.warnings };
-  return { ...approve(next, lineage, recordedAt, attestation, stored), lineage, warnings: attestation.warnings };
+  Object.assign(stored, { status: passed ? "passed" : "failed", validation: { recorded_at: recordedAt, ...verdict, ...texts } });
+  if (!passed) return { state: next, evidence: null, lineage, warnings };
+  return { ...approve(next, lineage, recordedAt, attestation, stored), lineage, warnings };
 }
 
 /**
@@ -595,12 +710,13 @@ function validateTrustCorrection(state, { result, recordedAt, lineCount, receipt
   const fix = `hand ${VALIDATOR} the request_digest and result_contract of ospec review correct (ospec review start returns them again)`;
   checkCoverage(result, { digest, paths: correctionPaths(current), lineCount, fix });
   const attestation = attest(result, { digest, agent: VALIDATOR, receiptFor });
-  const { warnings } = attestation;
+  const texts = censorValidation(result.regression, result.follow_ups || []);
+  const warnings = [...attestation.warnings, ...texts.warnings];
   const validated = lineageStep(() =>
     applyTargetedValidation(current, {
       outcomes: result.outcomes,
-      regression: result.regression,
-      follow_ups: result.follow_ups || [],
+      regression: texts.regression,
+      follow_ups: texts.follow_ups,
       expected_revision: current.revision,
       request_id: requestId(state, "validation", current),
     }),

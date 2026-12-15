@@ -773,3 +773,77 @@ test("each review and validation request names the log of change.md while it hol
   const changed = settleReviewFreshness(approved, { reviewedChanged: true, correctionChanges: FIX });
   assert.deepStrictEqual(correctAdvisory(changed).validate.request_log, LOG, "the advisory validation names it");
 });
+
+// E1.97: state.yaml keeps the reviewers' text, and the pre-commit blocks a
+// line with the shape of a secret. The CLI censors that text once the
+// receipt is checked, so the archive commits without skipping the scanner.
+// The examples are built at runtime: the repository holds none.
+const OPAQUE = "aB3xY7kM9pQ2";
+const PASSWORD = ["password", ": ", "'", "hunter".repeat(2), "'"].join("");
+const TOKEN = ["gh", "p_", OPAQUE.repeat(3)].join("");
+const QUOTED = ["password", " = ", '"', "hunter".repeat(2), '"'].join("");
+const { detectSecret } = require("../hooks/lib/secret-redact.js");
+
+test("review record censors the secret forms the pre-commit would block in a finding and warns without the value", () => {
+  const started = startTrustReview(openAuth(), { candidate: candidate(), reviewedChanged: true }).state;
+  const findings = [
+    { ...BLOCKER, severity: "WARNING", summary: `A glob gets normal mode, so ${PASSWORD} is not covered.`, acceptance_criteria: `A read of ${TOKEN} asks first.` },
+    { ...ADVICE, summary: `Code such as ${QUOTED} stays readable.` },
+  ];
+  const result = answer(started, findings);
+  const recorded = recordTrustFindings(started, { result, recordedAt: AT, lineCount, receiptFor: receiptOf("review-trust", result) });
+  const [warning, advice] = currentReview(recorded.state).findings;
+  assert.strictEqual(warning.summary, "A glob gets normal mode, so [REDACTED:generic-credential] is not covered.", "a credential loses its name and value");
+  assert.strictEqual(warning.acceptance_criteria, "A read of [REDACTED:github-token] asks first.", "a token loses only itself");
+  assert.strictEqual(advice.summary, findings[1].summary, "an escaped double-quoted value does not block its line and stays");
+  assert.strictEqual(warning.location, BLOCKER.location);
+  assert.deepStrictEqual(currentReview(recorded.state).lenses.trust.result.findings.map((finding) => finding.summary), [warning.summary, advice.summary]);
+  assert.strictEqual(recorded.state.evidence[0].detail.attestation, "subagent-stop", "the receipt attests the result as returned");
+  assert.deepStrictEqual(recorded.warnings, [
+    `the summary of finding ${warning.id} held text the pre-commit would block (generic-credential): it is recorded censored`,
+    `the acceptance_criteria of finding ${warning.id} held text the pre-commit would block (github-token): it is recorded censored`,
+  ], "no warning names the value");
+  const lines = JSON.stringify(recorded.state, null, 2).split("\n");
+  assert.deepStrictEqual(lines.filter((line) => detectSecret(line, { configFile: true })), [], "no line of state.yaml blocks");
+  valid(recorded.state);
+
+  // A line that would still block, or a text that no longer fits its limit,
+  // becomes the marker; a text over the limit stays for the format check.
+  const escaped = ['"token', "=", "abcdefgh", '"'].join("");
+  const long = `${"x".repeat(1000 - PASSWORD.length - 3)} ${PASSWORD}`;
+  const fallback = recordTrustFindings(started, { result: answer(started, [{ ...ADVICE, summary: `The case ${escaped} blocks only escaped.` }, { ...ADVICE, summary: long }]), recordedAt: AT, lineCount });
+  assert.deepStrictEqual(currentReview(fallback.state).findings.map((finding) => finding.summary), ["[REDACTED:assigned-secret]", "[REDACTED:generic-credential]"]);
+  assertCode(() => recordTrustFindings(started, { result: answer(started, [{ ...ADVICE, summary: `${long}xxx` }]), recordedAt: AT, lineCount }), "review-refused");
+});
+
+test("review validate censors the regression evidence and follow-ups it keeps, blocking and advisory", () => {
+  const frozen = record(startTrustReview(openAuth(), { candidate: candidate(), reviewedChanged: true }).state, [BLOCKER]).state;
+  const { validate: request, state: corrected } = correct(frozen);
+  const answered = verdict(request, "resolved", {
+    regression: { detected: false, evidence: ["tests cover expiry", `The test reads ${PASSWORD} and asks.`], note: `see ${TOKEN}` },
+    follow_ups: [{ owner: "trust", summary: `Cover ${TOKEN} in Go too.` }],
+  });
+  const approved = validateTrustCorrection(corrected, { result: answered, recordedAt: AT, lineCount, receiptFor: receiptOf("review-correction", answered) });
+  const lineage = currentReview(approved.state);
+  assert.strictEqual(lineage.status, "approved");
+  assert.strictEqual(approved.state.evidence[0].detail.attestation, "subagent-stop", "the receipt attests the result as returned");
+  assert.deepStrictEqual(lineage.validation_history[0].regression, { detected: false, evidence: ["tests cover expiry", "The test reads [REDACTED:generic-credential] and asks."] }, "only the fields of the contract");
+  assert.deepStrictEqual(lineage.follow_ups.map((entry) => entry.summary), ["Cover [REDACTED:github-token] in Go too."]);
+  assert.deepStrictEqual(approved.warnings, [
+    "regression.evidence[1] held text the pre-commit would block (generic-credential): it is recorded censored",
+    "follow_ups[0].summary held text the pre-commit would block (github-token): it is recorded censored",
+  ]);
+  valid(approved.state);
+
+  const changed = approvedThenChanged();
+  const advisory = correctAdvisory(changed);
+  const passed = validate(advisory.state, verdict(advisory.validate, "resolved", {
+    regression: { detected: false, evidence: [`The test reads ${PASSWORD} and asks.`] },
+    follow_ups: [{ owner: "trust", summary: `Cover ${TOKEN} in Go too.` }],
+  }));
+  const { validation } = advisoryCorrection(passed.state, currentReview(passed.state));
+  assert.deepStrictEqual(validation.regression.evidence, ["The test reads [REDACTED:generic-credential] and asks."]);
+  assert.deepStrictEqual(validation.follow_ups, [{ owner: "trust", summary: "Cover [REDACTED:github-token] in Go too." }]);
+  assert.strictEqual(passed.warnings.filter((warning) => /recorded censored/.test(warning)).length, 2);
+  valid(passed.state);
+});

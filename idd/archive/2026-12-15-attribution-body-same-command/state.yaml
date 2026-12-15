@@ -1,0 +1,513 @@
+{
+  "schema": "idd-state/v1",
+  "change": "attribution-body-same-command",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.119 `attribution-body-same-command` de docs/roadmaps/harness-evolution.md (su sección «### E1.119», issue #576) como un cambio IDD con id `attribution-body-same-command`, cumpliendo su Alcance y su «Hecho cuando». Dentro del cambio, antes del último `ospec check`: pon su fila de la tabla «Estado y orden» de docs/roadmaps/harness-evolution.md en `done` con lo que hizo y actualiza la documentación que afecte (handbook/, openspec/specs/, skills/). Escribe el resumen del intent en español, en minúscula, en infinitivo y en menos de 70 caracteres: será el asunto del commit. Fija la línea del changelog con `ospec record changelog --change <id> --line \"<frase>\"`, en el estilo de las entradas de CHANGELOG.md: una frase que dice qué cambia para quien usa ospec, con el ítem del roadmap entre paréntesis. Resuelve en el mismo cambio lo que nazca de él: no dejes fuera como pendiente un caso relacionado con el arreglo. Haz el cambio más pequeño que cumpla el «Hecho cuando». No escribas en ningún fichero un ejemplo literal con forma de secreto: scripts/repo-secret-scan.test.js lo rechaza; forma esos ejemplos por partes en ejecución. La entrega (push, PR, versión y release) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-15T11:55:32.768Z",
+    "kind": "feature",
+    "summary": "explicar en el guard cómo pasar un cuerpo que genera otra orden",
+    "acceptance": "el motivo con que el guard de atribución deniega un cuerpo que no puede leer dice cómo seguir cuando otra orden lo genera, igual en el hook JS y en el Go, con tests y la fixture de paridad"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿El guard acepta además un fichero de -F/--body-file que un segmento anterior de la misma línea escribe con `>` desde echo, printf o un heredoc, cuyo texto ya comprueba, o solo cambia el motivo y todo fichero ilegible se sigue denegando?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/hooks/pre-tool-use.js",
+          "line": 1160,
+          "sha256": "66b16670d4ce03eb57ffe72faa163d6f37c27db742eb4884c31f65ba2669e267"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "Si el fichero ya existe de una ejecución anterior y otra orden de la misma línea lo reescribe (`gen > pr.md && gh pr create --body-file pr.md`), ¿se mantiene que el guard lea el contenido previo, con el hook commit-msg y el CI de respaldo, o pasa a denegarse?"
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué frase añade el motivo (p. ej. «si otra orden genera el cuerpo, ejecútala antes en su propia llamada y pasa después el fichero por su ruta literal») y va solo en el de fichero ilegible o también en el de stdin (`gen | gh pr create --body-file -`)?"
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "path",
+          "path": "openspec/specs/hooks/spec.md",
+          "line": 1460,
+          "sha256": "083de10b00a04232623851aadfe580327aeb8144adcef0022f098f01c87904f4"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "internal/hooks/attribution_test.go",
+      "internal/hooks/pretooluse.go",
+      "internal/testdata/parity/pre-tool-use-attribution-unreadable-deny.json",
+      "openspec/specs/hooks/spec.md",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/pre-tool-use.test.js",
+      "skills/branch-pr/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El hook Go escribe la decisión de PreToolUse con SetEscapeHTML(false), como ya hace PostToolUse, porque el motivo nuevo lleva <fichero> y json.Marshal lo escaparía a \\u003c, rompiendo la paridad byte a byte con JSON.stringify del hook JS",
+      "La frase de cómo seguir es una constante compartida por los dos motivos (fichero ilegible y stdin de otro programa) en cada hook, en vez de repetirla"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1154
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/pre-tool-use.js and 1 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1154
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components hooks, skills: ADR 0003, 0006, 0008, 0010 and quality scenario guard-fail-closed, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1154
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1155
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "none",
+      "reason": "el cambio solo toca el texto del motivo del guard de atribución y una frase de la skill branch-pr; no mueve ninguna regla de cálculo entre la skill y el CLI"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "no lee ni escribe memoria entre sesiones"
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "el guard sigue denegando todo fichero de -F/--body-file que no puede leer y todo stdin que no puede seguir; solo añade al motivo cómo seguir cuando otra orden genera el texto"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "no añade dependencias; el mismo motivo en el hook JS y en el Go, fijado por la fixture de paridad"
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "la denegación del fichero o del stdin ilegible se mantiene; cambia solo el texto que explica cómo seguir"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "no añade llamadas de red al CLI, los hooks ni las skills"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1154,
+      "recommendations": [
+        {
+          "question": "¿El guard acepta además un fichero de -F/--body-file que un segmento anterior de la misma línea escribe con `>` desde echo, printf o un heredoc, cuyo texto ya comprueba, o solo cambia el motivo y todo fichero ilegible se sigue denegando?",
+          "answer": "No: solo cambia el motivo, y todo fichero de -F/--body-file que el guard no puede leer se sigue denegando (ADR 0008). Reconocer escritores con `>` obligaría a seguir redirecciones en JS y en Go sin dar nada que -F - o --body-file - con un heredoc no den ya; el «Hecho cuando» deja la comprobación como opcional."
+        },
+        {
+          "question": "Si el fichero ya existe de una ejecución anterior y otra orden de la misma línea lo reescribe (`gen > pr.md && gh pr create --body-file pr.md`), ¿se mantiene que el guard lea el contenido previo, con el hook commit-msg y el CI de respaldo, o pasa a denegarse?",
+          "answer": "Se mantiene: el guard lee el fichero tal como está antes de ejecutar la orden, y el cuerpo que otra orden de la misma línea genera lo revisan el hook commit-msg y el CI (que mira commits, título y cuerpo de la PR), como ya dice la spec de hooks; la spec lo nombra de forma explícita. Denegarlo bloquearía órdenes que hoy pasan."
+        },
+        {
+          "question": "¿Qué frase añade el motivo (p. ej. «si otra orden genera el cuerpo, ejecútala antes en su propia llamada y pasa después el fichero por su ruta literal») y va solo en el de fichero ilegible o también en el de stdin (`gen | gh pr create --body-file -`)?",
+          "answer": "Los dos motivos, el de fichero ilegible y el de stdin, conservan la propuesta actual (-m o --body, o -F - / --body-file - con un heredoc) y terminan con la misma frase: «Si otra orden genera el texto, haz que lo escriba en un fichero en una llamada anterior y pasa después ese fichero por su ruta literal (-F <fichero> o --body-file <fichero>).» Igual en el hook JS, en el Go y en la fixture de paridad."
+        }
+      ],
+      "answer": "¿El guard acepta además un fichero de -F/--body-file que un segmento anterior de la misma línea escribe con `>` desde echo, printf o un heredoc, cuyo texto ya comprueba, o solo cambia el motivo y todo fichero ilegible se sigue denegando? → No: solo cambia el motivo, y todo fichero de -F/--body-file que el guard no puede leer se sigue denegando (ADR 0008). Reconocer escritores con `>` obligaría a seguir redirecciones en JS y en Go sin dar nada que -F - o --body-file - con un heredoc no den ya; el «Hecho cuando» deja la comprobación como opcional.\nSi el fichero ya existe de una ejecución anterior y otra orden de la misma línea lo reescribe (`gen > pr.md && gh pr create --body-file pr.md`), ¿se mantiene que el guard lea el contenido previo, con el hook commit-msg y el CI de respaldo, o pasa a denegarse? → Se mantiene: el guard lee el fichero tal como está antes de ejecutar la orden, y el cuerpo que otra orden de la misma línea genera lo revisan el hook commit-msg y el CI (que mira commits, título y cuerpo de la PR), como ya dice la spec de hooks; la spec lo nombra de forma explícita. Denegarlo bloquearía órdenes que hoy pasan.\n¿Qué frase añade el motivo (p. ej. «si otra orden genera el cuerpo, ejecútala antes en su propia llamada y pasa después el fichero por su ruta literal») y va solo en el de fichero ilegible o también en el de stdin (`gen | gh pr create --body-file -`)? → Los dos motivos, el de fichero ilegible y el de stdin, conservan la propuesta actual (-m o --body, o -F - / --body-file - con un heredoc) y terminan con la misma frase: «Si otra orden genera el texto, haz que lo escriba en un fichero en una llamada anterior y pasa después ese fichero por su ruta literal (-F <fichero> o --body-file <fichero>).» Igual en el hook JS, en el Go y en la fixture de paridad.",
+      "source": "delegated",
+      "run": "auto-20261215-112213",
+      "resolved_at": "2026-12-15T11:56:07.632Z",
+      "resolved_turn": 1155
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T12:04:39.193Z",
+      "detail": {
+        "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T12:04:39.193Z",
+      "detail": {
+        "refs": [
+          "adr:0003 none",
+          "adr:0006 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-15T12:06:45.826Z",
+      "detail": {
+        "lineage_id": "sha256:5e7823406f9ed533425fe79d57b4740fb12c2bca1a93a890fb48b45a07b19bee",
+        "candidate_id": "sha256:0494b4c7a4c5fa7b26b9bd16d462a7a7b7f56556ffdeab2707d39aeab7989b3c",
+        "candidate_tree": "47292639b667d5b06c52d541da04d5b8d59b9435",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T12:06:55.663Z"
+    }
+  ],
+  "base": "d40ad68f35d4a871685d9eab3709acc9d72c3353",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f1ce916e0d5fa0f3cf94c8d50f05c176491d254388d9a628161221766599b31c",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:01:55.603Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e39cc9ee81952862791164d7b7682b3cac1d1618b968a4b369a077e9475b4885",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:01:55.603Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:73d5d1b4acd4e95be1fa4df73c2b1c8691ff33b8796c9fe52b855f061202c7a0",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:01:55.603Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:01:55.603Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:3c4353cfdcab6c697e8d41a023a48bcb3d01b0c6857b9203a03bd20b269be3e9",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:01:55.603Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:24a53e90a9a189045a33dff8d68659120d8302c02af2cae192101daa6128a51e",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:01:55.603Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:64244f74a32f7eaa61397d6436275a3fa758beb48f87c3a661d9fc9c0de99650",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:04:39.193Z",
+      "tests": 5474,
+      "tests_passed": 5468,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2cf8a27f7df06dceea1a3a1706a95291b97d0ae097366ebd82edf66dadec9b5e",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:04:39.193Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c1f17007c39b9626af55d824223e48d29baf6e87dec85039324057133dd521b9",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:04:39.193Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:04:39.193Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c554eb0992925c6f9e49ffca2c78be6518809343af937465bed238dd01538c5b",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:04:39.193Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3c85ad8d65384d75742dec5ff90bfba0febd505222275ba9879b94a4d2126b92",
+      "tree": "sha256:1fb4d3770376e9c13351d3ce9556d71405f7030b3e15d636a4e2e7131a49647f",
+      "recorded_at": "2026-12-15T12:04:39.193Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:5e7823406f9ed533425fe79d57b4740fb12c2bca1a93a890fb48b45a07b19bee",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "df10a921cb95bc46a824b80b901850eb25fbee60",
+          "candidate_tree": "47292639b667d5b06c52d541da04d5b8d59b9435",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "internal/hooks/attribution_test.go",
+            "internal/hooks/pretooluse.go",
+            "internal/testdata/parity/pre-tool-use-attribution-unreadable-deny.json",
+            "openspec/specs/hooks/spec.md",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "skills/branch-pr/SKILL.md"
+          ],
+          "diff_hash": "sha256:a373043657b12038c0f35323e92d0488fe8e6abd26453ee7dc29988f7d9acfac",
+          "paths_digest": "sha256:6d4007080b0baa4f490a9a8e41926ad6339a19815295de6f1a366e613ae2355b",
+          "authored_lines": 117,
+          "original_changed_lines": 130
+        },
+        "candidate_id": "sha256:0494b4c7a4c5fa7b26b9bd16d462a7a7b7f56556ffdeab2707d39aeab7989b3c",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/attribution_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/testdata/parity/pre-tool-use-attribution-unreadable-deny.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "skills/branch-pr/SKILL.md"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "47292639b667d5b06c52d541da04d5b8d59b9435",
+        "original_changed_lines": 130,
+        "authored_lines": 117
+      },
+      "current_candidate_id": "sha256:0494b4c7a4c5fa7b26b9bd16d462a7a7b7f56556ffdeab2707d39aeab7989b3c",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "df10a921cb95bc46a824b80b901850eb25fbee60",
+        "candidate_tree": "47292639b667d5b06c52d541da04d5b8d59b9435",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/attribution_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/testdata/parity/pre-tool-use-attribution-unreadable-deny.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "skills/branch-pr/SKILL.md"
+        ],
+        "diff_hash": "sha256:a373043657b12038c0f35323e92d0488fe8e6abd26453ee7dc29988f7d9acfac",
+        "paths_digest": "sha256:6d4007080b0baa4f490a9a8e41926ad6339a19815295de6f1a366e613ae2355b",
+        "authored_lines": 117,
+        "original_changed_lines": 130
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "attribution-body-same-command:lens-start:1:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "attribution-body-same-command:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 65,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "changelog_line": "Cuando el guard de atribución deniega un cuerpo de commit o PR que no puede leer, el motivo dice cómo seguir si otra orden genera ese texto: escribirlo en un fichero en una llamada anterior y pasar después su ruta literal (E1.119, #576)",
+  "closed_at": "2026-12-15T12:06:55.663Z"
+}

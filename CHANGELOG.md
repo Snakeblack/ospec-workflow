@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.203.0] - 2026-12-15
+
+### Added
+- Cuando el guard de atribución deniega un cuerpo de commit o PR que no puede leer, el motivo dice cómo seguir si otra orden genera ese texto (E1.119, #576) (attribution-body-same-command)
+  - **Por qué**: con la misma orden generando el fichero de `-F` o `--body-file` que usaba, el guard lo denegaba sin decir cómo seguir
+  - **El motivo**: los de fichero ilegible y de stdin conservan su propuesta (`-m` o `--body`, o `-F -` / `--body-file -` con un heredoc) y terminan diciendo que, si otra orden genera el texto, lo escriba en un fichero en una llamada anterior y pase después su ruta literal
+  - **Lo que no cambia**: el guard sigue denegando todo fichero que no puede leer (ADR 0008); el cuerpo que genera otra orden lo revisan el hook `commit-msg` y el CI
+
+### Fixed
+- El archivo de un cambio IDD cuyos revisores citan un ejemplo con forma de secreto se confirma sin desactivar el escáner (E1.97) (archive-scan-friction)
+  - **Por qué**: `state.yaml` guarda literalmente los hallazgos de los revisores; en un cambio que revisa los guards de secretos citaban ejemplos con forma de secreto, y el pre-commit bloqueaba el commit de un fichero que es del CLI y no admite `ospec:allow-secret`
+  - **La censura**: `ospec review record` y `ospec review validate` censuran, tras comprobar el recibo y antes de calcular los ids y el digest, todo texto del revisor que el pre-commit bloquearía tal como queda serializado: el tramo mínimo con el marcador de la censura, o la cadena entera si aún bloquearía. Avisan en sus `warnings` del hallazgo y el tipo, nunca del valor
+  - **Lo que no cambia**: el pre-commit, así que un secreto real en `state.yaml` sigue bloqueando el commit; en SDD los hallazgos los escribe el agente de verify, que puede usar `ospec:allow-secret`
+
+**Verificación directa**: `node scripts/check.js` (5468 tests pasando, 0 fallos y 6 omitidos), la puerta de Go (`gofmt`, `go vet` y `go test ./...`) y `node scripts/check.js --release` en verde.
+
 ## [2.202.0] - 2026-12-15
 
 ### Added

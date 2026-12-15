@@ -1459,10 +1459,16 @@ the home directory. When that directory cannot be told (`cd "$DIR"`, `cd -`, `po
 a relative file counts as unreadable. A message file that is not a readable regular
 file under 1 MiB, or whose name holds an expansion (`"$BODY"`), MUST be denied
 (ADR 0008), with a reason that names it and proposes `-m`, `--body`, or `-F -` or
-`--body-file -` with a heredoc. The recognizer is literal, not a shell interpreter:
-it does not follow command substitution (`-m "$(cat f)"`), variables, aliases or
-functions, `eval`, other programs' output, grouped short options (`-aF f`) or the
-directory a subshell leaves behind, which the commit-msg hook and CI still check.
+`--body-file -` with a heredoc. That reason, and the one for a program piped in, end
+saying that a text another command generates goes into a file in an earlier call,
+passed then by its literal path. The file is read as it stands before the command
+runs: what another segment of the same command line writes into it
+(`gen > pr.md && gh pr create --body-file pr.md`) is not what the guard checks, and
+the commit-msg hook and CI still check it. The recognizer is literal, not a shell
+interpreter: it does not follow command substitution (`-m "$(cat f)"`), variables,
+aliases or functions, `eval`, other programs' output, grouped short options
+(`-aF f`) or the directory a subshell leaves behind, which the commit-msg hook and
+CI still check.
 
 - GIVEN `git commit -F - <<'EOF'` whose heredoc holds `Co-Authored-By: Claude …`, or
   `gh pr comment 12 --body "🤖 Generated with Claude Code"` WHEN PreToolUse runs THEN it
@@ -1471,6 +1477,10 @@ directory a subshell leaves behind, which the commit-msg hook and CI still check
   such attribution WHEN PreToolUse runs THEN it MUST deny; a clean file MUST pass.
 - GIVEN `git commit -F missing.txt` WHEN PreToolUse runs THEN it MUST deny, naming
   `missing.txt`.
+- GIVEN `./gen.sh > pr.md && gh pr create --body-file pr.md` with no `pr.md`, or
+  `./gen.sh | gh pr create --body-file -`, WHEN PreToolUse runs THEN it MUST deny,
+  saying to write the file in an earlier call and pass it by its literal path; with
+  a clean `pr.md` already there the first MUST pass, and with attribution in it, deny.
 - GIVEN `env -i git commit -F msg.txt`, `if true; then git commit -F msg.txt; fi` or
   `bash -c 'git commit -F msg.txt'` whose file holds such attribution WHEN PreToolUse
   runs THEN it MUST deny.
