@@ -23,7 +23,9 @@ const CATEGORY_IDS = Object.freeze(FEATURE_CATEGORIES.map((category) => category
 // it touches a UI file (E1.117), and the other five always.
 const UI_CATEGORY_IDS = Object.freeze(["url-state", "accessibility"]);
 const CORE_CATEGORY_IDS = Object.freeze(CATEGORY_IDS.filter((id) => !UI_CATEGORY_IDS.includes(id)));
-const UI_FILE = /\.(?:html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro)$/i;
+// Markup, style sheets, components and the server templates of E1.102
+// (E1.104), by their last extension.
+const UI_FILE = /\.(?:html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro|cshtml|razor|erb|ejs|hbs|handlebars|jinja2?|j2|twig)$/i;
 const MIN_QUOTE = 12;
 const STOP = new Set(
   "el la los las un una de del al y o en se es son por para con sin que qué como cómo cual cuál cuando the a an of to and or is are for what how does do if when this that not".split(" "),

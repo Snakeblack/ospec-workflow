@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una contraseña o un secreto que la censura deja sin tapar ya no pide confirmación fuera de un fichero sensible por nombre, y una clave privada, un token de formato conocido o una clave de proveedor con valor opaco la siguen pidiendo (E1.138) (scan-redaction-parity)
+- Un `feature` que toca una plantilla de servidor (`.cshtml`, `.razor`, `.erb`, `.ejs`, `.hbs`, `.handlebars`, `.jinja`, `.jinja2`, `.j2` o `.twig`) cubre también los hechos abiertos de estado en la URL y de accesibilidad, como uno que toca un `.html` o un `.vue` (E1.104) (ui-file-server-templates)
 
 ## [2.201.1] - 2026-12-15
 
