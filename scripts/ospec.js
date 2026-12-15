@@ -59,7 +59,7 @@ const { addEntry, changelogEntry, proposeRelease, replaceUnreleasedEntry, unrele
 const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./lib/idd-close.js");
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
 const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, counterproofDetects, delegatedAnswers, isIntentAmbiguous } = require("./lib/idd-contract.js");
-const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, runCommand } = require("./lib/idd-exec.js");
+const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, runCommand } = require("./lib/idd-exec.js");
 const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
@@ -765,7 +765,11 @@ function runCounterproof(root, state, { diff, commands, checks = [], context }) 
   const results = [];
   const mounted = {};
   const on = (key, files) => (mounted[key] ??= mountCounterproof(root, { base: state.base, paths: files }));
-  const execute = (where, command) => runCommand(command, { cwd: where.cwd, env: where.env, timeoutMs: COUNTERPROOF_TIMEOUT_MS, mask: where.mask });
+  // The masked output rides along so that a failing run keeps it once it has an id (E1.90).
+  const execute = (where, command) => {
+    const { result, output } = captureCommand(command, { cwd: where.cwd, env: where.env, timeoutMs: COUNTERPROOF_TIMEOUT_MS, mask: where.mask });
+    return { ...result, output };
+  };
   const reused = (prior) => ({
     id: prior.id,
     reused: true,
@@ -849,11 +853,29 @@ function recordCounterproof(state, outcome, { obligation, tree, recordedAt }) {
   return { state: recorded.state, proof: { runs: results.map((result) => result.id) }, outcome: { ...outcome, results } };
 }
 
+// The whole output of a failing counterproof or control stays local, as a
+// failing check's does (E1.90): a fresh run writes it under its id once
+// recorded, and a reused one cites the file its run left, while it lasts.
+function keepCounterproofOutputs(root, change, outcome) {
+  for (const result of outcome?.results || []) {
+    if (result.exit_code === 0) continue;
+    const file = result.output ? keepRunOutput(root, change, result.id, result.output) : keptRunOutput(root, change, result.id);
+    if (file) result.output_file = file;
+  }
+}
+
 // What run and check report of a counterproof, and its warnings.
 function counterproofView(outcome) {
   const skipped = outcome.skipped ? [`counterproof skipped: ${outcome.skipped}`] : [];
   if (!outcome.results) return { view: { skipped: outcome.skipped }, warnings: skipped };
-  const runs = outcome.results.map(({ id, exit_code, control, timed_out, reused }) => ({ id, exit_code, ...(control ? { control } : {}), ...(timed_out ? { timed_out } : {}), ...(reused ? { reused } : {}) }));
+  const runs = outcome.results.map(({ id, exit_code, control, timed_out, reused, output_file }) => ({
+    id,
+    exit_code,
+    ...(control ? { control } : {}),
+    ...(timed_out ? { timed_out } : {}),
+    ...(reused ? { reused } : {}),
+    ...(output_file ? { output_file } : {}),
+  }));
   const warnings = runs
     .filter((run) => run.timed_out && !run.control)
     .map((run) => `counterproof ${run.id} timed out after ${COUNTERPROOF_TIMEOUT_MS / 60000} minutes on the base (exit ${TIMED_OUT_EXIT}): it counts as failing`);
@@ -1051,6 +1073,7 @@ async function check(root, values) {
   checks.forEach((run, index) => {
     if (run.exit_code !== 0) run.output_file = keepRunOutput(root, state.change, settled.runIds[index], outputs[index]);
   });
+  keepCounterproofOutputs(root, state.change, settled.counterproof);
   const verdict = checkVerdict(state, {
     checks: context.checks,
     candidateCommand: context.candidateCommand,
@@ -1095,6 +1118,8 @@ async function checkAndClose(root, values) {
     throw error;
   }
   const { next, ...checked } = result;
+  // The close removed the outputs of the change, so the check cites none.
+  for (const run of [...checked.checks, ...(checked.counterproof?.runs || [])]) delete run.output_file;
   return { ...checked, close: closed };
 }
 
@@ -1207,6 +1232,7 @@ async function runObligation(root, values) {
   if (result.exit_code !== 0) output.run.output_file = keepRunOutput(root, state.change, runId, wholeOutput);
   if (settledCheck) output.check = { name: onlyCheck.name, run: settledCheck.runIds[0], evidence: settledCheck.evidence, added: settledCheck.added };
   const counterproved = pairRecorded ?? settledCheck?.counterproof;
+  keepCounterproofOutputs(root, state.change, counterproved);
   if (counterproved) {
     const view = counterproofView(counterproved);
     output.counterproof = view.view;
@@ -2237,12 +2263,14 @@ function describeCheck(result) {
   return lines.join("\n");
 }
 
-// One line per counterproof run (E1.48); a skipped one is a warning.
+// One line per counterproof run (E1.48), with the file that keeps the output
+// of a failing one (E1.90); a skipped one is a warning.
 function describeCounterproof(counterproof) {
   if (!counterproof?.runs) return [];
-  return counterproof.runs.map(
-    (run) => `counterproof ${run.id}: exit ${run.exit_code} on base ${counterproof.base.slice(0, 12)}${run.control ? " without the tests of the diff" : ""}${run.reused ? " (recorded before)" : ""}`,
-  );
+  return counterproof.runs.flatMap((run) => [
+    `counterproof ${run.id}: exit ${run.exit_code} on base ${counterproof.base.slice(0, 12)}${run.control ? " without the tests of the diff" : ""}${run.reused ? " (recorded before)" : ""}`,
+    ...(run.output_file ? [`  full output: ${run.output_file}`] : []),
+  ]);
 }
 
 function describeAdded(added) {

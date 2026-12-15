@@ -458,13 +458,14 @@ test("[REQ-idd-014] a failing run keeps its whole output in .ospec/runs and clos
   const text = run(LONG_FAILURE);
   assert.match(text.stdout, /\n {2}line 30\n {2}full output: \.ospec\/runs\/fix-pagination\/run-2\.log\n/);
 
-  // The pair of test/pages.js closes the change; a passing run writes nothing.
+  // The pair of test/pages.js closes the change; a passing run writes nothing,
+  // and its counterproof and control, failing on the base, keep theirs (E1.90).
   writeFile(root, "test/pages.js", `${VERIFY}\n`);
   run("node test/pages.js", "--json");
   writeFile(root, "src/pages.txt", "2");
   const green = run("node test/pages.js", "--json");
   assert.strictEqual(green.json.run.output_file, undefined);
-  assert.deepStrictEqual(fs.readdirSync(path.join(root, ".ospec/runs/fix-pagination")).sort(), ["run-1.log", "run-2.log", "run-3.log"]);
+  assert.deepStrictEqual(fs.readdirSync(path.join(root, ".ospec/runs/fix-pagination")).sort(), ["run-1.log", "run-2.log", "run-3.log", "run-5.log", "run-6.log"]);
   const closed = ospec(root, "check", "--change", "fix-pagination", "--close", "--json");
   assert.strictEqual(closed.code, 0, closed.stdout + closed.stderr);
   assert.ok(!fs.existsSync(path.join(root, ".ospec/runs/fix-pagination")), "close removes the outputs of the change");

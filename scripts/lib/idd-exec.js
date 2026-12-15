@@ -93,6 +93,11 @@ function keepRunOutput(root, change, runId, output) {
   return `${RUN_OUTPUT_DIR}/${change}/${runId}.log`;
 }
 
+/** The path from the root of the output kept for run `runId`, or null once it is gone. */
+function keptRunOutput(root, change, runId) {
+  return fs.existsSync(path.join(runOutputDir(root, change), `${runId}.log`)) ? `${RUN_OUTPUT_DIR}/${change}/${runId}.log` : null;
+}
+
 function dropRunOutputs(root, change) {
   fs.rmSync(runOutputDir(root, change), { recursive: true, force: true });
 }
@@ -103,5 +108,6 @@ module.exports = {
   captureCommand,
   dropRunOutputs,
   keepRunOutput,
+  keptRunOutput,
   runCommand,
 };

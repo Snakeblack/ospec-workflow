@@ -145,6 +145,88 @@ test("[E1.48] boundary-tests needs the tests the diff adds to fail on the base, 
   assert.strictEqual(counted(), before, "the same base and tests run nothing again");
 });
 
+// E1.90 counterproof-failure-log: a counterproof or a control that fails keeps
+// its whole output, as a failing check does (E1.72).
+
+function sha256Of(file) {
+  return `sha256:${require("node:crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex")}`;
+}
+
+test("[E1.90] a failing counterproof and its control keep their output with the worktree masked, and run cites it while the file lasts", (t) => {
+  const { root } = project(t, { checks: "checks:\n  test: node -e 0\n" });
+  ospec(root, ...OPEN_BUG);
+  ospec(root, "signals", "--change", "fix-pagination", "--path", "src/pages.txt");
+  // The test prints the directory it runs in, the worktree on the base.
+  writeFile(root, "test/pages.js", `${VERIFY.replace("got ' + pages)", "got ' + pages + ' in ' + process.cwd())")}\n`);
+  const run = (...flag) => ospec(root, "run", "--change", "fix-pagination", "--obligation", "repro-test", "--command", "node test/pages.js", ...flag);
+  assert.strictEqual(run("--json").json.run.exit_code, 1);
+  writeFile(root, "src/pages.txt", "2");
+  const green = run();
+  assert.strictEqual(green.code, 0, green.stderr);
+  const runs = stateOf(root, "fix-pagination").runs.filter((entry) => entry.purpose === "counterproof");
+  assert.deepStrictEqual(runs.map((entry) => [entry.command, entry.exit_code !== 0, entry.control ?? false]), [
+    ["node test/pages.js", true, false],
+    ["node test/pages.js", true, true],
+    ["node -e 0", false, true],
+  ]);
+  const [counterproof, control, check] = runs;
+  const file = (entry) => `.ospec/runs/fix-pagination/${entry.id}.log`;
+  const base = "[0-9a-f]{12}";
+  assert.match(
+    green.stdout,
+    new RegExp(
+      `^counterproof ${counterproof.id}: exit 1 on base ${base}\n {2}full output: ${file(counterproof)}\n` +
+        `counterproof ${control.id}: exit 1 on base ${base} without the tests of the diff\n {2}full output: ${file(control)}\n` +
+        `counterproof ${check.id}: exit 0 on base ${base} without the tests of the diff\n`,
+      "m",
+    ),
+  );
+  for (const entry of [counterproof, control]) assert.strictEqual(sha256Of(path.join(root, file(entry))), entry.output_sha256, `${entry.id} keeps the output its digest reads`);
+  const kept = fs.readFileSync(path.join(root, file(counterproof)), "utf8");
+  assert.strictEqual(kept, "expected 2 pages, got 1 in <worktree>\n", "the temporary tree reads masked");
+  assert.doesNotMatch(fs.readFileSync(path.join(root, file(control)), "utf8"), /ospec-counterproof-/);
+  assert.ok(!fs.existsSync(path.join(root, file(check))), "a passing control writes nothing");
+  assert.ok(!runs.some((entry) => "output_file" in entry), "the state keeps its shape");
+
+  // A reused run cites the file its run left, while it lasts.
+  const again = run("--json").json;
+  assert.deepStrictEqual(again.counterproof.runs, [
+    { id: counterproof.id, exit_code: 1, reused: true, output_file: file(counterproof) },
+    { id: control.id, exit_code: 1, control: true, reused: true, output_file: file(control) },
+    { id: check.id, exit_code: 0, control: true, reused: true },
+  ]);
+  fs.rmSync(path.join(root, file(counterproof)));
+  const gone = run("--json").json;
+  assert.deepStrictEqual(
+    gone.counterproof.runs.map((entry) => entry.output_file),
+    [undefined, file(control), undefined],
+  );
+});
+
+test("[E1.90] check cites the output of a failing counterproof, and a check --close that closes the change cites none of what its close removes", (t) => {
+  const { root } = chainProject(t);
+  openFeature(root, "record", "intent", "--change", "add-half", "--kind", "feature", "--summary", "Half pages.", "--acceptance", "half(10) is 5.", ...FEATURE_COVER, "--path", "src/half.js", "--path", "test/half.test.js");
+  writeFile(root, "src/half.js", "module.exports = (items) => items / 2;\n");
+  chain(root, "check", "--change", "add-half");
+  writeFile(root, "test/half.test.js", "const test = require('node:test');\nconst assert = require('node:assert');\nconst half = require('../src/half.js');\ntest('half', () => assert.strictEqual(half(10), 5));\n");
+  const checked = chain(root, "check", "--change", "add-half", "--json").json;
+  const [failing, control] = checked.counterproof.runs;
+  assert.deepStrictEqual([failing.exit_code, control.exit_code, control.output_file], [1, 0, undefined]);
+  assert.strictEqual(failing.output_file, `.ospec/runs/add-half/${failing.id}.log`);
+  const stored = stateOf(root, "add-half").runs.find((entry) => entry.id === failing.id);
+  assert.strictEqual(sha256Of(path.join(root, failing.output_file)), stored.output_sha256);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, failing.output_file), "utf8"), /ospec-counterproof-/);
+
+  const text = chain(root, "check", "--change", "add-half");
+  assert.match(text.stdout, new RegExp(`^counterproof ${failing.id}: exit 1 on base [0-9a-f]{12} \\(recorded before\\)\n {2}full output: \\.ospec/runs/add-half/${failing.id}\\.log\n`, "m"));
+
+  const closed = chain(root, "check", "--change", "add-half", "--close", "--json");
+  assert.strictEqual(closed.code, 0, closed.stdout + closed.stderr);
+  assert.ok(closed.json.close, "the check closed the change");
+  assert.ok(!fs.existsSync(path.join(root, ".ospec/runs/add-half")), "close removes the outputs of the change");
+  assert.deepStrictEqual(closed.json.counterproof.runs.map((entry) => entry.output_file), [undefined, undefined]);
+});
+
 test("[E1.48] a change without a base commit skips the counterproof with a warning in run and close", (t) => {
   const root = tempRoot(t);
   writeFile(root, "idd/config.yaml", "checks:\n  test: node -e 0\n");

@@ -1773,8 +1773,14 @@ its whole output, as the digest `output_sha256` reads it, to
 `.ospec/runs/<change>/<run id>.log`, a local file git ignores, and return that
 path from the project root as `output_file` on the run it reports, never in
 `state.yaml`; the text output MUST name it under the last lines of the
-output. A passing run, a fitness check and a counterproof write none, and
-`ospec close` MUST remove the files of the change it closes (#511). A passing
+output. So MUST a counterproof or a control that exits non-zero, with the
+worktree masked as its digest reads it: `run` and `check` return the path as
+`output_file` on its entry of `counterproof.runs` and the text output names it
+in a line `  full output: <path>` under the line of that run (E1.90). A reused
+counterproof or control cites the file its run left while it is on disk, and
+nothing once it is gone. A passing run and a fitness check write none, and
+`ospec close` MUST remove the files of the change it closes (#511), so a
+`check --close` that closes the change cites none of them. A passing
 `ospec run` of `repro-test` or `tdd-red-green` that records no evidence MUST
 return as `reason` why the pair stays pending, the reason `ospec check` gives
 for that obligation, and the text output MUST print it on the line of the run
@@ -1828,6 +1834,22 @@ prints it before the refusal.
   print `no evidence recorded by this run: the diff adds no line to a test`
   and the rest of that reason
 - AND `ospec close` MUST remove `.ospec/runs/<change>/`
+
+#### Scenario: A failing counterproof keeps its output while the change is open
+
+- GIVEN an open bug change whose reproduction prints the directory it runs in
+  and fails on the base, and whose control fails another way
+- WHEN its green `ospec run` runs the counterproof
+- THEN the counterproof and the control MUST each report `output_file`
+  `.ospec/runs/<change>/<run id>.log`, whose content digests to the
+  `output_sha256` of its run and reads the worktree as `<worktree>`, and the
+  text output MUST print `  full output: <path>` under each of their lines
+- AND a passing control MUST write no file, and `state.yaml` MUST NOT hold the
+  path
+- AND a later run that reuses them MUST cite the same files, and none whose
+  file is gone
+- AND a `check --close` that closes the change MUST cite none of the files its
+  close removes
 
 #### Scenario: A run of the only check leaves the evidence of check
 

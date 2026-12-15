@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Una contraprueba o un control que falla guarda su salida en `.ospec/runs/<cambio>/`, y `ospec run` y `ospec check` citan la ruta (E1.90, #522) (counterproof-failure-log)
+
 ### Fixed
 - La línea que `ospec close` escribe en el changelog conserva los espacios de sus bloques de código y no repite el id del cambio cuando ya termina con él (E1.120, #577) (changelog-code-spans)
 

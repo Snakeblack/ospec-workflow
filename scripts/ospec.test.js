@@ -976,10 +976,11 @@ test("run records a red then green pair of the same command as the reproduction 
   assert.strictEqual(green.json.run.exit_code, 0);
   assert.strictEqual(green.json.evidence, "ev-1");
   // The base still has one page; without the new test the command fails
-  // another way, and the base passes its own check.
+  // another way, and the base passes its own check. A failing one keeps its
+  // output (E1.90).
   assert.deepStrictEqual(green.json.counterproof.runs, [
-    { id: "run-4", exit_code: 1 },
-    { id: "run-5", exit_code: 1, control: true },
+    { id: "run-4", exit_code: 1, output_file: ".ospec/runs/fix-pagination/run-4.log" },
+    { id: "run-5", exit_code: 1, control: true, output_file: ".ospec/runs/fix-pagination/run-5.log" },
     { id: "run-6", exit_code: 0, control: true },
   ]);
   const state = stateOf(root, "fix-pagination");
