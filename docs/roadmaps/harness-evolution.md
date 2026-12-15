@@ -106,6 +106,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 - **Desde E1.6,** cada ítem se ejecuta con IDD y E4 registra su coste.
 - **Tamaño.** Si un ítem supera unas 400 líneas, se entrega en PRs encadenados; el ítem no se parte artificialmente.
 - **Al cerrar un ítem:** actualizar la tabla de estado y seguir el orden de entrega de `AGENTS.md`. La versión de referencia solo cambia en la PR que publica versión: la que cambia lo que el plugin entrega.
+- **Con `ospec auto`:** una ejecución es una sola entrega, de ordinario de 2 o 3 ítems. Su rama, sus commits, su tamaño y cuándo se entrega los fija el orden de entrega de `AGENTS.md`.
 - **Al cerrar cada etapa:** checkpoint `continue | revise` contra la tabla de objetivos, con números.
 - **Entrada de trabajo nuevo:** un ítem nuevo solo entra si dice qué fila de los objetivos mueve o qué garantía protege.
 - **Lo aparcado** (al final) no se toca sin cumplir su criterio de reapertura.
@@ -258,6 +259,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.135** | `caveman-retire` (se retiran las skills `caveman` y `caveman-compress`, que no sumaban al harness y cuya llamada a la API usaba un modelo retirado; de E4.19, por decisión del usuario) | feature |
 | `done` | **E1.136** | `idd-delivery-written-order` (la skill `idd` sigue el orden de entrega que el proyecto ya tiene escrito, `delivery.order`, y solo pregunta lo que ese orden reserva al usuario o calla; de E4.19) | feature |
 | `done` | **E1.137** | `config-before-write` (toda orden de `ospec` que escribe un cambio, cada `record`, `signals`, `check`, `run`, `review`, `abandon` y `close`, lee y valida `idd/config.yaml`, también el fichero de `delivery.order`, antes de escribir: si no es válido responde `config-invalid` antes que las negativas del cambio y deja `state.yaml` y `change.md` igual byte a byte; solo el `close` que reanuda un cambio cerrado sigue sin leerla; de E1.136) | bugfix |
+| `pending` | **E1.138** | `scan-redaction-parity` (con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una credencial genérica deja de preguntar, en JS y Go, y una clave de formato conocido sigue preguntando; de E1.137) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -397,6 +399,8 @@ E1.132 `router-drift-notice`, E1.133 `router-precedence-line`, E1.134 `token-adv
 - El usuario pidió retirar caveman en vez de arreglarlo.
 
 E1.137 `config-before-write` entró el 2026-12-11, al entregar E1.136. El usuario lo colocó justo detrás de E1.117 y fijó el arreglo: la orden lee la configuración antes de escribir y, si falla, no escribe nada.
+
+E1.138 `scan-redaction-parity` entró el 2026-12-15, cuando la primera ejecución de `ospec auto` para E1.137 se paró al leer el roadmap. El usuario lo colocó con prioridad, justo detrás de E1.137 y delante de E1.104: sin él, una ejecución automática se para en cada lectura de un fichero con una credencial genérica que la censura no tapa.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -543,7 +547,7 @@ A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 �
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.131 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.131 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
    ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7 ─ E1.54 ─ E1.88
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
@@ -2248,6 +2252,15 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Decisión del usuario (2026-12-11):** la orden lee la configuración antes de escribir y, si falla, no escribe nada. Así un `ok: false` significa siempre que el estado no cambió.
 - **Alcance:** cada orden que escribe el estado de un cambio lee y valida `idd/config.yaml` antes de la escritura, también lo que `checkDeliveryOrder` comprueba en disco.
 - **Hecho cuando:** con un `idd/config.yaml` inválido, cada orden que escribe responde `config-invalid` y deja `state.yaml` igual byte a byte, con un test por orden.
+
+### E1.138 — `scan-redaction-parity`
+
+- **Origen:** E1.137, el 2026-12-15. La primera sesión de `ospec auto` para E1.137 quedó `blocked at permission` en su primer turno ($2,05), porque cada lectura del roadmap pedía permiso: `scanFileForSecrets` marcaba `generic-credential` en el texto de E1.97 y `redactSecrets` no tapaba nada (`kinds` vacío). La PR #623 limpió el contenido del repositorio; el desajuste del harness sigue.
+- **Problema:** `scripts/hooks/pre-tool-use.js:641-672` exime una lectura con Read o Grep solo cuando la censura de salida cubre todo lo que el escaneo encontraría (`readCoveredByRedaction`). El escaneo marca como `generic-credential` una asignación entre comillas a una clave como `password` o `db_password`, que la censura deja tal cual, así que esa lectura pregunta siempre. En modo interactivo es una pregunta de más; en `ospec auto` para la ejecución hasta un `--allow` del usuario. Las lecturas por shell nunca tienen la exención.
+- **Fila y garantía:** el principio 1 y la garantía `guard-fail-closed` del ADR 0008, que se conserva: una clave de formato conocido sigue preguntando.
+- **Decisión del usuario (2026-12-15):** con prioridad, detrás de E1.137.
+- **Alcance:** la paridad entre escaneo y censura en JS y Go para Read y Grep. El cambio decide como hechos abiertos si se censura la credencial genérica o si deja de preguntar cuando la censura no la taparía, y si una orden de shell de solo lectura recibe la misma exención.
+- **Hecho cuando:** con la censura de salida activa, leer con Read o Grep un fichero cuyo único hallazgo es una credencial genérica no pregunta, y uno con una clave de formato conocido sigue preguntando donde hoy lo hace, con tests en JS y Go.
 
 ### E1.99 — `own-stack-skills`
 
