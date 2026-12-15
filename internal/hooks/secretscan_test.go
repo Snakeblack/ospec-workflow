@@ -76,6 +76,9 @@ func TestClassifySensitiveFile_Nil(t *testing.T) {
 // scanContentForSecrets — tokens conocidos
 // ---------------------------------------------------------------------------
 
+// Los ejemplos con forma de secreto de este fichero van por partes: escritos de
+// una pieza, el guard preguntaría antes de leerlo (scripts/repo-secret-scan.test.js).
+
 func TestScanContent_KnownTokens(t *testing.T) {
 	cases := []struct {
 		id      string
@@ -84,8 +87,8 @@ func TestScanContent_KnownTokens(t *testing.T) {
 		{"openai-api-key", "const k = 'sk-" + strings.Repeat("a", 48) + "';"},
 		{"google-api-key", "key=AIzaSy" + strings.Repeat("B", 33)},
 		{"aws-access-key", "AWS_KEY=AKIA" + strings.Repeat("Z", 16)},
-		{"slack-token", "token xoxb-1234567890abcd"},
-		{"jwt", "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc123-_"},
+		{"slack-token", "token xoxb" + "-1234567890abcd"},
+		{"jwt", "Bearer eyJhbGciOiJIUzI1NiJ9" + ".eyJzdWIiOiIxIn0.abc123-_"},
 		// Construidos en tiempo de ejecución: un literal con formato real
 		// activaría el push protection de GitHub.
 		{"github-fine-grained-token", "token: github_pat_" + strings.Repeat("A1b", 7) + "C_" + strings.Repeat("x9Y", 19) + "Zq"},
@@ -127,14 +130,14 @@ func TestScanContent_TokenPrefixesWithoutValidBody(t *testing.T) {
 
 func TestScanContent_GenericTruePositives(t *testing.T) {
 	for _, content := range []string{
-		`password: "superSecretAdmin123"`,
-		`db_password = "superSecretAdmin123"`,
-		`api_key = 'abcdef123456'`,
-		`token: "abcdef123456"`,
-		`contraseña = "miClaveSegura"`,
+		`password` + `: "superSecretAdmin123"`,
+		`db_password` + ` = "superSecretAdmin123"`,
+		`api_key` + ` = 'abcdef123456'`,
+		`token` + `: "abcdef123456"`,
+		`contraseña` + ` = "miClaveSegura"`,
 		// Una clave generada tiene forma de secreto: se construye en ejecución.
 		`private_key: "` + strings.Repeat("0x4c0883a6", 4) + `"`,
-		`SECRET="deploy-secret-value"`,
+		`SECRET` + `="deploy-secret-value"`,
 	} {
 		matched, patternID := scanContentForSecrets(content)
 		if !matched || patternID != "generic-credential" {
@@ -204,7 +207,7 @@ func TestScanFile_MatchAndClean(t *testing.T) {
 	dir := t.TempDir()
 
 	dirty := filepath.Join(dir, "dirty.txt")
-	if err := os.WriteFile(dirty, []byte(`db_password = "superSecretAdmin123"`), 0o644); err != nil {
+	if err := os.WriteFile(dirty, []byte(`db_password`+` = "superSecretAdmin123"`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if matched, _ := scanFileForSecrets(dirty); !matched {

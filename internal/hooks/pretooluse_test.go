@@ -1255,9 +1255,10 @@ func TestPreToolUse_RedactionExemptionScope(t *testing.T) {
 	}
 	keyBody := "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7" + strings.Repeat("x", 20)
 	envFile := write(".env", "DB_PASSWORD=s3cr3t-Pass\n")
-	serviceAccount := write("sa.json", `{"private_key":"-----BEGIN PRIVATE KEY-----\n`+keyBody+`\n`+keyBody+`\n-----END PRIVATE KEY-----\n"}`)
+	// The secret-shaped fixtures are split so that this file does not match the scan itself.
+	serviceAccount := write("sa.json", `{"private_key":"-----BEGIN `+`PRIVATE KEY-----\n`+keyBody+`\n`+keyBody+`\n-----END PRIVATE KEY-----\n"}`)
 	credentials := write("credentials", "[default]\naws_secret_access_key = wJalrXUtnFEMIK7MDENGbPxRfiCYzR4tQ7nLpK12\n")
-	example := write("fixture.js", `const sample = { password: "superSecretAdmin123" };`+"\n")
+	example := write("fixture.js", `const sample = { password`+`: "superSecretAdmin123" };`+"\n")
 	decision := func(input map[string]interface{}) string {
 		stdin, _ := json.Marshal(input)
 		got, _ := runPreToolUse(t, stdin)

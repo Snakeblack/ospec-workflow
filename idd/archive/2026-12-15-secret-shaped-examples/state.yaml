@@ -1,0 +1,406 @@
+{
+  "schema": "idd-state/v1",
+  "change": "secret-shaped-examples",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "resuelve fricciones y defectos del harness en modo auto",
+    "requested_at": "2026-12-15T07:05:35.471Z",
+    "kind": "bug",
+    "summary": "Los ficheros del repositorio que lee una sesión automática ya no disparan el guard de secretos",
+    "acceptance": "node --test scripts/repo-secret-scan.test.js pasa: ningún fichero versionado hace que scanFileForSecrets encuentre algo, salvo los archivos de IDD y OpenSpec y tres entradas de prueba con nombre; los tests del escaneo y del guard siguen probando los mismos valores"
+  },
+  "facts": {
+    "basis": "Cada test sigue recibiendo en ejecución el mismo valor y solo cambia cómo se escribe en el fichero. Quedan fuera las entradas de prueba que no se pueden partir (el JSON de casos compartido por JS y Go) o que no se tocan (el corpus del banco y la sonda fechada de docs/analysis), y los archivos que escribe el CLI, de los que trata E1.97."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "internal/hooks/pretooluse_test.go",
+      "internal/hooks/secretscan_test.go",
+      "scripts/evals/safe-export.test.js",
+      "scripts/hooks/lib/secret-scan.test.js",
+      "scripts/hooks/pre-tool-use.test.js",
+      "scripts/repo-secret-scan.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Los tests forman sus ejemplos con forma de secreto a partir de trozos: el fichero en disco no dispara el escaneo y el valor en ejecución no cambia.",
+      "El test de regresión recorre git ls-files con scanFileForSecrets; excluye por prefijo idd/archive/ y openspec/changes/archive/, y por nombre exacto tres entradas de prueba, para que cualquier fichero nuevo con un ejemplo así falle.",
+      "Cada ejemplo se parte justo después del nombre de la clave, no tras la comilla, porque en un literal entre comillas invertidas el escaneo sigue leyendo el valor; un token de Slack se parte antes de su guion, un JWT antes de su primer punto y una cabecera de clave privada tras «-----BEGIN »."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1113
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1113
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1113
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches internal/hooks/secretscan_test.go and 3 more (matches **/*secret*)",
+      "source": "declaration",
+      "recorded_turn": 1113
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1113
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Los guards no cambian: siguen preguntando ante un fichero con forma de secreto. Solo cambia cómo escriben sus ejemplos los tests, que reciben en ejecución los mismos valores, y pre-tool-use.test.js sigue fijando las mismas decisiones."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El test nuevo usa solo la biblioteca estándar de Node y git; package.json no gana dependencias y el guard no cambia."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "La respuesta del escenario no cambia: el escaneo y el guard son los mismos y sus tests prueban los mismos valores; el cambio solo evita que los ficheros versionados del propio repositorio disparen la pregunta."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-15T07:11:00.535Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data, documentation or CI configuration, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-15T07:13:37.173Z",
+      "detail": {
+        "tree": "sha256:bd3d3938912b5f23bebf800e61419bb064d6970aafb8fabf2e2682b33ac683cb",
+        "runs": [
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-15T07:13:37.173Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:bd3d3938912b5f23bebf800e61419bb064d6970aafb8fabf2e2682b33ac683cb",
+        "fitness": [
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-15T07:16:30.077Z",
+      "detail": {
+        "lineage_id": "sha256:ea2d0d1b1ccee0238b79b7f8e9351f493e58913450850f296eb8dc93ad308ba3",
+        "candidate_id": "sha256:2b32c66a3adff583ee59284c281127c0eec6048c8fe4f5b1ea5e0e5fa5737797",
+        "candidate_tree": "09201fb65c9f455727964a4c978a8a94ab676549",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-15T07:16:24.228Z",
+          "result_digest": "sha256:1965e4948106ee6c4e1424eedc0b4e78110d922e5c68663edff22c4ac9d39c94"
+        }
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-15T07:16:36.722Z"
+    }
+  ],
+  "base": "5a16d8282da5b45ed01a1829f80fc77222df2d96",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/repo-secret-scan.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:daa5a8e20246f1236b178718ec4c0d7edf970ba89ebeb4af0fe928cd3483a16c",
+      "tree": "sha256:f3485c7c28e0b0c4f41de55180b274d38295ee5656bf134bf53e1a1ca7f42ef6",
+      "recorded_at": "2026-12-15T07:08:23.020Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/repo-secret-scan.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:26224669e0c804773873e1ba6ad0dfc9d746bddf6421570e179e2700b6321b0f",
+      "tree": "sha256:2554b2cda981c7277852e7ed779a77b59f2024e8b8748ddc384f113db1868cfc",
+      "recorded_at": "2026-12-15T07:11:00.535Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9c6b04065f4de8bdd34cb3446bef58b1806523f3422bfc95230d3ba382d3f051",
+      "tree": "sha256:bd3d3938912b5f23bebf800e61419bb064d6970aafb8fabf2e2682b33ac683cb",
+      "recorded_at": "2026-12-15T07:13:37.173Z",
+      "tests": 5412,
+      "tests_passed": 5406,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:41b5eb6e6fd97421856b20c89657809cd15b4317c602aba79fe143bd1e89229a",
+      "tree": "sha256:bd3d3938912b5f23bebf800e61419bb064d6970aafb8fabf2e2682b33ac683cb",
+      "recorded_at": "2026-12-15T07:13:37.173Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:bd3d3938912b5f23bebf800e61419bb064d6970aafb8fabf2e2682b33ac683cb",
+      "recorded_at": "2026-12-15T07:13:37.173Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2bc920103b2f55e4c166b0192c8ca7d65649c30e713daadc81baa2bc98f53c85",
+      "tree": "sha256:bd3d3938912b5f23bebf800e61419bb064d6970aafb8fabf2e2682b33ac683cb",
+      "recorded_at": "2026-12-15T07:13:37.173Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c1ae49c819b783d7921f7da4fa104e45c7aac4615ce1d27e3baa93ed8ede2eca",
+      "tree": "sha256:bd3d3938912b5f23bebf800e61419bb064d6970aafb8fabf2e2682b33ac683cb",
+      "recorded_at": "2026-12-15T07:13:37.173Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:ea2d0d1b1ccee0238b79b7f8e9351f493e58913450850f296eb8dc93ad308ba3",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "0ab70523e94c37ecd1ac73ccfd9bf45de276c147",
+          "candidate_tree": "09201fb65c9f455727964a4c978a8a94ab676549",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "internal/hooks/pretooluse_test.go",
+            "internal/hooks/secretscan_test.go",
+            "scripts/evals/safe-export.test.js",
+            "scripts/hooks/lib/secret-scan.test.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/repo-secret-scan.test.js"
+          ],
+          "diff_hash": "sha256:7769e76fb5e1973f02d4a93636c3d48f12bac86b50c2ce705dad4df148847694",
+          "paths_digest": "sha256:d21182e9eff20b34f44eb45b6f8d9823ea4bce1033134fc25e8f710434386919",
+          "authored_lines": 83,
+          "original_changed_lines": 107
+        },
+        "candidate_id": "sha256:2b32c66a3adff583ee59284c281127c0eec6048c8fe4f5b1ea5e0e5fa5737797",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/secretscan_test.go",
+          "scripts/evals/safe-export.test.js",
+          "scripts/hooks/lib/secret-scan.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/repo-secret-scan.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "09201fb65c9f455727964a4c978a8a94ab676549",
+        "original_changed_lines": 107,
+        "authored_lines": 83
+      },
+      "current_candidate_id": "sha256:2b32c66a3adff583ee59284c281127c0eec6048c8fe4f5b1ea5e0e5fa5737797",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "0ab70523e94c37ecd1ac73ccfd9bf45de276c147",
+        "candidate_tree": "09201fb65c9f455727964a4c978a8a94ab676549",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/secretscan_test.go",
+          "scripts/evals/safe-export.test.js",
+          "scripts/hooks/lib/secret-scan.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/repo-secret-scan.test.js"
+        ],
+        "diff_hash": "sha256:7769e76fb5e1973f02d4a93636c3d48f12bac86b50c2ce705dad4df148847694",
+        "paths_digest": "sha256:d21182e9eff20b34f44eb45b6f8d9823ea4bce1033134fc25e8f710434386919",
+        "authored_lines": 83,
+        "original_changed_lines": 107
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "secret-shaped-examples:lens-start:1:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "secret-shaped-examples:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 54,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "closed_at": "2026-12-15T07:16:36.722Z"
+}
