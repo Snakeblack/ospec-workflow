@@ -1508,6 +1508,20 @@ section sits at the indentation of its first entry; an entry indented
 otherwise, as a key under a plain scalar, is an unreadable line, while the
 `- item` lines of a list may sit at any indentation.
 
+Every command that writes a change (`record` of every type, `signals`,
+`check`, `check --close`, `run`, `review start`, `record`, `correct` and
+`validate`, `abandon` and `close`) MUST read and validate this file, the file
+`delivery.order` names included, before it writes anything (E1.137). An
+invalid configuration MUST refuse the command with its code and leave
+`state.yaml` and `change.md` byte for byte as they were, create no
+`idd/<change>/` and move nothing to `idd/archive/`, so `ok: false` always
+means the state did not change. The refusal MUST come after the usage errors
+and `not-a-git-repo`, and before every refusal of the change
+(`unknown-change`, `change-closed`, `ambiguous-intent-open` and the like); a
+replay that would change nothing MUST be refused the same way. Only the close
+that resumes a closed change skips an invalid configuration, as its changelog
+entry does (REQ-idd-025).
+
 The `paths` of a scoped check (E1.67) are an inline list, a block list or a
 single path, each relative to the project and inside it. An empty list, an
 absolute path, a path with `..`, a key other than `run` and `paths` under the
@@ -1545,6 +1559,18 @@ placeholder MUST produce no candidate; the guidance MUST ask for a command.
 - GIVEN an `idd/config.yaml` with the top-level key `workflow`
 - WHEN `ospec signals` reads the project context
 - THEN it MUST exit with 1 and the error code `config-invalid`
+
+#### Scenario: An invalid configuration refuses a write with nothing written
+
+- GIVEN an open change and an `idd/config.yaml` whose `delivery.order` names a
+  file the project does not have
+- WHEN `ospec record assumption`, `ospec abandon --reason` or any other
+  command that writes the change runs
+- THEN it MUST exit with 1 and the error code `config-invalid`
+- AND the change's `state.yaml` and `change.md` MUST stay byte for byte as
+  they were
+- AND for a change that does not exist the code MUST still be
+  `config-invalid`, and no `idd/<change>/` MUST be created
 
 #### Scenario: A value on more lines is refused
 

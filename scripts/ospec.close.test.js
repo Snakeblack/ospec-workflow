@@ -199,10 +199,10 @@ test("[REQ-idd-023] a written delivery order gives its rules in next, close and 
   assert.deepStrictEqual([team.order.value, team.defaults.delivery_strategy], ["AGENTS.md", "single-pr"]);
   assert.match(ospec(root, "team").stdout, /^order rules: read AGENTS.md /m);
   // A missing file, or one a symbolic link takes outside the project, is refused like any delivery value.
+  ospec(root, ...OPEN_BUG);
   fs.rmSync(path.join(root, "AGENTS.md"));
   const missing = ospec(root, "team", "--json").json.error;
   assert.deepStrictEqual([missing.code, missing.message], ["config-invalid", "delivery.order must name a file of the project, and AGENTS.md is not one"]);
-  ospec(root, ...OPEN_BUG);
   assert.strictEqual(ospec(root, "check", "--change", "fix-pagination", "--json").json.error.code, "config-invalid");
   const report = doctor(t, root, "--json").json;
   const config = report.checks.find((check) => check.id === "idd-config");

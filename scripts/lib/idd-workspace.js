@@ -65,8 +65,16 @@ function checkDeliveryOrder(root, config) {
   return config;
 }
 
+// idd/config.yaml read and validated, the file delivery.order names included;
+// a missing file is the empty configuration. A command that writes a change
+// reads it before the write (E1.137), so an invalid one refuses the command
+// with nothing written.
+function readProjectConfig(root) {
+  return checkDeliveryOrder(root, parseIddConfig(readIddConfig(root)));
+}
+
 function readProjectContext(root) {
-  const { mode, strictTdd, checks, impact, contracts } = checkDeliveryOrder(root, parseIddConfig(readIddConfig(root)));
+  const { mode, strictTdd, checks, impact, contracts } = readProjectConfig(root);
   const stacks = detectStacks(fs.readdirSync(root));
   const published = publishedPaths(readManifest(root));
   return {
@@ -1183,6 +1191,7 @@ module.exports = {
   readBaseMove,
   readHead,
   readKnowledgeSources,
+  readProjectConfig,
   readProjectContext,
   readProjectFiles,
   readTreeFingerprint,

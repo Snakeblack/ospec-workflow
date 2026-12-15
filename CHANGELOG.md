@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Los ficheros del repositorio que lee una sesión automática ya no disparan el guard de secretos (secret-shaped-examples)
+- Las órdenes de ospec que escriben el estado de un cambio validan idd/config.yaml antes de escribir y, si es inválido, no escriben nada (config-before-write)
 
 ## [2.201.0] - 2026-12-15
 
