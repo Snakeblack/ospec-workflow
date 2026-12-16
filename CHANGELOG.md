@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.207.1] - 2026-12-17
+
 ### Changed
 - El roadmap anota en E1.30 el flake de Windows en main tras v2.207.0: un test de pre-tool-use-auto.test.js recibió deny por ETIMEDOUT del lanzador, por contención en la fase paralela, y el siguiente paso posible es pasar los tres tests auto a SERIAL_TESTS o darles más plazo solo en los tests (windows-flake-auto-permission)
-- El roadmap añade la paridad de OpenCode 2.x con Claude, de E1.143 a E1.153, por delante de E1.123: contexto de inicio en `opencode run --standalone`, permisos de los agentes, tiempo límite del hook, respaldo interpretado sin binario, escritura segura de la configuración, `ospec auto` en Windows, `doctor`, subagentes en segundo plano, desinstalación y router, eventos y una e2e con la CLI real en CI. El informe de la auditoría, con OpenCode 2.5.1 probado en vivo, está en `docs/analysis/2026-12-16-opencode-parity-audit.md` (opencode-parity-roadmap)
+- El roadmap añade la paridad de OpenCode 2.x con Claude, de E1.143 a E1.153, por delante de E1.123 (opencode-parity-roadmap)
+  - **Por qué**: el usuario pidió OpenCode 2 a la par de Claude, que funcione en Linux y sobre todo en Windows, y un instalador robusto
+  - **La auditoría**: `docs/analysis/2026-12-16-opencode-parity-audit.md` recoge 17 hallazgos (O-1 a O-17) con su evidencia. Salen de una revisión del código, de la documentación y el changelog de OpenCode 2.x, y de una prueba en vivo con OpenCode 2.5.1 en Linux
+  - **Los ítems**: el contexto de inicio en `opencode run --standalone`, los permisos de los agentes, el tiempo límite del hook, el respaldo interpretado sin binario (ADR 0010), la escritura segura de la configuración, `ospec auto` en Windows, `doctor`, los subagentes en segundo plano, la desinstalación y el router, los eventos que faltan y una e2e con la CLI real en CI. Windows se verifica solo en CI
 
 ### Fixed
-- En OpenCode 2.x el plugin inyecta los cambios abiertos la primera vez que ve cada sesión raíz, también cuando OpenCode publica session.created antes de que el plugin se suscriba (opencode run --standalone en frío) (opencode-session-start-race)
+- En OpenCode 2.x, los cambios IDD abiertos llegan al modelo en el primer turno también con `opencode run --standalone` en frío, como lo lanza `ospec auto` (E1.143) (opencode-session-start-race)
+  - **Por qué**: en 2.5.1, OpenCode publica `session.created` antes de que el plugin se suscriba a los eventos, así que `session-start` no corría (hallazgo O-1 de la auditoría de paridad)
+  - **El arreglo**: el plugin registra el hook `prompt` de `ctx.session`. En el primer prompt de cada sesión raíz que ninguno de los dos caminos inició en el proceso, corre `session-start` e inyecta la entrada de instrucciones `ospec-open-changes`. Un subagente, una sesión ilegible o un runtime sin entradas de instrucciones no reciben nada por ese camino. Una sesión reanudada en un proceso nuevo recibe la lista otra vez, y la entrada con la misma clave sustituye a la anterior. `validate-opencode.js` exige el hook
+  - **Verificado en vivo** en OpenCode 2.5.1 en Linux, en frío y al reanudar. Windows queda sin verificar en vivo
+
+**Verificación directa**: `node scripts/check.js` (5496 tests pasando, 0 fallos y 6 omitidos) y `node scripts/check.js --release` en verde.
 
 ## [2.207.0] - 2026-12-15
 
