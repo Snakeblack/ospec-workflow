@@ -218,6 +218,21 @@ test("validate fails when the plugin does not count the end of a turn (E1.49)", 
   }
 });
 
+test("validate fails when the plugin does not inject the open changes at the first prompt (E1.143)", (t) => {
+  const out = tmpOut(t);
+  runConfigure({ sourceDir: SOURCE, target: "opencode", outDir: out, validate: false, withSdd: true });
+  assert.equal(validate(out).errors.length, 0);
+
+  const file = path.join(out, ".opencode/plugins/ospec.js");
+  const plugin = fs.readFileSync(file, "utf8");
+  assert.ok(plugin.includes('session.hook("prompt"'));
+  fs.writeFileSync(file, plugin.split('session.hook("prompt"').join('session.hook("dropped"'));
+
+  const result = validate(out);
+
+  assert.ok(result.errors.some((error) => error.includes("must inject the open changes at the first prompt of a root session")));
+});
+
 test("validate requires the .opencode/skills tree so agent skill references resolve", (t) => {
   const out = tmpOut(t);
   runConfigure({ sourceDir: SOURCE, target: "opencode", outDir: out, validate: false, withSdd: true });

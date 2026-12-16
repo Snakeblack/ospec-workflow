@@ -8,7 +8,10 @@
 // Claude/Copilot wire through hooks.json is bridged here into opencode's plugin
 // surface via spawnSync calls to the Go binary (ospec-hooks):
 //   - session.created     -> ospec-hooks session-start  (skill cache; the open
-//     IDD changes of the root session reach the model without a turn, E1.51)
+//     IDD changes of the root session reach the model without a turn, E1.51);
+//     on 2.x also the first prompt of each root session, because a cold
+//     `opencode run --standalone` publishes session.created before the
+//     subscription listens (E1.143, verified live on 2.5.1)
 //   - tool.execute.before -> ospec-hooks pre-tool-use   (safety policy)
 //   - end of a turn       -> ospec-hooks stop           (turn count, E1.49):
 //     session.idle on 1.x, session.execution.succeeded, failed or interrupted
@@ -23,7 +26,8 @@
 // ["default"]). The emitted module default-exports:
 //   - id     "ospec"                identity in plugin status and diagnostics
 //   - server OspecWorkflowPlugin    v1 object entrypoint, OpenCode >= 1.18.29
-//   - setup  setupOspecWorkflow     v2 entrypoint: ctx.tool.hook(...) and
+//   - setup  setupOspecWorkflow     v2 entrypoint: ctx.tool.hook(...),
+//                                  ctx.session.hook("prompt", ...) and
 //                                  ctx.event.subscribe(...)
 //
 // The binary is resolved in priority order:
@@ -394,6 +398,33 @@ async function setupOspecWorkflow(ctx) {
       event.result = redacted;
     }
   });
+  // E1.143: the root sessions whose open changes this process injected, by
+  // either path, and the sessions the prompt hook already looked at. Once per
+  // session and process: a session resumed in a new process gets the list
+  // again, and the keyed instructions entry replaces the previous one
+  // (verified live on 2.5.1).
+  const started = new Set();
+  const prompted = new Set();
+  if (ctx.session && typeof ctx.session.hook === "function") {
+    await ctx.session.hook("prompt", async (input) => {
+      const sessionID = input && input.sessionID;
+      const entry = ctx.session.instructions && ctx.session.instructions.entry;
+      // Without instructions entries the context is a synthetic message, which
+      // a resumed session would get twice: only session.created sends it.
+      if (typeof sessionID !== "string" || !sessionID || prompted.has(sessionID) || !entry || typeof entry.put !== "function") {
+        return;
+      }
+      prompted.add(sessionID);
+      if (!(await isRootSession(() => ctx.session.get({ sessionID }))) || started.has(sessionID)) {
+        return;
+      }
+      started.add(sessionID);
+      const context = sessionStart(directory, sessionID);
+      if (context) {
+        await injectContext(ctx, sessionID, context);
+      }
+    });
+  }
   const controller = new AbortController();
   void (async () => {
     try {
@@ -401,6 +432,12 @@ async function setupOspecWorkflow(ctx) {
         if (event && event.type === "session.created") {
           const data = event.data || {};
           const rootID = !data.parentID && typeof data.sessionID === "string" ? data.sessionID : "";
+          if (rootID && started.has(rootID)) {
+            continue;
+          }
+          if (rootID) {
+            started.add(rootID);
+          }
           const context = sessionStart(directory, rootID);
           if (context && rootID) {
             await injectContext(ctx, rootID, context);
