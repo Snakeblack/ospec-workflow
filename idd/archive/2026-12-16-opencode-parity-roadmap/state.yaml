@@ -1,0 +1,100 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-parity-roadmap",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "quiero que opencode este a la par en funcionalidades que claude, teniendo en cuenta que es opencode 2, la nueva version, para que funcione correctamente tanto en linux, como en windows, sobretodo, y que su instalador sea robusto. Respuestas: Roadmap y luego ítems (Recommended); Solo CI (windows-latest)",
+    "requested_at": "2026-12-16T12:13:28.535Z",
+    "kind": "docs",
+    "summary": "Añadir al roadmap los 11 ítems de paridad de OpenCode 2.x con Claude (E1.143 a E1.153), con el informe de la auditoría que los justifica",
+    "acceptance": "docs/analysis/2026-12-16-opencode-parity-audit.md recoge cada hallazgo con su evidencia y su ítem; docs/roadmaps/harness-evolution.md tiene E1.143 a E1.153 como pending en la tabla, con su sección (origen, alcance, hechos abiertos, hecho cuando, depende de), y el bloque C los pone en orden por delante de E1.123"
+  },
+  "facts": {
+    "basis": "El usuario eligió en esta sesión la lista de 11 ítems y su orden, que entren al roadmap con la evidencia de la auditoría y que después se haga uno por sesión (por tanto, son los siguientes, por delante de E1.123); la verificación en Windows es solo CI (windows-latest). Los hechos abiertos de cada ítem quedan en su sección para cuando se haga"
+  },
+  "plan": {
+    "paths": [
+      "docs/analysis/2026-12-16-opencode-parity-audit.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El informe de la auditoría va en docs/analysis con hallazgos numerados O-n, como el de E4.19, sin rutas de la máquina del usuario",
+      "La matriz docs/target-capabilities.md no cambia aquí: cada ítem la corrige cuando verifica su parte",
+      "E1.146 es el respaldo con el hook interpretado y no descargar el binario: ADR 0010 prohíbe descargar al instalar y pide que, sin binario, corra el hook interpretado"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1202
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1202
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-16T12:19:33.918Z",
+      "detail": {
+        "tree": "sha256:4c669ed0620ed0eebc84812dda8ea206adbf663c6362fcb4dc818a24ed354062",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-16T12:19:41.865Z"
+    }
+  ],
+  "base": "57f77211082519d4f85b3b8f65e01361ff694ffd",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:80e7d1a1dc3338ce0341eff72f7fd7683cdb4b3d466652f91646b1b697a4bbbe",
+      "tree": "sha256:4c669ed0620ed0eebc84812dda8ea206adbf663c6362fcb4dc818a24ed354062",
+      "recorded_at": "2026-12-16T12:19:33.918Z",
+      "tests": 5498,
+      "tests_passed": 5492,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-16T12:19:41.865Z"
+}

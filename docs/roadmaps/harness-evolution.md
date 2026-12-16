@@ -264,6 +264,17 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.140** | `auto-commit-message` (`ospec record commit-message --change <id> --subject <asunto> [--body <cuerpo>]` guarda en `commit_message` de `state.yaml` el mensaje de commit del cambio abierto; el asunto es una línea Conventional Commits con un tipo de commitlint, que no tiene que coincidir con el kind, y ámbito y `!` opcionales; el cuerpo, opcional, queda con saltos LF y sin líneas en blanco en los extremos; se rechaza con `commit-subject-required`, `commit-subject-invalid` o `commit-message-attribution`, este con el `findAttribution` del hook commit-msg en asunto y cuerpo; el último sustituye al anterior y `--clear` lo quita; `ospec close` lo devuelve en `commit_message` y en una línea `commit:`; `ospec auto` confirma con él el cambio cerrado, y sin él con `<tipo>: <resumen>`, y el encargo de cada sesión lo pide; detrás de E1.131) | feature |
 | `done` | **E1.141** | `auto-effort` (`ospec auto start --effort <nivel>` guarda el effort en `run.json` junto al modelo y cada turno lo lleva, también tras `resume`, con la opción del host: `--effort` en Claude Code y Antigravity, `-c model_reasoning_effort=<nivel>` antes de `resume` en Codex y `--reasoning-effort` en GitHub Copilot; cada adaptador declara en `efforts` los niveles que lista la ayuda de su CLI, comparados tal cual, y un nivel que no está, o `--effort` en Cursor y OpenCode, que llevan el effort en el nombre del modelo, se rechaza con `invalid-effort` antes de crear la ejecución; `--effort ""` es un error de uso y sin `--effort` los argumentos no cambian; de E4.19, hallazgo H-8, detrás de E1.140) | feature |
 | `done` | **E1.142** | `design-system-generic-styles` (la lista de «AI Slop Detection» de `design-system` conserva sus siete entradas y suma, una por línea, los patrones genéricos de los modelos actuales: tipografía y paleta por defecto, texto con degradado, emojis como iconos, rejillas de tarjetas iguales, sombras y bordes de acento, fondos decorativos, prueba social inventada y texto de relleno; los ejemplos dejan `/design-system generate --palette`, `audit --url` y `slop-check`, que nada define, por peticiones en lenguaje natural que nombran el modo 1, 2 o 3, y `scripts/design-system.test.js` comprueba las dos cosas; de E4.19, hallazgos P-14 y P-15, detrás de E1.141) | bugfix |
+| `pending` | **E1.143** | `opencode-session-start-race` (en `opencode run --standalone` en frío, como lo lanza `ospec auto`, el contexto de los cambios abiertos llega al modelo: el plugin lo inyecta la primera vez que ve cada sesión raíz, no solo en `session.created`, que OpenCode 2.5.1 publica antes de que el plugin se suscriba; de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-parity-audit.md), hallazgo O-1, por delante de E1.123) | bugfix |
+| `pending` | **E1.144** | `opencode-agent-permissions-v2` (los agentes generados para OpenCode 2.x pueden cargar las skills que su encargo pide y leer las del runtime fuera del repositorio, y el texto nombra `subagent` y `shell` en vez de `task` y `bash`; O-5 a O-7, detrás de E1.143) | bugfix |
+| `pending` | **E1.145** | `opencode-hook-timeout` (el plugin lanza `ospec-hooks` con tiempo límite, `windowsHide` y `maxBuffer`, y un hook que no responde falla cerrado en `pre-tool-use` sin congelar la herramienta; O-8 y O-9, detrás de E1.144) | bugfix |
+| `pending` | **E1.146** | `opencode-hook-fallback` (sin el binario de la plataforma, el plugin de OpenCode corre el hook interpretado equivalente, como pide ADR 0010 y como hace el lanzador de Claude, así que la instalación ya no falla en un clon sin Go; la release compila también Windows ARM64 y Linux ARM64; O-10, detrás de E1.145) | feature |
+| `pending` | **E1.147** | `opencode-config-safe-write` (el instalador conserva los comentarios de `opencode.jsonc`, acepta un BOM, escribe de forma atómica con copia previa, no reescribe lo que no cambia y no pisa ni deja huérfanos los MCP; O-11, detrás de E1.146) | bugfix |
+| `pending` | **E1.148** | `opencode-auto-windows` (`ospec auto` arranca con OpenCode instalado por npm en Windows, con una sola resolución del directorio de configuración, y sus tests de la comprobación del guard corren en win32; O-12, detrás de E1.147) | bugfix |
+| `pending` | **E1.149** | `opencode-doctor` (`ospec doctor` comprueba en OpenCode la versión, el binario y su respuesta a una orden crítica, todas las copias de ospec y las skills de ospec duplicadas en las carpetas que OpenCode lee por compatibilidad; O-2 a O-4 y O-13, detrás de E1.148) | feature |
+| `pending` | **E1.150** | `opencode-background-subagents` (con OpenCode 2.3 o posterior, las revisiones se lanzan en paralelo como en Claude y el aviso de fin de turno calla mientras quedan subagentes en segundo plano; O-14, detrás de E1.149) | feature |
+| `pending` | **E1.151** | `opencode-uninstall-router` (`ospec router` gestiona también el bloque de OpenCode, existe una desinstalación desde el manifiesto, el mensaje final dice cómo recargar OpenCode 2.x y la guía de instalación describe lo que se instala hoy; O-15, detrás de E1.150) | feature |
+| `pending` | **E1.152** | `opencode-event-parity` (OpenCode recibe lo que Claude recibe de `SessionStart` al reanudar, de `SubagentStop`, con recibos de revisión y proyección CX1, y de `PreCompact`, y el workspace federado llega a Node; O-16, detrás de E1.151) | feature |
+| `pending` | **E1.153** | `opencode-windows-e2e` (CI instala la CLI real de OpenCode en Linux y en Windows y comprueba, sin modelo, que el plugin carga y que agentes, comandos y skills se descubren; la columna `opencode` de la matriz queda al día; O-17, detrás de E1.152) | feature |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -410,6 +421,8 @@ E1.139 `auto-session-test-env` y E1.140 `auto-commit-message` entraron el 2026-1
 
 E1.141 `auto-effort` y E1.142 `design-system-generic-styles` entraron el 2026-12-15, cuando el usuario pidió seguir con lo que queda de la auditoría E4.19. Sacan a ítems propios hallazgos que esperaban dentro de ítems con dependencias: H-8 en E1.94, detrás de E1.79, y P-14 y P-15 en E1.99, en el bloque E. El usuario los colocó detrás de E1.140, en ese orden. H-9 no pide código: se cumple al hacer la medida de E4.13.
 
+E1.143 a E1.153 entraron el 2026-12-16, cuando el usuario pidió que OpenCode 2 esté a la par de Claude, funcione en Linux y sobre todo en Windows, y tenga un instalador robusto. Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-parity-audit.md), que probó OpenCode 2.5.1 en vivo en Linux. El usuario eligió meterlos en el roadmap en el orden propuesto (primero los fallos de funcionamiento, luego Windows y el instalador, y al final la paridad de eventos y la prueba en CI) y hacerlos uno por sesión, por delante de E1.123. También eligió verificar Windows solo en CI (`windows-latest`): lo que pasa por el modelo en Windows queda sin verificar en vivo, y cada ítem lo dice en la matriz de capacidades.
+
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
 E1.28 `supply-chain-hardening` depende de E1.30, no de su posición. Iba a entrar el 2026-10-29 si E1.30 cumplía su plazo de 0 flakes, pero el flake de PowerShell en la PR #436 lo rompió el 2026-10-26, y el usuario lo dejó como fallido, sin plazo nuevo. E1.28 espera a que E1.30 cumpla su criterio de hecho.
@@ -555,7 +568,7 @@ A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 �
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.143 ─ E1.144 ─ E1.145 ─ E1.146 ─ E1.147 ─ E1.148 ─ E1.149 ─ E1.150 ─ E1.151 ─ E1.152 ─ E1.153 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
    ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7 ─ E1.54 ─ E1.88
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
@@ -576,7 +589,7 @@ Fuera del orden ▶: solo E1.89 (R11), que espera a E1.30 y E1.28
 Modo automático (2026-11-24, por delante de E1.79):
 E1.107 ─ E1.108 ─┬─ E1.109
                  └─ E1.110 ─ E1.111 tramos 1 a 5 (con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127
-                    ─ E1.115 … E1.90 (fricciones del harness) ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.123 ─ E1.111 tramo 6 ─ E1.122 ─ E1.111 tramo 7
+                    ─ E1.115 … E1.90 (fricciones del harness) ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.143 … E1.153 (paridad de OpenCode) ─ E1.123 ─ E1.111 tramo 6 ─ E1.122 ─ E1.111 tramo 7
 ```
 
 E2.1 y E2.2 pueden empezar antes de E1.2 si E1 se retrasa, guardando su estado con escrituras atómicas propias hasta que `record` exista.
@@ -1969,7 +1982,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Tramo 3 (Cursor):** en vivo (2026.11.22), `cursor-agent -p --trust` ejecuta los hooks del usuario y del repositorio con la marca: una orden normal corrió, `rm -rf` se denegó dejando su petición y el push forzado quedó bloqueado. Pero tras aprobar, la orden se volvía a parar: Cursor pasa cada orden por `preToolUse` y `beforeShellExecution`, y cada lectura por `preToolUse` y `beforeReadFile`, y el lanzador adaptaba cada forma a una entrada distinta, así que la clave solo casaba con una. El usuario eligió las recomendaciones: los dos hooks reciben la misma llamada (la orden y su directorio, sin el `timeout`; la ruta leída), y la ejecución no arranca (`host-guard`) si ningún hook `preToolUse` de ospec en Cursor para una orden crítica de prueba, como pasaba con su instalación 2.190.0. En la prueba se agotó el plan de Cursor, que `cursor-agent` solo comunica por stderr con salida 1: la ejecución fallaba en vez de pararse como `paused`, y eso también queda arreglado. La ejecución completa tras `--allow` queda sin verificar en vivo hasta que haya plan.
 - **Tramo 4 (OpenCode):** en vivo (2.0.32, modelo gratuito `deepseek-v4.1-flash-free`), con la marca el plugin de ospec deniega `rm -rf` dejando su petición, bloquea el push forzado y deja correr el resto. La ejecución paró como `blocked at permission` y, tras `--allow`, corrieron las órdenes aprobadas y cerró el cambio con su commit en 2 turnos. OpenCode aplica una sola copia de ospec por `id`, la del usuario cuando la hay, y con la instalación del usuario (2.190.0), anterior a la política, el `ask` de `rm -rf` pasaba al permiso de OpenCode y `--auto` lo aprobaba. El usuario eligió que toda copia de ospec que carga OpenCode (la del usuario, la de `OPENCODE_CONFIG_DIR` y la del repositorio) pare una orden crítica de prueba antes del primer turno y al reanudar; si no, la ejecución no arranca (`host-guard`).
 - **Tramo 5 (Antigravity):** en vivo (`agy 1.5.25`, `gemini-4-carbon-low`), `OSPEC_AUTO_SESSION` y `OSPEC_AUTO_ALLOW` llegan a `PreToolUse`; con la instalación global 2.190.0 anterior a la política, `rm -rf` y `read_file` de `.env` se ejecutaban sin preguntar, igual que `{decision: "force_ask"}` en `--print` sin `--mode auto`, y un plugin del espacio de trabajo sustituye al global en vez de mezclarse. El usuario eligió todas las recomendaciones: `antigravityGuardRefusal` prueba toda copia habilitada de ospec en `~/.gemini/config` y en `.agents`, `.agent`, `_agents` y `_agent` del repositorio (verificando manifiesto, `config.json`, grupo habilitado, matcher total y el comando `ospec-antigravity-hook.js` sin shell) y niega `start`/`resume` con `host-guard` si falta o alguna falla; `adaptAntigravityHookInput` quita de `run_command` el texto libre (`toolSummary`, `toolAction`), las esperas (`WaitMsBeforeAsync`, `NotificationTimeoutSeconds`) y el `CommandLine` copiado a `command`, manteniendo atados `command`, `Cwd` e `IsDaemon`; `normalizeAntigravityHookOutput` emite `{decision: "allow", reason}` solo ante la aprobación explícita de `ospec auto` bajo `OSPEC_AUTO_SESSION`; y `launcherFailure` en `pre-tool-use` responde `deny` en todos los hosts bajo `OSPEC_AUTO_SESSION`. Tras `npm run setup:antigravity`, la verificación E2E en vivo en un repositorio de prueba ejecutó la orden normal, paró `rm -rf build` como `blocked at permission` con `{"command":"rm -rf build"}` y, tras `ospec auto resume --allow`, borró `build/`, cerró el cambio y lo commiteó en 2 turnos (117 753 tokens); en sonda previa se verificaron también el bloqueo de `git push --force` y de `read_file .env`.
-- **Tramos que faltan (orden del 2026-12-05):** siguen E1.121, E1.112, E1.128 (puesto el 2026-12-07), E1.129 (puesto el 2026-12-08), E1.113, E1.114, E1.130 (puesto el 2026-12-08), E1.127, las fricciones del harness (E1.115, E1.103, E1.117, E1.104, E1.118, E1.91, E1.97, E1.119, E1.120 y E1.90, adelantadas el 2026-12-09), E1.139 (puesto el 2026-12-15), E1.131 (puesto el 2026-12-10), E1.140, E1.141 y E1.142 (puestos el 2026-12-15) y E1.123; después el 6, Codex, con los hooks aprobados y sin aprobar, E1.122 y el 7, Copilot. En esos dos, el código y los tests de contrato no necesitan el host, y la prueba en vivo es una sola y corta con la cuota gratuita; si se agota, esa parte queda aparcada y `docs/target-capabilities.md` lo dice, como en Cursor. Cada tramo que falta publica su propia versión.
+- **Tramos que faltan (orden del 2026-12-05):** siguen E1.121, E1.112, E1.128 (puesto el 2026-12-07), E1.129 (puesto el 2026-12-08), E1.113, E1.114, E1.130 (puesto el 2026-12-08), E1.127, las fricciones del harness (E1.115, E1.103, E1.117, E1.104, E1.118, E1.91, E1.97, E1.119, E1.120 y E1.90, adelantadas el 2026-12-09), E1.139 (puesto el 2026-12-15), E1.131 (puesto el 2026-12-10), E1.140, E1.141 y E1.142 (puestos el 2026-12-15), la paridad de OpenCode, de E1.143 a E1.153 (puesta el 2026-12-16), y E1.123; después el 6, Codex, con los hooks aprobados y sin aprobar, E1.122 y el 7, Copilot. En esos dos, el código y los tests de contrato no necesitan el host, y la prueba en vivo es una sola y corta con la cuota gratuita; si se agota, esa parte queda aparcada y `docs/target-capabilities.md` lo dice, como en Cursor. Cada tramo que falta publica su propia versión.
 
 ### E1.112 — `stop-nudge-waits`
 
@@ -2312,6 +2325,211 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 - **Alcance:** completar esa lista con los patrones genéricos que producen hoy los modelos, y que los ejemplos solo usen los modos que la skill define. Es un arreglo dentro del texto actual: la versión propia de la skill, sin texto de ECC, sigue en E1.99.
 - **Hecho cuando:** ningún ejemplo de la skill usa una orden o una opción que no define, y la lista recoge los patrones genéricos actuales; los tests de skills siguen en verde.
 - **Depende de:** E1.141, por orden del usuario del 2026-12-15.
+
+### Paridad de OpenCode 2.x (E1.143 a E1.153)
+
+Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-parity-audit.md), del 2026-12-16, y siguen su orden.
+- Cada ítem cita sus hallazgos `O-n`.
+- Lo que el informe saca de la documentación de OpenCode, y no de la prueba en vivo, se verifica antes de construir.
+- Windows se verifica solo en CI, por decisión del usuario: cada ítem deja en la [matriz de capacidades](../target-capabilities.md) lo que queda sin verificar en vivo en Windows.
+- Las pruebas en vivo usan un modelo gratuito de OpenCode y una configuración aislada.
+
+### E1.143 — `opencode-session-start-race`
+
+- **Origen:** O-1, verificado en vivo en 2.5.1. Con `opencode run --standalone` en frío, OpenCode publica `session.created` entre 2 y 7 ms después de cargar el plugin, antes de que la suscripción de `setup` (`scripts/lib/target-profiles/opencode-plugin.js:398-407`) escuche. Así, `session-start` no corre y el modelo no recibe los cambios abiertos. Con un servidor ya arrancado sí los recibe.
+- **Alcance:** el plugin inyecta el contexto de los cambios abiertos una vez por sesión raíz, la primera vez que la ve, aunque se haya perdido `session.created`. Lo hace con la entrada de instrucciones de hoy (`injectContext`). La entrada de OpenCode 1.x no cambia.
+- **Hechos abiertos:**
+  - En qué punto se ve la sesión por primera vez: el hook `prompt` de `ctx.session`, que según la documentación corre al admitir el prompt y antes del modelo, o la primera llamada a una herramienta, que llega tarde en un turno sin herramientas.
+  - Desde qué versión existe ese punto.
+- **Hecho cuando:**
+  - En vivo en 2.5.1, `opencode run --standalone` en frío entrega los cambios abiertos en el primer turno.
+  - Un test con un `ctx` simulado en el que `session.created` llega antes de la suscripción inyecta una sola vez.
+  - Si llegan los dos caminos, no se inyecta dos veces.
+- **Depende de:** nada; es el primero del bloque, por orden del usuario del 2026-12-16.
+
+### E1.144 — `opencode-agent-permissions-v2`
+
+- **Origen:** O-5 a O-7. Los agentes generados llevan `"*": deny` y solo permiten read, grep, glob, edit y shell (`scripts/lib/target-profiles/opencode.js:60-73`). Así, `idd-worker` no podría cargar la skill `idd` ni leer el `SKILL.md` del runtime, que está fuera del repositorio, aunque su encargo se lo pide. Además, el texto generado nombra `task` y `bash` (`:76-81`).
+- **Alcance:**
+  - Verificar en vivo en 2.5.1 qué bloquea hoy `"*": deny` en un subagente.
+  - Permitir la carga de skills, y la lectura del runtime donde haga falta, en los agentes cuyo encargo los usa, sin abrir más de lo necesario: los revisores siguen sin poder editar.
+  - Cambiar el texto a `subagent` y `shell`.
+  - Que `scripts/configure/validate-opencode.js` rechace los nombres antiguos.
+- **Hechos abiertos:**
+  - Migrar al formato V2 (`permissions` como lista ordenada) o seguir con el mapa V1, que OpenCode 2.x normaliza, y qué pasa con OpenCode 1.x en cada caso.
+  - Si la lectura fuera del repositorio se permite solo para la carpeta del runtime o en general.
+- **Hecho cuando:**
+  - En vivo en 2.5.1, `idd-worker` lanzado como subagente carga la skill `idd`, y un revisor no puede editar.
+  - Ningún texto generado para OpenCode nombra `task` ni `bash` como herramientas.
+- **Depende de:** E1.143.
+
+### E1.145 — `opencode-hook-timeout`
+
+- **Origen:** O-8 y O-9. El plugin lanza `ospec-hooks` con `spawnSync` sin `timeout`, `windowsHide` ni `maxBuffer` (`opencode-plugin.js:94-110`), y el último recurso del PATH solo prueba `ospec-hooks.exe` (`:62-74`).
+- **Alcance:**
+  - Un tiempo límite en cada llamada.
+  - `windowsHide` y `maxBuffer`.
+  - Un `pre-tool-use` que no responde a tiempo deniega con un motivo claro en vez de congelar la herramienta.
+  - Los demás hooks no bloquean.
+- **Hechos abiertos:**
+  - Los valores del tiempo límite; el lanzador de Claude usa uno en el hijo y otro en el host.
+  - Qué hace un `ospec-hooks.cmd` en el PATH: rechazarlo con un mensaje que diga cómo arreglarlo, o lanzarlo de otra forma.
+- **Hecho cuando:**
+  - Con un binario simulado que no responde, `pre-tool-use` deniega al agotar el tiempo y `post-tool-use` deja pasar.
+  - Esos tests corren también en los shards de Windows.
+- **Depende de:** E1.144.
+
+### E1.146 — `opencode-hook-fallback`
+
+- **Origen:** O-10. Sin el binario de la plataforma, el instalador de OpenCode falla (`scripts/configure/install-target.js:148-163`), y en un clon sin Go no hay binario. Además, la release no compila Windows ARM64 ni Linux ARM64 (`.github/workflows/publish-marketplace.yml:73`).
+  - [ADR 0010](../architecture/decisions/0010-runtime-autocontenido.md) pide que, sin binario, corra el hook interpretado equivalente, y el lanzador de Claude lo hace (REQ-hooks-031).
+  - Descargar el binario al instalar iría contra ese ADR.
+- **Alcance:**
+  - Sin binario para la plataforma, el plugin corre el hook interpretado de `scripts/hooks/`, que ya se instala, con la misma política que el binario.
+  - El instalador avisa, pero no falla.
+  - La release compila también Windows ARM64 y Linux ARM64.
+- **Hechos abiertos:**
+  - Lanzar el hook interpretado con Node, que hace falta en la máquina, o cargarlo dentro del proceso del plugin.
+  - Si el instalador sigue exigiendo el binario cuando hay Go.
+  - Cómo informa `ospec doctor` de que se usa el respaldo.
+- **Hecho cuando:**
+  - En un runner sin Go, en Linux y en Windows, `setup:opencode` instala y el guard deniega una orden crítica con el hook interpretado.
+  - La paridad entre el binario y el respaldo sigue en verde (`scripts/hooks/parity-contract.test.js`).
+  - La release publica los binarios ARM64.
+- **Depende de:** E1.145.
+
+### E1.147 — `opencode-config-safe-write`
+
+- **Origen:** O-11:
+  - un BOM rompe `JSON.parse` y aborta la instalación (`scripts/configure/install-engine.js:299-308`);
+  - `opencode.jsonc` pierde sus comentarios (`mergeJsoncFile`);
+  - las escrituras no son atómicas ni dejan copia (`:426` y `:447`);
+  - un MCP del usuario con el mismo nombre que uno de ospec se pisa, y el que ospec deja de traer nunca se quita (`scripts/lib/opencode-config.js:96-100`).
+- **Alcance:**
+  - Leer con o sin BOM.
+  - Escribir de forma atómica.
+  - Copia con fecha antes del primer cambio.
+  - No escribir si nada cambia.
+  - Guardar en el manifiesto qué servidores MCP son de ospec, para quitar solo esos.
+  - No pisar una entrada del usuario.
+- **Hechos abiertos:**
+  - Conservar los comentarios de `opencode.jsonc` exige un editor de JSONC propio, porque ADR 0010 no permite dependencias. La alternativa es seguir sin ellos, con copia y aviso.
+  - Qué hacer ante un MCP del usuario con el nombre de uno de ospec: conservar el suyo y avisar, o renombrar el de ospec.
+- **Hecho cuando:**
+  - Tests con un `opencode.json` con BOM, un `opencode.jsonc` con comentarios y un MCP del usuario con un nombre de ospec dan el resultado decidido.
+  - Una segunda instalación sin cambios no escribe nada.
+  - Una escritura interrumpida deja el fichero anterior entero.
+- **Depende de:** E1.146.
+
+### E1.148 — `opencode-auto-windows`
+
+- **Origen:** O-12:
+  - `resolveCli` rechaza el `opencode.cmd` que instala npm en Windows (`scripts/lib/auto-hosts.js:79-84`), así que `ospec auto` no arranca allí;
+  - los cuatro tests de la comprobación del guard se saltan en win32 (`scripts/lib/auto-host-opencode.test.js:84,131,153,198`);
+  - `configDirs` (`scripts/lib/auto-host-opencode.js:61-63`) resuelve el directorio de configuración distinto que `opencodeConfigDir` (`scripts/lib/opencode-config.js:29-39`).
+- **Alcance:**
+  - Encontrar el ejecutable real que hay detrás de `opencode.cmd`, como ya se hace con Claude (`headless-session.js`).
+  - Una sola resolución del directorio de configuración.
+  - Que los cuatro tests corran en win32.
+- **Hecho abierto:** qué hacer cuando detrás del shim no hay un ejecutable que se pueda lanzar sin shell.
+- **Hecho cuando:**
+  - Con un `opencode.cmd` simulado en el PATH de Windows, `ospec auto start --host opencode` arranca la CLI real.
+  - Los cuatro tests pasan en los shards de Windows.
+- **Depende de:** E1.147.
+
+### E1.149 — `opencode-doctor`
+
+- **Origen:** O-2 a O-4 y O-13:
+  - `ospec doctor` no sondea el hook de OpenCode, cuando sí lo hace con Antigravity (`scripts/lib/ospec-doctor-hosts.js:415-442`);
+  - no mira la versión de OpenCode ni el binario;
+  - solo detecta la sombra entre el plugin global y el del repositorio (`:614-630`);
+  - OpenCode lee por compatibilidad `~/.claude/skills`, `~/.agents/skills` y `CLAUDE.md`, donde puede haber otra versión de las skills de ospec;
+  - `opencode plugin list` no muestra el plugin de ospec aunque esté activo.
+- **Alcance:**
+  - Comprobar la versión mínima de OpenCode.
+  - Comprobar el binario o el respaldo de E1.146 y su respuesta a una orden crítica, como `antigravityHookProbe`.
+  - Encontrar todas las copias del plugin: `plugins/` y `plugin/`, global, `OPENCODE_CONFIG_DIR` y repositorio.
+  - Detectar skills de ospec duplicadas o con otra versión en las carpetas de compatibilidad.
+  - Avisar de que las variables de la terminal no llegan al servicio de fondo.
+- **Hechos abiertos:**
+  - La versión mínima que se exige.
+  - Si una skill duplicada es un error o un aviso.
+  - Si `doctor` propone `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`.
+- **Hecho cuando:** con instalaciones simuladas, `ospec doctor --target opencode` informa de cada uno de esos casos con su acción, y en vivo en 2.5.1 da verde con la instalación buena.
+- **Depende de:** E1.148.
+
+### E1.150 — `opencode-background-subagents`
+
+- **Origen:** O-14.
+  - Según el changelog de la 2.3.0, los subagentes de OpenCode corren siempre en segundo plano y pueden ir varios a la vez, pero la matriz dice que no (`docs/target-capabilities.md:17-18`). Por eso las revisiones se lanzan una detrás de otra.
+  - El aviso de fin de turno (`TURN_ENDS`, `opencode-plugin.js:296` y `:409`) puede saltar mientras los hijos siguen trabajando, lo mismo que E1.112 resolvió en Claude.
+- **Alcance:**
+  - Verificar en vivo los subagentes en paralelo.
+  - Lanzar las revisiones en paralelo en OpenCode 2.3 o posterior.
+  - Que el aviso de fin de turno y la cuenta de `.ospec/turns` esperen mientras haya subagentes en segundo plano.
+  - Corregir la matriz.
+- **Hechos abiertos:**
+  - Qué señal usar para saber que quedan hijos: la lista `background` de `experimental.idle`, `experimental.job.updated` o las sesiones hijas abiertas.
+  - Qué pasa con OpenCode anterior a la 2.3.
+- **Hecho cuando:**
+  - En vivo en 2.5.1, dos revisores corren a la vez.
+  - El aviso de seguir no salta hasta que terminan.
+  - Un test con eventos simulados lo fija.
+- **Depende de:** E1.149.
+
+### E1.151 — `opencode-uninstall-router`
+
+- **Origen:** O-15:
+  - `ospec router` solo gestiona el router de Claude (`scripts/ospec.js:19-20` y `:230-232`);
+  - en OpenCode el bloque de `AGENTS.md` solo lo escribe el instalador;
+  - no hay desinstalación;
+  - el mensaje final pide reiniciar OpenCode (`scripts/configure/install-output.js:183`), cuando en 2.x el plugin puede vivir en el servicio de fondo;
+  - la guía de instalación describe lo que se instalaba antes (`docs/plugin-installation.md:417-420`).
+- **Alcance:**
+  - `ospec router install|off|remove|status` también para el bloque de OpenCode.
+  - Una desinstalación que quita, a partir del manifiesto, los ficheros de ospec, su bloque de `AGENTS.md` y sus MCP, y deja lo del usuario.
+  - Un mensaje final con la forma de recargar OpenCode 2.x.
+  - La guía al día.
+- **Hechos abiertos:**
+  - Cómo se invoca la desinstalación: un script `uninstall:opencode` o `ospec uninstall --target opencode`.
+  - Qué orden recarga el plugin en 2.x (`opencode reload` u `opencode service restart`), que se verifica en vivo.
+- **Hecho cuando:**
+  - Instalar y después desinstalar deja la configuración del usuario como estaba, salvo la copia.
+  - `ospec router status --target opencode` informa del bloque.
+  - La guía coincide con el árbol instalado.
+- **Depende de:** E1.150.
+
+### E1.152 — `opencode-event-parity`
+
+- **Origen:** O-16:
+  - el contexto solo se inyecta en `session.created`, nada al reanudar con `-c` o `--session`;
+  - el plugin descarta las sesiones hijas (`opencode-plugin.js:256-267`), así que no hay equivalente de `SubagentStop`, ni recibos de revisión, ni proyección CX1;
+  - no hay equivalente de `PreCompact`;
+  - un workspace federado no llega a los hooks de Node, como sí hace el lanzador de Claude (`scripts/hooks/ospec-hooks-launch.js:820-828`).
+- **Alcance:**
+  - Contexto al reanudar.
+  - Fin de subagente con lo que `subagent-stop` hace en Claude, recibos de revisión incluidos.
+  - El equivalente de `PreCompact` con el evento de compactación de OpenCode.
+  - El workspace federado enviado al hook de Node.
+- **Hechos abiertos:**
+  - Qué evento de OpenCode equivale al fin de un subagente.
+  - Si hace falta reinyectar tras compactar: según la documentación, las entradas de instrucciones sobreviven.
+  - Si cabe en un cambio o se parte por evento.
+- **Hecho cuando:** en vivo en 2.5.1, una sesión reanudada recibe los cambios abiertos, una revisión lanzada como subagente deja su recibo y una compactación corre el hook de antes de compactar; cada caso tiene su test con eventos simulados.
+- **Depende de:** E1.151.
+
+### E1.153 — `opencode-windows-e2e`
+
+- **Origen:** O-17: ningún test de CI arranca la CLI real de OpenCode. Solo hay tests del instalador simulado (`tests/integration/installation-convergence.test.js`) y unitarios.
+- **Alcance:**
+  - Un job de CI en `ubuntu-latest` y `windows-latest` instala OpenCode 2.x con npm (`@opencode/cli`) y ospec con `setup:opencode` en una configuración aislada.
+  - Sin modelo, comprueba que el plugin queda activo y que OpenCode descubre los agentes, comandos y skills de ospec.
+  - La columna `opencode` de la matriz queda al día, con lo que solo se verificó en Linux.
+- **Hechos abiertos:**
+  - Fijar la versión de OpenCode o seguir la última.
+  - Si el job corre en cada PR o solo en las que tocan OpenCode, por el tiempo de CI.
+- **Hecho cuando:** el job pasa en los dos sistemas y falla si el plugin no carga.
+- **Depende de:** E1.152.
 
 ### E1.99 — `own-stack-skills`
 
