@@ -1,0 +1,317 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-session-start-race",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.143 opencode-session-start-race como cambio IDD",
+    "requested_at": "2026-12-16T22:28:02.136Z",
+    "kind": "bug",
+    "summary": "En OpenCode 2.x el plugin inyecta los cambios abiertos la primera vez que ve cada sesión raíz, también cuando OpenCode publica session.created antes de que el plugin se suscriba (opencode run --standalone en frío)",
+    "acceptance": "En vivo en OpenCode 2.5.1, opencode run --standalone en frío entrega los cambios abiertos en el primer turno; un test con un ctx simulado en el que session.created no llega a la suscripción inyecta una sola vez por el nuevo camino; si llegan los dos caminos no se inyecta dos veces; la entrada de 1.x no cambia"
+  },
+  "facts": {
+    "open": [
+      "Punto donde el plugin ve la sesión por primera vez: el hook prompt de ctx.session (verificado en vivo en 2.5.1 en frío; existe en los tipos desde 2.0.32), la primera execute.before (no llega en un turno sin herramientas) o ambos; y si session.created se mantiene como camino temprano con deduplicación",
+      "Runtime 2.x sin ctx.session.hook: seguir solo con session.created como hoy, o caer a la primera llamada a una herramienta",
+      "Cuánto dura el una vez: en memoria por proceso del plugin, de modo que un turno reanudado en un proceso nuevo (ospec auto) vuelve a inyectar y la entrada con la misma clave se sustituye (verificado en vivo: queda una sola), o persistido en disco; y si el respaldo de mensaje sintético (sin entradas de instrucciones) inyecta también desde el camino nuevo, lo que duplicaría mensajes al reanudar",
+      "Cómo distingue el camino nuevo una sesión raíz de la de un subagente: ctx.session.get como isRootSession, o el parentID de session.created; y si la lectura falla, no inyectar (como Stop) o inyectar igualmente",
+      "Qué corre una vez por sesión en el camino nuevo: solo la inyección, o también el proceso session-start, que bloquea la admisión del prompt mientras corre (11-17 ms medidos en vivo)",
+      "Si validate-opencode.js exige el hook prompt en el plugin generado, de modo que un plugin sin él no valide",
+      "Qué dicen después la fila de SessionStart de docs/target-capabilities.md y los specs hooks-runtime y hooks, y si E1.152 anota que el contexto al reanudar en un proceso nuevo queda cubierto"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/hooks-runtime/spec.md",
+      "openspec/specs/hooks/spec.md",
+      "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+      "scripts/configure/validate-opencode.js",
+      "scripts/lib/target-profiles/opencode-plugin.js",
+      "scripts/lib/target-profiles/opencode-plugin.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El camino nuevo es el hook prompt de ctx.session, que corre al admitir el prompt y antes del modelo; session.created sigue como camino temprano y un conjunto started por proceso evita inyectar dos veces",
+      "El una vez vive en memoria por proceso: un turno reanudado en un proceso nuevo vuelve a inyectar y la entrada ospec-open-changes se sustituye por clave (verificado en vivo en 2.5.1)",
+      "Sin entradas de instrucciones el hook prompt no hace nada: el mensaje sintético se duplicaría al reanudar, así que solo session.created lo manda",
+      "La sesión raíz se distingue con ctx.session.get (isRootSession); una sesión ilegible no recibe nada y no se vuelve a consultar en el proceso"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1205
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1205
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1205
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1206
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El plugin de OpenCode sigue saliendo de una sola fuente (PLUGIN_SOURCE en scripts/lib/target-profiles/opencode-plugin.js) y el golden lo copia tal cual"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El camino nuevo usa la API de plugins de OpenCode y el mismo binario ospec-hooks; no añade dependencias ni descargas"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "La inyección del contexto es local: el plugin llama al binario y a la API de la sesión, sin red"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "OpenCode 2.x recibe los cambios abiertos en el primer turno también con run --standalone en frío, como Claude con SessionStart"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1205,
+      "answer": "lo recomendado: 1) hook prompt de ctx.session y session.created como camino temprano, sin inyectar dos veces; 2) sin ctx.session.hook, solo session.created como hoy; 3) en memoria por proceso del plugin, un turno reanudado en un proceso nuevo refresca la entrada (se sustituye por clave), y sin entradas de instrucciones el camino nuevo no inyecta para no duplicar el mensaje sintético; 4) ctx.session.get como isRootSession, y si la lectura falla no se inyecta; 5) session-start y la inyección, una vez por sesión y proceso; 6) validate-opencode.js exige el hook prompt; 7) matriz «verificado en vivo en 2.5.1, también con run --standalone en frío; sin verificar en vivo en Windows», specs hooks-runtime y hooks con el camino del primer prompt, y E1.152 anota que el contexto al reanudar en un proceso nuevo queda cubierto",
+      "source": "user",
+      "resolved_at": "2026-12-16T23:08:33.106Z",
+      "resolved_turn": 1206
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-16T23:10:21.470Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-16T23:13:24.015Z",
+      "detail": {
+        "tree": "sha256:7c1dd41a1680ff43bbcd58c396047eb62db8548df2aa0ddff7c22e3b71800125",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-16T23:13:24.015Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:7c1dd41a1680ff43bbcd58c396047eb62db8548df2aa0ddff7c22e3b71800125",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-16T23:13:53.856Z"
+    }
+  ],
+  "base": "a1225763346b2d551c10d09869107d3c90e03475",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:0b3b4ae03fec65ab6b1c37c4fd77d1db285702693f0bdd89cbef837fde3cad70",
+      "tree": "sha256:55764ec7eec705a2b1b1b6cb6ece7ceb3a0b77c6328d305c754560dce5441367",
+      "recorded_at": "2026-12-16T23:09:22.831Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ba84b31c31dafb6887b0075efd7e5db0b719cba31d8556d1bc1a10f7eef6659c",
+      "tree": "sha256:d31e34cb56b19542f592248be99de3cb6c8af2fd3bd20adcd618e40d9c6bb158",
+      "recorded_at": "2026-12-16T23:10:21.470Z",
+      "tests": 28,
+      "tests_passed": 28,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "a1225763346b2d551c10d09869107d3c90e03475",
+      "mount": "sha256:9708f0054893dcdd13c439b38b74f6a1bf9115f6de335ea2aaacbca7518271c3",
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:c3de08f758d7b7a977e4fb26f1102372e42356e9bacdba038986470e665ef592",
+      "tree": "sha256:d31e34cb56b19542f592248be99de3cb6c8af2fd3bd20adcd618e40d9c6bb158",
+      "recorded_at": "2026-12-16T23:10:21.470Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "a1225763346b2d551c10d09869107d3c90e03475",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0aa3cc39ab763d5b47cc5c9ddca4be77105fc51129a96c903ff90199fe74cb2b",
+      "tree": "sha256:d31e34cb56b19542f592248be99de3cb6c8af2fd3bd20adcd618e40d9c6bb158",
+      "recorded_at": "2026-12-16T23:10:21.470Z",
+      "tests": 25,
+      "tests_passed": 25,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f906c9f68d4e3144680320e6116a9c71d8d938a8cb23c8342bf9ec56af969c1d",
+      "tree": "sha256:7c1dd41a1680ff43bbcd58c396047eb62db8548df2aa0ddff7c22e3b71800125",
+      "recorded_at": "2026-12-16T23:13:24.015Z",
+      "tests": 5502,
+      "tests_passed": 5496,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:86f66a4d95731bb5bd1e5540a4bca7e50a0e3f100a52f8d5f12126d65e87ad79",
+      "tree": "sha256:7c1dd41a1680ff43bbcd58c396047eb62db8548df2aa0ddff7c22e3b71800125",
+      "recorded_at": "2026-12-16T23:13:24.015Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:7c1dd41a1680ff43bbcd58c396047eb62db8548df2aa0ddff7c22e3b71800125",
+      "recorded_at": "2026-12-16T23:13:24.015Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8776c5a72fd7f0056b32ab807467aac215c5bfc726dc69baa2cde48b5acfa762",
+      "tree": "sha256:7c1dd41a1680ff43bbcd58c396047eb62db8548df2aa0ddff7c22e3b71800125",
+      "recorded_at": "2026-12-16T23:13:24.015Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5023cba049bc5ccf75a98585245acf3ee674e0d95ea3a226f183eda76751fc98",
+      "tree": "sha256:7c1dd41a1680ff43bbcd58c396047eb62db8548df2aa0ddff7c22e3b71800125",
+      "recorded_at": "2026-12-16T23:13:24.015Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-16T23:13:53.856Z"
+}

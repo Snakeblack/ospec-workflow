@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - El roadmap anota en E1.30 el flake de Windows en main tras v2.207.0: un test de pre-tool-use-auto.test.js recibió deny por ETIMEDOUT del lanzador, por contención en la fase paralela, y el siguiente paso posible es pasar los tres tests auto a SERIAL_TESTS o darles más plazo solo en los tests (windows-flake-auto-permission)
 - El roadmap añade la paridad de OpenCode 2.x con Claude, de E1.143 a E1.153, por delante de E1.123: contexto de inicio en `opencode run --standalone`, permisos de los agentes, tiempo límite del hook, respaldo interpretado sin binario, escritura segura de la configuración, `ospec auto` en Windows, `doctor`, subagentes en segundo plano, desinstalación y router, eventos y una e2e con la CLI real en CI. El informe de la auditoría, con OpenCode 2.5.1 probado en vivo, está en `docs/analysis/2026-12-16-opencode-parity-audit.md` (opencode-parity-roadmap)
 
+### Fixed
+- En OpenCode 2.x el plugin inyecta los cambios abiertos la primera vez que ve cada sesión raíz, también cuando OpenCode publica session.created antes de que el plugin se suscriba (opencode run --standalone en frío) (opencode-session-start-race)
+
 ## [2.207.0] - 2026-12-15
 
 ### Added

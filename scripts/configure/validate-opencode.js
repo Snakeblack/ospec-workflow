@@ -327,6 +327,12 @@ function validatePlugin(root, errors) {
   if (!text.includes("stop_hook_active") || !text.includes('answer.decision === "block"') || !text.includes("hookSpecificOutput.additionalContext")) {
     addError(errors, `${rel} must send the Stop hook's request to continue as the next prompt and inject the session-start context (E1.51)`);
   }
+  // E1.143: a cold `opencode run --standalone` publishes session.created
+  // before the plugin subscribes, so the first prompt of each root session
+  // carries the open changes too.
+  if (!text.includes('session.hook("prompt"')) {
+    addError(errors, `${rel} must inject the open changes at the first prompt of a root session (ctx.session.hook("prompt"), E1.143)`);
+  }
   // session-start resolves skills/ from plugin_root; without it the binary
   // falls back to the plugin host's process cwd (the opencode server's) and
   // fails with "no SKILL.md files found in required skills root".

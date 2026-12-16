@@ -346,6 +346,33 @@ async function setupOspecWorkflow(ctx) {
       event.result = redacted;
     }
   });
+  // E1.143: the root sessions whose open changes this process injected, by
+  // either path, and the sessions the prompt hook already looked at. Once per
+  // session and process: a session resumed in a new process gets the list
+  // again, and the keyed instructions entry replaces the previous one
+  // (verified live on 2.5.1).
+  const started = new Set();
+  const prompted = new Set();
+  if (ctx.session && typeof ctx.session.hook === "function") {
+    await ctx.session.hook("prompt", async (input) => {
+      const sessionID = input && input.sessionID;
+      const entry = ctx.session.instructions && ctx.session.instructions.entry;
+      // Without instructions entries the context is a synthetic message, which
+      // a resumed session would get twice: only session.created sends it.
+      if (typeof sessionID !== "string" || !sessionID || prompted.has(sessionID) || !entry || typeof entry.put !== "function") {
+        return;
+      }
+      prompted.add(sessionID);
+      if (!(await isRootSession(() => ctx.session.get({ sessionID }))) || started.has(sessionID)) {
+        return;
+      }
+      started.add(sessionID);
+      const context = sessionStart(directory, sessionID);
+      if (context) {
+        await injectContext(ctx, sessionID, context);
+      }
+    });
+  }
   const controller = new AbortController();
   void (async () => {
     try {
@@ -353,6 +380,12 @@ async function setupOspecWorkflow(ctx) {
         if (event && event.type === "session.created") {
           const data = event.data || {};
           const rootID = !data.parentID && typeof data.sessionID === "string" ? data.sessionID : "";
+          if (rootID && started.has(rootID)) {
+            continue;
+          }
+          if (rootID) {
+            started.add(rootID);
+          }
           const context = sessionStart(directory, rootID);
           if (context && rootID) {
             await injectContext(ctx, rootID, context);

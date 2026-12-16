@@ -537,3 +537,79 @@ test("v2 without instructions entries injects the open changes as a synthetic me
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(sent, [{ sessionID: "ses_root", text: "ospec: fix-a is open" }]);
 });
+
+// E1.143: in a cold `opencode run --standalone` (OpenCode 2.5.1) the plugin
+// subscribes after session.created is published, so the first prompt of each
+// root session carries the open changes instead.
+function promptContext({ events = [], sessions = { ses_root: ROOT_SESSION, ses_child: CHILD_SESSION }, entries = true } = {}) {
+  const sent = [];
+  const prompts = [];
+  const session = {
+    hook: async (name, callback) => {
+      if (name === "prompt") prompts.push(callback);
+    },
+    get: async ({ sessionID }) => {
+      if (!sessions[sessionID]) throw new Error("no such session");
+      return sessions[sessionID];
+    },
+    synthetic: async (request) => { sent.push(["synthetic", request]); },
+  };
+  if (entries) {
+    session.instructions = { entry: { put: async (request) => { sent.push(["instructions", request]); } } };
+  }
+  const ctx = { ...fakeContext(), event: { subscribe: () => (async function* () { yield* events; })() }, session };
+  const prompt = (sessionID) => {
+    assert.equal(prompts.length, 1, "setup must register one session prompt hook");
+    return prompts[0]({ sessionID, messageID: `msg_${sessionID}`, prompt: { text: "hi" }, delivery: "immediate" });
+  };
+  return { ctx, sent, prompt };
+}
+
+const sessionStartCalls = (calls) => calls.filter((call) => call.subcommand === "session-start").map((call) => call.input.session_id);
+
+test("v2 injects the open changes at the first prompt of a root session whose session.created never reached the plugin", async (t) => {
+  const { mod, calls } = await loadPluginWithStub(t, () => ({ status: 0, stdout: CONTEXT }));
+  const { ctx, sent, prompt } = promptContext();
+  await mod.default.setup(ctx);
+
+  for (const sessionID of ["ses_root", "ses_child", "ses_gone", "ses_root"]) await prompt(sessionID);
+
+  assert.deepEqual(sent, [["instructions", { sessionID: "ses_root", key: "ospec-open-changes", value: "ospec: fix-a is open" }]]);
+  assert.deepEqual(sessionStartCalls(calls), ["ses_root"], "a subagent or an unreadable session gets nothing, and a root session only once");
+});
+
+test("v2 injects once per root session when both session.created and the first prompt reach the plugin, in either order", async (t) => {
+  const { mod, calls } = await loadPluginWithStub(t, () => ({ status: 0, stdout: CONTEXT }));
+  let release;
+  const late = new Promise((resolve) => { release = resolve; });
+  const sessions = { ses_early: { id: "ses_early" }, ses_late: { id: "ses_late" } };
+  const { ctx, sent, prompt } = promptContext({ sessions });
+  ctx.event = {
+    subscribe: () => (async function* () {
+      yield { type: "session.created", data: { sessionID: "ses_early" } };
+      await late;
+      yield { type: "session.created", data: { sessionID: "ses_late" } };
+    })(),
+  };
+  await mod.default.setup(ctx);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  await prompt("ses_early");
+  await prompt("ses_late");
+  release();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(sent.map(([, request]) => request.sessionID), ["ses_early", "ses_late"]);
+  assert.deepEqual(sessionStartCalls(calls), ["ses_early", "ses_late"]);
+});
+
+test("v2 leaves the first prompt alone on a runtime without instructions entries, so a resumed session gets no second synthetic message", async (t) => {
+  const { mod, calls } = await loadPluginWithStub(t, () => ({ status: 0, stdout: CONTEXT }));
+  const { ctx, sent, prompt } = promptContext({ entries: false });
+  await mod.default.setup(ctx);
+
+  await prompt("ses_root");
+
+  assert.deepEqual(sent, []);
+  assert.deepEqual(sessionStartCalls(calls), []);
+});
