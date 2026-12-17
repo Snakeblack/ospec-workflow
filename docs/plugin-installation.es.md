@@ -301,7 +301,23 @@ dist/claude-marketplace/
       hooks/
       scripts/
       .mcp.json
+    ospec-workflow-mod/
+      .claude-plugin/
+        plugin.json
+      hooks/
+        hooks.json
+        register.ts
 ```
+
+#### Mod opcional de Claude Code (`ospec-workflow-mod`)
+
+El marketplace lista también `ospec-workflow-mod`, un plugin opcional con un mod de Claude Code: un módulo que su `hooks/hooks.json` declara en `modules` y que cargan Claude Code 2.1.286 y posteriores. Por ahora hace una sola cosa: al arrancar cada sesión, da a `OSPEC_CLAUDE_MOD` su versión para todos los procesos que la sesión lanza, así que `ospec doctor` lanzado desde la sesión (`! ospec doctor`) muestra `claude/claude-mod` como `ok`. ospec funciona igual sin él: ninguna garantía depende de él y ningún instalador lo instala.
+
+```powershell
+claude plugin install ospec-workflow-mod@ospec-tools
+```
+
+Depende de `ospec-workflow`, que la misma orden instala si falta. Actualízalo con `claude plugin update ospec-workflow-mod@ospec-tools`, porque `npm run setup:claude` solo actualiza `ospec-workflow`. Fuera de una sesión de Claude Code, con `claude --safe-mode` o con una Claude Code anterior a 2.1.286, `ospec doctor` lo da como `info`, instalado pero no activo. Las versiones probadas de 2.1.200 a 2.1.285 cargan el plugin sin error e ignoran su módulo. Lo que hace cada versión con los mods, probado en vivo, está en [la matriz de capacidades](target-capabilities.md#10-mods-de-claude-code-e180).
 
 ### GitHub Copilot CLI / coding agent
 

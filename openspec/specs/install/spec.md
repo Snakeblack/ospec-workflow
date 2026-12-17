@@ -96,17 +96,24 @@ dist/claude-marketplace/
         hooks/
         lib/
       skills/
+    ospec-workflow-mod/    # optional Claude Code mod (REQ-install-048)
+      .claude-plugin/
+        plugin.json
+      hooks/
+        hooks.json
+        register.ts
 ```
 
-The `marketplace.json` registers `name: "ospec-tools"` and lists one plugin entry with `name: "ospec-workflow"` and `source: "./plugins/ospec-workflow"`.
+The `marketplace.json` registers `name: "ospec-tools"` and lists the plugin entry with `name: "ospec-workflow"` and `source: "./plugins/ospec-workflow"`, followed, when the source has `mods/claude/ospec-workflow-mod/`, by the entry with `name: "ospec-workflow-mod"` and `source: "./plugins/ospec-workflow-mod"`.
 
 ### 2.2 Build Sequence
 
 1. Resolve and validate `outDir` with `assertSafeOutDir`.
 2. `fs.rmSync(outDir, { recursive: true, force: true })` — full wipe of any prior build.
 3. Call `runConfigure({ target: "claude", outDir: pluginDir, validate: true })` to generate the plugin tree into `dist/claude-marketplace/plugins/ospec-workflow/`.
-4. Write `dist/claude-marketplace/.claude-plugin/marketplace.json` with owner and plugin metadata.
-5. Return `{ outDir, pluginDir, exitCode, validation }`.
+4. Copy the mod into `dist/claude-marketplace/plugins/ospec-workflow-mod/` as REQ-install-048 says, when the source has it.
+5. Write `dist/claude-marketplace/.claude-plugin/marketplace.json` with owner and plugin metadata.
+6. Return `{ outDir, pluginDir, modDir, exitCode, validation }`, with `modDir` `null` without the mod.
 
 If `validate: false` is passed, the plugin validator is skipped. Validation is enabled by default in the production path.
 
@@ -310,6 +317,7 @@ Cover `assertSafeOutDir` boundary conditions and `buildClaudeMarketplace` core b
 - MUST allow re-running against a directory containing `.claude-plugin/marketplace.json`.
 - MUST write `.claude-plugin/marketplace.json` and set `pluginDir` to `<out>/plugins/<pluginName>`.
 - MUST leave pre-existing data untouched when `assertSafeOutDir` throws (no partial writes).
+- MUST publish the mod of REQ-install-048 as the second entry, and only the main plugin from a source without it, keeping the `ospec-workflow` entry unchanged when a rebuild adds or drops the mod.
 
 ### 6.2 Real-Repo Integration Tests (`real-repo.test.js`)
 
@@ -1554,3 +1562,25 @@ OpenCode resolves relative `instructions` globs against the active project works
 - THEN skills MUST be installed under `<repo>/.opencode/skills/` and NOT under `<repo>/skills/`
 - AND `<repo>/opencode.jsonc` MUST be updated in place with user settings preserved, V1 MCP entries migrated to `mcp.servers`, and `.opencode/instructions/*.md` added without duplicates
 - AND `<repo>/opencode.json` MUST NOT be created alongside `opencode.jsonc`
+
+### Requirement: The Claude Code Mod Is An Optional Second Plugin {#REQ-install-048}
+
+`ospec-workflow-mod` (E1.80) MUST be a second plugin of the `ospec-tools` marketplace, built from `mods/claude/ospec-workflow-mod/` and loaded only by Claude Code 2.1.286 or later, the first that loads a plugin's `modules` by default. No other target, installer or check of ospec MUST depend on it, and `setup:claude` MUST NOT install it: the user installs it with `claude plugin install ospec-workflow-mod@ospec-tools`, which also installs `ospec-workflow` through its dependency.
+
+- **Source**: `hooks/hooks.json` MUST hold an empty `hooks` record beside `modules: ["./register.ts"]`, since Claude Code 2.1.200 to 2.1.240 refuse a hooks file without that record and mark the plugin `hook-load-failed`, while with it they load the plugin and ignore `modules`. Its `.claude-plugin/plugin.json` MUST NOT state a version, so the release bumps no file of its own.
+- **Build**: `buildClaudeMarketplace` MUST copy the source to `plugins/ospec-workflow-mod/` without `tests/` and without the `.claude-plugin/types/` that Claude Code writes beside a mod it loads from a folder, add the source's `LICENSE` and `NOTICE` as for the main plugin, give its manifest the main manifest's `version` and `dependencies: [<pluginName>]`, and list it after the main plugin with its manifest's description. A source without the mod MUST build the marketplace with the main plugin alone.
+- **Module**: on `session.start`, `register.ts` MUST set `OSPEC_CLAUDE_MOD` to the `version` of its own manifest, or to `unknown` when that cannot be read, so every process the session starts after it carries the variable. It MUST make no network call; ospec works the same without the variable, and `ospec doctor` reports it as `claude-mod` (REQ-idd-019).
+
+#### Scenario: The marketplace publishes the mod with the release's version
+
+- GIVEN a source whose `.claude-plugin/plugin.json` states version 9.8.7 and that holds the mod
+- WHEN the Claude marketplace is built
+- THEN `marketplace.json` MUST list `ospec-workflow` and then `ospec-workflow-mod`
+- AND the published mod's manifest MUST state version 9.8.7 and depend on `ospec-workflow`
+- AND the published mod MUST hold neither `tests/` nor `.claude-plugin/types/`
+
+#### Scenario: Claude Code accepts the published mod
+
+- GIVEN the claude CLI on PATH
+- WHEN `claude plugin validate --strict --json` reads the published mod and `claude plugin test` runs the mod's source
+- THEN the validation MUST report no issue and the mod's tests MUST pass

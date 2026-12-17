@@ -16,6 +16,10 @@ openspec/workspace.yaml
 dist/
 coverage/
 
+# What Claude Code writes beside a mod it loads from a folder.
+mods/claude/*/.claude-plugin/types/
+mods/claude/*/tsconfig.json
+
 # Node
 node_modules/
 npm-debug.log*

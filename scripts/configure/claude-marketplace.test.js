@@ -6,7 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const { assertSafeOutDir, buildClaudeMarketplace } = require("./claude-marketplace.js");
+const { MOD_NAME, assertSafeOutDir, buildClaudeMarketplace } = require("./claude-marketplace.js");
 
 const SOURCE = path.join(__dirname, "__fixtures__", "source");
 
@@ -152,6 +152,96 @@ test("the marketplace build refuses a source without LICENSE and keeps the previ
 
   assert.throws(() => buildFrom(source, out), /LICENSE/);
   assert.equal(fs.readFileSync(path.join(out, ".claude-plugin", "marketplace.json"), "utf8"), "{}");
+});
+
+// E1.80: the optional Claude Code mod, published as a second plugin.
+const MOD_SOURCE = path.join(__dirname, "..", "..", "mods", "claude", MOD_NAME);
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+// A source with the main manifest at `version`, the legal files and the
+// repository's mod, plus the types Claude Code writes beside a mod it loads.
+function modSource(t, version) {
+  const source = legalSource(t, { LICENSE: "MIT License\n", NOTICE: "Third-party notices\n" });
+  const manifest = path.join(source, ".claude-plugin", "plugin.json");
+  fs.writeFileSync(manifest, JSON.stringify({ ...readJson(manifest), version }));
+  const mod = path.join(source, "mods", "claude", MOD_NAME);
+  fs.cpSync(MOD_SOURCE, mod, { recursive: true });
+  fs.mkdirSync(path.join(mod, ".claude-plugin", "types", "claude-code"), { recursive: true });
+  fs.writeFileSync(path.join(mod, ".claude-plugin", "types", "claude-code", "index.d.ts"), "// written by Claude Code\n");
+  fs.writeFileSync(path.join(mod, "tsconfig.json"), '{ "extends": "./.claude-plugin/types/tsconfig.json" }\n');
+  return source;
+}
+
+test("the marketplace publishes the mod as a second plugin with the main version and a dependency on the main plugin", (t) => {
+  const source = modSource(t, "9.8.7");
+  const result = buildFrom(source, path.join(tmp(t), "build"));
+
+  const marketplace = readJson(path.join(result.outDir, ".claude-plugin", "marketplace.json"));
+  assert.deepEqual(
+    marketplace.plugins.map((plugin) => [plugin.name, plugin.source]),
+    [["ospec-workflow", "./plugins/ospec-workflow"], [MOD_NAME, `./plugins/${MOD_NAME}`]],
+  );
+  const own = readJson(path.join(MOD_SOURCE, ".claude-plugin", "plugin.json"));
+  assert.equal(marketplace.plugins[1].description, own.description);
+  assert.equal(marketplace.plugins[1].license, "SEE LICENSE IN LICENSE");
+
+  assert.equal(result.modDir, path.join(result.outDir, "plugins", MOD_NAME));
+  const manifest = readJson(path.join(result.modDir, ".claude-plugin", "plugin.json"));
+  assert.deepEqual(manifest, { ...own, version: "9.8.7", dependencies: ["ospec-workflow"] });
+  for (const file of [path.join("hooks", "hooks.json"), path.join("hooks", "register.ts")]) {
+    assert.equal(fs.readFileSync(path.join(result.modDir, file), "utf8"), fs.readFileSync(path.join(MOD_SOURCE, file), "utf8"), file);
+  }
+  assert.equal(fs.readFileSync(path.join(result.modDir, "LICENSE"), "utf8"), "MIT License\n");
+  assert.equal(fs.readFileSync(path.join(result.modDir, "NOTICE"), "utf8"), "Third-party notices\n");
+  assert.equal(fs.existsSync(path.join(result.modDir, "tests")), false, "the mod's tests are not published");
+  assert.equal(fs.existsSync(path.join(result.modDir, ".claude-plugin", "types")), false, "the types Claude Code writes are not published");
+  assert.equal(fs.existsSync(path.join(result.modDir, "tsconfig.json")), false, "the tsconfig.json Claude Code writes is not published");
+  assert.equal(readJson(path.join(source, "mods", "claude", MOD_NAME, ".claude-plugin", "plugin.json")).version, undefined, "the build writes nothing in the source");
+});
+
+test("the mod depends on the plugin the marketplace builds", (t) => {
+  const source = modSource(t, "1.2.3");
+  const result = buildClaudeMarketplace({ source, out: path.join(tmp(t), "build"), validate: false, marketplaceName: "m", pluginName: "p" }, STUB_DEPS);
+  assert.deepEqual(readJson(path.join(result.modDir, ".claude-plugin", "plugin.json")).dependencies, ["p"]);
+});
+
+test("a source without the mod builds the marketplace with the main plugin alone", (t) => {
+  const result = buildFrom(legalSource(t, { LICENSE: "MIT License\n" }), path.join(tmp(t), "build"));
+  const marketplace = readJson(path.join(result.outDir, ".claude-plugin", "marketplace.json"));
+  assert.deepEqual(marketplace.plugins.map((plugin) => plugin.name), ["ospec-workflow"]);
+  assert.equal(result.modDir, null);
+  assert.equal(fs.existsSync(path.join(result.outDir, "plugins", MOD_NAME)), false);
+});
+
+// Clients that added the marketplace before the mod read the same entry for
+// ospec-workflow after it, and a build without the mod drops it again.
+test("rebuilding over a marketplace without the mod keeps the ospec-workflow entry and only adds the mod", (t) => {
+  const out = path.join(tmp(t), "build");
+  const before = buildFrom(legalSource(t, { LICENSE: "MIT License\n" }), out);
+  const [main] = readJson(path.join(before.outDir, ".claude-plugin", "marketplace.json")).plugins;
+
+  const after = buildFrom(modSource(t, "1.0.0"), out);
+  const plugins = readJson(path.join(after.outDir, ".claude-plugin", "marketplace.json")).plugins;
+  assert.deepEqual(plugins[0], main);
+  assert.deepEqual(plugins.map((plugin) => plugin.name), ["ospec-workflow", MOD_NAME]);
+
+  const back = buildFrom(legalSource(t, { LICENSE: "MIT License\n" }), out);
+  assert.deepEqual(readJson(path.join(back.outDir, ".claude-plugin", "marketplace.json")).plugins, [main]);
+  assert.equal(fs.existsSync(path.join(out, "plugins", MOD_NAME)), false, "the rollback build leaves no mod behind");
+});
+
+// Claude Code 2.1.200 to 2.1.240 refuse a hooks.json without the `hooks`
+// record and mark the plugin hook-load-failed; with an empty one they load it
+// and ignore `modules` (tested live on 2026-12-17).
+test("the repository's mod loads only its module, behind an empty hooks record, and has no version of its own", () => {
+  assert.deepEqual(readJson(path.join(MOD_SOURCE, "hooks", "hooks.json")), { hooks: {}, modules: ["./register.ts"] });
+  const own = readJson(path.join(MOD_SOURCE, ".claude-plugin", "plugin.json"));
+  assert.equal(own.name, MOD_NAME);
+  assert.equal(own.version, undefined, "the build gives it the main manifest's version");
+  assert.deepEqual(own.dependencies, ["ospec-workflow"]);
 });
 
 test("INSTALL-026: marketplace build fails closed when attribution sentinels are stale", (t) => {

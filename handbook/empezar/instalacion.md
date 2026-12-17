@@ -37,6 +37,16 @@ Queda en `~/.claude/rules/ospec-workflow.md` (o bajo `CLAUDE_CONFIG_DIR`, si lo 
 
 Si editaste el router, `install`, `off` y `remove` se niegan a tocarlo; `--force` lo permite.
 
+### Mod opcional
+
+Con Claude Code 2.1.286 o posterior puedes añadir `ospec-workflow-mod`, un plugin aparte del mismo marketplace con un mod de Claude Code. Por ahora solo marca cada sesión con `OSPEC_CLAUDE_MOD`, y `! ospec doctor` lo muestra activo. ospec funciona igual sin él, y ningún instalador lo añade:
+
+```bash
+claude plugin install ospec-workflow-mod@ospec-tools
+```
+
+Si falta `ospec-workflow`, lo instala también. `npm run setup:claude` no lo actualiza: usa `claude plugin update ospec-workflow-mod@ospec-tools`.
+
 ---
 
 ## Cualquier herramienta, desde una copia del repositorio

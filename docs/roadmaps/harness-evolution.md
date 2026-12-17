@@ -201,7 +201,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.77** | `change-request-log` (R9: el CLI escribe en `change.md`, en la sección `Request and answers`, la petición literal y cada respuesta del usuario a un gate o a una retracción, numerada, con su fecha y su fuente; los encargos de `review-trust` y `review-correction` la citan por referencia; primer paso de E3.7; en v2.182.0) | feature |
 | `done` | **E1.78** | `docs-figures-drift` (R12: `scripts/docs-figures.test.js` compara las cifras públicas de gates, targets y revisores con su fuente; quickstart en inglés en `docs/en/quickstart.md`; todas las skills con `MIT AND Commons-Clause`; `NOTICE` con los avisos MIT de gentle-ai, ECC y Caveman, y el plugin del marketplace con `LICENSE` y `NOTICE`; en v2.182.1) | docs |
 | `done` | **E1.79** | `risk-level` (R1: cada cambio IDD con la intención resuelta tiene un nivel `passive`, `standard` o `high` que el CLI calcula en cada lectura con la tabla de `internal/iddsession/catalog.json`, en JS y en Go: `passive` para `docs`, `standard` para los demás tipos y `high` con `public-contract`, `persistent-data` o `security-boundary`; `ospec record risk --level <standard\|high> --reason <texto>` lo sube y guarda solo la subida, en `risk_raise`; bajarlo termina con `risk-lowered`, el nivel y lo que lo sostiene, y solo una retracción baja la parte de las señales; `next`, `status`, `signals` y `record` devuelven `risk`, y la línea de `signals` añade `; risk <nivel>` tras el suelo; la pregunta obligatoria de E1.75 lee `high`, también cuando lo sube el modelo, y la delegación sigue fuera en `docs` y `passive`; un corpus en `internal/testdata/risk-level/` fija el nivel en los dos lenguajes; REQ-idd-035) | feature |
-| `pending` | **E1.80** | `claude-mod-companion` (M0: plugin compañero opcional `ospec-workflow-mod`, solo con mods de Claude, tras probar en vivo sus límites) | feature |
+| `done` | **E1.80** | `claude-mod-companion` (M0: `ospec-workflow-mod`, segundo plugin del marketplace `ospec-tools`, con `dependencies: ["ospec-workflow"]` y un módulo que al arrancar la sesión da a `OSPEC_CLAUDE_MOD` su versión; la build lo copia de `mods/claude/ospec-workflow-mod/` con la versión del manifiesto principal y solo se instala a mano con `claude plugin install ospec-workflow-mod@ospec-tools`; `ospec doctor` gana `claude/claude-mod`, `ok` con la variable e `info` instalado sin ella, nunca un aviso; las pruebas en vivo, con su versión de Claude Code, en la sección 10 de `docs/target-capabilities.md`: Claude Code 2.1.286 es la primera que carga mods por defecto; REQ-install-048 y REQ-idd-019) | feature |
 | `pending` | **E1.81** | `claude-mod-change-band` (M1: banda sobre el prompt con el cambio activo, su nivel, lo pendiente y el gate abierto, y avisos al abrirse un gate o fallar un check; sustituye a R8) | feature |
 | `pending` | **E1.82** | `gate-dialog-provenance` (M2: en Claude, la respuesta a un gate por el diálogo nativo queda con la fuente `user-dialog` si la registra la capa de hooks y mods; sustituye a R7) | feature |
 | `pending` | **E1.83** | `acceptance-verify` (R3: en riesgo `high`, un verificador de solo lectura deriva sus pruebas del pedido congelado y las corre contra la base y la cabeza) | feature |
@@ -1622,6 +1622,12 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
   - Un plugin aparte, `ospec-workflow-mod`, con `dependencies: ["ospec-workflow"]` y solo `modules`, en el mismo marketplace. Avisa de que está activo con `$.env.set("OSPEC_CLAUDE_MOD")`, y `ospec doctor` muestra su estado.
 - **Targets:** solo Claude Code.
 - **Hecho cuando:** las pruebas en vivo quedan anotadas con su versión de Claude Code; con el plugin instalado, `ospec doctor` lo ve activo; sin él, o con `--safe-mode`, nada cambia.
+- **Decidido en el gate `open-facts`** (2026-12-17, las recomendadas):
+  - `ospec doctor` da `claude/claude-mod`: `ok` con la versión cuando `OSPEC_CLAUDE_MOD` está en su entorno; `info` con la causa y la acción cuando `installed_plugins.json` tiene `ospec-workflow-mod@<marketplace>` sin la variable (fuera de una sesión de Claude, con `--safe-mode` o con una Claude anterior a 2.1.286), y ninguna línea sin instalar. Nunca avisa ni falla.
+  - Se instala solo a mano, con `claude plugin install ospec-workflow-mod@ospec-tools`, que trae también `ospec-workflow` por `dependencies` (probado en 2.1.346); `setup:claude` no gana ningún flag.
+  - El código vive en `mods/claude/ospec-workflow-mod/`, con el módulo en `.ts` como los ejemplos oficiales y sus tests de `claude plugin test`. `buildClaudeMarketplace` lo copia a `plugins/ospec-workflow-mod/` con la versión del manifiesto principal, sin ruta nueva en `RELEASE_PATHS`.
+  - `hooks.json` lleva `"hooks": {}` junto a `modules`: con solo `modules`, Claude Code 2.1.200 a 2.1.240 marcan el plugin `hook-load-failed`.
+  - Las pruebas en vivo van con su resultado y su versión en la sección 10 de `docs/target-capabilities.md`. Las que piden una sesión interactiva o más de 10 minutos se hicieron en una sesión conducida con tmux, y ninguna quedó sin verificar.
 
 ### E1.81 — `claude-mod-change-band` (M1)
 
@@ -1631,6 +1637,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Alcance:** una banda sobre el prompt, leída de `ospec status --json`, con el cambio, su nivel, las obligaciones pendientes y el gate abierto, y un aviso cuando se abre un gate o falla un check. `notify` no funciona en Desktop ni en VS Code: allí solo queda la banda.
 - **Targets:** Claude Code en terminal, Desktop y VS Code.
 - **Hecho cuando:** la banda refleja el estado tras cada orden del CLI; sin cambio abierto no aparece; un fallo del mod no afecta al CLI.
+- **Probado en E1.80:** los mods cargan desde Claude Code 2.1.286 y nunca con `--safe-mode`; la banda va en `ospec-workflow-mod`.
 
 ### E1.82 — `gate-dialog-provenance` (M2)
 
@@ -1643,6 +1650,10 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
   - Un diálogo admite hasta 4 preguntas: un `open-facts` de 5 a 7 categorías necesita dos diálogos o el texto. En los demás hosts, o sin el mod, sigue el gate en texto.
 - **Targets:** solo Claude Code.
 - **Hecho cuando:** una respuesta por el diálogo queda `user-dialog` sin fin de turno; una escrita por el modelo o resuelta por inactividad, no; `record gate --source user-dialog` desde el agente se rechaza.
+- **Probado en E1.80** (2.1.346, sección 10 de `docs/target-capabilities.md`):
+  - Unas `answers` escritas por el modelo no se saltan el diálogo, y el resultado trae lo que elige el usuario.
+  - `$.ui.ask` no se resuelve por inactividad.
+  - El resultado de AskUserQuestion lleva `afkTimeoutMs` solo cuando el diálogo se resolvió por inactividad, así que un resultado con ese campo no da `user-dialog`.
 
 ### E1.83 — `acceptance-verify` (R3)
 
@@ -1672,6 +1683,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Alcance:** `agent.spawn` da el `agentId` de cada worker y el mod le asocia su superficie; `tool.call` deniega Edit y Write fuera de ella y falla en cerrado con `.catch`. Las escrituras por Bash lo esquivan, así que la comprobación del diff de E4.13 sigue siendo la autoridad. Sin mods, el PreToolUse en Go puede limitar por tipo de agente, porque recibe `agent_id` y `agent_type`.
 - **Targets:** solo Claude Code.
 - **Hecho cuando:** un worker que edita fuera de su superficie recibe la denegación, y sin el mod la comprobación del diff lo rechaza igual.
+- **Probado en E1.80:** en `tool.call` el hilo principal trae `agentId` `undefined` (2.1.346), así que la superficie solo se asocia a los subagentes. Con uno y con dos agentes en segundo plano a la vez, cada llamada lleva el `agentId` que devolvió su `agent.spawn`.
 
 ### E1.86 — `claude-mod-context-brake` (M4)
 
@@ -1680,6 +1692,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Alcance:** el mod lee el contexto real con `$.session.usage` y `turn.step`. Pasado un umbral, añade una nota con `$.session.append` o propone que la siguiente unidad la haga un worker. El dato es el del último request y falta justo tras compactar.
 - **Targets:** solo Claude Code.
 - **Hecho cuando:** pasado el umbral, la propuesta aparece una vez por unidad, y tras compactar no se dispara sin dato.
+- **Probado en E1.80:** los mods cargan desde Claude Code 2.1.286 y nunca con `--safe-mode`; sin el mod, el umbral sigue siendo el estimado.
 
 ### E1.87 — `claude-mod-spawn-brief` (M5)
 
@@ -1688,6 +1701,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Alcance:** en `agent.spawn`, el mod añade al encargo el cambio, sus obligaciones, su superficie y la referencia literal de E1.77 («`change.md`, respuesta 2»). Solo añade; nunca quita nada del encargo.
 - **Targets:** solo Claude Code.
 - **Hecho cuando:** el encargo de un worker o de un revisor de ospec lleva esos datos sin que el agente principal los copie, y los subagentes ajenos a ospec no cambian.
+- **Probado en E1.80:** los mods cargan desde Claude Code 2.1.286 y nunca con `--safe-mode`; sin el mod, el encargo lo copia el agente principal, como hoy.
 
 ### E1.88 — `js-typecheck` (R13)
 

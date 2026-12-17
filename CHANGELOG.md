@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Plugin compañero opcional ospec-workflow-mod (solo mods de Claude Code) en el marketplace ospec-tools, que avisa de que está activo con OSPEC_CLAUDE_MOD y que ospec doctor muestra; con las pruebas en vivo de la API de mods anotadas con su versión de Claude Code (claude-mod-companion)
+
 ## [2.210.0] - 2026-12-17
 
 ### Added

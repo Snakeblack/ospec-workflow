@@ -224,3 +224,38 @@ ospec conoce tiers, no modelos ([ADR 0017](architecture/decisions/0017-vocabular
 | antigravity | los alias conocidos (`pro`, `inherit`, `flash`, `flash_lite`), la forma de un alias (minúsculas y `_`) y los niveles de `agy --help` en su entrada | compara con los alias conocidos, porque `agy models` lista solo IDs concretos y nunca los alias del frontmatter (verificado en vivo en agy 1.5.32): `warn` por cada nombre fuera de ellos, con `npm run setup:antigravity -- --model <tier>=<alias>` | con forma de alias se escribe, también uno nuevo, sin cambiar código; si no, como un ID concreto, que hace al cargador saltarse el agente, se omite `model` y el agente usa el de la sesión, igual que con `inherit`. El instalador avisa con el arreglo de un valor sin forma de alias y de un alias que su entrada no conoce, y su resumen muestra `heredado` en el tier que no escribe `model` |
 
 La comprobación solo aparece en un host con modelos asignados en `~/.config/ospec/models.yaml`. Si ese fichero no se puede leer, `ospec doctor` da un único `warn` de `runtime` con la causa y el arreglo, y ningún agente lleva modelo del mapa.
+
+## 10. Mods de Claude Code (E1.80)
+
+Un mod es un módulo que un plugin declara en `modules` de su `hooks/hooks.json` y que Claude Code carga en un entorno propio, sin Node ni red, con la API `$` del motor. La API está en early access y puede cambiar entre versiones. Solo Claude Code tiene mods, y son una capa opcional: ninguna garantía de ospec depende de ellos y los demás targets no tienen equivalente. `ospec-workflow-mod`, el segundo plugin del marketplace `ospec-tools` (REQ-install-048), es el primero: al arrancar la sesión da a `OSPEC_CLAUDE_MOD` su versión para todos los procesos que la sesión lanza, y `ospec doctor` lo muestra en `claude/claude-mod` (REQ-idd-019). Solo lo instala `claude plugin install ospec-workflow-mod@ospec-tools`, que trae también `ospec-workflow` por su dependencia; ningún instalador de ospec lo añade.
+
+Pruebas en vivo del 2026-12-17 en Linux x64, con `claude -p`, Haiku, `--plugin-dir` y un `CLAUDE_CONFIG_DIR` aislado; las de carga no necesitan sesión iniciada:
+
+| Prueba | Resultado | Claude Code |
+|---|---|---|
+| `hooks.json` con solo `modules` | Lo rechaza (`expected record at hooks`) y marca el plugin `hook-load-failed`; el resto del plugin carga | 2.1.200, 2.1.215, 2.1.225, 2.1.240 |
+| El mismo con `"hooks": {}` al lado | Carga el plugin sin error e ignora el módulo, sin ninguna línea en el log. Por eso el mod lleva ese registro vacío | 2.1.200, 2.1.240 |
+| Carga del módulo | Leen `modules` pero no cargan el módulo: el flag de rollout `tengu_plugin_hooks_modules` está apagado por defecto. Solo lo dice el log de depuración | 2.1.246, 2.1.248, 2.1.250, 2.1.265, 2.1.275 |
+| Carga del módulo | Tampoco lo cargan: además del flag, los mods de los plugins instalados están en early access, y la salida lo avisa (`set CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1 in its environment to load them`). Con esa variable, sin verificar | 2.1.280, 2.1.283, 2.1.285 |
+| Carga del módulo | La primera que lo carga por defecto, con `"hooks": {}` y sin él | 2.1.286 |
+| `$.env.set` en `session.start` | Llega a Bash: `printenv` ve el valor. Resuelve `{}` | 2.1.346 |
+| `$.env.set` en `session.start` | Resuelve `undefined`; que llegue a Bash, sin verificar | 2.1.286 |
+| `ospec doctor --target claude` desde Bash, con el mod que publica la build cargado | `claude/claude-mod` es `ok` con la versión del mod (2.210.0) | 2.1.346 |
+| Guard `sec-default` | No está activo en el plan Max sin ajustes gestionados (`not seated: no managed settings and not a Team or Enterprise organization`) | 2.1.346 |
+| `dependencies` del manifiesto | `claude plugin install <mod>@<marketplace>` instala también la dependencia del mismo marketplace, y el módulo instalado carga | 2.1.346 |
+| `--safe-mode` | No carga los hooks de los plugins instalados (`Skipping plugin hooks`), así que el módulo tampoco | 2.1.346 |
+| `agentId` en `tool.call` del hilo principal | `undefined` | 2.1.346 |
+| `claude plugin validate --strict` del mod publicado y `claude plugin test` de su fuente | Sin avisos y con sus tests en verde, sin sesión iniciada. El e2e de `scripts/configure/e2e.test.js` los repite en el CI | 2.1.337, 2.1.346 |
+| `answers` de AskUserQuestion escritas por el modelo (sesión interactiva) | No se saltan el diálogo: sale igual, y el resultado trae lo que elige el usuario, aunque el modelo hubiera escrito otra respuesta. El mod ve las dos: las del modelo en la entrada de `tool.call` y las del usuario en su resultado | 2.1.346 |
+| `$.ui.ask` sin respuesta (sesión interactiva) | No se resuelve por inactividad: a los 11 min 40 s seguía abierto. Esc lo rechaza con `$.ui.ask: no answer`. El resultado de AskUserQuestion declara `afkTimeoutMs` solo cuando el diálogo se resolvió por inactividad; en una respuesta del usuario no aparece | 2.1.346 |
+| `agentId` con agentes en segundo plano (sesión interactiva) | Fiable con uno y con dos a la vez: cada llamada de un subagente lleva el `agentId` que devolvió su `agent.spawn` | 2.1.346 |
+| `$.process.spawn` de más de 10 minutos (sesión interactiva) | Un hijo de 660 s se lanzó en `session.start`. El bucle recibió su salida a los 660 s y terminó normal. El tope de 10 minutos es de `$.process.run` (`timeoutMs`), no de `spawn` | 2.1.346 |
+
+Las cuatro últimas filas se probaron en una sesión interactiva conducida con tmux, en modo `bypassPermissions`, con un mod que registra lo que ve en el log de depuración. El binario de 2.1.243 no arranca en esa máquina (segfault, sin relación con los mods). Lo que sigue de estas pruebas para los ítems M del roadmap:
+
+- E1.81 a E1.87 necesitan Claude Code 2.1.286 o posterior. Con una anterior, con `--safe-mode` o sin el mod, Claude Code funciona como sin él, y el camino del CLI y los hooks sigue siendo el único.
+- `OSPEC_CLAUDE_MOD` es la señal de que el mod corre en la sesión: `ospec doctor` la lee, y una pieza de ospec que quiera saber si hay mod puede leerla igual.
+- El hilo principal no trae `agentId` en `tool.call`: E1.85 solo puede asociar una superficie a los subagentes, y el hilo principal queda con la comprobación del diff.
+- E1.82 puede dar `user-dialog` a una respuesta del diálogo. Las `answers` que escribe el modelo no se saltan el diálogo, y el resultado trae las del usuario. Un resultado con `afkTimeoutMs` no es del usuario. `$.ui.ask` no se resuelve por inactividad.
+- E1.85 puede asociar la superficie de cada subagente, también en segundo plano, por el `agentId` de su `agent.spawn`.
+- Un proceso largo del mod (E1.86, E1.87) va con `$.process.spawn`, que no tiene el tope de 10 minutos de `$.process.run`.
