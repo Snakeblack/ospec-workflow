@@ -18,13 +18,14 @@ const path = require("node:path");
 
 const { headlessTurn, resolveCli, sessionEnv } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
+const { modelVocabulary } = require("./model-vocabulary.js");
 
 const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const MIN_CREDIT_CAP = 30;
 const NANO = 1e9;
 const QUOTA = /quota|rate limit|usage limit|monthly limit|premium requests?|out of (ai )?credits|insufficient/i;
 // The levels `copilot --help` lists for --reasoning-effort.
-const EFFORTS = Object.freeze(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
+const EFFORTS = modelVocabulary("github-copilot").efforts;
 
 function copilotTurnArgs({ home, model = null, effort = null, sessionId = null, budgetCredits = null }) {
   return [

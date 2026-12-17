@@ -455,7 +455,7 @@ npm run setup:antigravity
 node scripts/configure/install-antigravity.js --workspace /ruta/al/repo
 ```
 
-Este instalador idempotente compila y valida `dist/antigravity/` (`.antigravity-plugin/plugin.json`, `assets/logo.svg`, hooks relativos `./scripts/hooks/ospec-antigravity-hook.js`, nombres de tools AGY 1.5+, aislamiento de subagentes `review-*`, globs `**/` en reglas, skills planas de meta-comandos SDD con `--with-sdd` y alias de tier nativos `pro`/`inherit`/`flash`/`flash_lite`), sincroniza el plugin con journal de rollback y renderiza las rutas de runtime/shared. Al actualizar desde una instalación heredada suelta en `~/.gemini/config`, el setup global migra y limpia atómicamente solo los archivos propios heredados y los grupos `ospec-*` de `hooks.json` (preservando archivos de usuario, `mcp_config.json`, hooks ajenos y `--with-sdd`). Usa `--model <tier>=<alias>` para sobrescribir tiers dentro de `{pro, inherit, flash, flash_lite}`, o `--dry-run` para validar sin escribir.
+Este instalador idempotente compila y valida `dist/antigravity/` (`.antigravity-plugin/plugin.json`, `assets/logo.svg`, hooks relativos `./scripts/hooks/ospec-antigravity-hook.js`, nombres de tools AGY 1.5+, aislamiento de subagentes `review-*`, globs `**/` en reglas, skills planas de meta-comandos SDD con `--with-sdd` y alias de tier nativos `pro`/`inherit`/`flash`/`flash_lite`), sincroniza el plugin con journal de rollback y renderiza las rutas de runtime/shared. Al actualizar desde una instalación heredada suelta en `~/.gemini/config`, el setup global migra y limpia atómicamente solo los archivos propios heredados y los grupos `ospec-*` de `hooks.json` (preservando archivos de usuario, `mcp_config.json`, hooks ajenos y `--with-sdd`). Usa `--model <tier>=<alias>` para sobrescribir un tier con un alias de tier (`pro`, `inherit`, `flash`, `flash_lite` u otro más nuevo), o `--dry-run` para validar sin escribir.
 
 ## Paquete opcional SDD (todos los targets)
 El modo SDD (las skills y agentes `sdd-*` con el orquestador, los comandos `/sdd-*` y las reglas `sdd-*`) no se instala por defecto. Añade `--with-sdd` a cualquier instalador o build para incluirlo (`npm run setup:claude -- --with-sdd`, `node scripts/configure/install-codex.js --with-sdd`, `node scripts/configure/cli.js --target claude --with-sdd`) o usa los scripts fijos `npm run setup:<target>:sdd` / `npm run setup:<target>:no-sdd`; el instalador TUI lo ofrece como paquete «Modo SDD». Una reinstalación sin el flag conserva SDD si la instalación anterior lo traía (según su manifiesto de propiedad o su directorio de agentes) y lo avisa; `--no-sdd` lo quita, y los dos flags juntos son un error de uso. Los agentes `review-*`, `skills/_shared/` y el runtime se quedan en toda instalación porque IDD los usa. Si pides SDD sin el paquete, el router te pide reinstalar con `--with-sdd`.
@@ -535,10 +535,17 @@ la lista admite búsqueda sin distinguir mayúsculas y muestra únicamente los
 controles compatibles con el destino y modelo elegidos. GitHub Copilot usa el
 mismo catálogo curado que VS Code.
 
-Antigravity admite sus cuatro alias de tier resueltos por el host (`pro`, `inherit`,
-`flash`, `flash_lite`; defaults `pro`/`inherit`/`flash`) mediante `--model` y la TUI,
-rechazando IDs concretos de modelo fail-closed porque su cargador los descarta. La
-instalación es 100 % offline y no invoca descubrimiento local de modelos.
+Antigravity admite sus alias de tier resueltos por el host (`pro`, `inherit`, `flash`,
+`flash_lite`; defaults `pro`/`inherit`/`flash`) mediante `--model` y la TUI, y cualquier
+valor más nuevo con forma de alias. Un ID concreto de modelo nunca se rechaza: como su
+cargador descarta el agente que lo lleva, el agente queda sin `model` y usa el modelo de
+la sesión; el instalador lo avisa con el arreglo y su resumen muestra ese tier como
+`heredado`, y `ospec doctor` también lo avisa. El instalador de OpenCode ejecuta
+`opencode models --standalone`, que no cambia la configuración del host ni deja procesos
+(solo escribe los datos propios de OpenCode), y omite, con un aviso, el modelo que no
+lista mientras lista otros de su proveedor; un modelo de un proveedor que la lista no
+trae, como antes de `opencode auth login`, se escribe tal cual. Ningún otro instalador
+consulta modelos.
 
 | Sintoma | Causa probable | Que revisar |
 | --- | --- | --- |

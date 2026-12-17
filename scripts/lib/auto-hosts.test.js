@@ -35,7 +35,7 @@ test("[REQ-idd-031] a host takes the effort levels its CLI lists and passes the 
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const levels = {
     claude: ["low", "medium", "high", "xhigh", "max"],
-    codex: ["minimal", "low", "medium", "high", "xhigh"],
+    codex: ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"],
     "github-copilot": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
     antigravity: ["none", "low", "medium", "high", "xhigh", "max"],
   };

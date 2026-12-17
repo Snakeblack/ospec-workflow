@@ -20,7 +20,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { runConfigure } = require("./cli.js");
-const { prepareUserModels } = require("../lib/user-models.js");
+const { prepareUserModels, unlistedNotice } = require("../lib/user-models.js");
 const { mutateFs, mergeJsonFile, mergeJsoncFile } = require("./install-engine.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd, sddKeptNote } = require("./sdd-package.js");
 const { renderRuntimeDir, renderSharedDir, sharedDirValue } = require("./shared-dir.js");
@@ -366,14 +366,20 @@ function main(argv, deps = {}) {
   const runConfigureImpl = deps.runConfigure || runConfigure;
   const exitCodeTarget = deps.exitCodeTarget || process;
 
-  // `--model <tier>=<model>` (E4.12); the target is the first argument.
-  const models = prepareUserModels(argv, argv[0], { ...(deps.userModelsOptions || {}), persist: !argv.includes("--dry-run") });
+  // `--model <tier>=<model>` (E4.12); the target is the first argument. A test
+  // that fakes the home also gets a clean environment, as in the other
+  // installers, so it never reads the developer's map nor runs their opencode.
+  const models = prepareUserModels(argv, argv[0], {
+    ...(deps.userModelsOptions || (deps.homedir ? { homedir: deps.homedir, env: deps.env || {} } : {})),
+    persist: !argv.includes("--dry-run"),
+  });
   if (models.error) {
     stderr.write(`error: ${models.error}\n`);
     exitCodeTarget.exitCode = 2;
     return;
   }
   if (models.warning) stderr.write(`aviso: ${models.warning}\n`);
+  for (const entry of models.unlisted) stderr.write(`aviso: ${unlistedNotice(argv[0], entry)}\n`);
 
   let args;
   try {

@@ -89,19 +89,24 @@ test("an installer takes --model, saves it for its host and reports the tiers le
   assert.equal(userModelsPath({ homedir: () => home, env: {} }), seen.models.file);
 });
 
-test("the antigravity installer accepts native tier aliases and rejects concrete model IDs", (t) => {
+// E1.156: a new Antigravity alias is assigned without a code change, and a
+// concrete model ID never blocks: its agents carry no model and use the
+// session's, and the generated tree passes Antigravity's validator.
+test("the antigravity installer takes any model; the build writes a new alias and leaves out a concrete model ID", (t) => {
   const home = tempDir(t, "ospec-e412-home-");
   const out = [];
   const stream = { write: (text) => out.push(String(text)) };
   let seen;
   const main = withEngramStep("antigravity", (argv, deps) => { seen = { argv, models: deps.models }; return 0; });
-  assert.equal(main(["--model", "premium=gemini-4-neon-high"], { homedir: () => home, stdout: stream, stderr: stream }), 2);
-  assert.equal(seen, undefined);
-  assert.match(out.join(""), /pro, inherit, flash, flash_lite/);
+  assert.equal(main(["--model", "premium=Gemini-4-Neon-High", "--model", "cheap=FLASH_ULTRA"], { homedir: () => home, stdout: stream, stderr: stream }), 0, out.join(""));
+  assert.deepEqual(seen.models.userModels, { premium: "gemini-4-neon-high", cheap: "flash_ultra" });
+  assert.deepEqual(readUserModels({ homedir: () => home, env: {} }).models, { antigravity: { premium: "gemini-4-neon-high", cheap: "flash_ultra" } });
 
-  assert.equal(main(["--model", "cheap=FLASH_LITE"], { homedir: () => home, stdout: stream, stderr: stream }), 0);
-  assert.deepEqual(seen.models.userModels, { cheap: "flash_lite" });
-  assert.deepEqual(readUserModels({ homedir: () => home, env: {} }).models, { antigravity: { cheap: "flash_lite" } });
+  const built = tempDir(t, "ospec-e1156-antigravity-");
+  const result = runConfigure({ sourceDir: ROOT, target: "antigravity", outDir: built, validate: true, withSdd: true, userModels: seen.models.userModels });
+  assert.equal(result.exitCode, 0, result.validation?.stderr);
+  assert.doesNotMatch(fs.readFileSync(path.join(built, "agents", "review-trust.agent.md"), "utf8"), /^model:/m, "premium carries no model");
+  assert.match(fs.readFileSync(path.join(built, "agents", "sdd-init.agent.md"), "utf8"), /^model: flash_ultra$/m, "cheap carries the new alias");
 });
 
 test("the summary shows each tier's model and says how to assign the rest", () => {

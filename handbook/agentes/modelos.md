@@ -63,6 +63,12 @@ npm run setup:codex -- --model premium=<modelo> --model default=<modelo> --model
 
 O con el instalador guiado (`npm run setup:tui`), que te pide el modelo de cada tier en pantalla. La asignación se guarda en tu configuración de usuario (`~/.config/ospec/models.yaml`, o `%APPDATA%\ospec\models.yaml` en Windows) y también puede sustituir un alias de Claude. Un tier sin modelo no fija ninguno, así que el agente hereda el modelo de la sesión.
 
+Un nombre que tu herramienta no conoce nunca bloquea la instalación: el agente usa el modelo de tu sesión. En Antigravity se escribe cualquier alias de tier, también uno que ospec aún no conoce, y un identificador concreto de modelo se omite, porque Antigravity descarta el agente que lo lleva; el instalador te avisa de los dos con el arreglo, y su resumen muestra como `heredado` el tier que no lleva modelo. En OpenCode, el instalador consulta `opencode models --standalone`, que no cambia tu configuración ni deja procesos (solo escribe los datos propios de OpenCode), y omite, con un aviso, el modelo que no aparece mientras la lista trae otros de su proveedor. La lista solo trae los proveedores que tienes configurados, así que un modelo de otro proveedor, como antes de `opencode auth login`, se escribe tal cual.
+
+Cuando tu herramienta retira un modelo, `ospec doctor` te lo dice con el arreglo, por ejemplo `npm run setup:opencode -- --model premium=<nuevo>`. Lo comprueba en OpenCode, con la lista de `opencode models --standalone`, y en Antigravity, con sus alias conocidos; de un modelo cuyo proveedor no aparece en la lista de OpenCode solo informa, y te dice que lo configures o inicies sesión. El resto de herramientas no listan sus modelos, así que ahí solo informa.
+
+Si usas ospec en varias herramientas con versiones distintas, una versión anterior que lee en tu mapa un valor de Antigravity fuera de `pro`, `inherit`, `flash` y `flash_lite` ignora el fichero entero y no lo escribe. Actualiza ospec en todas, o quita ese tier con `--model <tier>=`.
+
 La disponibilidad de cada modelo y la autenticación dependen de tu herramienta, no de ospec.
 
 ---

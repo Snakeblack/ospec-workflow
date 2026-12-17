@@ -111,6 +111,6 @@ checks:
 
 3. **Si el proyecto es nuevo**, el agente te ofrecerá antes [foundation](/handbook/idd/foundation.md) para fijar la arquitectura. Puedes rechazarlo.
 
-`ospec doctor` revisa la instalación y el proyecto sin escribir nada: avisa, entre otras cosas, de un cambio abierto sin checks o de entradas duplicadas en VS Code (`ospec doctor --target vscode`).
+`ospec doctor` revisa la instalación y el proyecto sin escribir nada: avisa, entre otras cosas, de un cambio abierto sin checks, de un modelo asignado que tu herramienta ya no tiene o de entradas duplicadas en VS Code (`ospec doctor --target vscode`).
 
 Siguiente paso: [Un cambio de principio a fin](/handbook/empezar/primer-cambio.md).

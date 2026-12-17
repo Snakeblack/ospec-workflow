@@ -36,7 +36,8 @@ npm run setup:tui    # un campo por tier en el instalador guiado
 ```
 
 - El modelo se escribe tal como lo nombra el host: texto libre de una línea, de
-  hasta 200 caracteres. ospec no lo compara con ningún catálogo.
+  hasta 200 caracteres. ospec no lo compara con ningún catálogo propio, y un
+  nombre que el host no conoce nunca bloquea la instalación.
 - `--model <tier>=` (vacío) quita el modelo de ese tier.
 - `--model session=<modelo>` da un modelo propio al tier `session`. Sin él
   hereda, que es su estado normal: el instalador no lo cuenta entre los tiers
@@ -44,11 +45,27 @@ npm run setup:tui    # un campo por tier en el instalador guiado
 - Con `--dry-run`, los flags valen solo para esa ejecución y no se guardan.
 - En Claude, `--model` sustituye el alias del tier (por ejemplo,
   `--model premium=fable`). Sin asignación, Claude usa los alias de `models.yaml`.
-- En Antigravity, `--model` acepta solo los cuatro alias nativos de tier
-  (`pro`, `inherit`, `flash`, `flash_lite`, sin distinguir mayúsculas); cualquier
-  ID concreto de modelo se rechaza porque el cargador de Antigravity descarta el
-  agente. Sin asignación, usa los alias de `models.yaml` (`pro` / `inherit` /
-  `flash`), y `inherit` omite `model:` en el frontmatter.
+- En OpenCode, el instalador consulta `opencode models --standalone`, que no
+  cambia la configuración del host ni deja procesos; solo escribe los datos
+  propios de OpenCode. La lista solo trae los proveedores que tienes
+  configurados (antes de `opencode auth login`, solo los modelos gratuitos de
+  `opencode/*`), así que juzga un modelo solo cuando la lista trae otros de su
+  proveedor, la parte antes de la primera `/`: si no aparece, no se escribe,
+  sus agentes usan el modelo de la sesión y el instalador lo avisa con el
+  arreglo. Un modelo de un proveedor que la lista no trae se escribe tal cual.
+  La variante tras `#` no cuenta, porque la lista no la trae. Solo cuenta como
+  modelo una línea `<proveedor>/<modelo>` sin espacios; si no puede
+  consultarla o no sale ninguna, escribe cada nombre tal cual.
+- En Antigravity, `--model` guarda el alias en minúsculas. Se escribe si tiene
+  forma de alias (letras y `_`), también uno que ospec aún no conoce, así que un
+  tier nuevo del host se asigna sin esperar a una versión de ospec; el
+  instalador avisa de que Antigravity puede no resolverlo. Un ID concreto, como
+  `gemini-4-neon-high`, o un valor sin forma de alias, como `flash-lite`, no se
+  escribe, porque el cargador de Antigravity descarta el agente que lo lleva:
+  el agente usa el modelo de la sesión, el resumen muestra ese tier como
+  `heredado` y el instalador lo avisa con el arreglo. Sin asignación, usa los
+  alias de `models.yaml` (`pro` / `inherit` / `flash`), y `inherit` omite
+  `model:` en el frontmatter.
 
 La asignación se guarda fuera de cualquier proyecto, porque los agentes se
 instalan por usuario:
@@ -66,17 +83,39 @@ opencode:
   default: "zai-coding-plan/glm-5.3"
 ```
 
-Al terminar, el resumen del instalador muestra el modelo de cada tier y cómo
-asignar los que heredan. Si el fichero no se puede leer o nombra un host o un tier
+Al terminar, el resumen del instalador muestra el modelo que escribe en cada
+tier y cómo asignar los que heredan. Si el fichero no se puede leer o nombra un host o un tier
 desconocido, el instalador avisa, lo ignora (los agentes heredan) y no lo
 sobrescribe: corrígelo o bórralo antes de volver a usar `--model`.
+
+Una versión anterior de ospec solo admite `pro`, `inherit`, `flash` y
+`flash_lite` en Antigravity: si lee otro valor de Antigravity, ignora el fichero
+entero, también lo asignado a los demás hosts, y se niega a escribirlo. Pasa
+cuando conviven instalaciones de versiones distintas en varios hosts. Actualiza
+ospec en todos los hosts, o quita ese tier con `--model <tier>=`.
+
+## Modelos que el host ya no tiene
+
+`ospec doctor` revisa, en la comprobación `models` de cada host, los modelos
+que le asignaste. En OpenCode ejecuta `opencode models --standalone` y avisa de
+cada modelo que ya no aparece mientras la lista trae otros de su proveedor; de
+un modelo cuyo proveedor no aparece da solo información, con la acción de
+configurarlo o iniciar sesión (`opencode auth login`). En Antigravity avisa de
+cada nombre fuera de sus alias conocidos. El aviso trae el arreglo, por ejemplo
+`npm run setup:opencode -- --model premium=<nuevo>`. Los demás hosts no listan
+sus modelos desde su CLI, así que ahí el resultado es solo informativo. Lo que
+acepta cada host, alias, niveles de effort y la orden que lista sus modelos,
+vive en `scripts/lib/model-vocabulary.js`, una entrada por host; la
+[matriz de capacidades](target-capabilities.md#9-vocabulario-de-modelos-por-target-e1156)
+da el caso de cada uno.
 
 ## Cómo se resuelve el modelo de un agente
 
 `scripts/lib/model-resolver.js` busca el tier del agente y aplica, por orden:
 
 1. el modelo que asignaste a ese tier en ese host, con el effort del tier en
-   Codex si el tier lo trae;
+   Codex si el tier lo trae; en Antigravity, `inherit` o un valor sin forma de
+   alias omiten `model`;
 2. el alias del tier en Claude o Antigravity (salvo `inherit`, que omite `model`);
 3. nada: el generador no escribe `model` y el agente hereda el modelo de la sesión.
 
@@ -95,8 +134,9 @@ Antigravity. Solo los instaladores la pasan al generador.
   defecto.
 - **`vscode`** y **`github-copilot`**: el nombre tal como lo muestra el selector de
   modelos (`"gpt-6 Sol (copilot)"`).
-- **`antigravity`**: alias de tier como escalar (`pro`, `flash` o `flash_lite`);
-  `inherit` omite `model` para heredar el de la sesión.
+- **`antigravity`**: alias de tier como escalar (`pro`, `flash`, `flash_lite` u
+  otro con forma de alias); `inherit` o un ID concreto omiten `model` para
+  heredar el de la sesión.
 
 ## Perfil de ejecución en IDD
 

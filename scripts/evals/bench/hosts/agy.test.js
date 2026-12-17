@@ -472,7 +472,11 @@ test("a persona that cannot answer falls back to asking the agent to continue", 
 test("buildOspecHome installs ospec for antigravity without SDD and identifies it by content", () => {
   const dir = tempDir();
   const home = path.join(dir, "home");
-  const first = buildOspecHome({ repoRoot: REPO_ROOT, home });
+  // The real installer runs with the developer's environment; their model map
+  // stays out of the test (E1.156).
+  const config = path.join(dir, "config");
+  const spawnSyncImpl = (bin, args, options) => spawnSync(bin, args, { ...options, env: { ...process.env, XDG_CONFIG_HOME: config, APPDATA: config } });
+  const first = buildOspecHome({ repoRoot: REPO_ROOT, home, spawnSyncImpl });
   const version = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")).version;
   assert.equal(first.version, version);
   const pluginDir = path.join(home, ".gemini", "config", "plugins", "ospec-workflow");
@@ -482,7 +486,7 @@ test("buildOspecHome installs ospec for antigravity without SDD and identifies i
   assert.ok(!fs.existsSync(path.join(pluginDir, "skills", "sdd-orchestrator")));
   // OSP-026 (#341): the digest identifies what a run reads, not where the
   // template HOME lives: another HOME of the same checkout gives the same digest.
-  const again = buildOspecHome({ repoRoot: REPO_ROOT, home: path.join(dir, "elsewhere", "home") });
+  const again = buildOspecHome({ repoRoot: REPO_ROOT, home: path.join(dir, "elsewhere", "home"), spawnSyncImpl });
   assert.equal(again.digest, first.digest);
 });
 

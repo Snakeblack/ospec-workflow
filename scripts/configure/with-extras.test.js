@@ -61,6 +61,8 @@ test("claude: install-claude forwards --with-extras to the marketplace build", (
   const seen = [];
   const deps = {
     cwd: os.tmpdir(),
+    // The developer's model map never reaches the test (E1.156).
+    userModelsOptions: { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} },
     stdout: sink,
     stderr: sink,
     resolveClaudeBin: () => null,

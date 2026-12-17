@@ -136,6 +136,9 @@ test("REQ-install-038: the installers print the common header, phases and summar
   const box = fs.mkdtempSync(path.join(os.tmpdir(), "install-output-"));
   t.after(() => fs.rmSync(box, { recursive: true, force: true }));
   const build = () => ({ exitCode: 0, validation: { stdout: "validator: 0 errors\n" } });
+  // The developer's model map never reaches the test (E1.156): the installs
+  // read that of the empty box, with an empty environment, so they run no opencode.
+  const userModelsOptions = { homedir: () => box, env: {} };
   const cases = [
     ["vscode", "VS Code", ["--dry-run"], {}],
     ["github-copilot", "GitHub Copilot CLI", ["--dry-run", "--dest", path.join(box, "copilot")], {}],
@@ -154,7 +157,7 @@ test("REQ-install-038: the installers print the common header, phases and summar
     const stdout = sink();
     const stderr = sink();
     const { main } = require(mains[target]);
-    const exitCode = main(argv, { cwd: box, runConfigure: build, stdout, stderr, ...extra });
+    const exitCode = main(argv, { cwd: box, runConfigure: build, userModelsOptions, stdout, stderr, ...extra });
     assert.equal(exitCode, 0, `${target}: ${stderr.text()}`);
     const text = stdout.text();
     assert.match(text, new RegExp(`^ospec-workflow · instalación para ${app}\n`), target);
@@ -164,7 +167,7 @@ test("REQ-install-038: the installers print the common header, phases and summar
     assert.match(text, /  Tiempo +\d+,\d s\n$/, target);
     assert.doesNotMatch(text, /validator: 0 errors/, `${target} hides details without --verbose`);
     const verbose = sink();
-    main([...argv, "--verbose"], { cwd: box, runConfigure: build, stdout: verbose, stderr: sink(), ...extra });
+    main([...argv, "--verbose"], { cwd: box, runConfigure: build, userModelsOptions, stdout: verbose, stderr: sink(), ...extra });
     assert.match(verbose.text(), /validator: 0 errors/, `${target} shows details with --verbose`);
   }
 
@@ -172,6 +175,7 @@ test("REQ-install-038: the installers print the common header, phases and summar
   const { main: claude } = require("./install-claude.js");
   assert.equal(claude(["--build-only"], {
     cwd: box,
+    userModelsOptions,
     stdout,
     stderr: sink(),
     resolveClaudeBin: () => null,

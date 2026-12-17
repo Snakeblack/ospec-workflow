@@ -1098,15 +1098,16 @@ Antigravity rule output (`rules/*.instructions.md` with `trigger: glob`) MUST pr
 
 ### Requirement: Antigravity Native Model Tier Aliases {#REQ-generator-029}
 
-For the `antigravity` target, `scripts/lib/target-profiles/antigravity.js` MUST declare `model: { format: "alias" }`, and `models.yaml` MUST map `premium` to `pro`, `default` to `inherit`, and `cheap` to `flash`. `scripts/lib/model-resolver.js` MUST accept only `{pro, inherit, flash, flash_lite}` (case-insensitive, normalized to lowercase) for `antigravity`, MUST return `OMIT` (omitting `model:` from frontmatter) whenever the effective alias is `inherit` (whether from `models.yaml` or from user overrides), and MUST reject any value outside that closed set fail-closed before writing files.
+For the `antigravity` target, `scripts/lib/target-profiles/antigravity.js` MUST declare `model: { format: "alias" }`, and `models.yaml` MUST map `premium` to `pro`, `default` to `inherit`, and `cheap` to `flash`. What Antigravity takes MUST be data in its entry of `scripts/lib/model-vocabulary.js` (E1.156): its known aliases (`pro`, `inherit`, `flash`, `flash_lite`), the shape of an alias (lowercase letters joined by `_`) and `inherit` as the session alias; no validator MAY hold a closed list of model names. `scripts/lib/model-resolver.js` MUST normalize a user's value to lowercase, MUST emit it when it has the shape of an alias, known or not, and MUST return `OMIT` (omitting `model:` from frontmatter) when the effective value is `inherit` or lacks that shape, such as a concrete model ID, which Antigravity's loader skips: the agent uses the session model and generation never fails for it. `scripts/configure/validate-antigravity.js` MUST reject a generated `model:` that is not an alias as the resolver writes it.
 
-#### Scenario: Antigravity emits native tier aliases and omits inherit
+#### Scenario: Antigravity emits tier aliases and omits inherit or a concrete model ID
 
 - GIVEN canonical `models.yaml` (`premium: pro`, `default: inherit`, `cheap: flash`)
 - WHEN `antigravity` is generated without user overrides
 - THEN `premium` agents MUST emit `model: pro`, `cheap` agents MUST emit `model: flash`, and `default` agents MUST omit `model:`
 - AND overrides `premium=INHERIT`, `cheap=FLASH_LITE` MUST omit `model:` on `premium` and emit `model: flash_lite` on `cheap`
-- AND any concrete model ID (such as `gemini-4-neon-high`) MUST fail validation without writing output
+- AND an alias ospec does not know, such as `cheap=FLASH_ULTRA`, MUST emit `model: flash_ultra` without a code change
+- AND a concrete model ID, such as `premium=gemini-4-neon-high`, MUST omit `model:` on `premium` and the generated tree MUST pass validation
 
 ### Requirement: Antigravity Native Plugin Bundle {#REQ-generator-030}
 

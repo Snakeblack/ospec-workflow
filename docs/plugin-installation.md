@@ -453,7 +453,7 @@ npm run setup:antigravity
 node scripts/configure/install-antigravity.js --workspace /path/to/repo
 ```
 
-This idempotent installer builds and validates `dist/antigravity/` (`.antigravity-plugin/plugin.json`, `assets/logo.svg`, relative `./scripts/hooks/ospec-antigravity-hook.js` hooks, AGY 1.5+ tool names, `review-*` subagent isolation, `**/` rule globs, flat SDD meta-command skills when `--with-sdd` is set, and native `pro`/`inherit`/`flash`/`flash_lite` tier aliases), syncs the plugin with a rollback journal, and renders runtime/shared paths. When upgrading from a legacy loose `~/.gemini/config` install, global setup atomically migrates and removes only legacy owned files and `ospec-*` hook groups (preserving unrelated user files, `mcp_config.json`, foreign hooks, and `--with-sdd`). Pass `--model <tier>=<alias>` to override tiers within `{pro, inherit, flash, flash_lite}`, or `--dry-run` to validate without writing.
+This idempotent installer builds and validates `dist/antigravity/` (`.antigravity-plugin/plugin.json`, `assets/logo.svg`, relative `./scripts/hooks/ospec-antigravity-hook.js` hooks, AGY 1.5+ tool names, `review-*` subagent isolation, `**/` rule globs, flat SDD meta-command skills when `--with-sdd` is set, and native `pro`/`inherit`/`flash`/`flash_lite` tier aliases), syncs the plugin with a rollback journal, and renders runtime/shared paths. When upgrading from a legacy loose `~/.gemini/config` install, global setup atomically migrates and removes only legacy owned files and `ospec-*` hook groups (preserving unrelated user files, `mcp_config.json`, foreign hooks, and `--with-sdd`). Pass `--model <tier>=<alias>` to override a tier with a tier alias (`pro`, `inherit`, `flash`, `flash_lite`, or a newer one), or `--dry-run` to validate without writing.
 
 ## Optional SDD package (every target)
 The SDD mode (the `sdd-*` skills and agents with the orchestrator, the `/sdd-*` commands and the `sdd-*` rules) is not installed by default. Add `--with-sdd` to any installer or build to include it (`npm run setup:claude -- --with-sdd`, `node scripts/configure/install-codex.js --with-sdd`, `node scripts/configure/cli.js --target claude --with-sdd`), or run the fixed scripts `npm run setup:<target>:sdd` / `npm run setup:<target>:no-sdd`; the guided TUI offers it as the «SDD mode» package. A reinstall without the flag keeps SDD when the previous install held it (read from its ownership manifest or its agents directory) and says so; `--no-sdd` removes it, and both flags together are a usage error. The `review-*` agents, `skills/_shared/` and the runtime stay in every install because IDD uses them. If you ask for SDD without the package, the router asks you to reinstall with `--with-sdd`.
@@ -531,10 +531,17 @@ The guided installer now starts with a target and a **Recommended** preset. Choo
 case-insensitive filtering and only shows controls that the selected target and
 model support. GitHub Copilot uses the same curated model choices as VS Code.
 
-Antigravity supports its four host-resolved tier aliases (`pro`, `inherit`, `flash`,
-`flash_lite`; defaults `pro`/`inherit`/`flash`) via `--model` and the TUI, rejecting
-concrete model IDs fail-closed because Antigravity's loader skips them. The setup is
-100% offline: no local model-discovery command runs during installation.
+Antigravity takes its host-resolved tier aliases (`pro`, `inherit`, `flash`,
+`flash_lite`; defaults `pro`/`inherit`/`flash`) via `--model` and the TUI, and any
+newer value shaped like an alias. A concrete model ID is never refused: since
+Antigravity's loader skips an agent that carries one, the agent gets no `model` and
+uses the session model; the installer warns with the fix, its summary shows that
+tier as `heredado`, and `ospec doctor` warns too. OpenCode's installer runs
+`opencode models --standalone`, which changes no host configuration and leaves no
+process behind (it only writes OpenCode's own data), and leaves out, with a warning,
+a model it does not list while it lists others of its provider; a model of a
+provider the list does not hold, as before `opencode auth login`, is written as is.
+No other installer runs a model-discovery command.
 
 | Symptom | Likely cause | What to check |
 | --- | --- | --- |

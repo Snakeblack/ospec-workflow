@@ -67,7 +67,8 @@ test("v3 validation accepts free-text models and rejects unknown tiers, bad text
     validateRequest({ version: PROTOCOL_VERSION, target: "antigravity", models: { premium: "PRO", default: "INHERIT", cheap: "flash_lite" } }, plan).models,
     { premium: "pro", default: "inherit", cheap: "flash_lite" },
   );
-  assert.throws(() => validateRequest({ version: PROTOCOL_VERSION, target: "antigravity", models: { premium: "gemini-4-neon-high" } }, plan), /pro, inherit, flash, flash_lite/);
+  // E1.156: a name outside the known aliases is not refused; the generator leaves out what it cannot write.
+  assert.deepEqual(validateRequest({ version: PROTOCOL_VERSION, target: "antigravity", models: { premium: "Gemini-4-Neon-High" } }, plan).models, { premium: "gemini-4-neon-high" });
   const inheritedPlan = { ...plan, targets: [...plan.targets, { id: "legacy", inherited: true, tiers: [] }] };
   assert.throws(() => validateRequest({ version: PROTOCOL_VERSION, target: "legacy", models: { premium: "x" } }, inheritedPlan), /inherits/);
   assert.throws(() => validateRequest({ ...request, version: 2 }, plan), /schema/);
@@ -85,11 +86,11 @@ test("install delegates once and turns the models into --model flags, an empty o
 // Roadmap E1.6 (d2): the plan offers the optional packages, and a request's
 // packages reach the installer as its own flags.
 test("the plan offers the SDD and extras packages, and the request forwards them as installer flags", t => {
-  const root = fixture(t), plan = buildPlan({ sourceDir: root, userModelsOptions: userOptions(t) });
+  const root = fixture(t), userModelsOptions = userOptions(t), plan = buildPlan({ sourceDir: root, userModelsOptions });
   assert.deepEqual(plan.packages.map(x => x.id), ["sdd", "extras"]);
   for (const item of plan.packages) assert.ok(item.label && item.description, item.id);
   const seen = [];
-  const run = (packages) => installPlan({ version: PROTOCOL_VERSION, target: "antigravity", ...(packages ? { packages } : {}) }, { sourceDir: root, mains: { antigravity: (argv) => { seen.push(argv); return 0; } } });
+  const run = (packages) => installPlan({ version: PROTOCOL_VERSION, target: "antigravity", ...(packages ? { packages } : {}) }, { sourceDir: root, userModelsOptions, mains: { antigravity: (argv) => { seen.push(argv); return 0; } } });
   assert.equal(run(["sdd", "extras"]), 0);
   assert.equal(run(undefined), 0);
   assert.deepEqual(seen, [["--with-sdd", "--with-extras"], []], "no package keeps the installer default, which keeps a previous SDD install");

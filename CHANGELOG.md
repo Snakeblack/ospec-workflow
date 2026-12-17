@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.210.0] - 2026-12-17
+
+### Added
+- Un nombre de modelo que el host no conoce ya no bloquea la instalación: el agente usa el modelo de la sesión, Antigravity admite alias nuevos sin esperar a una versión de ospec, el instalador de OpenCode omite con aviso el modelo retirado, `ospec doctor` avisa de un modelo retirado con el arreglo `--model <tier>=<nuevo>` y `ospec auto` admite `max` y `ultra` en Codex (E1.156) (model-vocabulary-as-data, model-vocabulary-fixes)
+  - **Vocabulario como dato**: los alias de modelo y los niveles de effort de cada host viven en una entrada por host de `scripts/lib/model-vocabulary.js`, que viaja en el runtime. Ningún validador lleva ya una lista de nombres. El mapa del usuario (`~/.config/ospec/models.yaml`) solo exige una línea de 1 a 200 caracteres, así que un valor desconocido ya no invalida el fichero entero. El formato no cambia, y un mapa de una versión anterior se lee y se reescribe igual
+  - **Antigravity**: un valor con forma de alias (letras y `_`, en minúsculas) se escribe aunque ospec no lo conozca, y uno sin esa forma, o `inherit`, deja el agente sin `model`, con el modelo de la sesión. El resumen del instalador muestra lo que de verdad se escribe (`heredado` en un tier sin `model`) y avisa con el arreglo de un valor sin forma de alias y de un alias que el dato no conoce. Una versión anterior de ospec ignora un mapa con un alias nuevo de Antigravity, y con él lo asignado a los demás hosts: actualiza ospec en todos los hosts o quita ese tier con `--model <tier>=`
+  - **OpenCode**: el instalador consulta `opencode models --standalone`, que usa un servidor privado que termina con la orden y no cambia la configuración del host. Omite con aviso un modelo que falta en la lista de un proveedor que sí aparece en ella. Escribe tal cual el modelo de un proveedor que la lista no nombra, porque antes de `opencode auth login` solo salen los gratuitos, y también los nombres cuando no puede listar. Solo cuentan las líneas `<proveedor>/<modelo>`
+  - **`ospec doctor`**: la comprobación `models` da `warn` por cada modelo del mapa que el host ya no lista, con `npm run setup:<target> -- --model <tier>=<nuevo>`. Da `info` cuando el host no lista sus modelos (Claude, Codex, Cursor, VS Code y Copilot), cuando su CLI no está, falla o tarda más de 30 s, y cuando el proveedor del modelo no aparece en la lista, en este caso con la orden de login. En Antigravity compara con los alias del dato. Un mapa que no se puede leer da un único `warn`
+  - **`ospec auto --effort`**: lee los niveles del dato. Codex suma `max` y `ultra`, que su referencia de configuración nombra según el modelo y el cliente, y conserva `minimal`
+  - **Documentación**: el ADR 0017 amplía E4.12. `docs/target-capabilities.md` documenta el caso de cada target: dónde vive su vocabulario, cómo lo comprueba `doctor` y qué pasa con un nombre desconocido. REQ-generator-029, REQ-install-020, REQ-idd-019 y REQ-idd-031 quedan al día
+  - **Tests**: ningún test de los instaladores lee ya el mapa real del usuario ni lanza el `opencode` del PATH
+
 ### Changed
 - El roadmap añade E1.156 model-vocabulary-as-data, la estrategia para que el perfil de E1.94 no se quede desfasado cuando los hosts sacan modelos con otros nombres o versiones, delante de E1.80 (model-vocabulary-roadmap)
+
+**Verificación directa**: `node scripts/check.js` (5542 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release`, review de código independiente con sus cuatro hallazgos corregidos, y `ospec doctor` contra OpenCode 2.5.1 real con un mapa temporal: `warn` del modelo retirado, `info` del proveedor sin configurar y ningún servicio de OpenCode vivo al terminar.
 
 ## [2.209.1] - 2026-12-17
 

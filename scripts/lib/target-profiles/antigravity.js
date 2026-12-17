@@ -40,9 +40,10 @@ module.exports = {
     frontLoadDescription: false,
   },
 
-  // Antigravity agent frontmatter accepts only its 4 stable tier aliases
-  // (pro, inherit, flash, flash_lite); concrete model IDs cause the loader to
-  // skip the agent. `inherit` omits `model:` so the agent uses the session model.
+  // Antigravity's loader skips an agent with a concrete model ID, so only a
+  // tier alias is written (its entry in model-vocabulary.js). `inherit`, or a
+  // value without the form of an alias, omits `model:` and the agent uses the
+  // session model.
   model: { format: "alias" },
 
   frontmatter: {

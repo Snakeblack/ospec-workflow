@@ -12,6 +12,10 @@ const { main: installAntigravity } = require("../../scripts/configure/install-an
 const { main: installCodex } = require("../../scripts/configure/install-codex.js");
 const { main: installVsCode, updateSettingsJsoncPreservingComments } = require("../../scripts/configure/install-vscode.js");
 
+// The developer's model map never reaches these tests (E1.156): the installs
+// read the map of an empty home, with an empty environment, so they run no opencode.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+
 function makeTempDir(t, prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -41,6 +45,7 @@ test("OpenCode installation engine: multi-version upgrade converges and preserve
   // Run V1 setup
   const codeV1 = installOpenCode(["--source", sourceV1, "--dest", globalDir, "--no-validate"], {
     fs,
+    userModelsOptions: NO_USER_MODELS,
     copyBinaryToTree: () => {},
     runConfigure: () => ({ exitCode: 0 }),
     stdout: { write: () => {} },
@@ -68,6 +73,7 @@ test("OpenCode installation engine: multi-version upgrade converges and preserve
   // Run V2 setup
   const codeV2 = installOpenCode(["--source", sourceV2, "--dest", globalDir, "--no-validate"], {
     fs,
+    userModelsOptions: NO_USER_MODELS,
     copyBinaryToTree: () => {},
     runConfigure: () => ({ exitCode: 0 }),
     stdout: { write: () => {} },
@@ -111,6 +117,7 @@ test("Copilot installation engine: multi-version upgrade converges and preserves
 
   const codeV1 = installCopilot(["--source", sourceV1, "--dest", globalDir, "--no-validate"], {
     fs,
+    userModelsOptions: NO_USER_MODELS,
     copyBinaryToTree: () => {},
     runConfigure: () => ({ exitCode: 0 }),
     stdout: { write: () => {} },
@@ -129,6 +136,7 @@ test("Copilot installation engine: multi-version upgrade converges and preserves
 
   const codeV2 = installCopilot(["--source", sourceV2, "--dest", globalDir, "--no-validate"], {
     fs,
+    userModelsOptions: NO_USER_MODELS,
     copyBinaryToTree: () => {},
     runConfigure: () => ({ exitCode: 0 }),
     stdout: { write: () => {} },
@@ -185,6 +193,7 @@ test("Antigravity installation engine: multi-version upgrade converges and prese
 
   const codeV1 = installAntigravity(["--source", sourceV1, "--dest", globalDir, "--no-validate"], {
     fs,
+    userModelsOptions: NO_USER_MODELS,
     copyBinaryToTree: () => {},
     runConfigure: () => ({ exitCode: 0 }),
     validateInstalled: () => ({ errors: [] }),
@@ -210,6 +219,7 @@ test("Antigravity installation engine: multi-version upgrade converges and prese
 
   const codeV2 = installAntigravity(["--source", sourceV2, "--dest", globalDir, "--no-validate"], {
     fs,
+    userModelsOptions: NO_USER_MODELS,
     copyBinaryToTree: () => {},
     runConfigure: () => ({ exitCode: 0 }),
     validateInstalled: () => ({ errors: [] }),

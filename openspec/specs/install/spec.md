@@ -883,18 +883,30 @@ The user assigns a model to each tier and host, either with an installer's
 assignment MUST be saved in the user's configuration, outside any project
 (`$XDG_CONFIG_HOME/ospec/models.yaml` or `~/.config/ospec/models.yaml`, and
 `%APPDATA%\ospec\models.yaml` on Windows), keeping the other hosts' entries. A model
-is free text as the host spells it, one line of at most 200 characters, never
-validated against a catalog, except Antigravity, which accepts only its four native
-tier aliases (`pro`, `inherit`, `flash`, `flash_lite`, normalized to lowercase) and
-rejects other values fail-closed because its loader skips concrete model IDs. A tier
+is free text as the host spells it, one line of at most 200 characters on every host,
+never refused for a name the host may not know (E1.156); Antigravity's is stored in
+lowercase, and the generator leaves out a value it cannot write (REQ-generator-029).
+On a host whose vocabulary entry in `scripts/lib/model-vocabulary.js` names a
+command that lists its models (OpenCode, `opencode models --standalone`, which changes
+no host configuration and leaves no process behind; it only writes OpenCode's own
+data), the installer MUST run it without a shell and within 30 s. Only a
+`<provider>/<model>` line without spaces counts as a model, and the list holds only
+the providers the user has configured: the installer MUST leave out of that run every
+model the list lacks while it holds a model of its provider (the part before its
+first `/`, or the whole name without one), comparing the name before any `#` variant
+exactly: its agents inherit the session model and the installer MUST warn, naming the
+model, its tier and `--model <tier>=<model>`, while the saved assignment keeps the
+name. A model whose provider the list does not hold MUST be written as it is, without
+a notice. When the command is missing, fails, times out, prints no model line or is a
+Windows `.cmd` shim, every name MUST be written as it is. A tier
 without a model MUST degrade without error: Claude and Antigravity fall back to their
 aliases in `models.yaml` (`inherit` omitting `model:`), and every other host omits
 `model` so its agents inherit the session model. A file that cannot be read or parsed, or that names
-an unknown host, tier, or invalid Antigravity alias, MUST be ignored with a visible warning, and MUST NOT be
+an unknown host or tier, MUST be ignored with a visible warning, and MUST NOT be
 overwritten. A `--dry-run` MUST apply the flags to that run only. An unassignable host always
 inherits and MUST refuse `--model`. An installation with model names that ospec wrote
 earlier is not migrated: its agents inherit, and the installer summary MUST list the
-models of each tier and say how to assign the tiers left to inherit. The `session`
+models it writes for each tier and say how to assign the tiers left to inherit. The `session`
 tier (REQ-generator-005) inherits by design: it accepts a model like any other tier,
 and without one the summary MUST NOT list it among the tiers left to assign.
 (Previously: the plan declared finite per-agent model choices from the `models.yaml`
@@ -928,12 +940,28 @@ catalog, applied per run without saving them.)
 - THEN it MUST warn that the file is ignored and install with inheriting agents
 - AND a `--model` flag MUST fail without rewriting the file
 
-#### Scenario: Antigravity accepts native tier aliases and rejects concrete model IDs
+#### Scenario: Antigravity takes any model and never refuses one
 
 - GIVEN a user passes `--model cheap=FLASH_LITE` to the Antigravity installer
 - WHEN it runs
 - THEN it MUST normalize the alias to `flash_lite`, forward it to the generator, and report `Modelos` in the summary
-- AND passing a concrete model ID such as `--model premium=gemini-4-neon-high` MUST fail closed before any installation
+- AND a new alias such as `--model cheap=FLASH_ULTRA`, or a concrete model ID such as `--model premium=gemini-4-neon-high`, MUST be saved in lowercase and forwarded without error
+- AND the summary MUST show a tier whose value the generator leaves out (a value without the form of an alias, or `inherit`) as `heredado`
+- AND the installer MUST warn, with `--model <tier>=<alias>`, of a value without the form of an alias, which is left out, and of an alias the vocabulary does not know, which is written
+
+#### Scenario: OpenCode leaves out a model it does not list
+
+- GIVEN `opencode models --standalone` lists `anthropic/claude-x` and `zai/glm-5`, and not `zai/glm-4`
+- WHEN the OpenCode installer runs with `--model premium=anthropic/claude-x#high --model cheap=zai/glm-4`
+- THEN the generator MUST receive only the `premium` model
+- AND the installer MUST warn that `zai/glm-4` (tier `cheap`) is not listed, with `--model cheap=<model>`
+- AND the user's configuration MUST keep both models
+
+#### Scenario: OpenCode writes a model of a provider its list does not hold
+
+- GIVEN `opencode models --standalone` lists only `opencode/*` models, as before `opencode auth login`
+- WHEN the OpenCode installer runs with `--model premium=anthropic/claude-x`
+- THEN the generator MUST receive `anthropic/claude-x` for `premium`, without a notice
 
 ---
 

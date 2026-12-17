@@ -47,6 +47,11 @@ function writeFile(file, content) {
   fs.writeFileSync(file, typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`, "utf8");
 }
 
+// The developer's model map never reaches these tests (E1.156): a run without
+// a fake home reads the map of an empty one, with an empty environment, so it
+// runs no opencode.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+
 function runGlobalInstall(sourceDir, argv, deps = {}) {
   return installGlobal(["--source", sourceDir, "--no-engram", ...argv], {
     runConfigure: (options) => runConfigure({ ...options, sourceDir: ROOT, validate: false }),
@@ -54,6 +59,7 @@ function runGlobalInstall(sourceDir, argv, deps = {}) {
     stdout: { write() {} },
     stderr: { write() {} },
     spawnSync: () => ({ status: 0 }),
+    ...(deps.homedir ? {} : { userModelsOptions: NO_USER_MODELS }),
     ...deps,
   });
 }

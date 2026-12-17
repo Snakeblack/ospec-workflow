@@ -1,0 +1,743 @@
+{
+  "schema": "idd-state/v1",
+  "change": "model-vocabulary-as-data",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.156 `model-vocabulary-as-data` de docs/roadmaps/harness-evolution.md (su sección «### E1.156») como un cambio IDD con id `model-vocabulary-as-data`, cumpliendo su «Decisión del usuario», su «Alcance, target por target» y su «Hecho cuando», y dejando fuera lo que su apartado «Fuera» excluye. Responde sus «Hechos abiertos» con la recomendación y contrástalos con el código: en Cursor, Codex y GitHub Copilot no hay suscripción, así que su caso se contrasta con su documentación y con CI, nunca en vivo; la comprobación de `ospec doctor` contra los modelos que lista un host (OpenCode con `opencode models`) se prueba en los tests con un ejecutable falso, sin depender de que el host esté instalado. Dentro del cambio, antes del último `ospec check`: pon su fila de la tabla «Estado y orden» de docs/roadmaps/harness-evolution.md en `done` con lo que hizo, documenta el caso de cada target en docs/target-capabilities.md, escribe el ADR que amplía E4.12 y actualiza la documentación que afecte (handbook/, openspec/specs/, skills/). Escribe el resumen del intent en español, en minúscula, en infinitivo y en menos de 70 caracteres. Antes de `ospec close`, registra el mensaje de commit con `ospec record commit-message`: asunto Conventional Commits en español con ámbito (por ejemplo `feat(models): …`) y un cuerpo que dice por qué y, en viñetas, qué cambia, citando el ítem del roadmap. Fija la línea del changelog con `ospec record changelog --change model-vocabulary-as-data --line \"<frase>\"`, en el estilo de las entradas de CHANGELOG.md: una frase que dice qué cambia para quien usa ospec, con el ítem del roadmap entre paréntesis. Resuelve en el mismo cambio lo que nazca de él: no dejes fuera como pendiente un caso relacionado. Haz el cambio más pequeño que cumpla el «Hecho cuando». No toques los ítems aparcados del roadmap (OpenCode E1.144 a E1.153, Cursor, Codex y Copilot). No escribas en ningún fichero un ejemplo literal con forma de secreto. La entrega (push, PR, versión y release) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-17T13:00:57.572Z",
+    "kind": "feature",
+    "summary": "llevar el vocabulario de modelos de cada host a un dato",
+    "acceptance": "Ningún validador lleva una lista cerrada de nombres de modelo; un nombre nuevo de Antigravity se asigna sin cambiar código y uno desconocido deja el agente en el modelo de la sesión sin bloquearlo; ospec doctor avisa, con el arreglo --model <tier>=<nuevo>, de un modelo del mapa que opencode models ya no lista (probado con un ejecutable falso); docs/target-capabilities.md documenta el caso de cada target y un ADR nuevo amplía E4.12"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/user-models.js",
+          "line": 20,
+          "sha256": "afbcbdfd07fb75174333256bdd9f1d86e7b17f802f9c2a8b3aec2c3a02413b14"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Cómo compara doctor un nombre con la lista del host? Antigravity: sin distinguir mayúsculas, como hoy (se guarda en minúsculas). OpenCode: ¿coincidencia exacta del provider/model con una línea de opencode models, y solo la parte antes de # cuando el nombre lleva variante?"
+      },
+      {
+        "category": "persistence",
+        "question": "Hecho abierto 3 y sitio del dato: el runtime que ejecuta doctor y auto excluye scripts/lib/target-* y model-resolver.js. ¿Dónde vive el vocabulario de cada host (alias conocidos, forma de alias, niveles de effort y la orden que lista modelos)? (a) un campo de cada perfil de host y se levanta la exclusión; (b) un módulo de datos scripts/lib/model-vocabulary.js con una entrada por host, que viaja en el runtime y que leen su perfil, los validadores, doctor y auto; (c) solo los modelos pasan al dato y el effort se queda en auto-host-*.js. ¿Entra el effort en el mismo dato, y ospec auto sigue rechazando un --effort que el host no lista?"
+      },
+      {
+        "category": "copy",
+        "question": "Hecho abierto 1: ¿qué dice la comprobación nueva de doctor? Propuesta: id models con scope del host; warn por nombre que el host ya no lista (causa con host, tier y modelo; acción npm run setup:<target> -- --model <tier>=<nuevo>); info, nunca warn ni error, cuando el host no puede listar (Claude, Codex, Cursor, VS Code, Copilot, y Antigravity, cuyo agy models lista IDs concretos y no los alias), cuando su CLI no está, falla o agota 30 s, o en Windows con el shim .cmd. ¿opencode models cuenta como orden de solo lectura para REQ-idd-019?"
+      },
+      {
+        "category": "errors",
+        "question": "Antigravity (hecho abierto 2): su cargador se salta un agente con un ID concreto de modelo. ¿Qué escribe el generador para un valor fuera de pro, inherit, flash y flash_lite? (A) tal cual y doctor avisa; (B) omite model: (modelo de la sesión) y avisa, pero un alias nuevo exige editar el dato; (C) lo escribe si tiene forma de alias (letras y _, sin dígitos, guiones ni puntos) y omite model: si no, y doctor avisa de todo nombre fuera de los alias conocidos con el arreglo. En todos los hosts, ¿un valor así deja de rechazarse al instalar y deja de invalidar el fichero entero de ~/.config/ospec/models.yaml? Y en OpenCode, ¿el instalador consulta opencode models y omite un modelo que no lista, o eso queda solo en doctor?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/architecture/README.md",
+      "docs/architecture/component-map.yaml",
+      "docs/architecture/decisions/0017-vocabulario-de-modelos-como-dato.md",
+      "docs/model-routing.md",
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/agentes/modelos.md",
+      "handbook/empezar/instalacion.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/generator/spec.md",
+      "openspec/specs/idd/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/configure/install-antigravity.test.js",
+      "scripts/configure/install-global-opencode.js",
+      "scripts/configure/install-global-opencode.test.js",
+      "scripts/configure/install-output.js",
+      "scripts/configure/install-target.js",
+      "scripts/configure/installer-adapter.js",
+      "scripts/configure/installer-adapter.test.js",
+      "scripts/configure/user-model-map.test.js",
+      "scripts/configure/validate-antigravity.js",
+      "scripts/configure/validate-antigravity.test.js",
+      "scripts/lib/auto-host-antigravity.js",
+      "scripts/lib/auto-host-codex.js",
+      "scripts/lib/auto-host-copilot.js",
+      "scripts/lib/auto-hosts.js",
+      "scripts/lib/auto-hosts.test.js",
+      "scripts/lib/k1-scope-guard.test.js",
+      "scripts/lib/model-resolver.js",
+      "scripts/lib/model-resolver.test.js",
+      "scripts/lib/model-vocabulary.js",
+      "scripts/lib/model-vocabulary.test.js",
+      "scripts/lib/ospec-doctor-hosts.js",
+      "scripts/lib/ospec-doctor-hosts.test.js",
+      "scripts/lib/ospec-doctor.js",
+      "scripts/lib/ospec-doctor.test.js",
+      "scripts/lib/target-profiles/antigravity.js",
+      "scripts/lib/target-profiles/opencode.js",
+      "scripts/lib/user-models.js",
+      "scripts/lib/user-models.test.js",
+      "scripts/ospec.auto.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El vocabulario de cada host vive en scripts/lib/model-vocabulary.js, una entrada por host: alias conocidos, forma de alias (Antigravity), niveles de effort y la orden que lista modelos (solo OpenCode: opencode models). También guarda KNOWN_TIERS y SESSION_TIER, que model-resolver.js reexporta. Viaja en el runtime: user-models.js y ospec-doctor-hosts.js lo requieren y ya no requieren model-resolver.js. Cada perfil de host expone su entrada; los validadores, doctor y auto la leen.",
+      "Antigravity: el valor se guarda en minúsculas; si cumple la forma de alias (^[a-z]+(_[a-z]+)*$) el generador lo escribe tal cual, y si no omite model: (el agente usa el modelo de la sesión). Ningún validador (model-resolver, user-models, installer-adapter, validate-antigravity) rechaza ya un nombre por no estar en la lista; validate-antigravity comprueba que el model: generado tiene forma de alias.",
+      "user-models.js: solo queda la regla de formato de todos los hosts (una línea de 1 a 200 caracteres); un valor de Antigravity fuera de la lista ya no invalida el fichero entero.",
+      "doctor: comprobación models, scope del host, solo con modelos asignados en el mapa. OpenCode: lista con opencode models (spawn inyectable, shell:false, 30 s) y compara exacto la parte antes de #; warn por nombre ausente con la acción npm run setup:opencode -- --model <tier>=<nuevo>. Antigravity: warn por nombre fuera de los alias conocidos con la misma acción. info cuando el host no lista (Claude, Codex, Cursor, VS Code, Copilot) o su CLI no está, falla, agota el tiempo o es un shim .cmd en Windows. REQ-idd-019 nombra opencode models como orden de solo lectura.",
+      "Instalador de OpenCode: lista con la misma función que doctor; un modelo que no aparece no se escribe en ese tier (los agentes usan el modelo de la sesión) y avisa con el arreglo; si no puede listar, escribe el nombre tal cual.",
+      "Effort: CLAUDE_EFFORTS y los EFFORTS de auto-host-codex/copilot/antigravity pasan a la entrada de su host en model-vocabulary.js; ospec auto sigue rechazando un --effort que el host no lista.",
+      "Los perfiles de host no copian su entrada en un campo: el generador, los validadores, los instaladores, doctor y auto la leen de model-vocabulary.js por el id del target, que es la clave de cada perfil, y el runtime no lleva los perfiles; un campo en el perfil sería un segundo sitio que nadie lee. Los comentarios de los perfiles de Antigravity y OpenCode remiten al dato.",
+      "El filtro de OpenCode vive en prepareUserModels (user-models.js), la llamada de todos los instaladores, así que cubre setup:opencode, el TUI e install:opencode de repositorio: un modelo que opencode models no lista sale de userModels a unlisted, reportModels e install-target lo avisan con unlistedNotice, y el mapa guardado conserva el nombre.",
+      "Codex suma max y ultra a sus niveles de effort, que su referencia de configuración nombra el 2026-12-17 según el modelo y el cliente, y conserva minimal, de E1.141; REQ-idd-031, el handbook y la matriz lo recogen.",
+      "Una salida de opencode models sin ninguna línea válida (sin espacios) cuenta como no poder listar: info en doctor y nombres tal cual en el instalador, para no omitir todos los modelos si cambia el formato.",
+      "doctor lee el mapa del usuario una vez en runDoctor y lo pasa en el contexto de cada host; Claude recibe también la comprobación models, como info. ADR 0017 entra en el conocimiento del componente generator del mapa de componentes.",
+      "doctor: un ~/.config/ospec/models.yaml que no se puede leer es un único warn models de runtime, con la causa y el arreglo, y no deja modelos que comprobar en ningún host."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1242
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared quality scenario target-parity",
+      "source": "declaration",
+      "recorded_turn": 1242
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1244
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/install-target.js imports scripts/configure/cli.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1244
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "Los perfiles generados de cada target leen su vocabulario de un único módulo de datos de la fuente; ningún target lleva una lista propia en su validador."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "model-vocabulary.js viaja en el runtime sin dependencias nuevas; user-models.js deja de requerir model-resolver.js, que el runtime excluye."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "next, check y close no cambian; solo doctor y el instalador de OpenCode llaman a opencode models, y sin ella degradan a info o a escribir el nombre tal cual."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Cada target tiene su vocabulario en una entrada del mismo dato y su caso documentado en docs/target-capabilities.md; un nombre desconocido no bloquea en ninguno."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La regla de nombre desconocido (forma de alias, lista del host) y la comparación de doctor se calculan en código con tests; los documentos la describen sin reimplementarla."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre y su evidencia no cambian; auto solo lee los niveles de effort de otro módulo."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Las respuestas delegadas no cambian; auto solo lee los niveles de effort de otro módulo."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "El estado del cambio y su reanudación no cambian."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "El cambio escribe el ADR 0017 y lo implementa: el vocabulario de cada host en model-vocabulary.js, ningún validador con lista de nombres, un nombre desconocido omitido sin bloquear y la comprobación models de doctor; su fitness corre los tests del vocabulario, del resolutor, de doctor y de generación."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisado el diff: next, check, close, los hooks y las skills de IDD no cambian ni ganan llamadas de red. Las únicas órdenes nuevas son opencode models, local y de solo lectura, que ejecutan ospec doctor y el instalador de OpenCode con 30 s y sin shell; sin ella doctor da info y el instalador escribe los nombres tal cual. Los tests usan un ejecutable falso y PATH controlado.",
+      "recorded_at": "2026-12-17T13:19:49.777Z"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Las reglas nuevas (forma de alias, comparación con la lista del host, filtro del instalador, comprobación models) se calculan en código con tests: model-vocabulary.test.js, model-resolver.test.js, user-models.test.js, ospec-doctor-hosts.test.js y ospec-doctor.test.js. Ninguna skill cambia; la documentación describe las reglas citando model-vocabulary.js y ospec doctor sin reimplementarlas.",
+      "recorded_at": "2026-12-17T13:19:50.051Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1242,
+      "recommendations": [
+        {
+          "question": "¿Cómo compara doctor un nombre con la lista del host? Antigravity: sin distinguir mayúsculas, como hoy (se guarda en minúsculas). OpenCode: ¿coincidencia exacta del provider/model con una línea de opencode models, y solo la parte antes de # cuando el nombre lleva variante?",
+          "answer": "Antigravity sin distinguir mayúsculas: el nombre se guarda y se compara en minúsculas, como hoy. OpenCode: coincidencia exacta, sensible a mayúsculas, del provider/model con una línea de opencode models; si el nombre lleva variante tras #, se compara solo la parte de antes, porque esa lista no trae variantes."
+        },
+        {
+          "question": "Hecho abierto 3 y sitio del dato: el runtime que ejecuta doctor y auto excluye scripts/lib/target-* y model-resolver.js. ¿Dónde vive el vocabulario de cada host (alias conocidos, forma de alias, niveles de effort y la orden que lista modelos)? (a) un campo de cada perfil de host y se levanta la exclusión; (b) un módulo de datos scripts/lib/model-vocabulary.js con una entrada por host, que viaja en el runtime y que leen su perfil, los validadores, doctor y auto; (c) solo los modelos pasan al dato y el effort se queda en auto-host-*.js. ¿Entra el effort en el mismo dato, y ospec auto sigue rechazando un --effort que el host no lista?",
+          "answer": "(b): un módulo de datos scripts/lib/model-vocabulary.js, con una entrada por host, que viaja en el runtime y que leen su perfil de host, los validadores, doctor y auto; es el único sitio del vocabulario de cada host, y el perfil lo expone. El effort entra en el mismo dato: los niveles de auto-hosts.js y de auto-host-codex/copilot/antigravity.js pasan a su entrada, y ospec auto sigue rechazando un --effort que el host no lista, leyendo la lista del dato. KNOWN_TIERS y SESSION_TIER pasan al mismo módulo, para que user-models.js y doctor funcionen en el runtime sin model-resolver.js."
+        },
+        {
+          "question": "Hecho abierto 1: ¿qué dice la comprobación nueva de doctor? Propuesta: id models con scope del host; warn por nombre que el host ya no lista (causa con host, tier y modelo; acción npm run setup:<target> -- --model <tier>=<nuevo>); info, nunca warn ni error, cuando el host no puede listar (Claude, Codex, Cursor, VS Code, Copilot, y Antigravity, cuyo agy models lista IDs concretos y no los alias), cuando su CLI no está, falla o agota 30 s, o en Windows con el shim .cmd. ¿opencode models cuenta como orden de solo lectura para REQ-idd-019?",
+          "answer": "La propuesta: id models con el scope del host, y solo para un host con modelos asignados en el mapa del usuario. warn por cada nombre que el host ya no lista, con una causa que nombra host, tier y modelo, y la acción npm run setup:<target> -- --model <tier>=<nuevo>. En Antigravity, warn por un nombre fuera de los alias conocidos del dato, con la misma acción. info, nunca warn ni error, cuando el host no puede listar (Claude, Codex, Cursor, VS Code y Copilot; Antigravity se compara con su dato porque agy models lista IDs concretos), o cuando su CLI no está, falla o agota 30 s, o en Windows con el shim .cmd. Sí: opencode models cuenta como orden de solo lectura para REQ-idd-019, porque no cambia la configuración del host; REQ-idd-019 lo dice."
+        },
+        {
+          "question": "Antigravity (hecho abierto 2): su cargador se salta un agente con un ID concreto de modelo. ¿Qué escribe el generador para un valor fuera de pro, inherit, flash y flash_lite? (A) tal cual y doctor avisa; (B) omite model: (modelo de la sesión) y avisa, pero un alias nuevo exige editar el dato; (C) lo escribe si tiene forma de alias (letras y _, sin dígitos, guiones ni puntos) y omite model: si no, y doctor avisa de todo nombre fuera de los alias conocidos con el arreglo. En todos los hosts, ¿un valor así deja de rechazarse al instalar y deja de invalidar el fichero entero de ~/.config/ospec/models.yaml? Y en OpenCode, ¿el instalador consulta opencode models y omite un modelo que no lista, o eso queda solo en doctor?",
+          "answer": "(C): el generador escribe el valor si tiene forma de alias (letras y _, sin dígitos, guiones ni puntos, en minúsculas) y omite model: si no, así que el agente usa el modelo de la sesión; doctor avisa de todo nombre fuera de los alias conocidos, con el arreglo. En todos los hosts, sí: un valor así ya no se rechaza al instalar ni invalida el fichero entero; solo queda la regla de formato de hoy (una línea de 1 a 200 caracteres). En OpenCode, el instalador consulta opencode models cuando puede, con la misma función que doctor: un modelo que no lista no se escribe (el agente usa el modelo de la sesión) y el instalador avisa con el arreglo; si no puede listar, escribe el nombre tal cual y doctor lo comprueba después."
+        }
+      ],
+      "answer": "¿Cómo compara doctor un nombre con la lista del host? Antigravity: sin distinguir mayúsculas, como hoy (se guarda en minúsculas). OpenCode: ¿coincidencia exacta del provider/model con una línea de opencode models, y solo la parte antes de # cuando el nombre lleva variante? → Antigravity sin distinguir mayúsculas: el nombre se guarda y se compara en minúsculas, como hoy. OpenCode: coincidencia exacta, sensible a mayúsculas, del provider/model con una línea de opencode models; si el nombre lleva variante tras #, se compara solo la parte de antes, porque esa lista no trae variantes.\nHecho abierto 3 y sitio del dato: el runtime que ejecuta doctor y auto excluye scripts/lib/target-* y model-resolver.js. ¿Dónde vive el vocabulario de cada host (alias conocidos, forma de alias, niveles de effort y la orden que lista modelos)? (a) un campo de cada perfil de host y se levanta la exclusión; (b) un módulo de datos scripts/lib/model-vocabulary.js con una entrada por host, que viaja en el runtime y que leen su perfil, los validadores, doctor y auto; (c) solo los modelos pasan al dato y el effort se queda en auto-host-*.js. ¿Entra el effort en el mismo dato, y ospec auto sigue rechazando un --effort que el host no lista? → (b): un módulo de datos scripts/lib/model-vocabulary.js, con una entrada por host, que viaja en el runtime y que leen su perfil de host, los validadores, doctor y auto; es el único sitio del vocabulario de cada host, y el perfil lo expone. El effort entra en el mismo dato: los niveles de auto-hosts.js y de auto-host-codex/copilot/antigravity.js pasan a su entrada, y ospec auto sigue rechazando un --effort que el host no lista, leyendo la lista del dato. KNOWN_TIERS y SESSION_TIER pasan al mismo módulo, para que user-models.js y doctor funcionen en el runtime sin model-resolver.js.\nHecho abierto 1: ¿qué dice la comprobación nueva de doctor? Propuesta: id models con scope del host; warn por nombre que el host ya no lista (causa con host, tier y modelo; acción npm run setup:<target> -- --model <tier>=<nuevo>); info, nunca warn ni error, cuando el host no puede listar (Claude, Codex, Cursor, VS Code, Copilot, y Antigravity, cuyo agy models lista IDs concretos y no los alias), cuando su CLI no está, falla o agota 30 s, o en Windows con el shim .cmd. ¿opencode models cuenta como orden de solo lectura para REQ-idd-019? → La propuesta: id models con el scope del host, y solo para un host con modelos asignados en el mapa del usuario. warn por cada nombre que el host ya no lista, con una causa que nombra host, tier y modelo, y la acción npm run setup:<target> -- --model <tier>=<nuevo>. En Antigravity, warn por un nombre fuera de los alias conocidos del dato, con la misma acción. info, nunca warn ni error, cuando el host no puede listar (Claude, Codex, Cursor, VS Code y Copilot; Antigravity se compara con su dato porque agy models lista IDs concretos), o cuando su CLI no está, falla o agota 30 s, o en Windows con el shim .cmd. Sí: opencode models cuenta como orden de solo lectura para REQ-idd-019, porque no cambia la configuración del host; REQ-idd-019 lo dice.\nAntigravity (hecho abierto 2): su cargador se salta un agente con un ID concreto de modelo. ¿Qué escribe el generador para un valor fuera de pro, inherit, flash y flash_lite? (A) tal cual y doctor avisa; (B) omite model: (modelo de la sesión) y avisa, pero un alias nuevo exige editar el dato; (C) lo escribe si tiene forma de alias (letras y _, sin dígitos, guiones ni puntos) y omite model: si no, y doctor avisa de todo nombre fuera de los alias conocidos con el arreglo. En todos los hosts, ¿un valor así deja de rechazarse al instalar y deja de invalidar el fichero entero de ~/.config/ospec/models.yaml? Y en OpenCode, ¿el instalador consulta opencode models y omite un modelo que no lista, o eso queda solo en doctor? → (C): el generador escribe el valor si tiene forma de alias (letras y _, sin dígitos, guiones ni puntos, en minúsculas) y omite model: si no, así que el agente usa el modelo de la sesión; doctor avisa de todo nombre fuera de los alias conocidos, con el arreglo. En todos los hosts, sí: un valor así ya no se rechaza al instalar ni invalida el fichero entero; solo queda la regla de formato de hoy (una línea de 1 a 200 caracteres). En OpenCode, el instalador consulta opencode models cuando puede, con la misma función que doctor: un modelo que no lista no se escribe (el agente usa el modelo de la sesión) y el instalador avisa con el arreglo; si no puede listar, escribe el nombre tal cual y doctor lo comprueba después.",
+      "source": "delegated",
+      "run": "auto-20261217-124941",
+      "resolved_at": "2026-12-17T13:02:39.061Z",
+      "resolved_turn": 1244
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T13:20:36.306Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "adr:0017 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:064a8ff7a03890653072ff37a9cbec52dcb6682882945cffaabd02b482568317",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-17T13:23:11.495Z",
+      "detail": {
+        "run": "run-9",
+        "tree": "sha256:d610360cee64633dfee1039cb1f1c6217e51868ac5a3004f84554b56f7b96eff",
+        "plan": "El formato de ~/.config/ospec/models.yaml no cambia: un mapa que escribió una versión anterior se lee igual y se reescribe byte a byte (test 'a map written before E1.156'). Lo único nuevo es que el lector acepta en Antigravity un valor fuera de los cuatro alias, que antes invalidaba el fichero. Si se vuelve a una versión anterior con un valor así guardado, esa versión ignora el fichero con un aviso, los agentes heredan el modelo de la sesión y nunca lo sobrescribe; para volver atrás basta quitar ese tier con --model <tier>= en esta versión o editar la línea. Nada se migra."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T13:25:07.022Z",
+      "detail": {
+        "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+        "runs": [
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T13:25:07.022Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "adr:0017 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+        "fitness": [
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T13:30:00.452Z",
+      "detail": {
+        "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+        "runs": [
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T13:30:00.452Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "adr:0017 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+        "fitness": [
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-17T13:30:12.449Z",
+      "detail": {
+        "run": "run-26",
+        "tree": "sha256:02253dc42d88525c9c19c9b2f250e5cc16c3fcc402bfbb2839ada2045be4dd74",
+        "plan": "El formato de ~/.config/ospec/models.yaml no cambia: un mapa que escribió una versión anterior se lee igual y se reescribe byte a byte (test 'a map written before E1.156'). Lo único nuevo es que el lector acepta en Antigravity un valor fuera de los cuatro alias, que antes invalidaba el fichero. Si se vuelve a una versión anterior con un valor así guardado, esa versión ignora el fichero con un aviso, los agentes heredan el modelo de la sesión y nunca lo sobrescribe; para volver atrás basta quitar ese tier con --model <tier>= en esta versión o editar la línea. Nada se migra."
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-17T13:30:23.429Z"
+    }
+  ],
+  "base": "9dee26a10b52a07360a173cccb11432b0173e4b1",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:eb6cc7574263c02ac6e2294bce96c6fd7e0b3e3156cd44a432bcd08a63c07e89",
+      "tree": "sha256:064a8ff7a03890653072ff37a9cbec52dcb6682882945cffaabd02b482568317",
+      "recorded_at": "2026-12-17T13:20:36.306Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7557e9723555e34a28078d453016a82c41603eba141b6dcb4a9335b494e63958",
+      "tree": "sha256:064a8ff7a03890653072ff37a9cbec52dcb6682882945cffaabd02b482568317",
+      "recorded_at": "2026-12-17T13:20:36.306Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:064a8ff7a03890653072ff37a9cbec52dcb6682882945cffaabd02b482568317",
+      "recorded_at": "2026-12-17T13:20:36.306Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bf08f993a2f10aaaf76193de516249bb16fda21dd341be41efb59e404d904c67",
+      "tree": "sha256:064a8ff7a03890653072ff37a9cbec52dcb6682882945cffaabd02b482568317",
+      "recorded_at": "2026-12-17T13:20:36.306Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9710360e67e0b291e8c88c5d37e4423e1c136eb7bfbb4d506c71d3b082ca54fa",
+      "tree": "sha256:064a8ff7a03890653072ff37a9cbec52dcb6682882945cffaabd02b482568317",
+      "recorded_at": "2026-12-17T13:20:36.306Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b9a7e2a4cdcfea9a1cd907554e9e6dabe45f2efdda36f179f278c48ab09751de",
+      "tree": "sha256:064a8ff7a03890653072ff37a9cbec52dcb6682882945cffaabd02b482568317",
+      "recorded_at": "2026-12-17T13:20:36.306Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8f2159d18a5208cfcd74c5cf4224e6a9db07ae3dcb57427e35eb147b604a54e0",
+      "tree": "sha256:064a8ff7a03890653072ff37a9cbec52dcb6682882945cffaabd02b482568317",
+      "recorded_at": "2026-12-17T13:20:36.306Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:12c96c5c1f4744e8d894aa6bec851f80511951d87bb06fec2d36b4362a837388",
+      "tree": "sha256:064a8ff7a03890653072ff37a9cbec52dcb6682882945cffaabd02b482568317",
+      "recorded_at": "2026-12-17T13:20:36.306Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/user-models.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:91b7fb6312376d32e6616ffa01ff7a27dabf4756bad420ca72b6ed7be9202b2c",
+      "tree": "sha256:d610360cee64633dfee1039cb1f1c6217e51868ac5a3004f84554b56f7b96eff",
+      "recorded_at": "2026-12-17T13:23:11.495Z",
+      "tests": 14,
+      "tests_passed": 14,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2c8e8f1390fc0675f3e4ab402cca47ec8e3bf6bbe247df74d75d6d05d694ae8b",
+      "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+      "recorded_at": "2026-12-17T13:25:07.022Z",
+      "tests": 5542,
+      "tests_passed": 5536,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d727ccf8ce91a692a7d0076961a3bf093bc7ab1ddcd4237a057cf017bec7f765",
+      "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+      "recorded_at": "2026-12-17T13:25:07.022Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+      "recorded_at": "2026-12-17T13:25:07.022Z"
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:680150f1930075c1436c51133d3c551dab0222ada4369b91450a63e693f64201",
+      "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+      "recorded_at": "2026-12-17T13:25:07.022Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:badb85ad4ad3f03aa4d3cab2ac4ea46edfa138cfd480261f279d20c62bb3f178",
+      "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+      "recorded_at": "2026-12-17T13:25:07.022Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ce5ecd8b030bc4102f1f86e28625d10d60a2c20b7b700fd85b26ae47aaf44f81",
+      "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+      "recorded_at": "2026-12-17T13:25:07.022Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:977e3f28e620e3deb9a04cb56e09c8878508c3ead212345e7b70d2a5a0e6f07d",
+      "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+      "recorded_at": "2026-12-17T13:25:07.022Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:caf128d159d769cbaf4ad6c2dbaf4f2b9ee4d83c7f64124b66badcde40489bf1",
+      "tree": "sha256:2314e1526d0a53321f9fa82f00a4b83d354af9426e00e07d43a8946d6e8d238b",
+      "recorded_at": "2026-12-17T13:25:07.022Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:705cb1015ea93c2fa4d021ca80497b2edabcd9f6d79a6a5f305cb3a377f1bc0d",
+      "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+      "recorded_at": "2026-12-17T13:30:00.452Z",
+      "tests": 5543,
+      "tests_passed": 5537,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9c7f3170fd8264e084cb959711c89e984bfd3a1290549af558002369fc018bcf",
+      "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+      "recorded_at": "2026-12-17T13:30:00.452Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+      "recorded_at": "2026-12-17T13:30:00.452Z"
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e1bc3db782b55f00d94401e8ed8e35f1180f926dcf944008a9f22f93648f42e7",
+      "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+      "recorded_at": "2026-12-17T13:30:00.452Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:24f0b0b2b4e37caa78b2b8addd62f5d41bb33d73443ab4ece7177bb84c60dae1",
+      "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+      "recorded_at": "2026-12-17T13:30:00.452Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ac7d56044653c246dc323961447d7e94310189ce0121d03b6fd9b8ec33ca818f",
+      "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+      "recorded_at": "2026-12-17T13:30:00.452Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aa418d90979942f1e8d6d5c1b974ae9bb64118d37475069028b22f67edb81726",
+      "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+      "recorded_at": "2026-12-17T13:30:00.452Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:248f48c91e4af5539e5013881498fbacfba0cdf33391542b5b805399cee13ee9",
+      "tree": "sha256:9f79c416ad60806d35bb59d56c205a298dc24171766adc55eee231dfd576f015",
+      "recorded_at": "2026-12-17T13:30:00.452Z",
+      "tests": 70,
+      "tests_passed": 70,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/user-models.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:64e0bd0c0ea15f321a07da72f3600d789ce55023cba724921e35a276025acd64",
+      "tree": "sha256:02253dc42d88525c9c19c9b2f250e5cc16c3fcc402bfbb2839ada2045be4dd74",
+      "recorded_at": "2026-12-17T13:30:12.449Z",
+      "tests": 14,
+      "tests_passed": 14,
+      "tests_skipped": 0
+    }
+  ],
+  "changelog_line": "Un nombre de modelo que el host no conoce ya no bloquea la instalación: el agente usa el modelo de la sesión, Antigravity admite alias nuevos sin esperar a una versión de ospec, el instalador de OpenCode omite con aviso el modelo que `opencode models` no lista, `ospec doctor` avisa de un modelo retirado con el arreglo `--model <tier>=<nuevo>` y `ospec auto` admite `max` y `ultra` en Codex (E1.156)",
+  "commit_message": {
+    "subject": "feat(models): llevar el vocabulario de modelos de cada host a un dato",
+    "body": "Los hosts sacan modelos y alias con nombres nuevos y retiran otros. ospec tenía la lista de alias de Antigravity cerrada en el código y los niveles de effort repartidos por los conductores de ospec auto: un alias nuevo exigía una versión de ospec, un valor desconocido invalidaba el mapa entero del usuario y un modelo retirado no se detectaba hasta que fallaba el agente (E1.156 de docs/roadmaps/harness-evolution.md).\n\n- scripts/lib/model-vocabulary.js guarda, una entrada por host, los niveles de effort, los alias conocidos, la forma de un alias y la orden que lista sus modelos, y viaja en el runtime\n- Ningún validador lleva una lista de nombres: el mapa del usuario solo exige una línea de 1 a 200 caracteres, y en Antigravity un valor con forma de alias se escribe, también uno nuevo, y un ID concreto omite model para usar el modelo de la sesión\n- El instalador de OpenCode consulta opencode models y omite con aviso el modelo que no lista; si no puede listar, lo escribe tal cual\n- ospec doctor gana la comprobación models, que avisa con npm run setup:<target> -- --model <tier>=<nuevo>, solo informa en los hosts que no listan sus modelos y avisa de un mapa del usuario que no se puede leer\n- ospec auto lee los niveles de effort del dato, y Codex suma max y ultra, que su referencia ya nombra\n- El ADR 0017 amplía E4.12, docs/target-capabilities.md documenta el caso de cada target y REQ-generator-029, REQ-install-020, REQ-idd-019 y REQ-idd-031 quedan al día"
+  },
+  "closed_at": "2026-12-17T13:30:23.429Z"
+}

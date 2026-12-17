@@ -1,9 +1,16 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const os = require("node:os");
+const path = require("node:path");
 const test = require("node:test");
 
-const { main } = require("./install-claude.js");
+const { main: installClaude } = require("./install-claude.js");
+
+// The developer's model map never reaches these tests (E1.156): a run without
+// a fake home reads the map of an empty one, with an empty environment.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+const main = (argv, deps = {}) => installClaude(argv, deps.homedir ? deps : { userModelsOptions: NO_USER_MODELS, ...deps });
 
 function writer() {
   let text = "";
@@ -109,8 +116,6 @@ test("an ospec install failure still exits 1 and skips the Engram step", () => {
 // --- E0.4 / claude-router: the router goes to ~/.claude/rules/ospec-workflow.md
 
 const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
 const { BEGIN, END } = require("./instruction-block.js");
 
 function routerFixture(t) {

@@ -52,6 +52,8 @@ test("OpenCode global reinstall converges the MarkItDown pin to a7 and preserves
 
   const code = installOpenCode(["--source", sourceDir, "--dest", globalDir, "--no-validate"], {
     fs,
+    // The developer's model map never reaches the test (E1.156), so it runs no opencode.
+    userModelsOptions: { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} },
     copyBinaryToTree: () => {},
     runConfigure: () => ({ exitCode: 0 }),
     spawnSync: () => ({ status: 0 }),

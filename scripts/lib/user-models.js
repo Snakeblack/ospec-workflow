@@ -5,18 +5,18 @@
 // every other model comes from this file, which only the user writes (through
 // an installer's --model flag or the TUI). It lives outside any project
 // because the agents are installed per user, and a file that cannot be read is
-// ignored with a warning: its agents inherit the session model.
+// ignored with a warning: its agents inherit the session model. A model the
+// host does not take or no longer lists is never an error (E1.156): its agents
+// use the session model, and `ospec doctor` names the fix.
 
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { ANTIGRAVITY_MODEL_TIERS, KNOWN_TIERS, SESSION_TIER } = require("./model-resolver.js");
+const { KNOWN_TIERS, SESSION_TIER, listHostModels, modelVocabulary, normalizeModel, unlistedModels } = require("./model-vocabulary.js");
 
 const ASSIGNABLE_HOSTS = ["claude", "codex", "opencode", "cursor", "vscode", "github-copilot", "antigravity"];
 // A model name is free text, as the host spells it, but one line of at most
-// 200 characters: it ends up in agent frontmatter and TOML. Antigravity is
-// restricted to its 4 host-resolved tier aliases because its loader skips
-// agents with concrete model IDs.
+// 200 characters on every host: it ends up in agent frontmatter and TOML.
 const MODEL_NAME = /^[^\u0000-\u001f\u007f]{1,200}$/;
 const FILE_HEADER = [
   "# ospec: modelo de cada tier por host. Lo escriben `--model <tier>=<modelo>`",
@@ -74,18 +74,14 @@ function normalizeHostModel(host, tier, value) {
   if (!isModelName(trimmed)) {
     return { error: `modelo no válido para ${tier}: una línea de 1 a 200 caracteres`, parseError: `invalid model for ${host}.${tier}` };
   }
-  if (host === "antigravity") {
-    const lower = trimmed.toLowerCase();
-    if (!ANTIGRAVITY_MODEL_TIERS.includes(lower)) {
-      const allowed = ANTIGRAVITY_MODEL_TIERS.join(", ");
-      return {
-        error: `modelo no válido para antigravity.${tier} ("${trimmed}"): el loader de Antigravity solo acepta ${allowed} (descarta agentes con IDs concretos de modelo)`,
-        parseError: `invalid model for antigravity.${tier} ("${trimmed}"): Antigravity only accepts ${allowed} (loader skips concrete model IDs)`,
-      };
-    }
-    return { value: lower };
-  }
-  return { value: trimmed };
+  return { value: normalizeModel(host, trimmed) };
+}
+
+// The installer's notice for a model its host does not list (E1.156).
+function unlistedNotice(host, { tier, model }) {
+  const { list } = modelVocabulary(host);
+  const command = list ? [list.bin, ...list.args].join(" ") : host;
+  return `\`${command}\` no lista ${model} (tier ${tier}): los agentes de ese tier usan el modelo de la sesión. Asigna uno que liste con --model ${tier}=<modelo>.`;
 }
 
 function formatUserModels(models) {
@@ -172,10 +168,14 @@ function parseModelFlags(argv) {
 // One call per installer: persist the --model flags and read the assignment
 // for the host. `unassigned` lists the tiers whose agents inherit for want of
 // a model; the session tier inherits by design and is never listed. With
-// `persist: false` (a dry run) the flags apply to this run only.
+// `persist: false` (a dry run) the flags apply to this run only. On a host
+// that lists its models (OpenCode), a model it does not list while it lists
+// others of its provider leaves `userModels` for `unlisted`, so its agents use
+// the session model; a model of a provider the list does not name, or every
+// name when the host cannot list them, is kept as written.
 function prepareUserModels(argv, host, { persist = true, ...options } = {}) {
   const flags = parseModelFlags(argv);
-  const result = { argv: flags.argv, userModels: {}, saved: null, warning: null, unassigned: [], file: userModelsPath(options), error: flags.error };
+  const result = { argv: flags.argv, userModels: {}, saved: null, warning: null, unassigned: [], unlisted: [], file: userModelsPath(options), error: flags.error };
   if (flags.error) return result;
   const updates = Object.keys(flags.updates).length > 0;
   if (updates && !ASSIGNABLE_HOSTS.includes(host)) {
@@ -209,11 +209,17 @@ function prepareUserModels(argv, host, { persist = true, ...options } = {}) {
   }
   // Claude and Antigravity fall back to the stable aliases in models.yaml.
   result.unassigned = host === "claude" || host === "antigravity" ? [] : KNOWN_TIERS.filter(tier => tier !== SESSION_TIER && !result.userModels[tier]);
+  if (Object.keys(result.userModels).length) {
+    const listing = listHostModels(host, options);
+    if (listing.models) {
+      result.unlisted = unlistedModels(host, result.userModels, listing.models);
+      for (const { tier } of result.unlisted) delete result.userModels[tier];
+    }
+  }
   return result;
 }
 
 module.exports = {
-  ANTIGRAVITY_MODEL_TIERS,
   ASSIGNABLE_HOSTS,
   formatUserModels,
   isModelName,
@@ -222,6 +228,7 @@ module.exports = {
   parseUserModels,
   prepareUserModels,
   readUserModels,
+  unlistedNotice,
   userModelsPath,
   writeUserModels,
 };

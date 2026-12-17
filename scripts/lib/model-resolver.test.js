@@ -4,7 +4,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 const {
-  ANTIGRAVITY_MODEL_TIERS,
   resolveModel,
   validateSddModelPolicy,
   validateUserModels,
@@ -63,7 +62,7 @@ test("the session tier inherits on every target until the user assigns it a mode
   }
   // The tier carries no reasoning effort, so Codex gets the bare model.
   assert.deepEqual(resolveModel("sdd-apply", "codex", others), { model_reasoning_effort: "high", model: "user-default" });
-  assert.deepEqual(validateUserModels({ session: "flash" }, "antigravity"), { valid: true, errors: [] });
+  assert.deepEqual(validateUserModels({ session: "flash" }), { valid: true, errors: [] });
 });
 
 test("missing tier/target entry yields OMIT without throwing", () => {
@@ -109,18 +108,25 @@ test("user model validation accepts known tiers with a model and rejects the res
   assert.equal(validateUserModels(["premium"]).valid, false);
 });
 
-test("antigravity resolves tier aliases, normalizes overrides, omits inherit, and validates closed tier set", () => {
+// E1.156: no closed list. A new alias is written without a code change; a
+// value that is not an alias is left out, so the agent uses the session model.
+test("antigravity writes any tier alias, normalizes overrides, and omits inherit or a concrete model ID", () => {
   const models = {
     agents: { "sdd-design": "premium", "sdd-apply": "default", "sdd-init": "cheap", _default: "default" },
     tiers: { premium: { antigravity: "pro" }, default: { antigravity: "inherit" }, cheap: { antigravity: "flash" } },
   };
-  assert.deepEqual(ANTIGRAVITY_MODEL_TIERS, ["pro", "inherit", "flash", "flash_lite"]);
   assert.deepEqual(["sdd-design", "sdd-apply", "sdd-init"].map(a => resolveModel(a, "antigravity", models)), ["pro", OMIT, "flash"]);
   assert.equal(resolveModel("sdd-init", "antigravity", { ...models, userModels: { cheap: " FLASH_LITE " } }), "flash_lite");
   assert.equal(resolveModel("sdd-design", "antigravity", { ...models, userModels: { premium: "INHERIT" } }), OMIT);
-  assert.deepEqual(validateUserModels({ premium: "PRO", default: "inherit", cheap: "flash_lite" }, "antigravity"), { valid: true, errors: [] });
-  assert.equal(validateUserModels({ premium: "gemini-4-neon-high" }, "antigravity").errors[0].code, "invalid-antigravity-model");
-  assert.equal(validateUserModels({ premium: "gemini-4-neon-high" }, "codex").valid, true);
+  assert.equal(resolveModel("sdd-design", "antigravity", { ...models, userModels: { premium: "Pro_Max" } }), "pro_max");
+  for (const concrete of ["gemini-4-neon-high", "gemini4", "pro.1", "_pro"]) {
+    assert.equal(resolveModel("sdd-design", "antigravity", { ...models, userModels: { premium: concrete } }), OMIT, concrete);
+  }
+  // The same name is any other host's model, as written.
+  assert.equal(resolveModel("sdd-design", "cursor", { ...models, userModels: { premium: "gemini-4-neon-high" } }), "gemini-4-neon-high");
+  for (const target of ["antigravity", "codex"]) {
+    assert.deepEqual(validateUserModels({ premium: "gemini-4-neon-high", cheap: "flash_lite" }, target), { valid: true, errors: [] }, target);
+  }
 });
 
 test("canonical validator accepts model, effort, reviewer, and default choices from models.yaml", () => {

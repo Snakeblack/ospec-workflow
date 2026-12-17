@@ -11,12 +11,13 @@
 // never re-asserts configurable agent, model, or reasoning-effort choices.
 // The `session` tier has no alias on any target: without a user model its
 // agents inherit, and that is its intended state, not a missing assignment.
+// What each host takes as a model lives in model-vocabulary.js (E1.156): a
+// user's model the host cannot take is left out, never rejected.
+
+const { KNOWN_TIERS, SESSION_TIER, writableModel } = require("./model-vocabulary.js");
 
 const OMIT = Symbol("model-omit");
 const INHERIT = "inherit";
-const SESSION_TIER = "session";
-const KNOWN_TIERS = ["premium", "default", "cheap", SESSION_TIER];
-const ANTIGRAVITY_MODEL_TIERS = Object.freeze(["pro", "inherit", "flash", "flash_lite"]);
 const REQUIRED_QUALITY_REVIEW_AGENTS = [
   "review-change",
   "review-correction",
@@ -71,14 +72,11 @@ function resolveModel(agentName, target, models) {
   const assigned = models.userModels && typeof models.userModels === "object" ? models.userModels[tier] : undefined;
 
   if (typeof assigned === "string" && assigned.trim()) {
-    const trimmed = assigned.trim();
-    if (target === "antigravity") {
-      const lower = trimmed.toLowerCase();
-      return lower === INHERIT ? OMIT : lower;
-    }
+    const model = writableModel(target, assigned);
+    if (model === null) return OMIT;
     // The user's model keeps the tier's settings that are not a model name
     // (Codex's reasoning effort).
-    return base && typeof base === "object" && !Array.isArray(base) ? { ...base, model: trimmed } : trimmed;
+    return base && typeof base === "object" && !Array.isArray(base) ? { ...base, model } : model;
   }
 
   if (base === undefined || base === null || base === INHERIT) {
@@ -93,16 +91,15 @@ function resolveModel(agentName, target, models) {
   return base;
 }
 
-function validateUserModels(userModels, target) {
+// The shape of the user's assignment, the same on every host: a model name the
+// host may not know is not an error (resolveModel leaves out what it cannot write).
+function validateUserModels(userModels) {
   if (userModels === undefined) return { valid: true, errors: [] };
   if (!userModels || typeof userModels !== "object" || Array.isArray(userModels)) return { valid: false, errors: [{ code: "invalid-user-models" }] };
   const errors = [];
   for (const [tier, value] of Object.entries(userModels)) {
     if (!KNOWN_TIERS.includes(tier)) errors.push({ code: "unknown-tier", tier });
     else if (typeof value !== "string" || !value.trim()) errors.push({ code: "invalid-model", tier });
-    else if (target === "antigravity" && !ANTIGRAVITY_MODEL_TIERS.includes(value.trim().toLowerCase())) {
-      errors.push({ code: "invalid-antigravity-model", tier, value: value.trim(), allowed: ANTIGRAVITY_MODEL_TIERS });
-    }
   }
   return { valid: errors.length === 0, errors };
 }
@@ -130,6 +127,5 @@ module.exports = {
   REQUIRED_QUALITY_REVIEW_AGENTS,
   KNOWN_TIERS,
   SESSION_TIER,
-  ANTIGRAVITY_MODEL_TIERS,
   OMIT,
 };

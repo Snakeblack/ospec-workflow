@@ -155,7 +155,10 @@ function stageRealSource(t) {
   return sourceDir;
 }
 
-const quiet = () => ({ stdout: { write() {} }, stderr: { chunks: [], write(chunk) { this.chunks.push(chunk); } } });
+// The developer's model map never reaches these tests (E1.156): the installs
+// read the map of an empty home, with an empty environment, so they run no opencode.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+const quiet = () => ({ userModelsOptions: NO_USER_MODELS, stdout: { write() {} }, stderr: { chunks: [], write(chunk) { this.chunks.push(chunk); } } });
 const posix = (value) => path.resolve(value).split(path.sep).join("/");
 
 // E1.6 (a): the IDD protocol names the installed ospec CLI, and that file
