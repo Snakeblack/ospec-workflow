@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.208.0] - 2026-12-17
+
 ### Added
-- Nivel de riesgo passive, standard o high que calcula el CLI en cada cambio IDD, visible en next y status, que check solo sube y el modelo puede subir con una razón pero nunca bajar (risk-level)
+- Nivel de riesgo `passive`, `standard` o `high` que calcula el CLI en cada cambio IDD, visible en `next` y `status`, que `check` solo sube y el modelo puede subir con una razón pero nunca bajar (E1.79) (risk-level)
+  - **Por qué**: la proporcionalidad estaba repartida en piezas sueltas. Un nivel único es lo que leerán las lentes de review (E1.59), el verificador (E1.83), la prueba de preservación (E1.84) y el perfil de ejecución (E1.94)
+  - **La tabla**: `passive` para `docs`, `standard` para los demás tipos y `high` con `public-contract`, `persistent-data` o `security-boundary`. Está en `internal/iddsession/catalog.json`, y JS y Go calculan el nivel con ella en cada lectura. Un corpus en `internal/testdata/risk-level/` fija el nivel en los dos lenguajes
+  - **Subirlo**: `ospec record risk --change <id> --level <standard|high> --reason <texto>`. `state.yaml` guarda solo esa subida, en `risk_raise`, y los estados sin el campo siguen siendo válidos. Repetir el nivel vigente no cambia nada, y `passive` no se nombra
+  - **Bajarlo**: se rechaza con `risk-lowered`, el nivel vigente y lo que lo sostiene. Solo una retracción baja la parte que dan las señales, y la subida del modelo no baja nunca
+  - **Salida**: `next`, `status`, `signals` y `record` devuelven `risk`, con el nivel y su causa. La línea de texto de `signals` y `record` añade `; risk <nivel>` tras `; floor <x>`, que no cambia
+  - **Lectores**: la pregunta obligatoria de un feature (E1.75) pasa a leer `high`, también cuando lo sube el modelo, en el CLI y en los hooks. La delegación sigue fuera en `docs` y `passive`, con el mismo resultado que antes
+
+### Changed
+- El roadmap aparca, hasta que el usuario diga, la paridad de OpenCode que queda (E1.144 a E1.153) y los ítems de Cursor, Codex y Copilot (E1.123, E1.111 tramos 6 y 7 y E1.122). El bloque C sigue por E1.79 (risk-level)
+
+**Verificación directa**: `node scripts/check.js` (5506 tests pasando, 0 fallos y 6 omitidos), la puerta de Go (`gofmt -l`, `go vet ./...` y `go test ./...`) en verde y la review de confianza aprobada sin hallazgos.
 
 ## [2.207.1] - 2026-12-17
 
