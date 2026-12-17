@@ -1,0 +1,23 @@
+{
+  "cases": [
+    { "name": "docs", "kind": "docs", "signals": ["always"], "level": "passive" },
+    { "name": "docs with a decision and an ADR", "kind": "docs", "signals": ["always", "multi-unit-or-decision", "adr-or-quality-attribute"], "level": "passive" },
+    { "name": "docs with a public contract", "kind": "docs", "signals": ["always", "public-contract"], "level": "high" },
+    { "name": "refactor", "kind": "refactor", "signals": ["always"], "level": "standard" },
+    { "name": "refactor of untested product", "kind": "refactor", "signals": ["always", "untested-product"], "level": "standard" },
+    { "name": "refactor across a security boundary", "kind": "refactor", "signals": ["always", "security-boundary"], "level": "high" },
+    { "name": "bug", "kind": "bug", "signals": ["always", "bug-fix"], "level": "standard" },
+    { "name": "bug under strict TDD", "kind": "bug", "signals": ["always", "strict-tdd", "bug-fix"], "level": "standard" },
+    { "name": "bug with persistent data", "kind": "bug", "signals": ["always", "bug-fix", "persistent-data"], "level": "high" },
+    { "name": "feature", "kind": "feature", "signals": ["always"], "level": "standard" },
+    { "name": "feature with every signal below high", "kind": "feature", "signals": ["always", "strict-tdd", "untested-product", "multi-unit-or-decision", "adr-or-quality-attribute"], "level": "standard" },
+    { "name": "feature with a public contract", "kind": "feature", "signals": ["always", "public-contract"], "level": "high" },
+    { "name": "feature with every high signal", "kind": "feature", "signals": ["always", "public-contract", "persistent-data", "security-boundary"], "level": "high" },
+    { "name": "docs raised to standard", "kind": "docs", "signals": ["always"], "raise": "standard", "level": "standard" },
+    { "name": "docs raised to high", "kind": "docs", "signals": ["always"], "raise": "high", "level": "high" },
+    { "name": "feature raised to high", "kind": "feature", "signals": ["always"], "raise": "high", "level": "high" },
+    { "name": "refactor raised to its own level", "kind": "refactor", "signals": ["always"], "raise": "standard", "level": "standard" },
+    { "name": "a raise below the signals", "kind": "bug", "signals": ["always", "bug-fix", "security-boundary"], "raise": "standard", "level": "high" },
+    { "name": "ambiguous intent", "kind": null, "signals": [], "level": null }
+  ]
+}

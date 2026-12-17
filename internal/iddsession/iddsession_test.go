@@ -157,3 +157,109 @@ func TestValidPlanAcceptsDecisionTexts(t *testing.T) {
 		}
 	}
 }
+
+// The same corpus as riskOf in scripts/lib/idd-contract.test.js (E1.79): the
+// level of each kind of change, from the table of catalog.json.
+func TestRiskLevelCorpus(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "testdata", "risk-level", "cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var corpus struct {
+		Cases []struct {
+			Name    string   `json:"name"`
+			Kind    *string  `json:"kind"`
+			Signals []string `json:"signals"`
+			Raise   string   `json:"raise"`
+			Level   *string  `json:"level"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &corpus); err != nil {
+		t.Fatal(err)
+	}
+	if len(corpus.Cases) == 0 {
+		t.Fatal("the corpus has no case")
+	}
+	for _, tc := range corpus.Cases {
+		state := riskState(t, tc.Kind, tc.Signals, tc.Raise)
+		want := ""
+		if tc.Level != nil {
+			want = *tc.Level
+		}
+		if got := state.RiskLevel(); got != want {
+			t.Errorf("%s: RiskLevel = %q, want %q", tc.Name, got, want)
+		}
+	}
+}
+
+// riskState decodes a state as the CLI writes it, so the raise reads through
+// the same JSON field.
+func riskState(t *testing.T, kind *string, signals []string, raise string) *State {
+	t.Helper()
+	recorded := make([]map[string]string, len(signals))
+	for i, id := range signals {
+		recorded[i] = map[string]string{"id": id, "reason": "reason of " + id, "source": "declaration"}
+	}
+	fields := map[string]any{"intent": map[string]any{"kind": kind, "summary": "S."}, "signals": recorded}
+	if raise != "" {
+		fields["risk_raise"] = map[string]string{"level": raise, "reason": "raised to " + raise}
+	}
+	var state State
+	if err := json.Unmarshal(mustJSON(t, fields), &state); err != nil {
+		t.Fatal(err)
+	}
+	return &state
+}
+
+// owesQuestion reads the level, as owedQuestion does (E1.75, E1.79): a cited
+// feature owes a question once a signal or the model's raise makes it high.
+func TestOwesQuestionReadsTheRiskLevel(t *testing.T) {
+	feature := "feature"
+	cited := json.RawMessage(`[{"category":"inputs","cite":{"kind":"quote","text":"the request says it"}}]`)
+	for _, tc := range []struct {
+		name    string
+		signals []string
+		raise   string
+		want    bool
+	}{
+		{"no risk", []string{"always"}, "", false},
+		{"a public contract", []string{"always", "public-contract"}, "", true},
+		{"raised to high", []string{"always"}, "high", true},
+		{"raised to standard", []string{"always"}, "standard", false},
+	} {
+		state := riskState(t, &feature, tc.signals, tc.raise)
+		state.Status = "open"
+		state.Facts = &struct {
+			Coverage json.RawMessage `json:"coverage"`
+		}{Coverage: cited}
+		if got := state.owesQuestion(); got != tc.want {
+			t.Errorf("%s: owesQuestion = %v, want %v", tc.name, got, tc.want)
+		}
+		if tc.want && StepAction(state, true) != "ask-open-facts" {
+			t.Errorf("%s: StepAction = %q, want ask-open-facts", tc.name, StepAction(state, true))
+		}
+	}
+}
+
+// A raise names a level above the lowest and its reason, as validateState
+// requires; a state without one is read as before.
+func TestValidReadsTheRiskRaise(t *testing.T) {
+	base := `{"schema":"idd-state/v1","change":"c","mode":"idd","status":"open","intent":{"kind":"docs","summary":"S."},"signals":[],"obligations":[],"gates":[],"evidence":[]`
+	cases := map[string]bool{
+		base + `}`: true,
+		base + `,"risk_raise":{"level":"high","reason":"touches billing"}}`: true,
+		base + `,"risk_raise":{"level":"standard","reason":"r"}}`:           true,
+		base + `,"risk_raise":{"level":"passive","reason":"r"}}`:            false,
+		base + `,"risk_raise":{"level":"critical","reason":"r"}}`:           false,
+		base + `,"risk_raise":{"level":"high","reason":" "}}`:               false,
+	}
+	for raw, want := range cases {
+		var state State
+		if err := json.Unmarshal([]byte(raw), &state); err != nil {
+			t.Fatal(err)
+		}
+		if got := state.valid("c"); got != want {
+			t.Errorf("valid(%s) = %v, want %v", raw, got, want)
+		}
+	}
+}

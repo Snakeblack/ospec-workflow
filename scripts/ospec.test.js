@@ -367,7 +367,7 @@ test("signals derives declaration signals with their reasons and is idempotent",
   const text = ospec(root, ...args.filter((arg) => arg !== "--json"));
   assert.strictEqual(text.code, 0);
   // E4.16: one status line; the reasons stay in --json.
-  assert.match(text.stdout, /^plan of fix-pagination: the plan and every derived signal were already recorded; floor [a-z]+\nnext \(repro-test\): ospec run /);
+  assert.match(text.stdout, /^plan of fix-pagination: the plan and every derived signal were already recorded; floor [a-z]+; risk high\nnext \(repro-test\): ospec run /);
 
   // A wider plan that derives no new signal is still recorded, and says so.
   const widened = ospec(root, "signals", "--change", "fix-pagination", "--path", "src/lib/paginate.js");
@@ -992,4 +992,63 @@ test("run records a red then green pair of the same command as the reproduction 
     ["counterproof", "repro-test", "node test/pages.js", state.base],
   );
   assert.strictEqual(green.json.next.next_step.obligation, "checks-pass");
+});
+
+// E1.79: the risk level of a change, which the CLI computes and the model
+// may only raise (REQ-idd-035).
+
+test("[REQ-idd-035] record risk raises the level with its reason, and next, status and record return it", (t) => {
+  const root = tempRoot(t);
+  ospec(root, ...OPEN_DOCS);
+  const passive = { level: "passive", source: "kind", reason: "kind docs" };
+  assert.deepStrictEqual(ospec(root, "next", "--change", "fix-readme", "--json").json.risk, passive);
+  assert.deepStrictEqual(ospec(root, "status", "--json").json.changes[0].risk, passive);
+
+  const args = ["record", "risk", "--change", "fix-readme", "--level", "standard", "--reason", "the typo is in the release notes", "--json"];
+  const raised = ospec(root, ...args);
+  assert.strictEqual(raised.code, 0, raised.stderr);
+  assert.strictEqual(raised.json.changed, true);
+  assert.deepStrictEqual(raised.json.risk, { level: "standard", source: "model", reason: "the typo is in the release notes" });
+  assert.ok(!("risk" in raised.json.next), "the next of a write leaves the risk out");
+  assert.deepStrictEqual(stateOf(root, "fix-readme").risk_raise, { level: "standard", reason: "the typo is in the release notes" });
+  const file = path.join(root, "idd", "fix-readme", "state.yaml");
+  const before = fs.readFileSync(file, "utf8");
+  const again = ospec(root, ...args);
+  assert.strictEqual(again.json.changed, false);
+  assert.strictEqual(fs.readFileSync(file, "utf8"), before);
+
+  const passiveNamed = ospec(root, "record", "risk", "--change", "fix-readme", "--level", "passive", "--reason", "r", "--json");
+  assert.strictEqual(passiveNamed.code, 1);
+  assert.strictEqual(passiveNamed.json.error.code, "invalid-risk-level");
+  assert.match(passiveNamed.json.error.how, /ospec record risk --change fix-readme --level <standard\|high>/);
+  const bare = ospec(root, "record", "risk", "--change", "fix-readme", "--reason", "r");
+  assert.strictEqual(bare.code, 2);
+  assert.match(bare.stderr, /record risk needs --level <standard\|high>/);
+  assert.strictEqual(ospec(root, "record", "risk", "--change", "fix-readme", "--level", "high", "--json").json.error.code, "reason-required");
+});
+
+test("[REQ-idd-035] the level a check raised never goes down at the next check, and a lower level is refused with its cause", (t) => {
+  const { root, git } = project(t);
+  ospec(root, ...OPEN_BUG);
+  const signals = ospec(root, "signals", "--change", "fix-pagination", "--path", "src/pages.txt");
+  assert.strictEqual(signals.code, 0, signals.stderr);
+  assert.match(signals.stdout, /^plan of fix-pagination: recorded bug-fix; floor repair; risk standard\n/);
+
+  writeFile(root, "src/api/pages.js", "module.exports = 2;\n");
+  const first = ospec(root, "check", "--change", "fix-pagination", "--json");
+  assert.ok(first.json.added.signals.includes("public-contract"), first.stdout);
+  assert.strictEqual(ospec(root, "next", "--change", "fix-pagination", "--json").json.risk.level, "high");
+  fs.rmSync(path.join(root, "src", "api"), { recursive: true });
+  assert.strictEqual(git("status", "--porcelain", "--", "src/api"), "");
+  ospec(root, "check", "--change", "fix-pagination", "--json");
+  const risk = ospec(root, "next", "--change", "fix-pagination", "--json").json.risk;
+  assert.deepStrictEqual([risk.level, risk.source, risk.signal], ["high", "signal", "public-contract"]);
+
+  const lowered = ospec(root, "record", "risk", "--change", "fix-pagination", "--level", "standard", "--reason", "the API file is gone", "--json");
+  assert.strictEqual(lowered.code, 1);
+  assert.strictEqual(lowered.json.error.code, "risk-lowered");
+  assert.match(lowered.json.error.message, /^the risk of fix-pagination is high, from signal public-contract \(public contract: /);
+  assert.match(lowered.json.error.how, /ospec record retract --change fix-pagination --signal public-contract/);
+  const text = ospec(root, "record", "risk", "--change", "fix-pagination", "--level", "standard", "--reason", "the API file is gone");
+  assert.match(text.stderr, /\(risk-lowered\)\nthe level only rises/);
 });

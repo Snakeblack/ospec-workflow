@@ -5,11 +5,11 @@
 // same inputs yield the same output, whatever order the state's signals were
 // recorded in.
 
-const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, currentRecommendations, delegatedAnswers, owedQuestion } = require("./idd-contract.js");
+const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, currentRecommendations, delegatedAnswers, owedQuestion, riskOf } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, featureCommand, projectCategories, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
-const { classifyPath, floorOf } = require("./idd-signals.js");
+const { classifyPath } = require("./idd-signals.js");
 
 // Order in which pending obligations are worked: evidence produced while
 // building comes first, checks run on the finished diff, and the living
@@ -203,14 +203,15 @@ function declarePlanStep(change) {
 }
 
 // The record intent a feature that owes a question runs (E1.75): its intent
-// and cites as recorded, for the agent to turn one cite into a question.
+// and cites as recorded, for the agent to turn one cite into a question. The
+// step names the signal that owes it, or the level the model raised (E1.79).
 function askOpenFactsStep(state, owed) {
   const cites = state.facts.coverage.map(({ category, cite }) =>
     cite.kind === "path" ? `--cite ${shellArg(`${category}=${cite.path}:${cite.line}`)}` : `--quote ${shellArg(`${category}=${cite.text}`)}`,
   );
   return {
     action: "ask-open-facts",
-    signal: owed.signal,
+    ...(owed.signal ? { signal: owed.signal } : { risk: owed.risk }),
     how:
       `${owed.reason}. ` +
       'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>"; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
@@ -298,15 +299,16 @@ function languageSuggestion() {
 
 // The build of a change handed to a worker with its own context window, when
 // the project declares `delegation: auto`: only obligations a worker can work,
-// above the direct floor. Gates, the trust review and close stay with the
-// session that talks to the user, and so does the living document, which
-// close confirms once nothing else is pending.
+// of a change that is not docs and whose risk is above passive (E1.79). Gates,
+// the trust review and close stay with the session that talks to the user,
+// and so does the living document, which close confirms once nothing else is
+// pending.
 const WORKER_AGENT = "idd-worker";
 const MAIN_SESSION_OBLIGATIONS = Object.freeze(["trust-review", "living-doc"]);
 
 function delegationOf(state, nextStep, delegation) {
   if (delegation !== "auto" || nextStep.action !== "satisfy-obligation" || MAIN_SESSION_OBLIGATIONS.includes(nextStep.obligation)) return null;
-  if (state.intent.kind === "docs" || floorOf(state.intent, new Set(state.signals.map((signal) => signal.id))).floor === "direct") return null;
+  if (state.intent.kind === "docs" || riskOf(state).level === "passive") return null;
   return {
     agent: WORKER_AGENT,
     how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill and hand the build to the ${WORKER_AGENT} agent with only the change id (${state.change}); if you are that worker, build here`,
@@ -316,8 +318,8 @@ function delegationOf(state, nextStep, delegation) {
 // The reading of rule 1 before a change opens, handed under the same
 // `delegation: auto` to a read-only explorer with its own context window: it
 // gets the user's request and returns the paths, cites and candidate open
-// facts record intent takes. Without a change there is no kind or floor yet,
-// so the reading is handed over on every open-change step.
+// facts record intent takes. Without a change there is no kind or risk level
+// yet, so the reading is handed over on every open-change step.
 const EXPLORER_AGENT = "idd-explorer";
 
 function explorationOf(delegation) {
@@ -375,6 +377,8 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     change: state.change,
     status: state.status,
     intent: state.intent,
+    // The level and what sustains it, computed on every read (E1.79).
+    risk: riskOf(state),
     pending_obligations: pending,
     pending_decision: state.status === "open" && openGates.length > 0 ? pendingDecision(state, openGates[0]) : null,
     next_step: nextStep,
@@ -455,6 +459,7 @@ function statusOf(states) {
       change: state.change,
       status: state.status,
       kind: state.intent.kind,
+      risk: riskOf(state),
       summary: state.intent.summary,
       signals: state.signals.map((signal) => signal.id),
       obligations: {

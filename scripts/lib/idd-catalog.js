@@ -9,8 +9,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { ANSWER_RETRACTABLE_SIGNALS, GATES, GATE_STATUSES, INTENT_KINDS, OBLIGATIONS, OBLIGATION_STATUSES, SIGNALS, SIGNAL_SOURCES } = require("./idd-contract.js");
-const { IMPACT_SIGNALS } = require("./idd-impact.js");
+const { ANSWER_RETRACTABLE_SIGNALS, GATES, GATE_STATUSES, INTENT_KINDS, OBLIGATIONS, OBLIGATION_STATUSES, RISK_LEVELS, RISK_TABLE, SIGNALS, SIGNAL_SOURCES } = require("./idd-contract.js");
 const { CHECKS_REQUIRED, HOW, WORK_ORDER } = require("./idd-next.js");
 
 const CATALOG_FILE = "internal/iddsession/catalog.json";
@@ -32,9 +31,11 @@ function iddCatalog() {
     intent_kinds: [...INTENT_KINDS],
     obligation_statuses: [...OBLIGATION_STATUSES],
     gate_statuses: [...GATE_STATUSES],
-    // The signals a feature owes a question for (E1.75), which decide the
-    // ask-open-facts step of the session hooks (E1.51).
-    impact_signals: [...IMPACT_SIGNALS],
+    // The risk levels, from the lowest, and the level of each kind and signal
+    // (E1.79): a feature of the highest owes a question (E1.75), which decides
+    // the ask-open-facts step of the session hooks (E1.51).
+    risk_levels: [...RISK_LEVELS],
+    risk_table: { kinds: { ...RISK_TABLE.kinds }, signals: { ...RISK_TABLE.signals } },
     // The signals the user's answer may retract (#416, E1.58, E1.50): the
     // step line of the obligation one derives names that way out.
     answer_retractable_signals: [...ANSWER_RETRACTABLE_SIGNALS],
