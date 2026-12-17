@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.209.0] - 2026-12-17
+
 ### Added
-- El CLI calcula por encargo el perfil de ejecución (tier y effort) de los agentes que lanza ospec a partir del nivel de riesgo de E1.79, las señales y el tamaño; models.yaml queda como suelo y el perfil solo sube (execution-profile-by-risk)
+- Perfil de ejecución por encargo: el CLI calcula el tier y el effort con los que se lanza el worker y los revisores a partir del nivel de riesgo y del tamaño del cambio; `models.yaml` queda como suelo y el perfil solo sube (E1.94) (execution-profile-by-risk)
+  - **Por qué**: cada agente tenía un tier fijo que no miraba el cambio. Un cambio de riesgo alto o muy grande se construía y se revisaba con el mismo modelo y el mismo effort que uno pequeño
+  - **La tabla**: `execution_profile` en `internal/iddsession/catalog.json`, junto a `risk_table`. Un cambio es grande con más de 10 ficheros entre el plan y el diff, o más de 400 líneas de diff. `passive`, y `standard` no grande, dejan el suelo sin effort; `standard` grande lleva effort `xhigh`; `high` sube el tier a `premium` (el worker pasa de `session` a `premium`) con effort `xhigh`, o `max` si además es grande. El effort usa una escala neutra, `low` < `medium` < `high` < `xhigh` < `max`, y un corpus en `internal/testdata/execution-profile/` fija el perfil de cada agente
+  - **Salida**: `ospec review start` y `ospec review correct` devuelven `profile`, con `tier`, `effort` cuando sube y `reason`, en la petición de review y en la de validación, y el bloque `delegation` lo devuelve para el worker. El perfil se calcula en cada lectura, no se guarda en `state.yaml` y queda fuera del `request_digest`. Las líneas `dispatch` y `delegate:` acaban en `; profile <tier>/<effort>`
+  - **Subirlo**: el modelo solo lo sube subiendo el nivel con `ospec record risk`, que ya rechaza bajarlo
+  - **Lanzarlo**: `delegation.md` de la skill idd dice que el agente se lanza con el modelo de ese tier y ese effort donde el host los fija al lanzar, como Claude, y nunca con un effort por debajo del de la sesión. Donde el host no los fija, el agente se lanza como está definido. `ospec auto start --effort` sigue siendo el effort de la sesión headless
+  - **Arquitectura**: el ADR 0016 enmienda la frase del ADR 0014 según la cual el worker lleva siempre el modelo de la sesión. REQ-idd-036 describe el perfil
+
+### Changed
+- El roadmap marca E1.94 como hecho y abre E1.154 `execution-profile-sdd-go`, con las fases de SDD y el cálculo en Go, al final del bloque C, detrás de E1.88 (execution-profile-by-risk)
+
+**Verificación directa**: `node scripts/check.js` (5511 tests pasando, 0 fallos y 6 omitidos) y la puerta de Go (`gofmt -l`, `go vet ./...` y `go test ./...`) en verde.
 
 ## [2.208.0] - 2026-12-17
 
