@@ -1246,6 +1246,9 @@ Then, besides the summary of the selected SDD change (if any), it MUST write
 ## Intent
 {kind}: {summary}        ← or "ambiguous: {request}"
 
+## Risk level
+{passive|standard|high}  ← or "None" while the intent is ambiguous (REQ-idd-035)
+
 ## Pending obligations
 - {obligation, in ospec next work order}
 - None  ← when list is empty
@@ -1271,7 +1274,8 @@ The Node hooks (`scripts/hooks/lib/idd-session.js`) and the Go hooks
   next step is `repro-test`
 - WHEN PreCompact runs
 - THEN `.ospec/session/fix-a/session-summary.md` MUST name `fix-a` (IDD), its
-  pending `repro-test` and `checks-pass`, and the `ospec run` step
+  risk level `standard`, its pending `repro-test` and `checks-pass`, and the
+  `ospec run` step
 
 ---
 

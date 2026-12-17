@@ -39,7 +39,7 @@ Si editaste el router, `install`, `off` y `remove` se niegan a tocarlo; `--force
 
 ### Mod opcional
 
-Con Claude Code 2.1.286 o posterior puedes añadir `ospec-workflow-mod`, un plugin aparte del mismo marketplace con un mod de Claude Code. Por ahora solo marca cada sesión con `OSPEC_CLAUDE_MOD`, y `! ospec doctor` lo muestra activo. ospec funciona igual sin él, y ningún instalador lo añade:
+Con Claude Code 2.1.286 o posterior puedes añadir `ospec-workflow-mod`, un plugin aparte del mismo marketplace con un mod de Claude Code. Pinta sobre el prompt una banda con cada cambio IDD abierto (su nivel de riesgo, lo pendiente, el gate abierto y los checks que fallan), avisa cuando se abre un gate o falla un check, y marca cada sesión con `OSPEC_CLAUDE_MOD`, así que `! ospec doctor` lo muestra activo. ospec funciona igual sin él, y ningún instalador lo añade:
 
 ```bash
 claude plugin install ospec-workflow-mod@ospec-tools

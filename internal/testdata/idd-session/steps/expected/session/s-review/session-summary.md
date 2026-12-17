@@ -6,6 +6,9 @@
 ## Intent
 feature: Touch auth.
 
+## Risk level
+high
+
 ## Pending obligations
 - trust-review
 - checks-pass

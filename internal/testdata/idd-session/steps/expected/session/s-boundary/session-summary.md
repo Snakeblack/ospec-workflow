@@ -6,6 +6,9 @@
 ## Intent
 feature: Add a mode.
 
+## Risk level
+standard
+
 ## Pending obligations
 - boundary-tests
 - checks-pass

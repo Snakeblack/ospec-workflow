@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- El mod ospec-workflow-mod de Claude Code pinta una banda sobre el prompt con el cambio IDD abierto, su nivel de riesgo, sus obligaciones pendientes y el gate abierto, leída de ospec status --json, y avisa cuando se abre un gate o falla un check (E1.81) (claude-mod-change-band)
+
 ## [2.211.0] - 2026-12-17
 
 ### Added

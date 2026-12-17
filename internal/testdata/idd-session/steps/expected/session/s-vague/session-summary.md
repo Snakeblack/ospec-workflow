@@ -6,6 +6,9 @@
 ## Intent
 ambiguous: Improve the login.
 
+## Risk level
+None
+
 ## Pending obligations
 - None
 

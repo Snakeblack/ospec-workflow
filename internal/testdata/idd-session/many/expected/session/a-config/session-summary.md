@@ -6,6 +6,9 @@
 ## Intent
 refactor: Split the pager.
 
+## Risk level
+standard
+
 ## Pending obligations
 - checks-pass
 

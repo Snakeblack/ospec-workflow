@@ -6,6 +6,9 @@
 ## Intent
 feature: Owed question.
 
+## Risk level
+high
+
 ## Pending obligations
 - trust-review
 - checks-pass

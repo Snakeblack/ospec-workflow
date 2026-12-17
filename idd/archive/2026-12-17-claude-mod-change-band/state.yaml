@@ -1,0 +1,2865 @@
+{
+  "schema": "idd-state/v1",
+  "change": "claude-mod-change-band",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.81 claude-mod-change-band de docs/roadmaps/harness-evolution.md (su sección «### E1.81») como un cambio IDD con id claude-mod-change-band. La banda va en el mod ospec-workflow-mod que entregó E1.80 (mods/claude/ospec-workflow-mod/, publicado por scripts/configure/claude-marketplace.js); lo que E1.80 probó en vivo de la API de mods está en la sección 10 de docs/target-capabilities.md y en su ficha. El código del mod vive en ese directorio del repositorio, nunca en la carpeta de mods de la sesión: usa la skill plugin-authoring y sus tipos solo como referencia de la API (Claude Code 2.1.346 instalado; el CI fija 2.1.337, así que lo que uses tiene que existir en las dos). Sus tests van con claude plugin test y el e2e de scripts/configure/e2e.test.js. Comprueba en vivo lo que se pueda sin interfaz (por ejemplo, con claude plugin test sobre el render de la banda y con claude -p --plugin-dir) y deja anotado en la sección 10 lo que solo se ve en una sesión interactiva.",
+    "requested_at": "2026-12-17T21:49:31.769Z",
+    "kind": "feature",
+    "summary": "El mod ospec-workflow-mod de Claude Code pinta una banda sobre el prompt con el cambio IDD abierto, su nivel de riesgo, sus obligaciones pendientes y el gate abierto, leída de ospec status --json, y avisa cuando se abre un gate o falla un check (E1.81)",
+    "acceptance": "Con un cambio abierto, la banda refleja su estado tras cada orden del CLI; sin cambio abierto no aparece; un gate nuevo o un check fallido dan un aviso; un fallo del mod (ospec ausente, lento o con salida ilegible) no cambia el resultado de ninguna orden ni de ninguna herramienta; claude plugin test lo prueba con 2.1.346 y 2.1.337, y la sección 10 de docs/target-capabilities.md anota lo que solo se ve en una sesión interactiva"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cuándo vuelve a leer el mod ospec status --json y desde qué directorio: solo en session.start y tras cada llamada Bash (del hilo principal o de un subagente) cuyo comando ejecuta el CLI, o también al final de cada turno; con el cwd de la sesión o con el toplevel de git?"
+      },
+      {
+        "category": "uniqueness",
+        "question": "Con varios cambios abiertos a la vez, ¿la banda muestra una línea por cambio, solo el primero por id con «+N», o solo «N cambios abiertos»? ¿El aviso sale una vez por par (cambio, gate) y por cada check fallido, y avisa de un gate que ya estaba abierto al empezar o reanudar la sesión?"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Lo ya avisado se guarda solo en memoria del mod (una reanudación toma como base lo abierto al arrancar) o en $.state con lasts: transcript? ¿Y entra aquí el nivel de riesgo en los ficheros de sesión de Stop y PreCompact (renderIddSummary y su port en Go, con sus goldens), que E1.79 dejó para E1.81, o pasa a otro ítem?"
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué formato e idioma tienen la fila de la banda (p. ej. «ospec · <cambio> · risk <nivel> · pending <ids> · gate <id>», en inglés como el CLI) y los avisos, y se muestran todas las obligaciones pendientes o la primera con «+N»?"
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué cuenta como «falla un check» para el aviso: solo un ospec check cuyo check configurado falla, eso más un ospec run de una obligación que falla, o cualquier orden ospec que sale con código distinto de 0? ¿Y qué muestra la banda si ospec no está en el PATH, tarda más del tope o devuelve algo ilegible: nada, o una línea tenue con la causa?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "README.es.md",
+      "README.md",
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/empezar/instalacion.md",
+      "internal/iddsession/iddsession.go",
+      "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+      "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+      "mods/claude/ospec-workflow-mod/hooks/register.ts",
+      "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+      "mods/claude/ospec-workflow-mod/types/index.d.ts",
+      "openspec/specs/hooks/spec.md",
+      "openspec/specs/idd/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/configure/claude-marketplace.test.js",
+      "scripts/configure/e2e.test.js",
+      "scripts/hooks/lib/idd-session.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/ospec.lifecycle.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "ospec status --json gana por cambio failing_checks: los nombres, por orden alfabético, de los checks cuya última ejecución con propósito checks (la de ospec check, o la de un ospec run cuyo comando es el único check, que cuenta como ese check desde E4.15) salió con código distinto de 0; se omite cuando está vacío y el texto de status no cambia",
+      "El resumen de sesión de PreCompact (renderIddSummary y RenderSummary en Go) gana la sección ## Risk level tras ## Intent, con el nivel solo, como el texto de status, y None mientras el intent es ambiguo; latest.md de Stop no cambia, porque no lo escribe renderIddSummary",
+      "El mod relee ospec status --json en session.start, tras cada Bash cuyo comando ejecuta ospec, bin/ospec, ospec.cmd o scripts/ospec.js, y en turn.complete, sin esperar: el resultado de la herramienta vuelve tal cual y las lecturas se encadenan una tras otra, con una más si se pidió durante la anterior; tope de 10 s; un fallo, una salida ilegible o ok distinto de true vacían la banda",
+      "La banda vive en $.state del mod (ospec-workflow-mod/band, sin lasts) como las líneas ya formadas; lo avisado vive en memoria del módulo: la primera lectura legible de cada carga es la base, y un gate o un check avisan al pasar de no abierto o no fallando a abierto o fallando entre dos lecturas legibles",
+      "El mod declara su estado en el contrato types/index.d.ts que nombra el manifiesto (types): claude plugin validate 2.1.337 y 2.1.346 rechazan un $.state.set de un estado que no declara, y la build lo publica con el módulo",
+      "En el mod, $ solo se pasa a funciones declaradas en lo alto de register.ts (read, refresh, notify), con el estado de la carga en un objeto del módulo que register reinicia: el motor no carga un módulo que pasa $ a una función definida dentro de register",
+      "El mod ejecuta primero el ospec del PATH y, si ese no se puede ejecutar, node <root>/scripts/ospec.js del plugin ospec-workflow, con el root que su hook plugin.register (que solo observa y deja cargar todo plugin) guarda en $.state (ospec-workflow-mod/root): los procesos de un mod no reciben el bin/ de los plugins, que solo tiene la herramienta Bash (gate user-decision, opción A; probado en vivo en 2.1.337 y 2.1.346)",
+      "La banda y los avisos solo muestran ids hechos de letras ASCII, dígitos, _ y -, y ospec status solo da en failing_checks nombres de esa gramática, la de las claves de los checks: un state.yaml versionado no puede llevar a la terminal secuencias de escape ni marcas bidi (hallazgo F-008dc1a9084461c0 de la revisión de seguridad y sus seguimientos)",
+      "El hook plugin.register del mod deja decidir antes a los hooks de debajo (await next(e)) y guarda la raíz de ospec-workflow solo si el veredicto es allow, y devuelve ese veredicto: un plugin rechazado no arranca nada propio, así que el mod no ejecuta su scripts/ospec.js (hallazgo F-b35391652a827321; probado en vivo en 2.1.346 con un mod que lo rechaza por encima y por debajo, y con la contraprueba del hook anterior)",
+      "Un registro de ospec-workflow que los hooks de debajo rechazan, en una carga o en una recarga, borra la raíz guardada (la deja vacía), así que el mod deja de ejecutar el scripts/ospec.js de un plugin que la sesión ya no carga (seguimiento de la validación de F-b35391652a827321, revisión 3 de 3)",
+      "Una lectura da como mucho tres avisos y, si hay más gates abiertos o checks fallando nuevos, uno más con la cuenta: un state.yaml versionado no puede lanzar una ráfaga de notificaciones ni de hooks Notification; la banda y ospec status muestran el resto (F-7454df83640e2d0e)",
+      "El hook plugin.register solo ve el veredicto de los hooks de debajo; un juez por encima del mod que rechaza ospec-workflow después de su propio next(e) no le llega, y la documentación dice que ese juez tiene que rechazar sin llamar a next(e) o rechazar también ospec-workflow-mod (F-edfdb6b462a011d1)"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1269
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1269
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1270
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/lib/idd-session.js (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1270
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La banda vive en la fuente canónica del mod, mods/claude/ospec-workflow-mod/, que buildClaudeMarketplace copia al marketplace; nada se edita en un árbol generado, y el campo failing_checks de status y el nivel de riesgo del resumen de sesión salen del CLI y los hooks comunes a los siete targets"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El mod solo usa la API de Claude Code ($.process.run del ospec del PATH, $.state, $.ui) e import type, que se borra al cargar; el CLI y los hooks siguen con la biblioteca estándar de Node, y el port en Go de renderIddSummary sigue byte a byte con el de Node por sus goldens, sin dependencias nuevas"
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "El cambio no toca el vocabulario de modelos ni la comprobación models de doctor"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El mod lanza ospec status --json en local con $.process.run, sin red; status solo gana un campo de lectura y next, check y close dan el mismo resultado"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La banda y los avisos son solo de Claude Code y quedan declarados en la sección 10 de docs/target-capabilities.md; failing_checks en status y el nivel de riesgo en el resumen de PreCompact llegan igual a los siete targets, y cli.test.js sigue comparando sus golden"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "failing_checks y el nivel de riesgo del resumen los calcula el CLI o el hook con tests (idd-next.test.js, goldens de idd-session); el mod no decide nada del proceso: lee ospec status --json y solo da formato a la fila y a los avisos"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "Las señales y las obligaciones se derivan igual; el cambio solo muestra el nivel que ya calcula riskOf"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "La evidencia y el cierre no cambian: failing_checks es una lectura de las ejecuciones ya registradas y no satisface ni reabre nada"
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Ningún guard cambia; el mod y el resumen de sesión solo informan y fallan abiertos: sin ospec, lento o ilegible la banda queda vacía y el resultado de la herramienta vuelve tal cual"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "El mod solo lee el estado IDD a través de ospec status y el resumen de PreCompact solo lee idd/; ninguno toca openspec/"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Las respuestas delegadas no cambian"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "La delegación de la construcción no cambia"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "El explorador de lectura previa no cambia"
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "none",
+      "reason": "El perfil de ejecución no cambia; el nivel de riesgo que lo alimenta se calcula igual"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El resumen de PreCompact gana el nivel de riesgo calculado del estado, igual en Node y en Go por sus goldens; reanudar sigue leyendo solo lo que el CLI escribió"
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "none",
+      "reason": "Ningún guard cambia; el mod no bloquea ninguna herramienta ni operación"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El cambio no añade llamadas de red: failing_checks se calcula de los runs de state.yaml (scripts/lib/idd-next.js), el nivel de riesgo del resumen de PreCompact sale de riskOf (idd-session.js e iddsession.go), y el mod solo lanza procesos locales con $.process.run (ospec o node scripts/ospec.js); next, check y close no cambian de resultado: ospec check pasó con test y todas las fitness en exit 0.",
+      "recorded_at": "2026-12-17T22:50:59.485Z"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La regla nueva de status, failing_checks con solo nombres de la gramática de los checks, tiene tests en scripts/lib/idd-next.test.js (status names the checks whose last run failed) y en scripts/ospec.lifecycle.test.js; ninguna skill describe la regla sin citar ospec status.",
+      "recorded_at": "2026-12-17T22:50:59.861Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-17"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-18"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-19"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-16"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1269,
+      "recommendations": [
+        {
+          "question": "¿Cuándo vuelve a leer el mod ospec status --json y desde qué directorio: solo en session.start y tras cada llamada Bash (del hilo principal o de un subagente) cuyo comando ejecuta el CLI, o también al final de cada turno; con el cwd de la sesión o con el toplevel de git?",
+          "answer": "En session.start, tras cada llamada Bash (del hilo principal o de un subagente) cuyo comando ejecuta el CLI (ospec, bin/ospec o scripts/ospec.js) y, como respaldo para las órdenes que el mod no ve, al final de cada turno; siempre desde el cwd de la sesión, con el ospec que encuentra en el PATH."
+        },
+        {
+          "question": "Con varios cambios abiertos a la vez, ¿la banda muestra una línea por cambio, solo el primero por id con «+N», o solo «N cambios abiertos»? ¿El aviso sale una vez por par (cambio, gate) y por cada check fallido, y avisa de un gate que ya estaba abierto al empezar o reanudar la sesión?",
+          "answer": "Una línea por cambio abierto, ordenados por id, hasta 3 y después «+N more». El aviso sale una vez por par (cambio, gate) cuando el gate aparece abierto en una lectura posterior a la primera de la sesión, y una vez por cada check que pasa a fallar; lo que ya estaba abierto o fallando al empezar o reanudar la sesión no avisa, porque la banda ya lo muestra."
+        },
+        {
+          "question": "¿Lo ya avisado se guarda solo en memoria del mod (una reanudación toma como base lo abierto al arrancar) o en $.state con lasts: transcript? ¿Y entra aquí el nivel de riesgo en los ficheros de sesión de Stop y PreCompact (renderIddSummary y su port en Go, con sus goldens), que E1.79 dejó para E1.81, o pasa a otro ítem?",
+          "answer": "Solo en memoria del mod: la primera lectura de cada carga es la base y no avisa, así que una reanudación o una recarga nunca repite un aviso de algo que la banda ya muestra. Y sí entra aquí el nivel de riesgo en los ficheros de sesión de Stop y PreCompact, como decidió E1.79: en renderIddSummary y en su port en Go, con sus goldens."
+        },
+        {
+          "question": "¿Qué formato e idioma tienen la fila de la banda (p. ej. «ospec · <cambio> · risk <nivel> · pending <ids> · gate <id>», en inglés como el CLI) y los avisos, y se muestran todas las obligaciones pendientes o la primera con «+N»?",
+          "answer": "En inglés, como el CLI: «ospec · <change> · risk <level> · pending <ids> · gate <id>», sin pending ni gate cuando no hay y con «· failing <check>» cuando un check falla; todas las obligaciones pendientes, con la línea truncada al ancho de la banda. Avisos: «ospec: gate <gate> open on <change>» y «ospec: check <name> failed on <change>», por $.ui.notify y, cuando no se envía (Desktop, VS Code), por $.ui.toast."
+        },
+        {
+          "question": "¿Qué cuenta como «falla un check» para el aviso: solo un ospec check cuyo check configurado falla, eso más un ospec run de una obligación que falla, o cualquier orden ospec que sale con código distinto de 0? ¿Y qué muestra la banda si ospec no está en el PATH, tarda más del tope o devuelve algo ilegible: nada, o una línea tenue con la causa?",
+          "answer": "Solo un check configurado que falla en ospec check (un ospec run en rojo suele ser el rojo esperado de un test): ospec status --json gana por cambio un campo failing_checks con los checks cuya última ejecución falló, omitido cuando está vacío, y el mod avisa cuando aparece uno. Si ospec no está, tarda más de 10 s o devuelve algo ilegible, la banda no muestra nada y el resultado de la herramienta no cambia."
+        }
+      ],
+      "answer": "¿Cuándo vuelve a leer el mod ospec status --json y desde qué directorio: solo en session.start y tras cada llamada Bash (del hilo principal o de un subagente) cuyo comando ejecuta el CLI, o también al final de cada turno; con el cwd de la sesión o con el toplevel de git? → En session.start, tras cada llamada Bash (del hilo principal o de un subagente) cuyo comando ejecuta el CLI (ospec, bin/ospec o scripts/ospec.js) y, como respaldo para las órdenes que el mod no ve, al final de cada turno; siempre desde el cwd de la sesión, con el ospec que encuentra en el PATH.\nCon varios cambios abiertos a la vez, ¿la banda muestra una línea por cambio, solo el primero por id con «+N», o solo «N cambios abiertos»? ¿El aviso sale una vez por par (cambio, gate) y por cada check fallido, y avisa de un gate que ya estaba abierto al empezar o reanudar la sesión? → Una línea por cambio abierto, ordenados por id, hasta 3 y después «+N more». El aviso sale una vez por par (cambio, gate) cuando el gate aparece abierto en una lectura posterior a la primera de la sesión, y una vez por cada check que pasa a fallar; lo que ya estaba abierto o fallando al empezar o reanudar la sesión no avisa, porque la banda ya lo muestra.\n¿Lo ya avisado se guarda solo en memoria del mod (una reanudación toma como base lo abierto al arrancar) o en $.state con lasts: transcript? ¿Y entra aquí el nivel de riesgo en los ficheros de sesión de Stop y PreCompact (renderIddSummary y su port en Go, con sus goldens), que E1.79 dejó para E1.81, o pasa a otro ítem? → Solo en memoria del mod: la primera lectura de cada carga es la base y no avisa, así que una reanudación o una recarga nunca repite un aviso de algo que la banda ya muestra. Y sí entra aquí el nivel de riesgo en los ficheros de sesión de Stop y PreCompact, como decidió E1.79: en renderIddSummary y en su port en Go, con sus goldens.\n¿Qué formato e idioma tienen la fila de la banda (p. ej. «ospec · <cambio> · risk <nivel> · pending <ids> · gate <id>», en inglés como el CLI) y los avisos, y se muestran todas las obligaciones pendientes o la primera con «+N»? → En inglés, como el CLI: «ospec · <change> · risk <level> · pending <ids> · gate <id>», sin pending ni gate cuando no hay y con «· failing <check>» cuando un check falla; todas las obligaciones pendientes, con la línea truncada al ancho de la banda. Avisos: «ospec: gate <gate> open on <change>» y «ospec: check <name> failed on <change>», por $.ui.notify y, cuando no se envía (Desktop, VS Code), por $.ui.toast.\n¿Qué cuenta como «falla un check» para el aviso: solo un ospec check cuyo check configurado falla, eso más un ospec run de una obligación que falla, o cualquier orden ospec que sale con código distinto de 0? ¿Y qué muestra la banda si ospec no está en el PATH, tarda más del tope o devuelve algo ilegible: nada, o una línea tenue con la causa? → Solo un check configurado que falla en ospec check (un ospec run en rojo suele ser el rojo esperado de un test): ospec status --json gana por cambio un campo failing_checks con los checks cuya última ejecución falló, omitido cuando está vacío, y el mod avisa cuando aparece uno. Si ospec no está, tarda más de 10 s o devuelve algo ilegible, la banda no muestra nada y el resultado de la herramienta no cambia.",
+      "source": "delegated",
+      "run": "auto-20261217-214207",
+      "resolved_at": "2026-12-17T21:50:54.089Z",
+      "resolved_turn": 1270
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "Probado en vivo (Claude Code 2.1.346, claude -p): el PATH de $.process.run del mod, y el de $.env.get('PATH'), es el del proceso de Claude Code y no lleva el bin/ de los plugins, que solo recibe la herramienta Bash. Con ospec instalado solo como plugin de Claude Code, el mod no encuentra ospec por el PATH (ENOENT) y la banda y los avisos nunca salen. ¿Cómo debe encontrar el mod el ospec que ejecuta? (A, recomendada) Primero el PATH y, si no está, el ospec del plugin ospec-workflow que cargó la sesión, cuya carpeta da el hook plugin.register (probado en 2.1.337 y 2.1.346, instalado y con --plugin-dir): el mismo orden en que lo resuelve la herramienta Bash, que añade ese bin/ al final del PATH. Cuesta un hook que solo observa en un evento que puede rechazar plugins. (B) Solo el PATH, como se decidió en open-facts: la banda solo sale si el usuario pone ospec en el PATH con el que arranca Claude Code, y la documentación lo dice. (C) Solo el ospec del plugin ospec-workflow, sin mirar el PATH: un ospec más nuevo en el PATH no cuenta.",
+      "opened_turn": 1270,
+      "recommendations": [
+        {
+          "question": "Probado en vivo (Claude Code 2.1.346, claude -p): el PATH de $.process.run del mod, y el de $.env.get('PATH'), es el del proceso de Claude Code y no lleva el bin/ de los plugins, que solo recibe la herramienta Bash. Con ospec instalado solo como plugin de Claude Code, el mod no encuentra ospec por el PATH (ENOENT) y la banda y los avisos nunca salen. ¿Cómo debe encontrar el mod el ospec que ejecuta? (A, recomendada) Primero el PATH y, si no está, el ospec del plugin ospec-workflow que cargó la sesión, cuya carpeta da el hook plugin.register (probado en 2.1.337 y 2.1.346, instalado y con --plugin-dir): el mismo orden en que lo resuelve la herramienta Bash, que añade ese bin/ al final del PATH. Cuesta un hook que solo observa en un evento que puede rechazar plugins. (B) Solo el PATH, como se decidió en open-facts: la banda solo sale si el usuario pone ospec en el PATH con el que arranca Claude Code, y la documentación lo dice. (C) Solo el ospec del plugin ospec-workflow, sin mirar el PATH: un ospec más nuevo en el PATH no cuenta.",
+          "answer": "A: primero el PATH y, si no está, el ospec del plugin ospec-workflow que cargó la sesión, con la carpeta que da el hook plugin.register (solo observa); en Windows, ejecutado como node <raíz del plugin>/scripts/ospec.js para no depender de ospec.cmd sin shell."
+        }
+      ],
+      "answer": "lo recomendado (A)",
+      "source": "user",
+      "resolved_at": "2026-12-17T22:14:51.238Z",
+      "resolved_turn": 1274
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "detail": {
+        "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed none"
+        ],
+        "records": [],
+        "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "detail": {
+        "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+        "runs": [
+          "run-17"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed none"
+        ],
+        "records": [],
+        "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+        "fitness": [
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-17T22:33:07.808Z",
+      "detail": {
+        "lineage_id": "sha256:dc6129b402f727790b9054594d349946fc32bab00797f55891f7cd27639ea28f",
+        "candidate_id": "sha256:936f2567d9ce581313d09c73c0524d5766d587ebb4d9849cca0411e2c720af2c",
+        "candidate_tree": "6fa81e4fde51a63cf19a5dbc48b48c248ca22b72",
+        "findings_digest": "sha256:81e2e68c23736509bd5c21ee52de4b4057b4217bad7baae9d56e2fb024918bbc",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "detail": {
+        "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+        "runs": [
+          "run-33"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed none"
+        ],
+        "records": [],
+        "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+        "fitness": [
+          "run-34",
+          "run-35",
+          "run-36",
+          "run-37",
+          "run-38",
+          "run-39",
+          "run-40",
+          "run-41",
+          "run-42",
+          "run-43",
+          "run-44",
+          "run-45",
+          "run-46",
+          "run-47",
+          "run-48"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-17T22:39:31.661Z",
+      "detail": {
+        "lineage_id": "sha256:dc6129b402f727790b9054594d349946fc32bab00797f55891f7cd27639ea28f",
+        "candidate_id": "sha256:936f2567d9ce581313d09c73c0524d5766d587ebb4d9849cca0411e2c720af2c",
+        "candidate_tree": "14f5393698ed9dbc24e1f66073099a6fb99d3d14",
+        "findings_digest": "sha256:81e2e68c23736509bd5c21ee52de4b4057b4217bad7baae9d56e2fb024918bbc",
+        "correction": "advisory",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "detail": {
+        "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+        "runs": [
+          "run-49"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed none"
+        ],
+        "records": [],
+        "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+        "fitness": [
+          "run-50",
+          "run-51",
+          "run-52",
+          "run-53",
+          "run-54",
+          "run-55",
+          "run-56",
+          "run-57",
+          "run-58",
+          "run-59",
+          "run-60",
+          "run-61",
+          "run-62",
+          "run-63",
+          "run-64"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-17T23:02:30.413Z",
+      "detail": {
+        "lineage_id": "sha256:604754cd5c3f936a82b139a717a2b578fd6c8909b1be85d988fc7253a087abfd",
+        "candidate_id": "sha256:162630ddcf0a023c01b625e8451c52ec0851c25f057bcd8663e8ede363b64a8c",
+        "candidate_tree": "b7ca94aefde453b6397af51d8a98c6c3370c54c9",
+        "findings_digest": "sha256:3ba74ca2582735b4e044a3d80350524f2cfa58d0ab2faefabb2725bbb7593d84",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-17T23:01:44.418Z",
+          "result_digest": "sha256:5ae62a572c8ad65b1035780eb42bb45d6e25b119c88b57685818af196a9c9792"
+        }
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-17T23:11:04.474Z",
+      "detail": {
+        "lineage_id": "sha256:604754cd5c3f936a82b139a717a2b578fd6c8909b1be85d988fc7253a087abfd",
+        "candidate_id": "sha256:162630ddcf0a023c01b625e8451c52ec0851c25f057bcd8663e8ede363b64a8c",
+        "candidate_tree": "bb10d3277778e8b1694c04c28a99c5045c3e2b1c",
+        "findings_digest": "sha256:3ba74ca2582735b4e044a3d80350524f2cfa58d0ab2faefabb2725bbb7593d84",
+        "correction": "advisory",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-correction",
+          "recorded_at": "2026-12-17T23:10:43.998Z",
+          "result_digest": "sha256:25906ad272ba67ba6b86e1dfd566e9aee07d5b8a519f56a32d65277f22d28db3"
+        }
+      }
+    },
+    {
+      "id": "ev-13",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "detail": {
+        "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+        "runs": [
+          "run-65"
+        ]
+      }
+    },
+    {
+      "id": "ev-14",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed none"
+        ],
+        "records": [],
+        "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+        "fitness": [
+          "run-66",
+          "run-67",
+          "run-68",
+          "run-69",
+          "run-70",
+          "run-71",
+          "run-72",
+          "run-73",
+          "run-74",
+          "run-75",
+          "run-76",
+          "run-77",
+          "run-78",
+          "run-79",
+          "run-80"
+        ]
+      }
+    },
+    {
+      "id": "ev-15",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-17T23:32:21.770Z",
+      "detail": {
+        "lineage_id": "sha256:258dc415a4e5291a6cfbb6725a5cc27f41468b04bde2579f0b8de645ce62e0b4",
+        "candidate_id": "sha256:3a38803139f738288f334416b7f70a5e9bdb97be6aca0aad2df8ee76e4a7da71",
+        "candidate_tree": "a742055c2fe51d953419b71be2b81c9a085cad9c",
+        "findings_digest": "sha256:78a21c9277fc7ca45416c917d97bb7007125df011ab6c74bcfebb4d85f56ad67",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-17T23:31:30.837Z",
+          "result_digest": "sha256:28bec3eaf3afede8997e7be03c077b135f961384fef5cba69b6f3b0380e63464"
+        }
+      }
+    },
+    {
+      "id": "ev-16",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-17T23:38:56.661Z",
+      "detail": {
+        "lineage_id": "sha256:258dc415a4e5291a6cfbb6725a5cc27f41468b04bde2579f0b8de645ce62e0b4",
+        "candidate_id": "sha256:3a38803139f738288f334416b7f70a5e9bdb97be6aca0aad2df8ee76e4a7da71",
+        "candidate_tree": "47425b24ccb3971607477afb9db796fd0a06759f",
+        "findings_digest": "sha256:78a21c9277fc7ca45416c917d97bb7007125df011ab6c74bcfebb4d85f56ad67",
+        "correction": "advisory",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-correction",
+          "recorded_at": "2026-12-17T23:38:39.922Z",
+          "result_digest": "sha256:c8729e5343baf71326ff29f36a34137ebb675a86f22b76b8bdd9c9cae0fa28e8"
+        }
+      }
+    },
+    {
+      "id": "ev-17",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "detail": {
+        "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+        "runs": [
+          "run-81"
+        ]
+      }
+    },
+    {
+      "id": "ev-18",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed none"
+        ],
+        "records": [],
+        "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+        "fitness": [
+          "run-82",
+          "run-83",
+          "run-84",
+          "run-85",
+          "run-86",
+          "run-87",
+          "run-88",
+          "run-89",
+          "run-90",
+          "run-91",
+          "run-92",
+          "run-93",
+          "run-94",
+          "run-95",
+          "run-96"
+        ]
+      }
+    },
+    {
+      "id": "ev-19",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-17T23:41:18.757Z"
+    }
+  ],
+  "base": "7713ff6113fad43ffdbecc4144cc848088f4ad4c",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:44a2dbc450118ae496b5e8949d63cb73e815c4885b8ded9911aba5578f049492",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 5558,
+      "tests_passed": 5552,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:91dbe6a8ee9d3d90b4388a87c1a9f8b9cb97dbc96986ec60c3afb565cffa3530",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:235683cd923227738a3cedb8bed0946168a70440d64121955a00540cd2c7459f",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6542d4d54c40007ea900f09f5d9b21298974e02a0a16bafee7645622ea83f31b",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:497b3335e03d49b0aaa6bae517da8a11cee1f3736679eba20e6692fc2440874f",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f4ec45367abc6a9d6334f2dfcf4603ab933524326b87934a7c5ae2c0081c1dca",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:70a2e61288e47cfae4976eac2c1ce7b616081c9ef338280a8508b6e9a5fff9bb",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fef4250b6dd9911fee20c963db75edcc0ae708d9708efcb060449d46c8b91410",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8f2995b45b4abd33c51355cf8e49d114f7294e0a511c2496f56f0a6f6b3afb28",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:044681c188d80193e6bf90095fa2052f2c8c99a67c32ced3a7493e52f2cd7b5c",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:25c63d8406964c70e63f3585be2609addd91a460dfb9ab939462fa5360860278",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0dd6b3a80f65cea790f18c34acfc9a37e48f1901d829949a7cf58bd1745550a7",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a88bfabd2267aacdb03e49751d809bfcd650c5563a0b478c1bd6558edfdf7f7e",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a6a5bb8b00cc19b8d71dbede38e2acf872581c4bf87b27c025396e48d66794f6",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f5bdbea30ccd068c4ad8a857984bd4790a4d6e4f7f6c8b338b776ead95e5dfdb",
+      "tree": "sha256:62a805df6437e7d5498520c004ac3903118d29d2293590f598ea620667ec02f2",
+      "recorded_at": "2026-12-17T22:10:27.297Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1fa180ae75a09bd35eb54429c141dc52fef97974ee5a23475258ef01b3afc55c",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 5558,
+      "tests_passed": 5552,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b3404e4e13cb53916e2fe92a0b40b779f0f2db38ffd1ba7ac865f3771e3d2219",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z"
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:00edba64bad704f51727099f6005a1ca4030d8fa3c3327f132da1977d0260fff",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bb32ef97672b6f16975a0ea689963086aa85764b98083cdad8aae49e5b5eead0",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:de8c6c7f9e7d19464babd353dff515d7bfff552380c7afa3b673ffc15e0c2bf3",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:31d4f2bf58d116892a58852dae5a52340f374c5fd9b57ddcc27a6c10d9751630",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:db9bc19f41732ea7bf9becf6a4bcab2b28e79ccf0293dec2fa694051368ea13b",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3812ca9b62385b5bc25eca76f8fb53a8a1e24ec0fa856333baa81ecf5aa44420",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:25398d96272d73aef1005c3ace25337c5e5b63c8197a6ac4d3bcd876b1eb5c57",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4a44a8e650859b4b76c7fdf4a0853095510699c95dc2faf963f91e9ecba484ff",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:00344337e747a65d038ec3b37ff1f4630f0f336afbb6773111d21b02cca1baaa",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4a9b16490ff5113e9a72b5a81432466161bcdfaffa13bc50a70ff55831eccfe1",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c74dbed262ee7acdae37662b8a951c506aa1f2fc4d1a115b49d6923f1fa89ab5",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ded2a748efadf13eb1f1b1f9fdd73cb6e6259c18485afceb917bd01affbc4f12",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9ec440955fe72903b9c56f27aa6be597d52391b7819b6606e3b14f373ed23063",
+      "tree": "sha256:5724f60b2c80508c67ae9f63d33417fa86853d4c2c1266e30060a0e47a659a3a",
+      "recorded_at": "2026-12-17T22:21:07.744Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:965a69a08b03902935faf4cee7c4b2faeee148fe54169e7d79407ec31084bca4",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 5558,
+      "tests_passed": 5552,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f706c62dd66249ae0c38dbd0d786539b28aef4f3792448b3322feb17ca0f519e",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z"
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:edff3800358f8b6235925f63e637a50c277d8b7d147489a1942cb45161f7e432",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:55a1ea67d454ead223c77d8250f5591802afe757fa6e4362e2281238749d2a22",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-38",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ee41a42fec6ebabe2010889a9729066a79d23299e436f0e0db06a83942b2a4c9",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-39",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eca74ba6ef2fde2b4c9359004a8f0404407ac91bf8c7d09bb59ead57eddc6a23",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-40",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:10c8f9c00e7e855567e7894a72fda271c09cb51178a7042dbe8e4b89b8c9a3de",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-41",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:92032e699fc7a100312f087a0f317e00112ded5092c962a12434ae72100dd8bc",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-42",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9db7abaaa4ca0506b3b5174ab02c8f2733ab8bb03ead470c8c43bb3ab66577dc",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-43",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ded57fa2c33faa54f2cb274ccbec9c5094838600e66a065d2a75bcfd7ba0d01c",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-44",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d23f5b07fef5eb8da41bb4dc270074ae1a4988089a8d1706969d4efd5c9c27e9",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-45",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f159ee2345089caa543259f47e4cb3fcc215099c3efb5e1f5490f88fe96736db",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-46",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a263181a2b26050f65c4b39051ac96169c80cf20579c7949b3868f73c760c0d1",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-47",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3c1aa8b3d9e58f50419b39107b925e49aae989eccc44eb16b35e939f52fdd848",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-48",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b191fd936c1451d1f60a3f5f3659c98cae8c1b9e018056b058aecb3023ce20d6",
+      "tree": "sha256:6b8a57671ecec7ab8dc41db9035b65b78c2628d22b2cf55449c3e6d80b9aa6b5",
+      "recorded_at": "2026-12-17T22:35:33.639Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-49",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4ca5ec5e198c80afc2e38305f8a1f431378601647916ab73c15119a43c90418b",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 5558,
+      "tests_passed": 5552,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-50",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e5513c3e115c5e4f595fe7dc8a97fb944d4fe23f3444160ef3487493c2641390",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-51",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z"
+    },
+    {
+      "id": "run-52",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9234aa6e9305cc9bcaed046b8afa7bed8524ffb765e7a49da792197090aad2aa",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-53",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a9e6dc9eb791545b2939aefd94cacdc130d100d1c191cda85eafeba2398713b4",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-54",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d2ae653e953e8567d5846bad9532ebae4caf1f97822a8d90b0548e2c4be36289",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-55",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:14ed7adfbd6563452c76a002e46b97462393ac5a455bb219f6d74f5a7aa1cf46",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-56",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4d7d484f4c15db4fa3d3df4d5e407033c029669d94ec3c148c38a37f6170afa4",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-57",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fe4fb359d1322ba613b8e81157b8f5fc73cdfc9161e009cb471469f74a49bdf1",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-58",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4d7a8b807b662fe712e1c2c5d88c03305de8bc1c809287ef7f6dbd048cef2fa",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-59",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:96dcb518f0dbbfd03a0d91c06cb29351301b32976f7b53463d9c230b6a4d717c",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-60",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:606ec346c756f78b26e96aa7e3b305b090fecaefcba661a64daf07edbd3df1e1",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-61",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:00980fe3283aac5424e0e70a347a2951d36ec9a964cacc06e0825ef8f77b5f16",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-62",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5a3c07e9bf9c97ff2958330fb6229ea6b450edcf781e86e530a96f9f2bbabe5e",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-63",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4533dd0b80e7f0fca1d1ab211987e4ea35eb3002b4d3761a2feb82e70620d348",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-64",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a9c15350957a26449b6e7dfb4ad785cbd55bea453d5c8ce71364f2b65b5d429e",
+      "tree": "sha256:4eea0871ec3618cb49736289b8b62524028bc4071f94ab7a66c59f4d96084ccc",
+      "recorded_at": "2026-12-17T22:42:40.281Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-65",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a3b6a33c5b6128102fc5015cef81036e9ed49745dce84bf93d6558f15061f466",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 5558,
+      "tests_passed": 5552,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-66",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7019ce83705debd8ac174ef284ff54279a3673a27c6b337d8a09b03bb0a8dffe",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-67",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z"
+    },
+    {
+      "id": "run-68",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c37badf4ed835bf3e9cedf87c281294ba064097694159da72dbca334a00cb593",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-69",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:643417625b603134fedd33bf6fdcffda54b388586c0b60313eecf813e303cac2",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-70",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9a3d672b8df6711b502b4ec571a0424917d7615deb8e85f8b5f666a65bfd281d",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-71",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6b1f99293065f394be96d98aa5fe734fbca6333de553041f3e104a2a848b0dd8",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-72",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6cc40cee1c5e3b7b8f86b49cd3fbf34d3cf5aa33433b459ccac6c9fa653f8cec",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-73",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3122464ca8fe4cd001c54fcabc97dad2d31a6dd7e81b549bb7c8de0acfeda46d",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-74",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:436ccb6fcb5735f7425f082e3e762bd429681bfffb136fc3426da2f37033b582",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-75",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a90b44cc68d5376a597549279afbfc0389e9c4fdb65b9678eeb03221d7de10db",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-76",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:13fdb26ee9418f48e2190b7cb8394c944755003d3c107e7ea8ddd1ed55cdaf1c",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-77",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4d23cc77ce2fd8c61d5360e10f46c81c44e8d0cd2098b5da34c47b0c7e745db9",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-78",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3554bc685fe079827dc1b7ae61ec60bf6e2e89ee3026ac9611f3588093d22b58",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-79",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3d70e4283b89892315c4846e963adc43522d6eb4503c89a019c079f5e3e190ed",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-80",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0c1d713f2a1b5d6fed6fc2a537bcc956a3f9a963429893f03e3cee0b6a887482",
+      "tree": "sha256:90f659e580d3ca37afb73f4cbe6270037fb84bc290d0dd2a219ff111f5319c11",
+      "recorded_at": "2026-12-17T23:14:17.891Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-81",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b47c869e9f4e812b538184226d96ef63fb671fdb5c1f21ec5ae74dd48ee91c0e",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 5558,
+      "tests_passed": 5552,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-82",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d6a78d4064f9437f14f2f2717251d039c928313aca4806d250344ac206e562dd",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-83",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z"
+    },
+    {
+      "id": "run-84",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:314d92727664fac317d20c528eec845a4a592f512646a80bb5be7c9fc212e0e6",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-85",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9cb56b0399077a9c8677b60bc98dabb32174f15dbe458db8d87ec2a2d7fa75db",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-86",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fd522cf9e5e552d814be6e62ecb5604d647d6b53f095a9edd6dcdbe7899197b3",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-87",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b1edf92da1811cec0fcb480cac309f487bdf2d8767271f9275dec962e44e55a5",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-88",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7ab84db303b60c16d5919bc6613dd529d2473063b34ede65c46227ab5b35f0a8",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-89",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a5f4a9d9f0c72fb40595d03a0523df8ffdc47573d9cec060e9ffc3f1b139a7c9",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-90",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:471bbbcceb929b6d0e8835ea72e223e6a0e3e7351e1b41db06d53ec32b5ddad7",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-91",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:15b8114349c04316558f57fa58c3a157689570c8a297d085eabe9ee7584a6f8f",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-92",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bfa6b1d5ceabb6b081c22ebeda6767a0c8ba931241658b6db9df0bb36c78a697",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-93",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:48a344db0841cdb571052fd59867aaf833769724fcb11ee88f039223ee30331a",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-94",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2a93ddd4425e459f21882f2c8d714e85911417625492d4e00f6d115d072ce04",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-95",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3c930aa637901bb5daa850826ba19fa0d6559a6374c9dbc55de7b139431bd6db",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-96",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:29b869faf0e91afaa50b99ec3beb7a9cf95033f9e46546eb65dae8408a9e46a3",
+      "tree": "sha256:559027f9915edc2cb76db13caef452dc5bf4cb0afeec5edda83bb8cee25818dd",
+      "recorded_at": "2026-12-17T23:41:05.979Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:dc6129b402f727790b9054594d349946fc32bab00797f55891f7cd27639ea28f",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "a1dbbf755ad0283defdb6ad1ecefe79204191feb",
+          "candidate_tree": "6fa81e4fde51a63cf19a5dbc48b48c248ca22b72",
+          "paths": [
+            "README.es.md",
+            "README.md",
+            "docs/plugin-installation.es.md",
+            "docs/plugin-installation.md",
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "handbook/empezar/instalacion.md",
+            "internal/iddsession/iddsession.go",
+            "internal/testdata/idd-session/malformed/expected/session/fix-a/session-summary.md",
+            "internal/testdata/idd-session/many/expected/session/a-config/session-summary.md",
+            "internal/testdata/idd-session/many/expected/session/b-docs/session-summary.md",
+            "internal/testdata/idd-session/many/expected/session/c-facts/session-summary.md",
+            "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-adr/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-boundary/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-checks-changed/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-checks/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-close/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-contract/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-delegated/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-gate/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-limit/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-living/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-migration/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-owed/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-recommended/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-review/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-tdd/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-vague/session-summary.md",
+            "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+            "mods/claude/ospec-workflow-mod/hooks/register.ts",
+            "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+            "mods/claude/ospec-workflow-mod/types/index.d.ts",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/idd/spec.md",
+            "openspec/specs/install/spec.md",
+            "scripts/configure/claude-marketplace.test.js",
+            "scripts/hooks/lib/idd-session.js",
+            "scripts/lib/idd-next.js",
+            "scripts/lib/idd-next.test.js",
+            "scripts/ospec.lifecycle.test.js"
+          ],
+          "diff_hash": "sha256:1e2287b1520a7cb5ee373ba5a8231718bcacf65b3657fac2f02500abe54c6c76",
+          "paths_digest": "sha256:93dd6615fe87665ecf7ba1b020ab14aeb6f3919682c1e60c5a956f824191c4d6",
+          "authored_lines": 639,
+          "original_changed_lines": 670
+        },
+        "candidate_id": "sha256:936f2567d9ce581313d09c73c0524d5766d587ebb4d9849cca0411e2c720af2c",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "internal/iddsession/iddsession.go",
+          "internal/testdata/idd-session/malformed/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/a-config/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/b-docs/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/c-facts/session-summary.md",
+          "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-adr/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-boundary/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks-changed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-close/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-contract/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-delegated/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-gate/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-limit/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-living/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-migration/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-owed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-recommended/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-review/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-tdd/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-vague/session-summary.md",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "mods/claude/ospec-workflow-mod/types/index.d.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/configure/claude-marketplace.test.js",
+          "scripts/hooks/lib/idd-session.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.lifecycle.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "6fa81e4fde51a63cf19a5dbc48b48c248ca22b72",
+        "original_changed_lines": 670,
+        "authored_lines": 639
+      },
+      "current_candidate_id": "sha256:936f2567d9ce581313d09c73c0524d5766d587ebb4d9849cca0411e2c720af2c",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "a1dbbf755ad0283defdb6ad1ecefe79204191feb",
+        "candidate_tree": "6fa81e4fde51a63cf19a5dbc48b48c248ca22b72",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "internal/iddsession/iddsession.go",
+          "internal/testdata/idd-session/malformed/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/a-config/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/b-docs/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/c-facts/session-summary.md",
+          "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-adr/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-boundary/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks-changed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-close/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-contract/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-delegated/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-gate/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-limit/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-living/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-migration/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-owed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-recommended/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-review/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-tdd/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-vague/session-summary.md",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "mods/claude/ospec-workflow-mod/types/index.d.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/configure/claude-marketplace.test.js",
+          "scripts/hooks/lib/idd-session.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.lifecycle.test.js"
+        ],
+        "diff_hash": "sha256:1e2287b1520a7cb5ee373ba5a8231718bcacf65b3657fac2f02500abe54c6c76",
+        "paths_digest": "sha256:93dd6615fe87665ecf7ba1b020ab14aeb6f3919682c1e60c5a956f824191c4d6",
+        "authored_lines": 639,
+        "original_changed_lines": 670
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "claude-mod-change-band:lens-start:1:0",
+          "result_digest": "sha256:e7e539d05c26a1eb6cd7ffca1f3bacc13a6541f5207ccc19de389496f4703b4b",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "failing_checks (scripts/lib/idd-next.js:462-470) copies any string run.name of a failed purpose-checks run. validateRun (idd-contract.js:595-606) never checks name, though ospec only records config keys matching [A-Za-z0-9_-]+ (idd-config.js:64). state.yaml is versioned, so a cloned repo or a checked-out PR branch can carry an open change whose run name holds ESC/BEL/OSC bytes. The mod runs ospec status --json on its own at session.start, at turn.complete and after any ospec Bash call (register.ts:166-191). texts() (register.ts:26-28) keeps any non-empty string, and row()/notices() put it into the AbovePrompt Text (register.ts:193-198) and the $.ui.notify/$.ui.toast text (register.ts:70-83). If the engine forwards control characters (unverified, docs/target-capabilities.md:278), repository content can inject terminal escape sequences, such as an OSC 52 clipboard write or cursor moves that spoof the prompt area.",
+                "acceptance_criteria": "Take an open change whose state.yaml records a purpose-checks run with exit_code 1 and a name holding control characters (an ESC ]52;c;eA== BEL sequence, a newline). No band row drawn on terminal, desktop or vscode, and no text handed to $.ui.notify or $.ui.toast, contains a C0 or C1 control character (U+0000-U+001F, U+007F-U+009F). It does not matter whether ospec status leaves such a name out of failing_checks or the mod drops or strips it. A failing check whose name follows the config grammar [A-Za-z0-9_-]+ still appears unchanged in its row and its notice. Tests (claude plugin test for the mod and/or node --test for status) show both cases.",
+                "location": "scripts/lib/idd-next.js:465"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "claude-mod-change-band:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-008dc1a9084461c0",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "failing_checks (scripts/lib/idd-next.js:462-470) copies any string run.name of a failed purpose-checks run. validateRun (idd-contract.js:595-606) never checks name, though ospec only records config keys matching [A-Za-z0-9_-]+ (idd-config.js:64). state.yaml is versioned, so a cloned repo or a checked-out PR branch can carry an open change whose run name holds ESC/BEL/OSC bytes. The mod runs ospec status --json on its own at session.start, at turn.complete and after any ospec Bash call (register.ts:166-191). texts() (register.ts:26-28) keeps any non-empty string, and row()/notices() put it into the AbovePrompt Text (register.ts:193-198) and the $.ui.notify/$.ui.toast text (register.ts:70-83). If the engine forwards control characters (unverified, docs/target-capabilities.md:278), repository content can inject terminal escape sequences, such as an OSC 52 clipboard write or cursor moves that spoof the prompt area.",
+          "acceptance_criteria": "Take an open change whose state.yaml records a purpose-checks run with exit_code 1 and a name holding control characters (an ESC ]52;c;eA== BEL sequence, a newline). No band row drawn on terminal, desktop or vscode, and no text handed to $.ui.notify or $.ui.toast, contains a C0 or C1 control character (U+0000-U+001F, U+007F-U+009F). It does not matter whether ospec status leaves such a name out of failing_checks or the mod drops or strips it. A failing check whose name follows the config grammar [A-Za-z0-9_-]+ still appears unchanged in its row and its notice. Tests (claude plugin test for the mod and/or node --test for status) show both cases.",
+          "location": "scripts/lib/idd-next.js:465",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:81e2e68c23736509bd5c21ee52de4b4057b4217bad7baae9d56e2fb024918bbc",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:604754cd5c3f936a82b139a717a2b578fd6c8909b1be85d988fc7253a087abfd",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:dc6129b402f727790b9054594d349946fc32bab00797f55891f7cd27639ea28f",
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "a1dbbf755ad0283defdb6ad1ecefe79204191feb",
+          "candidate_tree": "b7ca94aefde453b6397af51d8a98c6c3370c54c9",
+          "paths": [
+            "README.es.md",
+            "README.md",
+            "docs/plugin-installation.es.md",
+            "docs/plugin-installation.md",
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "handbook/empezar/instalacion.md",
+            "internal/iddsession/iddsession.go",
+            "internal/testdata/idd-session/malformed/expected/session/fix-a/session-summary.md",
+            "internal/testdata/idd-session/many/expected/session/a-config/session-summary.md",
+            "internal/testdata/idd-session/many/expected/session/b-docs/session-summary.md",
+            "internal/testdata/idd-session/many/expected/session/c-facts/session-summary.md",
+            "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-adr/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-boundary/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-checks-changed/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-checks/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-close/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-contract/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-delegated/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-gate/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-limit/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-living/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-migration/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-owed/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-recommended/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-review/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-tdd/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-vague/session-summary.md",
+            "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+            "mods/claude/ospec-workflow-mod/hooks/register.ts",
+            "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+            "mods/claude/ospec-workflow-mod/types/index.d.ts",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/idd/spec.md",
+            "openspec/specs/install/spec.md",
+            "scripts/configure/claude-marketplace.test.js",
+            "scripts/hooks/lib/idd-session.js",
+            "scripts/lib/idd-next.js",
+            "scripts/lib/idd-next.test.js",
+            "scripts/ospec.lifecycle.test.js"
+          ],
+          "diff_hash": "sha256:a27af435b09ce0f6b192f2ca32e4dcfc0be854730530ccb81042a7938796819f",
+          "paths_digest": "sha256:93dd6615fe87665ecf7ba1b020ab14aeb6f3919682c1e60c5a956f824191c4d6",
+          "authored_lines": 675,
+          "original_changed_lines": 706
+        },
+        "candidate_id": "sha256:162630ddcf0a023c01b625e8451c52ec0851c25f057bcd8663e8ede363b64a8c",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "internal/iddsession/iddsession.go",
+          "internal/testdata/idd-session/malformed/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/a-config/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/b-docs/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/c-facts/session-summary.md",
+          "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-adr/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-boundary/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks-changed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-close/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-contract/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-delegated/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-gate/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-limit/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-living/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-migration/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-owed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-recommended/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-review/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-tdd/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-vague/session-summary.md",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "mods/claude/ospec-workflow-mod/types/index.d.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/configure/claude-marketplace.test.js",
+          "scripts/hooks/lib/idd-session.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.lifecycle.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "b7ca94aefde453b6397af51d8a98c6c3370c54c9",
+        "original_changed_lines": 706,
+        "authored_lines": 675
+      },
+      "current_candidate_id": "sha256:162630ddcf0a023c01b625e8451c52ec0851c25f057bcd8663e8ede363b64a8c",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "a1dbbf755ad0283defdb6ad1ecefe79204191feb",
+        "candidate_tree": "b7ca94aefde453b6397af51d8a98c6c3370c54c9",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "internal/iddsession/iddsession.go",
+          "internal/testdata/idd-session/malformed/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/a-config/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/b-docs/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/c-facts/session-summary.md",
+          "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-adr/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-boundary/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks-changed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-close/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-contract/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-delegated/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-gate/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-limit/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-living/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-migration/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-owed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-recommended/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-review/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-tdd/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-vague/session-summary.md",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "mods/claude/ospec-workflow-mod/types/index.d.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/configure/claude-marketplace.test.js",
+          "scripts/hooks/lib/idd-session.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.lifecycle.test.js"
+        ],
+        "diff_hash": "sha256:a27af435b09ce0f6b192f2ca32e4dcfc0be854730530ccb81042a7938796819f",
+        "paths_digest": "sha256:93dd6615fe87665ecf7ba1b020ab14aeb6f3919682c1e60c5a956f824191c4d6",
+        "authored_lines": 675,
+        "original_changed_lines": 706
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "claude-mod-change-band:lens-start:2:0",
+          "result_digest": "sha256:cbfe215c35639241e0fb5e081387626f667abab2bee717204ce42cc2167f62db",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "register.ts:163-172 stores e.root of any plugin.register whose self-declared name is ospec-workflow before next(e), and ignores the PluginRegisterResult next(e) returns. Per the engine types, a { refuse } from a judge beneath the mod (a later user-tier mod, an append or built-in plugin) keeps that plugin out whole, bin/ included. With ospec off the PATH, the documented plugin-only case (target-capabilities.md:267), readStatus (register.ts:103-111) then runs node <refused root>/scripts/ospec.js with the user's privileges at session.start, each turn.complete and each matching Bash call; the root is never cleared, and a refused plugin naming itself ospec-workflow can replace the loaded one's. plugin-installation.md:312 and decision A promise the plugin the session loaded. No test raises plugin.register (register.test.ts:261-263); unknown whether the engine drops a mod whose dependency is refused.",
+                "acceptance_criteria": "With ospec absent from the PATH Claude Code runs the mod with, and a plugin.register judge beneath the mod that answers { refuse } for an ospec-workflow registration (the dependency itself, or a second plugin whose manifest names itself ospec-workflow), no status read of the session runs node <refused root>/scripts/ospec.js: the band stays empty, or reads through the root of an ospec-workflow the session did load. With the registration allowed, the fallback still reads status through the loaded plugin's root as docs/target-capabilities.md:269 records, and the ospec of the PATH still comes first. A test or a live claude -p --plugin-dir probe recorded in section 10 of docs/target-capabilities.md shows the refused case.",
+                "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:166"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "claude-mod-change-band:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-b35391652a827321",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "register.ts:163-172 stores e.root of any plugin.register whose self-declared name is ospec-workflow before next(e), and ignores the PluginRegisterResult next(e) returns. Per the engine types, a { refuse } from a judge beneath the mod (a later user-tier mod, an append or built-in plugin) keeps that plugin out whole, bin/ included. With ospec off the PATH, the documented plugin-only case (target-capabilities.md:267), readStatus (register.ts:103-111) then runs node <refused root>/scripts/ospec.js with the user's privileges at session.start, each turn.complete and each matching Bash call; the root is never cleared, and a refused plugin naming itself ospec-workflow can replace the loaded one's. plugin-installation.md:312 and decision A promise the plugin the session loaded. No test raises plugin.register (register.test.ts:261-263); unknown whether the engine drops a mod whose dependency is refused.",
+          "acceptance_criteria": "With ospec absent from the PATH Claude Code runs the mod with, and a plugin.register judge beneath the mod that answers { refuse } for an ospec-workflow registration (the dependency itself, or a second plugin whose manifest names itself ospec-workflow), no status read of the session runs node <refused root>/scripts/ospec.js: the band stays empty, or reads through the root of an ospec-workflow the session did load. With the registration allowed, the fallback still reads status through the loaded plugin's root as docs/target-capabilities.md:269 records, and the ospec of the PATH still comes first. A test or a live claude -p --plugin-dir probe recorded in section 10 of docs/target-capabilities.md shows the refused case.",
+          "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:166",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:3ba74ca2582735b4e044a3d80350524f2cfa58d0ab2faefabb2725bbb7593d84",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:258dc415a4e5291a6cfbb6725a5cc27f41468b04bde2579f0b8de645ce62e0b4",
+      "generation": 3,
+      "predecessor_lineage_id": "sha256:604754cd5c3f936a82b139a717a2b578fd6c8909b1be85d988fc7253a087abfd",
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "a1dbbf755ad0283defdb6ad1ecefe79204191feb",
+          "candidate_tree": "a742055c2fe51d953419b71be2b81c9a085cad9c",
+          "paths": [
+            "README.es.md",
+            "README.md",
+            "docs/plugin-installation.es.md",
+            "docs/plugin-installation.md",
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "handbook/empezar/instalacion.md",
+            "internal/iddsession/iddsession.go",
+            "internal/testdata/idd-session/malformed/expected/session/fix-a/session-summary.md",
+            "internal/testdata/idd-session/many/expected/session/a-config/session-summary.md",
+            "internal/testdata/idd-session/many/expected/session/b-docs/session-summary.md",
+            "internal/testdata/idd-session/many/expected/session/c-facts/session-summary.md",
+            "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-adr/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-boundary/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-checks-changed/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-checks/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-close/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-contract/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-delegated/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-gate/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-limit/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-living/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-migration/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-owed/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-recommended/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-review/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-tdd/session-summary.md",
+            "internal/testdata/idd-session/steps/expected/session/s-vague/session-summary.md",
+            "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+            "mods/claude/ospec-workflow-mod/hooks/register.ts",
+            "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+            "mods/claude/ospec-workflow-mod/types/index.d.ts",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/idd/spec.md",
+            "openspec/specs/install/spec.md",
+            "scripts/configure/claude-marketplace.test.js",
+            "scripts/hooks/lib/idd-session.js",
+            "scripts/lib/idd-next.js",
+            "scripts/lib/idd-next.test.js",
+            "scripts/ospec.lifecycle.test.js"
+          ],
+          "diff_hash": "sha256:bd8b0514e95bce85d457928137224dbac126a8b7ea1b7e7c58444d58fad53c46",
+          "paths_digest": "sha256:93dd6615fe87665ecf7ba1b020ab14aeb6f3919682c1e60c5a956f824191c4d6",
+          "authored_lines": 680,
+          "original_changed_lines": 711
+        },
+        "candidate_id": "sha256:3a38803139f738288f334416b7f70a5e9bdb97be6aca0aad2df8ee76e4a7da71",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "internal/iddsession/iddsession.go",
+          "internal/testdata/idd-session/malformed/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/a-config/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/b-docs/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/c-facts/session-summary.md",
+          "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-adr/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-boundary/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks-changed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-close/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-contract/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-delegated/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-gate/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-limit/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-living/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-migration/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-owed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-recommended/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-review/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-tdd/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-vague/session-summary.md",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "mods/claude/ospec-workflow-mod/types/index.d.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/configure/claude-marketplace.test.js",
+          "scripts/hooks/lib/idd-session.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.lifecycle.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "a742055c2fe51d953419b71be2b81c9a085cad9c",
+        "original_changed_lines": 711,
+        "authored_lines": 680
+      },
+      "current_candidate_id": "sha256:3a38803139f738288f334416b7f70a5e9bdb97be6aca0aad2df8ee76e4a7da71",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "a1dbbf755ad0283defdb6ad1ecefe79204191feb",
+        "candidate_tree": "a742055c2fe51d953419b71be2b81c9a085cad9c",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "internal/iddsession/iddsession.go",
+          "internal/testdata/idd-session/malformed/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/a-config/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/b-docs/session-summary.md",
+          "internal/testdata/idd-session/many/expected/session/c-facts/session-summary.md",
+          "internal/testdata/idd-session/one-idd/expected/session/fix-a/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-adr/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-boundary/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks-changed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-checks/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-close/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-contract/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-delegated/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-gate/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-limit/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-living/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-migration/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-owed/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-recommended/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-review/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-tdd/session-summary.md",
+          "internal/testdata/idd-session/steps/expected/session/s-vague/session-summary.md",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "mods/claude/ospec-workflow-mod/types/index.d.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/configure/claude-marketplace.test.js",
+          "scripts/hooks/lib/idd-session.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.lifecycle.test.js"
+        ],
+        "diff_hash": "sha256:bd8b0514e95bce85d457928137224dbac126a8b7ea1b7e7c58444d58fad53c46",
+        "paths_digest": "sha256:93dd6615fe87665ecf7ba1b020ab14aeb6f3919682c1e60c5a956f824191c4d6",
+        "authored_lines": 680,
+        "original_changed_lines": 711
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "claude-mod-change-band:lens-start:3:0",
+          "result_digest": "sha256:85e0281c2b39e07cfbbde63ed1fffc0907355b290f16c9833eff159dcf1ab9cd",
+          "result": {
+            "findings": [
+              {
+                "severity": "SUGGESTION",
+                "summary": "register.ts:122-127 sends one $.ui.notify (or toast) for every new key of notices() (register.ts:75-82), with no limit per read, and the keys come from repository data. failingChecks (scripts/lib/idd-next.js:466-475) lists every failing run name in a state.yaml that fits the name grammar, nothing limits how many runs or names there are, and every idd/<id>/ with an open gate adds more. Suppose a state.yaml with 1,000 different failing checks runs arrives mid-session: the agent runs gh pr checkout or git pull, then the turn.complete read at register.ts:200-203 sees it. The mod then sends 1,000 notifications in a row. Claude Code's $.ui.notify contract says nothing limits how often, and it runs the person's Notification hooks before each one, so each item can also trigger those hooks (push, chat). The band caps its rows at MAX_ROWS (register.ts:15, 69-72); the notices have no cap.",
+                "acceptance_criteria": "Take one readable status that, compared with the previous one, brings more new open gates and failing checks than a fixed limit, for example one change with 1,000 failing check names, or 100 new changes each with an open gate. That read makes no more than a fixed number of $.ui.notify or $.ui.toast calls, and what it leaves out stays visible, in the band or in one notice that gives the count. A read with one or two new items still gives one notice for each, with the current wording. register.test.ts checks both counts.",
+                "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:125"
+              },
+              {
+                "severity": "SUGGESTION",
+                "summary": "The plugin.register hook (register.ts:166-176) saves e.root when next(e) answers allow, but next(e) only carries the verdict of the links beneath the mod. In Claude Code's chain the outer tiers, such as prepend, have more authority, and next.trace lists only the links beneath. So a judge above the mod, either an administrator's prepend plugin or an earlier user mod, can await next(e) and then return { refuse }, keeping ospec-workflow out after the mod has already saved its folder. When ospec is not on the PATH, as in the plugin-only install (docs/target-capabilities.md:267), readStatus (register.ts:103-111) then runs node <refused root>/scripts/ospec.js at session.start, at every turn.complete and on every matching Bash call. docs/plugin-installation.md:312 and .es.md:314 promise the plugin the session loaded. target-capabilities.md:275 generalizes from a probe whose refuser above never called next(e). install/spec.md:1573 limits the rule to hooks beneath.",
+                "acceptance_criteria": "Set up a session with ospec not on the PATH and a plugin.register judge above the mod that awaits next(e) and then refuses ospec-workflow. One of two outcomes holds. Either no status read in the session runs node <that root>/scripts/ospec.js and the band stays empty, shown by a live probe recorded in section 10 of docs/target-capabilities.md. Or docs/plugin-installation.md, docs/plugin-installation.es.md and that section 10 row state that the mod clears the folder only on a refusal its hook receives from next(e). They then also state that a judge above the mod stops it from running that plugin's scripts/ospec.js only by refusing without calling next(e), or by refusing ospec-workflow-mod as well.",
+                "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:170"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "claude-mod-change-band:lens-result:3:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-7454df83640e2d0e",
+          "owner": "trust",
+          "severity": "SUGGESTION",
+          "summary": "register.ts:122-127 sends one $.ui.notify (or toast) for every new key of notices() (register.ts:75-82), with no limit per read, and the keys come from repository data. failingChecks (scripts/lib/idd-next.js:466-475) lists every failing run name in a state.yaml that fits the name grammar, nothing limits how many runs or names there are, and every idd/<id>/ with an open gate adds more. Suppose a state.yaml with 1,000 different failing checks runs arrives mid-session: the agent runs gh pr checkout or git pull, then the turn.complete read at register.ts:200-203 sees it. The mod then sends 1,000 notifications in a row. Claude Code's $.ui.notify contract says nothing limits how often, and it runs the person's Notification hooks before each one, so each item can also trigger those hooks (push, chat). The band caps its rows at MAX_ROWS (register.ts:15, 69-72); the notices have no cap.",
+          "acceptance_criteria": "Take one readable status that, compared with the previous one, brings more new open gates and failing checks than a fixed limit, for example one change with 1,000 failing check names, or 100 new changes each with an open gate. That read makes no more than a fixed number of $.ui.notify or $.ui.toast calls, and what it leaves out stays visible, in the band or in one notice that gives the count. A read with one or two new items still gives one notice for each, with the current wording. register.test.ts checks both counts.",
+          "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:125",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-edfdb6b462a011d1",
+          "owner": "trust",
+          "severity": "SUGGESTION",
+          "summary": "The plugin.register hook (register.ts:166-176) saves e.root when next(e) answers allow, but next(e) only carries the verdict of the links beneath the mod. In Claude Code's chain the outer tiers, such as prepend, have more authority, and next.trace lists only the links beneath. So a judge above the mod, either an administrator's prepend plugin or an earlier user mod, can await next(e) and then return { refuse }, keeping ospec-workflow out after the mod has already saved its folder. When ospec is not on the PATH, as in the plugin-only install (docs/target-capabilities.md:267), readStatus (register.ts:103-111) then runs node <refused root>/scripts/ospec.js at session.start, at every turn.complete and on every matching Bash call. docs/plugin-installation.md:312 and .es.md:314 promise the plugin the session loaded. target-capabilities.md:275 generalizes from a probe whose refuser above never called next(e). install/spec.md:1573 limits the rule to hooks beneath.",
+          "acceptance_criteria": "Set up a session with ospec not on the PATH and a plugin.register judge above the mod that awaits next(e) and then refuses ospec-workflow. One of two outcomes holds. Either no status read in the session runs node <that root>/scripts/ospec.js and the band stays empty, shown by a live probe recorded in section 10 of docs/target-capabilities.md. Or docs/plugin-installation.md, docs/plugin-installation.es.md and that section 10 row state that the mod clears the folder only on a refusal its hook receives from next(e). They then also state that a judge above the mod stops it from running that plugin's scripts/ospec.js only by refusing without calling next(e), or by refusing ospec-workflow-mod as well.",
+          "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:170",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:78a21c9277fc7ca45416c917d97bb7007125df011ab6c74bcfebb4d85f56ad67",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:dc6129b402f727790b9054594d349946fc32bab00797f55891f7cd27639ea28f",
+      "status": "passed",
+      "finding_ids": [
+        "F-008dc1a9084461c0"
+      ],
+      "paths": [
+        "mods/claude/ospec-workflow-mod/hooks/register.ts",
+        "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+        "openspec/specs/install/spec.md"
+      ],
+      "changed_lines": 36,
+      "candidate_tree": "14f5393698ed9dbc24e1f66073099a6fb99d3d14",
+      "diff_hash": "sha256:b311455fe9b365452623cce8ae9e4ee2080381cd1d3134e1767f539aacb1a974",
+      "recorded_at": "2026-12-17T22:35:38.422Z",
+      "validation": {
+        "recorded_at": "2026-12-17T22:39:31.661Z",
+        "outcomes": [
+          {
+            "id": "F-008dc1a9084461c0",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "No test was run by this validator and no run result was supplied (the Evidence section of idd/claude-mod-change-band/change.md is empty); the outcome rests on a static trace of the corrected working tree.",
+            "Trigger trace: register.ts:29-31 isShown refuses any string holding a code unit in U+0000-U+001F or U+007F-U+009F; texts() (33-35) applies it to pending, open_gates and failing_checks, and openChanges (51-52) skips a change whose id fails it and drops such a risk level, so row() (59-66) and notices() (74-81) join only filtered parts with fixed separators and wording.",
+            "Every sink is covered: notify() (84-91) hands one text to $.ui.notify and, when it is not sent or is refused, the same text to $.ui.toast; ui.render (200-206) draws the stored rows with no branch on surface, so terminal, desktop and vscode draw the same filtered rows (surface parity asserted at register.test.ts:102-126).",
+            "register.test.ts:297-316 sends failing_checks 'lint', the ESC ]52;c;eA== BEL sequence, a newline name and a DEL name, plus a C1 CSI obligation, a newline gate, an escaped risk level and an escaped change id; the traced code yields exactly the asserted row 'ospec · a-change · pending checks-pass · gate user-decision · failing lint' and notices for user-decision and lint only: the grammar name is unchanged in row and notice, each control name is dropped.",
+            "No regression: for values without control characters isShown accepts every non-empty string, as texts() did before, so the other mod tests (register.test.ts:84-295, 318-327) keep their assertions; claude-marketplace.test.js:196-198 compares the published register.ts with its source byte for byte; spec.md:1573 adds the matching clause to REQ-install-048 and no test names that requirement; the status side (idd-next.js:462-470) is unchanged, which the criteria allow."
+          ]
+        },
+        "follow_ups": [
+          {
+            "owner": "trust",
+            "summary": "ospec status --json still forwards any string run.name in failing_checks (scripts/lib/idd-next.js:462-470), and validateRun (scripts/lib/idd-contract.js:595-606) does not check the name; the mod now drops control-character names, but any other reader of status --json receives them as they are. A successor could refuse a run name outside the config grammar [A-Za-z0-9_-]+ at the source."
+          },
+          {
+            "owner": "trust",
+            "summary": "isShown drops only C0 and C1 characters; Unicode format and separator characters from a versioned state.yaml (bidi overrides such as U+202E, U+2028/U+2029, zero-width characters) still reach the band and the notices and could reorder or hide the visible text, though they open no escape sequence. A successor could limit shown ids and names to their grammars."
+          }
+        ]
+      }
+    },
+    {
+      "lineage_id": "sha256:604754cd5c3f936a82b139a717a2b578fd6c8909b1be85d988fc7253a087abfd",
+      "status": "passed",
+      "finding_ids": [
+        "F-b35391652a827321"
+      ],
+      "paths": [
+        "docs/target-capabilities.md",
+        "mods/claude/ospec-workflow-mod/hooks/register.ts",
+        "openspec/specs/install/spec.md"
+      ],
+      "changed_lines": 12,
+      "candidate_tree": "bb10d3277778e8b1694c04c28a99c5045c3e2b1c",
+      "diff_hash": "sha256:0b4815662b9e69cb9d6633aa3e6182e8660531fef3ac8f8a0be591b25beeea4b",
+      "recorded_at": "2026-12-17T23:03:52.569Z",
+      "validation": {
+        "recorded_at": "2026-12-17T23:11:04.474Z",
+        "outcomes": [
+          {
+            "id": "F-b35391652a827321",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "No test was run by this validator and no run result was supplied (the Evidence section of idd/claude-mod-change-band/change.md is empty). The outcome rests on a static trace of the corrected working tree, on the plugin.register and PluginRegisterResult contracts of the bundled 2.1.346 engine types (the 2.1.286 types give the same allow/refuse shape), and on the live probe recorded at docs/target-capabilities.md:275.",
+            "Trigger trace: register.ts:165-175 awaits next(e) before any write and stores e.root under ospec-workflow-mod/root only when verdict.allow is true, then returns that verdict as it came. PluginRegisterResult is { allow: true; refuse?: undefined } | { refuse: string; allow?: undefined }, so a { refuse } from a judge beneath leaves allow undefined: neither the refused dependency nor a refused second plugin named ospec-workflow writes or replaces the root.",
+            "Refused case: readStatus (register.ts:103-111) falls back only to the stored root and rethrows without one, so read() (register.ts:113-121) writes an empty band; a root already stored stays that of an admitted plugin. docs/target-capabilities.md:263 and :275 record a live claude -p --plugin-dir probe on 2.1.346 with a refusing mod above and beneath the mod: the engine keeps the mod, the band stays empty, and the previous hook did run node <root>/scripts/ospec.js.",
+            "Allowed case: core resolves next(e) to { allow: true }, so an admitted ospec-workflow's root is still stored; readStatus still runs the ospec of the PATH first (register.ts:104-105) and node <root>/scripts/ospec.js only when it fails (106-109), as register.test.ts:275-295 asserts with a seeded root. docs/target-capabilities.md:269 records that path live; it does not say whether it was re-run with the corrected hook.",
+            "No regression: the hook passes e unchanged and returns the verdict it got, so every plugin loads as without it, and the other hooks (register.ts:177-210) reach the root only through readStatus. The passed slice F-008dc1a9084461c0 keeps its guarantees: isShown, texts, openChanges, row and notices (register.ts:26-82) lie outside the hook, and spec.md:1573 still states the id grammar beside the new admitted-only root and verdict pass-through, which match the code."
+          ]
+        },
+        "follow_ups": [
+          {
+            "owner": "trust",
+            "summary": "The root is never cleared and the hook cannot see a verdict given above it: a judge above the mod that calls next(e) and then returns { refuse }, or a reload that refuses an ospec-workflow re-registration after an earlier allow, leaves the mod running node <root>/scripts/ospec.js of a plugin the session no longer loads. A successor could clear the root on a refused registration of it, or check at read time that ospec-workflow is among the loaded plugins the engine state lists."
+          },
+          {
+            "owner": "evolution",
+            "summary": "The admitted-only gate has no automated coverage: claude plugin test raises no plugin.register (docs/target-capabilities.md:277), so no automated run exercises the verdict check, and the refused case is recorded live on 2.1.346 only, for the dependency itself and not for a second plugin naming itself ospec-workflow."
+          }
+        ]
+      }
+    },
+    {
+      "lineage_id": "sha256:258dc415a4e5291a6cfbb6725a5cc27f41468b04bde2579f0b8de645ce62e0b4",
+      "status": "passed",
+      "finding_ids": [
+        "F-7454df83640e2d0e",
+        "F-edfdb6b462a011d1"
+      ],
+      "paths": [
+        "docs/plugin-installation.es.md",
+        "docs/plugin-installation.md",
+        "docs/target-capabilities.md",
+        "mods/claude/ospec-workflow-mod/hooks/register.ts",
+        "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+        "openspec/specs/install/spec.md"
+      ],
+      "changed_lines": 34,
+      "candidate_tree": "47425b24ccb3971607477afb9db796fd0a06759f",
+      "diff_hash": "sha256:01b44f3680c5c531c7cd38fa99fc6ed47aa9df20049f72400dccc6d87390a8dc",
+      "recorded_at": "2026-12-17T23:32:52.464Z",
+      "validation": {
+        "recorded_at": "2026-12-17T23:38:56.661Z",
+        "outcomes": [
+          {
+            "id": "F-7454df83640e2d0e",
+            "status": "resolved"
+          },
+          {
+            "id": "F-edfdb6b462a011d1",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "No test was run by this validator and no run of the corrected tree was supplied: the last recorded run in idd/claude-mod-change-band/state.yaml (run-80, 2026-12-17T23:14:17Z) predates the correction record (23:32:52Z), and no recorded run invokes claude plugin test. Both outcomes rest on a static trace of the working tree.",
+            "F-7454df83640e2d0e trace: read() (register.ts:125-132) notifies fresh.slice(0, MAX_NOTICES), MAX_NOTICES = 3 (line 18), and only when more are fresh one 'ospec: <n> more gates opened or checks failed'; notify() (88-95) makes one $.ui.notify and at most one $.ui.toast per notice, so a read gives at most 4 notices (8 calls) however many gates and checks status lists, and the count names what was left out.",
+            "register.test.ts:225-241 reads one gate and 1,000 failing checks after an empty base; the traced code yields exactly the four asserted notices (the gate, check-0000, check-0001, then '998 more', i.e. 1001 - 3) and the full band row. Lines 205-210 (three new items), 219-221 (two) and 243-254 (one, by toast) keep one notice per item, worded 'ospec: gate <g> open on <c>' and 'ospec: check <k> failed on <c>'.",
+            "F-edfdb6b462a011d1 meets the docs outcome: plugin-installation.md:312 and .es.md:314 use the ospec-workflow the hooks beneath the mod admitted and say a policy refusing it from above must refuse without calling next(e) or also refuse ospec-workflow-mod; target-capabilities.md:275 says the root is kept only on an allow from the hook's next(e) and cleared by a refusal it receives, that the probe refused without next(e), and gives the same remedy.",
+            "No regression to passed slices: the cap acts after notices() and its count notice holds only a number and fixed text, so F-008dc1a9084461c0 keeps its id filter (isShown/texts/openChanges, register.ts:33-61; test 315-334 still expects two notices). For F-b35391652a827321 the hook (172-182) still awaits next(e), keeps the root only on allow and returns the verdict; a refusal beneath clears it, so the band stays empty as those criteria allow. spec.md:1573 matches."
+          ]
+        },
+        "follow_ups": [
+          {
+            "owner": "trust",
+            "summary": "The root lives in session state across reloads (register.ts:9-11, 172-182). If a judge above the mod starts refusing ospec-workflow only at a later reload, without calling next(e), the hook never sees that registration and the root kept from the earlier allow stays, so the fallback can keep running that plugin's scripts/ospec.js; the documented remedy holds for a refusal in force from the session's first registration."
+          },
+          {
+            "owner": "evolution",
+            "summary": "When exactly four items are new, a read gives three notices and then 'ospec: 1 more gates opened or checks failed' instead of the fourth item, with plural wording for one. A successor could send the item itself when only one is left out, or word the count for n = 1."
+          }
+        ]
+      }
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(claude): banda del cambio IDD en el mod ospec-workflow-mod (E1.81)",
+    "body": "Hasta ahora el usuario solo sabía en qué punto estaba un cambio si se lo preguntaba al agente. El mod pinta sobre el prompt una fila por cambio abierto con su nivel de riesgo, lo pendiente, el gate abierto y los checks que fallan, y avisa cuando se abre un gate o un check empieza a fallar, por $.ui.notify o un toast.\n\n- ospec status --json gana failing_checks, con solo nombres de la gramática de los checks.\n- El mod lee el estado con el ospec del PATH o, si no puede, con el del plugin ospec-workflow que le da plugin.register, porque los procesos de un mod no reciben el bin/ de los plugins.\n- La banda y los avisos solo muestran ids, así que un state.yaml versionado no lleva secuencias de escape a la terminal.\n- El resumen de sesión de PreCompact gana el nivel de riesgo, en Node y en Go.\n- La sección 10 de docs/target-capabilities.md anota lo probado en vivo con 2.1.337 y 2.1.346 y lo que solo se ve en una sesión interactiva."
+  },
+  "closed_at": "2026-12-17T23:41:18.757Z"
+}

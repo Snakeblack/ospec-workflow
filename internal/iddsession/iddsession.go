@@ -561,6 +561,11 @@ func RenderSummary(s *State, nextAction string) string {
 	if s.Intent.Kind != nil && *s.Intent.Kind != "" {
 		intent = *s.Intent.Kind + ": " + text(s.Intent.Summary)
 	}
+	// The level alone, as status prints it (E1.81); none while ambiguous.
+	risk := s.RiskLevel()
+	if risk == "" {
+		risk = "None"
+	}
 	return strings.Join([]string{
 		"# Session Summary",
 		"",
@@ -569,6 +574,9 @@ func RenderSummary(s *State, nextAction string) string {
 		"",
 		"## Intent",
 		intent,
+		"",
+		"## Risk level",
+		risk,
 		"",
 		"## Pending obligations",
 		renderList(s.PendingObligations()),

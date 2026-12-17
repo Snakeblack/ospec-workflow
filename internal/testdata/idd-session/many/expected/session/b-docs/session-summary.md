@@ -6,6 +6,9 @@
 ## Intent
 docs: Document paging.
 
+## Risk level
+passive
+
 ## Pending obligations
 - checks-pass
 

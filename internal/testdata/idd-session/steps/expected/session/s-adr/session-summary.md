@@ -6,6 +6,9 @@
 ## Intent
 refactor: Move the store.
 
+## Risk level
+standard
+
 ## Pending obligations
 - adr-impact-declaration
 - checks-pass

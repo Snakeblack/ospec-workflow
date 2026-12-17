@@ -6,6 +6,9 @@
 ## Intent
 docs: Fix the README.
 
+## Risk level
+passive
+
 ## Pending obligations
 - None
 
