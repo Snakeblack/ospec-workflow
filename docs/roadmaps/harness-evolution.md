@@ -277,6 +277,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.153** | `opencode-windows-e2e` (CI instala la CLI real de OpenCode en Linux y en Windows y comprueba, sin modelo, que el plugin carga y que agentes, comandos y skills se descubren; la columna `opencode` de la matriz queda al día; O-17, detrás de E1.152) | feature |
 | `pending` | **E1.154** | `execution-profile-sdd-go` (el perfil de ejecución de E1.94 para los agentes de fase de SDD, que despacha `route-dispatch-run.js`, y su cálculo en Go con el mismo corpus; al final del bloque C, detrás de E1.88) | feature |
 | `pending` | **E1.155** | `cite-plan-path-spelling` (una cita de `src/util.js` se rechaza con `cite-outside-plan` cuando el plan declara el mismo fichero como `src//util.js`, `src/./util.js` o `src/util.js/`, porque `citesOutsidePlan` compara las rutas del plan tal como se guardaron; salió al arreglar el tamaño del perfil de E1.94; fuera del orden ▶ hasta que el usuario lo coloque) | bugfix |
+| `pending` | **E1.156** | `model-vocabulary-as-data` (el vocabulario de modelos y de effort de cada host pasa a ser un dato, en un solo sitio por host, sin listas cerradas en el código como la de Antigravity; `ospec doctor` compara el mapa de tiers con los modelos que el host lista y avisa con el arreglo; un nombre desconocido o retirado nunca bloquea y el agente usa el modelo de la sesión; resuelve el caso de cada target soportado; un ADR amplía E4.12; delante de E1.80) | feature |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -431,6 +432,8 @@ E1.79 quedó hecho ese mismo día, y detrás E1.94 `execution-profile-by-risk`, 
 
 E1.155 `cite-plan-path-spelling` quedó anotado el 2026-12-17, al arreglar en `risk-profile-fixes` cuatro defectos de E1.79 y E1.94. Uno era que una ruta del plan escrita de otra forma contaba dos veces en el tamaño del perfil; el mismo fallo de grafía deja fuera del plan una cita de código. Queda fuera del orden ▶ hasta que el usuario lo coloque.
 
+E1.156 `model-vocabulary-as-data` entró el 2026-12-17, cuando el usuario preguntó cómo evitar que el perfil de E1.94 se quede desfasado al salir modelos con otros nombres o versiones. Eligió la estrategia recomendada y lo colocó delante de E1.80, para la sesión siguiente.
+
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
 E1.28 `supply-chain-hardening` depende de E1.30, no de su posición. Iba a entrar el 2026-10-29 si E1.30 cumplía su plazo de 0 flakes, pero el flake de PowerShell en la PR #436 lo rompió el 2026-10-26, y el usuario lo dejó como fallido, sin plazo nuevo. E1.28 espera a que E1.30 cumpla su criterio de hecho.
@@ -576,7 +579,7 @@ A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 �
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.143 ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.143 ─ E1.79 ─ E1.94 ─ E1.156 ─ E1.80 ─ E1.81
    ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7 ─ E1.54 ─ E1.88 ─ E1.154
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
@@ -2619,6 +2622,43 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Alcance:** comparar con las mismas grafías que `changeSize`, sin resolver `..` ni rutas absolutas y sin cambiar las mayúsculas.
 - **Hechos abiertos:** si basta con normalizar al comparar o si el plan debe guardar ya la grafía normalizada, sabiendo que los estados guardados conservan la suya.
 - **Hecho cuando:** una cita de `src/util.js` con el plan en `src//util.js` pasa `record intent`, `check` y `close`, y una ruta con `..` se sigue comparando tal como está escrita.
+
+### E1.156 — `model-vocabulary-as-data`
+
+- **Origen:** pregunta del usuario del 2026-12-17, tras E1.94: cómo evitar por diseño que el perfil se quede desfasado cuando los hosts sacan modelos con versiones o nombres nuevos, como Opus 6.3 en lugar de Opus 5.5, o tiers de Antigravity con otros nombres.
+- **Principio:** ospec conoce papeles, no modelos. Cada agente tiene un tier en `models.yaml`, y el perfil de E1.94 solo calcula tiers y un effort de escala neutra. El modelo lo ponen el host o el usuario (E4.12).
+- **Lo que ya aguanta:** en Claude, `premium` es el alias `opus`, que Claude Code resuelve a la última versión de la familia. En los demás hosts, el modelo lo asigna el usuario con `--model <tier>=<modelo>`, y un tier sin modelo hereda el de la sesión.
+- **Problema:**
+  - Antigravity solo acepta cuatro valores, fijados en el código y en el validador: `pro`, `inherit`, `flash` y `flash_lite` (`ANTIGRAVITY_MODEL_TIERS`, en `scripts/lib/model-resolver.js`). Si el host los renombra, ospec rechaza los nombres nuevos, y el cargador del host puede saltarse los agentes que llevan el nombre viejo.
+  - Una familia nueva de Claude por encima de `opus` no entra en ningún tier salvo que el usuario la asigne.
+  - Un nombre retirado del mapa del usuario no se detecta hasta que falla el host.
+- **Decisión del usuario (2026-12-17), la recomendada:**
+  1. El vocabulario de cada host, es decir, los alias de modelo y los niveles de effort que acepta, es un dato que vive en un solo sitio por host, su perfil de host, y no una lista dentro de los validadores. La lista cerrada de Antigravity sale del código.
+  2. `ospec doctor` compara el mapa de tiers con los modelos que el host dice tener hoy, en los hosts cuyo CLI los lista (OpenCode, con `opencode models`). Si un nombre ya no existe, avisa y da el arreglo exacto (`--model <tier>=<nuevo>`).
+  3. Un nombre desconocido o retirado nunca bloquea: el agente usa el modelo de la sesión y `doctor` avisa. Vale para todos los hosts, Antigravity incluido.
+  4. Un ADR nuevo amplía E4.12 con esta estrategia.
+- **Alcance, target por target** (el usuario pidió ver el caso de cada target soportado). Esto es lo que hace hoy cada uno según su perfil de host, en `scripts/lib/target-profiles/`:
+  - **Claude:** el alias de la familia (`opus`, `sonnet` o `haiku`) en `models.yaml`, y `effort` en el frontmatter. El hilo principal fija el modelo y el effort al lanzar (E1.94). Su caso: una familia nueva, como `fable`, que ya admite el lanzador de agentes, y los niveles de effort de ese lanzador.
+  - **Codex:** el effort de cada tier en `models.yaml` (`model_reasoning_effort` y `model_verbosity`) y el modelo del mapa del usuario. Su caso: que el host renombre o retire valores de effort, y si su CLI lista los modelos.
+  - **OpenCode:** `provider/model` del mapa del usuario y `variant` por agente. Su caso: modelos y variantes que el proveedor retira. `opencode models` los lista.
+  - **Cursor:** el alias del mapa del usuario. Su caso: cómo saber qué nombres siguen vigentes.
+  - **VS Code:** el modelo del mapa del usuario, por agente. Su caso: los nombres que acepta su selector de modelos.
+  - **GitHub Copilot:** el modelo del mapa del usuario, sin campo de effort. Su caso: los nombres vigentes, y qué hace el perfil cuando el host no admite effort.
+  - **Antigravity:** los cuatro alias fijos del validador, porque su cargador se salta los agentes con un identificador de modelo concreto. Su caso: tiers renombrados.
+- **Fuera:**
+  - Elegir el modelo más alto por el número de versión o por el nombre, porque cada proveedor nombra a su manera.
+  - Resolver el modelo al lanzar el agente en vez de al instalarlo. Claude ya lo hace con el perfil de E1.94; para los demás, espera a que el host lo permita.
+- **Hechos abiertos:**
+  - Qué targets listan sus modelos desde su CLI, y cómo comprueba `doctor` los que no los listan. En Cursor, Codex y Copilot, sin suscripción, se contrasta con su documentación y con CI, no en vivo.
+  - Qué hace el generador de Antigravity con un valor que no conoce, sabiendo que su cargador se salta los agentes con identificadores de modelo concretos.
+  - Si el vocabulario de effort de cada host entra en el mismo dato.
+- **Hecho cuando:**
+  - Cada target soportado tiene su caso resuelto y documentado en `docs/target-capabilities.md`: dónde vive su vocabulario, cómo lo comprueba `doctor` (o por qué no puede) y qué pasa con un nombre desconocido.
+  - Ningún validador lleva una lista cerrada con los nombres de modelo de un host.
+  - Un nombre nuevo de Antigravity se asigna sin cambiar código.
+  - `ospec doctor` avisa, con el arreglo, de un modelo del mapa que el host ya no lista.
+  - Un nombre desconocido deja el agente en el modelo de la sesión y nunca lo bloquea.
+- **Depende de:** E1.94 y E4.12. El usuario lo colocó delante de E1.80.
 
 ### El algoritmo: ciclo de descubrimiento guiado por huecos de decisión
 
