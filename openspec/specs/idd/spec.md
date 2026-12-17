@@ -77,7 +77,7 @@ artifacts there.
 `refactor`, `docs`, plus `summary` and `acceptance`, and optionally the original
 `request` with `requested_at`, the time it was first recorded, E1.77), `facts` (the open-facts declaration of REQ-idd-018: either `open`,
 the list of open questions, `basis`, why none is open, or `coverage` for a
-feature), `assumptions` (text recorded with `ospec record assumption`), optionally `changelog_line` (the one line of text `ospec record changelog` declares, REQ-idd-025), `commit_message` (the `subject` and optional `body` `ospec record commit-message` declares, REQ-idd-025) and `completes` (the id of the closed change a follow-up completes, never its own, REQ-idd-025), `signals` (each with `id`, `reason` and `source`, `declaration` or
+feature), `assumptions` (text recorded with `ospec record assumption`), optionally `changelog_line` (the one line of text `ospec record changelog` declares, REQ-idd-025), `commit_message` (the `subject` and optional `body` `ospec record commit-message` declares, REQ-idd-025), `completes` (the id of the closed change a follow-up completes, never its own, REQ-idd-025) and `risk_raise` (the `level` the model raised the change to with `ospec record risk`, `standard` or `high`, and its `reason`, REQ-idd-035), `signals` (each with `id`, `reason` and `source`, `declaration` or
 `diff`, and the turn count of its record, `recorded_turn`, which a signal
 recorded before the turn fence covered retractions lacks, REQ-idd-008), `obligations` (each with `id`, `signal`, `status` in `pending`,
 `satisfied`, `withdrawn`, the `evidence` ids that satisfy it and, when
@@ -122,7 +122,7 @@ lineage, with its `lineage_id`, `status`, `finding_ids`, `paths`,
 `changed_lines`, `candidate_tree`, `diff_hash`, `recorded_at` and, once
 decided, the `validation` it got), plus `closed_at` once the change is
 closed (REQ-idd-017), an ISO 8601 UTC timestamp, since it names the archive. A state without `base`, `base_moves`, `plan`, `retracted`, `impacts`,
-`attestations`, `runs`, `reviews`, `advisory_corrections`, `facts`, `assumptions`, `changelog_line`, `commit_message` or `completes`, and a request or an answer without its time, MUST stay valid, as the states written before they existed. `requested_at` and `resolved_at` MUST be ISO 8601 UTC timestamps, and only of a request or of a resolved answer. While the
+`attestations`, `runs`, `reviews`, `advisory_corrections`, `facts`, `assumptions`, `changelog_line`, `commit_message`, `completes` or `risk_raise`, and a request or an answer without its time, MUST stay valid, as the states written before they existed. `requested_at` and `resolved_at` MUST be ISO 8601 UTC timestamps, and only of a request or of a resolved answer. While the
 `ambiguous-intent` gate is open, `intent.kind`, `intent.summary` and
 `intent.acceptance` MUST be null, `intent.request` MUST hold the original
 request, and `signals` and `obligations` MUST be empty. `state.yaml` MUST be
@@ -763,9 +763,9 @@ reproduce these expectations.
 ### Requirement: CLI Core Status Next And Record {#REQ-idd-011}
 
 The `ospec` CLI MUST expose `status`, `next` and `record`, each with a `--json`
-output. `status` MUST list each change with its kind, its open gates, its
+output. `status` MUST list each change with its kind, its risk level (REQ-idd-035), its open gates, its
 obligations by status, the ids of its recorded signals and the answers an automatic run recorded (`delegated_answers`, REQ-idd-030), read-only. `record` MUST accept the types `intent`, `signal`, `gate`, `recommendation` (REQ-idd-030), `withdraw`,
-`retract` (REQ-idd-006) and `impact` (REQ-idd-020), and MUST NOT accept evidence: evidence is recorded only by the CLI
+`retract` (REQ-idd-006), `risk` (REQ-idd-035) and `impact` (REQ-idd-020), and MUST NOT accept evidence: evidence is recorded only by the CLI
 commands that observe the execution it proves (REQ-idd-007). Every `record`
 MUST be idempotent: repeating it MUST leave `state.yaml` byte-identical, and
 rewriting a recorded fact with different content MUST be refused. The one
@@ -2632,23 +2632,27 @@ stored state MAY leave them out. Each category is covered
 with a concrete `--open-fact` that names a value, limit or format, a `--cite`
 of `path:line` that exists in the tree, or a `--quote` of at least 12 characters
 taken from `--request`. Since E1.75, at least one category MUST be a question
-only when `public-contract`, `persistent-data` or `security-boundary` is among
-the change's signals, whichever category it is: `record intent` MUST refuse
+only when the risk level of the change is `high` (REQ-idd-035): when
+`public-contract`, `persistent-data` or `security-boundary` is among the
+change's signals or, since E1.79, when the model raised it to `high`,
+whichever category it is: `record intent` MUST refuse
 with `facts-undeclared` coverage made only of cites and quotes when the plan of
 the same write, the signals already recorded under a raised kind (REQ-idd-011)
 or `--security` derive one of them, naming the signal's reason, and without
 them such coverage MUST open the change with no `open-facts` gate. A state
 recorded before this rule, with every category cited, MUST stay valid. When
 one of those signals joins later a feature whose coverage asks nothing
-(`ospec signals`, `record signal` or the diff in `ospec check`), the question
-is owed: the signal MUST be recorded and its obligation derived as always,
+(`ospec signals`, `record signal` or the diff in `ospec check`), or `record
+risk` raises it to `high`, the question is owed: the signal MUST be recorded
+and its obligation derived as always,
 `next` MUST return `ask-open-facts` where `open-facts` sits in the gate order,
 `check` MUST answer `needs-decision` on `open-facts` with that reason when no
 obligation is pending, and `close` MUST refuse with `facts-unasked`. The
 `record intent` that pays it MUST repeat the intent and turn the cites or quotes of
 one or more categories into `--open-fact` questions, keeping every other
 category with its cite; it MUST then replace the facts and open a new
-`open-facts` entry whose reason names the signal, and any other change of the
+`open-facts` entry whose reason names the signal, or the raise and its reason,
+and any other change of the
 coverage MUST be refused with `intent-conflict`, as a repeated intent with
 other facts is once a category asks. When the plan or the diff of a feature
 recorded without `url-state` or `accessibility` touches a UI file later,
@@ -2755,6 +2759,14 @@ batch, so they are asked together before the change is built.
   `persistent data`
 - AND a cite changed or a category dropped at the same time MUST be refused
   with `intent-conflict`
+
+#### Scenario: A feature the model raises to high asks a category
+
+- GIVEN a feature opened with every category cited and no risk signal
+- WHEN `ospec record risk --level high --reason "<why>"` runs
+- THEN `next` MUST return `ask-open-facts` with a reason naming the raise and
+  its reason, and `close` MUST refuse with `facts-unasked`
+- AND a raise to `standard` MUST owe no question
 
 #### Scenario: A feature that touches no UI file covers five categories
 
@@ -4829,8 +4841,8 @@ its own context window, from the `delegation` of `idd/config.yaml`
 the user MUST NOT be asked on each change. With `delegation: auto` the result
 MUST carry a `delegation` block when the next step is `satisfy-obligation`
 for an obligation other than `trust-review` and `living-doc`, which `close`
-confirms, the kind of the change is not `docs` and its ceremony floor is not
-`direct`. The block MUST hold `agent`,
+confirms, the kind of the change is not `docs` and its risk level is not
+`passive` (REQ-idd-035). The block MUST hold `agent`,
 `idd-worker`, and `how`, which MUST say that the main session, where the host
 has subagents, reads `references/delegation.md` of the `idd` skill and hands
 the build to that agent with only the change id, and that a session that
@@ -4840,7 +4852,7 @@ already is that worker builds where it is. The text output MUST print it as a
 The reading of the code before a change opens (rule 1 of the protocol) is
 handed over under the same key. With `delegation: auto`, `ospec next` without
 an open change, whose step is `open-change`, MUST carry a `delegation` block
-whatever the request, since no kind or floor exists yet. The block MUST hold
+whatever the request, since no kind or risk level exists yet. The block MUST hold
 `agent`, `idd-explorer`, and `how`, which MUST say that the main session,
 where the host has subagents, reads `references/delegation.md` of the `idd`
 skill, hands that reading to the agent with only the user's request word for
@@ -4855,7 +4867,7 @@ of a cite `record intent` refuses. Where the host has no subagents or the
 explorer fails, the main session MUST do the reading itself.
 
 With `delegation: off` or absent, with a configuration that does not parse,
-for a `docs` change or one on the `direct` floor, and on every other step
+for a `docs` change or one of risk `passive`, and on every other step
 (`ask-open-facts`, `resolve-gate`, `declare-plan`, `configure-checks`, the
 `trust-review` and `living-doc` obligations, `close`, `abandon`, `none`,
 `choose-change`), the result MUST NOT
@@ -4898,3 +4910,82 @@ close with the same evidence whoever built it.
 - WHEN `ospec next` runs on a change with a pending obligation, or without an
   open change
 - THEN its result and its text output MUST be the ones of the previous version
+
+### Requirement: Risk Level {#REQ-idd-035}
+
+Every change with a resolved intent MUST have a risk level, `passive`,
+`standard` or `high` from the lowest, which the CLI computes on every read
+and the agent MUST NOT be asked to judge. The level MUST be the highest of
+the level of its kind, `passive` for `docs` and `standard` for `refactor`,
+`bug` and `feature`; `high` for each of `public-contract`, `persistent-data`
+and `security-boundary` among its signals, the `planned` and `critical` floors
+of K1 (REQ-idd-012); and the level the model raised it to. No other signal,
+and not the size of the diff, MUST count. The table MUST be the one of the
+catalog in `internal/iddsession/catalog.json` (`risk_levels` and
+`risk_table`), so the Go session hooks compute the same level, and a corpus
+both implementations read MUST fix the level of each kind of change. A change
+whose intent is ambiguous has no level.
+
+`ospec record risk --change <id> --level <standard|high> --reason <text>`
+MUST raise the level, storing only the raise, as `risk_raise` with its
+`level` and `reason` (REQ-idd-003): the level stays computed. Without a
+reason it MUST be refused with `reason-required`, and `passive`, the lowest,
+or an unknown level with `invalid-risk-level`. A level below the current one
+MUST be refused with `risk-lowered`, naming the current level and what
+sustains it, the signal and its reason or the model's raise, with a `how`; the
+current level MUST record nothing and return `changed: false`. A raise MUST
+never go down: a later one is above it, and no command removes it. The part
+the signals give MUST go down only when `ospec record retract` retracts the
+signal (REQ-idd-006). `ospec check` and `ospec signals` only add signals, so
+the level MUST never go down between two `check` runs, and `check` MUST NOT
+warn about it.
+
+`ospec next` MUST return `risk` with the `level` and what sustains it:
+`source` `kind`, `signal`, with the `signal` id, or `model`, and its
+`reason`; on a tie the kind or the signal wins over the raise. `ospec status`
+MUST return it for each change, and `ospec signals` and every `ospec record`
+on a change with a resolved intent MUST return it beside their `next`, which
+then leaves it out. The text output of `signals`, and of a `record intent`
+that declares a plan, MUST print `; risk <level>` after the `; floor <floor>`
+it prints, which MUST NOT change. The session files of the Stop and
+PreCompact hooks MUST NOT show it.
+
+The pieces that read proportionality MUST read the level and give the result
+they gave before it existed: a feature owes its question (REQ-idd-018) at
+`high`, which a raise of the model also reaches, and the build is delegated
+(REQ-idd-034) neither for `docs` nor for `passive`. The kinds that owe no red
+test under `strict_tdd` (`docs` and `refactor`) and the counterproof skipped
+on a diff without product (REQ-idd-014) MUST keep reading the kind and the
+diff.
+
+#### Scenario: The corpus fixes the level of each kind of change
+
+- GIVEN the cases of `internal/testdata/risk-level/cases.json`
+- WHEN the CLI and the Go session hooks compute the level of each one
+- THEN both MUST give its level: `passive` for `docs` without those signals,
+  `standard` for a `refactor`, a `bug` or a `feature` without them, and
+  `high` with any of them, whatever the kind
+- AND a raise MUST give its level only when it is above the table's
+
+#### Scenario: The model raises the level
+
+- GIVEN a `docs` change of level `passive`
+- WHEN `ospec record risk --level standard --reason "<why>"` runs
+- THEN `risk_raise` MUST hold that level and reason, and `next` MUST return
+  `risk` with level `standard` and source `model`
+- AND the same command again MUST record nothing and return `changed: false`
+
+#### Scenario: Lowering the level is refused
+
+- GIVEN a change whose signals hold `public-contract`
+- WHEN `ospec record risk --level standard --reason "<why>"` runs
+- THEN it MUST be refused with `risk-lowered`, naming level `high`, the
+  signal and its reason, and a `how` that names `ospec record retract`
+- AND `--level passive` MUST be refused with `invalid-risk-level`
+
+#### Scenario: The level never goes down between two checks
+
+- GIVEN a change whose diff added a contract path, so `ospec check` recorded
+  `public-contract` and the level is `high`
+- WHEN the diff drops that path and `ospec check` runs again
+- THEN the level MUST still be `high`

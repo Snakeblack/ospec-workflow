@@ -56,7 +56,9 @@ signals`, `record signal` or the diff in `ospec check`), `next` returns
 `ask-open-facts` and `ospec close` refuses with `facts-unasked`: run the
 `record intent` of `next` with the cite of at least one category turned into
 an `--open-fact`, keeping the other cites and the same summary, acceptance and
-request.
+request. Those signals make the change's risk level `high`; for a risk no
+signal shows, raise it with `ospec record risk --change <id> --level high
+--reason "<why>"`, which owes the same question. The level never goes down.
 
 The questions open the `open-facts` gate: ask all of them at once, before
 editing anything.

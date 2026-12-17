@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { answerSignalOf, foundationSuggestion, nextForChange, nextForProject, statusOf } = require("./idd-next.js");
-const { recordEvidence, recordGate, recordImpact, recordIntent, recordPlan, recordReferences, recordSignal } = require("./idd-record.js");
+const { recordEvidence, recordGate, recordImpact, recordIntent, recordPlan, recordReferences, recordRetract, recordRisk, recordSignal } = require("./idd-record.js");
 const { FEATURE_CATEGORIES } = require("./idd-facts.js");
 
 const FIXTURES_DIR = path.join(__dirname, "..", "fixtures", "idd");
@@ -191,6 +191,42 @@ test("a feature that owes a question is asked to record it, with its cites and i
   assert.deepStrictEqual(nextForChange(asked).pending_decision.questions, ["¿Un código caducado se lee como inválido?"]);
 });
 
+// E1.79: next returns the risk level of the change and what sustains it, and a
+// level the model raised owes the question as a signal does.
+test("[REQ-idd-035] next returns the risk level and its cause, and a feature raised to high is asked its question", () => {
+  const { citedCoverage } = require("./idd-facts.js");
+  const docs = planned({ change: "fix-typo", kind: "docs", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  assert.deepStrictEqual(nextForChange(docs).risk, { level: "passive", source: "kind", reason: "kind docs" });
+  const raised = recordRisk(docs, { level: "standard", reason: "the typo is in the release notes" }).state;
+  assert.deepStrictEqual(nextForChange(raised).risk, { level: "standard", source: "model", reason: "the typo is in the release notes" });
+  const contract = recordSignal(raised, { id: "public-contract", reason: "public contract: touches docs/api/a.md", source: "diff" }).state;
+  assert.deepStrictEqual(nextForChange(contract).risk, { level: "high", source: "signal", signal: "public-contract", reason: "public contract: touches docs/api/a.md" });
+  assert.strictEqual(nextForChange(stateFromFixture(loadFixtures().find((f) => f.id === "ambiguous-intent"))).risk, null);
+
+  const feature = planned({ change: "discount-codes", kind: "feature", summary: "s", acceptance: "a", request: "Add discount codes: the user asked for this behavior.", coverage: citedCoverage() });
+  assert.strictEqual(nextForChange(recordRisk(feature, { level: "standard", reason: "touches the cart" }).state).next_step.action, "satisfy-obligation");
+  const step = nextForChange(recordRisk(feature, { level: "high", reason: "touches billing" }).state).next_step;
+  assert.strictEqual(step.action, "ask-open-facts");
+  assert.strictEqual(step.risk, "high");
+  assert.ok(!("signal" in step));
+  assert.match(step.how, /^risk high, raised by the model \(touches billing\): a feature of risk high asks at least one category\. /);
+});
+
+// E1.79: the level never goes down while the signals only grow, as two
+// derivations of ospec check record them; only a retraction lowers its part.
+test("[REQ-idd-035] the level a signal raised stays until a retraction, and a raise stays after it", () => {
+  let state = planned({ change: "fix-typo", kind: "docs", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  state = recordRisk(state, { level: "standard", reason: "the release notes" }).state;
+  state = recordSignal(state, { id: "security-boundary", reason: "security boundary: touches scripts/hooks/a.js", source: "diff" }).state;
+  assert.strictEqual(nextForChange(state).risk.level, "high");
+  // A later record of another signal leaves it as it is.
+  state = recordSignal(state, { id: "multi-unit-or-decision", reason: "declared 2 work units", source: "declaration" }).state;
+  assert.strictEqual(nextForChange(state).risk.level, "high");
+  state = recordRetract(state, { id: "security-boundary", reason: "the hook is a comment" }).state;
+  assert.deepStrictEqual(nextForChange(state).risk, { level: "standard", source: "model", reason: "the release notes" });
+  assert.strictEqual(statusOf([state]).changes[0].risk.level, "standard");
+});
+
 test("a decision gate comes before the plan and the obligations it decides", () => {
   let state = recordIntent(null, { change: "cache-sums", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }).state;
   state = recordGate(state, { id: "adr-amend-or-contradict", action: "open", reason: "ADR-0003 forbids external caches" }).state;
@@ -296,6 +332,7 @@ test("status summarizes each change in id order", () => {
         change: "fix-it",
         status: "open",
         kind: "bug",
+        risk: { level: "standard", source: "kind", reason: "kind bug" },
         summary: "Fix it.",
         signals: ["always", "bug-fix"],
         obligations: { pending: ["repro-test"], satisfied: ["checks-pass"], withdrawn: [] },
@@ -306,6 +343,7 @@ test("status summarizes each change in id order", () => {
         change: "improve-login",
         status: "open",
         kind: null,
+        risk: null,
         summary: null,
         signals: [],
         obligations: { pending: [], satisfied: [], withdrawn: [] },
@@ -770,8 +808,13 @@ test("[REQ-idd-034] a docs change, a gate, the plan, missing checks, the trust r
   const bug = planned({ change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
   assert.strictEqual(auto(bug).delegation.agent, "idd-worker");
 
-  // A docs change sits on the direct floor: it costs less than the hand-off.
-  same(planned({ change: "fix-typo", kind: "docs", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }), "satisfy-obligation");
+  // A docs change is passive: it costs less than the hand-off, and a raise of
+  // its level keeps it in the main session, as before the level existed.
+  const docs = planned({ change: "fix-typo", kind: "docs", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  same(docs, "satisfy-obligation");
+  same(recordRisk(docs, { level: "high", reason: "the release notes" }).state, "satisfy-obligation");
+  // A bug raised to high is still handed over.
+  assert.strictEqual(auto(recordRisk(bug, { level: "high", reason: "billing" }).state).delegation.agent, "idd-worker");
   same(stateFromFixture(loadFixtures().find((f) => f.id === "ambiguous-intent")), "resolve-gate");
   same(recordGate(bug, { id: "user-decision", action: "open", reason: "which store?" }).state, "resolve-gate");
   same(recordIntent(null, { change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }).state, "declare-plan");

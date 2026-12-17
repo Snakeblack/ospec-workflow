@@ -473,7 +473,7 @@ test("[REQ-idd-011] record intent declares the plan in the same write, as intent
 
   const text = ospec(root, ...OPEN_PAGES, "--work-units", "2");
   assert.strictEqual(text.code, 0, text.stderr);
-  assert.match(text.stdout, /^no change: intent already recorded on fix-pages; the plan and every derived signal were already recorded; floor [a-z]+\nmemory query: .+\nnext \(repro-test\): ospec run --change fix-pages /);
+  assert.match(text.stdout, /^no change: intent already recorded on fix-pages; the plan and every derived signal were already recorded; floor [a-z]+; risk standard\nmemory query: .+\nnext \(repro-test\): ospec run --change fix-pages /);
 });
 
 test("[REQ-idd-011] record intent writes neither the intent nor the plan when it refuses either (E4.15)", (t) => {
@@ -495,10 +495,13 @@ test("[REQ-idd-011] every command that writes a change returns the next ospec ne
   const { root } = project(t, { checks: "checks:\n  test: node verify.js\ndelivery:\n  branching: serial\n" });
   const same = (result, label) => {
     assert.strictEqual(result.code, 0, `${label}: ${result.stderr}`);
-    // E4.16: it leaves out the intent, which ospec next keeps.
-    const { ok, command, intent, ...next } = ospec(root, "next", "--change", "fix-pagination", "--json").json;
-    assert.deepStrictEqual([ok, command, intent.kind], [true, "next", "bug"]);
+    // E4.16: it leaves out the intent, which ospec next keeps, and the risk,
+    // which record and signals return beside it (E1.79).
+    const { ok, command, intent, risk, ...next } = ospec(root, "next", "--change", "fix-pagination", "--json").json;
+    assert.deepStrictEqual([ok, command, intent.kind, risk.level], [true, "next", "bug", "standard"]);
     assert.deepStrictEqual(result.json.next, next, label);
+    if (/^(record|signals)/.test(label)) assert.deepStrictEqual(result.json.risk, risk, label);
+    else assert.ok(!("risk" in result.json), label);
     return result;
   };
   const opened = same(ospec(root, ...OPEN_BUG), "record intent").json.next;

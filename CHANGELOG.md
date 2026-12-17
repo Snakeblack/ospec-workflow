@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Nivel de riesgo passive, standard o high que calcula el CLI en cada cambio IDD, visible en next y status, que check solo sube y el modelo puede subir con una razón pero nunca bajar (risk-level)
+
 ## [2.207.1] - 2026-12-17
 
 ### Changed

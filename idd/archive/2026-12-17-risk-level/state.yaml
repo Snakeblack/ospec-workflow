@@ -1,0 +1,1016 @@
+{
+  "schema": "idd-state/v1",
+  "change": "risk-level",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "cambiamos prioridad de momento, y pasamos a hacer primero el bloque C, ya te dire cuando retomamos lo de opencode, en la siguiente sesion continuamos con 1.79 / continua",
+    "requested_at": "2026-12-17T01:30:58.105Z",
+    "kind": "feature",
+    "summary": "Nivel de riesgo passive, standard o high que calcula el CLI en cada cambio IDD, visible en next y status, que check solo sube y el modelo puede subir con una razón pero nunca bajar",
+    "acceptance": "Un corpus compartido fija el nivel de cada tipo de cambio en JS y en Go; el nivel no baja entre dos check; un intento de bajarlo se rechaza con su causa; la delegación y la pregunta obligatoria dan hoy el mismo resultado leyendo el nivel"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cómo sube el modelo el nivel: una orden nueva ospec record risk --change <id> --level <standard|high> --reason <texto>, unas opciones --risk y --risk-reason en record intent, o solo declarando señales con record signal? ¿La razón es obligatoria y se puede nombrar passive?"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Qué tabla da el nivel? ¿passive para docs sin señal de impacto, high para public-contract, persistent-data o security-boundary (los suelos planned y critical de K1) y standard para el resto, sin contar aún tamaño del diff ni sinks? ¿Siguen NO_RED_TEST_KINDS y PRODUCT_FREE_SKIP mirando el kind y el diff, y qué hace hoy un nivel que sube el modelo (pregunta obligatoria en high, delegación fuera en passive)?"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Qué se guarda en idd-state/v1 y quién puede bajar el nivel: solo las subidas del modelo (campo opcional) con el nivel calculado al leer desde las señales, de modo que solo una retracción lo baja; el nivel guardado sin bajar nunca, ni con retracción; o guardado y solo la respuesta del usuario lo baja?"
+      },
+      {
+        "category": "copy",
+        "question": "¿Cómo se muestra: un campo risk en el JSON de next, status, signals y record y '; risk <nivel>' junto al '; floor <x>' del texto, que se queda igual; o risk sustituye a floor? ¿El fichero de sesión de Stop y PreCompact muestra el nivel ahora o lo deja para E1.81?"
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué devuelve un intento de bajarlo: el código risk-lowered con el nivel actual y su causa y un how? ¿Repetir el mismo nivel es un no-op idéntico o un rechazo, y check avisa cuando su cálculo da menos que el nivel vigente o calla?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/README.md",
+      "docs/roadmaps/harness-evolution.md",
+      "handbook/empezar/primer-cambio.md",
+      "internal/iddsession/catalog.json",
+      "internal/iddsession/iddsession.go",
+      "internal/iddsession/iddsession_test.go",
+      "internal/testdata/risk-level/README.md",
+      "internal/testdata/risk-level/cases.json",
+      "openspec/specs/idd/spec.md",
+      "scripts/hooks/lib/idd-session.js",
+      "scripts/lib/idd-catalog.js",
+      "scripts/lib/idd-close.js",
+      "scripts/lib/idd-contract.js",
+      "scripts/lib/idd-contract.test.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/lib/idd-record.js",
+      "scripts/lib/idd-record.test.js",
+      "scripts/lib/idd-refusals.js",
+      "scripts/lib/idd-signals.js",
+      "scripts/lib/idd-signals.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.output.test.js",
+      "scripts/ospec.test.js",
+      "skills/idd/references/open-facts.md"
+    ],
+    "work_units": 3,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El corpus que fija el nivel en JS y en Go vive en internal/testdata/, junto a los casos dorados que ya comparten los dos lenguajes",
+      "Entrada (respuesta 1): orden nueva ospec record risk --change <id> --level <standard|high> --reason <texto>; la razón es obligatoria y passive no se puede nombrar, porque es el mínimo",
+      "Tabla (respuesta 2): passive para kind docs sin señal de impacto; high con public-contract, persistent-data o security-boundary (los suelos planned y critical de K1); standard para el resto. Ni el tamaño del diff ni los sinks cuentan aparte. NO_RED_TEST_KINDS y PRODUCT_FREE_SKIP siguen mirando el kind y el diff",
+      "Lectores (respuesta 2): la pregunta obligatoria de E1.75 (owedQuestion en JS, owesQuestion en Go y su espejo de scripts/hooks/lib/idd-session.js) se debe en un feature de nivel high, también cuando lo sube el modelo; la delegación sigue apagada en kind docs y en passive, con el mismo resultado de hoy",
+      "Persistencia (respuesta 3): idd-state/v1 guarda solo las subidas del modelo, en un campo opcional con nivel y razón; el nivel se calcula al leer como el máximo entre la tabla (kind y señales) y las subidas, en JS y en Go desde la tabla de catalog.json. Solo una retracción baja la parte que sale de las señales; una subida del modelo no baja nunca. Los estados sin el campo siguen siendo válidos",
+      "Salida (respuesta 4): campo risk con el nivel y su causa en el JSON de next, status, signals y record; en el texto, '; risk <nivel>' junto a '; floor <x>', que no cambia. El fichero de sesión de Stop y PreCompact no cambia (queda para E1.81)",
+      "Errores (respuesta 5): bajar el nivel se rechaza con el código risk-lowered, el nivel vigente, lo que lo sostiene y un how; repetir el nivel vigente es un no-op con changed false; check no avisa, porque sus señales solo suben",
+      "Roadmap: la ficha de E1.79 pasa a hecha y el orden recoge que el usuario aparcó el 2026-12-17 la paridad de OpenCode (E1.144 a E1.153) y los ítems de Cursor, Codex y Copilot (E1.123, E1.111 tramos 6 y 7, E1.122) hasta que diga, con E1.79 como siguiente del bloque C",
+      "La causa de un nivel que da el tipo es solo 'kind <tipo>': con la frase entera, la salida JSON de record assumption pasaba del techo de bytes de E4.16",
+      "catalog.json cambia impact_signals por risk_levels y risk_table (el nivel de cada tipo y de cada señal); Go calcula el nivel con ellos y owesQuestion lee high",
+      "record y signals devuelven risk junto a su next, que lo deja fuera como deja intent; check, run y review no lo devuelven",
+      "El paso ask-open-facts nombra signal cuando la pregunta la debe una señal y risk: high cuando la debe la subida del modelo",
+      "skills/idd/references/open-facts.md nombra ospec record risk para un riesgo que ninguna señal muestra, porque sin eso el modelo no sabe que puede subirlo",
+      "risk_raise es un campo nuevo de state.yaml: un CLI anterior rechaza un estado que lo tiene, así que la vuelta atrás espera a que ningún cambio abierto tenga una subida"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1213
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared 3 work units",
+      "source": "declaration",
+      "recorded_turn": 1213
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1213
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/lib/idd-session.js (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1213
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, hooks, idd-engine: ADR 0003, 0004, 0005, 0008, 0010, 0011, 0013, 0014, 0015 and quality scenario deterministic-resume, guard-fail-closed, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1213
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/idd-store.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1215
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "the CLI computes the level from the kind, the signals and the raise, and the skill names the command that raises it"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "the level derives from the kind and the impact signals, and the model may only raise it, never lower it"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "close still needs the evidence of every obligation; the level adds no evidence and only owes the open-facts question at high"
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "none",
+      "reason": "no guard changes; the Go session reader skips a state with a malformed risk_raise as it skips any invalid state"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "no dependency is added; the Go hooks read the table from the embedded catalog.json"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "the raise lives in idd/<change>/state.yaml only; SDD state is untouched"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "delegated answers and their gates do not change"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "conforms",
+      "reason": "the delegation condition reads the passive level, which gives the same result as the direct floor"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "the explorer hand-off does not change; only a comment names the risk level"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "the level is computed on every read from the state, so the same state gives the same level after a resume"
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "none",
+      "reason": "no guard or hook decision changes"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "the level reads only the state and the embedded table; no network call"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "the open-facts reference only names ospec record risk; nothing reads or writes cross-session memory"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "ospec record risk has its tests in scripts/lib/idd-record.test.js (recordRisk) and scripts/ospec.test.js, and riskOf in scripts/lib/idd-contract.test.js; skills/idd/references/open-facts.md names ospec record risk, the command that raises the level, and states no rule the CLI does not decide",
+      "recorded_at": "2026-12-17T02:10:57.133Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "riskOf and RiskLevel read only the state and the table embedded in catalog.json; the change adds no network call to the CLI, the hooks or the skills, and next, check and close read the same state as before",
+      "recorded_at": "2026-12-17T02:10:57.494Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1213,
+      "recommendations": [
+        {
+          "question": "¿Cómo sube el modelo el nivel: una orden nueva ospec record risk --change <id> --level <standard|high> --reason <texto>, unas opciones --risk y --risk-reason en record intent, o solo declarando señales con record signal? ¿La razón es obligatoria y se puede nombrar passive?",
+          "answer": "Orden nueva ospec record risk --change <id> --level <standard|high> --reason <texto>; razón obligatoria; passive no se puede nombrar porque es el mínimo"
+        },
+        {
+          "question": "¿Qué tabla da el nivel? ¿passive para docs sin señal de impacto, high para public-contract, persistent-data o security-boundary (los suelos planned y critical de K1) y standard para el resto, sin contar aún tamaño del diff ni sinks? ¿Siguen NO_RED_TEST_KINDS y PRODUCT_FREE_SKIP mirando el kind y el diff, y qué hace hoy un nivel que sube el modelo (pregunta obligatoria en high, delegación fuera en passive)?",
+          "answer": "Sí a esa tabla: passive para docs sin señal de impacto, high para public-contract, persistent-data o security-boundary, standard para el resto; sin tamaño ni sinks (los sinks ya dan security-boundary, el tamaño va en E1.94); NO_RED_TEST_KINDS y PRODUCT_FREE_SKIP siguen como hoy; la pregunta obligatoria pasa a leer high, también si lo sube el modelo, y la delegación sigue fuera en docs y en passive"
+        },
+        {
+          "question": "¿Qué se guarda en idd-state/v1 y quién puede bajar el nivel: solo las subidas del modelo (campo opcional) con el nivel calculado al leer desde las señales, de modo que solo una retracción lo baja; el nivel guardado sin bajar nunca, ni con retracción; o guardado y solo la respuesta del usuario lo baja?",
+          "answer": "Solo las subidas del modelo, en un campo opcional; el nivel se calcula al leer como el máximo de la tabla y de las subidas, en JS y en Go desde catalog.json; solo una retracción baja la parte que sale de las señales y una subida del modelo no baja nunca"
+        },
+        {
+          "question": "¿Cómo se muestra: un campo risk en el JSON de next, status, signals y record y '; risk <nivel>' junto al '; floor <x>' del texto, que se queda igual; o risk sustituye a floor? ¿El fichero de sesión de Stop y PreCompact muestra el nivel ahora o lo deja para E1.81?",
+          "answer": "Campo risk con el nivel y su causa en el JSON de next, status, signals y record, y '; risk <nivel>' junto a '; floor <x>', que no cambia; el fichero de sesión queda para E1.81"
+        },
+        {
+          "question": "¿Qué devuelve un intento de bajarlo: el código risk-lowered con el nivel actual y su causa y un how? ¿Repetir el mismo nivel es un no-op idéntico o un rechazo, y check avisa cuando su cálculo da menos que el nivel vigente o calla?",
+          "answer": "Rechazo risk-lowered con el nivel vigente, lo que lo sostiene y un how; el mismo nivel es un no-op sin cambios; check calla porque sus señales solo suben y no puede dar menos"
+        }
+      ],
+      "answer": "lo recomendado",
+      "source": "user",
+      "resolved_at": "2026-12-17T01:51:38.990Z",
+      "resolved_turn": 1214
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "detail": {
+        "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "detail": {
+        "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "internal/iddsession/iddsession_test.go",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0008 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 conforms",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed none",
+          "scenario:offline-operation conforms",
+          "adr:0006 none"
+        ],
+        "records": [],
+        "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-17T02:10:41.124Z",
+      "detail": {
+        "run": "run-14",
+        "tree": "sha256:26175bf93874f3b850a4bab15d86add8969f8a6f6ff10d5ea18395ffaa8f9b95",
+        "plan": "risk_raise is an optional field of idd-state/v1 that only ospec record risk writes: every state written before it, the archived ones included, stays valid and gets its level from the table, so no state is migrated or rewritten. Rollback: a CLI older than this change refuses a state that holds risk_raise as an unknown field, so go back only once no open change has a raise, or after closing those changes."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "detail": {
+        "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+        "runs": [
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "detail": {
+        "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+        "check": "ev-5",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "internal/iddsession/iddsession_test.go",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0008 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 conforms",
+          "adr:0015 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed none",
+          "scenario:offline-operation conforms",
+          "adr:0006 none"
+        ],
+        "records": [],
+        "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+        "fitness": [
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-17T02:13:15.553Z",
+      "detail": {
+        "run": "run-28",
+        "tree": "sha256:e3159e36c6c80fa899a90cf6e7e4ef8bab00c53e8f393d0180ca7a9f22525249",
+        "plan": "risk_raise is an optional field of idd-state/v1 that only ospec record risk writes: every state written before it, the archived ones included, stays valid and gets its level from the table, so no state is migrated or rewritten. Rollback: a CLI older than this change refuses a state that holds risk_raise as an unknown field, so go back only once no open change has a raise, or after closing those changes."
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-17T02:19:33.102Z",
+      "detail": {
+        "lineage_id": "sha256:bdc8203bda343b3e0bfcf86d334a93d00b6c0aad6c51bda1319a8db3be6929da",
+        "candidate_id": "sha256:36c4a5e3acfa7c88d22b69866939f3a77ecb9cff8530df1b2b81f3b65666740f",
+        "candidate_tree": "8d961c9b3d5e592501d2432f66d3226f84db6b8b",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-17T02:19:21.597Z",
+          "result_digest": "sha256:8c60eba6ffd65fae42a437622eb557b5b26e00fed7bc0ec12b3b227142c38d2e"
+        }
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-17T02:19:37.660Z"
+    }
+  ],
+  "base": "2c1a649149d6d4226ea468d61be51cf30451a4ba",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:82ac97e952398dc36c66a84718a783b7549e76f9e982b519515880cf9c64096a",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 5512,
+      "tests_passed": 5506,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1963b47ca471770c1f85c79d698cb3dbb62ceb7fdd7aff194ec9aeeef1b295d2",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ceeb230d86c6f4d4ff9c86e58944082a2276bbbf16f68ee96dd8d63932901b75",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7e11f3b338a40f8aca14b1e4e46e9671cacf438cbf07a258e214e44637c56cae",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:968a2af29a921ff1d3d456f8837b11a9867039a0b469245d6127d57095a5af4f",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2542c155853a2b7ee931c6f39946ebf5c896075f0f3d1939be86049c9ea3fcc5",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:afcc0d32e280041bc6783d31408cbd5b8c1b380723e429cf9b7b8ec4420b6197",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7f58e481b88d83395190009ad1841635aa5f13868be0ce0deedae7041c02372f",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aa47cac71125b33023c045ae9b7a0182650bd34370497fa0f7a8e26cdd4bd7b7",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b85faf800b9e353fa315f81658cc7a512a4917764524bcf49be4b43892ef964b",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 68,
+      "tests_passed": 68,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2e50eccaad2df9bcdd76859965a00d824d1e31eb4b67fbe836ab28643438ce09",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f7b2f7b245523db357ef3e756b66a54ca3322d375753dc9309c455fb83740864",
+      "tree": "sha256:4fbdd256ac016fcff99fd3351143694cea9fc277e8a4c31bc07e15c0e1ea0732",
+      "recorded_at": "2026-12-17T02:10:22.855Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/idd-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7f7f9fd55725fa16e52d6aafaaf63aba05c7c2a50fe8def258b7b8f59c9f8f09",
+      "tree": "sha256:26175bf93874f3b850a4bab15d86add8969f8a6f6ff10d5ea18395ffaa8f9b95",
+      "recorded_at": "2026-12-17T02:10:41.124Z",
+      "tests": 63,
+      "tests_passed": 63,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:671b2a173f1d775916f059d6dea3d626bb6a6fda98473e866e23092ff04845a5",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 5512,
+      "tests_passed": 5506,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:750fd6218258b176601e2406bc2332647b7fe06f6f8368a90baf58c12263fab9",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d2436256cc1eb11e471cdefb1c01bb232b186781cd8e9fc40ff5d954996fbf3d",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:afd7688626fd6f664770a7c63918501521dc20a6a15d068ae81356847a661136",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z"
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2f6874ac8308f1a5c1e1a4986c1922a8f2e57b39837ccf663d141880f5197f7",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d148d1fdd6e0ecc179966ea71dadae2aee9f2a50d447e4bce10da4cde0bc792d",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1e859f28514760be31b4874d1f7edeb3a8e5554056ac899d146265e76d855366",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4a3f778462b46b4691cf428315e2497c9910ae390bc4527630a41fd79bd9e915",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1ffdbf5d3f007e05c4f6b3e8e263a901c73b3bd369c5e0776b6654681b01699d",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:802b0a65428a29854555ac1a324bfed7e9d3024d95b2c5bd614de48524049a72",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 68,
+      "tests_passed": 68,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6c39130f56bf004c32d16cd00aa63a42c5b8413cc83fd53abe2156f0648ba7e0",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eb6e15101c1bcfacb1c40f30e9dc160a1cf9c12efed399c09626e857e7c4a54c",
+      "tree": "sha256:113287a64f67c5e2d411ad1c634932188932bce3271110822972fea834e91d88",
+      "recorded_at": "2026-12-17T02:13:10.189Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/idd-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9a32ac681ad3b6ec7a057f21bea7f89202b21edaebb4290d92f5285deca21be9",
+      "tree": "sha256:e3159e36c6c80fa899a90cf6e7e4ef8bab00c53e8f393d0180ca7a9f22525249",
+      "recorded_at": "2026-12-17T02:13:15.553Z",
+      "tests": 63,
+      "tests_passed": 63,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:bdc8203bda343b3e0bfcf86d334a93d00b6c0aad6c51bda1319a8db3be6929da",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "5890fcecdaeb6d5fae0248cd5bf0fa944ec11add",
+          "candidate_tree": "8d961c9b3d5e592501d2432f66d3226f84db6b8b",
+          "paths": [
+            "docs/README.md",
+            "docs/roadmaps/harness-evolution.md",
+            "handbook/empezar/primer-cambio.md",
+            "internal/iddsession/catalog.json",
+            "internal/iddsession/iddsession.go",
+            "internal/iddsession/iddsession_test.go",
+            "internal/testdata/risk-level/README.md",
+            "internal/testdata/risk-level/cases.json",
+            "openspec/specs/idd/spec.md",
+            "scripts/lib/idd-catalog.js",
+            "scripts/lib/idd-close.js",
+            "scripts/lib/idd-contract.js",
+            "scripts/lib/idd-contract.test.js",
+            "scripts/lib/idd-next.js",
+            "scripts/lib/idd-next.test.js",
+            "scripts/lib/idd-record.js",
+            "scripts/lib/idd-record.test.js",
+            "scripts/lib/idd-refusals.js",
+            "scripts/ospec.js",
+            "scripts/ospec.output.test.js",
+            "scripts/ospec.test.js",
+            "skills/idd/references/open-facts.md"
+          ],
+          "diff_hash": "sha256:2b3a307ef70e833ff1346f608508ec35d99b8095fc42a919b7c8cd45915c3f30",
+          "paths_digest": "sha256:6beeb4e8b697153330c45db6706262391cf59bd5c673ab25436c4dbed2b37826",
+          "authored_lines": 749,
+          "original_changed_lines": 840
+        },
+        "candidate_id": "sha256:36c4a5e3acfa7c88d22b69866939f3a77ecb9cff8530df1b2b81f3b65666740f",
+        "paths": [
+          "docs/README.md",
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/empezar/primer-cambio.md",
+          "internal/iddsession/catalog.json",
+          "internal/iddsession/iddsession.go",
+          "internal/iddsession/iddsession_test.go",
+          "internal/testdata/risk-level/README.md",
+          "internal/testdata/risk-level/cases.json",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/idd-catalog.js",
+          "scripts/lib/idd-close.js",
+          "scripts/lib/idd-contract.js",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-refusals.js",
+          "scripts/ospec.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.test.js",
+          "skills/idd/references/open-facts.md"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "8d961c9b3d5e592501d2432f66d3226f84db6b8b",
+        "original_changed_lines": 840,
+        "authored_lines": 749
+      },
+      "current_candidate_id": "sha256:36c4a5e3acfa7c88d22b69866939f3a77ecb9cff8530df1b2b81f3b65666740f",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "5890fcecdaeb6d5fae0248cd5bf0fa944ec11add",
+        "candidate_tree": "8d961c9b3d5e592501d2432f66d3226f84db6b8b",
+        "paths": [
+          "docs/README.md",
+          "docs/roadmaps/harness-evolution.md",
+          "handbook/empezar/primer-cambio.md",
+          "internal/iddsession/catalog.json",
+          "internal/iddsession/iddsession.go",
+          "internal/iddsession/iddsession_test.go",
+          "internal/testdata/risk-level/README.md",
+          "internal/testdata/risk-level/cases.json",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/idd-catalog.js",
+          "scripts/lib/idd-close.js",
+          "scripts/lib/idd-contract.js",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-refusals.js",
+          "scripts/ospec.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.test.js",
+          "skills/idd/references/open-facts.md"
+        ],
+        "diff_hash": "sha256:2b3a307ef70e833ff1346f608508ec35d99b8095fc42a919b7c8cd45915c3f30",
+        "paths_digest": "sha256:6beeb4e8b697153330c45db6706262391cf59bd5c673ab25436c4dbed2b37826",
+        "authored_lines": 749,
+        "original_changed_lines": 840
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "risk-level:lens-start:1:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "risk-level:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "closed_at": "2026-12-17T02:19:37.660Z"
+}

@@ -54,8 +54,12 @@ type catalogFile struct {
 	IntentKinds        []string `json:"intent_kinds"`
 	ObligationStatuses []string `json:"obligation_statuses"`
 	GateStatuses       []string `json:"gate_statuses"`
-	ImpactSignals      []string `json:"impact_signals"`
-	AnswerRetractable  []string `json:"answer_retractable_signals"`
+	RiskLevels         []string `json:"risk_levels"`
+	RiskTable          struct {
+		Kinds   map[string]string `json:"kinds"`
+		Signals map[string]string `json:"signals"`
+	} `json:"risk_table"`
+	AnswerRetractable []string `json:"answer_retractable_signals"`
 }
 
 var (
@@ -76,9 +80,12 @@ var (
 	intentKinds        map[string]bool
 	obligationStatuses map[string]bool
 	gateStatuses       map[string]bool
-	// impactSignals is IMPACT_SIGNALS of idd-impact.js: a feature with one of
-	// them owes a question (E1.75).
-	impactSignals map[string]bool
+	// riskLevels is RISK_LEVELS of idd-contract.js, from the lowest, and
+	// riskKinds and riskSignals its RISK_TABLE: the level of each kind and
+	// signal (E1.79). A feature of the highest level owes a question (E1.75).
+	riskLevels  []string
+	riskKinds   map[string]string
+	riskSignals map[string]string
 	// answerRetractable is ANSWER_RETRACTABLE_SIGNALS of idd-contract.js, and
 	// signalObligation the obligation each signal derives.
 	answerRetractable map[string]bool
@@ -114,7 +121,9 @@ func init() {
 	intentKinds = setOf(catalog.IntentKinds)
 	obligationStatuses = setOf(catalog.ObligationStatuses)
 	gateStatuses = setOf(catalog.GateStatuses)
-	impactSignals = setOf(catalog.ImpactSignals)
+	riskLevels = catalog.RiskLevels
+	riskKinds = catalog.RiskTable.Kinds
+	riskSignals = catalog.RiskTable.Signals
 	answerRetractable = setOf(catalog.AnswerRetractable)
 }
 
@@ -147,6 +156,11 @@ type State struct {
 	Gates       []*idStatus       `json:"gates"`
 	Evidence    []json.RawMessage `json:"evidence"`
 	Runs        []json.RawMessage `json:"runs"`
+	// RiskRaise is the level the model raised the change to (E1.79).
+	RiskRaise *struct {
+		Level  string `json:"level"`
+		Reason string `json:"reason"`
+	} `json:"risk_raise"`
 }
 
 // Entry is an open IDD change with the next step the session files show:
@@ -297,6 +311,12 @@ func (s *State) valid(id string) bool {
 			}
 		}
 	}
+	// A raise names a level above the lowest, with its reason.
+	if s.RiskRaise != nil {
+		if rank := indexOf(riskLevels, s.RiskRaise.Level); rank == 0 || rank == len(riskLevels) || strings.TrimSpace(s.RiskRaise.Reason) == "" {
+			return false
+		}
+	}
 	if s.gateOpen("ambiguous-intent") {
 		return s.Intent.Kind == nil && text(s.Intent.Request) != ""
 	}
@@ -392,9 +412,36 @@ func (s *State) planDeclared() bool {
 	return len(s.Runs) > 0
 }
 
-// owesQuestion mirrors owedQuestion of idd-contract.js (E1.75): an open
-// feature with a public contract, persistent data or a security boundary
-// whose coverage asks no category, unless a gate before open-facts is open.
+// RiskLevel mirrors riskOf of idd-contract.js (E1.79): the highest of the
+// level of the kind, the level of each recorded signal and the level the model
+// raised the change to, from the table of catalog.json. It is "" while the
+// intent has no kind.
+func (s *State) RiskLevel() string {
+	if s.Intent == nil || s.Intent.Kind == nil {
+		return ""
+	}
+	level, ok := riskKinds[*s.Intent.Kind]
+	if !ok {
+		return ""
+	}
+	rank := indexOf(riskLevels, level)
+	raise := func(candidate string) {
+		if next := indexOf(riskLevels, candidate); next < len(riskLevels) && next > rank {
+			level, rank = candidate, next
+		}
+	}
+	for _, signal := range s.Signals {
+		raise(riskSignals[signal.ID])
+	}
+	if s.RiskRaise != nil {
+		raise(s.RiskRaise.Level)
+	}
+	return level
+}
+
+// owesQuestion mirrors owedQuestion of idd-contract.js (E1.75, E1.79): an
+// open feature of the highest risk level whose coverage asks no category,
+// unless a gate before open-facts is open.
 func (s *State) owesQuestion() bool {
 	if s.Status != "open" || s.Intent == nil || s.Intent.Kind == nil || *s.Intent.Kind != "feature" || s.Facts == nil {
 		return false
@@ -413,14 +460,7 @@ func (s *State) owesQuestion() bool {
 			return false
 		}
 	}
-	risky := false
-	for _, signal := range s.Signals {
-		if impactSignals[signal.ID] {
-			risky = true
-			break
-		}
-	}
-	if !risky {
+	if s.RiskLevel() != riskLevels[len(riskLevels)-1] {
 		return false
 	}
 	openFacts := indexOf(gateOrder, "open-facts")

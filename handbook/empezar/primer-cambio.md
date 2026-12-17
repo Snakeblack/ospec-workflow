@@ -82,11 +82,11 @@ El CLI ha abierto el gate `open-facts`: el agente termina el turno y te pregunta
 >
 > **Tú:** Con signo menos: `-12.50 €`.
 
-El agente registra tu respuesta con tus palabras y declara los ficheros que va a tocar. El CLI deriva de ahí las obligaciones: al ser un bug, exige un test de reproducción.
+El agente registra tu respuesta con tus palabras y declara los ficheros que va a tocar. El CLI deriva de ahí las obligaciones: al ser un bug, exige un test de reproducción. Su nivel de riesgo es `standard`; sería `high` si tocara un contrato público, datos persistentes o una frontera de seguridad.
 
 ```text
 $ ospec signals --change precio-negativo --path src/precio.js --path test/precio.test.js
-plan of precio-negativo: recorded bug-fix; floor repair
+plan of precio-negativo: recorded bug-fix; floor repair; risk standard
 next (repro-test): ospec run --change precio-negativo --obligation repro-test --command "<test>"
 ```
 

@@ -23,8 +23,9 @@ const {
   OBLIGATIONS,
   RECORDED_IMPACTS,
   REFERENCE_KINDS,
+  RAISED_RISK_LEVELS,
   RETRACTABLE_SIGNALS,
-  RISKY_FEATURE,
+  RISK_LEVELS,
   SIGNALS,
   SIGNAL_SOURCES,
   STATE_SCHEMA,
@@ -35,6 +36,8 @@ const {
   gateQuestions,
   isAutoRunId,
   isIntentAmbiguous,
+  riskOf,
+  riskyFeature,
   signalGaps,
   unaskedRisk,
 } = require("./idd-contract.js");
@@ -177,15 +180,16 @@ function applyFacts(state, facts) {
 }
 
 /**
- * Refuses a feature whose facts ask no category while a public contract,
- * persistent data or a security boundary is among its signals (E1.75). The
- * write that records the facts calls it once its plan is derived; `how` is
- * the template of the categories its project covers.
+ * Refuses a feature whose facts ask no category while its risk is high: a
+ * public contract, persistent data or a security boundary among its signals
+ * (E1.75), or the model's raise (E1.79). The write that records the facts
+ * calls it once its plan is derived; `how` is the template of the categories
+ * its project covers.
  */
 function requireAskedRisk(state, how) {
   const risk = unaskedRisk(state);
   if (!risk) return;
-  refuse("facts-undeclared", `${risk.reason}: ${RISKY_FEATURE} must ask at least one category with --open-fact; cites and quotes cover the rest`, how);
+  refuse("facts-undeclared", `${riskyFeature(risk)} must ask at least one category with --open-fact; cites and quotes cover the rest`, how);
 }
 
 // What the repeated intent of a recorded feature may change of its coverage.
@@ -201,7 +205,7 @@ function extendCoverage(state, input, risk) {
   const changed = facts.coverage.find((entry) => !kept(entry))?.category ?? [...stored.keys()].find((category) => !given.has(category));
   if (changed !== undefined) {
     refuse("intent-conflict", risk
-      ? `change ${state.change} asks for ${risk.id} by turning cited categories into --open-fact questions; the other categories keep their cites, and ${changed} does not`
+      ? `change ${state.change} asks for ${risk.signal ?? `risk ${risk.level}`} by turning cited categories into --open-fact questions; the other categories keep their cites, and ${changed} does not`
       : `change ${state.change} already has a different resolved intent: its coverage only takes the UI categories it lacks, and ${changed} is not as recorded`);
   }
   const next = structuredClone(state);
@@ -213,7 +217,7 @@ function extendCoverage(state, input, risk) {
       refuse("open-facts-open", `the open facts already asked have no answer yet: resolve open-facts before ${asked.join(", ")} joins them`);
     }
     const reason = risk
-      ? `${risk.reason}: ${RISKY_FEATURE} asks at least one category`
+      ? `${riskyFeature(risk)} asks at least one category`
       : `the change touches a UI file: ${asked.join(", ")} joins the feature, and the questions already answered keep their answer`;
     next.gates.push({ id: "open-facts", status: "open", reason });
   }
@@ -372,6 +376,44 @@ function recordSignal(state, { id, reason, source } = {}) {
   if (state.signals.some((entry) => entry.id === id)) return unchanged(state);
   const next = structuredClone(state);
   addSignal(next, { id, reason, source });
+  return { state: next, changed: true };
+}
+
+// What sustains a risk level, and how a level that never goes down is left.
+function loweredRisk(change, risk) {
+  if (risk.source === "signal") {
+    return {
+      cause: `signal ${risk.signal} (${risk.reason})`,
+      how: `the level only rises: leave it at ${risk.level}; only ospec record retract --change ${change} --signal ${risk.signal} --reason "<why>" lowers what a signal gives, and the diff may make that the user's answer`,
+    };
+  }
+  if (risk.source === "model") return { cause: `the model's raise (${risk.reason})`, how: `the level only rises, and a raise never goes down: leave it at ${risk.level}` };
+  return { cause: risk.reason, how: `the level only rises: leave it at ${risk.level}` };
+}
+
+/**
+ * Raises the risk level of a change (E1.79, REQ-idd-035): the model names
+ * standard or high with its reason, kept as `risk_raise`. The level only
+ * rises: the current level records nothing, and a lower one is refused with
+ * what sustains the current one.
+ */
+function recordRisk(state, { level, reason } = {}) {
+  requireOpen(state);
+  if (isIntentAmbiguous(state)) refuse("ambiguous-intent-open", "a change with an ambiguous intent has no risk level yet");
+  if (!RAISED_RISK_LEVELS.includes(level)) {
+    const named = `record risk names ${RAISED_RISK_LEVELS.join(" or ")}`;
+    refuse("invalid-risk-level", level === RISK_LEVELS[0] ? `${level} is the lowest risk level, never a raise: ${named}` : `unknown risk level ${JSON.stringify(level)}: ${named}`);
+  }
+  requireText(reason, "reason-required", `raising the risk of ${state.change} needs a reason`);
+  const current = riskOf(state);
+  const rise = RISK_LEVELS.indexOf(level) - RISK_LEVELS.indexOf(current.level);
+  if (rise === 0) return unchanged(state);
+  if (rise < 0) {
+    const { cause, how } = loweredRisk(state.change, current);
+    refuse("risk-lowered", `the risk of ${state.change} is ${current.level}, from ${cause}; it never goes down to ${level}`, how);
+  }
+  const next = structuredClone(state);
+  next.risk_raise = { level, reason };
   return { state: next, changed: true };
 }
 
@@ -1065,6 +1107,7 @@ module.exports = {
   recordRecommendation,
   recordReferences,
   recordRetract,
+  recordRisk,
   recordSignal,
   recordWithdraw,
   reopenDerived,

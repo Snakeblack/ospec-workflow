@@ -55,6 +55,7 @@ const STATE_FIELDS = Object.freeze([
   "changelog_line",
   "commit_message",
   "completes",
+  "risk_raise",
   "closed_at",
   "abandoned",
 ]);
@@ -127,6 +128,24 @@ const OBLIGATIONS = Object.freeze(
 );
 
 const EVIDENCE_KINDS = Object.freeze(OBLIGATIONS.map((obligation) => obligation.evidence));
+
+// The risk level of a change (E1.79, REQ-idd-035), from the lowest. The CLI
+// computes it on every read as the highest of the level of its kind, the
+// level of each recorded signal and the level the model raised it to
+// (`risk_raise`, ospec record risk); internal/iddsession reads the same table
+// from catalog.json.
+const RISK_LEVELS = Object.freeze(["passive", "standard", "high"]);
+const RISK_TABLE = Object.freeze({
+  kinds: Object.freeze({ docs: "passive", refactor: "standard", bug: "standard", feature: "standard" }),
+  // The planned and critical K1 floors (FLOOR_SIGNALS of idd-signals.js).
+  signals: Object.freeze(Object.fromEntries(IMPACT_SIGNALS.map((id) => [id, "high"]))),
+});
+// The levels ospec record risk may name: the lowest is never a raise.
+const RAISED_RISK_LEVELS = Object.freeze(RISK_LEVELS.slice(1));
+
+function riskRank(level) {
+  return RISK_LEVELS.indexOf(level);
+}
 
 // kind-change (#491) asks before open-facts: the user approves the new kind
 // before answering the categories of the feature it brings.
@@ -329,6 +348,14 @@ function validateState(state) {
     }
   }
   if ("completes" in state && !(isText(state.completes) && state.completes !== state.change)) fail("completes must name another change");
+  // The level the model raised the change to, with its reason (E1.79).
+  if ("risk_raise" in state) {
+    const raise = state.risk_raise;
+    const shaped = isPlainObject(raise) && Object.keys(raise).every((key) => key === "level" || key === "reason");
+    if (!shaped || !RAISED_RISK_LEVELS.includes(raise.level) || !isText(raise.reason)) {
+      fail(`risk_raise must hold a level, ${RAISED_RISK_LEVELS.join(" or ")}, and its reason`);
+    }
+  }
   // An abandoned change holds when and why, the change that replaces it when
   // one does, and the answer of the user in its resolved abandon gate.
   const isReplacement = (value) => isText(value) && CHANGE_ID_PATTERN.test(value) && value !== state.change;
@@ -960,17 +987,48 @@ function isIntentAmbiguous(state) {
   return state.gates.some((gate) => gate.id === "ambiguous-intent" && gate.status === "open");
 }
 
+/**
+ * The risk level of a change and what sustains it (E1.79, REQ-idd-035):
+ * `source` is `kind`, `signal`, with the `signal` id, or `model`, for the
+ * level ospec record risk raised it to; on a tie the table's cause wins. Null
+ * while the intent has no kind.
+ */
+function riskOf(state) {
+  const kind = state?.intent?.kind;
+  if (!Object.hasOwn(RISK_TABLE.kinds, kind ?? "")) return null;
+  let risk = { level: RISK_TABLE.kinds[kind], source: "kind", reason: `kind ${kind}` };
+  for (const signal of state.signals || []) {
+    const level = Object.hasOwn(RISK_TABLE.signals, signal.id) ? RISK_TABLE.signals[signal.id] : null;
+    if (level && riskRank(level) > riskRank(risk.level)) risk = { level, source: "signal", signal: signal.id, reason: signal.reason };
+  }
+  const raise = state.risk_raise;
+  if (raise && riskRank(raise.level) > riskRank(risk.level)) risk = { level: raise.level, source: "model", reason: raise.reason };
+  return risk;
+}
+
 // The features that ask at least one category (E1.75, REQ-idd-018).
 const RISKY_FEATURE = "a feature with a public contract, persistent data or a security boundary";
 
-// The risk signal a feature owes a question for (E1.75, REQ-idd-018): a
-// public contract, persistent data or a security boundary on a feature whose
-// coverage asks no category. Null otherwise, and for any other kind.
+// The cause of a high level, as the refusals and the owed question name it.
+function riskLabel(risk) {
+  return risk.source === "signal" ? risk.reason : `risk ${risk.level}, raised by the model (${risk.reason})`;
+}
+
+// The feature that owes a question, and why.
+function riskyFeature(risk) {
+  return `${riskLabel(risk)}: ${risk.source === "signal" ? RISKY_FEATURE : `a feature of risk ${risk.level}`}`;
+}
+
+// The risk a feature owes a question for (E1.75, E1.79, REQ-idd-018): a
+// feature of level high, from a public contract, persistent data, a security
+// boundary or the model's raise, whose coverage asks no category. Null
+// otherwise, and for any other kind.
 function unaskedRisk(state) {
   const coverage = state?.facts?.coverage;
   if (state?.intent?.kind !== "feature" || !Array.isArray(coverage)) return null;
   if (coverage.some((entry) => typeof entry?.question === "string")) return null;
-  return (state.signals || []).find((signal) => IMPACT_SIGNALS.includes(signal.id)) || null;
+  const risk = riskOf(state);
+  return risk?.level === "high" ? risk : null;
 }
 
 // The question an open feature owes, with its reason, asked where open-facts
@@ -979,7 +1037,7 @@ function owedQuestion(state) {
   const risk = state?.status === "open" ? unaskedRisk(state) : null;
   if (!risk) return null;
   if (state.gates.some((gate) => gate.status === "open" && GATES.indexOf(gate.id) < GATES.indexOf("open-facts"))) return null;
-  return { signal: risk.id, reason: `${risk.reason}: ${RISKY_FEATURE} asks at least one category` };
+  return { ...(risk.signal ? { signal: risk.signal } : { risk: risk.level }), reason: `${riskyFeature(risk)} asks at least one category` };
 }
 
 function canWithdraw(state, obligationId) {
@@ -1049,8 +1107,11 @@ module.exports = {
   RECORDED_IMPACTS,
   REFERENCE_KINDS,
   RUN_EVIDENCE,
+  RAISED_RISK_LEVELS,
   RETRACTABLE_SIGNALS,
   RISKY_FEATURE,
+  RISK_LEVELS,
+  RISK_TABLE,
   RUN_PURPOSES,
   SIGNALS,
   SIGNAL_SOURCES,
@@ -1071,6 +1132,9 @@ module.exports = {
   isIntentAmbiguous,
   owedQuestion,
   resolveMode,
+  riskLabel,
+  riskOf,
+  riskyFeature,
   signalGaps,
   unaskedRisk,
   userLog,

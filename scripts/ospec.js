@@ -58,7 +58,7 @@ const { classifyContractPaths } = require("./lib/idd-contracts.js");
 const { addEntry, changelogEntry, proposeRelease, replaceUnreleasedEntry, unreleasedEntry } = require("./lib/idd-changelog.js");
 const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./lib/idd-close.js");
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
-const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, counterproofDetects, delegatedAnswers, isIntentAmbiguous } = require("./lib/idd-contract.js");
+const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, counterproofDetects, delegatedAnswers, isIntentAmbiguous, riskOf } = require("./lib/idd-contract.js");
 const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, runCommand } = require("./lib/idd-exec.js");
 const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
@@ -80,6 +80,7 @@ const {
   recordIntent,
   recordRecommendation,
   recordRetract,
+  recordRisk,
   recordSignal,
   recordWithdraw,
   reopenDerived,
@@ -185,6 +186,9 @@ const USAGE = `Usage:
                     a commit that descends from the base and is HEAD or one of its ancestors
   ospec record withdraw --change <id> --obligation <id> --reason <text>
   ospec record retract --change <id> --signal <id> --reason <text> [--answer <text> --source user|user-unverified]
+  ospec record risk --change <id> --level <standard|high> --reason <text>
+                    raises the risk level the CLI computes from the kind and the signals; it only rises,
+                    and passive, the lowest, is never named
   ospec record impact --change <id> (--adr <id> | --quality <id>)
                       [--impact <none|conforms|amends|supersedes|contradicts> --reason <text>] [--record <new ADR>]
   ospec record fitness --change <id> (--adr <id> | --quality <id>) --evidence <text>
@@ -297,6 +301,7 @@ const OPTIONS = {
   clear: { type: "boolean" },
   of: { type: "string" },
   answer: { type: "string" },
+  level: { type: "string" },
   allow: { type: "boolean" },
   source: { type: "string" },
   signal: { type: "string" },
@@ -496,6 +501,9 @@ function reducerFor(type, values, root) {
       return existing((state) =>
         recordRetract(state, { id: values.signal, reason: values.reason, answer: values.answer, source: values.source, recordedAt: new Date().toISOString(), ...diffConfirmation(root, state, values.signal) }),
       );
+    case "risk":
+      if (values.level === undefined) throw new UsageError("record risk needs --level <standard|high> and --reason <text>");
+      return existing((state) => recordRisk(state, { level: values.level, reason: values.reason }));
     case "impact": {
       const refs = declaredReferences(values);
       if (refs.length !== 1) throw new UsageError("record impact needs exactly one --adr <id> or --quality <id>");
@@ -513,7 +521,7 @@ function reducerFor(type, values, root) {
       });
     }
     default:
-      throw new UsageError(`unknown record type: ${type ?? "(none)"}; expected intent, assumption, signal, gate, recommendation, base, withdraw, retract, impact or fitness`);
+      throw new UsageError(`unknown record type: ${type ?? "(none)"}; expected intent, assumption, signal, gate, recommendation, base, withdraw, retract, risk, impact or fitness`);
   }
 }
 
@@ -643,7 +651,7 @@ async function signals(root, values) {
   const plan = planContext(root, values);
   if (values.diff || values.base) plan.diff = readGitDiff(root, { base: diffBase(values, await readChange(root, values.change)) });
   const declared = await mutateChange(root, values.change, existing((current) => declarePlan(current, plan)));
-  const result = { change: declared.state.change, changed: declared.changed, ...derivationView(declared), next: nextAfterWrite(root, declared.state) };
+  const result = { change: declared.state.change, changed: declared.changed, ...derivationView(declared), risk: riskOf(declared.state), next: nextAfterWrite(root, declared.state) };
   const contract = refactorContractWarning(declared.state, plan.context.contractPatterns);
   const warnings = [...plan.warnings, ...(contract ? [contract] : [])];
   if (warnings.length) result.warnings = warnings;
@@ -1889,8 +1897,10 @@ function answerRetract(root, state, step) {
 
 // The next of a command that writes (E4.15) leaves out the intent, which the
 // agent has just recorded or already holds (E4.16); ospec next keeps it.
+// The step after a write, without the intent and the risk: record and signals
+// return the risk on their own (E1.79).
 function nextAfterWrite(root, state) {
-  const { intent, ...next } = changeNext(root, state);
+  const { intent, risk, ...next } = changeNext(root, state);
   return next;
 }
 
@@ -2087,7 +2097,7 @@ async function run(command, positionals, values) {
     const warnings = [...(recorded.planWarnings || []), ...(contract ? [contract] : [])];
     warnings.push(...(recorded.unverified || []).map(({ gate, retract, reason, remedy }) =>
       `${gate ? `gate ${gate}` : `retract ${retract}`} recorded user-unverified: ${reason}; this answer stays user-unverified and close lists it; ${remedy}`));
-    return { record: type, change: state.change, changed, ...(query ? { memory_query: query } : {}), ...plan, ...(warnings.length ? { warnings } : {}), next: nextAfterWrite(root, state) };
+    return { record: type, change: state.change, changed, risk: riskOf(state), ...(query ? { memory_query: query } : {}), ...plan, ...(warnings.length ? { warnings } : {}), next: nextAfterWrite(root, state) };
   }
   throw new UsageError(`unknown command: ${command ?? "(none)"}`);
 }
@@ -2233,18 +2243,19 @@ function describeFitness(fitness) {
 }
 
 // What a declaration recorded, as part of a status line (E4.16): the signals
-// and gates it added, and the ceremony floor; `changed` says whether the call
-// recorded anything else, such as the plan.
-function describeDerivation(result, changed) {
+// and gates it added, the ceremony floor and the risk level of the change
+// (E1.79); `changed` says whether the call recorded anything else, such as
+// the plan.
+function describeDerivation(result, changed, risk) {
   const added = [...result.added.signals, ...result.added.gates.map((g) => `gate:${g}`)];
   let recorded = "the plan and every derived signal were already recorded";
   if (added.length) recorded = `recorded ${added.join(", ")}`;
   else if (changed) recorded = "recorded the plan; every derived signal was already recorded";
-  return `${recorded}${result.floor ? `; floor ${result.floor}` : ""}`;
+  return `${recorded}${result.floor ? `; floor ${result.floor}` : ""}${risk ? `; risk ${risk.level}` : ""}`;
 }
 
 function describeSignals(result) {
-  const lines = [`plan of ${result.change}: ${describeDerivation(result, result.changed)}`];
+  const lines = [`plan of ${result.change}: ${describeDerivation(result, result.changed, result.risk)}`];
   for (const warning of result.warnings || []) lines.push(`warning: ${warning}`);
   lines.push(...describeStep(result.next));
   return lines.join("\n");
@@ -2541,7 +2552,7 @@ function describe(command, result) {
   const head = result.changed
     ? `recorded ${result.record} on ${result.change}`
     : `no change: ${result.record} already recorded on ${result.change}`;
-  const lines = [result.plan ? `${head}; ${describeDerivation(result.plan, result.changed)}` : head];
+  const lines = [result.plan ? `${head}; ${describeDerivation(result.plan, result.changed, result.risk)}` : head];
   if (result.memory_query !== undefined) lines.push(`memory query: ${result.memory_query}`);
   for (const warning of result.warnings || []) lines.push(`warning: ${warning}`);
   return [...lines, ...describeStep(result.next)].join("\n");

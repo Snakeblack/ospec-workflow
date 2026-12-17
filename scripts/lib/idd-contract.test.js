@@ -856,3 +856,57 @@ test("[E1.112] every archived state still validates once user-decision joins the
     assert.deepStrictEqual(contract.validateState(JSON.parse(fs.readFileSync(file, "utf8"))), { ok: true, errors: [] }, path.relative(ROOT, file));
   }
 });
+
+// Risk level (E1.79, REQ-idd-035)
+
+const RISK_CASES = path.join(ROOT, "internal", "testdata", "risk-level", "cases.json");
+
+function riskState({ kind, signals, raise }) {
+  const state = validState({
+    intent: kind === null ? { kind: null, summary: null, acceptance: null, request: "improve it" } : { kind, summary: "S.", acceptance: "A." },
+    signals: signals.map((id) => ({ id, reason: `reason of ${id}`, source: "declaration" })),
+  });
+  if (raise) state.risk_raise = { level: raise, reason: `raised to ${raise}` };
+  return state;
+}
+
+test("[REQ-idd-035] the shared corpus fixes the level of each kind of change", () => {
+  const { cases } = JSON.parse(fs.readFileSync(RISK_CASES, "utf8"));
+  assert.ok(cases.length > 0);
+  for (const entry of cases) {
+    assert.strictEqual(contract.riskOf(riskState(entry))?.level ?? null, entry.level, entry.name);
+  }
+  // Every kind has its level, and every signal that raises one is a K1 floor signal.
+  assert.deepStrictEqual(Object.keys(contract.RISK_TABLE.kinds).sort(), [...contract.INTENT_KINDS].sort());
+  assert.deepStrictEqual(Object.keys(contract.RISK_TABLE.signals), ["public-contract", "persistent-data", "security-boundary"]);
+  const named = new Set(cases.flatMap((entry) => [entry.kind, ...entry.signals]));
+  for (const id of [...contract.INTENT_KINDS, ...contract.SIGNALS.map((signal) => signal.id)]) assert.ok(named.has(id), `the corpus covers ${id}`);
+});
+
+test("[REQ-idd-035] the level names what sustains it, and the table wins a tie with the raise", () => {
+  assert.deepStrictEqual(contract.riskOf(riskState({ kind: "docs", signals: ["always"] })), {
+    level: "passive",
+    source: "kind",
+    reason: "kind docs",
+  });
+  // The first high signal recorded sustains it.
+  assert.deepStrictEqual(contract.riskOf(riskState({ kind: "bug", signals: ["always", "security-boundary", "public-contract"] })), {
+    level: "high",
+    source: "signal",
+    signal: "security-boundary",
+    reason: "reason of security-boundary",
+  });
+  assert.deepStrictEqual(contract.riskOf(riskState({ kind: "docs", signals: ["always"], raise: "high" })), { level: "high", source: "model", reason: "raised to high" });
+  assert.strictEqual(contract.riskOf(riskState({ kind: "refactor", signals: ["always"], raise: "standard" })).source, "kind");
+  assert.strictEqual(contract.riskOf(riskState({ kind: "feature", signals: ["public-contract"], raise: "high" })).source, "signal");
+});
+
+test("[REQ-idd-035] risk_raise holds a level above passive and its reason, and a state without it stays valid", () => {
+  assert.deepStrictEqual(contract.validateState(validState()).errors, []);
+  assert.deepStrictEqual(contract.validateState(validState({ risk_raise: { level: "high", reason: "touches billing" } })).errors, []);
+  const message = "risk_raise must hold a level, standard or high, and its reason";
+  for (const raise of [{ level: "passive", reason: "r" }, { level: "critical", reason: "r" }, { level: "high", reason: " " }, { level: "high" }, { level: "high", reason: "r", at: "now" }, null, "high"]) {
+    assert.ok(contract.validateState(validState({ risk_raise: raise })).errors.includes(message), JSON.stringify(raise));
+  }
+  assert.ok(requirementSection(readSpec(), "REQ-idd-035").includes("`risk_raise`"));
+});

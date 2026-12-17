@@ -200,7 +200,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.76** | `counterproof-editable-install` (#523: en la copia de las dependencias, la contraprueba hace que las rutas absolutas al repositorio de los `.pth`, `.egg-link` y finders editables de `site-packages`, y de los scripts con shebang de un virtualenv, apunten al directorio temporal, y corre el comando con `PATH`, `VIRTUAL_ENV` y `PYTHONPATH` cambiados igual; con una instalación editable y layout `src/` importa el producto de la base; en v2.179.1) | bugfix |
 | `done` | **E1.77** | `change-request-log` (R9: el CLI escribe en `change.md`, en la sección `Request and answers`, la petición literal y cada respuesta del usuario a un gate o a una retracción, numerada, con su fecha y su fuente; los encargos de `review-trust` y `review-correction` la citan por referencia; primer paso de E3.7; en v2.182.0) | feature |
 | `done` | **E1.78** | `docs-figures-drift` (R12: `scripts/docs-figures.test.js` compara las cifras públicas de gates, targets y revisores con su fuente; quickstart en inglés en `docs/en/quickstart.md`; todas las skills con `MIT AND Commons-Clause`; `NOTICE` con los avisos MIT de gentle-ai, ECC y Caveman, y el plugin del marketplace con `LICENSE` y `NOTICE`; en v2.182.1) | docs |
-| `pending` | **E1.79** | `risk-level` (R1: nivel `passive`, `standard` o `high` que calcula el CLI y del que salen la pregunta obligatoria, el verificador, las lentes de review y la delegación; el modelo puede subirlo, nunca bajarlo) | feature |
+| `done` | **E1.79** | `risk-level` (R1: cada cambio IDD con la intención resuelta tiene un nivel `passive`, `standard` o `high` que el CLI calcula en cada lectura con la tabla de `internal/iddsession/catalog.json`, en JS y en Go: `passive` para `docs`, `standard` para los demás tipos y `high` con `public-contract`, `persistent-data` o `security-boundary`; `ospec record risk --level <standard\|high> --reason <texto>` lo sube y guarda solo la subida, en `risk_raise`; bajarlo termina con `risk-lowered`, el nivel y lo que lo sostiene, y solo una retracción baja la parte de las señales; `next`, `status`, `signals` y `record` devuelven `risk`, y la línea de `signals` añade `; risk <nivel>` tras el suelo; la pregunta obligatoria de E1.75 lee `high`, también cuando lo sube el modelo, y la delegación sigue fuera en `docs` y `passive`; un corpus en `internal/testdata/risk-level/` fija el nivel en los dos lenguajes; REQ-idd-035) | feature |
 | `pending` | **E1.80** | `claude-mod-companion` (M0: plugin compañero opcional `ospec-workflow-mod`, solo con mods de Claude, tras probar en vivo sus límites) | feature |
 | `pending` | **E1.81** | `claude-mod-change-band` (M1: banda sobre el prompt con el cambio activo, su nivel, lo pendiente y el gate abierto, y avisos al abrirse un gate o fallar un check; sustituye a R8) | feature |
 | `pending` | **E1.82** | `gate-dialog-provenance` (M2: en Claude, la respuesta a un gate por el diálogo nativo queda con la fuente `user-dialog` si la registra la capa de hooks y mods; sustituye a R7) | feature |
@@ -423,6 +423,8 @@ E1.141 `auto-effort` y E1.142 `design-system-generic-styles` entraron el 2026-12
 
 E1.143 a E1.153 entraron el 2026-12-16, cuando el usuario pidió que OpenCode 2 esté a la par de Claude, funcione en Linux y sobre todo en Windows, y tenga un instalador robusto. Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-parity-audit.md), que probó OpenCode 2.5.1 en vivo en Linux. El usuario eligió meterlos en el roadmap en el orden propuesto (primero los fallos de funcionamiento, luego Windows y el instalador, y al final la paridad de eventos y la prueba en CI) y hacerlos uno por sesión, por delante de E1.123. También eligió verificar Windows solo en CI (`windows-latest`): lo que pasa por el modelo en Windows queda sin verificar en vivo, y cada ítem lo dice en la matriz de capacidades.
 
+El 2026-12-17, con E1.143 hecho, el usuario aparcó hasta que diga la paridad de OpenCode que quedaba (E1.144 a E1.153) y los ítems de Cursor, Codex y Copilot (E1.123, los tramos 6 y 7 de E1.111 y E1.122), y pasó a hacer primero el bloque C, empezando por E1.79 `risk-level`. Hasta que los retome, esos ítems quedan fuera del orden ▶.
+
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
 E1.28 `supply-chain-hardening` depende de E1.30, no de su posición. Iba a entrar el 2026-10-29 si E1.30 cumplía su plazo de 0 flakes, pero el flake de PowerShell en la PR #436 lo rompió el 2026-10-26, y el usuario lo dejó como fallido, sin plazo nuevo. E1.28 espera a que E1.30 cumpla su criterio de hecho.
@@ -568,11 +570,12 @@ A: E1.42 ─ E1.43 ─ E1.44 ─ E1.53 ─ E1.45 ─ E1.46 ─ E1.47 ─ E1.56 �
 B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
-   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.143 ─ E1.144 ─ E1.145 ─ E1.146 ─ E1.147 ─ E1.148 ─ E1.149 ─ E1.150 ─ E1.151 ─ E1.152 ─ E1.153 ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot) ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
+   ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.143 ─ E1.79 ─ E1.94 ─ E1.80 ─ E1.81
    ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.83 ─ E1.84 ─ E3.7 ─ E1.54 ─ E1.88
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
 E1.28 espera a que E1.30 cumpla su criterio de hecho: su plazo del 2026-10-29 quedó fallido el 2026-10-26.
+Aparcados por el usuario el 2026-12-17, hasta que diga: E1.144 … E1.153 (paridad de OpenCode) ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot)
 
 Comparativa del 2026-11-16 (dependencias, además del orden de C y D):
 E1.79 (R1) ─┬─ E1.59 (lentes por nivel)
@@ -1593,6 +1596,13 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Hecho abierto:** la tabla exacta de señales y contenido a nivel.
 - **Targets:** los 7 (CLI).
 - **Hecho cuando:** un corpus fija el nivel de cada tipo de cambio en JS y en Go; el nivel nunca baja entre dos `check`; un intento de bajarlo se rechaza con causa.
+- **Decidido en el gate `open-facts`** (2026-12-17, las recomendadas):
+  - La tabla: `passive` para `docs` sin señal de impacto, `high` con `public-contract`, `persistent-data` o `security-boundary` y `standard` para el resto. Ni el tamaño del diff ni los sinks cuentan aparte: los sinks ya dan `security-boundary`, y el tamaño va en E1.94.
+  - El modelo lo sube con `ospec record risk --change <id> --level <standard|high> --reason <texto>`; la razón es obligatoria y `passive` no se nombra, porque es el mínimo.
+  - `state.yaml` guarda solo la subida, en `risk_raise`, y el nivel se calcula al leer: solo una retracción baja la parte que dan las señales.
+  - `risk`, con el nivel y lo que lo sostiene, va en el JSON de `next`, `status`, `signals` y `record`, y el texto añade `; risk <nivel>` tras `; floor <x>`, que no cambia. Los ficheros de sesión de Stop y PreCompact quedan para E1.81.
+  - Bajarlo termina con `risk-lowered`; repetir el nivel vigente no cambia nada, y `check` no avisa, porque sus señales solo suben.
+  - La pregunta obligatoria lee `high`, también cuando lo sube el modelo; la delegación sigue fuera en `docs` y `passive`; `NO_RED_TEST_KINDS` y `PRODUCT_FREE_SKIP` siguen mirando el tipo y el diff.
 
 ### E1.80 — `claude-mod-companion` (M0)
 

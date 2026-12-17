@@ -8,7 +8,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { GATES, unaskedRisk, validateState } = require("./idd-contract.js");
+const { GATES, owedQuestion, riskOf, unaskedRisk, validateState } = require("./idd-contract.js");
 const {
   IddRecordError,
   requireAskedRisk,
@@ -25,6 +25,7 @@ const {
   recordRecommendation,
   recordReferences,
   recordRetract,
+  recordRisk,
   recordSignal,
   recordWithdraw,
   reopenDerived,
@@ -205,7 +206,7 @@ test("a feature owes a question once a risk signal joins its cites, and asks it 
 
   const signal = { id: "persistent-data", reason: "persistent data: touches db/migrations/001.sql", source: "diff" };
   const risky = recordSignal(cited, signal).state;
-  assert.deepStrictEqual(unaskedRisk(risky), signal);
+  assert.deepStrictEqual(unaskedRisk(risky), { level: "high", source: "signal", signal: signal.id, reason: signal.reason });
   assert.deepStrictEqual(risky.gates, [], "the signal opens no gate without a question");
   let thrown;
   try {
@@ -236,6 +237,79 @@ test("a feature owes a question once a risk signal joins its cites, and asks it 
   assertCode(() => recordIntent(answered, { ...FEATURE, coverage: more }), "intent-conflict");
   // A bug owes no category.
   assert.strictEqual(unaskedRisk(recordSignal(opened(), signal).state), null);
+});
+
+// E1.79: the model raises the level of a change with its reason, and the level
+// only rises. A feature it raises to high owes the question as a risk signal
+// does (E1.75).
+const DOCS = Object.freeze({ change: "fix-typo", kind: "docs", summary: "Fix a typo.", acceptance: "The word reads right.", ...NO_OPEN_FACTS });
+
+test("record risk raises the level with its reason, and the current level records nothing (E1.79)", () => {
+  const docs = opened(DOCS);
+  assert.strictEqual(riskOf(docs).level, "passive");
+  const standard = recordRisk(docs, { level: "standard", reason: "the typo is in the release notes" });
+  assert.strictEqual(standard.changed, true);
+  assertValid(standard.state);
+  assert.deepStrictEqual(standard.state.risk_raise, { level: "standard", reason: "the typo is in the release notes" });
+  assert.deepStrictEqual(riskOf(standard.state), { level: "standard", source: "model", reason: "the typo is in the release notes" });
+  assert.strictEqual(docs.risk_raise, undefined, "the input is not mutated");
+  // The current level, whatever its reason, records nothing.
+  const again = recordRisk(standard.state, { level: "standard", reason: "another reason" });
+  assert.strictEqual(again.changed, false);
+  assert.strictEqual(again.state, standard.state);
+  assert.strictEqual(recordRisk(opened(), { level: "standard", reason: "a bug is standard" }).changed, false);
+  const high = recordRisk(standard.state, { level: "high", reason: "it ships the changelog" }).state;
+  assert.deepStrictEqual(high.risk_raise, { level: "high", reason: "it ships the changelog" });
+});
+
+test("record risk refuses a lower level with what sustains the current one, passive and a missing reason (E1.79)", () => {
+  const contract = recordSignal(opened(), { id: "public-contract", reason: "public contract: touches src/api/pages.js", source: "diff" }).state;
+  let thrown;
+  try {
+    recordRisk(contract, { level: "standard", reason: "only a comment" });
+  } catch (error) {
+    thrown = error;
+  }
+  assert.strictEqual(thrown.code, "risk-lowered");
+  assert.strictEqual(thrown.message, "the risk of fix-pagination is high, from signal public-contract (public contract: touches src/api/pages.js); it never goes down to standard");
+  assert.match(thrown.how, /^the level only rises: leave it at high; only ospec record retract --change fix-pagination --signal public-contract --reason "<why>"/);
+  const raised = recordRisk(opened(DOCS), { level: "high", reason: "it ships the changelog" }).state;
+  try {
+    recordRisk(raised, { level: "standard", reason: "smaller than thought" });
+  } catch (error) {
+    thrown = error;
+  }
+  assert.strictEqual(thrown.code, "risk-lowered");
+  assert.match(thrown.message, /is high, from the model's raise \(it ships the changelog\)/);
+  assert.match(thrown.how, /a raise never goes down/);
+  assertCode(() => recordRisk(opened(DOCS), { level: "passive", reason: "r" }), "invalid-risk-level");
+  assertCode(() => recordRisk(opened(DOCS), { level: "critical", reason: "r" }), "invalid-risk-level");
+  assertCode(() => recordRisk(opened(DOCS), { level: "high" }), "reason-required");
+  assertCode(() => recordRisk(opened(DOCS), { level: "high", reason: "  " }), "reason-required");
+  const ambiguous = recordIntent(null, { change: "vague", ambiguous: true, request: "improve it" }).state;
+  assertCode(() => recordRisk(ambiguous, { level: "high", reason: "r" }), "ambiguous-intent-open");
+  // A retraction lowers the part the signal gave, never the raise.
+  const kept = recordRisk(opened(DOCS), { level: "standard", reason: "kept" }).state;
+  const both = recordSignal(kept, { id: "public-contract", reason: "public contract: docs/api/x.md", source: "declaration" }).state;
+  assert.strictEqual(recordRisk(both, { level: "high", reason: "r" }).changed, false, "high already");
+  assert.strictEqual(riskOf(both).level, "high");
+  const retracted = recordRetract(both, { id: "public-contract", reason: "the file is prose" }).state;
+  assert.deepStrictEqual(riskOf(retracted), { level: "standard", source: "model", reason: "kept" });
+});
+
+test("a feature the model raises to high owes a question, and a raise to standard owes none (E1.79)", () => {
+  const { citedCoverage } = require("./idd-facts.js");
+  const cited = recordIntent(null, { ...FEATURE, coverage: citedCoverage() }).state;
+  assert.strictEqual(owedQuestion(recordRisk(cited, { level: "standard", reason: "touches the cart" }).state), null);
+  const raised = recordRisk(cited, { level: "high", reason: "touches billing" }).state;
+  const owed = "risk high, raised by the model (touches billing): a feature of risk high asks at least one category";
+  assert.deepStrictEqual(owedQuestion(raised), { risk: "high", reason: owed });
+  assertCode(() => requireAskedRisk(raised, "the template"), "facts-undeclared");
+  const question = "¿Un código caducado en codes.json se lee como inválido?";
+  const asked = citedCoverage().map((entry) => (entry.category === "persistence" ? { category: "persistence", question } : entry));
+  const { state } = recordIntent(raised, { ...FEATURE, coverage: asked });
+  assert.strictEqual(owedQuestion(state), null);
+  assert.deepStrictEqual(state.gates, [{ id: "open-facts", status: "open", reason: owed }]);
 });
 
 // E1.117: the UI categories a feature lacks join it once the change touches a

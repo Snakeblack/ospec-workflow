@@ -132,11 +132,24 @@
     "open",
     "resolved"
   ],
-  "impact_signals": [
-    "public-contract",
-    "persistent-data",
-    "security-boundary"
+  "risk_levels": [
+    "passive",
+    "standard",
+    "high"
   ],
+  "risk_table": {
+    "kinds": {
+      "docs": "passive",
+      "refactor": "standard",
+      "bug": "standard",
+      "feature": "standard"
+    },
+    "signals": {
+      "public-contract": "high",
+      "persistent-data": "high",
+      "security-boundary": "high"
+    }
+  },
   "answer_retractable_signals": [
     "persistent-data",
     "public-contract",
