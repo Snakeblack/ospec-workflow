@@ -24,6 +24,8 @@ const {
   createFilesystemTransaction,
   main: installMain,
 } = require("./install-codex.js");
+const { resolveModelTier } = require("../hooks/lib/model-tier.js");
+const { runConfigure } = require("./cli.js");
 
 function main(argv, deps = {}) {
   // Fixtures own temporary homes. The host's CODEX_HOME must never override
@@ -2350,4 +2352,68 @@ test("a repository dry run writes neither the protocol nor the runtime", (t) => 
   });
   assert.equal(exitCode, 0);
   assert.deepEqual(fs.readdirSync(destRepo), []);
+});
+
+// The installed CLI reads each agent's floor from the models.yaml beside its
+// scripts/ (REQ-idd-036): without it review-trust drops to session.
+test("global and repository installs put models.yaml beside the runtime scripts/, so review-trust keeps its premium floor", (t) => {
+  const sourceDir = path.resolve(__dirname, "..", "..");
+  const outDir = makeTempDir(t, "codex-models-build-");
+  const home = makeTempDir(t, "codex-models-home-");
+  const destRepo = makeTempDir(t, "codex-models-repo-");
+  const deps = { cwd: sourceDir, outDir, homedir: () => home, stdout: { write() {} }, stderr: { write() {} }, findCodexBin: () => null, spawnSync: () => ({ status: 0 }) };
+  // A models.yaml ospec did not install is replaced, as any file of the runtime.
+  const runtimes = [path.join(home, ".codex", "ospec-workflow"), path.join(destRepo, ".codex", "ospec-workflow")];
+  for (const runtime of runtimes) {
+    fs.mkdirSync(runtime, { recursive: true });
+    fs.writeFileSync(path.join(runtime, "models.yaml"), "agents:\n  review-trust: cheap\ntiers:\n  cheap:\n    claude: haiku\n");
+  }
+
+  assert.equal(main(["--no-validate"], deps), 0);
+  assert.equal(main([destRepo, "--no-validate"], deps), 0);
+  for (const runtime of runtimes) {
+    assert.equal(resolveModelTier("review-trust", runtime), "premium", runtime);
+    assert.equal(fs.readFileSync(path.join(runtime, "models.yaml"), "utf8"), fs.readFileSync(path.join(outDir, "models.yaml"), "utf8"), runtime);
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(home, ".codex", ".ospec-workflow-install.json"), "utf8"));
+  assert.ok(manifest.files.includes("ospec-workflow/models.yaml"), "models.yaml is owned by the install");
+});
+
+// An install made before models.yaml was copied gains it, and the manifest
+// prunes it once a build no longer has it, as an earlier version would.
+test("a global install made without models.yaml gains it, and a build without it prunes it", (t) => {
+  const sourceDir = path.resolve(__dirname, "..", "..");
+  const outDir = makeTempDir(t, "codex-models-upgrade-build-");
+  const home = makeTempDir(t, "codex-models-upgrade-home-");
+  let withModels = true;
+  const install = () => main(["--no-validate"], {
+    cwd: sourceDir,
+    outDir,
+    homedir: () => home,
+    stdout: { write() {} },
+    stderr: { write() {} },
+    findCodexBin: () => null,
+    spawnSync: () => ({ status: 0 }),
+    runConfigure(options) {
+      const result = runConfigure(options);
+      if (!withModels) fs.rmSync(path.join(options.outDir, "models.yaml"));
+      return result;
+    },
+  });
+  assert.equal(install(), 0);
+  const runtime = path.join(home, ".codex", "ospec-workflow");
+  const manifestPath = path.join(home, ".codex", ".ospec-workflow-install.json");
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+
+  // The layout and manifest an earlier install left behind.
+  fs.rmSync(path.join(runtime, "models.yaml"));
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, files: manifest.files.filter((file) => file !== "ospec-workflow/models.yaml") }));
+  assert.equal(install(), 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(manifestPath, "utf8")).files, manifest.files);
+  assert.equal(resolveModelTier("review-trust", runtime), "premium");
+
+  withModels = false;
+  assert.equal(install(), 0);
+  assert.equal(fs.existsSync(path.join(runtime, "models.yaml")), false);
+  assert.ok(!JSON.parse(fs.readFileSync(manifestPath, "utf8")).files.includes("ospec-workflow/models.yaml"));
 });

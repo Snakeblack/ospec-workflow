@@ -421,6 +421,7 @@ module.exports = {
   changedCiteWarning,
   changedCites,
   citeLineHash,
+  citePath,
   citedCoverage,
   countTests,
   factsFromCoverage,

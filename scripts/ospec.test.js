@@ -163,7 +163,7 @@ test("status lists the signals of each change, and a retraction of one it lacks 
   ospec(root, ...OPEN_BUG);
   ospec(root, "signals", "--change", "fix-pagination", "--path", "src/lib/paginate.js");
   assert.deepStrictEqual(ospec(root, "status", "--change", "fix-pagination", "--json").json.changes[0].signals, ["always", "bug-fix"]);
-  assert.match(ospec(root, "status").stdout, /^fix-pagination {2}open {2}bug {2}pending: repro-test, checks-pass {2}gates: - {2}signals: always, bug-fix$/m);
+  assert.match(ospec(root, "status").stdout, /^fix-pagination {2}open {2}bug {2}risk: standard {2}pending: repro-test, checks-pass {2}gates: - {2}signals: always, bug-fix$/m);
   const refused = ospec(root, "record", "retract", "--change", "fix-pagination", "--signal", "security-boundary", "--reason", "r", "--json");
   assert.strictEqual(refused.json.error.code, "signal-not-recorded");
   assert.strictEqual(refused.json.error.how, "retract only a signal the change has: ospec status --change fix-pagination lists them");
@@ -1051,4 +1051,33 @@ test("[REQ-idd-035] the level a check raised never goes down at the next check, 
   assert.match(lowered.json.error.how, /ospec record retract --change fix-pagination --signal public-contract/);
   const text = ospec(root, "record", "risk", "--change", "fix-pagination", "--level", "standard", "--reason", "the API file is gone");
   assert.match(text.stderr, /\(risk-lowered\)\nthe level only rises/);
+});
+
+test("[REQ-idd-035] status prints the risk level of each change after its kind, and - while the intent is ambiguous", (t) => {
+  const root = tempRoot(t);
+  ospec(root, ...OPEN_BUG);
+  ospec(root, ...OPEN_DOCS);
+  ospec(root, "record", "intent", "--change", "vague-ask", "--ambiguous", "--request", "Make it better.");
+  ospec(root, "record", "risk", "--change", "fix-pagination", "--level", "high", "--reason", "Billing reads the pages.");
+  const lines = ospec(root, "status").stdout.trimEnd().split("\n");
+  assert.strictEqual(lines.length, 3, lines.join("\n"));
+  assert.match(lines[0], /^fix-pagination {2}open {2}bug {2}risk: high {2}pending: /);
+  assert.match(lines[1], /^fix-readme {2}open {2}docs {2}risk: passive {2}pending: /);
+  assert.match(lines[2], /^vague-ask {2}open {2}ambiguous {2}risk: - {2}pending: /);
+});
+
+test("[REQ-idd-035] record risk prints the level it leaves, and what sustains it when it records nothing", (t) => {
+  const root = tempRoot(t);
+  ospec(root, ...OPEN_BUG);
+  const risk = (level, reason) => ospec(root, "record", "risk", "--change", "fix-pagination", "--level", level, "--reason", reason);
+
+  assert.match(risk("standard", "the pages are paid").stdout, /^no change: the risk of fix-pagination is already standard \(kind bug\)\n/);
+  assert.match(risk("high", "Billing reads the pages.").stdout, /^recorded risk on fix-pagination; risk high\n/);
+  assert.match(risk("high", "Billing reads the pages.").stdout, /^no change: the risk of fix-pagination is already high \(the model's raise\)\n/);
+
+  ospec(root, ...OPEN_DOCS);
+  ospec(root, "signals", "--change", "fix-readme", "--path", "src/api/pages.js");
+  const signal = ospec(root, "record", "risk", "--change", "fix-readme", "--level", "high", "--reason", "the API is public");
+  assert.match(signal.stdout, /^no change: the risk of fix-readme is already high \(signal public-contract\)\n/);
+  assert.doesNotMatch(signal.stdout, /already recorded/);
 });

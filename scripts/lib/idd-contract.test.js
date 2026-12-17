@@ -965,3 +965,14 @@ test("[REQ-idd-036] the profile names its reason, and the size of a change count
   assert.deepStrictEqual(contract.changeSize(state, { paths: ["src/b.js", "test/b.test.js"], lines: 42 }), { files: 3, lines: 42 });
   assert.deepStrictEqual(contract.changeSize(state), { files: 2, lines: 0 });
 });
+
+test("[REQ-idd-036] the size of a change counts a file once in any spelling of it the plan keeps", () => {
+  const planned = (...paths) => validState({ plan: { paths, work_units: 1, decision: false, operations: [] } });
+  assert.deepStrictEqual(contract.changeSize(planned("src//util.js"), { paths: ["src/util.js"], lines: 3 }), { files: 1, lines: 3 });
+  const spellings = planned("./src/a.js", "src/./b.js", "src//c.js", "src/d/", "src/d");
+  assert.deepStrictEqual(contract.changeSize(spellings, { paths: ["src/a.js", "src/b.js", "src/c.js"] }), { files: 4, lines: 0 });
+  // Neither `..`, an absolute path nor the case is resolved, and the state keeps its spellings.
+  const kept = planned("src/../src/util.js", "/abs/src/util.js", "SRC/util.js");
+  assert.deepStrictEqual(contract.changeSize(kept, { paths: ["src/util.js"] }), { files: 4, lines: 0 });
+  assert.deepStrictEqual(kept.plan.paths, ["src/../src/util.js", "/abs/src/util.js", "SRC/util.js"]);
+});

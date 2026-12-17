@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Cuatro defectos de E1.79 y E1.94: ospec status en texto no muestra el nivel de riesgo; los instaladores de OpenCode, Codex y Copilot no copian models.yaml, así que el suelo del perfil sale session; el texto de ospec record risk no dice el nivel y dice already recorded cuando no se registró nada; una ruta del plan sin normalizar cuenta dos veces en el tamaño del perfil (risk-profile-fixes)
+
 ## [2.209.0] - 2026-12-17
 
 ### Added

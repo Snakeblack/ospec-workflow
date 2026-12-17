@@ -4950,7 +4950,14 @@ on a change with a resolved intent MUST return it beside their `next`, which
 then leaves it out. The text output of `signals`, and of a `record intent`
 that declares a plan, MUST print `; risk <level>` after the `; floor <floor>`
 it prints, which MUST NOT change. The session files of the Stop and
-PreCompact hooks MUST NOT show it.
+PreCompact hooks MUST NOT show it. The text output of `status` MUST print
+`risk: <level>` after the kind of each change, without what sustains it, and
+`risk: -` for a change whose intent is ambiguous. The text output of `record
+risk` MUST print `recorded risk on <id>; risk <level>` when it raises the
+level, and `no change: the risk of <id> is already <level> (<cause>)` whenever
+it records nothing, with the cause `risk-lowered` names: the kind, the signal
+and its reason, or the model's raise and its reason; every other `record`
+that records nothing keeps `no change: <type> already recorded on <id>`.
 
 The pieces that read proportionality MUST read the level and give the result
 they gave before it existed: a feature owes its question (REQ-idd-018) at
@@ -4976,6 +4983,18 @@ diff.
 - THEN `risk_raise` MUST hold that level and reason, and `next` MUST return
   `risk` with level `standard` and source `model`
 - AND the same command again MUST record nothing and return `changed: false`
+
+#### Scenario: The text output names the level
+
+- GIVEN a `bug` raised to `high` with `ospec record risk`, a `docs` change and
+  a change whose intent is ambiguous
+- WHEN `ospec status` runs without `--json`
+- THEN their lines MUST hold `risk: high`, `risk: passive` and `risk: -` after
+  the kind
+- AND the same `ospec record risk` again MUST print `no change: the risk of
+  <id> is already high (the model's raise)`, and on a `bug` without
+  a raise `--level standard` MUST print `no change: the risk of <id> is already
+  standard (kind bug)`
 
 #### Scenario: Lowering the level is refused
 
@@ -5007,7 +5026,11 @@ below its floor. The effort uses the neutral scale `low`, `medium`, `high`,
 `xhigh` and `max`.
 
 A change is large with more than 10 files, the union of the paths of its plan
-and of its diff, or more than 400 lines its diff adds and deletes. For risk
+and of its diff, or more than 400 lines its diff adds and deletes. A file MUST
+count once in the spellings a cite reads as one file (REQ-idd-018): `./a`,
+`a/./b`, `a//b` and a trailing slash; a path with `..` or an absolute one counts
+as written, the case MUST NOT be folded, and the plan in the state keeps its
+paths as recorded. For risk
 `passive` (REQ-idd-035), and `standard` when the change is not large, the
 profile MUST be the floor with no effort; for `standard` and large, the floor
 with effort `xhigh`; for `high`, tier `premium` with effort `xhigh`, or `max`
@@ -5051,6 +5074,14 @@ session, and the profile only decides the one of the agents it launches.
 - THEN `delegation.profile` MUST hold tier `premium` above the floor
   `session` and effort `xhigh`
 - AND the `delegate:` line MUST end with `; profile premium/xhigh`
+
+#### Scenario: A file counts once in any spelling
+
+- GIVEN a plan that declares `src//util.js` and a diff that changes
+  `src/util.js`
+- WHEN the size of the change is computed
+- THEN it MUST count one file
+- AND the plan in the state MUST still hold `src//util.js`
 
 #### Scenario: A resumed review returns the current profile
 

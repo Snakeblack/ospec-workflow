@@ -276,6 +276,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.152** | `opencode-event-parity` (OpenCode recibe lo que Claude recibe de `SessionStart` al reanudar, de `SubagentStop`, con recibos de revisión y proyección CX1, y de `PreCompact`, y el workspace federado llega a Node; O-16, detrás de E1.151) | feature |
 | `pending` | **E1.153** | `opencode-windows-e2e` (CI instala la CLI real de OpenCode en Linux y en Windows y comprueba, sin modelo, que el plugin carga y que agentes, comandos y skills se descubren; la columna `opencode` de la matriz queda al día; O-17, detrás de E1.152) | feature |
 | `pending` | **E1.154** | `execution-profile-sdd-go` (el perfil de ejecución de E1.94 para los agentes de fase de SDD, que despacha `route-dispatch-run.js`, y su cálculo en Go con el mismo corpus; al final del bloque C, detrás de E1.88) | feature |
+| `pending` | **E1.155** | `cite-plan-path-spelling` (una cita de `src/util.js` se rechaza con `cite-outside-plan` cuando el plan declara el mismo fichero como `src//util.js`, `src/./util.js` o `src/util.js/`, porque `citesOutsidePlan` compara las rutas del plan tal como se guardaron; salió al arreglar el tamaño del perfil de E1.94; fuera del orden ▶ hasta que el usuario lo coloque) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -427,6 +428,8 @@ E1.143 a E1.153 entraron el 2026-12-16, cuando el usuario pidió que OpenCode 2 
 El 2026-12-17, con E1.143 hecho, el usuario aparcó hasta que diga la paridad de OpenCode que quedaba (E1.144 a E1.153) y los ítems de Cursor, Codex y Copilot (E1.123, los tramos 6 y 7 de E1.111 y E1.122), y pasó a hacer primero el bloque C, empezando por E1.79 `risk-level`. Hasta que los retome, esos ítems quedan fuera del orden ▶.
 
 E1.79 quedó hecho ese mismo día, y detrás E1.94 `execution-profile-by-risk`, cuyo gate `open-facts` dejó las fases de SDD y el cálculo en Go para E1.154 `execution-profile-sdd-go`. Al entregar E1.94, el usuario colocó E1.154 al final del bloque C, detrás de E1.88, porque SDD solo corre a petición y en Go nada usa todavía el perfil.
+
+E1.155 `cite-plan-path-spelling` quedó anotado el 2026-12-17, al arreglar en `risk-profile-fixes` cuatro defectos de E1.79 y E1.94. Uno era que una ruta del plan escrita de otra forma contaba dos veces en el tamaño del perfil; el mismo fallo de grafía deja fuera del plan una cita de código. Queda fuera del orden ▶ hasta que el usuario lo coloque.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -2608,6 +2611,14 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Hechos abiertos:** cómo se traduce la clasificación de SDD al nivel de E1.79; si el orquestador pide el perfil al CLI en cada fase.
 - **Hecho cuando:** el corpus da el mismo perfil en JS y en Go, y cada fase de SDD sale con su perfil, nunca por debajo de su tier de `models.yaml`.
 - **Depende de:** E1.94. El usuario lo colocó el 2026-12-17 al final del bloque C, detrás de E1.88.
+
+### E1.155 — `cite-plan-path-spelling`
+
+- **Origen:** `risk-profile-fixes` (2026-12-17). `changeSize` ya cuenta una vez las grafías que `citePath` lee como un solo fichero (`./a`, `a/./b`, `a//b` y la barra final), solo al contar y sin cambiar `state.yaml`.
+- **Problema:** `citesOutsidePlan` (`scripts/lib/idd-signals.js`) compara la ruta normalizada de la cita con las del plan tal como se guardaron, y al guardarlas `normalizePath` solo cambia `\` por `/` y quita una `./` inicial. Con `--path src//util.js`, `src/./util.js` o `src/util.js/`, `record intent` rechaza con `cite-outside-plan` una cita de `src/util.js`, y `check` y `close` también mientras el diff no toque ese fichero; el `how` pide añadir al plan un fichero que ya está.
+- **Alcance:** comparar con las mismas grafías que `changeSize`, sin resolver `..` ni rutas absolutas y sin cambiar las mayúsculas.
+- **Hechos abiertos:** si basta con normalizar al comparar o si el plan debe guardar ya la grafía normalizada, sabiendo que los estados guardados conservan la suya.
+- **Hecho cuando:** una cita de `src/util.js` con el plan en `src//util.js` pasa `record intent`, `check` y `close`, y una ruta con `..` se sigue comparando tal como está escrita.
 
 ### El algoritmo: ciclo de descubrimiento guiado por huecos de decisión
 

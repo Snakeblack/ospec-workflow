@@ -520,16 +520,33 @@ function syncTargetTree(
     if (entry.isDirectory()) {
       syncTargetTree(source, destination, fsImpl, result, skipNames, targetRoot, journal, relFile, retryOptions, canonical);
     } else if (entry.isFile()) {
-      assertPathSafe(targetRoot, destination, fsImpl, canonical);
-      result.ownedFiles.push(relFile);
-      if (filesMatch(source, destination, fsImpl)) {
-        result.unchanged.push(destination);
-      } else {
-        if (journal) journal.capture(destination);
-        mutateFs("copy", destination, () => fsImpl.copyFileSync(source, destination), retryOptions);
-        result.updated.push(destination);
-      }
+      syncTargetFile(source, destination, fsImpl, result, targetRoot, journal, relFile, retryOptions, canonical);
     }
+  }
+  return result;
+}
+
+// One generated file of the tree: owned as `relFile` and copied over the
+// destination only when its bytes differ.
+function syncTargetFile(
+  source,
+  destination,
+  fsImpl = fs,
+  result = { updated: [], unchanged: [], ownedFiles: [] },
+  targetRoot = path.dirname(destination),
+  journal = null,
+  relFile = path.basename(destination),
+  retryOptions = {},
+  canonical = new Map(),
+) {
+  assertPathSafe(targetRoot, destination, fsImpl, canonical);
+  result.ownedFiles.push(relFile);
+  if (filesMatch(source, destination, fsImpl)) {
+    result.unchanged.push(destination);
+  } else {
+    if (journal) journal.capture(destination);
+    mutateFs("copy", destination, () => fsImpl.copyFileSync(source, destination), retryOptions);
+    result.updated.push(destination);
   }
   return result;
 }
@@ -548,6 +565,7 @@ module.exports = {
   mergeJsonFile,
   mergeJsoncFile,
   mergeHooksDoc,
+  syncTargetFile,
   syncTargetTree,
   withTransientFsRetries,
   mutateFs,

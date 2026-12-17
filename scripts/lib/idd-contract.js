@@ -5,7 +5,7 @@
 // CLI (E1.2–E1.4) consumes; idd-contract.test.js keeps them in parity with the
 // spec. Pure data and validators: no filesystem access.
 
-const { CATEGORY_IDS, CORE_CATEGORY_IDS } = require("./idd-facts.js");
+const { CATEGORY_IDS, CORE_CATEGORY_IDS, citePath } = require("./idd-facts.js");
 const { IMPACT_SIGNALS } = require("./idd-impact.js");
 
 const MODES = Object.freeze(["idd", "sdd"]);
@@ -1029,10 +1029,13 @@ function riskOf(state) {
 
 /**
  * The size of a change for its execution profile (E1.94): the files of its
- * plan and of `diff.paths`, and the `diff.lines` added and deleted.
+ * plan and of `diff.paths`, each once in the spellings citePath reads as one
+ * (`./a`, `a/./b`, `a//b`, a trailing slash), and the `diff.lines` added and
+ * deleted. A path with `..` or an absolute one counts as written.
  */
 function changeSize(state, { paths = [], lines = 0 } = {}) {
-  return { files: new Set([...(state?.plan?.paths || []), ...paths]).size, lines };
+  const files = [...(state?.plan?.paths || []), ...paths].map((file) => citePath(file) ?? file);
+  return { files: new Set(files).size, lines };
 }
 
 const plural = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;

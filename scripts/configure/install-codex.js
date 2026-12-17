@@ -155,6 +155,12 @@ function copyCodexRuntime(outDir, runtimeDir, deps = {}) {
     pruneManagedTree(binSource, binDestination, fsImpl);
     syncTreeByContent(binSource, binDestination, fsImpl, result);
   }
+  // E1.94: the CLI reads each agent's floor from models.yaml beside scripts/.
+  const modelsSource = path.join(outDir, "models.yaml");
+  if (fsImpl.existsSync(modelsSource)) {
+    fsImpl.mkdirSync(runtimeDir, { recursive: true });
+    syncFileByContent(modelsSource, path.join(runtimeDir, "models.yaml"), fsImpl, result);
+  }
   return result;
 }
 
@@ -174,13 +180,18 @@ function syncTreeByContent(sourceDir, destDir, fsImpl = fs, result = { updated: 
     if (entry.isDirectory()) {
       syncTreeByContent(source, destination, fsImpl, result);
     } else if (entry.isFile()) {
-      if (filesMatch(source, destination, fsImpl)) {
-        result.unchanged.push(destination);
-      } else {
-        fsImpl.copyFileSync(source, destination);
-        result.updated.push(destination);
-      }
+      syncFileByContent(source, destination, fsImpl, result);
     }
+  }
+  return result;
+}
+
+function syncFileByContent(source, destination, fsImpl = fs, result = { updated: [], unchanged: [] }) {
+  if (filesMatch(source, destination, fsImpl)) {
+    result.unchanged.push(destination);
+  } else {
+    fsImpl.copyFileSync(source, destination);
+    result.updated.push(destination);
   }
   return result;
 }
@@ -1081,6 +1092,7 @@ function gatherCodexOwnedFiles(outDir, fsImpl = fs) {
   walkRel(path.join(outDir, "scripts"), "ospec-workflow/scripts");
   walkRel(path.join(outDir, "schemas"), "ospec-workflow/schemas");
   walkRel(path.join(outDir, "bin"), "ospec-workflow/bin");
+  if (fsImpl.existsSync(path.join(outDir, "models.yaml"))) owned.push("ospec-workflow/models.yaml");
 
   return owned;
 }
@@ -1176,6 +1188,7 @@ function preflightRepoInstall(outDir, repoRoot, fsImpl = fs) {
     const source = path.join(outDir, tree);
     if (fsImpl.existsSync(source)) preflightManagedTree(source, path.join(runtimeDir, tree), repoRoot, fsImpl);
   }
+  assertManagedPathSafe(repoRoot, path.join(runtimeDir, "models.yaml"), "Codex repository models destination", fsImpl);
 }
 
 function installRepoSkills(outDir, repoRoot, writeFs, fsImpl = fs) {
@@ -1372,6 +1385,7 @@ function install(argv, deps = {}) {
       if (fsImpl.existsSync(path.join(outDir, "bin"))) {
         preflightManagedTree(path.join(outDir, "bin"), path.join(runtimeDir, "bin"), codexRoot, fsImpl);
       }
+      assertManagedPathSafe(codexRoot, path.join(runtimeDir, "models.yaml"), "Codex models destination", fsImpl);
       preflightManagedTree(path.join(outDir, "skills"), globalSkillsRoot, userHome, fsImpl);
     }
 
