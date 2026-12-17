@@ -104,6 +104,39 @@ function validateAttributionSentinels(pluginDir) {
 const REQUIRED_LEGAL_FILES = ["LICENSE"];
 const OPTIONAL_LEGAL_FILES = ["NOTICE"];
 
+function copyLegalFiles(source, pluginDir) {
+  for (const name of [...REQUIRED_LEGAL_FILES, ...OPTIONAL_LEGAL_FILES]) {
+    const file = path.join(source, name);
+    if (fs.existsSync(file)) fs.copyFileSync(file, path.join(pluginDir, name));
+  }
+}
+
+// The optional Claude Code mod (E1.80): a second plugin of the marketplace,
+// copied from its source with the main manifest's version and a dependency on
+// the main plugin, so installing it installs ospec-workflow too. The release
+// bumps no file of its own. Claude Code writes `.claude-plugin/types/` and a
+// `tsconfig.json` beside a mod it loads from a folder; those and the mod's
+// tests are not published.
+const MOD_NAME = "ospec-workflow-mod";
+const MOD_SOURCE = path.join("mods", "claude", MOD_NAME);
+const MOD_UNPUBLISHED = [path.join(".claude-plugin", "types"), "tsconfig.json", "tests"];
+
+function buildClaudeMod(source, outDir, { version, dependency }) {
+  const modSource = path.join(source, MOD_SOURCE);
+  if (!fs.existsSync(path.join(modSource, ".claude-plugin", "plugin.json"))) return null;
+  const modDir = path.join(outDir, "plugins", MOD_NAME);
+  fs.cpSync(modSource, modDir, {
+    recursive: true,
+    filter: (file) => !MOD_UNPUBLISHED.includes(path.relative(modSource, file)),
+  });
+  copyLegalFiles(source, modDir);
+  const manifestFile = path.join(modDir, ".claude-plugin", "plugin.json");
+  const own = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+  const manifest = { ...own, version, dependencies: [dependency] };
+  writeJson(manifestFile, manifest);
+  return { modDir, manifest };
+}
+
 function buildClaudeMarketplace(options, deps = {}) {
   const outDir = path.resolve(options.out);
   const pluginDir = path.join(outDir, "plugins", options.pluginName);
@@ -129,14 +162,12 @@ function buildClaudeMarketplace(options, deps = {}) {
   });
 
   fs.mkdirSync(pluginDir, { recursive: true });
-  for (const name of [...REQUIRED_LEGAL_FILES, ...OPTIONAL_LEGAL_FILES]) {
-    const source = path.join(options.source, name);
-    if (fs.existsSync(source)) fs.copyFileSync(source, path.join(pluginDir, name));
-  }
+  copyLegalFiles(options.source, pluginDir);
 
   const sourceManifest = JSON.parse(
     fs.readFileSync(path.join(options.source, ".claude-plugin", "plugin.json"), "utf8"),
   );
+  const mod = buildClaudeMod(options.source, outDir, { version: sourceManifest.version, dependency: options.pluginName });
   const marketplace = {
     name: options.marketplaceName,
     description: "OSpec Workflow Claude Code local marketplace",
@@ -156,6 +187,20 @@ function buildClaudeMarketplace(options, deps = {}) {
         keywords: ["idd", "sdd", "openspec", "tdd", "agents", "workflow"],
         category: "development",
       },
+      ...(mod
+        ? [
+            {
+              name: MOD_NAME,
+              displayName: "OSpec Workflow Mod",
+              description: mod.manifest.description,
+              source: `./plugins/${MOD_NAME}`,
+              repository: "https://github.com/snakeblack/ospec-workflow",
+              license: "SEE LICENSE IN LICENSE",
+              keywords: ["idd", "mods", "workflow"],
+              category: "development",
+            },
+          ]
+        : []),
     ],
   };
 
@@ -166,6 +211,7 @@ function buildClaudeMarketplace(options, deps = {}) {
   return {
     outDir,
     pluginDir,
+    modDir: mod ? mod.modDir : null,
     exitCode: sentinelErrors.length ? 1 : result.exitCode,
     validation: sentinelErrors.length
       ? { ...result.validation, stderr: `${(result.validation && result.validation.stderr) || ""}${sentinelErrors.map((error) => `error: ${error}\n`).join("")}` }
@@ -179,6 +225,7 @@ function main(argv) {
 
   process.stdout.write(`claude marketplace -> ${result.outDir}\n`);
   process.stdout.write(`plugin -> ${result.pluginDir}\n`);
+  if (result.modDir) process.stdout.write(`mod -> ${result.modDir}\n`);
 
   if (result.validation?.stdout) process.stdout.write(result.validation.stdout);
   if (result.validation?.stderr) process.stderr.write(result.validation.stderr);
@@ -191,6 +238,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  MOD_NAME,
   assertSafeOutDir,
   buildClaudeMarketplace,
   parseArgs,

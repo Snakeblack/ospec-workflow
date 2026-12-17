@@ -1,0 +1,579 @@
+{
+  "schema": "idd-state/v1",
+  "change": "claude-mod-companion",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (siguiente ítem del roadmap: E1.80 claude-mod-companion de docs/roadmaps/harness-evolution.md)",
+    "requested_at": "2026-12-17T20:22:05.327Z",
+    "kind": "feature",
+    "summary": "Plugin compañero opcional ospec-workflow-mod (solo mods de Claude Code) en el marketplace ospec-tools, que avisa de que está activo con OSPEC_CLAUDE_MOD y que ospec doctor muestra; con las pruebas en vivo de la API de mods anotadas con su versión de Claude Code",
+    "acceptance": "Las pruebas en vivo de E1.80 quedan anotadas con su versión de Claude Code; con ospec-workflow-mod instalado, ospec doctor lanzado desde una sesión de Claude lo ve activo; sin él, o con --safe-mode, la salida de ospec doctor y el resto del harness no cambian"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "(a) ¿Qué lee ospec doctor para decir que el mod está activo y qué valor lleva OSPEC_CLAUDE_MOD? Recomendado: las dos fuentes, la entrada ospec-workflow-mod@<marketplace> de installed_plugins.json dice instalado y la variable en su entorno dice activo en ese proceso; el valor es la versión del mod. (b) ¿Cómo se instala? Recomendado: solo a mano con claude plugin install ospec-workflow-mod@ospec-tools, que instala también ospec-workflow por dependencies (probado en 2.1.346), sin flag nuevo en setup:claude"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/ospec-doctor.js",
+          "line": 131,
+          "sha256": "e9c07557d83042cb15977ab12673691f54e9a47d97a6ce15e5784f5ae7f965ff"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "(a) ¿Dónde vive su código y de dónde sale su versión? Recomendado: mods/claude/ospec-workflow-mod/ con el módulo en .ts como los ejemplos oficiales; buildClaudeMarketplace lo copia a plugins/ospec-workflow-mod/ con una segunda entrada en marketplace.json y la versión del manifiesto principal al construir, sin ruta nueva en RELEASE_PATHS. (b) ¿hooks.json lleva solo la clave modules, como dice la ficha, o también una clave hooks vacía? Probado: con solo modules, Claude 2.1.200 a 2.1.240 marca el plugin hook-load-failed; con hooks vacío lo carga sin error e ignora el módulo, y 2.1.286 y 2.1.346 cargan el módulo igual. Recomendado: añadir hooks vacío"
+      },
+      {
+        "category": "copy",
+        "question": "¿Dónde se anotan las pruebas en vivo? Recomendado: una sección Mods de Claude Code en docs/target-capabilities.md con cada prueba, su resultado y la versión de Claude Code, y en este mismo cambio se ajustan las fichas E1.81, E1.82 y E1.85 a E1.87 donde una prueba las cambie"
+      },
+      {
+        "category": "errors",
+        "question": "(a) ¿Qué id y estados da la comprobación nueva de doctor? Recomendado: claude-mod en el scope claude, ok cuando está activo (con la versión), info cuando está instalado sin la variable (doctor fuera de una sesión de Claude, --safe-mode o Claude anterior a 2.1.286) con la acción, y ninguna línea sin instalar; nunca warn ni error, así la salida no cambia sin él. (b) Si una prueba en vivo no se puede completar aquí (las del diálogo piden una sesión interactiva, que conduciría con tmux; la de más de 10 minutos con $.process.spawn tarda unos 11), ¿se anota sin verificar y se construye, o se para? Recomendado: anotarla sin verificar y construir"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      ".gitignore",
+      "README.es.md",
+      "README.md",
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/empezar/instalacion.md",
+      "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+      "mods/claude/ospec-workflow-mod/hooks/hooks.json",
+      "mods/claude/ospec-workflow-mod/hooks/register.ts",
+      "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+      "openspec/specs/idd/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/configure/claude-marketplace.js",
+      "scripts/configure/claude-marketplace.test.js",
+      "scripts/configure/e2e.test.js",
+      "scripts/lib/ospec-doctor.js",
+      "scripts/lib/ospec-doctor.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "hooks.json del mod es {\"hooks\": {}, \"modules\": [\"./register.ts\"]}: probado en vivo el 2026-12-17, con solo modules Claude 2.1.200, 2.1.215, 2.1.225 y 2.1.240 rechazan el fichero (expected record at hooks) y marcan el plugin hook-load-failed; con hooks vacío lo cargan sin error e ignoran el módulo; 2.1.286 y 2.1.346 cargan el módulo con las dos formas",
+      "Pruebas en vivo del 2026-12-17 (Linux x64, claude -p con Haiku, --plugin-dir y CLAUDE_CONFIG_DIR aislado), para la sección Mods de Claude Code de docs/target-capabilities.md: 2.1.346 $.env.set en session.start llega a Bash (printenv lo ve) y resuelve {}; 2.1.286 lo carga y resuelve undefined; 2.1.246 a 2.1.285 leen modules pero no cargan el módulo (flag de rollout tengu_plugin_hooks_modules apagado por defecto y, desde 2.1.280, early access para plugins instalados), solo lo dice el log de depuración; 2.1.286 es la primera que lo carga por defecto; sec-default no está activo en el plan Max sin ajustes gestionados; dependencies instala la dependencia con claude plugin install (2.1.346); --safe-mode no carga los hooks de los plugins instalados; el tool.call del hilo principal trae agentId undefined. Las pruebas de answers del modelo, $.ui.ask por inactividad, agentId en segundo plano y $.process.spawn de más de 10 min las corre la sesión principal y las añade a esa sección",
+      "ospec doctor da la comprobación claude-mod en el scope claude: ok con la versión cuando OSPEC_CLAUDE_MOD está en su entorno, info con la acción cuando ospec-workflow-mod@<marketplace> está en installed_plugins.json sin la variable (doctor fuera de una sesión de Claude, --safe-mode o Claude anterior a 2.1.286), y ninguna línea sin instalar; nunca warn ni error",
+      "register.ts lee la versión de su propio manifiesto con $.fs.read de $.plugin.root y, si no puede, marca la sesión con unknown: la build no reescribe el módulo, solo da la versión al manifiesto publicado, que no publica tests/ ni el .claude-plugin/types/ que Claude Code escribe junto a un mod cargado de una carpeta (.gitignore lo ignora)",
+      "Los tests del mod son de claude plugin test (mods/claude/ospec-workflow-mod/tests/register.test.ts) y el e2e de scripts/configure/e2e.test.js valida el mod publicado con claude plugin validate --strict y los corre cuando claude está en el PATH; pasan sin sesión iniciada en 2.1.337, la del CI, y en 2.1.346",
+      "La build tampoco publica el tsconfig.json que Claude Code escribe en la raíz de un mod cargado de una carpeta (extiende .claude-plugin/types/tsconfig.json, que no se publica), y .gitignore lo ignora junto a los tipos",
+      "Pruebas interactivas del 2026-12-17 (2.1.346, sesión conducida con tmux en bypassPermissions, con un mod que registra lo que ve): las answers que escribe el modelo en AskUserQuestion no se saltan el diálogo y el resultado trae las del usuario; $.ui.ask sigue abierto a los 11 min 40 s y Esc lo rechaza (no answer); el resultado de AskUserQuestion declara afkTimeoutMs solo al resolverse por inactividad; agentId es fiable con uno y con dos agentes en segundo plano; $.process.spawn aguanta un hijo de 660 s, sin el tope de 10 min de $.process.run. Quedan en la sección 10 de docs/target-capabilities.md y en las fichas E1.80, E1.82 y E1.85"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1260
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1260
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1261
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/claude-marketplace.js imports scripts/configure/cli.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1262
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El mod tiene su fuente canónica en mods/claude/ospec-workflow-mod/ y buildClaudeMarketplace lo copia al marketplace con la versión del manifiesto principal; nada se edita en el árbol generado, y la capa solo de Claude queda declarada en docs/target-capabilities.md"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El mod solo usa la API que trae Claude Code (import type de claude-code, que se borra al cargar) y el diagnóstico solo la biblioteca estándar de Node; package.json sigue sin dependencias"
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "El cambio no toca el vocabulario de modelos ni la comprobación models de doctor"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El mod no hace llamadas de red (solo $.fs.read de su manifiesto y $.env.set) y doctor solo lee installed_plugins.json y su entorno; next, check y close no cambian"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Los siete targets se generan igual que antes y cli.test.js sigue comparando sus golden; el mod es un plugin aparte del marketplace de Claude, opcional, y su ausencia en los demás hosts queda declarada en docs/target-capabilities.md"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1260,
+      "answer": "con lo recomendado",
+      "source": "user",
+      "resolved_at": "2026-12-17T20:29:40.068Z",
+      "resolved_turn": 1261
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T20:43:32.405Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:b793fc6b532427c581349a2b3bed99a0982a0803a30c10c294d3399078713783",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-17T20:44:29.483Z",
+      "detail": {
+        "run": "run-7",
+        "tree": "sha256:03b7ec11179bd5af8bc01af827fb4828b7d2353aac001a4a961199ee5182caba",
+        "plan": "Los datos que persisten son el marketplace que la build publica en la rama release y que leen los clientes de Claude Code; la build lo regenera entero (assertSafeOutDir solo deja pisar una build anterior). Compatibilidad: marketplace.json conserva idéntica la entrada ospec-workflow y añade ospec-workflow-mod detrás, así que quien ya añadió el marketplace actualiza ospec-workflow igual y nada se instala solo. Rollback: revertir el cambio y reconstruir deja la entrada ospec-workflow sola y ningún plugins/ospec-workflow-mod; quien instaló el mod lo quita con claude plugin uninstall ospec-workflow-mod@ospec-tools"
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T20:46:27.814Z",
+      "detail": {
+        "tree": "sha256:f372a72ebdb15eb8d9ff604fb279985d5aa8607863b0228d54f483b08a2c640f",
+        "runs": [
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T20:46:27.814Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:f372a72ebdb15eb8d9ff604fb279985d5aa8607863b0228d54f483b08a2c640f",
+        "fitness": [
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-17T20:46:33.930Z",
+      "detail": {
+        "run": "run-14",
+        "tree": "sha256:e77c3cbf2915a0895ad95a9bbbcba719b2c0fd7ebb629a56743d967885533e80",
+        "plan": "Los datos que persisten son el marketplace que la build publica en la rama release y que leen los clientes de Claude Code; la build lo regenera entero (assertSafeOutDir solo deja pisar una build anterior). Compatibilidad: marketplace.json conserva idéntica la entrada ospec-workflow y añade ospec-workflow-mod detrás, así que quien ya añadió el marketplace actualiza ospec-workflow igual y nada se instala solo. Rollback: revertir el cambio y reconstruir deja la entrada ospec-workflow sola y ningún plugins/ospec-workflow-mod; quien instaló el mod lo quita con claude plugin uninstall ospec-workflow-mod@ospec-tools"
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T20:50:30.118Z",
+      "detail": {
+        "tree": "sha256:25772dd1501bbb59172a765a10758563cb0087748cb798999e747b8865d29792",
+        "runs": [
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T20:50:30.118Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:25772dd1501bbb59172a765a10758563cb0087748cb798999e747b8865d29792",
+        "fitness": [
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-17T20:50:41.473Z",
+      "detail": {
+        "run": "run-21",
+        "tree": "sha256:85f85106992b0db64cc6fcb2f66b67adb8676de3312a893143795cdb36d56db2",
+        "plan": "Los datos que persisten son el marketplace que la build publica en la rama release y que leen los clientes de Claude Code; la build lo regenera entero (assertSafeOutDir solo deja pisar una build anterior). Compatibilidad: marketplace.json conserva idéntica la entrada ospec-workflow y añade ospec-workflow-mod detrás, así que quien ya añadió el marketplace actualiza ospec-workflow igual y nada se instala solo. Rollback: revertir el cambio y reconstruir deja la entrada ospec-workflow sola y ningún plugins/ospec-workflow-mod; quien instaló el mod lo quita con claude plugin uninstall ospec-workflow-mod@ospec-tools"
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-17T20:51:02.814Z"
+    }
+  ],
+  "base": "7c8f084bed0a8b6c50cb1415c3c296321141438f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:bb3ec438b2ada3292d6a85ce24b2fcc6e8be4d43b7a46cc90801ea6cd52954b4",
+      "tree": "sha256:b793fc6b532427c581349a2b3bed99a0982a0803a30c10c294d3399078713783",
+      "recorded_at": "2026-12-17T20:43:32.405Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:95cfcb67bc3a0342f47cc8946a04202acc129fd0bb79879406ff1bedcc12ea09",
+      "tree": "sha256:b793fc6b532427c581349a2b3bed99a0982a0803a30c10c294d3399078713783",
+      "recorded_at": "2026-12-17T20:43:32.405Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:b793fc6b532427c581349a2b3bed99a0982a0803a30c10c294d3399078713783",
+      "recorded_at": "2026-12-17T20:43:32.405Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9ddde74ae6e973b607863fede391c158399f5cabb113459cd87b6dee175172ce",
+      "tree": "sha256:b793fc6b532427c581349a2b3bed99a0982a0803a30c10c294d3399078713783",
+      "recorded_at": "2026-12-17T20:43:32.405Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8f0ce5240121c76e3daf38edc272f9bbd66280f56495edea292d10af1d34bd6a",
+      "tree": "sha256:b793fc6b532427c581349a2b3bed99a0982a0803a30c10c294d3399078713783",
+      "recorded_at": "2026-12-17T20:43:32.405Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8cb4c3dd25f9150a2a689b6932c7f2873d07005cbea5fed26b4d6d781c12ac41",
+      "tree": "sha256:b793fc6b532427c581349a2b3bed99a0982a0803a30c10c294d3399078713783",
+      "recorded_at": "2026-12-17T20:43:32.405Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/claude-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:05477d70b1f7e018b23d92ef2b89dd3b1f682d5d2cd3882d5d9257d543e5e33f",
+      "tree": "sha256:03b7ec11179bd5af8bc01af827fb4828b7d2353aac001a4a961199ee5182caba",
+      "recorded_at": "2026-12-17T20:44:29.483Z",
+      "tests": 18,
+      "tests_passed": 18,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:db87967fbc87dab969c7a739605b3d7be685f74ed2d3ca18bc62d48c69f0b4b9",
+      "tree": "sha256:f372a72ebdb15eb8d9ff604fb279985d5aa8607863b0228d54f483b08a2c640f",
+      "recorded_at": "2026-12-17T20:46:27.814Z",
+      "tests": 5557,
+      "tests_passed": 5551,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6ad4c9b16ea8188a3c76e37e9533ff9f7304bc4b59001274b56ac0f48429c761",
+      "tree": "sha256:f372a72ebdb15eb8d9ff604fb279985d5aa8607863b0228d54f483b08a2c640f",
+      "recorded_at": "2026-12-17T20:46:27.814Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f372a72ebdb15eb8d9ff604fb279985d5aa8607863b0228d54f483b08a2c640f",
+      "recorded_at": "2026-12-17T20:46:27.814Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:66ddb424be94b03c577d0ed2f2d37395025577318e6e7777d4ad1063107baa07",
+      "tree": "sha256:f372a72ebdb15eb8d9ff604fb279985d5aa8607863b0228d54f483b08a2c640f",
+      "recorded_at": "2026-12-17T20:46:27.814Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aeb47f4c91f49f24541688dfff09592719cc10e3bf9a7f7f52ce35c36e1cd564",
+      "tree": "sha256:f372a72ebdb15eb8d9ff604fb279985d5aa8607863b0228d54f483b08a2c640f",
+      "recorded_at": "2026-12-17T20:46:27.814Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:83a7748f4b6390380771f5ec8c038bae28d13a344086e54e5980e935f0f6ee79",
+      "tree": "sha256:f372a72ebdb15eb8d9ff604fb279985d5aa8607863b0228d54f483b08a2c640f",
+      "recorded_at": "2026-12-17T20:46:27.814Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/claude-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7b3314c311c82330bcf5e73840ac7c443f83d475211ca2b4ea1be0587472965e",
+      "tree": "sha256:e77c3cbf2915a0895ad95a9bbbcba719b2c0fd7ebb629a56743d967885533e80",
+      "recorded_at": "2026-12-17T20:46:33.930Z",
+      "tests": 18,
+      "tests_passed": 18,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:07d7c10e2fb171c5bfd52f6457e668b4eb3659e1190e53d4d08943745b2c777e",
+      "tree": "sha256:25772dd1501bbb59172a765a10758563cb0087748cb798999e747b8865d29792",
+      "recorded_at": "2026-12-17T20:50:30.118Z",
+      "tests": 5557,
+      "tests_passed": 5551,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9ea9a0e6538693258996998378036b8d0dbffd65cf809cc4b1b2b7403f413d0b",
+      "tree": "sha256:25772dd1501bbb59172a765a10758563cb0087748cb798999e747b8865d29792",
+      "recorded_at": "2026-12-17T20:50:30.118Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:25772dd1501bbb59172a765a10758563cb0087748cb798999e747b8865d29792",
+      "recorded_at": "2026-12-17T20:50:30.118Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:021faee50944e5e8d2574abe4ef62b3727143866369ea83deafd39ccb906b05c",
+      "tree": "sha256:25772dd1501bbb59172a765a10758563cb0087748cb798999e747b8865d29792",
+      "recorded_at": "2026-12-17T20:50:30.118Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9dcc63856905258d46b29f93e4e4733e0cd5b8b8eb46ef079f43e26d010e7cf2",
+      "tree": "sha256:25772dd1501bbb59172a765a10758563cb0087748cb798999e747b8865d29792",
+      "recorded_at": "2026-12-17T20:50:30.118Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c6ae3d08ce427b10c769582e361e0ef9a4bd272b19f8aabedc348d072b1cd508",
+      "tree": "sha256:25772dd1501bbb59172a765a10758563cb0087748cb798999e747b8865d29792",
+      "recorded_at": "2026-12-17T20:50:30.118Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-21",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/claude-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dddd6621cebc161fc7bedaa0e217f5bcaf576766ac4f937214e428f8b96b5bdd",
+      "tree": "sha256:85f85106992b0db64cc6fcb2f66b67adb8676de3312a893143795cdb36d56db2",
+      "recorded_at": "2026-12-17T20:50:41.473Z",
+      "tests": 18,
+      "tests_passed": 18,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-17T20:51:02.814Z"
+}

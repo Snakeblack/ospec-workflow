@@ -13,6 +13,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const { runConfigure, isWindowsInteropPath, resolveBinFromPath, spawnCliSync } = require("./cli.js");
+const { MOD_NAME, buildClaudeMarketplace } = require("./claude-marketplace.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 
@@ -112,6 +113,33 @@ test(
       const binWarning = (report.contents || []).some((part) => (part.warnings || []).some((warning) => warning.path === "bin"));
       assert.ok(binWarning && report.success === false, output);
     }
+  },
+);
+
+// E1.80: the optional mod is a second plugin of the marketplace. Claude Code
+// validates the copy the build publishes, with no issue at all, and runs the
+// mod's own tests from a copy of its source, since `claude plugin test` reads
+// the folder it is given.
+test(
+  "E2E: the real claude CLI validates the published ospec-workflow-mod and passes its tests",
+  { skip: claudeBin ? false : claudeInterop ? "claude interop de Windows bajo /mnt" : "claude CLI not installed" },
+  (t) => {
+    const out = tmpOut(t, "claude-mod");
+    const build = buildClaudeMarketplace(
+      { source: ROOT, out: path.join(out, "marketplace"), validate: false, marketplaceName: "ospec-tools", pluginName: "ospec-workflow" },
+      { runConfigure: () => ({ exitCode: 0, validation: null }), validateAttributionSentinels: () => [] },
+    );
+    assert.ok(build.modDir, "the build publishes the mod");
+
+    const validate = spawnCliSync(claudeBin, ["plugin", "validate", "--strict", "--json", build.modDir], { encoding: "utf8" });
+    const validateOutput = `claude plugin validate failed:\n${validate.stdout}\n${validate.stderr}`;
+    assert.equal(validate.status, 0, validateOutput);
+    assert.equal(JSON.parse(validate.stdout).success, true, validateOutput);
+
+    const source = path.join(out, MOD_NAME);
+    fs.cpSync(path.join(ROOT, "mods", "claude", MOD_NAME), source, { recursive: true });
+    const tests = spawnCliSync(claudeBin, ["plugin", "test", source], { encoding: "utf8" });
+    assert.equal(tests.status, 0, `claude plugin test failed:\n${tests.stdout}\n${tests.stderr}`);
   },
 );
 

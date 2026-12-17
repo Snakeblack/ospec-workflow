@@ -520,6 +520,60 @@ test("several Claude installations are a warning", async (t) => {
   assert.match(plugin.cause, /1\.0\.0/);
 });
 
+// E1.80: the optional ospec-workflow-mod, beside the plugin in installed_plugins.json.
+function installMod(claudeDir, version) {
+  const file = path.join(claudeDir, "plugins", "installed_plugins.json");
+  const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+  const installPath = path.join(claudeDir, "plugins", "cache", "ospec-tools", "ospec-workflow-mod", version);
+  write(path.join(installPath, ".claude-plugin", "plugin.json"), { name: "ospec-workflow-mod", version });
+  doc.plugins["ospec-workflow-mod@ospec-tools"] = [{ scope: "user", installPath, version }];
+  write(file, doc);
+}
+
+// The report without the line of the mod, which no other check depends on, and
+// without the time the hook probe took, which changes from run to run.
+function withoutMod(result) {
+  const checks = result.checks
+    .filter((check) => check.id !== "claude-mod")
+    .map((check) => (check.id === "hook-responds" ? { ...check, detail: "<time>" } : check));
+  return { ...result, checks };
+}
+
+test("Claude Code: the mod marking the session is ok with its version", async (t) => {
+  const env = setup(t);
+  installClaude(env.home);
+  const before = await doctor(env);
+  installMod(path.join(env.home, ".claude"), "2.0.0");
+  const result = await doctor(env, { env: { OSPEC_CLAUDE_MOD: "2.0.0" } });
+  const mod = find(result, "claude", "claude-mod");
+  assert.equal(mod.status, "ok");
+  assert.equal(mod.detail, "2.0.0");
+  assert.deepEqual(withoutMod(result), withoutMod(before), "the mod changes no other check");
+});
+
+test("Claude Code: an installed mod without the mark is an info with the cause and the action, never a warning", async (t) => {
+  const env = setup(t);
+  installClaude(env.home);
+  const before = await doctor(env);
+  installMod(path.join(env.home, ".claude"), "2.0.0");
+  const result = await doctor(env);
+  const mod = find(result, "claude", "claude-mod");
+  assert.equal(mod.status, "info");
+  assert.match(mod.detail, /ospec-workflow-mod@ospec-tools 2\.0\.0 installed/);
+  assert.match(mod.cause, /OSPEC_CLAUDE_MOD/);
+  assert.match(mod.cause, /--safe-mode/);
+  assert.match(mod.action, /ospec doctor/);
+  assert.deepEqual(withoutMod(result), withoutMod(before), "the mod is not an installation of ospec-workflow");
+  assert.match(renderDoctor(result), /info {3}claude\/claude-mod: .*\n {7}cause: .*\n {7}action: /);
+});
+
+test("Claude Code: without the mod there is no claude-mod line", async (t) => {
+  const env = setup(t);
+  installClaude(env.home);
+  assert.equal(find(await doctor(env), "claude", "claude-mod"), undefined);
+  assert.equal(find(await doctor(env, { target: "claude" }), "claude", "claude-mod"), undefined);
+});
+
 test("the router block is checked for presence, drift, duplicates and budget", async (t) => {
   const missing = setup(t);
   installClaude(missing.home, { block: null });

@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.211.0] - 2026-12-17
+
+### Added
+- Plugin compañero opcional ospec-workflow-mod (solo mods de Claude Code) en el marketplace ospec-tools, que avisa de que está activo con OSPEC_CLAUDE_MOD y que ospec doctor muestra; con las pruebas en vivo de la API de mods anotadas con su versión de Claude Code (E1.80) (claude-mod-companion)
+  - **El mod**: `ospec-workflow-mod` es el segundo plugin de `ospec-tools` y solo se instala a mano, con `claude plugin install ospec-workflow-mod@ospec-tools`, que trae también `ospec-workflow` por su dependencia. Al arrancar la sesión da a `OSPEC_CLAUDE_MOD` su versión. ospec funciona igual sin él, con una Claude Code anterior a 2.1.286 o con `--safe-mode`
+  - **Compatibilidad**: su `hooks.json` lleva `"hooks": {}` junto a `modules`. Con solo `modules`, Claude Code 2.1.200 a 2.1.240 marca el plugin `hook-load-failed`; con el registro vacío lo carga sin error e ignora el módulo
+  - **Build**: el marketplace publica el mod con la versión del plugin principal, sin un manifiesto más que versionar. La entrada de `ospec-workflow` no cambia. No se publican los tests del mod ni los tipos y el `tsconfig.json` que Claude Code escribe junto a un mod que carga desde una carpeta
+  - **`ospec doctor`**: la comprobación `claude/claude-mod` da `ok` con la versión cuando la variable está en su entorno (lanzado desde la sesión, con `! ospec doctor`) e `info` con la causa y la acción cuando el mod está instalado sin ella. Sin el mod no aparece. Nunca avisa ni falla
+  - **Pruebas en vivo**: la sección 10 de `docs/target-capabilities.md` recoge cada prueba con su versión de Claude Code:
+    - Carga del módulo: falla hasta la 2.1.240, queda tras un flag de 2.1.246 a 2.1.285 y funciona por defecto desde la 2.1.286.
+    - `$.env.set` llega a Bash.
+    - `sec-default` está inactivo en el plan Max.
+    - `dependencies` instala la dependencia y `--safe-mode` no carga el mod.
+    - Unas `answers` que escribe el modelo no se saltan el diálogo.
+    - `$.ui.ask` no se resuelve por inactividad, y `afkTimeoutMs` marca un diálogo que se cerró por inactividad.
+    - `agentId` es fiable con agentes en segundo plano.
+    - `$.process.spawn` aguanta más de 10 minutos.
+
+    Las fichas E1.81, E1.82 y E1.85 a E1.87 recogen lo que les afecta
+  - **Tests**: los del mod usan `claude plugin test`. El e2e valida el mod publicado con `claude plugin validate --strict` y corre sus tests. REQ-install-048 y REQ-idd-019 quedan al día
+
+**Verificación directa**: `node scripts/check.js` (5551 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release`, e2e de `claude plugin validate --strict` y `claude plugin test` en Claude Code 2.1.337 y 2.1.346, y `ospec doctor --target claude` desde una sesión de Claude Code 2.1.346 con el mod cargado: `claude/claude-mod` `ok`.
+
 ## [2.210.0] - 2026-12-17
 
 ### Added

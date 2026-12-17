@@ -2897,7 +2897,14 @@ The checks MUST cover at least:
   absent, because Engram is optional; with Engram configured, `warn` when
   `<config>/settings.json` cannot be read or lacks an allow rule of
   REQ-install-046 for a tool the user does not list under `ask` or `deny`,
-  since auto mode can deny those memory writes). Writing the router is
+  since auto mode can deny those memory writes) and `claude-mod` (E1.80,
+  REQ-install-048: `ok` with the value of `OSPEC_CLAUDE_MOD` when the
+  doctor's environment has it, as every process of a Claude Code session
+  that loads `ospec-workflow-mod` does; `info`, with the cause and the action,
+  when `installed_plugins.json` lists `ospec-workflow-mod@<marketplace>` and
+  the variable is absent, as outside a session, with `--safe-mode` or before
+  Claude Code 2.1.286; no line with neither; never `warn` or `error`, and no
+  other check changes with the mod). Writing the router is
   `ospec router`'s job (REQ-install-045), never the doctor's.
 - `codex`, `cursor`, `antigravity`, `opencode` and `github-copilot`, each found
   by the `.ospec-workflow-install.json` its global installer writes (Codex
@@ -3069,6 +3076,19 @@ The checks MUST cover at least:
 - WHEN `ospec doctor` runs
 - THEN `claude/output-redaction` MUST be `warn` naming 2.1.121
 - AND without `--output-redaction` the check MUST NOT be reported
+
+#### Scenario: The Claude Code mod is seen active only from its session
+
+- GIVEN a Claude installation with `ospec-workflow-mod@ospec-tools` 2.0.0
+  beside `ospec-workflow`
+- WHEN `ospec doctor` runs with `OSPEC_CLAUDE_MOD=2.0.0` in its environment
+- THEN `claude/claude-mod` MUST be `ok` with `2.0.0` as its detail
+- AND without the variable it MUST be `info` naming `OSPEC_CLAUDE_MOD` and
+  `--safe-mode` in its cause, with `ospec doctor` in its action
+- AND every other check, the summary and the exit code MUST be those of the
+  same installation without the mod
+- AND without the mod and without the variable no `claude-mod` check MUST be
+  reported
 
 ### Requirement: Architecture Impact Declaration {#REQ-idd-020}
 

@@ -387,6 +387,38 @@ function claudeRouterChecks(primary, { claudeDir, root }, add) {
     : { id: "budget", status: "ok", detail: `${bytes} B` });
 }
 
+// claude-mod (E1.80): the optional ospec-workflow-mod sets OSPEC_CLAUDE_MOD, its
+// version, for every process a Claude Code session starts, so a doctor run from
+// the session sees it active. ospec works the same without the mod: an
+// installed mod without the variable is an info, and with neither there is no
+// line.
+const CLAUDE_MOD_ID = "ospec-workflow-mod@";
+
+function claudeModInstall(claudeDir) {
+  const doc = readJson(path.join(claudeDir, "plugins", "installed_plugins.json"));
+  if (!doc || typeof doc.plugins !== "object") return null;
+  for (const [id, entries] of Object.entries(doc.plugins)) {
+    if (id.startsWith(CLAUDE_MOD_ID) && Array.isArray(entries) && entries.length) return { id, version: entries[0].version };
+  }
+  return null;
+}
+
+function claudeModCheck({ claudeDir, env }, add) {
+  if (env.OSPEC_CLAUDE_MOD) {
+    add({ id: "claude-mod", status: "ok", detail: env.OSPEC_CLAUDE_MOD });
+    return;
+  }
+  const install = claudeModInstall(claudeDir);
+  if (!install) return;
+  add({
+    id: "claude-mod",
+    status: "info",
+    detail: `${install.id} ${install.version || "?"} installed, not active in this process`,
+    cause: "OSPEC_CLAUDE_MOD is not set: the doctor runs outside a Claude Code session, the session started with --safe-mode, or Claude Code is older than 2.1.286, which loads no mod",
+    action: "Run `! ospec doctor` in a Claude Code session, on 2.1.286 or later and without --safe-mode, to see it active.",
+  });
+}
+
 function allowRulesIssueFor(file, missingFn, { script, missingCause }) {
   const text = readText(file);
   let settings = {};
@@ -939,6 +971,7 @@ async function runDoctor({
       }
       hosts.modelsCheck("claude", { userModels }, add);
     }
+    claudeModCheck({ claudeDir, env }, add);
   }
 
   const engramContext = { home, env, platform, execPath, spawn, engramSpawn, engramTimeoutMs: ENGRAM_TIMEOUT_MS };
