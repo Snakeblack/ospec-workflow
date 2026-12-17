@@ -2549,6 +2549,25 @@ function describeTeam(result) {
   ].join("\n");
 }
 
+// What sustains a risk level, in short: its kind, its signal or the model's
+// raise.
+function riskSource(risk) {
+  if (risk.source === "signal") return `signal ${risk.signal}`;
+  return risk.source === "model" ? "the model's raise" : risk.reason;
+}
+
+// The status line of a record: what it recorded, or that it recorded nothing.
+// A risk names the level it leaves, and what sustains the level it did not
+// raise (REQ-idd-035).
+function describeRecorded(result) {
+  if (result.record === "risk") {
+    return result.changed
+      ? `recorded risk on ${result.change}; risk ${result.risk.level}`
+      : `no change: the risk of ${result.change} is already ${result.risk.level} (${riskSource(result.risk)})`;
+  }
+  return result.changed ? `recorded ${result.record} on ${result.change}` : `no change: ${result.record} already recorded on ${result.change}`;
+}
+
 function describe(command, result) {
   if (command === "next") return describeNext(result);
   if (command === "team") return describeTeam(result);
@@ -2582,13 +2601,11 @@ function describe(command, result) {
         const gates = c.open_gates.join(", ") || "-";
         const signals = c.signals.join(", ") || "-";
         const delegated = c.delegated_answers?.length ? `  delegated: ${describeDelegated(c.delegated_answers)}` : "";
-        return `${c.change}  ${c.status}  ${c.kind ?? "ambiguous"}  pending: ${pending}  gates: ${gates}  signals: ${signals}${delegated}`;
+        return `${c.change}  ${c.status}  ${c.kind ?? "ambiguous"}  risk: ${c.risk?.level ?? "-"}  pending: ${pending}  gates: ${gates}  signals: ${signals}${delegated}`;
       })
       .join("\n");
   }
-  const head = result.changed
-    ? `recorded ${result.record} on ${result.change}`
-    : `no change: ${result.record} already recorded on ${result.change}`;
+  const head = describeRecorded(result);
   const lines = [result.plan ? `${head}; ${describeDerivation(result.plan, result.changed, result.risk)}` : head];
   if (result.memory_query !== undefined) lines.push(`memory query: ${result.memory_query}`);
   for (const warning of result.warnings || []) lines.push(`warning: ${warning}`);

@@ -9,6 +9,7 @@ const { spawnSync } = require("node:child_process");
 
 const { runConfigure } = require("./cli.js");
 const { main, parseArgs } = require("./install-global-copilot.js");
+const { resolveModelTier } = require("../hooks/lib/model-tier.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 
@@ -144,6 +145,64 @@ test("setup:copilot upgrades an install made without schemas/", (t) => {
   assert.deepEqual(JSON.parse(fs.readFileSync(manifestPath, "utf8")).files, manifest.files);
   const help = spawnSync(process.execPath, [path.join(dest, "scripts", "ospec.js"), "--help"], { cwd: os.tmpdir(), encoding: "utf8" });
   assert.equal(help.status, 0, help.stderr);
+});
+
+// The installed CLI reads each agent's floor from the models.yaml beside its
+// scripts/ (REQ-idd-036): without it review-trust drops to session.
+test("setup:copilot installs models.yaml beside scripts/, so review-trust keeps its premium floor", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copilot-models-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const source = path.join(root, "source");
+  const dest = path.join(root, "dest");
+  fs.mkdirSync(source);
+  // A models.yaml ospec did not install is replaced, as any file in the paths it syncs.
+  fs.mkdirSync(dest);
+  fs.writeFileSync(path.join(dest, "models.yaml"), "agents:\n  review-trust: cheap\ntiers:\n  cheap:\n    claude: haiku\n");
+  const exitCode = runInstall(source, dest, {
+    runConfigure: (options) => runConfigure({ ...options, sourceDir: ROOT, validate: false }),
+    spawnSync: () => ({ status: 0 }),
+    stderr: { write() {} },
+  });
+  assert.equal(exitCode, 0);
+  assert.equal(resolveModelTier("review-trust", dest), "premium");
+  assert.equal(fs.readFileSync(path.join(dest, "models.yaml"), "utf8"), fs.readFileSync(path.join(source, "dist", "github-copilot", "models.yaml"), "utf8"));
+  const manifest = JSON.parse(fs.readFileSync(path.join(dest, ".ospec-workflow-install.json"), "utf8"));
+  assert.ok(manifest.files.includes("models.yaml"), "models.yaml is owned by the install");
+});
+
+// An install made before models.yaml was copied gains it, and the manifest
+// prunes it once a build no longer has it, as an earlier version would.
+test("setup:copilot upgrades an install made without models.yaml, and a build without it prunes it", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "copilot-models-upgrade-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const source = path.join(root, "source");
+  const dest = path.join(root, "dest");
+  fs.mkdirSync(source);
+  let withModels = true;
+  const install = () => runInstall(source, dest, {
+    runConfigure(options) {
+      const result = runConfigure({ ...options, sourceDir: ROOT, validate: false });
+      if (!withModels) fs.rmSync(path.join(options.outDir, "models.yaml"));
+      return result;
+    },
+    spawnSync: () => ({ status: 0 }),
+    stderr: { write() {} },
+  });
+  assert.equal(install(), 0);
+  const manifestPath = path.join(dest, ".ospec-workflow-install.json");
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+
+  // The layout and manifest an earlier install left behind.
+  fs.rmSync(path.join(dest, "models.yaml"));
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, files: manifest.files.filter((file) => file !== "models.yaml") }));
+  assert.equal(install(), 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(manifestPath, "utf8")).files, manifest.files);
+  assert.equal(resolveModelTier("review-trust", dest), "premium");
+
+  withModels = false;
+  assert.equal(install(), 0);
+  assert.equal(fs.existsSync(path.join(dest, "models.yaml")), false);
+  assert.ok(!JSON.parse(fs.readFileSync(manifestPath, "utf8")).files.includes("models.yaml"));
 });
 
 // --- the end of a turn reaches the repository (E1.49) ------------------------

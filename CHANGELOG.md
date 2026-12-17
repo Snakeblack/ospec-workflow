@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.209.1] - 2026-12-17
+
+### Fixed
+- Cuatro defectos del nivel de riesgo (E1.79) y del perfil de ejecución (E1.94) que encontró una verificación de punta a punta del plugin instalado (risk-profile-fixes)
+  - **`ospec status`**: la línea de texto de cada cambio muestra su nivel tras el tipo (`risk: high`, o `risk: -` si la intención es ambigua). Antes solo salía con `--json`, aunque REQ-idd-011 dice que `status` lo lista
+  - **Suelo del perfil en OpenCode, Codex y Copilot**: sus instaladores copian `models.yaml` junto al runtime (`~/.config/opencode`, `~/.codex/ospec-workflow` o `.codex/ospec-workflow`, y `~/.copilot`) y lo registran en su manifiesto de propiedad, como ya hacían Claude, Antigravity y Cursor. Sin el fichero, el suelo contaba como `session`, el perfil de `review-trust` podía salir por debajo de su `premium` real y la telemetría de SubagentStop anotaba `unknown`. Un `models.yaml` ajeno en esa ruta se sustituye como cualquier fichero del runtime, y se restaura si la instalación falla
+  - **`ospec record risk`**: al subir el nivel, el texto lo nombra (`recorded risk on <id>; risk high`). Si no registra nada, dice el nivel vigente y lo que lo sostiene (`no change: the risk of <id> is already standard (kind bug)`), en lugar de un «already recorded» cuando nunca se registró nada
+  - **Tamaño del perfil**: las grafías de una misma ruta (`./a`, `a/./b`, `a//b` y la barra final) cuentan como un solo fichero para el umbral de 10. `state.yaml` no cambia
+
+### Changed
+- El roadmap anota E1.155 `cite-plan-path-spelling`: una cita se rechaza con `cite-outside-plan` cuando el plan declara el mismo fichero con otra grafía (risk-profile-fixes)
+
+**Verificación directa**: `node scripts/check.js` (5520 tests pasando, 0 fallos y 6 omitidos).
+
 ## [2.209.0] - 2026-12-17
 
 ### Added

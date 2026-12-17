@@ -30,6 +30,7 @@ const {
   pruneStaleFiles,
   mergeJsonFile,
   mergeJsoncFile,
+  syncTargetFile,
   syncTargetTree,
 } = require("./install-engine.js");
 const {
@@ -176,6 +177,11 @@ function install(argv = process.argv.slice(2), deps = {}) {
         if (fsImpl.existsSync(remap.src)) {
           syncTargetTree(remap.src, remap.dest, fsImpl, syncResult, new Set(), globalDir, journal, remap.destRel);
         }
+      }
+      // E1.94: the CLI reads each agent's floor from models.yaml beside scripts/.
+      const modelsSrc = path.join(outDir, "models.yaml");
+      if (fsImpl.existsSync(modelsSrc)) {
+        syncTargetFile(modelsSrc, path.join(globalDir, "models.yaml"), fsImpl, syncResult, globalDir, journal, "models.yaml");
       }
       const instructionsSrc = path.join(outDir, ".opencode", "instructions");
       if (fsImpl.existsSync(instructionsSrc)) {
