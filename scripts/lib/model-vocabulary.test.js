@@ -113,12 +113,14 @@ test("the list command runs the binary found on the PATH, within its time limit"
   fs.writeFileSync(path.join(dir, "opencode"), "");
   const calls = [];
   const spawn = (bin, args, options) => { calls.push({ bin, args, options }); return { status: 0, stdout: "a/b\n" }; };
-  assert.deepEqual(listHostModels("opencode", { env: { PATH: dir }, platform: "linux", spawn }), { models: ["a/b"] });
+  // The PATH holds a real directory, so it is split as on the platform that
+  // runs the test: a Windows drive letter carries a ':'.
+  assert.deepEqual(listHostModels("opencode", { env: { PATH: dir }, platform: process.platform, spawn }), { models: ["a/b"] });
   assert.equal(calls[0].bin, path.join(dir, "opencode"));
   // `--standalone` runs a private server that ends with the command; plain
   // `opencode models` starts a background service that outlives it.
   assert.deepEqual(calls[0].args, ["models", "--standalone"]);
   assert.equal(calls[0].options.timeout, 30000);
-  const timedOut = listHostModels("opencode", { env: { PATH: dir }, platform: "linux", spawn: () => ({ error: Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }) }) });
+  const timedOut = listHostModels("opencode", { env: { PATH: dir }, platform: process.platform, spawn: () => ({ error: Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }) }) });
   assert.match(timedOut.unavailable, /did not answer in 30 s/);
 });

@@ -1,0 +1,149 @@
+{
+  "schema": "idd-state/v1",
+  "change": "model-vocabulary-windows-test",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz un cambio IDD de tipo bug con id model-vocabulary-windows-test que corrige un test de E1.156 que falla en Windows. El test «the list command runs the binary found on the PATH, within its time limit» (scripts/lib/model-vocabulary.test.js:111) pasa platform: linux con una ruta temporal real; en Windows la letra de unidad rompe la ruta. Corrige el test para que valga en todas las plataformas, sin cambiar el producto salvo defecto real; revisa el mismo patrón en los tests de d2a91d0 y 2f9233f.",
+    "requested_at": "2026-12-17T15:59:52.165Z",
+    "kind": "bug",
+    "summary": "corregir el test de la lista de modelos que falla en windows",
+    "acceptance": "el test «the list command runs the binary found on the PATH, within its time limit» pasa en Linux y en Windows (ruta temporal con letra de unidad), sin cambiar el producto"
+  },
+  "facts": {
+    "basis": "la petición fija la corrección (plataforma real del proceso en el test) y el producto no cambia; findExecutable ya separa el PATH por ';' en win32 y prueba el nombre sin extensión"
+  },
+  "plan": {
+    "paths": [
+      "scripts/lib/model-vocabulary.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El test pasa process.platform en vez de \"linux\" en sus dos llamadas; findExecutable no cambia (en win32 ya separa por ';' y prueba el nombre sin extensión). Los demás tests de d2a91d0 y 2f9233f con plataforma fija son solo POSIX, usan win32 (la ruta de /tmp no lleva ';') o no pasan PATH.",
+      "La reproducción en Linux simula Windows: TEMP=/tmp/ospec-drive:tmp node --require /tmp/ospec-win-sim/win32.js --test-name-pattern \"within its time limit\" scripts/lib/model-vocabulary.test.js (el preload, fuera del repo, fija process.platform a win32; el ':' de TEMP hace de letra de unidad). Falla hoy con el mismo error del CI."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1252
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1252
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1252
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-17T16:01:02.632Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data, documentation or CI configuration, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T16:03:09.580Z",
+      "detail": {
+        "tree": "sha256:ea98839f470b86c672dacb2d975abb12aea5329acdce5c6fcba6714bf55a125d",
+        "runs": [
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-17T16:03:30.820Z"
+    }
+  ],
+  "base": "2f9233f7ceac225639884a38190cb99cabd91b05",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "TEMP=/tmp/ospec-drive:tmp node --require /tmp/ospec-win-sim/win32.js --test-name-pattern \"within its time limit\" scripts/lib/model-vocabulary.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:127a3cb89bf0fcdb8d145027839b04569e78870cfc4c080796145a6a8f6c9791",
+      "tree": "sha256:52d2f55f469203dca8b41ca9b47ca460c765d05bab58f5c2bd133a61af4e649a",
+      "recorded_at": "2026-12-17T16:00:41.335Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "TEMP=/tmp/ospec-drive:tmp node --require /tmp/ospec-win-sim/win32.js --test-name-pattern \"within its time limit\" scripts/lib/model-vocabulary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9d8fc8a29791c68627f4db06e1fd7f18503765a848cb03b4f6e79ce8d3d881f0",
+      "tree": "sha256:97642bce0440e8ad402a4f8a827e559b45ea4d27733e9b3c0c50709594214e5e",
+      "recorded_at": "2026-12-17T16:01:02.632Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:62a2f5044bab8ab91f7481c3b5e6df722d21f0777d172df78f4e6248a8e08825",
+      "tree": "sha256:ea98839f470b86c672dacb2d975abb12aea5329acdce5c6fcba6714bf55a125d",
+      "recorded_at": "2026-12-17T16:03:09.580Z",
+      "tests": 5548,
+      "tests_passed": 5542,
+      "tests_skipped": 6
+    }
+  ],
+  "commit_message": {
+    "subject": "test(models): listar modelos con la plataforma real en el test del PATH",
+    "body": "El test de E1.156 que ejecuta el binario hallado en el PATH fallaba en Windows (CI de la PR #642, job Validate en windows-latest): pasaba platform \"linux\" con una ruta temporal real, así que findExecutable partía el PATH por ':' y la letra de unidad rompía la ruta. El producto ya separa por ';' en Windows y prueba el nombre sin extensión, así que no cambia.\n\n- El test pasa process.platform en sus dos llamadas a listHostModels, con un comentario que dice por qué.\n- Los demás tests de E1.156 con una plataforma fija son solo POSIX, usan win32 con una ruta sin ';' o no ponen PATH: no cambian."
+  },
+  "completes": "model-vocabulary-as-data",
+  "closed_at": "2026-12-17T16:03:30.820Z"
+}
