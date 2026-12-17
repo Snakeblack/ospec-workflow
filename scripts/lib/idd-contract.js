@@ -147,6 +147,27 @@ function riskRank(level) {
   return RISK_LEVELS.indexOf(level);
 }
 
+// The execution profile of an agent ospec hands work to (E1.94, REQ-idd-036):
+// the tier and the effort it is launched with, from the risk level of the
+// change and its size. The agent's tier in models.yaml is the floor, which the
+// profile only raises. The tiers rank from `session`, the main session's
+// model, which gives the agent no tier of its own, to `premium`; the effort
+// scale is neutral, and each host reads it as its own. catalog.json carries
+// the same table; only this module computes the profile.
+const PROFILE_TIERS = Object.freeze(["session", "cheap", "default", "premium"]);
+const EFFORT_LEVELS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
+const EXECUTION_PROFILE = Object.freeze({
+  // A change is large above either: the files of its plan and its diff, and
+  // the lines its diff adds and deletes.
+  large: Object.freeze({ files: 10, lines: 400 }),
+  // What each level raises for a change of normal size and for a large one.
+  levels: Object.freeze({
+    passive: Object.freeze({ normal: Object.freeze({}), large: Object.freeze({}) }),
+    standard: Object.freeze({ normal: Object.freeze({}), large: Object.freeze({ effort: "xhigh" }) }),
+    high: Object.freeze({ normal: Object.freeze({ tier: "premium", effort: "xhigh" }), large: Object.freeze({ tier: "premium", effort: "max" }) }),
+  }),
+});
+
 // kind-change (#491) asks before open-facts: the user approves the new kind
 // before answering the categories of the feature it brings.
 // abandon (#409) asks first: the user may give up a change whatever else it
@@ -1006,6 +1027,38 @@ function riskOf(state) {
   return risk;
 }
 
+/**
+ * The size of a change for its execution profile (E1.94): the files of its
+ * plan and of `diff.paths`, and the `diff.lines` added and deleted.
+ */
+function changeSize(state, { paths = [], lines = 0 } = {}) {
+  return { files: new Set([...(state?.plan?.paths || []), ...paths]).size, lines };
+}
+
+const plural = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/**
+ * The execution profile of an agent (E1.94, REQ-idd-036): its `tier`, never
+ * below `floor`, the agent's tier in models.yaml (one outside PROFILE_TIERS
+ * counts as `session`); its `effort`, only where the table raises it; and the
+ * `reason`. `files` and `lines` are the size of the change. Null without a
+ * risk level.
+ */
+function executionProfile({ level, floor, files = 0, lines = 0 }) {
+  if (!Object.hasOwn(EXECUTION_PROFILE.levels, level ?? "")) return null;
+  const own = PROFILE_TIERS.includes(floor) ? floor : "session";
+  const large = files > EXECUTION_PROFILE.large.files || lines > EXECUTION_PROFILE.large.lines;
+  const raise = EXECUTION_PROFILE.levels[level][large ? "large" : "normal"];
+  const tier = raise.tier && PROFILE_TIERS.indexOf(raise.tier) > PROFILE_TIERS.indexOf(own) ? raise.tier : own;
+  const size = `${plural(files, "file")} and ${plural(lines, "line")}${large ? ", large" : ""}`;
+  const choice = tier === own ? `the floor ${own}` : `${tier} above the floor ${own}`;
+  return {
+    tier,
+    ...(raise.effort ? { effort: raise.effort } : {}),
+    reason: `risk ${level}, ${size}: ${choice}${raise.effort ? `, effort ${raise.effort}` : ""}`,
+  };
+}
+
 // The features that ask at least one category (E1.75, REQ-idd-018).
 const RISKY_FEATURE = "a feature with a public contract, persistent data or a security boundary";
 
@@ -1088,7 +1141,9 @@ module.exports = {
   DEFAULT_MODE,
   DELEGABLE_GATES,
   DELEGATED_SOURCE,
+  EFFORT_LEVELS,
   EVIDENCE_KINDS,
+  EXECUTION_PROFILE,
   EVIDENCE_MARKERS,
   GATED_IMPACTS,
   GATES,
@@ -1104,6 +1159,7 @@ module.exports = {
   OBLIGATIONS,
   OBLIGATION_STATUSES,
   PLAN_MARKERS,
+  PROFILE_TIERS,
   RECORDED_IMPACTS,
   REFERENCE_KINDS,
   RUN_EVIDENCE,
@@ -1122,11 +1178,13 @@ module.exports = {
   USER_SOURCES,
   canClose,
   canWithdraw,
+  changeSize,
   counterproofDetected,
   counterproofDetects,
   currentRecommendations,
   delegatedAnswers,
   deriveObligations,
+  executionProfile,
   gateQuestions,
   isAutoRunId,
   isIntentAmbiguous,

@@ -1,0 +1,22 @@
+{
+  "cases": [
+    { "name": "worker of a passive change", "agent": "idd-worker", "floor": "session", "level": "passive", "files": 2, "lines": 30, "profile": { "tier": "session" } },
+    { "name": "worker of a large passive change", "agent": "idd-worker", "floor": "session", "level": "passive", "files": 25, "lines": 2000, "profile": { "tier": "session" } },
+    { "name": "worker of a standard change", "agent": "idd-worker", "floor": "session", "level": "standard", "files": 3, "lines": 120, "profile": { "tier": "session" } },
+    { "name": "worker of a standard change at the size limit", "agent": "idd-worker", "floor": "session", "level": "standard", "files": 10, "lines": 400, "profile": { "tier": "session" } },
+    { "name": "worker of a standard change with many files", "agent": "idd-worker", "floor": "session", "level": "standard", "files": 11, "lines": 120, "profile": { "tier": "session", "effort": "xhigh" } },
+    { "name": "worker of a standard change with many lines", "agent": "idd-worker", "floor": "session", "level": "standard", "files": 3, "lines": 401, "profile": { "tier": "session", "effort": "xhigh" } },
+    { "name": "worker of a high change", "agent": "idd-worker", "floor": "session", "level": "high", "files": 3, "lines": 120, "profile": { "tier": "premium", "effort": "xhigh" } },
+    { "name": "worker of a large high change", "agent": "idd-worker", "floor": "session", "level": "high", "files": 22, "lines": 900, "profile": { "tier": "premium", "effort": "max" } },
+    { "name": "trust reviewer of a high change", "agent": "review-trust", "floor": "premium", "level": "high", "files": 2, "lines": 40, "profile": { "tier": "premium", "effort": "xhigh" } },
+    { "name": "trust reviewer of a large high change", "agent": "review-trust", "floor": "premium", "level": "high", "files": 4, "lines": 650, "profile": { "tier": "premium", "effort": "max" } },
+    { "name": "trust reviewer of a standard change", "agent": "review-trust", "floor": "premium", "level": "standard", "files": 2, "lines": 40, "profile": { "tier": "premium" } },
+    { "name": "trust reviewer of a large standard change", "agent": "review-trust", "floor": "premium", "level": "standard", "files": 12, "lines": 40, "profile": { "tier": "premium", "effort": "xhigh" } },
+    { "name": "correction validator of a high change", "agent": "review-correction", "floor": "premium", "level": "high", "files": 1, "lines": 10, "profile": { "tier": "premium", "effort": "xhigh" } },
+    { "name": "correction validator of a large high change", "agent": "review-correction", "floor": "premium", "level": "high", "files": 11, "lines": 10, "profile": { "tier": "premium", "effort": "max" } },
+    { "name": "a cheap floor raised by a high change", "floor": "cheap", "level": "high", "files": 1, "lines": 5, "profile": { "tier": "premium", "effort": "xhigh" } },
+    { "name": "a default floor kept by a large standard change", "floor": "default", "level": "standard", "files": 1, "lines": 500, "profile": { "tier": "default", "effort": "xhigh" } },
+    { "name": "a floor models.yaml does not give", "floor": "unknown", "level": "standard", "files": 1, "lines": 5, "profile": { "tier": "session" } },
+    { "name": "a change without a risk level", "agent": "idd-worker", "floor": "session", "level": null, "files": 1, "lines": 5, "profile": null }
+  ]
+}

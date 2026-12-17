@@ -9,7 +9,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { answerSignalOf, foundationSuggestion, nextForChange, nextForProject, statusOf } = require("./idd-next.js");
+const { HOW, answerSignalOf, foundationSuggestion, nextForChange, nextForProject, statusOf } = require("./idd-next.js");
 const { recordEvidence, recordGate, recordImpact, recordIntent, recordPlan, recordReferences, recordRetract, recordRisk, recordSignal } = require("./idd-record.js");
 const { FEATURE_CATEGORIES } = require("./idd-facts.js");
 
@@ -789,7 +789,7 @@ test("[REQ-idd-034] next hands a buildable obligation to the worker only under d
   assert.deepStrictEqual(nextForChange(state, { delegation: "off" }), plain);
 
   const result = nextForChange(state, { delegation: "auto" });
-  assert.deepStrictEqual(Object.keys(result.delegation), ["agent", "how"]);
+  assert.deepStrictEqual(Object.keys(result.delegation), ["agent", "how", "profile"]);
   assert.strictEqual(result.delegation.agent, "idd-worker");
   for (const text of ["main session", "subagents", "references/delegation.md of the idd skill", "only the change id (bug)", "if you are that worker, build here"]) {
     assert.ok(result.delegation.how.includes(text), `how must say: ${text}`);
@@ -827,6 +827,38 @@ test("[REQ-idd-034] a docs change, a gate, the plan, missing checks, the trust r
 
   // The worker builds up to the review and takes the build back after it.
   assert.strictEqual(auto({ ...bug, obligations: pending("boundary-tests", "trust-review", "checks-pass") }).delegation.agent, "idd-worker");
+});
+
+// The profile the worker is launched with (E1.94, REQ-idd-036): its floor,
+// the risk level and the size of the plan and the diff.
+test("[REQ-idd-036] the delegation block carries the worker's profile, from its floor, the risk level and the size of the plan and the diff", () => {
+  const auto = (state, context = {}) => nextForChange(state, { delegation: "auto", workerFloor: "session", ...context }).delegation.profile;
+  const bug = planned({ change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  assert.deepStrictEqual(auto(bug), { tier: "session", reason: "risk standard, 1 file and 0 lines: the floor session" });
+  // The plan's paths and the diff's count once; above 10 files or 400 lines the change is large.
+  const many = Array.from({ length: 11 }, (_, index) => `src/f${index}.js`);
+  assert.deepStrictEqual(auto(bug, { diffSize: { paths: ["src/a.js", ...many.slice(2)], lines: 400 } }), { tier: "session", reason: "risk standard, 10 files and 400 lines: the floor session" });
+  assert.strictEqual(auto(bug, { diffSize: { paths: many, lines: 40 } }).effort, "xhigh");
+  assert.strictEqual(auto(bug, { diffSize: { paths: [], lines: 401 } }).effort, "xhigh");
+  // A raise of the model to high raises the tier to premium, and a large change the effort to max.
+  const high = recordRisk(bug, { level: "high", reason: "billing" }).state;
+  assert.deepStrictEqual(auto(high), { tier: "premium", effort: "xhigh", reason: "risk high, 1 file and 0 lines: premium above the floor session, effort xhigh" });
+  assert.deepStrictEqual(auto(high, { diffSize: { paths: many, lines: 900 } }), {
+    tier: "premium",
+    effort: "max",
+    reason: "risk high, 12 files and 900 lines, large: premium above the floor session, effort max",
+  });
+  // A floor above the table stays, and a floor models.yaml does not give counts as session.
+  assert.strictEqual(auto(bug, { workerFloor: "premium" }).tier, "premium");
+  assert.strictEqual(auto(bug, { workerFloor: "unknown" }).tier, "session");
+  // The profile changes nothing else of the result.
+  const { delegation, ...rest } = nextForChange(high, { delegation: "auto", workerFloor: "session" });
+  assert.deepStrictEqual(rest, nextForChange(high));
+});
+
+test("[REQ-idd-036] the step of trust-review dispatches the reviewer with the profile the review returns", () => {
+  const how = HOW["trust-review"]("rotate-tokens");
+  assert.match(how, /^ospec review start --change rotate-tokens, dispatch review-trust on the returned paths with the returned profile, as references\/delegation\.md of the idd skill says, then ospec review record /);
 });
 
 test("[REQ-idd-034] next hands the reading before a change to the explorer only under delegation: auto", () => {

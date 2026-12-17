@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- El CLI calcula por encargo el perfil de ejecución (tier y effort) de los agentes que lanza ospec a partir del nivel de riesgo de E1.79, las señales y el tamaño; models.yaml queda como suelo y el perfil solo sube (execution-profile-by-risk)
+
 ## [2.208.0] - 2026-12-17
 
 ### Added

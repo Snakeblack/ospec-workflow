@@ -4,6 +4,7 @@ Read on demand from `skills/idd/SKILL.md` when `next` returns `delegation`.
 The CLI decides it from `delegation` in `idd/config.yaml` and the state of
 the change: never delegate without the block, and never ask the user whether
 to. If you are the worker it names, build where you are and hand nothing on.
+The step of `trust-review` sends you here too, for a reviewer's `profile`.
 
 ## Before the change: the explorer
 
@@ -28,9 +29,25 @@ Launch the agent `delegation.agent` names, which the host may list with the
 plugin's prefix, with the change id as the whole task: `Build the IDD change
 <id>`. Add nothing the state already holds: the worker runs `ospec next` and
 reads `idd/<id>/change.md`, where the request, the user's answers, the plan
-and the decisions are. Give it no model unless the user asked for one: its
-definition sets it, the session's by default. On a host without subagents, or
-when the agent cannot be launched, build in the main session as rule 5 says.
+and the decisions are. Launch it with the block's `profile`, as the next
+section says. On a host without subagents, or when the agent cannot be
+launched, build in the main session as rule 5 says.
+
+## The profile of an agent
+
+The `delegation` block and the requests of `ospec review start` and `ospec
+review correct` carry a `profile`: the `tier` and, when the CLI raises it,
+the `effort` to launch the agent with. The CLI computes it from the risk level
+and the size of the change; the agent's own tier is its floor, and the
+profile only raises it. Never pick one yourself: the model raises it only by
+raising the risk with `ospec record risk`.
+
+- Model: when `reason` puts the tier above the floor, give the model the host
+  gives that tier (in Claude `opus` for `premium`, unless the user assigned it
+  another); otherwise give none, since the agent's definition sets it.
+- Effort: give the profile's `effort`, or the session's when that is higher;
+  without `effort`, give none.
+- A host that sets neither at launch launches the agent as defined.
 
 ## What stays with you
 

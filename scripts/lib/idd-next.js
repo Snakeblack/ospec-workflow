@@ -5,7 +5,7 @@
 // same inputs yield the same output, whatever order the state's signals were
 // recorded in.
 
-const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, currentRecommendations, delegatedAnswers, owedQuestion, riskOf } = require("./idd-contract.js");
+const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, changeSize, currentRecommendations, delegatedAnswers, executionProfile, owedQuestion, riskOf } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, featureCommand, projectCategories, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
@@ -46,7 +46,7 @@ const HOW = Object.freeze({
   "living-doc": (change) =>
     `the CLI writes the Plan of idd/${change}/change.md from --path and its Decisions from --decision "<text>"; add by hand what they leave out, then ospec close --change ${change}`,
   "trust-review": (change) =>
-    `ospec review start --change ${change}, dispatch review-trust on the returned paths, then ospec review record --change ${change} --result '<findings json>'`,
+    `ospec review start --change ${change}, dispatch review-trust on the returned paths with the returned profile, as references/delegation.md of the idd skill says, then ospec review record --change ${change} --result '<findings json>'`,
   "migration-compat-and-test": (change) =>
     `ospec run --change ${change} --obligation migration-compat-and-test --command "<migration test>" --plan "<compatibility or rollback>"`,
   "adr-impact-declaration": (change) =>
@@ -302,16 +302,20 @@ function languageSuggestion() {
 // of a change that is not docs and whose risk is above passive (E1.79). Gates,
 // the trust review and close stay with the session that talks to the user,
 // and so does the living document, which close confirms once nothing else is
-// pending.
+// pending. The block carries the profile the worker is launched with
+// (E1.94): from `workerFloor`, its tier in models.yaml, and the size of the
+// plan and of `diffSize`, the `paths` and `lines` of the diff the caller reads.
 const WORKER_AGENT = "idd-worker";
 const MAIN_SESSION_OBLIGATIONS = Object.freeze(["trust-review", "living-doc"]);
 
-function delegationOf(state, nextStep, delegation) {
+function delegationOf(state, nextStep, { delegation, workerFloor, diffSize }) {
   if (delegation !== "auto" || nextStep.action !== "satisfy-obligation" || MAIN_SESSION_OBLIGATIONS.includes(nextStep.obligation)) return null;
-  if (state.intent.kind === "docs" || riskOf(state).level === "passive") return null;
+  const { level } = riskOf(state);
+  if (state.intent.kind === "docs" || level === "passive") return null;
   return {
     agent: WORKER_AGENT,
     how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill and hand the build to the ${WORKER_AGENT} agent with only the change id (${state.change}); if you are that worker, build here`,
+    profile: executionProfile({ level, floor: workerFloor, ...changeSize(state, diffSize) }),
   };
 }
 
@@ -330,7 +334,7 @@ function explorationOf(delegation) {
   };
 }
 
-function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation } = {}) {
+function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize } = {}) {
   const pending = state.obligations
     .filter((obligation) => obligation.status === "pending")
     .sort(byWorkOrder)
@@ -387,7 +391,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   // The ids of the knowledge of the touched components, with their currency,
   // and a warning for each stale or absent one (E3.2, REQ-idd-021). The caller
   // resolves them from disk; knowledge_refs keeps its meaning.
-  const handOff = delegationOf(state, nextStep, delegation);
+  const handOff = delegationOf(state, nextStep, { delegation, workerFloor, diffSize });
   if (handOff) result.delegation = handOff;
   if (knowledge) {
     result.references = knowledge.references;

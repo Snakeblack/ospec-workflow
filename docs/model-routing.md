@@ -98,6 +98,35 @@ Antigravity. Solo los instaladores la pasan al generador.
 - **`antigravity`**: alias de tier como escalar (`pro`, `flash` o `flash_lite`);
   `inherit` omite `model` para heredar el de la sesión.
 
+## Perfil de ejecución en IDD
+
+En IDD, `models.yaml` es el suelo: el CLI calcula en cada encargo el perfil con
+el que se lanza el agente, y solo lo sube (REQ-idd-036,
+[ADR 0016](architecture/decisions/0016-perfil-de-ejecucion-calculado-por-el-cli.md)).
+Lo reciben el worker, en el bloque `delegation` de `ospec next`, y
+`review-trust` y `review-correction`, en la petición de `ospec review start` y
+`ospec review correct`. La tabla vive en `internal/iddsession/catalog.json`
+(`execution_profile`):
+
+| Riesgo | Cambio normal | Cambio grande |
+| --- | --- | --- |
+| `passive` | el suelo | el suelo |
+| `standard` | el suelo | el suelo, effort `xhigh` |
+| `high` | `premium`, effort `xhigh` | `premium`, effort `max` |
+
+- Un cambio es grande con más de 10 ficheros, entre los del plan y los del
+  diff, o más de 400 líneas añadidas y borradas en el diff.
+- Los tiers se ordenan `session`, `cheap`, `default` y `premium`, de menor a
+  mayor, y el perfil nunca queda por debajo del suelo: el worker (`session`)
+  pasa a `premium` con riesgo `high`, y los revisores, que ya están en
+  `premium`, solo cambian de effort.
+- El effort usa la escala neutra `low`, `medium`, `high`, `xhigh` y `max`, y
+  falta cuando el perfil no lo sube.
+- Donde el host fija el modelo y el effort al lanzar un agente, la sesión
+  principal le pasa el modelo de ese tier y ese effort, nunca uno por debajo del
+  de la sesión. Donde no, el agente se lanza como está definido.
+- Las fases de SDD siguen con su tier de `models.yaml`.
+
 ## Perfiles locales heredados
 
 Para usar el repositorio directamente en VS Code, sin generar, siguen disponibles
