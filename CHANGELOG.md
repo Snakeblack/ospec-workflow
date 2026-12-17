@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- El roadmap añade E1.156 model-vocabulary-as-data, la estrategia para que el perfil de E1.94 no se quede desfasado cuando los hosts sacan modelos con otros nombres o versiones, delante de E1.80 (model-vocabulary-roadmap)
+
 ## [2.209.1] - 2026-12-17
 
 ### Fixed
