@@ -910,3 +910,58 @@ test("[REQ-idd-035] risk_raise holds a level above passive and its reason, and a
   }
   assert.ok(requirementSection(readSpec(), "REQ-idd-035").includes("`risk_raise`"));
 });
+
+// Execution profile (E1.94, REQ-idd-036)
+
+const PROFILE_CASES = path.join(ROOT, "internal", "testdata", "execution-profile", "cases.json");
+
+test("[REQ-idd-036] the shared corpus fixes the profile of each agent ospec hands work to, never below its floor in models.yaml", () => {
+  const { parseModelsYaml } = require("../hooks/lib/model-tier.js");
+  const { KNOWN_TIERS } = require("./model-resolver.js");
+  const models = parseModelsYaml(fs.readFileSync(path.join(ROOT, "models.yaml"), "utf8"));
+  const { cases } = JSON.parse(fs.readFileSync(PROFILE_CASES, "utf8"));
+  assert.ok(cases.length > 0);
+  for (const entry of cases) {
+    if (entry.agent) assert.strictEqual(entry.floor, models.agents[entry.agent], `${entry.name}: the floor is the agent's tier in models.yaml`);
+    const profile = contract.executionProfile({ level: entry.level, floor: entry.floor, files: entry.files, lines: entry.lines });
+    if (entry.profile === null) {
+      assert.strictEqual(profile, null, entry.name);
+      continue;
+    }
+    const { reason, ...computed } = profile;
+    assert.deepStrictEqual(computed, entry.profile, entry.name);
+    assert.ok(reason.startsWith(`risk ${entry.level}, `), `${entry.name}: ${reason}`);
+    assert.ok(contract.PROFILE_TIERS.indexOf(profile.tier) >= contract.PROFILE_TIERS.indexOf(entry.floor), `${entry.name}: below the floor`);
+  }
+  // The corpus covers each agent IDD hands work to, every level and both sizes.
+  for (const agent of ["idd-worker", "review-trust", "review-correction"]) assert.ok(cases.some((entry) => entry.agent === agent), `the corpus covers ${agent}`);
+  const { large } = contract.EXECUTION_PROFILE;
+  const isLarge = (entry) => entry.files > large.files || entry.lines > large.lines;
+  for (const level of contract.RISK_LEVELS) {
+    for (const size of [false, true]) assert.ok(cases.some((entry) => entry.level === level && isLarge(entry) === size), `${level}${size ? ", large" : ""}`);
+  }
+  // The table ranks the tiers of models.yaml, names only known tiers and effort levels, and only raises.
+  assert.deepStrictEqual([...contract.PROFILE_TIERS].sort(), [...KNOWN_TIERS].sort());
+  assert.deepStrictEqual(Object.keys(contract.EXECUTION_PROFILE.levels), [...contract.RISK_LEVELS]);
+  for (const sizes of Object.values(contract.EXECUTION_PROFILE.levels)) {
+    for (const raise of Object.values(sizes)) {
+      if (raise.tier) assert.ok(contract.PROFILE_TIERS.includes(raise.tier), raise.tier);
+      if (raise.effort) assert.ok(contract.EFFORT_LEVELS.includes(raise.effort), raise.effort);
+    }
+  }
+});
+
+test("[REQ-idd-036] the profile names its reason, and the size of a change counts its plan and its diff once", () => {
+  assert.deepStrictEqual(contract.executionProfile({ level: "high", floor: "session", files: 22, lines: 900 }), {
+    tier: "premium",
+    effort: "max",
+    reason: "risk high, 22 files and 900 lines, large: premium above the floor session, effort max",
+  });
+  assert.deepStrictEqual(contract.executionProfile({ level: "standard", floor: "premium", files: 1, lines: 1 }), {
+    tier: "premium",
+    reason: "risk standard, 1 file and 1 line: the floor premium",
+  });
+  const state = validState({ plan: { paths: ["src/a.js", "src/b.js"], work_units: 1, decision: false, operations: [] } });
+  assert.deepStrictEqual(contract.changeSize(state, { paths: ["src/b.js", "test/b.test.js"], lines: 42 }), { files: 3, lines: 42 });
+  assert.deepStrictEqual(contract.changeSize(state), { files: 2, lines: 0 });
+});

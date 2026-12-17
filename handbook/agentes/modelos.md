@@ -38,7 +38,18 @@ En Codex, cada tier lleva además su esfuerzo de razonamiento (`high` en `premiu
 
 IDD no tiene agentes de fase. El asistente principal, con el modelo de tu sesión, lleva el cambio y también ejecuta la skill `foundation`. Solo los revisores que delega usan su tier: `review-trust` y `review-correction`, ambos `premium`, porque la review es la última barrera antes de cerrar un cambio. En Claude corren con `opus`; en las demás herramientas, con el modelo que asignes a `premium`.
 
-Los agentes `idd-worker`, que construye el cambio cuando el proyecto declara `delegation: auto`, e `idd-explorer`, que con esa misma clave lee el código antes de abrirlo, están en el tier `session`: usan el modelo de tu sesión en todas las herramientas, asignes lo que asignes a los otros tiers. Si quieres que trabajen con otro modelo, asígnaselo a ese tier (`--model session=<modelo>`). Dejarlo sin modelo es lo normal, así que el instalador no te lo pide.
+Los agentes `idd-worker`, que construye el cambio cuando el proyecto declara `delegation: auto`, e `idd-explorer`, que con esa misma clave lee el código antes de abrirlo, están en el tier `session`: parten del modelo de tu sesión en todas las herramientas, asignes lo que asignes a los otros tiers, y el worker sube con el riesgo del cambio, como cuenta la sección siguiente. Si quieres que trabajen con otro modelo, asígnaselo a ese tier (`--model session=<modelo>`). Dejarlo sin modelo es lo normal, así que el instalador no te lo pide.
+
+### El perfil sube con el riesgo
+
+En IDD, el tier de `models.yaml` es el mínimo. Cada vez que ospec entrega trabajo al worker o a un revisor, calcula su perfil (el tier y el esfuerzo) según el riesgo del cambio y su tamaño, y solo lo sube:
+
+| Riesgo del cambio | Cambio normal | Cambio grande |
+| --- | --- | --- |
+| `passive` o `standard` | su tier, sin cambiar el esfuerzo | su tier; en `standard`, esfuerzo `xhigh` |
+| `high` | `premium`, esfuerzo `xhigh` | `premium`, esfuerzo `max` |
+
+Un cambio es grande con más de 10 ficheros o más de 400 líneas cambiadas. Así, el worker de un cambio de riesgo `high` pasa de tu modelo de sesión al de `premium`, y los revisores, que ya están en `premium`, piensan más. Donde tu herramienta deja fijar el modelo y el esfuerzo al lanzar un agente, como Claude Code, el asistente principal los usa; donde no, el agente se lanza como está definido.
 
 ---
 

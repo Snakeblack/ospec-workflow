@@ -15,8 +15,11 @@ const {
   openRotation,
   review,
   BLOCKER,
+  answer,
   recordAnswer,
 } = require("./lib/test-support/ospec-cli.js");
+const fs = require("node:fs");
+const path = require("node:path");
 
 // E1.4 (b2): the trust review on the bounded review lineage (REQ-idd-016).
 
@@ -24,7 +27,7 @@ test("a trust review without blockers satisfies trust-review until the reviewed 
   const root = openRotation(t);
   const started = review(root, "start");
   assert.strictEqual(started.code, 0, started.stderr);
-  const { request_digest: digest, result_contract: contract, ...request } = started.json.review.request;
+  const { request_digest: digest, result_contract: contract, profile, ...request } = started.json.review.request;
   assert.deepStrictEqual(request, {
     lineage_id: started.json.review.lineage_id,
     generation: 1,
@@ -33,6 +36,9 @@ test("a trust review without blockers satisfies trust-review until the reviewed 
     paths: ["src/auth/tokens.js", "src/auth/tokens.test.js", "src/pages.txt"],
   });
   assert.match(digest, /^sha256:[0-9a-f]{64}$/);
+  // The reviewer runs on its floor, premium, with the effort of a change of risk high (E1.94).
+  assert.strictEqual(profile.tier, "premium");
+  assert.strictEqual(profile.effort, "xhigh");
   assert.match(contract, /reviewed/);
 
   const recorded = recordAnswer(root);
@@ -172,4 +178,32 @@ test("a blocker gets one bounded correction validated against its frozen id", (t
   assert.strictEqual(validated.json.review.status, "approved");
   assert.match(validated.json.warnings.join("\n"), /no SubagentStop receipt of review-correction/);
   assert.strictEqual(ospec(root, "check", "--change", "rotate-tokens", "--json").json.verdict, "ready");
+});
+
+// E1.94: the profile each reviewer is launched with (REQ-idd-036), computed on
+// every start and correct from the risk level, the reviewer's floor in
+// models.yaml and the size of the change, outside the request digest.
+test("[REQ-idd-036] review start and review correct return the profile of their agent, recomputed on resume and outside the digest", (t) => {
+  const root = openRotation(t);
+  const started = review(root, "start").json.review.request;
+  assert.deepStrictEqual(started.profile, { tier: "premium", effort: "xhigh", reason: "risk high, 3 files and 4 lines: the floor premium, effort xhigh" });
+  const text = ospec(root, "review", "start", "--change", "rotate-tokens").stdout;
+  assert.match(text, /\ndispatch review-trust \(lens trust\) on: src\/auth\/tokens\.js, src\/auth\/tokens\.test\.js, src\/pages\.txt; profile premium\/xhigh\n/);
+
+  // A resumed review returns the profile the change has now, with the same digest.
+  writeFile(root, "docs/notes.md", "note\n".repeat(500));
+  const resumed = review(root, "start").json.review.request;
+  assert.strictEqual(resumed.request_digest, started.request_digest);
+  assert.deepStrictEqual({ tier: resumed.profile.tier, effort: resumed.profile.effort }, { tier: "premium", effort: "max" });
+  assert.match(resumed.profile.reason, /^risk high, 4 files and 504 lines, large: /);
+  fs.rmSync(path.join(root, "docs"), { recursive: true });
+
+  review(root, "record", "--result", answer(root, [BLOCKER]));
+  writeFile(root, "src/auth/tokens.js", "module.exports = { ttl: 3600, rejectExpired: true };\n");
+  const corrected = review(root, "correct").json.review.validate;
+  assert.strictEqual(corrected.validator, "review-correction");
+  assert.deepStrictEqual({ tier: corrected.profile.tier, effort: corrected.profile.effort }, { tier: "premium", effort: "xhigh" });
+  const again = ospec(root, "review", "start", "--change", "rotate-tokens").stdout;
+  assert.match(again, /\ndispatch review-correction for \S+ on: src\/auth\/tokens\.js; profile premium\/xhigh\n/);
+  assert.strictEqual(review(root, "start").json.review.validate.request_digest, corrected.request_digest);
 });

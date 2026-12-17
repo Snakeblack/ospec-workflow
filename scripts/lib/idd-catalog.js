@@ -9,7 +9,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { ANSWER_RETRACTABLE_SIGNALS, GATES, GATE_STATUSES, INTENT_KINDS, OBLIGATIONS, OBLIGATION_STATUSES, RISK_LEVELS, RISK_TABLE, SIGNALS, SIGNAL_SOURCES } = require("./idd-contract.js");
+const { ANSWER_RETRACTABLE_SIGNALS, EFFORT_LEVELS, EXECUTION_PROFILE, GATES, GATE_STATUSES, INTENT_KINDS, OBLIGATIONS, OBLIGATION_STATUSES, PROFILE_TIERS, RISK_LEVELS, RISK_TABLE, SIGNALS, SIGNAL_SOURCES } = require("./idd-contract.js");
 const { CHECKS_REQUIRED, HOW, WORK_ORDER } = require("./idd-next.js");
 
 const CATALOG_FILE = "internal/iddsession/catalog.json";
@@ -36,6 +36,15 @@ function iddCatalog() {
     // the ask-open-facts step of the session hooks (E1.51).
     risk_levels: [...RISK_LEVELS],
     risk_table: { kinds: { ...RISK_TABLE.kinds }, signals: { ...RISK_TABLE.signals } },
+    // The execution profile of an agent ospec hands work to (E1.94): the
+    // tiers and the effort levels from the lowest, the size above which a
+    // change is large and what each level raises.
+    execution_profile: {
+      tiers: [...PROFILE_TIERS],
+      effort_levels: [...EFFORT_LEVELS],
+      large: { ...EXECUTION_PROFILE.large },
+      levels: Object.fromEntries(Object.entries(EXECUTION_PROFILE.levels).map(([level, sizes]) => [level, { normal: { ...sizes.normal }, large: { ...sizes.large } }])),
+    },
     // The signals the user's answer may retract (#416, E1.58, E1.50): the
     // step line of the obligation one derives names that way out.
     answer_retractable_signals: [...ANSWER_RETRACTABLE_SIGNALS],

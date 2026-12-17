@@ -4843,11 +4843,12 @@ MUST carry a `delegation` block when the next step is `satisfy-obligation`
 for an obligation other than `trust-review` and `living-doc`, which `close`
 confirms, the kind of the change is not `docs` and its risk level is not
 `passive` (REQ-idd-035). The block MUST hold `agent`,
-`idd-worker`, and `how`, which MUST say that the main session, where the host
+`idd-worker`, `how`, which MUST say that the main session, where the host
 has subagents, reads `references/delegation.md` of the `idd` skill and hands
 the build to that agent with only the change id, and that a session that
-already is that worker builds where it is. The text output MUST print it as a
-`delegate:` line.
+already is that worker builds where it is, and `profile`, the execution
+profile the worker is launched with (REQ-idd-036). The text output MUST print
+it as a `delegate:` line that ends with that profile.
 
 The reading of the code before a change opens (rule 1 of the protocol) is
 handed over under the same key. With `delegation: auto`, `ospec next` without
@@ -4880,7 +4881,8 @@ close with the same evidence whoever built it.
 
 - GIVEN `delegation: auto` and a bug whose plan is declared
 - WHEN `ospec next` runs
-- THEN it MUST return `delegation` with the agent `idd-worker` and its `how`
+- THEN it MUST return `delegation` with the agent `idd-worker`, its `how` and
+  its `profile`
 - AND the rest of the result MUST be the one `delegation: off` gives
 
 #### Scenario: Next hands the reading before a change to the explorer
@@ -4989,3 +4991,70 @@ diff.
   `public-contract` and the level is `high`
 - WHEN the diff drops that path and `ospec check` runs again
 - THEN the level MUST still be `high`
+
+### Requirement: Execution Profile {#REQ-idd-036}
+
+Every agent ospec hands work to on a change, the trust reviewer and the
+correction validator of REQ-idd-016 and the worker of REQ-idd-034, MUST
+receive an execution profile, which the CLI computes on every read from the
+state and the diff and the agent MUST NOT be asked to judge. The profile MUST
+hold `tier`, `effort` only when it raises it, and `reason`, which names the
+risk level, the size and the floor. Its `tier` MUST be the agent's tier in the
+`models.yaml` beside the CLI, its floor, unless the table raises it above:
+tiers rank `session`, `cheap`, `default` and `premium` from the lowest, and a
+floor `models.yaml` does not give counts as `session`. No profile MUST be
+below its floor. The effort uses the neutral scale `low`, `medium`, `high`,
+`xhigh` and `max`.
+
+A change is large with more than 10 files, the union of the paths of its plan
+and of its diff, or more than 400 lines its diff adds and deletes. For risk
+`passive` (REQ-idd-035), and `standard` when the change is not large, the
+profile MUST be the floor with no effort; for `standard` and large, the floor
+with effort `xhigh`; for `high`, tier `premium` with effort `xhigh`, or `max`
+when the change is large. The table MUST be the one of the catalog in
+`internal/iddsession/catalog.json` (`execution_profile`), and a corpus in
+`internal/testdata/execution-profile/` MUST fix the profile of each agent at
+each level and size. The model raises a profile only through the risk level,
+with `ospec record risk`, which never lowers it; the profile MUST NOT be
+stored in the state.
+
+`ospec review start` and `ospec review correct` MUST return the profile of
+their agent as `profile` of the review request and of the validation request,
+computed from the candidate tree's diff against the base. It MUST stay outside
+`request_digest`, so a review start that resumes a review in progress returns
+the profile of the current state with the same digest. The text output MUST
+end each `dispatch` line with `; profile <tier>/<effort>`, or `; profile
+<tier>` without an effort, and the `how` of `trust-review` MUST say to
+dispatch the reviewer with the returned profile as `references/delegation.md`
+of the `idd` skill says. The worker's profile counts the working diff,
+read only when the `delegation` block is returned, and the paths of the plan,
+since the build is handed over before the diff exists.
+
+The main session MUST launch the agent with the model of the profile's tier
+and its effort where the host sets them at launch, never with an effort below
+the session's; a host that sets neither launches the agent as defined, with no
+warning. The `--effort` of `ospec auto start` stays the effort of the headless
+session, and the profile only decides the one of the agents it launches.
+
+#### Scenario: The corpus fixes the profile of each agent
+
+- GIVEN the cases of `internal/testdata/execution-profile/cases.json`
+- WHEN the CLI computes the profile of each one
+- THEN it MUST give its tier and effort
+- AND the floor of each case that names an agent MUST be that agent's tier in
+  `models.yaml`, and no tier MUST rank below it
+
+#### Scenario: A change of risk high raises the worker
+
+- GIVEN `delegation: auto` and a bug of risk `high` whose diff is not large
+- WHEN `ospec next` runs
+- THEN `delegation.profile` MUST hold tier `premium` above the floor
+  `session` and effort `xhigh`
+- AND the `delegate:` line MUST end with `; profile premium/xhigh`
+
+#### Scenario: A resumed review returns the current profile
+
+- GIVEN a trust review in progress on a change of risk `high`
+- WHEN the diff grows past 400 lines and `ospec review start` runs again
+- THEN the request MUST carry the same `request_digest`
+- AND its profile MUST hold tier `premium` and effort `max`

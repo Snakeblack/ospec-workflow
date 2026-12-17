@@ -77,7 +77,7 @@
     {
       "id": "trust-review",
       "evidence": "frozen-review",
-      "how": "ospec review start --change {change}, dispatch review-trust on the returned paths, then ospec review record --change {change} --result '<findings json>'"
+      "how": "ospec review start --change {change}, dispatch review-trust on the returned paths with the returned profile, as references/delegation.md of the idd skill says, then ospec review record --change {change} --result '<findings json>'"
     },
     {
       "id": "adr-impact-declaration",
@@ -148,6 +148,47 @@
       "public-contract": "high",
       "persistent-data": "high",
       "security-boundary": "high"
+    }
+  },
+  "execution_profile": {
+    "tiers": [
+      "session",
+      "cheap",
+      "default",
+      "premium"
+    ],
+    "effort_levels": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "large": {
+      "files": 10,
+      "lines": 400
+    },
+    "levels": {
+      "passive": {
+        "normal": {},
+        "large": {}
+      },
+      "standard": {
+        "normal": {},
+        "large": {
+          "effort": "xhigh"
+        }
+      },
+      "high": {
+        "normal": {
+          "tier": "premium",
+          "effort": "xhigh"
+        },
+        "large": {
+          "tier": "premium",
+          "effort": "max"
+        }
+      }
     }
   },
   "answer_retractable_signals": [

@@ -58,7 +58,7 @@ const { classifyContractPaths } = require("./lib/idd-contracts.js");
 const { addEntry, changelogEntry, proposeRelease, replaceUnreleasedEntry, unreleasedEntry } = require("./lib/idd-changelog.js");
 const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./lib/idd-close.js");
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
-const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, counterproofDetects, delegatedAnswers, isIntentAmbiguous, riskOf } = require("./lib/idd-contract.js");
+const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, changeSize, counterproofDetects, delegatedAnswers, executionProfile, isIntentAmbiguous, riskOf } = require("./lib/idd-contract.js");
 const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, runCommand } = require("./lib/idd-exec.js");
 const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
@@ -98,6 +98,7 @@ const {
   startTrustReview,
   validateTrustCorrection,
 } = require("./lib/idd-review.js");
+const { resolveModelTier } = require("./hooks/lib/model-tier.js");
 const { IddImpactError, matchImpact } = require("./lib/idd-impact.js");
 const { readReceipt } = require("./lib/review-receipt.js");
 const { unverifiedGateWarnings, unverifiedRetractWarnings, workspaceTurn } = require("./lib/turn-fence.js");
@@ -1712,8 +1713,8 @@ async function review(root, positionals, values) {
   );
   const lineage = currentReview(state);
   const summary = { lineage_id: lineage.lineage_id, generation: lineage.generation, status: lineage.status };
-  if (outcome.request) summary.request = outcome.request;
-  if (outcome.validate) summary.validate = outcome.validate;
+  if (outcome.request) summary.request = profiled(state, outcome.request, outcome.request.reviewer, trees.numstat);
+  if (outcome.validate) summary.validate = profiled(state, outcome.validate, outcome.validate.validator, trees.numstat);
   if (lineage.findings.length) summary.findings = lineage.findings.map(({ id, severity, summary: text, blocking }) => ({ id, severity, summary: text, blocking }));
   const correction = advisoryCorrection(state, lineage);
   if (correction) summary.correction = { kind: "advisory", status: correction.status, finding_ids: correction.finding_ids };
@@ -1726,6 +1727,20 @@ async function review(root, positionals, values) {
     ...checkVerdict(state, { checks: context.checks, candidateCommand: context.candidateCommand, livingDoc: readLivingDoc(root, state) }),
     next: nextAfterWrite(root, state),
   };
+}
+
+// The floor of an agent's execution profile (E1.94): its tier in the
+// models.yaml beside this CLI, "unknown" when that file cannot be read.
+function agentFloor(agent) {
+  return resolveModelTier(agent, path.resolve(__dirname, ".."));
+}
+
+// A review or validation request with the profile its agent is launched with
+// (E1.94, REQ-idd-036): computed from the current state and the candidate
+// tree's diff on every start and correct, outside the request digest.
+function profiled(state, request, agent, numstat) {
+  const diffSize = { paths: numstat.map((entry) => entry.path), lines: numstat.reduce((sum, entry) => sum + entry.added + entry.deleted, 0) };
+  return { ...request, profile: executionProfile({ level: riskOf(state)?.level, floor: agentFloor(agent), ...changeSize(state, diffSize) }) };
 }
 
 // The knowledge references of an open change (E3.2, REQ-idd-021): those of the
@@ -1848,9 +1863,28 @@ function nextDelegation(root) {
   }
 }
 
+// The profile an agent is launched with, as the end of its line (E1.94).
+function describeProfile(profile) {
+  return profile ? `; profile ${profile.tier}${profile.effort ? `/${profile.effort}` : ""}` : "";
+}
+
 // Who works the step, when ospec next delegates it.
 function describeDelegation(next) {
-  return next.delegation ? [`delegate: ${next.delegation.agent}: ${next.delegation.how}`] : [];
+  return next.delegation ? [`delegate: ${next.delegation.agent}: ${next.delegation.how}${describeProfile(next.delegation.profile)}`] : [];
+}
+
+// What the worker's profile reads (E1.94): its floor and the size of the
+// working diff; a diff git cannot read leaves the plan alone.
+function workerContext(root, state, agent) {
+  let diffSize = { paths: [], lines: 0 };
+  try {
+    const diff = readGitDiff(root, { base: diffBase({}, state) });
+    const lines = diff.paths.reduce((sum, file) => sum + (diff.addedLines[file]?.length || 0) + (diff.removedLines[file]?.length || 0), 0);
+    diffSize = { paths: diff.paths, lines };
+  } catch (error) {
+    if (!(error instanceof IddWorkspaceError)) throw error;
+  }
+  return { workerFloor: agentFloor(agent), diffSize };
 }
 
 // The next step of one change with everything `ospec next` adds to it: the
@@ -1859,11 +1893,14 @@ function describeDelegation(next) {
 // Every command that writes a change returns it (E4.15), so `ospec next` is
 // needed only to resume.
 function changeNext(root, state) {
-  const bare = nextForChange(state);
+  const delegation = nextDelegation(root);
+  const bare = nextForChange(state, delegation);
   // The project's files feed the foundation suggestion, read only on the
   // steps that offer it (E4.10).
   const projectFiles = FOUNDATION_STEPS.includes(bare.next_step.action) ? readProjectFiles(root) : undefined;
-  const context = { knowledge: changeKnowledge(root, state), projectFiles, ...nextTeamContext(root), ...nextDelegation(root), ...answerRetract(root, state, bare.next_step) };
+  // The worker's profile reads the diff only when the build is handed over.
+  const worker = bare.delegation ? workerContext(root, state, bare.delegation.agent) : {};
+  const context = { knowledge: changeKnowledge(root, state), projectFiles, ...nextTeamContext(root), ...delegation, ...worker, ...answerRetract(root, state, bare.next_step) };
   // Intent gates and change selection do not depend on configuration.
   if (bare.next_step.action !== "satisfy-obligation" || !CHECKS_REQUIRED.includes(bare.next_step.obligation)) return nextForChange(state, context);
   return nextForChange(state, { ...context, ...readProjectContext(root) });
@@ -2336,12 +2373,12 @@ function describeReview(result) {
   const { review } = result;
   const lines = [`review ${review.generation} (${review.status}) of ${result.change}`];
   if (review.request) {
-    lines.push(`dispatch ${review.request.reviewer} (lens ${review.request.lens}) on: ${review.request.paths.join(", ")}`);
+    lines.push(`dispatch ${review.request.reviewer} (lens ${review.request.lens}) on: ${review.request.paths.join(", ")}${describeProfile(review.request.profile)}`);
     lines.push(`hand it request_digest ${review.request.request_digest} and: ${review.request.result_contract}`);
     lines.push(`then: ospec review record --change ${result.change} --result '{"request_digest":"...","reviewed":[...],"findings":[...]}'`);
   }
   if (review.validate) {
-    lines.push(`dispatch ${review.validate.validator} for ${review.validate.finding_ids.join(", ")} on: ${review.validate.paths.join(", ")}`);
+    lines.push(`dispatch ${review.validate.validator} for ${review.validate.finding_ids.join(", ")} on: ${review.validate.paths.join(", ")}${describeProfile(review.validate.profile)}`);
     for (const finding of review.validate.findings || []) lines.push(`${finding.id} is resolved when: ${finding.acceptance_criteria}`);
     lines.push(`hand it request_digest ${review.validate.request_digest} and: ${review.validate.result_contract}`);
     lines.push(`then: ospec review validate --change ${result.change} --result '{"request_digest":"...","reviewed":[...],"outcomes":[...],"regression":{...}}'`);
