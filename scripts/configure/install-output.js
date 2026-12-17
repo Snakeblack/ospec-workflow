@@ -19,6 +19,7 @@
 
 const { TARGET_APPS } = require("./install-engine.js");
 const { KNOWN_TIERS, SESSION_TIER } = require("../lib/model-resolver.js");
+const { unlistedNotice } = require("../lib/user-models.js");
 
 const VERBOSE_FLAG = "--verbose";
 
@@ -199,6 +200,7 @@ function reportBuildFailure(reporter, result) {
 // unassigned tier does on this host.
 function reportModels(reporter, prepared, host) {
   if (prepared.warning) reporter.err.write(`aviso: ${prepared.warning}\n`);
+  for (const entry of prepared.unlisted || []) reporter.err.write(`aviso: ${unlistedNotice(host, entry)}\n`);
   const fallback = host === "claude" || host === "antigravity" ? "alias por defecto" : "heredado";
   reporter.set("Modelos", KNOWN_TIERS.map((tier) => `${tier} ${prepared.userModels[tier] || (tier === SESSION_TIER ? "heredado" : fallback)}`).join(" · "));
   if (prepared.unassigned.length) {

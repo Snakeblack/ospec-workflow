@@ -48,7 +48,7 @@
       "summary": "Genera cada target desde la fuente canónica con una transformación pura.",
       "evidence": ["scripts/configure/cli.js:3", "scripts/lib/target-transform.js:9"],
       "paths": ["scripts/configure/**", "scripts/lib/target-*.js"],
-      "knowledge": { "adrs": ["0001", "0010"], "scenarios": ["offline-operation", "target-parity"], "constraints": ["architecture.deployment"] }
+      "knowledge": { "adrs": ["0001", "0010", "0017"], "scenarios": ["offline-operation", "target-parity"], "constraints": ["architecture.deployment"] }
     },
     {
       "id": "hooks",

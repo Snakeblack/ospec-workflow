@@ -63,6 +63,10 @@ npm run setup:codex -- --model premium=<modelo> --model default=<modelo> --model
 
 O con el instalador guiado (`npm run setup:tui`), que te pide el modelo de cada tier en pantalla. La asignación se guarda en tu configuración de usuario (`~/.config/ospec/models.yaml`, o `%APPDATA%\ospec\models.yaml` en Windows) y también puede sustituir un alias de Claude. Un tier sin modelo no fija ninguno, así que el agente hereda el modelo de la sesión.
 
+Un nombre que tu herramienta no conoce nunca bloquea la instalación: el agente usa el modelo de tu sesión. En Antigravity se escribe cualquier alias de tier, también uno que ospec aún no conoce, y un identificador concreto de modelo se omite, porque Antigravity descarta el agente que lo lleva. En OpenCode, el instalador consulta `opencode models` y omite, con un aviso, el modelo que no aparece.
+
+Cuando tu herramienta retira un modelo, `ospec doctor` te lo dice con el arreglo, por ejemplo `npm run setup:opencode -- --model premium=<nuevo>`. Lo comprueba en OpenCode, con la lista de `opencode models`, y en Antigravity, con sus alias conocidos; el resto de herramientas no listan sus modelos, así que ahí solo informa.
+
 La disponibilidad de cada modelo y la autenticación dependen de tu herramienta, no de ospec.
 
 ---

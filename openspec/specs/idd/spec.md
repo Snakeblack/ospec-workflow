@@ -2939,6 +2939,21 @@ The checks MUST cover at least:
   `agent-files` (`warn` when `chat.agentFilesLocations` names a directory inside
   the plugin) and, for the first registered build, `runtime`, `markers`,
   `router`, `budget`, `hooks` and `engram` as above.
+- `models`, for every checked host, `claude` included, whose models the user's
+  map (REQ-install-020) assigns, and for no other (E1.156): the host's entry in
+  `scripts/lib/model-vocabulary.js` decides how. A host whose CLI lists its
+  models runs that command, which only reads (`opencode models` for
+  `opencode`), without a shell and within 30 s, and compares the name before
+  any `#` variant exactly; a host with known aliases (`antigravity`, whose
+  `agy models` lists concrete IDs and not its aliases) compares the lowercase
+  name with them. Each assigned model the host lacks is a `warn` with the tier
+  as `subject`, a cause naming the host, the tier and the model, and
+  `npm run setup:<target> -- --model <tier>=<new>` as the action; with none
+  missing the check is `ok`. A host that cannot list its models (`claude`,
+  `codex`, `cursor`, `vscode`, `github-copilot`), or whose command is missing,
+  fails, times out, lists nothing or is a Windows `.cmd` shim, is `info` and
+  never `warn` or `error`. A map that cannot be read is one `runtime` `models`
+  `warn`, with the reason and the fix, and assigns no model to check.
 - With the checkout, `install-drift` covers every installed host, and the
   VS Code build's version counts as its installation.
 - `project` also reports `codex-repo` when the project has a repository Codex
@@ -2978,6 +2993,16 @@ The checks MUST cover at least:
   file in a real directory, that `idd-change` reports as `error` (not JSON,
   invalid against the schema, or declaring another change) MUST move: a
   symlink stays `error`, and nothing else in the project changes
+
+#### Scenario: A model the host no longer lists is a warning with the fix
+
+- GIVEN the user's map assigns `zai/glm-4` to the `cheap` tier of OpenCode and
+  `opencode models` does not list it
+- WHEN `ospec doctor` runs
+- THEN `models` for `opencode`, subject `cheap`, MUST be `warn` with
+  `npm run setup:opencode -- --model cheap=<new>` as the action
+- AND the exit code MUST be 0
+- AND without `opencode` on the PATH the same check MUST be `info`
 
 #### Scenario: An outdated installation is a warning
 
@@ -4384,12 +4409,13 @@ where its account lacks `--mode auto`), which the run's first line MUST say.
 `--effort <level>` MUST be a level its host lists, compared as given, and
 every turn of the run, after `resume` too, MUST carry it as the host takes it:
 `low`, `medium`, `high`, `xhigh` or `max` as `--effort` in Claude Code;
-`minimal`, `low`, `medium`, `high` or `xhigh` as
+`minimal`, `low`, `medium`, `high`, `xhigh`, `max` or `ultra` as
 `-c model_reasoning_effort=<level>`, before `resume`, in Codex; `none`,
 `minimal`, `low`, `medium`, `high`, `xhigh` or `max` as `--reasoning-effort`
 in GitHub Copilot; and `none`, `low`, `medium`, `high`, `xhigh` or `max` as
 `--effort` in Antigravity. Cursor and OpenCode, whose model names carry the
-effort, take none. Without `--effort` no turn MUST carry one, and an empty
+effort, take none. Each host's levels are data in its entry of
+`scripts/lib/model-vocabulary.js` (E1.156). Without `--effort` no turn MUST carry one, and an empty
 `--effort` MUST be a usage error. Its environment MUST NOT hold `OSPEC_AUTO_RUN` nor the markers
 of a Claude Code session that launched the conductor; each turn's MUST hold
 `OSPEC_AUTO_SESSION` with the absolute path of the run's directory, for ospec's

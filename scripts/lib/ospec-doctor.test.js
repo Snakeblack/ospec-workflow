@@ -140,6 +140,30 @@ test("a clean project with no host installed passes and reports the runtime", as
   assert.ok(DOCTOR_TARGETS.includes("claude"));
 });
 
+// E1.156: Claude Code does not list its models, so the map is only reported.
+test("Claude Code: models in the map are an info, never a warning; without them there is no check", async (t) => {
+  const env = setup(t);
+  installClaude(env.home);
+  assert.equal(find(await doctor(env), "claude", "models"), undefined);
+  write(path.join(env.home, ".config", "ospec", "models.yaml"), "claude:\n  premium: fable\n");
+  const check = find(await doctor(env), "claude", "models");
+  assert.equal(check.status, "info");
+  assert.match(check.detail, /Claude Code does not list its models from its CLI/);
+});
+
+test("a map of models that cannot be read warns once, with the fix, and leaves the rest of the doctor", async (t) => {
+  const env = setup(t);
+  installClaude(env.home);
+  write(path.join(env.home, ".config", "ospec", "models.yaml"), "claude:\n  wrongtier: fable\n");
+  const result = await doctor(env);
+  const check = find(result, "runtime", "models");
+  assert.equal(check.status, "warn");
+  assertActionable(check);
+  assert.match(check.cause, /unknown tier "wrongtier"/);
+  assert.match(check.action, /models\.yaml/);
+  assert.equal(find(result, "claude", "models"), undefined, "an ignored map assigns no model to check");
+});
+
 test("an interrupted write is reported for recovery and the doctor writes nothing", async (t) => {
   const env = setup(t);
   write(path.join(env.root, "idd", "add-export", "state.yaml.bak"), OPEN_STATE);

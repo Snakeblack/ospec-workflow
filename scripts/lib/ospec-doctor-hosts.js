@@ -12,10 +12,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { BROKEN_GLOBAL_INSTRUCTIONS_GLOB, opencodeConfigDir } = require("./opencode-config.js");
+const { knownAlias, listHostModels, modelVocabulary, unlistedModels, writableModel } = require("./model-vocabulary.js");
 const HOOK_PROBE_TIMEOUT_MS = 5000;
 
 // The label and the setup script of each host, as the installers name them.
 const HOST_SETUP = {
+  claude: { label: "Claude Code", script: "setup:claude" },
   codex: { label: "Codex", script: "setup:codex" },
   cursor: { label: "Cursor", script: "setup:cursor" },
   antigravity: { label: "Antigravity", script: "setup:antigravity" },
@@ -570,6 +572,54 @@ function hostChecks(target, host, context, add) {
     antigravitySandboxCheck(context, add);
   }
   if (context.memoryCheck) context.memoryCheck(target, add);
+  modelsCheck(target, context, add);
+}
+
+// E1.156: the models of the user's map for a host (`context.userModels`),
+// checked against what the host has today, only when the map assigns it some.
+// A host that lists its models runs that read-only command; one with known
+// aliases is compared with them; any other cannot be checked. A name the host
+// lacks never blocks, so the finding is a warning with the fix.
+function modelsCheck(target, context, add) {
+  const assigned = context.userModels?.[target] || {};
+  if (!Object.keys(assigned).length) return;
+  const fix = (tier, source) => `Run \`npm run ${HOST_SETUP[target].script} -- --model ${tier}=<new>\` in the ospec-workflow checkout with a model ${source}.`;
+  const vocabulary = modelVocabulary(target);
+  if (vocabulary.aliases) {
+    const unknown = Object.entries(assigned).filter(([, model]) => !knownAlias(target, model));
+    for (const [tier, model] of unknown) {
+      add({
+        id: "models",
+        subject: tier,
+        status: "warn",
+        cause: `${model}, the ${label(target)} model of tier ${tier}, is not one of the aliases ospec knows (${vocabulary.aliases.join(", ")})${writableModel(target, model) === null ? "; it is not an alias either, so the agents of that tier carry no model and use the session model" : `; ${label(target)} may not resolve it`}`,
+        action: fix(tier, `among ${vocabulary.aliases.join(", ")}`),
+      });
+    }
+    if (!unknown.length) add({ id: "models", status: "ok", detail: "known aliases" });
+    return;
+  }
+  if (!vocabulary.list) {
+    add({ id: "models", status: "info", detail: `${label(target)} does not list its models from its CLI, so the models of the map are not checked` });
+    return;
+  }
+  const listing = listHostModels(target, { env: context.env, platform: context.platform, spawn: context.spawn });
+  if (listing.unavailable) {
+    add({ id: "models", status: "info", detail: `${listing.unavailable}; the models of the map are not checked` });
+    return;
+  }
+  const command = `\`${[vocabulary.list.bin, ...vocabulary.list.args].join(" ")}\``;
+  const missing = unlistedModels(target, assigned, listing.models);
+  for (const { tier, model } of missing) {
+    add({
+      id: "models",
+      subject: tier,
+      status: "warn",
+      cause: `${command} no longer lists ${model}, the ${label(target)} model of tier ${tier}, so the agents of that tier name a model ${label(target)} does not have`,
+      action: fix(tier, `${command} lists`),
+    });
+  }
+  if (!missing.length) add({ id: "models", status: "ok", detail: `listed by ${command}` });
 }
 
 // --- project and checkout -----------------------------------------------------
@@ -676,4 +726,5 @@ module.exports = {
   hostChecks,
   hostsWithoutSdd,
   installDriftChecks,
+  modelsCheck,
 };

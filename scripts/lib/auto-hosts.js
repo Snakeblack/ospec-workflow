@@ -9,7 +9,8 @@
 // permission policy (scripts/lib/auto-permission.js), which only make ospec's
 // guard stricter. A host is listed in HOSTS once a run closed a change on it
 // live; any other names why it cannot run. A host whose CLI takes an effort
-// lists its levels in `efforts`, and each turn carries the run's effort.
+// lists its levels in `efforts`, read from its entry in model-vocabulary.js,
+// and each turn carries the run's effort.
 
 const fs = require("node:fs");
 const os = require("node:os");
@@ -18,14 +19,13 @@ const path = require("node:path");
 const { REQUESTS_FILE, SESSION_ENV } = require("./auto-permission.js");
 const { resolveBinFromPath, isWindowsInteropPath } = require("./claude-bin.js");
 const { resolveClaudeExecutable, runProcess, summarizeTurn } = require("./headless-session.js");
+const { modelVocabulary } = require("./model-vocabulary.js");
 
 const HOSTS = Object.freeze(["claude", "cursor", "opencode", "codex", "github-copilot", "antigravity"]);
 const UNAVAILABLE = Object.freeze({
   vscode: "VS Code has no headless mode: its agent runs only inside the editor",
 });
 const TURN_TIMEOUT_MS = 60 * 60 * 1000;
-// The levels `claude --help` lists for --effort.
-const CLAUDE_EFFORTS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
 // What the session that launched the conductor leaves in the environment: the
 // markers of a running Claude Code session, which a nested `claude -p` would
 // take as its own, and the run's mark, which only the conductor's call holds.
@@ -138,7 +138,7 @@ function createClaudeHost({ model = null, effort = null, baseEnv = process.env, 
     return `claude --resume ${sessionId}`;
   }
 
-  return { name: "claude", reportsCost: true, reviewsActions: true, efforts: CLAUDE_EFFORTS, resolve, turn, resumeCommand };
+  return { name: "claude", reportsCost: true, reviewsActions: true, efforts: modelVocabulary("claude").efforts, resolve, turn, resumeCommand };
 }
 
 function createHost(name, options) {

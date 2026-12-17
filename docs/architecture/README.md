@@ -28,5 +28,6 @@ El modelo de los registros es `ospec-decision-record/v1` ([E2.4](../roadmaps/har
 | [0014](decisions/0014-construccion-delegada-en-un-worker.md) | La construcción de un cambio se delega en un worker por decisión del CLI (enmienda el principio 4 del roadmap) |
 | [0015](decisions/0015-lectura-previa-delegada-en-un-explorador.md) | La lectura previa de un cambio se delega en un explorador de solo lectura (enmienda 0014) |
 | [0016](decisions/0016-perfil-de-ejecucion-calculado-por-el-cli.md) | El perfil de ejecución de cada agente lo calcula el CLI y solo sube (enmienda 0014) |
+| [0017](decisions/0017-vocabulario-de-modelos-como-dato.md) | El vocabulario de modelos de cada host es un dato y un nombre desconocido nunca bloquea (amplía E4.12) |
 
 La referencia técnica de detalle sigue en [`../harness-runtime.md`](../harness-runtime.md), [`../target-capabilities.md`](../target-capabilities.md), [`../sdd-routing.md`](../sdd-routing.md), [`../sdd-fases.md`](../sdd-fases.md) y `openspec/specs/`. La arquitectura objetivo del programa K1–K12 está [archivada](../roadmaps/archive/2026-10-03-arquitectura/README.md): es historia, no la arquitectura vigente.

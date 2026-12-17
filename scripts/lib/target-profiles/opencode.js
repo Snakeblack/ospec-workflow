@@ -94,7 +94,8 @@ module.exports = {
   // Named ${input:x} -> positional $1/$2 (opencode has no named args); ${input} -> $ARGUMENTS.
   commandVars: { style: "positional" },
 
-  // Inject provider/model slugs from models.yaml (opencode column).
+  // The user's provider/model for each tier (E4.12); the installer leaves out
+  // one that `opencode models` does not list (model-vocabulary.js).
   model: { format: "provider-slug" },
   nativeModelFields: ["variant"],
   nativeModelDefaults: { variant: "" },

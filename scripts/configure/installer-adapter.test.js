@@ -67,7 +67,8 @@ test("v3 validation accepts free-text models and rejects unknown tiers, bad text
     validateRequest({ version: PROTOCOL_VERSION, target: "antigravity", models: { premium: "PRO", default: "INHERIT", cheap: "flash_lite" } }, plan).models,
     { premium: "pro", default: "inherit", cheap: "flash_lite" },
   );
-  assert.throws(() => validateRequest({ version: PROTOCOL_VERSION, target: "antigravity", models: { premium: "gemini-4-neon-high" } }, plan), /pro, inherit, flash, flash_lite/);
+  // E1.156: a name outside the known aliases is not refused; the generator leaves out what it cannot write.
+  assert.deepEqual(validateRequest({ version: PROTOCOL_VERSION, target: "antigravity", models: { premium: "Gemini-4-Neon-High" } }, plan).models, { premium: "gemini-4-neon-high" });
   const inheritedPlan = { ...plan, targets: [...plan.targets, { id: "legacy", inherited: true, tiers: [] }] };
   assert.throws(() => validateRequest({ version: PROTOCOL_VERSION, target: "legacy", models: { premium: "x" } }, inheritedPlan), /inherits/);
   assert.throws(() => validateRequest({ ...request, version: 2 }, plan), /schema/);

@@ -62,11 +62,13 @@ function createFakeTree(files = {}) {
 const WRAPPER = 'node "./scripts/hooks/ospec-antigravity-hook.js"';
 const MANIFEST_JSON = JSON.stringify({ name: "ospec-workflow", version: "2.186.0", description: "Workflow.", logo: "assets/logo.svg" });
 
+// A tier alias ospec does not know yet (E1.156) is still an alias: it passes.
 test("validate-antigravity passes for a valid generated tree", () => {
   const fakeFs = createFakeTree({
     ".antigravity-plugin/plugin.json": MANIFEST_JSON,
     "assets/logo.svg": "<svg/>",
     "agents/sdd-apply.agent.md": "---\nname: sdd-apply\ndescription: Apply.\ntools: ['read_file', 'write_file', 'edit_file', 'run_command']\n---\nbody",
+    "agents/sdd-init.agent.md": "---\nname: sdd-init\ndescription: Init.\ntools: ['read_file']\nmodel: flash_ultra\n---\nbody",
     "agents/review-trust.agent.md": "---\nname: review-trust\ndescription: Trust.\ntools: ['read_file']\nmainAgent: false\nsubagent: true\nmodel: pro\ncommandExecutionPolicy: off\ninheritMcp: false\n---\nbody",
     "rules/agent-rules.instructions.md": "---\ntrigger: always_on\n---\n# Rules",
     "rules/sdd-openspec.instructions.md": "---\ntrigger: glob\nglobs: \"**/openspec/**\"\n---\n# OpenSpec",
@@ -146,7 +148,7 @@ test("validate-antigravity rejects bad agent tools, invalid model, broken review
     }),
   });
   const joined = validate(path.resolve("/dist"), { fs: fakeFs }).errors.join("\n");
-  for (const re of [/missing required string field: version/, /unsupported manifest key: agents/, /logo asset missing/, /forbidden target residue.*commands/, /forbidden target residue.*\.mcp\.json/, /description/, /unsupported Antigravity tool: grep_search/, /invalid Antigravity model tier/, /mainAgent: false/, /inheritMcp: false/, /commandExecutionPolicy: off/, /tools: \['read_file'\]/, /prefixed with \*\*\//, /\$\{input:/]) {
+  for (const re of [/missing required string field: version/, /unsupported manifest key: agents/, /logo asset missing/, /forbidden target residue.*commands/, /forbidden target residue.*\.mcp\.json/, /description/, /unsupported Antigravity tool: grep_search/, /not an Antigravity tier alias: gemini-4-neon-high/, /mainAgent: false/, /inheritMcp: false/, /commandExecutionPolicy: off/, /tools: \['read_file'\]/, /prefixed with \*\*\//, /\$\{input:/]) {
     assert.match(joined, re);
   }
 });

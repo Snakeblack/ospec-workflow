@@ -36,7 +36,8 @@ npm run setup:tui    # un campo por tier en el instalador guiado
 ```
 
 - El modelo se escribe tal como lo nombra el host: texto libre de una línea, de
-  hasta 200 caracteres. ospec no lo compara con ningún catálogo.
+  hasta 200 caracteres. ospec no lo compara con ningún catálogo propio, y un
+  nombre que el host no conoce nunca bloquea la instalación.
 - `--model <tier>=` (vacío) quita el modelo de ese tier.
 - `--model session=<modelo>` da un modelo propio al tier `session`. Sin él
   hereda, que es su estado normal: el instalador no lo cuenta entre los tiers
@@ -44,10 +45,16 @@ npm run setup:tui    # un campo por tier en el instalador guiado
 - Con `--dry-run`, los flags valen solo para esa ejecución y no se guardan.
 - En Claude, `--model` sustituye el alias del tier (por ejemplo,
   `--model premium=fable`). Sin asignación, Claude usa los alias de `models.yaml`.
-- En Antigravity, `--model` acepta solo los cuatro alias nativos de tier
-  (`pro`, `inherit`, `flash`, `flash_lite`, sin distinguir mayúsculas); cualquier
-  ID concreto de modelo se rechaza porque el cargador de Antigravity descarta el
-  agente. Sin asignación, usa los alias de `models.yaml` (`pro` / `inherit` /
+- En OpenCode, el instalador consulta `opencode models`: un modelo que no
+  aparece en esa lista no se escribe, sus agentes usan el modelo de la sesión y
+  el instalador lo avisa con el arreglo. La variante tras `#` no cuenta, porque
+  la lista no la trae. Si no puede consultarla, escribe el nombre tal cual.
+- En Antigravity, `--model` guarda el alias en minúsculas. Se escribe si tiene
+  forma de alias (letras y `_`), también uno que ospec aún no conoce, así que un
+  tier nuevo del host se asigna sin esperar a una versión de ospec. Un ID
+  concreto, como `gemini-4-neon-high`, no se escribe, porque el cargador de
+  Antigravity descarta el agente que lo lleva: el agente usa el modelo de la
+  sesión. Sin asignación, usa los alias de `models.yaml` (`pro` / `inherit` /
   `flash`), y `inherit` omite `model:` en el frontmatter.
 
 La asignación se guarda fuera de cualquier proyecto, porque los agentes se
@@ -71,12 +78,26 @@ asignar los que heredan. Si el fichero no se puede leer o nombra un host o un ti
 desconocido, el instalador avisa, lo ignora (los agentes heredan) y no lo
 sobrescribe: corrígelo o bórralo antes de volver a usar `--model`.
 
+## Modelos que el host ya no tiene
+
+`ospec doctor` revisa, en la comprobación `models` de cada host, los modelos
+que le asignaste. En OpenCode ejecuta `opencode models` y avisa de cada modelo
+que ya no aparece; en Antigravity, de cada nombre fuera de sus alias conocidos.
+El aviso trae el arreglo, por ejemplo
+`npm run setup:opencode -- --model premium=<nuevo>`. Los demás hosts no listan
+sus modelos desde su CLI, así que ahí el resultado es solo informativo. Lo que
+acepta cada host, alias, niveles de effort y la orden que lista sus modelos,
+vive en `scripts/lib/model-vocabulary.js`, una entrada por host; la
+[matriz de capacidades](target-capabilities.md#9-vocabulario-de-modelos-por-target-e1156)
+da el caso de cada uno.
+
 ## Cómo se resuelve el modelo de un agente
 
 `scripts/lib/model-resolver.js` busca el tier del agente y aplica, por orden:
 
 1. el modelo que asignaste a ese tier en ese host, con el effort del tier en
-   Codex si el tier lo trae;
+   Codex si el tier lo trae; en Antigravity, `inherit` o un valor sin forma de
+   alias omiten `model`;
 2. el alias del tier en Claude o Antigravity (salvo `inherit`, que omite `model`);
 3. nada: el generador no escribe `model` y el agente hereda el modelo de la sesión.
 
@@ -95,8 +116,9 @@ Antigravity. Solo los instaladores la pasan al generador.
   defecto.
 - **`vscode`** y **`github-copilot`**: el nombre tal como lo muestra el selector de
   modelos (`"gpt-6 Sol (copilot)"`).
-- **`antigravity`**: alias de tier como escalar (`pro`, `flash` o `flash_lite`);
-  `inherit` omite `model` para heredar el de la sesión.
+- **`antigravity`**: alias de tier como escalar (`pro`, `flash`, `flash_lite` u
+  otro con forma de alias); `inherit` o un ID concreto omiten `model` para
+  heredar el de la sesión.
 
 ## Perfil de ejecución en IDD
 

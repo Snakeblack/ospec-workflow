@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { parse, getField } = require("../lib/frontmatter.js");
+const { writableModel } = require("../lib/model-vocabulary.js");
 const { MANIFEST_FILENAME } = require("./install-engine.js");
 
 const REQUIRED_PATHS = [
@@ -19,7 +20,6 @@ const FORBIDDEN_MANIFEST_KEYS = ["agents", "commands", "skills", "rules", "hooks
 
 const FORBIDDEN_PATHS = [".claude-plugin", ".codex-plugin", ".github", ".opencode", "commands", ".mcp.json"];
 const ALLOWED_TOOLS = new Set(["read_file", "write_file", "edit_file", "run_command", "invoke_subagent", "ask_question", "search_web", "manage_task"]);
-const ALLOWED_MODELS = new Set(["pro", "flash", "flash_lite"]);
 const REVIEW_AGENTS = new Set(["review-change", "review-correction", "review-trust", "review-runtime", "review-evolution", "review-efficiency"]);
 const REVIEW_REQUIRED = [["mainAgent", "false"], ["subagent", "true"], ["inheritMcp", "false"], ["commandExecutionPolicy", "off"]];
 const ALLOWED_TRIGGERS = new Set(["always_on", "glob"]);
@@ -195,9 +195,11 @@ function validateAgents(root, errors, fsImpl = fs, owned = null) {
         }
       }
     }
+    // Only an alias is written, as is: the loader skips an agent with a
+    // concrete model ID, and `inherit` is written as no model at all.
     const modelField = getField(fm, "model");
-    if (modelField && !ALLOWED_MODELS.has(String(modelField.value))) {
-      errors.push(`${rel} contains invalid Antigravity model tier: ${modelField.value} (allowed: pro, flash, flash_lite; inherit must be omitted)`);
+    if (modelField && writableModel("antigravity", String(modelField.value)) !== String(modelField.value)) {
+      errors.push(`${rel} contains a model that is not an Antigravity tier alias: ${modelField.value} (lowercase letters and _; inherit must be omitted)`);
     }
     if (REVIEW_AGENTS.has(name)) {
       for (const [k, v] of REVIEW_REQUIRED) {

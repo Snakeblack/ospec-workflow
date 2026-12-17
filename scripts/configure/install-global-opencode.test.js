@@ -203,3 +203,25 @@ test("setup:opencode upgrades an install made without models.yaml, and a build w
   assert.equal(fs.existsSync(path.join(dest, "models.yaml")), false);
   assert.ok(!JSON.parse(fs.readFileSync(manifestPath, "utf8")).files.includes("models.yaml"));
 });
+
+// E1.156: setup:opencode writes only the models `opencode models` lists; any
+// other tier inherits the session model, and the install names the fix.
+test("setup:opencode leaves out a model `opencode models` does not list and warns with the fix", { skip: process.platform === "win32" && "a POSIX fake executable" }, (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-unlisted-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const bin = path.join(root, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "opencode"), "#!/bin/sh\n[ \"$1\" = models ] || exit 3\nprintf 'anthropic/claude-x\\n'\n", { mode: 0o755 });
+  const seen = [];
+  const stderr = [];
+  const exitCode = main(["--dry-run", "--dest", path.join(root, "dest"), "--model", "premium=anthropic/claude-x", "--model", "cheap=zai/glm-4"], {
+    homedir: () => root,
+    env: { PATH: bin },
+    runConfigure: (options) => { seen.push(options.userModels); return { files: [], summary: [], exitCode: 0, validation: null }; },
+    stdout: { write() {} },
+    stderr: { write: (chunk) => stderr.push(String(chunk)) },
+  });
+  assert.equal(exitCode, 0, stderr.join(""));
+  assert.deepEqual(seen, [{ premium: "anthropic/claude-x" }]);
+  assert.match(stderr.join(""), /aviso: `opencode models` no lista zai\/glm-4 \(tier cheap\): los agentes de ese tier usan el modelo de la sesión\. Asigna uno que liste con --model cheap=<modelo>\./);
+});

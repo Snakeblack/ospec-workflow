@@ -8,15 +8,17 @@
 // `codex exec` runs only the hooks approved in `/hooks`, so the conductor
 // counts each turn end itself. Codex logs to stderr, and its errors come in
 // the events, so a failure leaves those log lines out. The run's effort goes
-// in `-c model_reasoning_effort`, whose levels Codex's configuration lists.
+// in `-c model_reasoning_effort`, whose levels Codex's configuration lists
+// (its entry in model-vocabulary.js).
 
 const { headlessTurn, resolveCli, sessionEnv } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
+const { modelVocabulary } = require("./model-vocabulary.js");
 
 const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const QUOTA = /usage[ _]limit|rate[ _]limit|quota|insufficient[ _]quota|"status":\s*429/i;
 const LOG_LINE = /^\d{4}-\d{2}-\d{2}T\S+\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s/;
-const EFFORTS = Object.freeze(["minimal", "low", "medium", "high", "xhigh"]);
+const EFFORTS = modelVocabulary("codex").efforts;
 
 function codexTurnArgs({ model = null, effort = null, sessionId = null } = {}) {
   return [

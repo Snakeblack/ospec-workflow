@@ -13,6 +13,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { DOCTOR_TARGETS, runDoctor } = require("./ospec-doctor.js");
+const { modelsCheck } = require("./ospec-doctor-hosts.js");
 
 const BEGIN = "<!-- ospec-workflow:router:begin -->";
 const END = "<!-- ospec-workflow:router:end -->";
@@ -535,4 +536,80 @@ test("Antigravity: doctor checks native plugin manifest, warns on legacy duplica
   assert.equal(find(legacyRes, "antigravity", "install").status, "ok");
   assert.equal(find(legacyRes, "antigravity", "plugin-layout").status, "info");
   assert.match(find(legacyRes, "antigravity", "plugin-layout").detail, /setup:antigravity/);
+});
+
+// E1.156: the models of the user's map against what each host has today.
+function userModels(home, text) {
+  write(path.join(home, ".config", "ospec", "models.yaml"), text);
+}
+
+// A fake `opencode` that lists two models, first on the PATH.
+function fakeOpencode(t, lines = ["anthropic/claude-x", "zai/glm-5"]) {
+  const dir = tempDir(t, "ospec-doctor-fake-opencode-");
+  write(path.join(dir, "opencode"), `#!/bin/sh\n[ "$1" = models ] || exit 3\nprintf '%s\\n' ${lines.map((line) => `'${line}'`).join(" ")}\n`);
+  fs.chmodSync(path.join(dir, "opencode"), 0o755);
+  return dir;
+}
+
+// The doctor's own spawn, without a shell, for the fake host CLI only.
+function spawnFake(dir) {
+  const others = makeSpawn();
+  return (bin, args, options = {}) => bin.startsWith(dir) ? require("node:child_process").spawnSync(bin, args, { encoding: "utf8", shell: false, ...options }) : others(bin, args, options);
+}
+
+test("OpenCode: a model of the map that `opencode models` no longer lists is a warning with the fix", { skip: process.platform === "win32" && "a POSIX fake executable" }, async (t) => {
+  const env = setup(t);
+  install(env.home, "opencode");
+  userModels(env.home, "opencode:\n  premium: \"anthropic/claude-x#high\"\n  cheap: \"zai/glm-4\"\n");
+  const bin = fakeOpencode(t);
+  const result = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  const warn = find(result, "opencode", "models", "cheap");
+  assertActionable(warn, "opencode models");
+  assert.equal(warn.status, "warn");
+  assert.match(warn.cause, /`opencode models` no longer lists zai\/glm-4, the OpenCode model of tier cheap/);
+  assert.match(warn.action, /npm run setup:opencode -- --model cheap=<new>/);
+  assert.equal(find(result, "opencode", "models", "premium"), undefined, "a listed model with a variant passes");
+  assert.equal(result.exit_code, 0, "a warning never fails the doctor");
+
+  userModels(env.home, "opencode:\n  premium: \"zai/glm-5\"\n");
+  const healthy = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  assert.equal(find(healthy, "opencode", "models").status, "ok");
+});
+
+test("a host that cannot list its models is an info, and a host with no model in the map is not checked", async (t) => {
+  const env = setup(t);
+  for (const target of ["opencode", "codex", "cursor", "github-copilot"]) install(env.home, target);
+  userModels(env.home, "opencode:\n  cheap: \"zai/glm-4\"\ncodex:\n  premium: \"gpt-sol\"\ncursor:\n  cheap: composer\n");
+  const result = await doctor(env);
+  assert.equal(find(result, "opencode", "models").status, "info");
+  assert.match(find(result, "opencode", "models").detail, /`opencode models` cannot run: opencode is not on the PATH/);
+  for (const target of ["codex", "cursor"]) {
+    assert.equal(find(result, target, "models").status, "info", target);
+    assert.match(find(result, target, "models").detail, /does not list its models from its CLI/);
+  }
+  assert.equal(find(result, "github-copilot", "models"), undefined);
+
+  // On Windows, an npm shim is never started without a shell.
+  const shim = tempDir(t, "ospec-doctor-shim-");
+  write(path.join(shim, "opencode.cmd"), "@echo off\r\n");
+  const checks = [];
+  const spawn = () => assert.fail("a shim must not run");
+  modelsCheck("opencode", { userModels: { opencode: { cheap: "zai/glm-4" } }, env: { Path: shim }, platform: "win32", spawn }, (check) => checks.push(check));
+  assert.deepEqual(checks.map((check) => check.status), ["info"]);
+  assert.match(checks[0].detail, /shell shim/);
+});
+
+test("Antigravity: a model outside the aliases ospec knows is a warning with the fix", async (t) => {
+  const env = setup(t);
+  install(env.home, "antigravity");
+  userModels(env.home, "antigravity:\n  premium: Gemini-4-Neon-High\n  default: flash_ultra\n  cheap: flash_lite\n");
+  const result = await doctor(env);
+  const concrete = find(result, "antigravity", "models", "premium");
+  assertActionable(concrete, "antigravity concrete model");
+  assert.equal(concrete.status, "warn");
+  assert.match(concrete.cause, /gemini-4-neon-high, the Antigravity model of tier premium, is not one of the aliases ospec knows \(pro, inherit, flash, flash_lite\); it is not an alias either, so the agents of that tier carry no model and use the session model/);
+  assert.match(concrete.action, /npm run setup:antigravity -- --model premium=<new>/);
+  assert.match(find(result, "antigravity", "models", "default").cause, /flash_ultra.*Antigravity may not resolve it/);
+  assert.equal(find(result, "antigravity", "models", "cheap"), undefined);
+  assert.equal(result.exit_code, 0);
 });

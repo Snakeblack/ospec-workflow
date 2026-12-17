@@ -57,10 +57,29 @@ test("the reader takes hosts, tiers and free-text models, quoted or bare", () =>
   });
 });
 
+// E1.156 keeps the file's format: a map an earlier version wrote reads the
+// same and is written back byte for byte.
+test("a map written before E1.156 reads the same and keeps its format", () => {
+  const earlier = [
+    "# ospec: modelo de cada tier por host. Lo escriben `--model <tier>=<modelo>`",
+    "# y el TUI del instalador; un tier sin modelo hereda el de la sesión.",
+    "codex:",
+    '  premium: "gpt-6.1-sol"',
+    "opencode:",
+    '  default: "zai-coding-plan/glm-5.3"',
+    "antigravity:",
+    '  premium: "pro"',
+    '  cheap: "flash_lite"',
+    "",
+  ].join("\n");
+  const models = parseUserModels(earlier);
+  assert.deepEqual(models, { codex: { premium: "gpt-6.1-sol" }, opencode: { default: "zai-coding-plan/glm-5.3" }, antigravity: { premium: "pro", cheap: "flash_lite" } });
+  assert.equal(formatUserModels(models), earlier);
+});
+
 test("the reader rejects the whole file on anything it does not know", () => {
   for (const [text, reason] of [
     ["unknown-host:\n  premium: x\n", /unknown host/],
-    ["antigravity:\n  premium: gemini-4-neon-high\n", /pro, inherit, flash, flash_lite/],
     ["codex:\n  ultra: x\n", /unknown tier/],
     ["  premium: x\n", /needs its host/],
     ["codex:\n  premium: x\n  premium: y\n", /duplicate tier/],
@@ -97,7 +116,10 @@ test("writing sets and clears tiers of one host and keeps the others", (t) => {
   writeUserModels("opencode", { default: "" }, options);
   writeUserModels("antigravity", { premium: "PRO", cheap: "FLASH_LITE" }, options);
   assert.deepEqual(readUserModels(options).models, { codex: { premium: "gpt-sol-2" }, antigravity: { premium: "pro", cheap: "flash_lite" } });
-  assert.throws(() => writeUserModels("antigravity", { premium: "gemini-4-neon-high" }, options), /pro, inherit, flash, flash_lite/);
+  // E1.156: a name outside the known aliases is kept, in lowercase; the
+  // generator decides whether it can write it.
+  writeUserModels("antigravity", { default: "Gemini-4-Neon-High" }, options);
+  assert.deepEqual(readUserModels(options).models.antigravity, { premium: "pro", default: "gemini-4-neon-high", cheap: "flash_lite" });
   assert.throws(() => writeUserModels("unknown-host", { premium: "x" }, options), /hereda/);
   assert.throws(() => writeUserModels("codex", { premium: "a\nb" }, options), /no válido/);
 });
@@ -148,11 +170,46 @@ test("a dry run applies the flags to this run only", (t) => {
   const agyDry = prepareUserModels(["--model", "cheap=FLASH_LITE"], "antigravity", { ...options, persist: false });
   assert.equal(agyDry.error, null);
   assert.deepEqual(agyDry.userModels, { cheap: "flash_lite" });
-  assert.match(prepareUserModels(["--model", "premium=gemini-4-neon-high"], "antigravity", { ...options, persist: false }).error, /pro, inherit, flash, flash_lite/);
+  const concrete = prepareUserModels(["--model", "premium=gemini-4-neon-high"], "antigravity", { ...options, persist: false });
+  assert.equal(concrete.error, null);
+  assert.deepEqual(concrete.userModels, { premium: "gemini-4-neon-high" });
 });
 
 test("an inherited host refuses --model and takes no assignment", (t) => {
   const options = home(t);
   assert.match(prepareUserModels(["--model", "premium=x"], "unknown-host", options).error, /hereda/);
-  assert.deepEqual(prepareUserModels([], "unknown-host", options), { argv: [], userModels: {}, saved: null, warning: null, unassigned: [], file: file(options), error: null });
+  assert.deepEqual(prepareUserModels([], "unknown-host", options), { argv: [], userModels: {}, saved: null, warning: null, unassigned: [], unlisted: [], file: file(options), error: null });
+});
+
+// A fake `opencode` first on the PATH, printing one provider/model per line.
+function fakeOpencode(t, lines) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-fake-opencode-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "opencode"), `#!/bin/sh\n[ "$1" = models ] || exit 3\nprintf '%s\\n' ${lines.map((line) => `'${line}'`).join(" ")}\n`, { mode: 0o755 });
+  return dir;
+}
+
+// E1.156: an OpenCode installer writes only the models `opencode models` lists.
+test("on OpenCode, a model the host does not list inherits and is named; one with a variant is compared without it", { skip: process.platform === "win32" && "a POSIX fake executable" }, (t) => {
+  const options = { ...home(t), env: { PATH: fakeOpencode(t, ["anthropic/claude-x", "zai/glm-5"]) } };
+  const prepared = prepareUserModels(["--model", "premium=anthropic/claude-x#high", "--model", "cheap=zai/glm-4", "--model", "default=Zai/glm-5"], "opencode", options);
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.userModels, { premium: "anthropic/claude-x#high" });
+  assert.deepEqual(prepared.unlisted, [{ tier: "default", model: "Zai/glm-5" }, { tier: "cheap", model: "zai/glm-4" }]);
+  // The map keeps what the user chose; only this install leaves it out.
+  assert.deepEqual(readUserModels(options).models.opencode, { premium: "anthropic/claude-x#high", default: "Zai/glm-5", cheap: "zai/glm-4" });
+  // Another host never runs the command.
+  assert.deepEqual(prepareUserModels(["--model", "cheap=zai/glm-4"], "cursor", options).unlisted, []);
+});
+
+test("when OpenCode cannot list its models, every name is written as is", (t) => {
+  const options = home(t);
+  const shim = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-opencode-shim-"));
+  t.after(() => fs.rmSync(shim, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(shim, "opencode.cmd"), "@echo off\r\n");
+  for (const extra of [{}, { env: { PATH: shim }, platform: "win32" }]) {
+    const prepared = prepareUserModels(["--model", "cheap=zai/glm-4"], "opencode", { ...options, ...extra, persist: false });
+    assert.deepEqual(prepared.userModels, { cheap: "zai/glm-4" });
+    assert.deepEqual(prepared.unlisted, []);
+  }
 });

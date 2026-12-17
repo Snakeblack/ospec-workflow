@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Un nombre de modelo que el host no conoce ya no bloquea la instalación: el agente usa el modelo de la sesión, Antigravity admite alias nuevos sin esperar a una versión de ospec, el instalador de OpenCode omite con aviso el modelo que `opencode models` no lista, `ospec doctor` avisa de un modelo retirado con el arreglo `--model <tier>=<nuevo>` y `ospec auto` admite `max` y `ultra` en Codex (E1.156) (model-vocabulary-as-data)
+
 ### Changed
 - El roadmap añade E1.156 model-vocabulary-as-data, la estrategia para que el perfil de E1.94 no se quede desfasado cuando los hosts sacan modelos con otros nombres o versiones, delante de E1.80 (model-vocabulary-roadmap)
 

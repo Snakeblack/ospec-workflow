@@ -20,7 +20,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { runConfigure } = require("./cli.js");
-const { prepareUserModels } = require("../lib/user-models.js");
+const { prepareUserModels, unlistedNotice } = require("../lib/user-models.js");
 const { mutateFs, mergeJsonFile, mergeJsoncFile } = require("./install-engine.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd, sddKeptNote } = require("./sdd-package.js");
 const { renderRuntimeDir, renderSharedDir, sharedDirValue } = require("./shared-dir.js");
@@ -374,6 +374,7 @@ function main(argv, deps = {}) {
     return;
   }
   if (models.warning) stderr.write(`aviso: ${models.warning}\n`);
+  for (const entry of models.unlisted) stderr.write(`aviso: ${unlistedNotice(argv[0], entry)}\n`);
 
   let args;
   try {

@@ -21,6 +21,7 @@ const { spawnSync } = require("node:child_process");
 
 const { PROBE_COMMAND, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
+const { modelVocabulary } = require("./model-vocabulary.js");
 
 const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 30 * 1000;
@@ -39,7 +40,7 @@ const OSPEC_HOOK_MENTION = /ospec-(?:antigravity-hook|hooks-launch)\.js/;
 const UNSAFE_SHELL_CHARS = /[\0\r\n$`|&;<>()%]/;
 const UNQUOTED_SHELL_CHARS = /['"\\*?[\]]/;
 // The levels `agy --help` lists for --effort.
-const EFFORTS = Object.freeze(["none", "low", "medium", "high", "xhigh", "max"]);
+const EFFORTS = modelVocabulary("antigravity").efforts;
 
 const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 

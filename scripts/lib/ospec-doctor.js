@@ -6,7 +6,7 @@
 // action that fixes them. Nothing here writes: state files are parsed, never
 // read through the store (which recovers interrupted writes), and the only
 // processes spawned are `git rev-parse`, `git ls-files`, `git check-ignore`, `claude --version`,
-// the read-only Engram probes and the installed PreToolUse hook, run on a
+// the read-only Engram probes, `opencode models` and the installed PreToolUse hook, run on a
 // harmless Read outside the project. The one exception is `--repair`, which
 // moves an unreadable IDD state aside so its change can resume (E1.46).
 //
@@ -29,6 +29,7 @@ const { missingAntigravityEngramAllowRules, missingEngramAllowRules } = require(
 const { binaryCandidates, hostBinarySuffix } = require("../hooks/ospec-hooks-launch.js");
 const { claudeConfigDir, status: routerStatus } = require("./claude-router.js");
 const hosts = require("./ospec-doctor-hosts.js");
+const { readUserModels } = require("./user-models.js");
 
 const DOCTOR_TARGETS = ["claude", ...hosts.HOST_TARGETS];
 const ROUTER_BEGIN = "<!-- ospec-workflow:router:begin -->";
@@ -913,6 +914,11 @@ async function runDoctor({
   hosts.opencodeRepoCheck(root, others, { home, env, platform, root, parseJsonc }, project);
 
   const engramSpawn = sharedEngramSpawn(spawn);
+  const map = readUserModels({ env, platform, homedir: () => home });
+  if (map.warning) {
+    adder("runtime")({ id: "models", status: "warn", cause: map.warning, action: `Fix or delete ${map.file}, or set the tiers again with \`--model <tier>=<model>\` once it is gone.` });
+  }
+  const userModels = map.models;
   if (target ? target === "claude" : claude) {
     const add = adder("claude");
     if (!claude) {
@@ -930,6 +936,7 @@ async function runDoctor({
         claudeRouterChecks(claude.primary, { claudeDir, root }, add);
         claudeEngramCheck({ spawn: engramSpawn, home, env, platform, cli, claudeDir }, add);
       }
+      hosts.modelsCheck("claude", { userModels }, add);
     }
   }
 
@@ -944,6 +951,7 @@ async function runDoctor({
     execPath,
     budgetBytes: ALWAYS_ON_BUDGET_BYTES,
     memoryCheck: (host, add) => hostEngramCheck(host, engramContext, add),
+    userModels,
   };
   for (const host of hosts.HOST_TARGETS) {
     if (target ? target === host : others[host]) hosts.hostChecks(host, others[host], context, adder(host));

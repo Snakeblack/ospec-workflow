@@ -55,8 +55,9 @@ test("[REQ-idd-031] ospec auto names its subcommands and refuses a bad call befo
   const blank = ospec(root, "auto", "start", "--item", "x", "--effort", "", "--json");
   assert.deepStrictEqual([blank.code, blank.json.error.code], [2, "usage"]);
   assert.match(blank.json.error.message, /--effort takes a level of the host's CLI, got ""/);
-  const codex = ospec(root, "auto", "start", "--item", "x", "--host", "codex", "--effort", "max", "--json");
-  assert.deepStrictEqual([codex.code, codex.json.error.code, codex.json.error.message], [1, "invalid-effort", 'codex takes --effort minimal, low, medium, high, xhigh, got "max"']);
+  const codex = ospec(root, "auto", "start", "--item", "x", "--host", "codex", "--effort", "none", "--json");
+  assert.deepStrictEqual([codex.code, codex.json.error.code, codex.json.error.message], [1, "invalid-effort", 'codex takes --effort minimal, low, medium, high, xhigh, max, ultra, got "none"']);
+  assert.strictEqual(ospec(root, "auto", "start", "--item", "x", "--host", "codex", "--effort", "ultra", "--json").json.error.code, "default-branch");
   const opencode = ospec(root, "auto", "start", "--item", "x", "--host", "opencode", "--effort", "high", "--json");
   assert.deepStrictEqual([opencode.json.error.code, opencode.json.error.how], ["invalid-effort", "leave --effort out and name the model with the effort you want in --model"]);
   assert.strictEqual(ospec(root, "auto", "start", "--item", "x", "--host", "github-copilot", "--effort", "none", "--json").json.error.code, "default-branch");
