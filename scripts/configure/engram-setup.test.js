@@ -8,6 +8,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
@@ -955,10 +956,18 @@ test("windows bash hooks: a missing or unreadable registry does not rewrite hook
 
 // --- installer wrapper ------------------------------------------------------------
 
+// The wrapper reads the user's model map; the developer's never reaches these
+// tests (E1.156): they read that of an empty home, with an empty environment.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+function isolatedStep(target, install, options) {
+  const main = withEngramStep(target, install, options);
+  return (argv, deps = {}) => main(argv, { userModelsOptions: NO_USER_MODELS, ...deps });
+}
+
 test("withEngramStep strips the Engram flags, runs only on success and only with an injected step", () => {
   const seen = [];
   const install = (argv) => { seen.push(argv); return argv.includes("--fail") ? 1 : 0; };
-  const main = withEngramStep("codex", install, { eligible: (argv) => !argv.includes("--dry-run"), hostBin: () => "codex" });
+  const main = isolatedStep("codex", install, { eligible: (argv) => !argv.includes("--dry-run"), hostBin: () => "codex" });
   const calls = [];
   const engramStep = (options) => calls.push(options);
 
@@ -977,7 +986,7 @@ test("withEngramStep strips the Engram flags, runs only on success and only with
 
 test("withEngramStep swallows a throwing step and keeps the exit code", () => {
   const stderr = writer();
-  const main = withEngramStep("cursor", () => 0);
+  const main = isolatedStep("cursor", () => 0);
   assert.equal(main([], { engramStep() { throw new Error("kaboom"); }, stderr }), 0);
   assert.match(stderr.value, /aviso: paso Engram omitido \(kaboom\)/);
 });
@@ -1084,7 +1093,7 @@ test("update notice: the installer wrapper shows the failure note only with --ve
   const step = (options) => runEngramStep({ ...options, spawn, homedir, platform: "linux", env: { PATH: BREW_BIN }, fs: binaryFs(BREW_BIN, BREW_REAL) });
   for (const [argv, shown] of [[[], false], [["--verbose"], true]]) {
     const stdout = writer();
-    const main = withEngramStep("cursor", () => 0);
+    const main = isolatedStep("cursor", () => 0);
     assert.equal(main(argv, { engramStep: step, stdout, stderr: writer() }), 0);
     assert.equal(/No se pudo comprobar/.test(stdout.value), shown, `argv ${JSON.stringify(argv)}`);
   }

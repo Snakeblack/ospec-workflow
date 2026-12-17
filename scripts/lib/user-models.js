@@ -169,9 +169,10 @@ function parseModelFlags(argv) {
 // for the host. `unassigned` lists the tiers whose agents inherit for want of
 // a model; the session tier inherits by design and is never listed. With
 // `persist: false` (a dry run) the flags apply to this run only. On a host
-// that lists its models (OpenCode), a model it does not list leaves
-// `userModels` for `unlisted`, so its agents use the session model; when the
-// host cannot list them, every name is kept as written.
+// that lists its models (OpenCode), a model it does not list while it lists
+// others of its provider leaves `userModels` for `unlisted`, so its agents use
+// the session model; a model of a provider the list does not name, or every
+// name when the host cannot list them, is kept as written.
 function prepareUserModels(argv, host, { persist = true, ...options } = {}) {
   const flags = parseModelFlags(argv);
   const result = { argv: flags.argv, userModels: {}, saved: null, warning: null, unassigned: [], unlisted: [], file: userModelsPath(options), error: flags.error };

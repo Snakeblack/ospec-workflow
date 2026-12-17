@@ -2821,8 +2821,9 @@ batch, so they are asked together before the change is built.
 ### Requirement: Read-Only Doctor {#REQ-idd-019}
 
 `ospec doctor` MUST diagnose the installed hosts and the project without
-writing anything: no file, no lock, no state recovery and no mutating host
-command. The one exception is `--repair` (E1.46), which MUST only move an
+writing anything: no file, no lock, no state recovery and no host command that
+changes the host's configuration (`models` runs one that writes only the
+host's own data, as it says). The one exception is `--repair` (E1.46), which MUST only move an
 unreadable IDD state aside, as the `idd-change` check says. It MUST report every check it runs with a `status` of `ok`, `info`,
 `warn` or `error`, its `scope` (`runtime`, `checkout`, `project` or a host
 target) and, for `warn` and `error`, the `cause` and the `action` that fixes it.
@@ -2942,17 +2943,25 @@ The checks MUST cover at least:
 - `models`, for every checked host, `claude` included, whose models the user's
   map (REQ-install-020) assigns, and for no other (E1.156): the host's entry in
   `scripts/lib/model-vocabulary.js` decides how. A host whose CLI lists its
-  models runs that command, which only reads (`opencode models` for
-  `opencode`), without a shell and within 30 s, and compares the name before
-  any `#` variant exactly; a host with known aliases (`antigravity`, whose
-  `agy models` lists concrete IDs and not its aliases) compares the lowercase
-  name with them. Each assigned model the host lacks is a `warn` with the tier
-  as `subject`, a cause naming the host, the tier and the model, and
-  `npm run setup:<target> -- --model <tier>=<new>` as the action; with none
-  missing the check is `ok`. A host that cannot list its models (`claude`,
-  `codex`, `cursor`, `vscode`, `github-copilot`), or whose command is missing,
-  fails, times out, lists nothing or is a Windows `.cmd` shim, is `info` and
-  never `warn` or `error`. A map that cannot be read is one `runtime` `models`
+  models runs that command without a shell and within 30 s (`opencode models
+  --standalone` for `opencode`, which changes no host configuration and leaves
+  no process behind; it only writes OpenCode's own data). Only a
+  `<provider>/<model>` line without spaces counts as a model, and the list
+  holds only the providers the user has configured, so it compares the name
+  before any `#` variant exactly, and only when the list holds a model of its
+  provider (the part before its first `/`, or the whole name without one); a
+  host with known aliases (`antigravity`, whose `agy models` lists concrete
+  IDs and not its aliases) compares the lowercase name with them. Each
+  assigned model the host lacks is a `warn` with the tier as `subject`, a
+  cause naming the host, the tier and the model, and
+  `npm run setup:<target> -- --model <tier>=<new>` as the action. Each
+  assigned model whose provider the list does not hold is an `info` with the
+  tier as `subject`, naming the provider, and the action of configuring it or
+  logging in to it (`opencode auth login`). The check is `ok` only when every
+  assigned model was compared and none is missing. A host that cannot list
+  its models (`claude`, `codex`, `cursor`, `vscode`, `github-copilot`), or
+  whose command is missing, fails, times out, prints no model line or is a
+  Windows `.cmd` shim, is `info` and never `warn` or `error`. A map that cannot be read is one `runtime` `models`
   `warn`, with the reason and the fix, and assigns no model to check.
 - With the checkout, `install-drift` covers every installed host, and the
   VS Code build's version counts as its installation.
@@ -2997,12 +3006,21 @@ The checks MUST cover at least:
 #### Scenario: A model the host no longer lists is a warning with the fix
 
 - GIVEN the user's map assigns `zai/glm-4` to the `cheap` tier of OpenCode and
-  `opencode models` does not list it
+  `opencode models --standalone` lists `zai/glm-5` but not `zai/glm-4`
 - WHEN `ospec doctor` runs
 - THEN `models` for `opencode`, subject `cheap`, MUST be `warn` with
   `npm run setup:opencode -- --model cheap=<new>` as the action
 - AND the exit code MUST be 0
 - AND without `opencode` on the PATH the same check MUST be `info`
+
+#### Scenario: A model of a provider the list does not hold is not judged
+
+- GIVEN the user's map assigns `anthropic/claude-x` to the `premium` tier of
+  OpenCode and `opencode models --standalone` lists only `opencode/*` models
+- WHEN `ospec doctor` runs
+- THEN `models` for `opencode`, subject `premium`, MUST be `info`, naming
+  `anthropic` and the action of configuring it or logging in to it
+- AND no `models` check for `opencode` MUST be `ok`
 
 #### Scenario: An outdated installation is a warning
 

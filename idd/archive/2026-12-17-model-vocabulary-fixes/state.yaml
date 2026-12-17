@@ -1,0 +1,541 @@
+{
+  "schema": "idd-state/v1",
+  "change": "model-vocabulary-fixes",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz un cambio IDD de tipo bug con id `model-vocabulary-fixes` que corrige lo que encontró la revisión de E1.156 `model-vocabulary-as-data` (commit d2a91d0 de esta rama; su registro está en idd/archive/2026-12-17-model-vocabulary-as-data/). Regístralo como seguimiento con `ospec record completes --change model-vocabulary-fixes --of model-vocabulary-as-data`, así que no lleva línea de changelog propia. Lo que hay que corregir, ya comprobado en esta máquina con OpenCode 2.5.1:\n\n1. `opencode models` no es de solo lectura tal como se lanza: se conecta al servicio de OpenCode en segundo plano y, si no hay uno, lo arranca, y `opencode serve --service` sigue vivo al terminar. Con otra configuración y el servicio del usuario ya en marcha se queda 20 s bloqueado y sale con 1. Con `opencode models --standalone` usa un servidor privado que termina con la orden: sale con 0 en menos de 2 s y no deja procesos, aunque escribe su base de datos y su log en el directorio de datos de OpenCode, como cualquier orden suya. La orden de listar de su entrada en scripts/lib/model-vocabulary.js pasa a `opencode models --standalone`. REQ-idd-019, docs/target-capabilities.md, docs/model-routing.md y el ADR 0017 dicen exactamente eso: no cambia la configuración del host ni deja procesos; solo escribe los datos propios de OpenCode.\n2. La lista depende de los proveedores que el usuario tiene configurados: antes de `opencode auth login` solo salen los modelos gratuitos de `opencode/*`. Así, el instalador omite todos los tiers asignados y, tras el login, doctor dice que todo está bien mientras los agentes instalados siguen sin modelo. Arreglo: un modelo cuyo proveedor (la parte antes de la primera `/`) no tiene ningún modelo en la lista no se juzga: el instalador lo escribe tal cual y doctor da `info` diciendo que ese proveedor no aparece en la lista (con la acción de configurarlo o iniciar sesión). Solo un modelo cuyo proveedor sí aparece pero él no lo hace se omite en el instalador y da `warn` en doctor, con el arreglo `--model <tier>=<nuevo>`.\n3. Solo cuenta como modelo una línea con la forma `<proveedor>/<modelo>`, sin espacios. Si no hay ninguna, la lista no está disponible: `info` en doctor y nombres tal cual en el instalador.\n4. Los tests existentes de los instaladores lanzan el `opencode` real del PATH cuando el `models.yaml` real del usuario asigna modelos a OpenCode, porque leen ese mapa: `install-target.js:370` (`deps.userModelsOptions || {}`) y `engram-setup.js:691` sin `homedir`. La revisión lo midió con un `opencode` falso que registraba cada llamada y un mapa con `opencode.premium`: hubo llamadas en with-sdd.test.js, with-extras.test.js, opencode-discovery.test.js, shared-dir.test.js, install-target.test.js, install-global-opencode.test.js y tests/integration/installation-convergence.test.js. Ningún test debe leer el mapa real del usuario ni lanzar el `opencode` real. Tú decides cómo, contrastándolo con cómo aíslan HOME y XDG los tests de doctor, que ya dan 0 llamadas. Compruébalo con la misma medida: un `opencode` falso primero en el PATH, que registre cada llamada, y un mapa con `opencode.premium` en un XDG_CONFIG_HOME temporal; tras pasar esos ficheros debe haber 0 llamadas.\n5. El instalador de Antigravity anuncia en su resumen modelos que no escribe. Con `--model premium=Gemini-4-Neon-High --model cheap=flash-lite` muestra los dos, pero el generador omite `model` en ambos y no avisa (un `flash-lite` por `flash_lite` pasa en silencio). El resumen debe mostrar lo que de verdad se escribe: un tier omitido sale como modelo de la sesión. El instalador avisa con el arreglo, como ya hace en OpenCode, de un valor sin forma de alias, que omite, y de un alias que el dato no conoce, que sí escribe.\n6. Una versión anterior de ospec que lee un mapa con un valor de Antigravity fuera de `pro`, `inherit`, `flash` y `flash_lite` ignora el fichero entero, también lo asignado a los demás hosts, y se niega a escribirlo. Pasa cuando conviven instalaciones de versiones distintas en varios hosts. Dilo en las consecuencias del ADR 0017 y en docs/model-routing.md, con el arreglo: actualizar ospec en todos los hosts o quitar ese tier con `--model <tier>=`.\n7. docs/target-capabilities.md atribuye `codex debug models` a la referencia de órdenes de Codex, que no la nombra. La orden está en su código fuente: `codex-rs/cli/src/main.rs`, subcomando `debug`, variante `Models` («Render the raw model catalog as JSON»), y `--bundled` («Skip refresh and dump only the bundled catalog shipped with this binary»), en la rama main. Corrige la atribución.\n\nCada arreglo lleva su test. Lo de ospec doctor y del instalador se prueba con un ejecutable falso, nunca con el `opencode` real. Escribe el resumen del intent en español, en minúscula, en infinitivo y en menos de 70 caracteres. Antes de `ospec close`, registra el mensaje de commit con `ospec record commit-message`: asunto `fix(models): …` en español y un cuerpo que dice por qué y, en viñetas, qué cambia, citando E1.156. Haz el cambio más pequeño que corrija los siete puntos y resuelve en él lo que nazca de ellos. No toques los ítems aparcados del roadmap. No escribas en ningún fichero un ejemplo literal con forma de secreto. La entrega (push, PR, versión y release) la hace la sesión principal: no la hagas.",
+    "requested_at": "2026-12-17T13:48:52.257Z",
+    "kind": "bug",
+    "summary": "corregir lo que halló la revisión del vocabulario de modelos",
+    "acceptance": "opencode se lista con `opencode models --standalone` y los cuatro textos lo describen como orden que no cambia la configuración del host ni deja procesos y solo escribe los datos propios de OpenCode; un modelo de un proveedor sin ningún modelo en la lista se escribe tal cual y doctor da info con la acción de configurarlo o iniciar sesión, y solo uno de un proveedor listado que falta se omite con aviso y da warn; solo una línea <proveedor>/<modelo> sin espacios cuenta como modelo y sin ninguna la lista no está disponible; con un opencode falso primero en el PATH y un mapa con opencode.premium en un XDG_CONFIG_HOME temporal, los siete ficheros de tests de instaladores dan 0 llamadas; el resumen de Antigravity muestra lo que se escribe y avisa con el arreglo de un valor sin forma de alias y de un alias desconocido; el ADR 0017 y docs/model-routing.md explican el desfase con versiones anteriores y su arreglo; docs/target-capabilities.md atribuye codex debug models a codex-rs/cli/src/main.rs; cada arreglo tiene su test con ejecutables falsos"
+  },
+  "facts": {
+    "open": [
+      "En OpenCode, un modelo del mapa sin `/` (sin parte de proveedor): ¿se toma el valor entero como proveedor, que no aparece en la lista, y por tanto no se juzga (se escribe tal cual e info en doctor), o se avisa como modelo sin la forma <proveedor>/<modelo>?",
+      "En ospec doctor, ¿un info por cada tier cuyo proveedor no aparece en la lista (con el tier como sujeto, como los warn), o uno solo por proveedor?",
+      "En ospec doctor, cuando unos tiers de OpenCode no se juzgan porque su proveedor no aparece, ¿sale el ok de models para los que sí se juzgaron y están en la lista, o solo cuando todos se juzgaron y están?",
+      "Cuando el instalador de OpenCode escribe tal cual un modelo cuyo proveedor no aparece en la lista, ¿dice algo (un aviso o una nota) o calla como cuando no puede listar?",
+      "En el resumen del instalador de Antigravity, ¿con qué palabra sale un tier que no escribe model (un valor sin forma de alias, o inherit): heredado, como el tier session y el modelo que OpenCode no lista, o modelo de la sesión?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/architecture/decisions/0017-vocabulario-de-modelos-como-dato.md",
+      "docs/model-routing.md",
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/target-capabilities.md",
+      "handbook/agentes/modelos.md",
+      "openspec/specs/idd/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/configure/codex-hook-shell.test.js",
+      "scripts/configure/codex-smoke.test.js",
+      "scripts/configure/engram-setup.test.js",
+      "scripts/configure/install-antigravity.test.js",
+      "scripts/configure/install-claude.test.js",
+      "scripts/configure/install-codex.test.js",
+      "scripts/configure/install-global-copilot.test.js",
+      "scripts/configure/install-global-opencode.test.js",
+      "scripts/configure/install-output.js",
+      "scripts/configure/install-output.test.js",
+      "scripts/configure/install-target.js",
+      "scripts/configure/install-target.test.js",
+      "scripts/configure/installer-adapter.test.js",
+      "scripts/configure/opencode-discovery.test.js",
+      "scripts/configure/shared-dir.test.js",
+      "scripts/configure/with-extras.test.js",
+      "scripts/configure/with-sdd.test.js",
+      "scripts/evals/bench/hosts/agy.test.js",
+      "scripts/lib/model-vocabulary.js",
+      "scripts/lib/model-vocabulary.test.js",
+      "scripts/lib/ospec-doctor-hosts.js",
+      "scripts/lib/ospec-doctor-hosts.test.js",
+      "scripts/lib/ospec-doctor.js",
+      "scripts/lib/ospec-doctor.test.js",
+      "scripts/lib/target-profiles/opencode.js",
+      "scripts/lib/user-models.js",
+      "scripts/lib/user-models.test.js",
+      "tests/integration/installation-convergence.test.js",
+      "tests/integration/mcp-pin-upgrade.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La orden de listar de OpenCode pasa a opencode models --standalone y conserva el plazo de 30 s",
+      "Una línea cuenta como modelo solo con la forma ^[^/\\s]+/\\S+$: el modelo puede llevar más / (los de openrouter), el proveedor no",
+      "install-target.js lee el mapa del hogar y el entorno inyectados (deps.homedir, deps.env), como withEngramStep e install-claude; los tests que lanzan un instalador sin hogar falso pasan uno temporal y un entorno vacío, como los de doctor",
+      "El resumen de Antigravity muestra writableModel de cada tier; los avisos de alias se escriben con la misma vía que los de OpenCode",
+      "Una salida sin ninguna línea <proveedor>/<modelo> cuenta como no poder listar: info en doctor y nombres tal cual en el instalador",
+      "La orden que añade un proveedor a la lista de OpenCode (opencode auth login) vive en su entrada del vocabulario, y la acción del info de doctor la nombra",
+      "Los tests sin hogar falso pasan userModelsOptions con un hogar vacío y un entorno vacío (o solo cuando no fingen el hogar), porque homedir y env cambian también el destino y otras rutas del instalador; los que heredan el entorno del desarrollador fijan XDG_CONFIG_HOME en su hogar falso"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1247
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1247
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1247
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0017",
+      "source": "declaration",
+      "recorded_turn": 1247
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/install-target.js imports scripts/configure/cli.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1248
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "Los perfiles de cada target siguen leyendo su vocabulario del único módulo de datos de la fuente; solo cambia la orden de OpenCode en su entrada y el resumen comparte la regla de writableModel."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "model-vocabulary.js sigue sin dependencias y viaja en el runtime; el cambio no añade ninguna dependencia ni módulo fuera de Node."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "Seguimiento del mismo lote sin publicar que escribió el ADR 0017 (E1.156): mantiene su decisión, un nombre que el host no tiene nunca bloquea y el diagnóstico avisa con el arreglo, y corrige su texto a petición del usuario: la orden de OpenCode pasa a opencode models --standalone, la lista solo juzga los modelos de un proveedor que trae, y las consecuencias nombran el desfase con versiones anteriores."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "next, check y close no cambian; solo doctor y el instalador de OpenCode ejecutan opencode models --standalone, y sin ella degradan a info o a escribir el nombre tal cual."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "El instalador de Antigravity avisa ahora con el arreglo como el de OpenCode, el resumen de cada target muestra lo que se escribe, y docs/target-capabilities.md da el caso de cada target."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisado el diff: next, check, close, los hooks y las skills no cambian; ospec doctor y el instalador de OpenCode siguen ejecutando la misma orden de E1.156, ahora con --standalone, sin shell y con 30 s, y sin ella o sin opencode dan info o escriben el nombre tal cual; los tests la sustituyen siempre por un ejecutable falso",
+      "recorded_at": "2026-12-17T14:07:21.484Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1247,
+      "recommendations": [
+        {
+          "question": "En OpenCode, un modelo del mapa sin `/` (sin parte de proveedor): ¿se toma el valor entero como proveedor, que no aparece en la lista, y por tanto no se juzga (se escribe tal cual e info en doctor), o se avisa como modelo sin la forma <proveedor>/<modelo>?",
+          "answer": "Se toma el valor entero como proveedor: no aparece en la lista, así que no se juzga; el instalador lo escribe tal cual y doctor da info. Sigue la regla de la parte antes de la primera / sin otra rama y nunca bloquea."
+        },
+        {
+          "question": "En ospec doctor, ¿un info por cada tier cuyo proveedor no aparece en la lista (con el tier como sujeto, como los warn), o uno solo por proveedor?",
+          "answer": "Un info por tier, con el tier como sujeto y nombrando el proveedor, como los warn de la misma comprobación."
+        },
+        {
+          "question": "En ospec doctor, cuando unos tiers de OpenCode no se juzgan porque su proveedor no aparece, ¿sale el ok de models para los que sí se juzgaron y están en la lista, o solo cuando todos se juzgaron y están?",
+          "answer": "El ok solo cuando todos los tiers asignados se juzgaron y están en la lista; si alguno no se juzgó, hablan sus info y los warn, sin un ok que haga creer que todo se comprobó."
+        },
+        {
+          "question": "Cuando el instalador de OpenCode escribe tal cual un modelo cuyo proveedor no aparece en la lista, ¿dice algo (un aviso o una nota) o calla como cuando no puede listar?",
+          "answer": "Calla, como cuando no puede listar: lo escribe y el resumen lo muestra; el info de doctor nombra el proveedor y el arreglo."
+        },
+        {
+          "question": "En el resumen del instalador de Antigravity, ¿con qué palabra sale un tier que no escribe model (un valor sin forma de alias, o inherit): heredado, como el tier session y el modelo que OpenCode no lista, o modelo de la sesión?",
+          "answer": "heredado, la palabra que el resumen ya usa para un tier cuyos agentes usan el modelo de la sesión; inherit sale igual, porque tampoco escribe model."
+        }
+      ],
+      "answer": "En OpenCode, un modelo del mapa sin `/` (sin parte de proveedor): ¿se toma el valor entero como proveedor, que no aparece en la lista, y por tanto no se juzga (se escribe tal cual e info en doctor), o se avisa como modelo sin la forma <proveedor>/<modelo>? → Se toma el valor entero como proveedor: no aparece en la lista, así que no se juzga; el instalador lo escribe tal cual y doctor da info. Sigue la regla de la parte antes de la primera / sin otra rama y nunca bloquea.\nEn ospec doctor, ¿un info por cada tier cuyo proveedor no aparece en la lista (con el tier como sujeto, como los warn), o uno solo por proveedor? → Un info por tier, con el tier como sujeto y nombrando el proveedor, como los warn de la misma comprobación.\nEn ospec doctor, cuando unos tiers de OpenCode no se juzgan porque su proveedor no aparece, ¿sale el ok de models para los que sí se juzgaron y están en la lista, o solo cuando todos se juzgaron y están? → El ok solo cuando todos los tiers asignados se juzgaron y están en la lista; si alguno no se juzgó, hablan sus info y los warn, sin un ok que haga creer que todo se comprobó.\nCuando el instalador de OpenCode escribe tal cual un modelo cuyo proveedor no aparece en la lista, ¿dice algo (un aviso o una nota) o calla como cuando no puede listar? → Calla, como cuando no puede listar: lo escribe y el resumen lo muestra; el info de doctor nombra el proveedor y el arreglo.\nEn el resumen del instalador de Antigravity, ¿con qué palabra sale un tier que no escribe model (un valor sin forma de alias, o inherit): heredado, como el tier session y el modelo que OpenCode no lista, o modelo de la sesión? → heredado, la palabra que el resumen ya usa para un tier cuyos agentes usan el modelo de la sesión; inherit sale igual, porque tampoco escribe model.",
+      "source": "delegated",
+      "run": "auto-20261217-134407",
+      "resolved_at": "2026-12-17T13:49:16.639Z",
+      "resolved_turn": 1248
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-17T13:58:42.355Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T14:08:07.902Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:47e817ac0d0023d7b528a8e1189f3148252f25d74c6249941825b1e9600a73b6",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-17T14:08:38.462Z",
+      "detail": {
+        "run": "run-11",
+        "tree": "sha256:0e2e1b9a20921b88b0d8e918b60816d419401a52804bdd2bc7d3dc9fb9025a3e",
+        "plan": "Ni el formato ni la ruta de ~/.config/ospec/models.yaml cambian: un mapa escrito antes se lee y se reescribe igual (test 'a map written before E1.156'). El cambio solo decide qué modelos de OpenCode deja fuera una instalación, que nunca toca el mapa guardado, y que install-target lea el mapa del hogar y el entorno inyectados, como los demás instaladores. Una versión anterior lee el mismo fichero igual que antes; para volver atrás no hay nada que migrar."
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-17T14:10:34.611Z",
+      "detail": {
+        "tree": "sha256:d72a04ce094519691801b638bcd49740e62cb842a031f7ff02d8a224e345ecc3",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-17T14:10:34.611Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:d72a04ce094519691801b638bcd49740e62cb842a031f7ff02d8a224e345ecc3",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-17T14:13:05.203Z"
+    }
+  ],
+  "base": "d2a91d041f6a259816b444477b67577d3b55da50",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/user-models.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/install-antigravity.test.js scripts/configure/install-global-opencode.test.js scripts/configure/install-target.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:5c7286810ec7de35651c6f045a166f955edb741d679703f3be7420f7bf7dfc0a",
+      "tree": "sha256:7114eda33570bd9c178d37d59f00bbf6e24671cca4d5db32f5be859bf1af5f84",
+      "recorded_at": "2026-12-17T13:57:08.769Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/user-models.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/install-antigravity.test.js scripts/configure/install-global-opencode.test.js scripts/configure/install-target.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:55f10daf67b76d2dd9b82d3ffd9445be2475dfc95460d8854d92da2e35900a7e",
+      "tree": "sha256:a9dc3f85ced79111262047d16b0f453581531b3f71764928adffd06b42fceaaf",
+      "recorded_at": "2026-12-17T13:58:42.355Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "d2a91d041f6a259816b444477b67577d3b55da50",
+      "mount": "sha256:93cc3b93a2e984dac906050d77a4d5f615d071b3be237fedd6be982ef4a91cf2",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/user-models.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/install-antigravity.test.js scripts/configure/install-global-opencode.test.js scripts/configure/install-target.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:078147d93706dd8401985bc6494ffff398c12cc463315d33f27ac63139475e50",
+      "tree": "sha256:a9dc3f85ced79111262047d16b0f453581531b3f71764928adffd06b42fceaaf",
+      "recorded_at": "2026-12-17T13:58:42.355Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "d2a91d041f6a259816b444477b67577d3b55da50",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/user-models.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/install-antigravity.test.js scripts/configure/install-global-opencode.test.js scripts/configure/install-target.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3e1587e1c9b7bbc9c795d55fa21a7d0ed18926eb7ff0cb4bed0c536b187a16b9",
+      "tree": "sha256:a9dc3f85ced79111262047d16b0f453581531b3f71764928adffd06b42fceaaf",
+      "recorded_at": "2026-12-17T13:58:42.355Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:d2b5562067e2c14fb4627186bba1de9de62fe3433fb66fb0b06fc87d5d353e3d",
+      "tree": "sha256:47e817ac0d0023d7b528a8e1189f3148252f25d74c6249941825b1e9600a73b6",
+      "recorded_at": "2026-12-17T14:08:07.902Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f66700a9c7eb620f38fb28432df64105f75c690e21304bcbf6aa07d87225008b",
+      "tree": "sha256:47e817ac0d0023d7b528a8e1189f3148252f25d74c6249941825b1e9600a73b6",
+      "recorded_at": "2026-12-17T14:08:07.902Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:47e817ac0d0023d7b528a8e1189f3148252f25d74c6249941825b1e9600a73b6",
+      "recorded_at": "2026-12-17T14:08:07.902Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:603cfd053fc846c0c67468925b53c4ed8ebba04d390c70a6d8739ea3b3074465",
+      "tree": "sha256:47e817ac0d0023d7b528a8e1189f3148252f25d74c6249941825b1e9600a73b6",
+      "recorded_at": "2026-12-17T14:08:07.902Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8cd0c7368f96e9348e7e6678bd7bd25932301cd4d7ba310dab5ce3d1749daa70",
+      "tree": "sha256:47e817ac0d0023d7b528a8e1189f3148252f25d74c6249941825b1e9600a73b6",
+      "recorded_at": "2026-12-17T14:08:07.902Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c511cd69bd2c139360df018a03db109349712925d537bc9f5517983ecb2912d4",
+      "tree": "sha256:47e817ac0d0023d7b528a8e1189f3148252f25d74c6249941825b1e9600a73b6",
+      "recorded_at": "2026-12-17T14:08:07.902Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-11",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/user-models.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a08edf23314c2e8edaafb03a5fc7381d94aa327409e9a47c73811f02b492494d",
+      "tree": "sha256:0e2e1b9a20921b88b0d8e918b60816d419401a52804bdd2bc7d3dc9fb9025a3e",
+      "recorded_at": "2026-12-17T14:08:38.462Z",
+      "tests": 15,
+      "tests_passed": 15,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fdcbe9b27862b649afa3440e7b61919decafc8e0eb9ce93ee51538e4abf4ec5d",
+      "tree": "sha256:d72a04ce094519691801b638bcd49740e62cb842a031f7ff02d8a224e345ecc3",
+      "recorded_at": "2026-12-17T14:10:34.611Z",
+      "tests": 5548,
+      "tests_passed": 5542,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:07d9277494bc2defbc9d1eeac2151c56220429b5f130f13688bd3916d1439c02",
+      "tree": "sha256:d72a04ce094519691801b638bcd49740e62cb842a031f7ff02d8a224e345ecc3",
+      "recorded_at": "2026-12-17T14:10:34.611Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:d72a04ce094519691801b638bcd49740e62cb842a031f7ff02d8a224e345ecc3",
+      "recorded_at": "2026-12-17T14:10:34.611Z"
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:43a28362d6dab14ac2dfc26f8904f89a534e66debc7ec2653b020c0bb00828d9",
+      "tree": "sha256:d72a04ce094519691801b638bcd49740e62cb842a031f7ff02d8a224e345ecc3",
+      "recorded_at": "2026-12-17T14:10:34.611Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:31e27d848d4576e772835210ecbae4d3fb33484b87e6afad258039106a32584b",
+      "tree": "sha256:d72a04ce094519691801b638bcd49740e62cb842a031f7ff02d8a224e345ecc3",
+      "recorded_at": "2026-12-17T14:10:34.611Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8c80b3fda0c673e71d9b61fbdb9c267ad18cb76a5f5c5165850e66c70cfc34dc",
+      "tree": "sha256:d72a04ce094519691801b638bcd49740e62cb842a031f7ff02d8a224e345ecc3",
+      "recorded_at": "2026-12-17T14:10:34.611Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    }
+  ],
+  "assumptions": [
+    "La entrada E1.156 del roadmap queda como registro histórico de lo decidido entonces; los textos vigentes que se corrigen son los specs, docs, handbook y el ADR 0017",
+    "Con un OpenCode sin --standalone la orden sale con error y la lista no está disponible: info en doctor y nombres tal cual en el instalador, como ya ocurre con cualquier fallo"
+  ],
+  "commit_message": {
+    "subject": "fix(models): corregir los hallazgos de la revisión de E1.156",
+    "body": "La revisión de E1.156 (model-vocabulary-as-data) encontró que `opencode models` arranca el servicio de OpenCode en segundo plano y lo deja vivo; que antes de `opencode auth login` su lista solo trae los modelos gratuitos, así que el instalador omitía todos los tiers asignados y doctor no avisaba tras el login; que el resumen de Antigravity anunciaba modelos que no escribía, y que los tests de los instaladores leían el mapa real del usuario y lanzaban su opencode.\n\n- La orden de listar de OpenCode pasa a `opencode models --standalone`, que no cambia la configuración del host ni deja procesos; solo escribe los datos propios de OpenCode\n- Solo cuenta como modelo una línea `<proveedor>/<modelo>` sin espacios; sin ninguna, la lista no está disponible\n- Un modelo cuyo proveedor no aparece en la lista se escribe tal cual y ospec doctor da info con la acción de configurarlo o iniciar sesión; solo el que falta de un proveedor listado se omite con aviso y da warn\n- El resumen de Antigravity muestra lo que se escribe, heredado en un tier sin model, y el instalador avisa con el arreglo de un valor sin forma de alias y de un alias que el dato no conoce\n- install-target lee el mapa del hogar y el entorno inyectados, como los demás instaladores, y ningún test lee el mapa real ni lanza el opencode real\n- El ADR 0017 y docs/model-routing.md explican que una versión anterior ignora el mapa con un valor nuevo de Antigravity, con su arreglo, y docs/target-capabilities.md atribuye `codex debug models` a codex-rs/cli/src/main.rs\n- REQ-idd-019 y REQ-install-020 quedan al día"
+  },
+  "completes": "model-vocabulary-as-data",
+  "closed_at": "2026-12-17T14:13:05.203Z"
+}

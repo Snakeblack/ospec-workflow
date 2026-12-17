@@ -118,6 +118,8 @@ function claudeRun(argv, { previous = false } = {}) {
     if (previous) write(path.join(box.source, "dist", "claude-marketplace", "plugins", "ospec-workflow", "agents", "sdd-apply.md"));
     const code = main(argv, {
       cwd: box.source,
+      // The developer's model map never reaches the test (E1.156).
+      userModelsOptions: { homedir: () => box.home, env: {} },
       stdout: sink,
       stderr: sink,
       resolveClaudeBin: () => null,

@@ -45,11 +45,17 @@ function uvxBox(t) {
   return { source, dest };
 }
 
+// The developer's model map never reaches these tests (E1.156): a run without
+// a fake home reads the map of an empty one, with an empty environment, so it
+// runs no opencode.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+
 function runInstall(source, dest, deps = {}) {
   return main(["--source", source, "--dest", dest], {
     runConfigure: () => ({ files: [], summary: [], exitCode: 0, validation: null }),
     copyBinaryToTree() {},
     stdout: { write() {} },
+    ...(deps.homedir ? {} : { userModelsOptions: NO_USER_MODELS }),
     ...deps,
   });
 }

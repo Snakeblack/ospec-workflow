@@ -539,9 +539,13 @@ Antigravity admite sus alias de tier resueltos por el host (`pro`, `inherit`, `f
 `flash_lite`; defaults `pro`/`inherit`/`flash`) mediante `--model` y la TUI, y cualquier
 valor más nuevo con forma de alias. Un ID concreto de modelo nunca se rechaza: como su
 cargador descarta el agente que lo lleva, el agente queda sin `model` y usa el modelo de
-la sesión, y `ospec doctor` lo avisa. El instalador de OpenCode ejecuta `opencode models`
-y omite, con un aviso, el modelo que no lista; ningún otro instalador consulta
-modelos.
+la sesión; el instalador lo avisa con el arreglo y su resumen muestra ese tier como
+`heredado`, y `ospec doctor` también lo avisa. El instalador de OpenCode ejecuta
+`opencode models --standalone`, que no cambia la configuración del host ni deja procesos
+(solo escribe los datos propios de OpenCode), y omite, con un aviso, el modelo que no
+lista mientras lista otros de su proveedor; un modelo de un proveedor que la lista no
+trae, como antes de `opencode auth login`, se escribe tal cual. Ningún otro instalador
+consulta modelos.
 
 | Sintoma | Causa probable | Que revisar |
 | --- | --- | --- |

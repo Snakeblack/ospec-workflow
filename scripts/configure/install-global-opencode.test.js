@@ -45,11 +45,17 @@ function uvxBox(t) {
   return { source, dest };
 }
 
+// The developer's model map never reaches these tests (E1.156): a run without
+// a fake home reads the map of an empty one, with an empty environment, so it
+// runs no opencode.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+
 function runInstall(source, dest, deps = {}) {
   return main(["--source", source, "--dest", dest], {
     runConfigure: () => ({ files: [], summary: [], exitCode: 0, validation: null }),
     copyBinaryToTree() {},
     stdout: { write() {} },
+    ...(deps.homedir ? {} : { userModelsOptions: NO_USER_MODELS }),
     ...deps,
   });
 }
@@ -204,17 +210,18 @@ test("setup:opencode upgrades an install made without models.yaml, and a build w
   assert.ok(!JSON.parse(fs.readFileSync(manifestPath, "utf8")).files.includes("models.yaml"));
 });
 
-// E1.156: setup:opencode writes only the models `opencode models` lists; any
-// other tier inherits the session model, and the install names the fix.
-test("setup:opencode leaves out a model `opencode models` does not list and warns with the fix", { skip: process.platform === "win32" && "a POSIX fake executable" }, (t) => {
+// E1.156: setup:opencode writes only the models `opencode models --standalone`
+// lists; any other tier inherits the session model, and the install names the
+// fix. A model whose provider the list does not name is written as is.
+test("setup:opencode leaves out a model `opencode models --standalone` does not list and warns with the fix", { skip: process.platform === "win32" && "a POSIX fake executable" }, (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-unlisted-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, "bin");
   fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "opencode"), "#!/bin/sh\n[ \"$1\" = models ] || exit 3\nprintf 'anthropic/claude-x\\n'\n", { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "opencode"), "#!/bin/sh\n[ \"$1 $2\" = \"models --standalone\" ] || exit 3\nprintf 'anthropic/claude-x\\nzai/glm-5\\n'\n", { mode: 0o755 });
   const seen = [];
   const stderr = [];
-  const exitCode = main(["--dry-run", "--dest", path.join(root, "dest"), "--model", "premium=anthropic/claude-x", "--model", "cheap=zai/glm-4"], {
+  const exitCode = main(["--dry-run", "--dest", path.join(root, "dest"), "--model", "premium=anthropic/claude-x", "--model", "cheap=zai/glm-4", "--model", "default=openrouter/meta/llama-x"], {
     homedir: () => root,
     env: { PATH: bin },
     runConfigure: (options) => { seen.push(options.userModels); return { files: [], summary: [], exitCode: 0, validation: null }; },
@@ -222,6 +229,7 @@ test("setup:opencode leaves out a model `opencode models` does not list and warn
     stderr: { write: (chunk) => stderr.push(String(chunk)) },
   });
   assert.equal(exitCode, 0, stderr.join(""));
-  assert.deepEqual(seen, [{ premium: "anthropic/claude-x" }]);
-  assert.match(stderr.join(""), /aviso: `opencode models` no lista zai\/glm-4 \(tier cheap\): los agentes de ese tier usan el modelo de la sesión\. Asigna uno que liste con --model cheap=<modelo>\./);
+  assert.deepEqual(seen, [{ premium: "anthropic/claude-x", default: "openrouter/meta/llama-x" }]);
+  assert.match(stderr.join(""), /aviso: `opencode models --standalone` no lista zai\/glm-4 \(tier cheap\): los agentes de ese tier usan el modelo de la sesión\. Asigna uno que liste con --model cheap=<modelo>\./);
+  assert.doesNotMatch(stderr.join(""), /openrouter/, "a provider the list does not name gets no notice");
 });

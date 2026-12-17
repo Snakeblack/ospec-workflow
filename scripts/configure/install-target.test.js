@@ -5,7 +5,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const { assertSafeDest, hostBinarySuffix, copyBinaryToTree, parseArgs, main } = require("./install-target.js");
+const { assertSafeDest, hostBinarySuffix, copyBinaryToTree, parseArgs, main: installTarget } = require("./install-target.js");
+
+// The developer's model map never reaches these tests (E1.156): a run without
+// a fake home reads the map of an empty one, with an empty environment, so it
+// runs no opencode.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+const main = (argv, deps = {}) => installTarget(argv, deps.homedir ? deps : { userModelsOptions: NO_USER_MODELS, ...deps });
 
 test("assertSafeDest: refuses filesystem root", () => {
   const root = path.parse(process.cwd()).root;
@@ -373,6 +379,50 @@ test("main: an opencode install warns when a global ospec plugin shadows the pro
     assert.ok(stderr.includes(globalPlugin), stderr);
     assert.match(stderr, /npm run setup:opencode/);
   }
+});
+
+// The user's model map and the host's list come from the injected home and
+// environment, as in the other installers: a test never reads the developer's
+// map nor runs their opencode.
+test("main: reads the model map from the injected home and lists the models with the injected PATH", { skip: process.platform === "win32" && "a POSIX fake executable" }, (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "install-target-models-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const sourceDir = path.join(base, "source");
+  const destination = path.join(base, "destination");
+  const home = path.join(base, "home");
+  const bin = path.join(base, "bin");
+  const calls = path.join(base, "calls.log");
+  for (const dir of [sourceDir, destination, path.join(home, ".config", "ospec"), bin]) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(home, ".config", "ospec", "models.yaml"), "opencode:\n  premium: \"anthropic/claude-x\"\n  cheap: \"zai/glm-4\"\n");
+  fs.writeFileSync(path.join(bin, "opencode"), `#!/bin/sh\necho "$*" >> '${calls}'\nprintf 'anthropic/claude-x\\nzai/glm-5\\n'\n`, { mode: 0o755 });
+  const seen = [];
+  const run = (env) => {
+    const err = [];
+    main(["opencode", destination, "--dry-run", "--source", sourceDir], {
+      runConfigure({ outDir, userModels }) {
+        seen.push(userModels);
+        fs.mkdirSync(outDir, { recursive: true });
+        fs.writeFileSync(path.join(outDir, "opencode.json"), "{}\n");
+        return { exitCode: 0, validation: null };
+      },
+      homedir: () => home,
+      env,
+      stdout: { write() {} },
+      stderr: { write(chunk) { err.push(chunk); } },
+      exitCodeTarget: { exitCode: 0 },
+    });
+    return err.join("");
+  };
+
+  const stderr = run({ PATH: bin });
+  assert.deepEqual(seen, [{ premium: "anthropic/claude-x" }]);
+  assert.match(stderr, /aviso: `opencode models --standalone` no lista zai\/glm-4 \(tier cheap\)/);
+  assert.deepEqual(fs.readFileSync(calls, "utf8").split("\n").filter(Boolean), ["models --standalone"]);
+
+  // An empty environment has no opencode to run: every name is written as is.
+  run({});
+  assert.deepEqual(seen[1], { premium: "anthropic/claude-x", cheap: "zai/glm-4" });
+  assert.equal(fs.readFileSync(calls, "utf8").split("\n").filter(Boolean).length, 1);
 });
 
 test("main: dry-run reports generated entries without syncing them", (t) => {

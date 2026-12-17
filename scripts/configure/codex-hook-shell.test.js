@@ -148,6 +148,8 @@ test("global setup respects an isolated CODEX_HOME and leaves the default home h
   let errors = "";
   const exit = main(["--no-engram", "--no-validate"], {
     cwd: SOURCE, homedir: () => f.home, env: { ...f.env, CODEX_HOME: activeHome },
+    // Its environment comes from the developer's: their model map stays out (E1.156).
+    userModelsOptions: { homedir: () => f.home, env: {} },
     outDir: path.join(f.root, "setup output"),
     findCodexBin: () => null, stdout: { write() {} }, stderr: { write(value) { errors += value; } },
     runConfigure({ outDir }) { fs.cpSync(generated, outDir, { recursive: true }); return { exitCode: 0, files: [] }; },
@@ -177,6 +179,8 @@ test("managed home preserves an AGENTS.md link to the regular global user file",
   let errors = "";
   const deps = {
     cwd: SOURCE, homedir: () => homeAlias, env: { ...f.env, CODEX_HOME: activeHome },
+    // Its environment comes from the developer's: their model map stays out (E1.156).
+    userModelsOptions: { homedir: () => homeAlias, env: {} },
     outDir: path.join(f.root, "setup output"),
     findCodexBin: () => null, stdout: { write() {} }, stderr: { write(value) { errors += value; } },
     runConfigure({ outDir }) { fs.cpSync(generated, outDir, { recursive: true }); return { exitCode: 0, files: [] }; },

@@ -7,12 +7,17 @@ const fs = require("node:fs");
 const os = require("node:os");
 
 const {
-  main,
+  main: installAntigravity,
   parseArgs,
   renderHooksValue,
   getHooksRootPosix,
   getDestinationRoots,
 } = require("./install-antigravity.js");
+
+// The developer's model map never reaches these tests (E1.156): a run without
+// a fake home reads the map of an empty one, with an empty environment.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+const main = (argv, deps = {}) => installAntigravity(argv, deps.homedir ? deps : { userModelsOptions: NO_USER_MODELS, ...deps });
 
 test("parseArgs handles arguments cleanly", () => {
   assert.deepEqual(parseArgs(["--dry-run"]), {
@@ -245,12 +250,21 @@ test("main forwards --model in lowercase, prints Modelos, and never refuses a mo
   assert.equal(ok, 0, err.join(""));
   assert.deepEqual(seen, [{ cheap: "flash_lite" }]);
   assert.match(out.join(""), /Modelos\s+premium alias por defecto · default alias por defecto · cheap flash_lite · session heredado/);
-  // E1.156: the generator, not the installer, leaves out a value it cannot write.
-  assert.equal(main(["--dry-run", "--dest", path.join(root, "d"), "--model", "premium=Gemini-4-Neon-High"], {
+  assert.doesNotMatch(err.join(""), /aviso/, "a known alias needs no notice");
+  // E1.156: the generator, not the installer, leaves out a value it cannot
+  // write; the summary shows what is written and the installer names the fix.
+  out.length = 0;
+  assert.equal(main(["--dry-run", "--dest", path.join(root, "d"), "--model", "premium=Gemini-4-Neon-High", "--model", "cheap=flash-lite", "--model", "default=flash_ultra", "--model", "session=inherit"], {
     ...base,
     runConfigure: (o) => { seen.push(o.userModels); return { exitCode: 0, validation: { errors: [] } }; },
   }), 0, err.join(""));
-  assert.deepEqual(seen[1], { premium: "gemini-4-neon-high" });
+  assert.deepEqual(seen[1], { premium: "gemini-4-neon-high", default: "flash_ultra", cheap: "flash-lite", session: "inherit" });
+  assert.match(out.join(""), /Modelos\s+premium heredado · default flash_ultra · cheap heredado · session heredado/);
+  const notices = err.join("");
+  assert.match(notices, /aviso: gemini-4-neon-high \(tier premium\) no tiene forma de alias de Antigravity, así que no se escribe: los agentes de ese tier usan el modelo de la sesión\. Asigna un alias con --model premium=<alias>\./);
+  assert.match(notices, /aviso: flash-lite \(tier cheap\) no tiene forma de alias de Antigravity/);
+  assert.match(notices, /aviso: flash_ultra \(tier default\) no está entre los alias de Antigravity que conoce ospec \(pro, inherit, flash, flash_lite\): se escribe, pero Antigravity puede no resolverlo\. Si no lo resuelve, asigna otro con --model default=<alias>\./);
+  assert.doesNotMatch(notices, /inherit \(tier session\)/, "inherit is the session alias");
 });
 
 function makeValidBuild(outDir, { withSdd = false } = {}) {

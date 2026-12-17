@@ -86,11 +86,11 @@ test("install delegates once and turns the models into --model flags, an empty o
 // Roadmap E1.6 (d2): the plan offers the optional packages, and a request's
 // packages reach the installer as its own flags.
 test("the plan offers the SDD and extras packages, and the request forwards them as installer flags", t => {
-  const root = fixture(t), plan = buildPlan({ sourceDir: root, userModelsOptions: userOptions(t) });
+  const root = fixture(t), userModelsOptions = userOptions(t), plan = buildPlan({ sourceDir: root, userModelsOptions });
   assert.deepEqual(plan.packages.map(x => x.id), ["sdd", "extras"]);
   for (const item of plan.packages) assert.ok(item.label && item.description, item.id);
   const seen = [];
-  const run = (packages) => installPlan({ version: PROTOCOL_VERSION, target: "antigravity", ...(packages ? { packages } : {}) }, { sourceDir: root, mains: { antigravity: (argv) => { seen.push(argv); return 0; } } });
+  const run = (packages) => installPlan({ version: PROTOCOL_VERSION, target: "antigravity", ...(packages ? { packages } : {}) }, { sourceDir: root, userModelsOptions, mains: { antigravity: (argv) => { seen.push(argv); return 0; } } });
   assert.equal(run(["sdd", "extras"]), 0);
   assert.equal(run(undefined), 0);
   assert.deepEqual(seen, [["--with-sdd", "--with-extras"], []], "no package keeps the installer default, which keeps a previous SDD install");

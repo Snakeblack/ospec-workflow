@@ -47,6 +47,8 @@ test("codex smoke: output is generated and installed as a router AGENTS.md, an o
   const installExit = installMain([destRepo, "--no-validate"], {
     cwd: sourceDir,
     outDir: buildOut,
+    // The developer's model map never reaches the test (E1.156).
+    userModelsOptions: { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} },
     stdout: { write() {} },
     stderr: { write() {} },
     runConfigure({ outDir, validate }) {

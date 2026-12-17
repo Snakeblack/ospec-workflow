@@ -27,10 +27,14 @@ const {
 const { resolveModelTier } = require("../hooks/lib/model-tier.js");
 const { runConfigure } = require("./cli.js");
 
+// The developer's model map never reaches these tests (E1.156): a run without
+// a fake home reads the map of an empty one, with an empty environment.
+const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
+
 function main(argv, deps = {}) {
   // Fixtures own temporary homes. The host's CODEX_HOME must never override
   // their homedir mock; tests for an active home can still inject deps.env.
-  return installMain(argv, { env: {}, ...deps });
+  return installMain(argv, { env: {}, ...(deps.homedir ? {} : { userModelsOptions: NO_USER_MODELS }), ...deps });
 }
 
 function makeTempDir(t, prefix) {

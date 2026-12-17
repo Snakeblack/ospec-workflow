@@ -181,17 +181,18 @@ test("an inherited host refuses --model and takes no assignment", (t) => {
   assert.deepEqual(prepareUserModels([], "unknown-host", options), { argv: [], userModels: {}, saved: null, warning: null, unassigned: [], unlisted: [], file: file(options), error: null });
 });
 
-// A fake `opencode` first on the PATH, printing one provider/model per line.
+// A fake `opencode` first on the PATH: `opencode models --standalone` prints
+// one line each, and any other call fails.
 function fakeOpencode(t, lines) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-fake-opencode-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(dir, "opencode"), `#!/bin/sh\n[ "$1" = models ] || exit 3\nprintf '%s\\n' ${lines.map((line) => `'${line}'`).join(" ")}\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, "opencode"), `#!/bin/sh\n[ "$1 $2" = "models --standalone" ] || exit 3\nprintf '%s\\n' ${lines.map((line) => `'${line}'`).join(" ")}\n`, { mode: 0o755 });
   return dir;
 }
 
-// E1.156: an OpenCode installer writes only the models `opencode models` lists.
+// E1.156: an OpenCode installer writes only the models `opencode models --standalone` lists.
 test("on OpenCode, a model the host does not list inherits and is named; one with a variant is compared without it", { skip: process.platform === "win32" && "a POSIX fake executable" }, (t) => {
-  const options = { ...home(t), env: { PATH: fakeOpencode(t, ["anthropic/claude-x", "zai/glm-5"]) } };
+  const options = { ...home(t), env: { PATH: fakeOpencode(t, ["anthropic/claude-x", "zai/glm-5", "Zai/glm-9"]) } };
   const prepared = prepareUserModels(["--model", "premium=anthropic/claude-x#high", "--model", "cheap=zai/glm-4", "--model", "default=Zai/glm-5"], "opencode", options);
   assert.equal(prepared.error, null);
   assert.deepEqual(prepared.userModels, { premium: "anthropic/claude-x#high" });
@@ -202,12 +203,25 @@ test("on OpenCode, a model the host does not list inherits and is named; one wit
   assert.deepEqual(prepareUserModels(["--model", "cheap=zai/glm-4"], "cursor", options).unlisted, []);
 });
 
+// Before `opencode auth login` the list holds only the free opencode/* models:
+// the list says nothing of a provider it does not name.
+test("on OpenCode, a model whose provider the list does not name is written as is", { skip: process.platform === "win32" && "a POSIX fake executable" }, (t) => {
+  const options = { ...home(t), env: { PATH: fakeOpencode(t, ["opencode/free-a", "opencode/free-b"]) }, persist: false };
+  const prepared = prepareUserModels(["--model", "premium=anthropic/claude-x#high", "--model", "default=glm-local", "--model", "cheap=opencode/gone"], "opencode", options);
+  assert.equal(prepared.error, null);
+  assert.deepEqual(prepared.userModels, { premium: "anthropic/claude-x#high", default: "glm-local" });
+  assert.deepEqual(prepared.unlisted, [{ tier: "cheap", model: "opencode/gone" }]);
+});
+
 test("when OpenCode cannot list its models, every name is written as is", (t) => {
   const options = home(t);
   const shim = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-opencode-shim-"));
   t.after(() => fs.rmSync(shim, { recursive: true, force: true }));
   fs.writeFileSync(path.join(shim, "opencode.cmd"), "@echo off\r\n");
-  for (const extra of [{}, { env: { PATH: shim }, platform: "win32" }]) {
+  const extras = [{}, { env: { PATH: shim }, platform: "win32" }];
+  // Output without a single <provider>/<model> line is no list either.
+  if (process.platform !== "win32") extras.push({ env: { PATH: fakeOpencode(t, ["Database migration complete.", "no-provider"]) } });
+  for (const extra of extras) {
     const prepared = prepareUserModels(["--model", "cheap=zai/glm-4"], "opencode", { ...options, ...extra, persist: false });
     assert.deepEqual(prepared.userModels, { cheap: "zai/glm-4" });
     assert.deepEqual(prepared.unlisted, []);

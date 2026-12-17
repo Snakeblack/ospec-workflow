@@ -17,6 +17,9 @@ const SESSION_TIER = "session";
 const KNOWN_TIERS = Object.freeze(["premium", "default", "cheap", SESSION_TIER]);
 const LIST_TIMEOUT_MS = 30000;
 const LIST_MAX_BUFFER = 16 * 1024 * 1024;
+// A line of a host's list is a model only as `<provider>/<model>`, without
+// spaces; the model may hold more `/` (OpenRouter's), the provider may not.
+const MODEL_LINE = /^[^/\s]+\/\S+$/;
 
 // Per host, only what it has:
 // - efforts: the levels its CLI takes for a run's effort (`ospec auto
@@ -24,15 +27,20 @@ const LIST_MAX_BUFFER = 16 * 1024 * 1024;
 // - aliases: the model aliases the host resolves itself, as known today.
 // - aliasShape: the form a model must have to be written; any other value
 //   leaves `model` out. sessionAlias is the alias that means "the session's".
-// - list: the read-only command that prints the models the host has today,
-//   one per line; variant is what separates a model from its variant there.
+// - list: the command that prints the models the host has today, one per
+//   line, changing no host configuration and leaving no process behind, and
+//   the command that adds a provider to it (login); variant is what separates
+//   a model from its variant there.
 const VOCABULARY = Object.freeze({
   // The levels `claude --help` lists for --effort.
   claude: Object.freeze({ efforts: Object.freeze(["low", "medium", "high", "xhigh", "max"]) }),
   // The model_reasoning_effort levels of Codex's configuration reference,
   // which depend on the model and the client.
   codex: Object.freeze({ efforts: Object.freeze(["minimal", "low", "medium", "high", "xhigh", "max", "ultra"]) }),
-  opencode: Object.freeze({ list: Object.freeze({ bin: "opencode", args: Object.freeze(["models"]) }), variant: "#" }),
+  // `--standalone` serves the command from a private server that ends with
+  // it; plain `opencode models` starts OpenCode's background service, which
+  // outlives it. Like any OpenCode command it writes OpenCode's own data.
+  opencode: Object.freeze({ list: Object.freeze({ bin: "opencode", args: Object.freeze(["models", "--standalone"]), login: "opencode auth login" }), variant: "#" }),
   cursor: Object.freeze({}),
   vscode: Object.freeze({}),
   // The levels `copilot --help` lists for --reasoning-effort.
@@ -100,10 +108,10 @@ function defaultSpawn(bin, args, options) {
   return spawnSync(bin, args, { encoding: "utf8", shell: false, ...options });
 }
 
-// The models a host lists today, read-only: `{ models }` with one name per
+// The models a host lists today: `{ models }` with each `<provider>/<model>`
 // line of its list command, or `{ unavailable }` saying why there is no list
 // (the host cannot list, its CLI is missing, is a Windows shim, fails, runs
-// out of time or prints none).
+// out of time or prints no such line).
 function listHostModels(host, { env = process.env, platform = process.platform, spawn = defaultSpawn, timeoutMs = LIST_TIMEOUT_MS } = {}) {
   const { list } = modelVocabulary(host);
   if (!list) return { unavailable: "the host does not list its models from its CLI" };
@@ -118,21 +126,41 @@ function listHostModels(host, { env = process.env, platform = process.platform, 
   }
   if (result.signal) return { unavailable: `${command} was stopped by ${result.signal}` };
   if (result.status !== 0) return { unavailable: `${command} exited with ${result.status}` };
-  const models = String(result.stdout || "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !/\s/.test(line));
+  const models = String(result.stdout || "").split(/\r?\n/).map((line) => line.trim()).filter((line) => MODEL_LINE.test(line));
   if (!models.length) return { unavailable: `${command} listed no models` };
   return { models };
 }
 
-// The tiers whose model a host's list lacks: the name is compared as written,
+// Each assigned tier against a host's list: the name is compared as written,
 // case-sensitive, and only the part before the variant, which the list omits.
-function unlistedModels(host, assigned, models) {
+// The list names only the providers the user has configured (before
+// `opencode auth login`, only the free ones), so a model is judged only when
+// its provider, the part before its first `/` or the whole name without one,
+// has a model in the list.
+function compareWithList(host, assigned, models) {
   const { variant } = modelVocabulary(host);
   const listed = new Set(models);
-  return KNOWN_TIERS.filter((tier) => typeof assigned?.[tier] === "string").flatMap((tier) => {
+  const providers = new Set(models.map(providerOf));
+  return KNOWN_TIERS.filter((tier) => typeof assigned?.[tier] === "string").map((tier) => {
     const model = assigned[tier];
     const base = variant ? model.split(variant)[0] : model;
-    return listed.has(base) ? [] : [{ tier, model }];
+    const provider = providerOf(base);
+    return { tier, model, provider, judged: providers.has(provider), listed: listed.has(base) };
   });
+}
+
+function providerOf(model) {
+  return model.split("/")[0];
+}
+
+// The tiers whose model the list lacks while it names its provider.
+function unlistedModels(host, assigned, models) {
+  return compareWithList(host, assigned, models).filter((entry) => entry.judged && !entry.listed).map(({ tier, model }) => ({ tier, model }));
+}
+
+// The tiers whose provider has no model in the list, so the list says nothing of them.
+function unlistedProviders(host, assigned, models) {
+  return compareWithList(host, assigned, models).filter((entry) => !entry.judged).map(({ tier, model, provider }) => ({ tier, model, provider }));
 }
 
 module.exports = {
@@ -143,5 +171,6 @@ module.exports = {
   modelVocabulary,
   normalizeModel,
   unlistedModels,
+  unlistedProviders,
   writableModel,
 };

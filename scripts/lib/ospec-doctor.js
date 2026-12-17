@@ -6,7 +6,8 @@
 // action that fixes them. Nothing here writes: state files are parsed, never
 // read through the store (which recovers interrupted writes), and the only
 // processes spawned are `git rev-parse`, `git ls-files`, `git check-ignore`, `claude --version`,
-// the read-only Engram probes, `opencode models` and the installed PreToolUse hook, run on a
+// the read-only Engram probes, `opencode models --standalone` (which writes only OpenCode's
+// own data and leaves no process behind) and the installed PreToolUse hook, run on a
 // harmless Read outside the project. The one exception is `--repair`, which
 // moves an unreadable IDD state aside so its change can resume (E1.46).
 //

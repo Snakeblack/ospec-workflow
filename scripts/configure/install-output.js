@@ -19,6 +19,7 @@
 
 const { TARGET_APPS } = require("./install-engine.js");
 const { KNOWN_TIERS, SESSION_TIER } = require("../lib/model-resolver.js");
+const { knownAlias, modelVocabulary, writableModel } = require("../lib/model-vocabulary.js");
 const { unlistedNotice } = require("../lib/user-models.js");
 
 const VERBOSE_FLAG = "--verbose";
@@ -196,13 +197,35 @@ function reportBuildFailure(reporter, result) {
   return false;
 }
 
-// The models of each tier (E4.12): the user's assignment, or what an
-// unassigned tier does on this host.
+// On a host that takes only aliases (Antigravity, E1.156), the notice for a
+// value without the form of an alias, which the generator leaves out, or for
+// an alias its vocabulary does not know, which it writes; null for the rest.
+function aliasNotice(host, tier, model) {
+  const { aliases } = modelVocabulary(host);
+  if (!aliases || knownAlias(host, model)) return null;
+  const app = TARGET_APPS[host] || host;
+  return writableModel(host, model) === null
+    ? `${model} (tier ${tier}) no tiene forma de alias de ${app}, así que no se escribe: los agentes de ese tier usan el modelo de la sesión. Asigna un alias con --model ${tier}=<alias>.`
+    : `${model} (tier ${tier}) no está entre los alias de ${app} que conoce ospec (${aliases.join(", ")}): se escribe, pero ${app} puede no resolverlo. Si no lo resuelve, asigna otro con --model ${tier}=<alias>.`;
+}
+
+// The models of each tier (E4.12) as the generator writes them: the user's
+// assignment, or what an unassigned tier, or one whose model the host cannot
+// take, does on this host.
 function reportModels(reporter, prepared, host) {
   if (prepared.warning) reporter.err.write(`aviso: ${prepared.warning}\n`);
   for (const entry of prepared.unlisted || []) reporter.err.write(`aviso: ${unlistedNotice(host, entry)}\n`);
+  for (const tier of KNOWN_TIERS) {
+    const notice = prepared.userModels[tier] ? aliasNotice(host, tier, prepared.userModels[tier]) : null;
+    if (notice) reporter.err.write(`aviso: ${notice}\n`);
+  }
   const fallback = host === "claude" || host === "antigravity" ? "alias por defecto" : "heredado";
-  reporter.set("Modelos", KNOWN_TIERS.map((tier) => `${tier} ${prepared.userModels[tier] || (tier === SESSION_TIER ? "heredado" : fallback)}`).join(" · "));
+  const shown = (tier) => {
+    const assigned = prepared.userModels[tier];
+    if (assigned) return writableModel(host, assigned) || "heredado";
+    return tier === SESSION_TIER ? "heredado" : fallback;
+  };
+  reporter.set("Modelos", KNOWN_TIERS.map((tier) => `${tier} ${shown(tier)}`).join(" · "));
   if (prepared.unassigned.length) {
     reporter.next(`Asigna un modelo a ${prepared.unassigned.join(", ")} con --model <tier>=<modelo> o con npm run setup:tui; se guarda en ${prepared.file}.`);
   }

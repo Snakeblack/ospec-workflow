@@ -483,7 +483,8 @@ test("the probe reads the real launcher's failure and writes nothing", async (t)
       ? require("node:child_process").spawnSync(bin, args, { encoding: "utf8", ...options })
       : stub(bin, args, options));
     const before = [treeDigest(env.root), treeDigest(env.home)];
-    const check = find(await doctor(env, { spawn, env: process.env }), "claude", "hook-responds");
+    // The launcher runs with the developer's environment; their model map stays out (E1.156).
+    const check = find(await doctor(env, { spawn, env: { ...process.env, XDG_CONFIG_HOME: path.join(env.home, ".config") } }), "claude", "hook-responds");
     assert.equal(check.status, status, check.cause);
     if (status === "error") assert.match(check.cause, /exit 3/);
     assert.deepEqual([treeDigest(env.root), treeDigest(env.home)], before);

@@ -10,7 +10,7 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const { KNOWN_TIERS, SESSION_TIER, knownAlias, listHostModels, modelVocabulary, normalizeModel, unlistedModels, writableModel } = require("./model-vocabulary.js");
+const { KNOWN_TIERS, SESSION_TIER, knownAlias, listHostModels, modelVocabulary, normalizeModel, unlistedModels, unlistedProviders, writableModel } = require("./model-vocabulary.js");
 
 const HOSTS = ["claude", "codex", "opencode", "cursor", "vscode", "github-copilot", "antigravity"];
 const POSIX_ONLY = { skip: process.platform === "win32" && "a POSIX fake executable" };
@@ -56,7 +56,7 @@ test("known aliases are compared without case, and a host without them answers n
 });
 
 test("a model is listed by its exact name, without its variant", () => {
-  const listed = ["anthropic/claude-x", "zai/glm-5"];
+  const listed = ["anthropic/claude-x", "zai/glm-5", "Zai/glm-9"];
   assert.deepEqual(unlistedModels("opencode", { premium: "anthropic/claude-x#high", default: "zai/glm-5", cheap: "Zai/glm-5", session: "zai/glm-4" }, listed), [
     { tier: "cheap", model: "Zai/glm-5" },
     { tier: "session", model: "zai/glm-4" },
@@ -64,9 +64,25 @@ test("a model is listed by its exact name, without its variant", () => {
   assert.deepEqual(unlistedModels("opencode", {}, listed), []);
 });
 
-test("listing reads one model per line from the host's read-only command", POSIX_ONLY, (t) => {
-  const dir = fakeBin(t, "opencode", "[ \"$1\" = models ] || exit 3\nprintf 'anthropic/claude-x\\r\\n\\n  zai/glm-5  \\nnot a model line\\n'");
-  assert.deepEqual(listHostModels("opencode", { env: { PATH: dir }, platform: "linux" }), { models: ["anthropic/claude-x", "zai/glm-5"] });
+test("a model whose provider has no model in the list is not judged", () => {
+  // Before `opencode auth login` the list holds only the free opencode/* models.
+  const listed = ["opencode/free-a", "openrouter/meta/llama-x"];
+  const assigned = { premium: "anthropic/claude-x#high", default: "opencode/gone", cheap: "openrouter/meta/llama-y", session: "glm-local" };
+  assert.deepEqual(unlistedModels("opencode", assigned, listed), [
+    { tier: "default", model: "opencode/gone" },
+    { tier: "cheap", model: "openrouter/meta/llama-y" },
+  ]);
+  // The provider is the part before the first `/`, or the whole name without one.
+  assert.deepEqual(unlistedProviders("opencode", assigned, listed), [
+    { tier: "premium", model: "anthropic/claude-x#high", provider: "anthropic" },
+    { tier: "session", model: "glm-local", provider: "glm-local" },
+  ]);
+  assert.deepEqual(unlistedProviders("opencode", { premium: "opencode/free-a" }, listed), []);
+});
+
+test("listing reads one <provider>/<model> per line from the host's list command", POSIX_ONLY, (t) => {
+  const dir = fakeBin(t, "opencode", "[ \"$1 $2\" = \"models --standalone\" ] || exit 3\nprintf 'anthropic/claude-x\\r\\n\\n  zai/glm-5  \\nnot a model line\\nWARNING\\n/no-provider\\nno-model/\\nopenrouter/meta/llama-x\\na/b c\\n'");
+  assert.deepEqual(listHostModels("opencode", { env: { PATH: dir }, platform: "linux" }), { models: ["anthropic/claude-x", "zai/glm-5", "openrouter/meta/llama-x"] });
 });
 
 test("listing is unavailable when the host cannot list, its CLI is missing, fails, stops or prints nothing", POSIX_ONLY, (t) => {
@@ -76,6 +92,9 @@ test("listing is unavailable when the host cannot list, its CLI is missing, fail
   assert.match(listHostModels("opencode", { env: { PATH: failing }, platform: "linux" }).unavailable, /exited with 2/);
   const silent = fakeBin(t, "opencode", "exit 0");
   assert.match(listHostModels("opencode", { env: { PATH: silent }, platform: "linux" }).unavailable, /listed no models/);
+  // Text without a single <provider>/<model> line is not a list.
+  const chatty = fakeBin(t, "opencode", "printf 'Database migration complete.\\nWARNING no providers\\n'");
+  assert.match(listHostModels("opencode", { env: { PATH: chatty }, platform: "linux" }).unavailable, /`opencode models --standalone` listed no models/);
   const slow = fakeBin(t, "opencode", "while :; do :; done");
   assert.match(listHostModels("opencode", { env: { PATH: slow }, platform: "linux", timeoutMs: 1000 }).unavailable, /did not answer in 1 s/);
 });
@@ -96,7 +115,9 @@ test("the list command runs the binary found on the PATH, within its time limit"
   const spawn = (bin, args, options) => { calls.push({ bin, args, options }); return { status: 0, stdout: "a/b\n" }; };
   assert.deepEqual(listHostModels("opencode", { env: { PATH: dir }, platform: "linux", spawn }), { models: ["a/b"] });
   assert.equal(calls[0].bin, path.join(dir, "opencode"));
-  assert.deepEqual(calls[0].args, ["models"]);
+  // `--standalone` runs a private server that ends with the command; plain
+  // `opencode models` starts a background service that outlives it.
+  assert.deepEqual(calls[0].args, ["models", "--standalone"]);
   assert.equal(calls[0].options.timeout, 30000);
   const timedOut = listHostModels("opencode", { env: { PATH: dir }, platform: "linux", spawn: () => ({ error: Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }) }) });
   assert.match(timedOut.unavailable, /did not answer in 30 s/);

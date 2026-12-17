@@ -543,10 +543,11 @@ function userModels(home, text) {
   write(path.join(home, ".config", "ospec", "models.yaml"), text);
 }
 
-// A fake `opencode` that lists two models, first on the PATH.
+// A fake `opencode` first on the PATH: `opencode models --standalone` lists
+// two models, and any other call fails.
 function fakeOpencode(t, lines = ["anthropic/claude-x", "zai/glm-5"]) {
   const dir = tempDir(t, "ospec-doctor-fake-opencode-");
-  write(path.join(dir, "opencode"), `#!/bin/sh\n[ "$1" = models ] || exit 3\nprintf '%s\\n' ${lines.map((line) => `'${line}'`).join(" ")}\n`);
+  write(path.join(dir, "opencode"), `#!/bin/sh\n[ "$1 $2" = "models --standalone" ] || exit 3\nprintf '%s\\n' ${lines.map((line) => `'${line}'`).join(" ")}\n`);
   fs.chmodSync(path.join(dir, "opencode"), 0o755);
   return dir;
 }
@@ -566,7 +567,7 @@ test("OpenCode: a model of the map that `opencode models` no longer lists is a w
   const warn = find(result, "opencode", "models", "cheap");
   assertActionable(warn, "opencode models");
   assert.equal(warn.status, "warn");
-  assert.match(warn.cause, /`opencode models` no longer lists zai\/glm-4, the OpenCode model of tier cheap/);
+  assert.match(warn.cause, /`opencode models --standalone` no longer lists zai\/glm-4, the OpenCode model of tier cheap/);
   assert.match(warn.action, /npm run setup:opencode -- --model cheap=<new>/);
   assert.equal(find(result, "opencode", "models", "premium"), undefined, "a listed model with a variant passes");
   assert.equal(result.exit_code, 0, "a warning never fails the doctor");
@@ -576,13 +577,49 @@ test("OpenCode: a model of the map that `opencode models` no longer lists is a w
   assert.equal(find(healthy, "opencode", "models").status, "ok");
 });
 
+// Before `opencode auth login` the list holds only the free opencode/* models,
+// so it says nothing of the providers the user has not configured yet.
+test("OpenCode: a model whose provider the list does not name is an info per tier with the fix, and no ok", { skip: process.platform === "win32" && "a POSIX fake executable" }, async (t) => {
+  const env = setup(t);
+  install(env.home, "opencode");
+  userModels(env.home, "opencode:\n  premium: \"anthropic/claude-x#high\"\n  default: \"opencode/free-a\"\n  cheap: \"opencode/gone\"\n  session: glm-local\n");
+  const bin = fakeOpencode(t, ["opencode/free-a", "opencode/free-b"]);
+  const result = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  const models = result.checks.filter((check) => check.scope === "opencode" && check.id === "models");
+  assert.deepEqual(Object.fromEntries(models.map((check) => [check.subject, check.status])), { premium: "info", cheap: "warn", session: "info" });
+  assert.equal(models.length, 3, "the default tier is listed, and no ok");
+  const premium = find(result, "opencode", "models", "premium");
+  assert.match(premium.detail, /`opencode models --standalone` lists no model of anthropic, the provider of anthropic\/claude-x#high, the OpenCode model of tier premium, so it is not checked/);
+  assert.match(premium.action, /anthropic/);
+  assert.match(premium.action, /opencode auth login/);
+  assert.match(find(result, "opencode", "models", "session").detail, /lists no model of glm-local, the provider of glm-local/);
+  assert.match(find(result, "opencode", "models", "cheap").action, /--model cheap=<new>/);
+  assert.equal(result.exit_code, 0);
+
+  // The ok means every assigned model was checked and listed.
+  userModels(env.home, "opencode:\n  premium: \"anthropic/claude-x\"\n  default: \"opencode/free-a\"\n");
+  const partial = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  assert.deepEqual(partial.checks.filter((check) => check.scope === "opencode" && check.id === "models").map((check) => check.status), ["info"]);
+});
+
+test("OpenCode: output without a <provider>/<model> line is no list, so the map is not checked", { skip: process.platform === "win32" && "a POSIX fake executable" }, async (t) => {
+  const env = setup(t);
+  install(env.home, "opencode");
+  userModels(env.home, "opencode:\n  cheap: \"zai/glm-4\"\n");
+  const bin = fakeOpencode(t, ["Database migration complete.", "no-provider", "/no-provider"]);
+  const result = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  const models = result.checks.filter((check) => check.scope === "opencode" && check.id === "models");
+  assert.deepEqual(models.map((check) => check.status), ["info"]);
+  assert.match(models[0].detail, /`opencode models --standalone` listed no models; the models of the map are not checked/);
+});
+
 test("a host that cannot list its models is an info, and a host with no model in the map is not checked", async (t) => {
   const env = setup(t);
   for (const target of ["opencode", "codex", "cursor", "github-copilot"]) install(env.home, target);
   userModels(env.home, "opencode:\n  cheap: \"zai/glm-4\"\ncodex:\n  premium: \"gpt-sol\"\ncursor:\n  cheap: composer\n");
   const result = await doctor(env);
   assert.equal(find(result, "opencode", "models").status, "info");
-  assert.match(find(result, "opencode", "models").detail, /`opencode models` cannot run: opencode is not on the PATH/);
+  assert.match(find(result, "opencode", "models").detail, /`opencode models --standalone` cannot run: opencode is not on the PATH/);
   for (const target of ["codex", "cursor"]) {
     assert.equal(find(result, target, "models").status, "info", target);
     assert.match(find(result, target, "models").detail, /does not list its models from its CLI/);

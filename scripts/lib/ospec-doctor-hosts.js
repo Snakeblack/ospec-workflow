@@ -12,7 +12,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { BROKEN_GLOBAL_INSTRUCTIONS_GLOB, opencodeConfigDir } = require("./opencode-config.js");
-const { knownAlias, listHostModels, modelVocabulary, unlistedModels, writableModel } = require("./model-vocabulary.js");
+const { knownAlias, listHostModels, modelVocabulary, unlistedModels, unlistedProviders, writableModel } = require("./model-vocabulary.js");
 const HOOK_PROBE_TIMEOUT_MS = 5000;
 
 // The label and the setup script of each host, as the installers name them.
@@ -577,9 +577,12 @@ function hostChecks(target, host, context, add) {
 
 // E1.156: the models of the user's map for a host (`context.userModels`),
 // checked against what the host has today, only when the map assigns it some.
-// A host that lists its models runs that read-only command; one with known
-// aliases is compared with them; any other cannot be checked. A name the host
-// lacks never blocks, so the finding is a warning with the fix.
+// A host that lists its models runs that command, which changes no host
+// configuration and leaves no process behind; one with known aliases is
+// compared with them; any other cannot be checked. A name the host lacks never
+// blocks, so the finding is a warning with the fix. The list names only the
+// providers the user has configured: a model of another provider is an info,
+// and the ok means every assigned model was checked and listed.
 function modelsCheck(target, context, add) {
   const assigned = context.userModels?.[target] || {};
   if (!Object.keys(assigned).length) return;
@@ -609,6 +612,16 @@ function modelsCheck(target, context, add) {
     return;
   }
   const command = `\`${[vocabulary.list.bin, ...vocabulary.list.args].join(" ")}\``;
+  const unjudged = unlistedProviders(target, assigned, listing.models);
+  for (const { tier, model, provider } of unjudged) {
+    add({
+      id: "models",
+      subject: tier,
+      status: "info",
+      detail: `${command} lists no model of ${provider}, the provider of ${model}, the ${label(target)} model of tier ${tier}, so it is not checked`,
+      action: `Configure ${provider} in ${label(target)} or log in to it (\`${vocabulary.list.login}\`), then run \`ospec doctor\` again.`,
+    });
+  }
   const missing = unlistedModels(target, assigned, listing.models);
   for (const { tier, model } of missing) {
     add({
@@ -619,7 +632,7 @@ function modelsCheck(target, context, add) {
       action: fix(tier, `${command} lists`),
     });
   }
-  if (!missing.length) add({ id: "models", status: "ok", detail: `listed by ${command}` });
+  if (!missing.length && !unjudged.length) add({ id: "models", status: "ok", detail: `listed by ${command}` });
 }
 
 // --- project and checkout -----------------------------------------------------

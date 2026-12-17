@@ -366,8 +366,13 @@ function main(argv, deps = {}) {
   const runConfigureImpl = deps.runConfigure || runConfigure;
   const exitCodeTarget = deps.exitCodeTarget || process;
 
-  // `--model <tier>=<model>` (E4.12); the target is the first argument.
-  const models = prepareUserModels(argv, argv[0], { ...(deps.userModelsOptions || {}), persist: !argv.includes("--dry-run") });
+  // `--model <tier>=<model>` (E4.12); the target is the first argument. A test
+  // that fakes the home also gets a clean environment, as in the other
+  // installers, so it never reads the developer's map nor runs their opencode.
+  const models = prepareUserModels(argv, argv[0], {
+    ...(deps.userModelsOptions || (deps.homedir ? { homedir: deps.homedir, env: deps.env || {} } : {})),
+    persist: !argv.includes("--dry-run"),
+  });
   if (models.error) {
     stderr.write(`error: ${models.error}\n`);
     exitCodeTarget.exitCode = 2;
