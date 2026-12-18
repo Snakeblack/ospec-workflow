@@ -687,9 +687,11 @@ test("[REQ-idd-030] each gate has its questions, and status, close and the log n
   assert.deepStrictEqual(contract.gateQuestions(state, { id: "open-facts" }), ["Q?", "R?"]);
   assert.deepStrictEqual(contract.gateQuestions(state, { id: "contract-removal", hits: ["a.md removes route: GET /x"] }), ["a.md removes route: GET /x"]);
   assert.deepStrictEqual(contract.gateQuestions(state, { id: "review-limit" }), [contract.GATE_QUESTIONS["review-limit"]]);
-  // A recommendation of a question the gate no longer asks is left out.
-  const gate = { id: "open-facts", recommendations: [{ question: "R?", none: true }, { question: "Old?", answer: "x" }, { question: "Q?", answer: "A." }] };
-  assert.deepStrictEqual(contract.currentRecommendations(state, gate), [{ question: "Q?", answer: "A." }, { question: "R?", none: true }]);
+  // The options of a question the gate no longer asks are left out (E1.158).
+  const two = [{ label: "A", why: "a" }, { label: "B", why: "b" }];
+  const gate = { id: "open-facts", options: [{ question: "R?", options: two }, { question: "Old?", options: two }, { question: "Q?", options: two }] };
+  assert.deepStrictEqual(contract.currentOptions(state, gate), [{ question: "Q?", options: two }, { question: "R?", options: two }]);
+  assert.strictEqual(contract.optionText(two[0]), "A: a");
 
   const answered = { ...state, gates: [{ id: "open-facts", status: "resolved", answer: "Q? → A.", source: "delegated", run: "run-1", resolved_at: "2026-11-25T10:00:00.000Z" }, { id: "irreversible-operation", status: "resolved", answer: "yes", source: "user" }] };
   assert.deepStrictEqual(contract.delegatedAnswers(answered), [{ gate: "open-facts", run: "run-1", at: "2026-11-25T10:00:00.000Z", answer: "Q? → A." }]);
@@ -697,6 +699,67 @@ test("[REQ-idd-030] each gate has its questions, and status, close and the log n
   for (const [value, ok] of [["run-1", true], ["r".repeat(64), true], ["r".repeat(65), false], ["Run-1", false], ["run--1", false], ["", false], [undefined, false]]) {
     assert.strictEqual(contract.isAutoRunId(value), ok, String(value));
   }
+});
+
+test("[E1.158] only open-facts and user-decision hold options: each question once, 2 to 4 options, each a label unique in it and its why on one line", () => {
+  const two = [{ label: "Sí", why: "lo recomendado" }, { label: "No", why: "deja todo como está" }];
+  const gate = (options, id = "open-facts", fields = {}) => validState({ ...(id === "open-facts" ? { facts: { open: ["Q?", "R?"] } } : {}), gates: [{ id, status: "open", ...fields, options }] });
+  const valid = [
+    gate([{ question: "Q?", options: two }]),
+    gate([{ question: "Q?", options: two }, { question: "R?", options: [...two, { label: "Otra", why: "x" }, { label: "Y otra", why: "y" }] }]),
+    gate([], "open-facts"),
+    gate([{ question: "Ask?", options: two }], "user-decision", { reason: "Ask?" }),
+    // An answered gate keeps the options it was asked with.
+    gate([{ question: "Q?", options: two }], "open-facts", { status: "resolved", answer: "Q? → Sí: lo recomendado", source: "user" }),
+  ];
+  for (const state of valid) assert.deepStrictEqual(contract.validateState(state), { ok: true, errors: [] }, JSON.stringify(state.gates));
+  const shape = /gate open-facts options must name each question once, with 2 to 4 options of one line each/;
+  const invalid = [
+    [gate([{ question: "Q?", options: two }], "irreversible-operation", { reason: "drop" }), /gate irreversible-operation: only open-facts and user-decision hold options/],
+    [gate({ question: "Q?", options: two }), shape],
+    [gate([{ question: "Q?", options: [two[0]] }]), shape],
+    [gate([{ question: "Q?", options: [...two, ...two.map((option) => ({ ...option, label: `${option.label}!` })), { label: "5", why: "5" }] }]), shape],
+    [gate([{ question: "Q?", options: [two[0], { label: "sí", why: "otra" }] }]), shape],
+    [gate([{ question: "Q?", options: two }, { question: "Q?", options: two }]), shape],
+    [gate([{ question: " ", options: two }]), shape],
+    [gate([{ question: "Q?", options: two, recommended: 0 }]), shape],
+    [gate([{ question: "Q?", options: [two[0], { label: "No", why: "deja\ntodo" }] }]), shape],
+    [gate([{ question: "Q?", options: [two[0], { label: "No", why: " " }] }]), shape],
+    [gate([{ question: "Q?", options: [two[0], { label: "No", why: "x", recommended: true }] }]), shape],
+  ];
+  for (const [state, error] of invalid) {
+    const { ok, errors } = contract.validateState(state);
+    assert.strictEqual(ok, false, JSON.stringify(state.gates));
+    assert.match(errors.join("; "), error);
+  }
+});
+
+// The state grows without a new schema (ADR 0009): the contract published
+// before the options of a gate still accepts a state that holds them, so the
+// CLI of that version reads a change this one asked. CI clones the whole
+// history.
+test("[E1.158] the contract of v2.214.0 still accepts a state with the options of its questions", (t) => {
+  const tag = "v2.214.0";
+  const git = (...args) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  if (git("rev-parse", "--verify", "--quiet", `${tag}^{commit}`).status !== 0) return t.skip(`${tag} is not in this clone`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "idd-contract-options-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const name of ["idd-contract.js", "idd-facts.js", "idd-impact.js"]) {
+    const shown = git("show", `${tag}:scripts/lib/${name}`);
+    assert.strictEqual(shown.status, 0, shown.stderr);
+    fs.writeFileSync(path.join(dir, name), shown.stdout);
+  }
+  const previous = require(path.join(dir, "idd-contract.js"));
+  const two = [{ label: "Sí", why: "lo recomendado" }, { label: "No", why: "deja todo como está" }];
+  const state = validState({
+    facts: { open: ["Q?", "R?"] },
+    gates: [
+      { id: "open-facts", status: "resolved", options: [{ question: "Q?", options: two }, { question: "R?", options: two }], opened_turn: 3, recommendations: [{ question: "Q?", answer: "Sí: lo recomendado" }, { question: "R?", answer: "Sí: lo recomendado" }], answer: "Q? → Sí: lo recomendado\nR? → Sí: lo recomendado", source: "delegated", run: "run-1", resolved_at: "2026-11-25T10:00:00.000Z", resolved_turn: 4 },
+      { id: "user-decision", status: "open", reason: "Ask?", options: [{ question: "Ask?", options: two }], opened_turn: 4 },
+    ],
+  });
+  assert.deepStrictEqual(contract.validateState(state), { ok: true, errors: [] });
+  assert.deepStrictEqual(previous.validateState(state), { ok: true, errors: [] });
 });
 
 test("a gate may carry a reason, which must be text", () => {

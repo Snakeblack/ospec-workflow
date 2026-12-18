@@ -5,8 +5,9 @@
 // item, so no item starts with the context of the previous one. After every
 // turn it reads the disk, never the model's words: a closed change is
 // committed and the next item starts; an open open-facts gate whose questions
-// all carry a recommendation is answered with the source `delegated`
-// (REQ-idd-030, ADR 0013); any other gate, or an alert the session raised
+// all carry their options is answered with the recommended one of each, with
+// the source `delegated` (REQ-idd-030, ADR 0013, E1.158); any other gate, or
+// an alert the session raised
 // with `ospec auto alert`, stops the run for the user. Every step is written
 // to .ospec/auto/<run>/run.json before the next one.
 
@@ -42,8 +43,8 @@ const TEXT_CLIP = 80;
 // How much of an alert's reason, or of the model's last reply, the user sees.
 const SHOWN_TEXT = 300;
 const KIND_TYPES = Object.freeze({ bug: "fix", feature: "feat", refactor: "refactor", docs: "docs" });
-const CONTINUE = "Continue the change until `ospec close` succeeds. If a gate is open, end your turn with its questions after recording your recommendations.";
-const DELEGATED = "The run answered open-facts with your recommendations (source delegated). Continue the change until `ospec close` succeeds.";
+const CONTINUE = "Continue the change until `ospec close` succeeds. If a gate is open, end your turn with its questions once each has its options.";
+const DELEGATED = "The run answered open-facts with the option you recommended for each question (source delegated). Continue the change until `ospec close` succeeds.";
 // After a turn cut at a time limit or ended by an error of the host,
 // without the error's text.
 const afterError = (timedOut, change) => `Your last turn ${timedOut ? "was cut off at the time limit of a turn" : "ended with an error of the host"}, so what you were doing may be half done. Run \`${change ? `ospec next --change ${change}` : "ospec next"}\` before you go on.`;
@@ -58,7 +59,7 @@ function brief(run, item) {
     "",
     `This request runs inside the automatic ospec run ${run.id}. The run answers for the user only where it may, and stops for them anywhere else.`,
     "- Work it as one IDD change until `ospec close` succeeds, and start no other change.",
-    "- Before you end a turn with the questions of a gate, record your recommended answer to each with `ospec record recommendation`. The run answers open-facts from them; any other gate waits for the user.",
+    "- Give each question you ask its options when you ask it, 2 to 4 with your recommended one first and each with its why: `--option` on `ospec record intent` and on `ospec record gate --gate user-decision --open`. The run answers open-facts with the recommended options; any other gate waits for the user.",
     "- Do not commit, push, open a pull request or cut a release: the run commits each closed change.",
     "- Before `ospec close`, record the commit message of the change with `ospec record commit-message --change <id> --subject \"<type>(<scope>): <summary>\" --body \"<why, and what changes>\"`: the run commits the closed change with it, and without one with `<type>: <summary of the intent>`.",
     "- If a problem of the task or of the environment that you cannot solve stops you (a missing credential, tool or file, or a check that fails for a cause outside the change), run `ospec auto alert --reason \"<the problem>\"` and end your turn: the run stops on this item and shows the problem to the user.",
@@ -224,10 +225,30 @@ function questionsOf(decision) {
   return decision.question ? [String(decision.question)] : [];
 }
 
-function allRecommended(decision) {
+// The options of the questions of the decision that have them, as next gives
+// them, the recommended one first (E1.158).
+function optionsOf(decision) {
+  const questions = new Set(questionsOf(decision));
+  return (Array.isArray(decision?.options) ? decision.options : []).filter((entry) => questions.has(entry?.question) && Array.isArray(entry.options) && entry.options.length > 0);
+}
+
+// Whether every question of the decision has its options: only then may the
+// run answer open-facts.
+function allOptioned(decision) {
   const questions = questionsOf(decision);
-  const recommended = new Set((decision?.recommendations || []).filter((entry) => entry.none !== true && typeof entry.answer === "string").map((entry) => entry.question));
-  return questions.length > 0 && questions.every((question) => recommended.has(question));
+  const optioned = new Set(optionsOf(decision).map((entry) => entry.question));
+  return questions.length > 0 && questions.every((question) => optioned.has(question));
+}
+
+// The lines of the questions of a block, each with the options it was asked
+// with under it, the recommended one first, so the user knows what to name in
+// resume --answer (E1.158).
+function blockQuestions(block) {
+  const offered = new Map((Array.isArray(block.options) ? block.options : []).map((entry) => [entry?.question, Array.isArray(entry?.options) ? entry.options : []]));
+  return block.questions.flatMap((question) => [
+    `  - ${question}`,
+    ...(offered.get(question) || []).map(({ label, why }, at) => `      ${at === 0 ? "(recommended) " : ""}${label}: ${why}`),
+  ]);
 }
 
 /**
@@ -245,7 +266,7 @@ function emitBlock(run, host, emit) {
   const { block } = run;
   const label = `item ${run.current + 1}/${run.items.length}`;
   emit(`${label} blocked at ${block.gate}${block.cause ? ` (${block.cause})` : ""}`);
-  for (const question of block.questions) emit(`  - ${question}`);
+  for (const line of blockQuestions(block)) emit(line);
   if (block.file) emit(`  each call in full: ${block.file}`);
   for (const hint of blockHints(block)) emit(`  ${hint}`);
   if (block.session_id && host.resumeCommand) emit(`  or in the session: ${host.resumeCommand(block.session_id)}, then: ospec auto resume`);
@@ -458,12 +479,12 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
       if (step?.action === "resolve-gate") {
         const decision = next.pending_decision;
         let cause = null;
-        if (step.gate === "open-facts" && allRecommended(decision)) {
+        if (step.gate === "open-facts" && allOptioned(decision)) {
           const answered = deps.ospec(["record", "gate", "--change", item.change, "--gate", "open-facts", "--resolve", "--source", "delegated"], { run: run.id });
           if (answered.code === 0) {
             item.delegated = (item.delegated || 0) + 1;
             await writeRun(root, run);
-            emit(`${label}: open-facts answered from the recommendations`);
+            emit(`${label}: open-facts answered with the recommended options`);
             message = own(DELEGATED);
             stalls = 0;
             previous = fingerprint(root, deps.git, item.change).hash;
@@ -471,11 +492,12 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
           }
           cause = answered.json?.error?.message || "the delegated answer was refused";
         } else if (step.gate === "open-facts") {
-          cause = "a question has no recommendation";
+          cause = "a question has no options";
         }
         run.status = "blocked";
         run.reason = "gate";
-        run.block = { gate: step.gate, questions: questionsOf(decision), session_id: item.session_id, ...(cause ? { cause } : {}) };
+        const options = optionsOf(decision);
+        run.block = { gate: step.gate, questions: questionsOf(decision), ...(options.length > 0 ? { options } : {}), session_id: item.session_id, ...(cause ? { cause } : {}) };
         await writeRun(root, run);
         emitBlock(run, deps.host, emit);
         return run;
@@ -709,4 +731,4 @@ async function stopRun({ root, id, deps: given = {} }) {
   return { run, stopping: false };
 }
 
-module.exports = { DEFAULT_LIMITS, allRecommended, blockHints, brief, defaultBranches, resumeRun, runCost, runCredits, runTokens, spent, startRun, stopRun };
+module.exports = { DEFAULT_LIMITS, allOptioned, blockHints, blockQuestions, brief, defaultBranches, resumeRun, runCost, runCredits, runTokens, spent, startRun, stopRun };

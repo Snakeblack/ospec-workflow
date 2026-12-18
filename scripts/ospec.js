@@ -63,7 +63,7 @@ const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOu
 const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
-const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, retractOffer, statusOf } = require("./lib/idd-next.js");
+const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, retractOffer, statusOf, unoptionedWarnings } = require("./lib/idd-next.js");
 const { refusalHow } = require("./lib/idd-refusals.js");
 const {
   IddRecordError,
@@ -78,7 +78,6 @@ const {
   recordGate,
   recordImpact,
   recordIntent,
-  recordRecommendation,
   recordRetract,
   recordRisk,
   recordSignal,
@@ -114,7 +113,7 @@ const claudeRouter = require("./lib/claude-router.js");
 const { IRREVERSIBLE_OPERATIONS, addedTests, answerHits, applyDerivation, citesOutsidePlan, classifyPath, deriveSignals, inlineTests, refactorContractWarning, requireCitesInPlan, requireDeclaredCeremony, securityHits } = require("./lib/idd-signals.js");
 const { CHANGELOG_NONE, TeamProfileError, resolveTeam } = require("./lib/team-profile.js");
 const { writeFileAtomic } = require("./lib/atomic-write.js");
-const { blockHints, resumeRun, spent, startRun, stopRun } = require("./lib/auto-conductor.js");
+const { blockHints, blockQuestions, resumeRun, spent, startRun, stopRun } = require("./lib/auto-conductor.js");
 const { createHost } = require("./lib/auto-hosts.js");
 const { SESSION_ENV } = require("./lib/auto-permission.js");
 const { executionMode } = require("./lib/auto-queue.js");
@@ -155,10 +154,13 @@ const USAGE = `Usage:
   ospec status [--change <id>] [--json]
   ospec next [--change <id>] [--json]
   ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary <text> --acceptance <text>
-                      ((--open-fact <question>)... | --no-open-facts --basis <text>)
+                      ((--open-fact <question>)... (--option <n>=<label>: <why>)... | --no-open-facts --basis <text>)
                       [--request <text>] [--answer <text> --source user|user-unverified] [<plan>]
   ospec record intent --change <id> --kind feature --summary <text> --acceptance <text> --request <text>
                       (--open-fact <category>:<question> | --cite <category>=<path:line> | --quote <category>=<fragment>)...
+                      (--option <category>=<label>: <why>)...
+                      each question takes 2 to 4 options, the recommended one first, each its label and why;
+                      <n> numbers the open facts from 1, in the order given
                       categories: ${CATEGORY_IDS.join(", ")}; at least one is an --open-fact with
                       public-contract, persistent-data or security-boundary among the signals;
                       ${UI_CATEGORY_IDS.join(" and ")} only with a UI file in the plan or the diff,
@@ -177,15 +179,17 @@ const USAGE = `Usage:
                          it passes its whole ceremony and adds no changelog entry of its own
   ospec record signal --change <id> --signal <id> --reason <text> [--source declaration|diff]
   ospec record gate --change <id> --gate <id> (--open [--reason <text>] | --resolve --answer <text> --source user|user-unverified)
-                    --gate user-decision --open --reason <question> asks the user a question no other gate asks;
+                    --gate user-decision --open --reason <question> (--option <label>: <why>)... asks the user a
+                    question no other gate asks, with 2 to 4 options, the recommended one first; the answer to a
+                    question with options is the option chosen, <question> → <label>: <why>, or the user's words,
+                    never a bare yes or no;
                     only an automatic run resolves open-facts with --resolve --source delegated, under
-                    OSPEC_AUTO_RUN=<run>: its answer is the recommendation of each question, so no --answer;
+                    OSPEC_AUTO_RUN=<run>: its answer is the recommended option of each question, so no --answer;
                     only the dialog of the Claude Code mod ospec-workflow-mod resolves a gate with
                     --source user-dialog --stdin, under OSPEC_GATE_DIALOG=1, with
                     {"answer": <text>, "shown": <json>} on standard input: shown is what it showed,
-                    [gate, question, reason, questions, superseded_by] as next gives them
-  ospec record recommendation --change <id> --gate <id> --question <n> (--answer <text> | --none)
-                    the answer recommended for question <n> of an open gate, numbered from 1 as next lists them
+                    [gate, question, reason, questions, superseded_by] as next gives them, and options
+                    after them when the gate has options
   ospec record base --change <id> (--to <rev> --reason <text> | --cancel)
                     asks the user, at the base-moved gate, to move the base of the change to <rev>:
                     a commit that descends from the base and is HEAD or one of its ancestors
@@ -218,7 +222,7 @@ const USAGE = `Usage:
                    [--max-cost-usd <usd> | --max-tokens <n> | --max-ai-credits <credits>]
                    [--turn-idle-minutes <n>] [--turn-max-minutes <n>]
                    works each request as one IDD change in a new headless session, in order: answers
-                   open-facts from the recommendations, stops at any other gate and commits each closed change;
+                   open-facts with the recommended options, stops at any other gate and commits each closed change;
                    --host is claude (the default), cursor, opencode, codex, github-copilot or antigravity;
                    --effort is a level the host's CLI lists, kept on resume; cursor and opencode take none, since
                    the name of their --model carries it; a spending cap is optional:
@@ -299,6 +303,7 @@ const OPTIONS = {
   request: { type: "string" },
   ambiguous: { type: "boolean" },
   "open-fact": { type: "string", multiple: true },
+  option: { type: "string", multiple: true },
   "no-open-facts": { type: "boolean" },
   basis: { type: "string" },
   cite: { type: "string", multiple: true },
@@ -319,8 +324,6 @@ const OPTIONS = {
   gate: { type: "string" },
   open: { type: "boolean" },
   resolve: { type: "boolean" },
-  question: { type: "string" },
-  none: { type: "boolean" },
   to: { type: "string" },
   cancel: { type: "boolean" },
   "superseded-by": { type: "string" },
@@ -396,7 +399,7 @@ function reducerFor(type, values, root) {
       if (plan && values.ambiguous) throw new UsageError("an ambiguous intent declares no plan: declare it with the record intent that resolves it");
       // Run again with --ambiguous, the fields that resolve the intent were
       // dropped and the gate stayed open.
-      const resolving = ["kind", "summary", "acceptance", "answer", "source", "open-fact", "no-open-facts", "basis", "cite", "quote"].filter((flag) => values[flag] !== undefined);
+      const resolving = ["kind", "summary", "acceptance", "answer", "source", "open-fact", "option", "no-open-facts", "basis", "cite", "quote"].filter((flag) => values[flag] !== undefined);
       if (values.ambiguous && resolving.length > 0) {
         const error = new UsageError(`--ambiguous takes only --request, not ${resolving.map((flag) => `--${flag}`).join(", ")}`);
         error.how = `resolve it with the record intent that ospec next --change ${values.change ?? "<id>"} prints, without --ambiguous`;
@@ -419,6 +422,7 @@ function reducerFor(type, values, root) {
           request: values.request,
           ambiguous: values.ambiguous === true,
           openFacts: feature ? undefined : values["open-fact"],
+          options: values.option,
           noOpenFacts: feature ? undefined : values["no-open-facts"],
           basis: feature ? undefined : values.basis,
           coverage: covered?.coverage,
@@ -481,6 +485,7 @@ function reducerFor(type, values, root) {
           id: values.gate,
           action,
           reason: values.reason,
+          options: values.option,
           answer: values.stdin ? dialogAnswer.answer : values.answer,
           source: values.source,
           recordedAt: new Date().toISOString(),
@@ -490,16 +495,6 @@ function reducerFor(type, values, root) {
           ...(delegated ? { run: process.env.OSPEC_AUTO_RUN, registered: runIsRunning(root, process.env.OSPEC_AUTO_RUN), turn: workspaceTurn(root) } : {}),
         }),
       );
-    }
-    case "recommendation": {
-      if (!values.gate) throw new UsageError("record recommendation needs --gate <id>");
-      if (values.answer !== undefined && values.none) throw new UsageError("record recommendation takes --answer <text> or --none, not both");
-      if (values.answer === undefined && !values.none) throw new UsageError("record recommendation needs --answer <text>, or --none when no answer is recommended");
-      const question = Number(values.question);
-      if (!/^[1-9][0-9]*$/.test(values.question ?? "") || !Number.isSafeInteger(question)) {
-        throw new UsageError("record recommendation needs --question <n>, the number of the question from 1");
-      }
-      return existing((state) => recordRecommendation(state, { gate: values.gate, question, answer: values.answer, none: values.none === true }));
     }
     case "base": {
       if ((values.to !== undefined) === (values.cancel === true)) throw new UsageError("record base needs exactly one of --to <rev> or --cancel");
@@ -541,7 +536,7 @@ function reducerFor(type, values, root) {
       });
     }
     default:
-      throw new UsageError(`unknown record type: ${type ?? "(none)"}; expected intent, assumption, signal, gate, recommendation, base, withdraw, retract, risk, impact or fitness`);
+      throw new UsageError(`unknown record type: ${type ?? "(none)"}; expected intent, assumption, signal, gate, base, withdraw, retract, risk, impact or fitness`);
   }
 }
 
@@ -2047,7 +2042,7 @@ function describeAutoRun(run) {
   const lines = [`run ${run.id}: ${run.status}${reason}${at}, ${closed}/${run.items.length} closed, ${spent(run)} on ${run.host}`];
   if (run.reply) lines.push(`last reply: ${run.reply}`);
   if (run.status === "blocked" && run.block) {
-    lines.push(`blocked at ${run.block.gate}${run.block.cause ? ` (${run.block.cause})` : ""}`, ...run.block.questions.map((question) => `  - ${question}`));
+    lines.push(`blocked at ${run.block.gate}${run.block.cause ? ` (${run.block.cause})` : ""}`, ...blockQuestions(run.block));
     if (run.block.file) lines.push(`each call in full: ${run.block.file}`);
     lines.push(...blockHints(run.block));
   }
@@ -2185,6 +2180,9 @@ async function run(command, positionals, values) {
     // user-unverified (E1.49).
     const contract = contractPatterns ? refactorContractWarning(state, contractPatterns) : null;
     const warnings = [...(recorded.planWarnings || []), ...(contract ? [contract] : [])];
+    // The questions it asked without options (E1.158).
+    if (type === "intent") warnings.push(...unoptionedWarnings(state, "open-facts"));
+    if (type === "gate" && values.open) warnings.push(...unoptionedWarnings(state, values.gate));
     warnings.push(...(recorded.unverified || []).map(({ gate, retract, reason, remedy }) =>
       `${gate ? `gate ${gate}` : `retract ${retract}`} recorded user-unverified: ${reason}; this answer stays user-unverified and close lists it; ${remedy}`));
     return { record: type, change: state.change, changed, risk: riskOf(state), ...(query ? { memory_query: query } : {}), ...plan, ...(warnings.length ? { warnings } : {}), next: nextAfterWrite(root, state) };
@@ -2212,6 +2210,7 @@ function describeNext(result) {
       break;
     case "resolve-gate":
       lines.push(`next: resolve gate ${step.gate}`);
+      if (step.how) lines.push(step.how);
       break;
     case "choose-change":
       lines.push(`next: choose a change with --change (${step.changes.join(", ")})`);
@@ -2233,11 +2232,7 @@ function describeNext(result) {
   if (result.pending_obligations?.length) {
     lines.push(`pending: ${result.pending_obligations.map((o) => o.id).join(", ")}`);
   }
-  if (result.pending_decision) {
-    const { gate, question, reason, questions = [] } = result.pending_decision;
-    lines.push(`decision: ${gate}: ${question}${reason ? ` (${reason})` : ""}`);
-    for (const entry of questions) lines.push(`  - ${entry}`);
-  }
+  lines.push(...describeDecision(result.pending_decision));
   if (result.knowledge_refs?.length) lines.push(`refs: ${result.knowledge_refs.join(", ")}`);
   for (const ref of result.references || []) {
     lines.push(`ref ${ref.kind} ${ref.id} ${ref.status} (${ref.components.join(", ")})${ref.path ? `: ${ref.path}` : ""}`);
@@ -2281,20 +2276,33 @@ function describeStep(next) {
     if (step.how && !Object.hasOwn(RUN_OBLIGATIONS, step.obligation)) lines.push(`  ${step.how}`);
     else if (step.retract) lines.push(`  ${retractOffer(step.retract)}`);
     for (const hit of step.retract?.hits || []) lines.push(`  answer covers: ${hit}`);
-  } else if (step.action === "resolve-gate") lines.push(`next (gate ${step.gate})${command}`);
+  } else if (step.action === "resolve-gate") {
+    lines.push(`next (gate ${step.gate})${command}`);
+    if (step.how) lines.push(`  ${step.how}`);
+  }
   else if (step.action === "declare-plan" || step.action === "configure-checks") lines.push(`next (${step.action}): ${step.how}`);
   else if (step.action === "ask-open-facts") lines.push(`next (${step.action})${command}`, `  ${step.how}`);
   else if (step.action === "none") lines.push(`next: none, ${next.change} is ${next.status}`);
   else lines.push(`next (${step.action})${command}`);
   lines.push(...describeDelegation(next));
-  if (next.pending_decision) {
-    const { gate, question, reason, questions = [] } = next.pending_decision;
-    lines.push(`decision: ${gate}: ${question}${reason ? ` (${reason})` : ""}`);
-    for (const entry of questions) lines.push(`  - ${entry}`);
-  }
+  lines.push(...describeDecision(next.pending_decision));
   for (const warning of next.warnings || []) lines.push(`warning: ${warning}`);
   for (const suggestion of next.suggestions || []) lines.push(`suggestion ${suggestion.id}: ${suggestion.reason}; ${suggestion.how}`);
   if (next.language) lines.push(`language: ${next.language}`);
+  return lines;
+}
+
+// The decision a gate waits for (REQ-idd-011): its question, and each of its
+// questions with its options, the recommended one first (E1.158).
+function describeDecision(decision) {
+  if (!decision) return [];
+  const { gate, question, reason, questions = [], options = [] } = decision;
+  const offered = new Map(options.map((entry) => [entry.question, entry.options]));
+  const lines = [`decision: ${gate}: ${question}${reason ? ` (${reason})` : ""}`];
+  for (const entry of questions) {
+    lines.push(`  - ${entry}`);
+    (offered.get(entry) || []).forEach(({ label, why }, at) => lines.push(`      ${at === 0 ? "(recommended) " : ""}${label}: ${why}`));
+  }
   return lines;
 }
 

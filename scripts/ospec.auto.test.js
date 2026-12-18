@@ -142,6 +142,19 @@ test("[REQ-idd-031] ospec auto status reports the latest run, its block and each
     "answer with: ospec auto resume --answer \"<your answer>\"",
     "or, once the problem is solved: ospec auto resume",
   ]);
+  // A block on a question with options shows them under it, the recommended
+  // one first, so the user knows what to name in resume --answer (E1.158).
+  const options = [{ question: "Ship it today?", options: [{ label: "Today", why: "the fix is ready" }, { label: "Tomorrow", why: "after the review" }] }];
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, block: { gate: "user-decision", questions: ["Ship it today?"], options, session_id: "s-2" } }));
+  assert.deepStrictEqual(ospec(root, "auto", "status").stdout.split("\n").slice(0, 6), [
+    "run auto-20261126-090503: blocked at item 2/3, 1/3 closed, $0.75 on claude",
+    "blocked at user-decision",
+    "  - Ship it today?",
+    "      (recommended) Today: the fix is ready",
+    "      Tomorrow: after the review",
+    "answer with: ospec auto resume --answer \"<your answer>\"",
+  ]);
+  assert.deepStrictEqual(ospec(root, "auto", "status", "--json").json.run.block.options, options);
   const { block: _block, ...unblocked } = RUN;
   writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...unblocked, status: "failed", reason: "no-progress", detail: "two turns in a row changed neither the change nor the tree", reply: "…Which branch should the notes go to?" }));
   assert.deepStrictEqual(ospec(root, "auto", "status").stdout.split("\n").slice(0, 3), [

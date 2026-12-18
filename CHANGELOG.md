@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Cada pregunta de `open-facts` y `user-decision` nace con sus opciones, de 2 a 4, la recomendada primero y cada una con su porqué, y el chat, el diálogo de `ospec-workflow-mod` y `ospec auto` muestran las mismas en el idioma del usuario; los gates de aprobación preguntan en el diálogo con botones que dicen lo que aprueban, y un sí o un no sueltos no resuelven una pregunta con opciones (`bare-yes-no`). Se retira `ospec record recommendation`: las opciones se dan con `--option` al abrir la pregunta, y una ejecución automática con un gate `open-facts` abierto por v2.214.0 se para una vez para que lo responda el usuario (gate-dialog-options)
+
 ## [2.214.0] - 2026-12-18
 
 ### Added

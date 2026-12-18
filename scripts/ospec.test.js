@@ -1106,8 +1106,9 @@ test("[E1.82] only the dialog's mark records user-dialog, which the turn fence k
   // The dialog sends its answer and what it showed on standard input, and a
   // gate that changed since takes it no more.
   const shownNow = () => {
-    const { gate, question, reason, questions, superseded_by: supersededBy } = ospec(root, "next", "--change", "fix-readme", "--json").json.pending_decision;
-    return JSON.stringify([gate, question, reason ?? null, questions ?? [], supersededBy ?? null]);
+    const { gate, question, reason, questions, superseded_by: supersededBy, options } = ospec(root, "next", "--change", "fix-readme", "--json").json.pending_decision;
+    // The options follow only on a gate that has them (E1.158).
+    return JSON.stringify([gate, question, reason ?? null, questions ?? [], supersededBy ?? null, ...(options ? [options] : [])]);
   };
   const byDialog = (shown, ...extra) => {
     const input = JSON.stringify({ answer: "This operation is destructive or irreversible. Approve it? → Yes", shown });
@@ -1148,4 +1149,52 @@ test("[E1.82] only the dialog's mark records user-dialog, which the turn fence k
   const intent = ospecWith(dialog, root, "record", "intent", "--change", "improve-login", "--kind", "docs", "--summary", "Fix a typo.", "--acceptance", "No typo.", "--no-open-facts", "--basis", "The request fixes every behavior.", "--answer", "the typo", "--source", "user-dialog", "--json");
   assert.strictEqual(intent.json.error.code, "dialog-refused");
   assert.match(intent.json.error.message, /ambiguous-intent takes the user's answer in text/);
+});
+
+// E1.158 gate-dialog-options: the agent's question carries its options from
+// its open; next, its text and the dialog show them, the recommended one
+// first; and an answer that only says yes or no names none of them.
+test("[E1.158] user-decision takes its options on open, next shows them, and a bare yes names none of them", (t) => {
+  const { root } = project(t);
+  const { OSPEC_GATE_DIALOG: _unset, ...outside } = process.env;
+  writeFile(root, ".ospec/turns", "3\n");
+  ospec(root, ...OPEN_DOCS);
+  const reason = "¿Amplío los permisos de Copilot con --add-dir?";
+  const open = (...options) => ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "user-decision", "--open", "--reason", reason, ...options.flatMap((option) => ["--option", option]), "--json");
+  const asked = open();
+  assert.strictEqual(asked.code, 0, asked.stdout);
+  assert.deepStrictEqual(asked.json.warnings, [
+    "gate user-decision: question 1 has no options, so the dialog of ospec-workflow-mod leaves it to the chat and an automatic run stops at it: give it 2 to 4 options, the recommended one first, as next says",
+  ]);
+  assert.match(asked.json.next.next_step.how, /^first give question 1 its options, 2 to 4 with the recommended one first: run ospec record gate --change fix-readme --gate user-decision --open --reason /);
+  const refused = open("Sí: lo recomendado");
+  assert.strictEqual(refused.json.error.code, "options-invalid");
+  assert.match(refused.json.error.how, /give each question 2 to 4 options/);
+  const elsewhere = ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop the old pages", "--option", "Sí: a", "--option", "No: b", "--json");
+  assert.strictEqual(elsewhere.json.error.code, "options-invalid");
+
+  const optioned = open("Sí, solo el repositorio: el agente lee lo que necesita", "No: Copilot pide permiso por carpeta");
+  assert.strictEqual(optioned.code, 0, optioned.stdout);
+  assert.strictEqual(optioned.json.warnings, undefined);
+  const options = [{ question: reason, options: [{ label: "Sí, solo el repositorio", why: "el agente lee lo que necesita" }, { label: "No", why: "Copilot pide permiso por carpeta" }] }];
+  assert.deepStrictEqual(ospec(root, "next", "--change", "fix-readme", "--json").json.pending_decision.options, options);
+  const text = ospec(root, "next", "--change", "fix-readme").stdout;
+  assert.ok(text.includes(`  - ${reason}\n      (recommended) Sí, solo el repositorio: el agente lee lo que necesita\n      No: Copilot pide permiso por carpeta\n`), text);
+  assert.match(text, /^end your turn with each question of pending_decision and its options/m);
+
+  const resolve = (answer, source = "user") => ospecWith(outside, root, "record", "gate", "--change", "fix-readme", "--gate", "user-decision", "--resolve", "--answer", answer, "--source", source, "--json");
+  for (const answer of ["sí", "Yes.", `${reason} → vale`]) {
+    const bare = resolve(answer);
+    assert.strictEqual(bare.code, 1, bare.stdout);
+    assert.strictEqual(bare.json.error.code, "bare-yes-no");
+    assert.match(bare.json.error.how, /record the option the user chose, <question> → <label>: <why>, or their own words/);
+  }
+  assert.strictEqual(stateOf(root, "fix-readme").gates.at(-1).status, "open", "a refused answer writes nothing");
+  // An option that says no answers it.
+  const answered = resolve(`${reason} → No: Copilot pide permiso por carpeta`);
+  assert.strictEqual(answered.code, 0, answered.stdout);
+  assert.deepStrictEqual(stateOf(root, "fix-readme").gates.at(-1).options, options, "the answered gate keeps what it asked");
+
+  // record recommendation is gone: the options come with the question.
+  assert.strictEqual(ospec(root, "record", "recommendation", "--change", "fix-readme", "--gate", "open-facts", "--question", "1", "--answer", "a").code, 2);
 });

@@ -22,7 +22,6 @@ const {
   recordGate,
   recordImpact,
   recordIntent,
-  recordRecommendation,
   recordReferences,
   recordRetract,
   recordRisk,
@@ -625,70 +624,149 @@ test("gate records reject unknown gates, unopened resolutions and the intent-own
 });
 
 // ---------------------------------------------------------------------------
-// recommendations and delegated answers (REQ-idd-030)
+// options and delegated answers (E1.158, REQ-idd-030)
 // ---------------------------------------------------------------------------
 
 const QUESTIONS = Object.freeze(["Is the threshold checked after the discount?", "Is an unknown code an error?"]);
+const AFTER = Object.freeze({ label: "After the discount", why: "the threshold reads what the customer pays" });
+const BEFORE = Object.freeze({ label: "Before the discount", why: "the threshold reads the list price" });
+const ERROR = Object.freeze({ label: "An error", why: "an unknown code is a typo the customer fixes" });
+const IGNORED = Object.freeze({ label: "Ignored", why: "the order goes through without a discount" });
+const option = (key, { label, why }) => `${key}=${label}: ${why}`;
+const OPTIONS = Object.freeze([option(1, AFTER), option(1, BEFORE), option(2, ERROR), option(2, IGNORED)]);
+const OPTIONED = Object.freeze([
+  { question: QUESTIONS[0], options: [AFTER, BEFORE] },
+  { question: QUESTIONS[1], options: [ERROR, IGNORED] },
+]);
+const ASKED = Object.freeze({ ...FEATURE, kind: "bug", openFacts: [...QUESTIONS] });
 
 // An open-facts gate as the turn fence leaves it: opened at turn 3.
-function askedFacts() {
-  const state = structuredClone(recordIntent(null, { ...FEATURE, kind: "bug", openFacts: [...QUESTIONS] }).state);
+function askedFacts(options) {
+  const state = structuredClone(recordIntent(null, { ...ASKED, options }).state);
   state.gates[0].opened_turn = 3;
   return state;
 }
 
-function recommendAll(state) {
-  const first = recordRecommendation(state, { gate: "open-facts", question: 1, answer: "After the discount." }).state;
-  return recordRecommendation(first, { gate: "open-facts", question: 2, answer: "Yes, it throws." }).state;
-}
-
 const DELEGATED = Object.freeze({ id: "open-facts", action: "resolve", source: "delegated", run: "run-7", registered: true, turn: 4, recordedAt: "2026-11-25T10:00:00.000Z" });
 
-test("[REQ-idd-030] a recommendation names a question of an open gate, in question order, and replaces itself while the gate is open", () => {
-  const state = askedFacts();
-  const second = recordRecommendation(state, { gate: "open-facts", question: 2, none: true });
-  assertValid(second.state);
-  assert.deepStrictEqual(second.state.gates[0].recommendations, [{ question: QUESTIONS[1], none: true }]);
-  const both = recordRecommendation(second.state, { gate: "open-facts", question: 1, answer: "After the discount." }).state;
-  assert.deepStrictEqual(both.gates[0].recommendations, [{ question: QUESTIONS[0], answer: "After the discount." }, { question: QUESTIONS[1], none: true }]);
-  assert.strictEqual(recordRecommendation(both, { gate: "open-facts", question: 1, answer: "After the discount." }).changed, false);
-  const replaced = recordRecommendation(both, { gate: "open-facts", question: 2, answer: "Yes, it throws." }).state;
-  assert.deepStrictEqual(replaced.gates[0].recommendations[1], { question: QUESTIONS[1], answer: "Yes, it throws." });
-  assert.strictEqual(replaced.gates[0].opened_turn, 3, "the gate keeps the turn it opened in");
+test("[E1.158] record intent gives each open fact its options, the recommended one first, and the same intent gives them again while open-facts waits", () => {
+  const { state, changed } = recordIntent(null, { ...ASKED, options: [...OPTIONS] });
+  assert.strictEqual(changed, true);
+  assertValid(state);
+  assert.deepStrictEqual(state.gates, [{ id: "open-facts", status: "open", options: OPTIONED }]);
+  assert.strictEqual(recordIntent(state, { ...ASKED, options: [...OPTIONS] }).changed, false, "the same options change nothing");
+  assert.strictEqual(recordIntent(state, ASKED).changed, false, "the intent without options keeps them");
+  // The options given again replace those of the questions they name.
+  const swapped = recordIntent(state, { ...ASKED, options: [option(2, IGNORED), option(2, ERROR)] });
+  assert.strictEqual(swapped.changed, true);
+  assert.deepStrictEqual(swapped.state.gates[0].options, [OPTIONED[0], { question: QUESTIONS[1], options: [IGNORED, ERROR] }]);
+  // An intent that asked without options gets them the same way.
+  const later = recordIntent(recordIntent(null, ASKED).state, { ...ASKED, options: [...OPTIONS] }).state;
+  assert.deepStrictEqual(later.gates[0].options, OPTIONED);
+  // Once answered, they stay as they were; the replay changes nothing.
+  const answered = recordGate(state, { id: "open-facts", action: "resolve", answer: `${QUESTIONS[0]} → ${AFTER.label}: ${AFTER.why}\n${QUESTIONS[1]} → Sólo en el carrito.`, source: "user" }).state;
+  assertValid(answered);
+  assert.strictEqual(recordIntent(answered, { ...ASKED, options: [...OPTIONS] }).changed, false);
+  assertCode(() => recordIntent(answered, { ...ASKED, options: [option(1, BEFORE), option(1, AFTER)] }), "gate-not-open");
 
-  // A gate without a list asks one question: its own.
-  const irreversible = recordGate(opened(), { id: "irreversible-operation", action: "open", reason: "drops fax_number" }).state;
-  const one = recordRecommendation(irreversible, { gate: "irreversible-operation", question: 1, answer: "Approve it: the column is empty." }).state;
-  assert.deepStrictEqual(one.gates[0].recommendations, [{ question: "This operation is destructive or irreversible. Approve it?", answer: "Approve it: the column is empty." }]);
-  assertCode(() => recordRecommendation(irreversible, { gate: "irreversible-operation", question: 2, answer: "x" }), "invalid-question");
+  // A feature names the question of each option by its category.
+  const { citedCoverage } = require("./idd-facts.js");
+  const coverage = citedCoverage().map((entry) => (entry.category === "errors" ? { category: "errors", question: QUESTIONS[1] } : entry));
+  const feature = recordIntent(null, { ...FEATURE, coverage, options: [option("errors", ERROR), option("errors", IGNORED)] }).state;
+  assertValid(feature);
+  assert.deepStrictEqual(feature.gates[0].options, [OPTIONED[1]]);
+  assertCode(() => recordIntent(null, { ...FEATURE, coverage, options: [option("inputs", ERROR), option("inputs", IGNORED)] }), "options-invalid");
+  assertCode(() => recordIntent(null, { ...FEATURE, coverage, options: [option(1, ERROR), option(1, IGNORED)] }), "options-invalid");
 
-  assertCode(() => recordRecommendation(state, { gate: "open-facts", question: 3, answer: "x" }), "invalid-question");
-  assertCode(() => recordRecommendation(state, { gate: "open-facts", question: 0, answer: "x" }), "invalid-question");
-  assertCode(() => recordRecommendation(state, { gate: "open-facts", question: 1 }), "recommendation-required");
-  assertCode(() => recordRecommendation(state, { gate: "open-facts", question: 1, answer: "x", none: true }), "recommendation-required");
-  assertCode(() => recordRecommendation(state, { gate: "open-facts", question: 1, answer: "  " }), "recommendation-required");
-  assertCode(() => recordRecommendation(state, { gate: "size-review", question: 1, answer: "x" }), "unknown-gate");
-  assertCode(() => recordRecommendation(state, { gate: "review-limit", question: 1, answer: "x" }), "gate-not-open");
-  // Once answered, the recommendations stay as they were.
-  const answered = recordGate(both, { id: "open-facts", action: "resolve", answer: "As recommended.", source: "user" }).state;
-  assert.deepStrictEqual(answered.gates[0].recommendations, both.gates[0].recommendations);
-  assertCode(() => recordRecommendation(answered, { gate: "open-facts", question: 2, answer: "x" }), "gate-not-open");
+  const invalid = [
+    [option(1, AFTER)],
+    [option(1, AFTER), option(1, BEFORE), option(1, ERROR), option(1, IGNORED), option(1, { label: "Never", why: "no threshold" })],
+    [option(1, AFTER), option(1, { label: "after THE discount", why: "the same label" })],
+    [option(1, AFTER), "1=Before the discount"],
+    [option(1, AFTER), "1=Before the discount: "],
+    [option(1, AFTER), "1=: the list price"],
+    [option(1, AFTER), "1=Before:\nthe list price"],
+    [option(1, AFTER), option(3, BEFORE)],
+    [option(1, AFTER), `${BEFORE.label}: ${BEFORE.why}`],
+  ];
+  for (const options of invalid) assertCode(() => recordIntent(null, { ...ASKED, options }), "options-invalid");
+  assertCode(() => recordIntent(null, { ...BUG_INTENT, options: [option(1, AFTER), option(1, BEFORE)] }), "options-invalid");
+  // A label may hold a colon: the option splits at the first one a space follows.
+  const timed = recordIntent(null, { ...ASKED, openFacts: [QUESTIONS[0]], options: ["1=At 10:30: the shop opens then", "1=At noon: lunch"] }).state;
+  assert.deepStrictEqual(timed.gates[0].options[0].options[0], { label: "At 10:30", why: "the shop opens then" });
 });
 
-test("[REQ-idd-030] an automatic run answers open-facts with the recommendation of each question, after a turn end, once", () => {
-  const recommended = recommendAll(askedFacts());
-  const { state, changed } = recordGate(recommended, DELEGATED);
+test("[E1.158] user-decision takes the options of its question on open, and the same question given again replaces them", () => {
+  const question = "Widen Copilot's permissions with --add-dir?";
+  const ask = (options) => ({ id: "user-decision", action: "open", reason: question, options });
+  const yes = { label: "Sí, solo el repositorio", why: "el agente lee lo que necesita y nada más" };
+  const no = { label: "No", why: "Copilot pide permiso para cada carpeta" };
+  const { state, changed } = recordGate(opened(), ask([`${yes.label}: ${yes.why}`, `${no.label}: ${no.why}`]));
+  assert.strictEqual(changed, true);
+  assertValid(state);
+  assert.deepStrictEqual(state.gates, [{ id: "user-decision", status: "open", reason: question, options: [{ question, options: [yes, no] }] }]);
+  assert.strictEqual(recordGate(state, ask(undefined)).changed, false);
+  assert.strictEqual(recordGate(state, ask([`${yes.label}: ${yes.why}`, `${no.label}: ${no.why}`])).changed, false);
+  const swapped = recordGate(state, ask([`${no.label}: ${no.why}`, `${yes.label}: ${yes.why}`]));
+  assert.strictEqual(swapped.changed, true);
+  assert.deepStrictEqual(swapped.state.gates[0].options, [{ question, options: [no, yes] }]);
+  assertCode(() => recordGate(opened(), ask([`${yes.label}: ${yes.why}`])), "options-invalid");
+
+  // Only the open of user-decision takes them.
+  const two = [`${yes.label}: ${yes.why}`, `${no.label}: ${no.why}`];
+  assertCode(() => recordGate(opened(), { id: "irreversible-operation", action: "open", reason: "drops fax_number", options: two }), "options-invalid");
+  assertCode(() => recordGate(state, { id: "user-decision", action: "resolve", answer: "No", source: "user", options: two }), "options-invalid");
+  assertCode(() => recordGate(askedFacts(), { id: "open-facts", action: "resolve", answer: "x", source: "user", options: two }), "options-invalid");
+  // An option that says no answers it.
+  const resolved = recordGate(state, { id: "user-decision", action: "resolve", answer: "no", source: "user" }).state;
+  assertValid(resolved);
+});
+
+test("[E1.158] a question with options takes one of them or the user's words, never a bare yes or no none of them says", () => {
+  const state = askedFacts([...OPTIONS]);
+  const answer = (text, source = "user") => recordGate(state, { id: "open-facts", action: "resolve", answer: text, source });
+  for (const text of ["Sí", "yes.", " OK! ", "vale", "No", "«Si»", "y"]) assertCode(() => answer(text), "bare-yes-no");
+  assertCode(() => answer(`${QUESTIONS[0]} → ok\n${QUESTIONS[1]} → ${ERROR.label}: ${ERROR.why}`), "bare-yes-no");
+  assertCode(() => answer(`${QUESTIONS[0]} → ${AFTER.label}: ${AFTER.why}\n${QUESTIONS[1]} → Sí.`, "user-unverified"), "bare-yes-no");
+  // The refusal names each question so answered, and no other, so the agent
+  // asks again only those.
+  const refused = (text) => {
+    try {
+      answer(text);
+    } catch (error) {
+      return error.message;
+    }
+    return assert.fail("answered");
+  };
+  assert.strictEqual(
+    refused(`${QUESTIONS[0]} → ${AFTER.label}: ${AFTER.why}\n${QUESTIONS[1]} → Sí.`),
+    `gate open-facts asks questions with options, and a bare "si" to ${JSON.stringify(QUESTIONS[1])} names none of its options`,
+  );
+  assert.strictEqual(
+    refused(`${QUESTIONS[0]} → ok\n${QUESTIONS[1]} → no`),
+    `gate open-facts asks questions with options, and a bare "ok" to ${JSON.stringify(QUESTIONS[0])} and a bare "no" to ${JSON.stringify(QUESTIONS[1])} name none of their options`,
+  );
+  for (const text of [`${QUESTIONS[0]} → ${AFTER.label}: ${AFTER.why}\n${QUESTIONS[1]} → ${ERROR.label}: ${ERROR.why}`, "Sí, como recomiendas.", "Depende del cliente."]) {
+    assertValid(answer(text).state);
+  }
+  // A question without options takes a bare yes as before.
+  assertValid(recordGate(askedFacts(), { id: "open-facts", action: "resolve", answer: "Sí", source: "user" }).state);
+});
+
+test("[REQ-idd-030] an automatic run answers open-facts with the recommended option of each question, after a turn end, once", () => {
+  const { state, changed } = recordGate(askedFacts([...OPTIONS]), DELEGATED);
   assert.strictEqual(changed, true);
   assert.deepStrictEqual(state.gates, [
     {
       id: "open-facts",
       status: "resolved",
+      options: OPTIONED,
       opened_turn: 3,
       recommendations: [
-        { question: QUESTIONS[0], answer: "After the discount." },
-        { question: QUESTIONS[1], answer: "Yes, it throws." },
+        { question: QUESTIONS[0], answer: `${AFTER.label}: ${AFTER.why}` },
+        { question: QUESTIONS[1], answer: `${ERROR.label}: ${ERROR.why}` },
       ],
-      answer: `${QUESTIONS[0]} → After the discount.\n${QUESTIONS[1]} → Yes, it throws.`,
+      answer: `${QUESTIONS[0]} → ${AFTER.label}: ${AFTER.why}\n${QUESTIONS[1]} → ${ERROR.label}: ${ERROR.why}`,
       source: "delegated",
       run: "run-7",
       resolved_at: DELEGATED.recordedAt,
@@ -701,19 +779,19 @@ test("[REQ-idd-030] an automatic run answers open-facts with the recommendation 
   assertCode(() => recordGate(state, { id: "open-facts", action: "resolve", answer: "No.", source: "user" }), "gate-conflict");
 });
 
-test("[REQ-idd-030] a delegated answer is refused with its cause outside a run, on a gate only the user answers, without every recommendation or before a turn end", () => {
-  const recommended = recommendAll(askedFacts());
+test("[REQ-idd-030] a delegated answer is refused with its cause outside a run, on a gate only the user answers, without the options of every question or before a turn end", () => {
+  const optioned = askedFacts([...OPTIONS]);
   const refusedWith = (fn, cause) =>
     assert.throws(fn, (error) => error instanceof IddRecordError && error.code === "delegation-refused" && cause.test(error.message), String(cause));
-  refusedWith(() => recordGate(recommended, { ...DELEGATED, answer: "Mine." }), /pass no --answer/);
-  refusedWith(() => recordGate(recommended, { ...DELEGATED, run: undefined }), /only inside an automatic run: OSPEC_AUTO_RUN is not set/);
-  refusedWith(() => recordGate(recommended, { ...DELEGATED, run: "" }), /OSPEC_AUTO_RUN is not set/);
-  refusedWith(() => recordGate(recommended, { ...DELEGATED, run: "Run_7" }), /kebab-case id of at most 64 characters/);
-  refusedWith(() => recordGate(recommended, { ...DELEGATED, run: "r".repeat(65) }), /kebab-case id of at most 64 characters/);
-  refusedWith(() => recordGate(recommended, { ...DELEGATED, registered: false }), /run run-7 is not registered as running in \.ospec\/auto/);
-  refusedWith(() => recordGate(recommended, { ...DELEGATED, registered: undefined }), /not registered as running/);
+  refusedWith(() => recordGate(optioned, { ...DELEGATED, answer: "Mine." }), /pass no --answer/);
+  refusedWith(() => recordGate(optioned, { ...DELEGATED, run: undefined }), /only inside an automatic run: OSPEC_AUTO_RUN is not set/);
+  refusedWith(() => recordGate(optioned, { ...DELEGATED, run: "" }), /OSPEC_AUTO_RUN is not set/);
+  refusedWith(() => recordGate(optioned, { ...DELEGATED, run: "Run_7" }), /kebab-case id of at most 64 characters/);
+  refusedWith(() => recordGate(optioned, { ...DELEGATED, run: "r".repeat(65) }), /kebab-case id of at most 64 characters/);
+  refusedWith(() => recordGate(optioned, { ...DELEGATED, registered: false }), /run run-7 is not registered as running in \.ospec\/auto/);
+  refusedWith(() => recordGate(optioned, { ...DELEGATED, registered: undefined }), /not registered as running/);
   for (const id of GATES.filter((gate) => gate !== "open-facts" && gate !== "ambiguous-intent")) {
-    refusedWith(() => recordGate(recommended, { ...DELEGATED, id }), new RegExp(`gate ${id} takes only the user's answer`));
+    refusedWith(() => recordGate(optioned, { ...DELEGATED, id }), new RegExp(`gate ${id} takes only the user's answer`));
   }
   refusedWith(
     () => recordIntent(recordIntent(null, { change: "improve-login", ambiguous: true, request: "Improve the login." }).state, { change: "improve-login", kind: "bug", summary: "s", acceptance: "a", answer: "x", source: "delegated", ...NO_OPEN_FACTS }),
@@ -721,15 +799,12 @@ test("[REQ-idd-030] a delegated answer is refused with its cause outside a run, 
   );
   refusedWith(() => recordRetract(opened(), { id: "persistent-data", reason: "no data", answer: "No data.", source: "delegated" }), /the retraction of persistent-data takes only the user's answer/);
 
-  const partial = recordRecommendation(askedFacts(), { gate: "open-facts", question: 1, answer: "After the discount." }).state;
-  refusedWith(() => recordGate(partial, DELEGATED), /question 2 of open-facts has no recommendation/);
-  refusedWith(() => recordGate(askedFacts(), DELEGATED), /questions 1, 2 of open-facts have no recommendation/);
-  const none = recordRecommendation(partial, { gate: "open-facts", question: 2, none: true }).state;
-  refusedWith(() => recordGate(none, DELEGATED), /question 2 of open-facts has no recommendation/);
+  refusedWith(() => recordGate(askedFacts([option(1, AFTER), option(1, BEFORE)]), DELEGATED), /question 2 of open-facts has no options/);
+  refusedWith(() => recordGate(askedFacts(), DELEGATED), /questions 1, 2 of open-facts have no options/);
 
-  refusedWith(() => recordGate(recommended, { ...DELEGATED, turn: null }), /no turn count in \.ospec\/turns/);
-  refusedWith(() => recordGate(recommended, { ...DELEGATED, turn: 3 }), /no turn ended since gate open-facts opened/);
-  const unfenced = structuredClone(recommended);
+  refusedWith(() => recordGate(optioned, { ...DELEGATED, turn: null }), /no turn count in \.ospec\/turns/);
+  refusedWith(() => recordGate(optioned, { ...DELEGATED, turn: 3 }), /no turn ended since gate open-facts opened/);
+  const unfenced = structuredClone(optioned);
   delete unfenced.gates[0].opened_turn;
   refusedWith(() => recordGate(unfenced, DELEGATED), /keeps no turn of its opening/);
 });

@@ -37,6 +37,30 @@ test("[E1.82] the dialog's view of a gate names the change that replaces an aban
   assert.strictEqual(view(undefined)[4], null);
 });
 
+// The mod of v2.214.0 sends the five elements of the gate as next gives them,
+// [gate, question, reason, questions, superseded_by], and the CLI of that
+// version compares those: a gate without options shows exactly them, so a mod
+// and a CLI of either version agree on it, and only a gate with options adds
+// them sixth (E1.158).
+test("[E1.158] a gate without options shows the five elements of v2.214.0, and the options follow only on a gate that has them", () => {
+  const { dialogView } = require("./idd-next.js");
+  const v2140 = (decision) => JSON.stringify([decision.gate, decision.question, decision.reason ?? null, decision.questions ?? [], decision.superseded_by ?? null]);
+  const open = recordIntent(null, { change: "improve-login", kind: "docs", summary: "Fix a typo.", acceptance: "No typo.", ...NO_OPEN_FACTS }).state;
+  const gates = [
+    recordGate(open, { id: "irreversible-operation", action: "open", reason: "drop the old pages" }).state,
+    recordGate(open, { id: "user-decision", action: "open", reason: "Ship it today?" }).state,
+    recordIntent(null, { change: "improve-login", kind: "bug", summary: "s", acceptance: "a", openFacts: ["Is it 200 at most?"] }).state,
+  ];
+  for (const state of gates) {
+    const view = dialogView(state, state.gates[0]);
+    assert.strictEqual(view, v2140(nextForChange(state).pending_decision), view);
+    assert.strictEqual(JSON.parse(view).length, 5);
+  }
+  const optioned = recordGate(open, { id: "user-decision", action: "open", reason: "Ship it today?", options: ["Today: the fix is ready", "Tomorrow: after the review"] }).state;
+  const options = [{ question: "Ship it today?", options: [{ label: "Today", why: "the fix is ready" }, { label: "Tomorrow", why: "after the review" }] }];
+  assert.strictEqual(dialogView(optioned, optioned.gates[0]), JSON.stringify([...JSON.parse(v2140(nextForChange(optioned).pending_decision)), options]));
+});
+
 function answered(state) {
   return recordGate(state, { id: "open-facts", action: "resolve", answer: "No, 200 como máximo.", source: "user" }).state;
 }
@@ -146,7 +170,7 @@ test("an ambiguous intent blocks on its gate with the original request", () => {
     action: "resolve-gate",
     gate: "ambiguous-intent",
     command:
-      'ospec record intent --change ambiguous-intent --request "Improve the login." --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" ((--open-fact "<question>")... | --no-open-facts --basis "<why>") --answer "<the user\'s words>" --source user',
+      'ospec record intent --change ambiguous-intent --request "Improve the login." --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" ((--open-fact "<question>")... (--option <n>="<label>: <why>")... | --no-open-facts --basis "<why>") --answer "<the user\'s words>" --source user',
   });
   assert.strictEqual(result.pending_decision.gate, "ambiguous-intent");
   assert.ok(result.pending_decision.question.length > 0);
@@ -158,19 +182,67 @@ test("open facts are asked before any obligation, as one batch of questions", ()
   const questions = ["Is the threshold checked after the discount?", "Is an unknown code an error?"];
   let state = planned({ change: "discount-codes", kind: "bug", summary: "s", acceptance: "a", openFacts: questions });
   const result = nextForChange(state);
-  assert.deepStrictEqual(result.next_step, {
+  const { how, ...step } = result.next_step;
+  assert.deepStrictEqual(step, {
     action: "resolve-gate",
     gate: "open-facts",
     command: 'ospec record gate --change discount-codes --gate open-facts --resolve --answer "<the user\'s words>" --source user',
   });
+  // Without options, the step says how to give them before asking (E1.158).
+  assert.match(how, /^first give questions 1, 2 their options, 2 to 4 with the recommended one first: run the record intent that asked them again, adding --option <category or number>="<label>: <why>"\.\.\.; then end your turn with each question/);
   assert.strictEqual(result.pending_decision.gate, "open-facts");
   assert.ok(result.pending_decision.question.length > 0);
   assert.deepStrictEqual(result.pending_decision.questions, questions);
+  assert.strictEqual(result.pending_decision.options, undefined);
   assert.deepStrictEqual(result.pending_obligations.map((o) => o.id), ["checks-pass"]);
 
   state = recordGate(state, { id: "open-facts", action: "resolve", answer: "after; it throws", source: "user" }).state;
   assert.deepStrictEqual(nextForChange(state).next_step.obligation, "checks-pass");
   assert.strictEqual(nextForChange(state).pending_decision, null);
+});
+
+test("[E1.158] next gives the options of each question, the recommended one first, and how to ask them", () => {
+  const { dialogView, unoptionedWarnings } = require("./idd-next.js");
+  const questions = ["Is the threshold checked after the discount?", "Is an unknown code an error?"];
+  const after = { label: "After the discount", why: "the threshold reads what the customer pays" };
+  const before = { label: "Before the discount", why: "the threshold reads the list price" };
+  const error = { label: "An error", why: "a typo the customer fixes" };
+  const ignored = { label: "Ignored", why: "the order goes through" };
+  const option = (key, { label, why }) => `${key}=${label}: ${why}`;
+  const state = planned({ change: "discount-codes", kind: "bug", summary: "s", acceptance: "a", openFacts: questions, options: [option(1, after), option(1, before), option(2, error), option(2, ignored)] });
+  const result = nextForChange(state);
+  const options = [{ question: questions[0], options: [after, before] }, { question: questions[1], options: [error, ignored] }];
+  assert.deepStrictEqual(result.pending_decision.options, options);
+  assert.strictEqual(
+    result.next_step.how,
+    "end your turn with each question of pending_decision and its options, in the user's language, the first marked as the recommended one and each with its why; " +
+      "record what they chose as one line per question, <question> → <label>: <why>, or their own words, never a bare yes or no",
+  );
+  // The dialog of ospec-workflow-mod shows them, so they are part of what it approves.
+  assert.deepStrictEqual(JSON.parse(dialogView(state, state.gates[0]))[5], options);
+  assert.deepStrictEqual(unoptionedWarnings(state, "open-facts"), []);
+  const partial = planned({ change: "discount-codes", kind: "bug", summary: "s", acceptance: "a", openFacts: questions, options: [option(2, error), option(2, ignored)] });
+  assert.deepStrictEqual(nextForChange(partial).pending_decision.options, [options[1]]);
+  assert.match(nextForChange(partial).next_step.how, /^first give question 1 its options, 2 to 4 with the recommended one first: /);
+  assert.deepStrictEqual(unoptionedWarnings(partial, "open-facts"), [
+    "gate open-facts: question 1 has no options, so the dialog of ospec-workflow-mod leaves it to the chat and an automatic run stops at it: give it 2 to 4 options, the recommended one first, as next says",
+  ]);
+
+  // user-decision names the open that gives its question its options.
+  const reason = "¿Divido E1.111 por host?";
+  const asked = recordGate(planned({ change: "split-hosts", kind: "docs", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }), { id: "user-decision", action: "open", reason }).state;
+  assert.strictEqual(
+    nextForChange(asked).next_step.how.split("; then ")[0],
+    'first give question 1 its options, 2 to 4 with the recommended one first: run ospec record gate --change split-hosts --gate user-decision --open --reason "¿Divido E1.111 por host?" --option "<label>: <why>"...',
+  );
+  const optioned = recordGate(asked, { id: "user-decision", action: "open", reason, options: ["Sí: cada host avanza solo", "No: un ítem es más corto de revisar"] }).state;
+  assert.deepStrictEqual(nextForChange(optioned).pending_decision.options, [{ question: reason, options: [{ label: "Sí", why: "cada host avanza solo" }, { label: "No", why: "un ítem es más corto de revisar" }] }]);
+  assert.strictEqual(nextForChange(optioned).next_step.how, result.next_step.how);
+  // An approval gate has no options and no how.
+  const approval = recordGate(planned({ change: "drop-fax", kind: "docs", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }), { id: "irreversible-operation", action: "open", reason: "drops fax_number" }).state;
+  assert.strictEqual(nextForChange(approval).next_step.how, undefined);
+  assert.strictEqual(nextForChange(approval).pending_decision.options, undefined);
+  assert.deepStrictEqual(unoptionedWarnings(approval, "irreversible-operation"), []);
 });
 
 // E1.75: a risk signal that joins a feature whose categories are all cited
@@ -190,7 +262,7 @@ test("a feature that owes a question is asked to record it, with its cites and i
     signal: "persistent-data",
     how:
       "persistent data: touches db/migrations/001.sql: a feature with a public contract, persistent data or a security boundary asks at least one category. " +
-      'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>"; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
+      'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>" and its options, --option <category>="<label>: <why>", 2 to 4 with the recommended first; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
       "The questions open open-facts.",
     command: `ospec record intent --change discount-codes --kind feature --summary "Codes take 10%." --acceptance 'VERANO10 takes "10%".' --request "Add discount codes: the user asked for this behavior." ${cites.join(" ")}`,
   });
@@ -305,7 +377,7 @@ test("project next picks the only open change, asks to choose among several, or 
   assert.deepStrictEqual(nextForProject([]).next_step, {
     action: "open-change",
     command:
-      'ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" ((--open-fact "<question>")... | --no-open-facts --basis "<why>")',
+      'ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" ((--open-fact "<question>")... (--option <n>="<label>: <why>")... | --no-open-facts --basis "<why>")',
     feature: { command: featureCommand(), how: COVERAGE_RULES, categories: ["inputs", "uniqueness", "persistence", "copy", "url-state", "accessibility", "errors"] },
   });
   // E4.16, E1.117: a project with code, with or without a UI, gets the five
@@ -396,6 +468,18 @@ test("the work order and gate questions cover the whole catalog", () => {
   const { GATE_QUESTIONS, WORK_ORDER } = require("./idd-next.js");
   assert.deepStrictEqual([...WORK_ORDER].sort(), OBLIGATIONS.map((o) => o.id).sort());
   assert.deepStrictEqual(Object.keys(GATE_QUESTIONS).sort(), [...GATES].sort());
+});
+
+// The dialog of ospec-workflow-mod asks an approval gate from a table of its
+// own, in English and in Spanish, and leaves a gate it does not know for the
+// chat (E1.158): every gate the user approves is in it, in both.
+test("[E1.158] the dialog of ospec-workflow-mod words every approval gate in English and in Spanish", () => {
+  const { GATES } = require("./idd-contract.js");
+  const source = fs.readFileSync(path.join(__dirname, "..", "..", "mods", "claude", "ospec-workflow-mod", "hooks", "register.ts"), "utf8");
+  const answered = ["ambiguous-intent", "open-facts", "user-decision"];
+  for (const gate of GATES.filter((id) => !answered.includes(id))) {
+    assert.strictEqual(source.split(`['${gate}', { question: `).length - 1, 2, gate);
+  }
 });
 
 test("the work order is the one REQ-idd-011 names", () => {

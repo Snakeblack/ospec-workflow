@@ -31,7 +31,9 @@ Record the intent with `--request "<the user's words>"` and cover every
 category once, with one of:
 
 - `--open-fact <category>:"<question>"`: a concrete question for the user;
-  one that only names the category is refused.
+  one that only names the category is refused. Give it 2 to 4 options,
+  `--option <category>="<label>: <why>"` each, the one you recommend first
+  (`references/approvals.md`).
 - `--cite <category>=<path:line>`: a line that exists and holds a letter or a
   digit, and that settles the behavior. It never names a manifest or a
   lockfile. Outside the documentation, it names a file the plan declares
@@ -60,5 +62,5 @@ request. Those signals make the change's risk level `high`; for a risk no
 signal shows, raise it with `ospec record risk --change <id> --level high
 --reason "<why>"`, which owes the same question. The level never goes down.
 
-The questions open the `open-facts` gate: ask all of them at once, before
-editing anything.
+The questions open the `open-facts` gate: ask all of them at once, each with
+its options, before editing anything.

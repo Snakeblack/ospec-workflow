@@ -27,7 +27,7 @@ type Status = string | { deny: string }
 // What the user does in the dialog: picks an option or types under Other
 // (the text), closes it, or lets the engine's dialog resolve without them.
 type Reply = string | { deny: string } | { answer: string; afkTimeoutMs?: number; followUp?: boolean }
-type Asked = { question: string; header: string; options: Array<{ label: string }> }
+type Asked = { question: string; header: string; options: Array<{ label: string; description?: string }> }
 
 // One change of `ospec status --json`, open unless said otherwise.
 function change(id: string, fields: Record<string, unknown> = {}) {
@@ -59,7 +59,7 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
     inputs: [] as string[],
     notified: [] as string[],
     toasts: [] as string[],
-    asks: [] as Array<{ question: string; header: string; options: string[] }>,
+    asks: [] as Array<{ question: string; header: string; options: string[]; descriptions: string[] }>,
     status: status() as Status,
     next: next(null) as Status,
     recorded: RECORDED as Status,
@@ -68,6 +68,9 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
     reply: ((): Reply => ({ deny: 'no reply' })) as (question: string) => Reply,
     isOnPath: true,
     slowOnPath: [] as string[],
+    // The language of the session's settings, none, or settings the host
+    // does not serve.
+    language: undefined as string | undefined | { deny: string },
   }
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('session.surfaces', () => (seen.surfaces ? { value: seen.surfaces } : { deny: 'refused by a mod above' }))
@@ -103,13 +106,25 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
   on('tool.call', ($, e) => {
     if (e.tool !== 'AskUserQuestion') return seen.bash
     const [asked] = (e as unknown as { questions: Asked[] }).questions
-    seen.asks.push({ question: asked.question, header: asked.header, options: asked.options.map(option => option.label) })
+    seen.asks.push({
+      question: asked.question,
+      header: asked.header,
+      options: asked.options.map(option => option.label),
+      descriptions: asked.options.map(option => option.description ?? ''),
+    })
     const reply = seen.reply(asked.question)
     if (typeof reply !== 'string' && 'deny' in reply) return reply
     const { answer, ...extra } = typeof reply === 'string' ? { answer: reply } : reply
     return { result: { questions: [asked], answers: { [asked.question]: answer }, ...extra } }
   })
   on('turn.complete', () => ({ text: 'done' }))
+  // The engine reads every layer of the settings, and $.settings.read picks
+  // the key asked for.
+  on('settings.read', () => {
+    const { language } = seen
+    if (typeof language === 'object') return language
+    return { value: language === undefined ? {} : { language } }
+  })
   return seen
 }
 
@@ -468,12 +483,46 @@ const DECIDE = 'The agent asked the user a question no other gate asks. Answer i
 const REMOVED = 'This refactor removes documentation lines that read like a contract. Do they state no contract?'
 const MOVED = 'The base of this change moves to a later commit. Do they all belong to other changes?'
 const ABANDON = 'Abandon this change? It is archived as abandoned, with no check, review or changelog entry.'
+const RED = { label: 'Red', why: 'it matches the logo' }
+const BLUE = { label: 'Blue', why: 'it reads better on white' }
+const TWELVE = { label: '12', why: 'a page holds twelve' }
+const TWENTY = { label: '20', why: 'fewer pages to turn' }
 const FACTS_DECISION = {
   gate: 'open-facts',
   question: FACTS,
   questions: ['Which color, red or blue?', 'How many items?'],
-  recommendations: [{ question: 'Which color, red or blue?', answer: 'Red' }],
+  options: [
+    { question: 'Which color, red or blue?', options: [RED, BLUE] },
+    { question: 'How many items?', options: [TWELVE, TWENTY] },
+  ],
 }
+// The descriptions an approval's options carry: none.
+const PLAIN = ['', '']
+// What the dialog asks of an approval gate, from the mod's table in the
+// session's language, and its two options: the one that approves it and the
+// one that leaves it for the chat (E1.158).
+const ASKS = {
+  'irreversible-operation': ['This operation is destructive or irreversible. Approve it?', 'Approve: run the operation', 'Reject: do not run it'],
+  'contract-removal': [
+    'This refactor removes a documentation line that reads like a contract (an HTTP route or a selector). Does it state a contract: a route, request, response or published API?',
+    'Not a contract: stays a refactor',
+    'A contract: raise the kind',
+  ],
+  'base-moved': [
+    'The base of this change moves to a later commit, so the commits in between and the paths they change leave its diff. Do they all belong to other changes?',
+    'Other changes: move the base',
+    "Some are this one's: keep it",
+  ],
+  abandon: ['Abandon this change? It is archived as it is, without checks, reviews or a changelog entry, and the working tree stays as it is.', 'Abandon: archive it as it is', 'Keep it: the change goes on'],
+} as const
+const PREGUNTAS = {
+  abandon: ['¿Abandonar este cambio? Se archiva tal como está, sin checks, revisiones ni entrada en el changelog, y el árbol de trabajo queda como está.', 'Abandonar: se archiva como está', 'Seguir: el cambio continúa'],
+  'contract-removal': [
+    'Este refactor quita una línea de documentación que parece un contrato (una ruta HTTP o un selector). ¿Declara un contrato: una ruta, una petición, una respuesta o una API publicada?',
+    'No es contrato: sigue como refactor',
+    'Es contrato: subo el tipo',
+  ],
+} as const
 const STATUS_RUN = ['ospec', 'status', '--json']
 const NEXT_RUN = ['ospec', 'next', '--change', 'a-change', '--json']
 
@@ -482,14 +531,20 @@ function recordRun(gate: string, ospec: readonly string[] = ['ospec']) {
   return [...ospec, 'record', 'gate', '--change', 'a-change', '--gate', gate, '--resolve', '--source', 'user-dialog', '--stdin', '--json']
 }
 
-// Its standard input: the answer and what the dialog showed of `decision`.
+// Its standard input: the answer and what the dialog showed of `decision`,
+// with the options sixth only when it has them (E1.158).
 function recordInput(answer: string, decision: Record<string, unknown>) {
-  const shown = JSON.stringify([decision.gate, decision.question, decision.reason ?? null, decision.questions ?? [], decision.superseded_by ?? null])
-  return JSON.stringify({ answer, shown })
+  const shown = [decision.gate, decision.question, decision.reason ?? null, decision.questions ?? [], decision.superseded_by ?? null]
+  return JSON.stringify({ answer, shown: JSON.stringify(Array.isArray(decision.options) && decision.options.length > 0 ? [...shown, decision.options] : shown) })
 }
 
 function resolved(gate: string, answer: string) {
   return `ospec: the user answered gate ${gate} of a-change in the dialog of ospec-workflow-mod, and the mod recorded it with --source user-dialog:\n${answer}\nThe gate is resolved: run ospec next --change a-change for the next step.`
+}
+
+// What the model reads of an approval the user did not give in the dialog.
+function declined(gate: string, answer: string) {
+  return `ospec: the user did not approve gate ${gate} of a-change in the dialog of ospec-workflow-mod, so the mod recorded nothing. Their answer:\n${answer}\nThe gate stays open: take up their answer in the chat, and record an answer only after they reply there.`
 }
 
 type Seen = ReturnType<typeof world>
@@ -507,16 +562,18 @@ test('the answers in the dialog resolve the gate a Bash call opened, before its 
   const clock = mock.clock(on)
   const seen = world(on)
   await opens($, clock, seen, 'open-facts', FACTS_DECISION)
-  // The recommendation picked, and a text typed under Other.
-  seen.reply = question => (question.endsWith('red or blue?') ? 'Red' : 'Twelve')
+  // The recommended option picked, and a text typed under Other.
+  seen.reply = question => (question.endsWith('red or blue?') ? 'Red (Recommended)' : 'Twelve, as today')
   const result = await $.tool.call({ tool: 'Bash', command: 'ospec record intent --change a-change' })
   await clock.settle()
 
+  // Only the agent's question, without the gate's fixed one; its options, the
+  // recommended one first and marked, each with its why (E1.158).
   expect(seen.asks).toEqual([
-    { question: `ospec · a-change · open-facts\n${FACTS}\nWhich color, red or blue?`, header: 'ospec 1/2', options: ['Red', 'Answer in the chat'] },
-    { question: `ospec · a-change · open-facts\n${FACTS}\nHow many items?`, header: 'ospec 2/2', options: ['Yes', 'No', 'Answer in the chat'] },
+    { question: 'Which color, red or blue?', header: 'ospec 1/2', options: ['Red (Recommended)', 'Blue'], descriptions: [RED.why, BLUE.why] },
+    { question: 'How many items?', header: 'ospec 2/2', options: ['12 (Recommended)', '20'], descriptions: [TWELVE.why, TWENTY.why] },
   ])
-  const answer = 'Which color, red or blue? → Red\nHow many items? → Twelve'
+  const answer = 'Which color, red or blue? → Red: it matches the logo\nHow many items? → Twelve, as today'
   // The gate is read again before the record, and the status after it.
   expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN, STATUS_RUN, NEXT_RUN, NEXT_RUN, recordRun('open-facts'), STATUS_RUN])
   expect(seen.inputs).toEqual([recordInput(answer, FACTS_DECISION)])
@@ -531,46 +588,48 @@ test('the answers in the dialog resolve the gate a Bash call opened, before its 
 for (const [gate, decision, reply, asks, answer] of [
   [
     'user-decision',
-    { gate: 'user-decision', question: DECIDE, reason: 'Ship it today?', questions: ['Ship it today?'] },
-    'No',
-    [{ question: `ospec · a-change · user-decision\n${DECIDE}\nShip it today?`, header: 'ospec', options: ['Yes', 'No', 'Answer in the chat'] }],
-    'Ship it today? → No',
+    {
+      gate: 'user-decision',
+      question: DECIDE,
+      reason: 'Ship it today?',
+      questions: ['Ship it today?'],
+      options: [{ question: 'Ship it today?', options: [{ label: 'Today', why: 'the fix is ready' }, { label: 'Tomorrow', why: 'after the review' }] }],
+    },
+    'Tomorrow',
+    [{ question: 'Ship it today?', header: 'ospec', options: ['Today (Recommended)', 'Tomorrow'], descriptions: ['the fix is ready', 'after the review'] }],
+    'Ship it today? → Tomorrow: after the review',
   ],
   [
     'contract-removal',
-    { gate: 'contract-removal', question: REMOVED, questions: ['GET /pages', '#menu'] },
-    'Yes',
+    // The reason ospec writes is not shown: the question and each line say it.
+    { gate: 'contract-removal', question: REMOVED, reason: 'the refactor removes documentation lines that read like a contract: docs/api.md: "GET /pages" and 1 more', questions: ['GET /pages', '#menu'] },
+    ASKS['contract-removal'][1],
     [
-      { question: `ospec · a-change · contract-removal\n${REMOVED}\nGET /pages`, header: 'ospec 1/2', options: ['Yes', 'Answer in the chat'] },
-      { question: `ospec · a-change · contract-removal\n${REMOVED}\n#menu`, header: 'ospec 2/2', options: ['Yes', 'Answer in the chat'] },
+      { question: `ospec · a-change · contract-removal\n${ASKS['contract-removal'][0]}\nGET /pages`, header: 'ospec 1/2', options: ASKS['contract-removal'].slice(1), descriptions: PLAIN },
+      { question: `ospec · a-change · contract-removal\n${ASKS['contract-removal'][0]}\n#menu`, header: 'ospec 2/2', options: ASKS['contract-removal'].slice(1), descriptions: PLAIN },
     ],
-    'GET /pages → Yes\n#menu → Yes',
+    `GET /pages → ${ASKS['contract-removal'][1]}\n#menu → ${ASKS['contract-removal'][1]}`,
   ],
   [
     'base-moved',
     { gate: 'base-moved', question: MOVED, questions: ['the base moves from a1 to b2, past 2 commits', 'paths that leave the diff: none', 'changes archived in between: none'] },
-    'Yes',
+    ASKS['base-moved'][1],
     [
       {
-        question: `ospec · a-change · base-moved\n${MOVED}\nthe base moves from a1 to b2, past 2 commits\npaths that leave the diff: none\nchanges archived in between: none`,
+        question: `ospec · a-change · base-moved\n${ASKS['base-moved'][0]}\nthe base moves from a1 to b2, past 2 commits\npaths that leave the diff: none\nchanges archived in between: none`,
         header: 'ospec',
-        options: ['Yes', 'Answer in the chat'],
+        options: ASKS['base-moved'].slice(1),
+        descriptions: PLAIN,
       },
     ],
-    `${MOVED} → Yes`,
+    `${ASKS['base-moved'][0]} → ${ASKS['base-moved'][1]}`,
   ],
   [
     'abandon',
     { gate: 'abandon', question: ABANDON, reason: 'replaced by a smaller change', superseded_by: 'b-change' },
-    'Yes',
-    [
-      {
-        question: `ospec · a-change · abandon\n${ABANDON}\nreplaced by a smaller change\nsuperseded by b-change`,
-        header: 'ospec',
-        options: ['Yes', 'Answer in the chat'],
-      },
-    ],
-    `${ABANDON} → Yes`,
+    ASKS.abandon[1],
+    [{ question: `ospec · a-change · abandon\n${ASKS.abandon[0]}\nreplaced by a smaller change\nsuperseded by b-change`, header: 'ospec', options: ASKS.abandon.slice(1), descriptions: PLAIN }],
+    `${ASKS.abandon[0]} → ${ASKS.abandon[1]}`,
   ],
 ] as const) {
   test(`the dialog of ${gate} asks its questions as ospec recorded them`, async ($, on) => {
@@ -585,36 +644,48 @@ for (const [gate, decision, reply, asks, answer] of [
   })
 }
 
-test('an approval gate shows its reason, offers Yes and no recommendation, and only Yes resolves it', async ($, on) => {
+test('an approval gate asks its question with what it approves, offers an option that approves it and one that does not, and the model reads an answer that does not approve it', async ($, on) => {
   const clock = mock.clock(on)
   const seen = world(on)
-  // A recommendation that refuses would approve once recorded.
-  const decision = { gate: 'irreversible-operation', question: APPROVE, reason: 'drop the old pages', recommendations: [{ question: APPROVE, answer: 'No, keep them' }] }
+  const decision = { gate: 'irreversible-operation', question: APPROVE, reason: 'drop the old pages' }
+  const [question, approve, reject] = ASKS['irreversible-operation']
   await opens($, clock, seen, 'irreversible-operation', decision)
-  seen.reply = () => 'No'
-  expect(await $.tool.call({ tool: 'Bash', command: 'ospec record gate --open' })).toEqual(RAN)
-  expect(seen.asks).toEqual([{ question: `ospec · a-change · irreversible-operation\n${APPROVE}\ndrop the old pages`, header: 'ospec', options: ['Yes', 'Answer in the chat'] }])
+  seen.reply = () => reject
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec record gate --open' })).toEqual({ ...RAN, context: [declined('irreversible-operation', reject)] })
+  expect(seen.asks).toEqual([{ question: `ospec · a-change · irreversible-operation\n${question}\ndrop the old pages`, header: 'ospec', options: [approve, reject], descriptions: PLAIN }])
   expect(seen.runs.filter(run => run.argv[1] === 'record')).toEqual([])
   expect(seen.notified).toEqual([
     'ospec: gate irreversible-operation open on a-change',
-    'ospec: gate irreversible-operation on a-change left for the chat: only Yes approves it in the dialog',
+    'ospec: gate irreversible-operation on a-change left for the chat: the user did not approve it',
   ])
 
-  // Resolved in the chat and opened again: Yes resolves it.
+  // Opened again: a text typed under Other approves nothing either.
   seen.status = status(change('a-change'))
   await $.turn.complete(TURN)
   await clock.settle()
   seen.status = status(change('a-change', { open_gates: ['irreversible-operation'] }))
-  seen.reply = () => 'Yes'
-  const answer = `${APPROVE} → Yes`
+  seen.reply = () => 'only the pages of 2019'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec record gate --open' })).toEqual({ ...RAN, context: [declined('irreversible-operation', 'only the pages of 2019')] })
+  expect(seen.runs.filter(run => run.argv[1] === 'record')).toEqual([])
+
+  // Resolved in the chat and opened again: the option that approves it
+  // resolves it, recorded as the answer to the question the user saw.
+  seen.status = status(change('a-change'))
+  await $.turn.complete(TURN)
+  await clock.settle()
+  seen.status = status(change('a-change', { open_gates: ['irreversible-operation'] }))
+  seen.reply = () => approve
+  const answer = `${question} → ${approve}`
   expect(await $.tool.call({ tool: 'Bash', command: 'ospec record gate --open' })).toEqual({ ...RAN, context: [resolved('irreversible-operation', answer)] })
   expect(seen.runs.filter(run => run.argv[1] === 'record').map(run => run.argv)).toEqual([recordRun('irreversible-operation')])
   expect(seen.inputs).toEqual([recordInput(answer, decision)])
+  // A gate without options shows the five elements of v2.214.0, so a mod and
+  // a CLI of either version agree on it (E1.158).
+  expect(JSON.parse(JSON.parse(seen.inputs[0]).shown)).toEqual(['irreversible-operation', APPROVE, 'drop the old pages', [], null])
 })
 
 for (const [name, reply, why] of [
   ['closed with Esc', { deny: 'the user dismissed the dialog' }, 'the dialog was closed'],
-  ['answered with the way back to the chat', 'Answer in the chat', 'the user chose to answer in the chat'],
   ['resolved by itself while the user was idle', { answer: 'Red', afkTimeoutMs: 60_000 }, 'the dialog gave no answer of the user'],
   ['that asked for another round', { answer: 'Red', followUp: true }, 'the dialog gave no answer of the user'],
 ] as const) {
@@ -664,7 +735,101 @@ test('a gate that changed while the dialog was open, or an answer ospec refuses,
   seen.recorded = JSON.stringify({ ok: false, command: 'record', error: { code: 'gate-changed', message: 'gate open-facts is not what the dialog showed' } })
   expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual(RAN)
   expect(seen.notified[seen.notified.length - 1]).toBe('ospec: gate open-facts on a-change left for the chat: the gate changed while the dialog was open')
+
+  // Opened again, and a bare yes typed under Other: ospec refuses it, and the
+  // model reads the user's answers and which question ospec names (E1.158).
+  seen.status = status(change('a-change'))
+  await $.turn.complete(TURN)
+  await clock.settle()
+  seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+  seen.reply = question => (question.endsWith('red or blue?') ? 'Red (Recommended)' : 'sí')
+  const bare = 'gate open-facts asks questions with options, and a bare "si" to "How many items?" names none of its options'
+  seen.recorded = JSON.stringify({ ok: false, command: 'record', error: { code: 'bare-yes-no', message: bare } })
+  const answers = 'Which color, red or blue? → Red: it matches the logo\nHow many items? → sí'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual({
+    ...RAN,
+    context: [
+      `ospec: ospec refused the answers the user gave to gate open-facts of a-change in the dialog of ospec-workflow-mod, so the mod recorded nothing: ${bare}. Their answers:\n${answers}\nThe gate stays open: in the chat, ask again only the questions ospec names, each with its options, and once they reply, record those answers together with the others.`,
+    ],
+  })
+  expect(seen.inputs[seen.inputs.length - 1]).toBe(recordInput(answers, FACTS_DECISION))
+  expect(seen.notified[seen.notified.length - 1]).toBe('ospec: gate open-facts on a-change left for the chat: ospec refused it (bare-yes-no)')
 })
+
+test('a question without options opens no dialog, and the model reads how to give them', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  await opens($, clock, seen, 'open-facts', { ...FACTS_DECISION, options: [FACTS_DECISION.options[0]] })
+  seen.reply = () => 'Red'
+  const said = 'ospec: gate open-facts of a-change asks a question without options, so the dialog of ospec-workflow-mod did not open: give each question its options and ask them in the chat, as ospec next --change a-change says.'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec record intent --change a-change' })).toEqual({ ...RAN, context: [said] })
+  expect(seen.asks).toEqual([])
+  expect(seen.runs.filter(run => run.argv[1] === 'record')).toEqual([])
+  expect(seen.notified).toEqual(['ospec: gate open-facts open on a-change', 'ospec: gate open-facts on a-change left for the chat: a question has no options'])
+})
+
+for (const language of ['Español', 'es-ES', 'spanish']) {
+  test(`with the language of the settings at ${language} the dialog marks and answers in Spanish`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    seen.language = language
+    await opens($, clock, seen, 'abandon', { gate: 'abandon', question: ABANDON, reason: 'lo sustituye un cambio menor', superseded_by: 'b-change' })
+    seen.reply = () => PREGUNTAS.abandon[1]
+    const answer = `${PREGUNTAS.abandon[0]} → ${PREGUNTAS.abandon[1]}`
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec abandon --change a-change' })).toEqual({ ...RAN, context: [resolved('abandon', answer)] })
+    expect(seen.asks).toEqual([
+      { question: `ospec · a-change · abandon\n${PREGUNTAS.abandon[0]}\nlo sustituye un cambio menor\nsustituido por b-change`, header: 'ospec', options: PREGUNTAS.abandon.slice(1), descriptions: PLAIN },
+    ])
+
+    seen.status = status(change('a-change'))
+    await $.turn.complete(TURN)
+    await clock.settle()
+    seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+    seen.next = next(FACTS_DECISION)
+    seen.reply = question => (question.endsWith('red or blue?') ? 'Blue' : '12 (recomendada)')
+    const facts = 'Which color, red or blue? → Blue: it reads better on white\nHow many items? → 12: a page holds twelve'
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual({ ...RAN, context: [resolved('open-facts', facts)] })
+    expect(seen.asks.slice(1).map(asked => asked.options)).toEqual([
+      ['Red (recomendada)', 'Blue'],
+      ['12 (recomendada)', '20'],
+    ])
+
+    // A line a refactor removes: the option that says it is a contract
+    // records nothing, and the model reads it.
+    seen.status = status(change('a-change'))
+    await $.turn.complete(TURN)
+    await clock.settle()
+    seen.status = status(change('a-change', { open_gates: ['contract-removal'] }))
+    seen.next = next({ gate: 'contract-removal', question: REMOVED, questions: ['GET /pages'] })
+    seen.reply = () => PREGUNTAS['contract-removal'][2]
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec check --change a-change' })).toEqual({ ...RAN, context: [declined('contract-removal', PREGUNTAS['contract-removal'][2])] })
+    expect(seen.asks[3]).toEqual({
+      question: `ospec · a-change · contract-removal\n${PREGUNTAS['contract-removal'][0]}\nGET /pages`,
+      header: 'ospec',
+      options: PREGUNTAS['contract-removal'].slice(1),
+      descriptions: PLAIN,
+    })
+    expect(seen.runs.filter(run => run.argv[1] === 'record').map(run => run.argv)).toEqual([recordRun('abandon'), recordRun('open-facts')])
+  })
+}
+
+for (const [name, language] of [
+  ['another language', 'English'],
+  ['a language like Spanish only in its first letters', 'estonian'],
+  ['no language', undefined],
+  ['settings the host does not serve', { deny: 'no implementation for settings.read' }],
+] as const) {
+  test(`with ${name} in the settings the dialog speaks English`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    seen.language = language
+    await opens($, clock, seen, 'irreversible-operation', { gate: 'irreversible-operation', question: APPROVE, reason: 'drop the old pages' })
+    const [question, approve, reject] = ASKS['irreversible-operation']
+    seen.reply = () => approve
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec record gate --open' })).toEqual({ ...RAN, context: [resolved('irreversible-operation', `${question} → ${approve}`)] })
+    expect(seen.asks.map(asked => asked.options)).toEqual([[approve, reject]])
+  })
+}
 
 test('the free text of an answer goes on standard input, never in the arguments, also by the ospec-workflow plugin', async ($, on) => {
   const clock = mock.clock(on)
@@ -746,7 +911,7 @@ for (const [name, root] of PLAIN_ROOTS) {
     seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
     seen.next = next(FACTS_DECISION)
     seen.reply = () => 'Red'
-    const answer = 'Which color, red or blue? → Red\nHow many items? → Red'
+    const answer = 'Which color, red or blue? → Red: it matches the logo\nHow many items? → Red'
     expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual({ ...RAN, context: [resolved('open-facts', answer)] })
     expect(seen.runs.filter(run => run.argv.includes('record')).map(run => run.argv)).toEqual([recordRun('open-facts'), recordRun('open-facts', plugin)])
   })
@@ -777,7 +942,7 @@ for (const isInteractive of [true, false]) {
     await clock.settle()
     seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
     seen.next = next(FACTS_DECISION)
-    seen.reply = () => 'Answer in the chat'
+    seen.reply = () => ({ deny: 'the user dismissed the dialog' })
     expect(await $.tool.call({ tool: 'Bash', command: 'ospec record intent --change a-change' })).toEqual(RAN)
     expect(seen.asks.length).toBe(isInteractive ? 1 : 0)
   })
@@ -802,6 +967,9 @@ test('no dialog opens for a gate open at the start, behind another gate, of the 
   // The ambiguous intent, which record intent takes in text.
   seen.next = next({ gate: 'ambiguous-intent', question: 'What must this change achieve?', reason: 'Make it better.' })
   await call(change('a-change', { open_gates: ['open-facts', 'user-decision'] }), change('b-change', { kind: null, open_gates: ['ambiguous-intent'] }))
+  // An approval gate the mod's table does not know, from a later ospec.
+  seen.next = next({ gate: 'later-gate', question: 'Approve what a later ospec asks?', reason: 'drop the old pages' })
+  await call(change('l-change', { open_gates: ['later-gate'] }))
   // An escape sequence or a bidi mark in a text of the gate.
   for (const [id, reason] of [
     ['c-change', 'Ship it?\u001b]52;c;eA==\u0007'],
@@ -812,7 +980,17 @@ test('no dialog opens for a gate open at the start, behind another gate, of the 
     ['h-change', 'Ship it?\u{E0041}'],
     ['i-change', 'Ship it?\ufe0f'],
   ]) {
-    seen.next = next({ gate: 'user-decision', question: DECIDE, reason, questions: [reason] })
+    const options = [{ label: 'Today', why: 'it is ready' }, { label: 'Tomorrow', why: 'after the review' }]
+    seen.next = next({ gate: 'user-decision', question: DECIDE, reason, questions: [reason], options: [{ question: reason, options }] })
+    await call(change(id, { open_gates: ['user-decision'] }))
+  }
+  // Or in an option or its why.
+  for (const [id, option] of [
+    ['j-change', { label: 'Today\u001b[2J', why: 'it is ready' }],
+    ['k-change', { label: 'Today', why: 'it is ‮ready' }],
+  ]) {
+    const options = [option, { label: 'Tomorrow', why: 'after the review' }]
+    seen.next = next({ gate: 'user-decision', question: DECIDE, reason: 'Ship it?', questions: ['Ship it?'], options: [{ question: 'Ship it?', options }] })
     await call(change(id, { open_gates: ['user-decision'] }))
   }
   expect(seen.asks).toEqual([])
