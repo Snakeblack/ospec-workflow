@@ -74,7 +74,13 @@ const USER_SOURCES = Object.freeze(["user", "user-unverified"]);
 // the recommendations the model left (E1.107, REQ-idd-030): only on the
 // DELEGABLE_GATES, with the id of the run, and never on a retraction.
 const DELEGATED_SOURCE = "delegated";
-const GATE_SOURCES = Object.freeze([...USER_SOURCES, DELEGATED_SOURCE]);
+// The answer the user gave in the dialog that the Claude Code mod
+// ospec-workflow-mod opens on a gate (E1.82): only `record gate --resolve`
+// takes it, under OSPEC_GATE_DIALOG=1, which the mod sets only in the
+// environment of its own ospec call. It counts as the user's answer, and the
+// turn fence leaves it as it is, since the dialog waits for the user.
+const DIALOG_SOURCE = "user-dialog";
+const GATE_SOURCES = Object.freeze([...USER_SOURCES, DIALOG_SOURCE, DELEGATED_SOURCE]);
 const DELEGABLE_GATES = Object.freeze(["open-facts"]);
 // The id of an automatic run, as OSPEC_AUTO_RUN carries it.
 const AUTO_RUN_MAX = 64;
@@ -1144,6 +1150,7 @@ module.exports = {
   DEFAULT_MODE,
   DELEGABLE_GATES,
   DELEGATED_SOURCE,
+  DIALOG_SOURCE,
   EFFORT_LEVELS,
   EVIDENCE_KINDS,
   EXECUTION_PROFILE,

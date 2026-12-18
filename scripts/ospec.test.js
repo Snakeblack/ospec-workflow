@@ -1081,3 +1081,71 @@ test("[REQ-idd-035] record risk prints the level it leaves, and what sustains it
   assert.match(signal.stdout, /^no change: the risk of fix-readme is already high \(signal public-contract\)\n/);
   assert.doesNotMatch(signal.stdout, /already recorded/);
 });
+
+// E1.82 gate-dialog-provenance (REQ-idd-008): the dialog of the Claude Code
+// mod ospec-workflow-mod records the user's answer with the source
+// user-dialog, under OSPEC_GATE_DIALOG=1 in the environment of its own call.
+test("[E1.82] only the dialog's mark records user-dialog, which the turn fence keeps and close does not warn about", (t) => {
+  const { root } = project(t);
+  const { OSPEC_GATE_DIALOG: _unset, ...outside } = process.env;
+  const dialog = { ...outside, OSPEC_GATE_DIALOG: "1" };
+  writeFile(root, ".ospec/turns", "3\n");
+  ospec(root, ...OPEN_DOCS);
+  ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop the old pages");
+  const resolve = (env, ...source) => ospecWith(env, root, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--resolve", "--answer", "This operation is destructive or irreversible. Approve it? → Yes", ...source, "--json");
+
+  for (const env of [outside, { ...outside, OSPEC_GATE_DIALOG: "" }, { ...outside, OSPEC_GATE_DIALOG: "true" }]) {
+    const refused = resolve(env, "--source", "user-dialog");
+    assert.strictEqual(refused.code, 1, refused.stdout);
+    assert.strictEqual(refused.json.error.code, "dialog-refused");
+    assert.match(refused.json.error.message, /only the dialog of the Claude Code mod ospec-workflow-mod records --source user-dialog/);
+    assert.match(refused.json.error.how, /--source user\b.*--source user-unverified when it reached you relayed/);
+  }
+  assert.strictEqual(stateOf(root, "fix-readme").gates[0].status, "open", "a refused answer writes nothing");
+
+  // The dialog sends its answer and what it showed on standard input, and a
+  // gate that changed since takes it no more.
+  const shownNow = () => {
+    const { gate, question, reason, questions, superseded_by: supersededBy } = ospec(root, "next", "--change", "fix-readme", "--json").json.pending_decision;
+    return JSON.stringify([gate, question, reason ?? null, questions ?? [], supersededBy ?? null]);
+  };
+  const byDialog = (shown, ...extra) => {
+    const input = JSON.stringify({ answer: "This operation is destructive or irreversible. Approve it? → Yes", shown });
+    const args = [CLI, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--resolve", "--source", "user-dialog", "--stdin", ...extra, "--json", "--root", root];
+    const result = spawnSync(process.execPath, args, { encoding: "utf8", env: dialog, input });
+    return { code: result.status, stdout: result.stdout, json: result.stdout ? JSON.parse(result.stdout) : null };
+  };
+  assert.strictEqual(resolve(dialog, "--source", "user-dialog").json.error.code, "gate-changed", "an answer that names nothing it showed");
+  const shown = shownNow();
+  ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop the old tables");
+  const stale = byDialog(shown);
+  assert.strictEqual(stale.code, 1, stale.stdout);
+  assert.strictEqual(stale.json.error.code, "gate-changed");
+  assert.strictEqual(resolve(dialog, "--source", "user", "--stdin").code, 2, "--stdin goes only with user-dialog");
+  assert.strictEqual(byDialog(shownNow(), "--answer", "Yes").code, 2, "--stdin takes no --answer");
+  assert.strictEqual(stateOf(root, "fix-readme").gates[0].status, "open", "a refused answer writes nothing");
+
+  // In the turn the gate opened: the dialog waited for the user.
+  const resolved = byDialog(shownNow());
+  assert.strictEqual(resolved.code, 0, resolved.stdout);
+  assert.strictEqual(resolved.json.warnings, undefined);
+  const gate = stateOf(root, "fix-readme").gates[0];
+  assert.deepStrictEqual(
+    [gate.status, gate.source, gate.opened_turn, gate.resolved_turn, gate.declared_source, gate.answer],
+    ["resolved", "user-dialog", 3, 3, undefined, "This operation is destructive or irreversible. Approve it? → Yes"],
+  );
+  assert.strictEqual(resolve(dialog, "--source", "user-dialog").json.changed, false, "the same answer again changes nothing");
+  assert.strictEqual(resolve(dialog, "--source", "user").json.error.code, "gate-conflict");
+
+  writeFile(root, "src/pages.txt", "2");
+  assert.strictEqual(ospec(root, "check", "--change", "fix-readme", "--json").json.verdict, "ready");
+  const closed = ospec(root, "close", "--change", "fix-readme", "--json");
+  assert.strictEqual(closed.code, 0, closed.stderr);
+  assert.doesNotMatch(JSON.stringify(closed.json.warnings ?? []), /user-unverified/);
+
+  // The ambiguous intent takes the user's answer in text, with the mark too.
+  ospec(root, "record", "intent", "--change", "improve-login", "--ambiguous", "--request", "Improve the login.");
+  const intent = ospecWith(dialog, root, "record", "intent", "--change", "improve-login", "--kind", "docs", "--summary", "Fix a typo.", "--acceptance", "No typo.", "--no-open-facts", "--basis", "The request fixes every behavior.", "--answer", "the typo", "--source", "user-dialog", "--json");
+  assert.strictEqual(intent.json.error.code, "dialog-refused");
+  assert.match(intent.json.error.message, /ambiguous-intent takes the user's answer in text/);
+});

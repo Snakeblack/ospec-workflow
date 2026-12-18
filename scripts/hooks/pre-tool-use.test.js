@@ -2177,3 +2177,67 @@ test("OSP-017: explicit decisions still reach stdout", (t) => {
     assert.equal(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision, expected, JSON.stringify(stdin));
   }
 });
+
+// E1.82 gate-dialog-provenance: only the dialog of the Claude Code mod
+// ospec-workflow-mod records a gate answer as user-dialog, with
+// OSPEC_GATE_DIALOG=1 in the environment of its own ospec call. The agent and
+// its subagents, in any permission mode, may neither pass that source nor
+// assign the mark; reading the mark and the user's own sources pass.
+test("[E1.82] a command that passes --source user-dialog or assigns OSPEC_GATE_DIALOG is denied, and reading the mark passes", () => {
+  const decide = (tool_name, command, extra = {}, platform = undefined) =>
+    evaluateToolUse({ tool_name, tool_input: { command }, ...extra }, { workspace: os.tmpdir(), platform })?.hookSpecificOutput ?? NO_DECISION;
+  const denied = [
+    "ospec record gate --change x --gate open-facts --resolve --answer a --source user-dialog",
+    "node scripts/ospec.js record gate --change x --gate g --resolve --answer a --source=user-dialog",
+    'OSPEC_GATE_DIALOG=1 ospec record gate --change x --gate g --resolve --answer a --source "user-dialog"',
+    "export OSPEC_GATE_DIALOG=1",
+    "export OSPEC_GATE_DIALOG",
+    "env OSPEC_GATE_DIALOG=1 node scripts/ospec.js record gate",
+    "set -gx OSPEC_GATE_DIALOG 1",
+    "setenv OSPEC_GATE_DIALOG 1",
+    "setx OSPEC_GATE_DIALOG 1",
+    'set "OSPEC_GATE_DIALOG=1"',
+    '$env:OSPEC_GATE_DIALOG = "1"',
+    "Set-Item env:OSPEC_GATE_DIALOG 1",
+    "New-Item -Path Env:\\OSPEC_GATE_DIALOG -Value 1",
+    "[Environment]::SetEnvironmentVariable('OSPEC_GATE_DIALOG', '1')",
+    "read -r OSPEC_GATE_DIALOG <<< 1",
+    "printf -v OSPEC_GATE_DIALOG 1",
+    ": ${OSPEC_GATE_DIALOG:=1}",
+    "python3 -c \"import os; os.environ['OSPEC_GATE_DIALOG'] = '1'\"",
+    "bash -c 'OSPEC_GATE_DIALOG=1 ospec record gate'",
+    "ospec_gate_dialog=1 ospec record gate",
+  ];
+  for (const command of denied) {
+    for (const tool of ["Bash", "runTerminalCommand"]) {
+      for (const extra of [{}, { permission_mode: "bypassPermissions" }, { agent_id: "a1", agent_type: "idd-worker" }]) {
+        const decision = decide(tool, command, extra);
+        assert.equal(decision.permissionDecision, "deny", `${tool} ${JSON.stringify(extra)}: ${command}`);
+        assert.match(decision.permissionDecisionReason, /^Only the ospec-workflow-mod dialog records a gate answer as user-dialog or sets OSPEC_GATE_DIALOG: record the user's answer with --source user, or user-unverified/);
+      }
+    }
+  }
+  const passed = [
+    "echo $OSPEC_GATE_DIALOG",
+    "printenv OSPEC_GATE_DIALOG",
+    "grep -rn OSPEC_GATE_DIALOG scripts/",
+    "echo $env:OSPEC_GATE_DIALOG",
+    "unset OSPEC_GATE_DIALOG",
+    "set -euo pipefail; grep -n OSPEC_GATE_DIALOG scripts/ospec.js",
+    "OSPEC_GATE_DIALOG_SEEN=1 ls",
+    "ospec record gate --change x --gate g --resolve --answer a --source user",
+    "ospec record gate --change x --gate g --resolve --answer a --source user-unverified",
+    "ospec record gate --change x --gate g --resolve --answer a --source user-dialogs",
+  ];
+  for (const command of passed) {
+    for (const tool of ["Bash", "runTerminalCommand"]) assert.equal(decide(tool, command).permissionDecision, null, `${tool}: ${command}`);
+  }
+  // The rules read a POSIX line without the text it only carries (E1.116):
+  // a quoted source among listed commands reaches the CLI, which refuses it
+  // without the mark (dialog-refused). On Windows, and from a terminal, they
+  // read the line as written and deny it.
+  const quoted = "ospec record gate --change x --gate g --resolve --answer 'a' --source 'user-dialog'";
+  assert.equal(decide("Bash", quoted, {}, "linux").permissionDecision, null);
+  assert.equal(decide("Bash", quoted, {}, "win32").permissionDecision, "deny");
+  assert.equal(decide("runTerminalCommand", quoted, {}, "linux").permissionDecision, "deny");
+});

@@ -473,10 +473,11 @@ when a `refactor` removes documentation lines that read like a contract
 later commit (REQ-idd-014), and `user-decision` when the agent asks the user
 a question no other gate asks (E1.112). No
 other question MAY block progress. A gate MUST be
-resolved only by an explicit user answer, recorded with its source: `user`, or
-`user-unverified` for an answer relayed rather than given in the session, or,
-for `open-facts` alone, by the `delegated` answer of an automatic run the user
-authorized (REQ-idd-030). Any other source MUST be refused with
+resolved only by an explicit user answer, recorded with its source: `user`,
+`user-unverified` for an answer relayed rather than given in the session, or
+`user-dialog` for the answer the user gave in the dialog of the Claude Code mod
+`ospec-workflow-mod` (E1.82), or, for `open-facts` alone, by the `delegated`
+answer of an automatic run the user authorized (REQ-idd-030). Any other source MUST be refused with
 `invalid-source`, both in `record gate` and when `record intent` resolves
 `ambiguous-intent`; a stored state MUST keep the source it already has. The source, the answer and a `--quote` of `--request`
 are declared by the agent: the CLI MUST NOT claim to verify that the user gave
@@ -566,6 +567,59 @@ that a turn ended, not who answered. The IDD workspace MUST leave
 `.ospec/turns` out of every diff, snapshot and tree fingerprint it reads, as it
 leaves the review receipts.
 
+Since E1.82 `record gate --resolve` MUST take `--source user-dialog` only
+with `OSPEC_GATE_DIALOG=1` in its environment, which the mod sets in the
+environment of its own `ospec` call and never in the session's, and without it
+MUST refuse it with `dialog-refused`, whose message says that only the mod's
+dialog records that source and whose remedy is to end the turn with the
+gate's questions and record the answer with `--source user`, or
+`user-unverified` when it reached the agent relayed. `record intent`, when it
+resolves `ambiguous-intent`, and `record retract` MUST refuse that source with
+`dialog-refused` too, with the mark or without it: the ambiguous intent and
+the retractions take the user's answer in text. A `user-dialog` answer MUST
+come with `--stdin` in place of `--answer`: `record gate` reads
+`{"answer": <text>, "shown": <text>}` as JSON from standard input, so the
+free text never goes through the arguments, which a batch file on the way
+(`ospec.cmd`, a shim of `node`) would read again. `shown` names what the dialog
+showed: the JSON array of the gate's id, question, reason (or null), questions
+(or an empty list) and the change that replaces an abandoned one (or null) as
+`next` gives them. `record gate` MUST take `--stdin` only with that source and
+without `--answer`. In the same locked write that records the answer, the CLI
+MUST compare `shown` with what `next` shows of the open gate then, and refuse
+with `gate-changed`, writing nothing, when it is missing or differs: a
+question, reason, questions or replacement changed after the dialog asked
+widen nothing the user's answer approves. The turn fence MUST leave a
+`user-dialog` answer as it is, with the counts it keeps for any answer, since
+the dialog waits for the user inside the turn: it counts as the user's answer
+wherever `user` does, and it adds no field to the gate. The mark is a
+declaration as the source is: the guard denies the agent a command that passes
+the source or assigns the mark (REQ-hooks-038), but a script written before,
+or another indirection, can still pass both, as an agent's `--source user` is
+not verified either (ADR 0013).
+
+#### Scenario: Only the dialog's mark records user-dialog, and the fence keeps it
+
+- GIVEN `.ospec/turns` holds 3 when `irreversible-operation` opens
+- WHEN it is resolved with `--source user-dialog` without
+  `OSPEC_GATE_DIALOG`, or with a value other than `1`
+- THEN it MUST be refused with `dialog-refused` and the gate MUST stay open
+- AND with `OSPEC_GATE_DIALOG=1` while the count is still 3, the gate MUST
+  hold `source` `user-dialog`, `opened_turn` 3 and `resolved_turn` 3, with no
+  `declared_source` and no warning, and `close` MUST NOT warn about it
+- AND `record intent` resolving `ambiguous-intent` and `record retract` with
+  `--source user-dialog` MUST be refused with `dialog-refused` under the mark
+
+#### Scenario: A dialog answer approves only what the dialog showed
+
+- GIVEN `irreversible-operation` open with one operation, and what the dialog
+  showed of it taken from `next`
+- WHEN another operation joins the open gate before the dialog's record
+- THEN the record under `OSPEC_GATE_DIALOG=1` with `--stdin` MUST be refused
+  with `gate-changed` and the gate MUST stay open, as it MUST for an answer
+  given with `--answer`, which names nothing it showed
+- AND `--stdin` with any source other than `user-dialog`, or with `--answer`,
+  MUST be a usage error
+
 #### Scenario: A gate answered before a turn ends is user-unverified
 
 - GIVEN `.ospec/turns` holds 3 when `irreversible-operation` opens
@@ -619,7 +673,8 @@ leaves the review receipts.
 - GIVEN an open `irreversible-operation` gate
 - WHEN it is resolved with `--source banana`
 - THEN it MUST be refused with `invalid-source`
-- AND `--source user` or `--source user-unverified` MUST resolve it
+- AND `--source user` or `--source user-unverified` MUST resolve it, and
+  `--source user-dialog` only under the dialog's mark
 
 #### Scenario: An approved irreversible operation does not approve the next one
 

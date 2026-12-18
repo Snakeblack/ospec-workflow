@@ -1,0 +1,2319 @@
+{
+  "schema": "idd-state/v1",
+  "change": "gate-dialog-provenance",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.82 `gate-dialog-provenance` de docs/roadmaps/harness-evolution.md (su sección «### E1.82») como un cambio IDD con id `gate-dialog-provenance`. El diálogo va en el mod `ospec-workflow-mod` (mods/claude/ospec-workflow-mod/, donde hooks/register.ts ya pinta la banda de E1.81), y el CLI acepta la fuente nueva `user-dialog` solo desde la capa de hooks y mods, nunca desde un `ospec record gate` que lanza el agente: cómo lo distingue lo decide el cambio, contrastado con lo que el agente puede falsificar en Claude Code (variables de entorno y argumentos de Bash, ficheros del repositorio, el $.state del mod). Lo que E1.80 y E1.81 probaron en vivo de la API de mods está en la sección 10 de docs/target-capabilities.md y en sus fichas. El código del mod vive en ese directorio del repositorio, nunca en la carpeta de mods de la sesión: usa la skill plugin-authoring y sus tipos solo como referencia de la API (Claude Code 2.1.346 instalado; el CI fija 2.1.337, así que lo que uses tiene que existir en las dos). Sus tests van con `claude plugin test` y el e2e de scripts/configure/e2e.test.js. Comprueba en vivo lo que se pueda sin interfaz (claude plugin test, claude -p --plugin-dir) y deja anotado en la sección 10 lo que solo se ve en una sesión interactiva. Para las pruebas usa cada vez una carpeta nueva de mktemp -d y no borres carpetas con rm -rf, que el guard lo para.",
+    "requested_at": "2026-12-18T00:46:23.614Z",
+    "kind": "feature",
+    "summary": "El mod ospec-workflow-mod abre en un diálogo de Claude Code el gate que queda abierto y registra la respuesta del usuario con la fuente nueva user-dialog, que el CLI acepta solo desde la llamada del mod",
+    "acceptance": "Con el mod cargado en una sesión interactiva, la respuesta del usuario en el diálogo resuelve el gate con la fuente user-dialog sin terminar el turno y la valla de turnos no la rebaja; una respuesta escrita por el modelo, una resuelta por inactividad (afkTimeoutMs) o un diálogo cancelado no la dan; ospec record gate --source user-dialog lanzado por el agente se rechaza; sin el mod, en una sesión -p o en otros hosts el gate sigue en texto"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cómo distingue el CLI una respuesta user-dialog del mod de una que lanza el agente? Desde Bash el agente falsifica variables de entorno, argumentos y ficheros del repositorio, y el $.state del mod lo lee cualquier plugin, así que ninguna opción es infalsificable. (a) Una marca OSPEC_GATE_DIALOG que el mod pone solo en el env de su propio $.process.run (nunca con $.env.set, que llega a Bash), como OSPEC_AUTO_RUN: mínima, pero el agente puede anteponerla a su orden. (b) La marca de (a) más una regla del guard PreToolUse que deniega al agente y a sus subagentes una orden que pase --source user-dialog o asigne la marca: frena el uso directo y el accidental también sin el mod, no una indirección (un script escrito antes, base64). (c) La marca de (a) más esa misma denegación en el tool.call del mod: solo protege con el mod cargado. (d) Un recibo de un solo uso en .ospec/: el agente lo escribe igual desde Bash. En todas, la spec y approvals.md dicen el límite, como ADR 0013."
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/idd-record.js",
+          "line": 480,
+          "sha256": "18fc9bc0eec5fbe27c08e6300c3128afc71633e00a98e8a29f2d6cdf1b332aa7"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "¿Qué registra user-dialog y cómo cuenta? (a) Solo record gate --resolve, en cualquier gate, como respuesta del usuario allí donde hoy cuenta user, sin que la valla de turnos la rebaje y sin campos nuevos: un CLI anterior lee el estado, porque un gate resuelto solo pide respuesta y fuente; la intención ambigua y las retracciones siguen en texto. (b) También la intención ambigua y las retracciones: un CLI anterior rechazaría una retracción con esa fuente (idd-contract.js:438). (c) Lo de (a) más un campo con la sesión de Claude o el diálogo usado: más rastro y otro campo que validar."
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué diálogo abre el mod y qué queda escrito? (a) Tras la llamada Bash que deja un gate abierto, y antes de devolver su resultado al modelo, un $.ui.ask por cada pregunta del CLI (pending_decision.questions, o su question y su reason), con la recomendación registrada como opción, otra para contestar en el chat y texto libre en Other; queda una línea «pregunta → respuesta» por pregunta, como la delegada; los textos propios del diálogo en inglés como la banda y las preguntas tal como se registraron. (b) Capturar el resultado de AskUserQuestion: sus preguntas las redacta el modelo, el mod no puede casarlas con las del gate con certeza y admite 4 como mucho. (c) Las dos."
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué pasa cuando algo falla? (a) --source user-dialog sin la marca se rechaza con un código nuevo dialog-refused que dice que solo el diálogo del mod la registra y remite a user o user-unverified. (b) Esc en cualquier pregunta, la opción de contestar en el chat, una sesión sin interfaz (-p, donde $.ui.ask se rechaza) o un fallo al grabar (gate-conflict, ospec que no corre, tope de tiempo): no se graba nada, el gate sigue para el texto y, salvo en -p, un aviso dice por qué. (c) Si el gate cambió o se resolvió mientras el diálogo estaba abierto, solo se graba si sigue abierto con las mismas preguntas."
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "README.es.md",
+      "README.md",
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/empezar/instalacion.md",
+      "handbook/idd/flujo-idd.md",
+      "internal/rules/rules.json",
+      "internal/rules/rules_test.go",
+      "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+      "mods/claude/ospec-workflow-mod/hooks/register.ts",
+      "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+      "mods/claude/ospec-workflow-mod/types/index.d.ts",
+      "openspec/specs/hooks/spec.md",
+      "openspec/specs/idd/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/hooks/parity-contract.test.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/pre-tool-use.test.js",
+      "scripts/lib/idd-contract.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/lib/idd-record.js",
+      "scripts/lib/idd-record.test.js",
+      "scripts/lib/idd-refusals.js",
+      "scripts/ospec.js",
+      "scripts/ospec.test.js",
+      "skills/idd/references/approvals.md"
+    ],
+    "work_units": 3,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El CLI acepta --source user-dialog solo en record gate --resolve y con OSPEC_GATE_DIALOG=1 en el entorno de la llamada; sin la marca la rechaza con dialog-refused, cuyo remedio es terminar el turno y registrar con --source user o user-unverified. record intent y record retract la rechazan con dialog-refused aunque esté la marca. La valla de turnos solo rebaja source user, así que deja user-dialog tal cual, y no hay campos nuevos.",
+      "Una regla DENY del guard al final de DENY_RULES, en scripts/hooks/pre-tool-use.js y en internal/rules/rules.json para el binario de Go (20 reglas), deniega pasar --source user-dialog (con = o espacio, con o sin comillas) y asignar OSPEC_GATE_DIALOG (NAME=, export, declare, typeset, local, readonly, read, set de fish, setenv, setx, printf -v, ${NAME:=}, la unidad env: de PowerShell y SetEnvironmentVariable), sin distinguir mayúsculas; leer la marca pasa. Lee la línea como REQ-hooks-036: un --source 'user-dialog' entre comillas entre órdenes listadas no lo lee y lo para el CLI sin la marca; las indirecciones quedan fuera, como dice ADR 0013 (REQ-hooks-038).",
+      "El mod pregunta tras una llamada Bash que ejecuta ospec, no fue denegada y deja un gate recién abierto (el mismo diff de lecturas que da los avisos, sin la base), solo si la sesión tiene superficie: $.session.surfaces() no vacío o, si no responde, isInteractive de session.start. Con superficie el hook espera la lectura; sin ella no pregunta ni espera. Cada gate se toma una vez (taken) aunque dos llamadas compartan la lectura, y solo se pregunta el gate que da pending_decision de ospec next y nunca ambiguous-intent.",
+      "Un $.ui.ask por pregunta: open-facts, user-decision y contract-removal una por ítem de questions; los demás gates una, con su reason y, en base-moved, las líneas del movimiento bajo la pregunta. Texto: 'ospec · <cambio> · <gate>', la pregunta del gate y el ítem; cabecera 'ospec i/n' o 'ospec'. Opciones: en open-facts y user-decision la recomendación o Yes y No sin ella; en los gates de aprobación solo Yes, porque resolverlos aprueba aunque la respuesta diga que no y una recomendación podría ser una negativa; en todos 'Answer in the chat', y texto libre en Other.",
+      "El hook tool.call de AskUserQuestion del propio mod anota si el resultado del $.ui.ask del mod trae afkTimeoutMs o followUp true; sin oír la llamada no se graba (falla cerrado). Antes de grabar se relee ospec next y se exige el mismo gate, pregunta, reason y questions. Se graba con --source user-dialog y OSPEC_GATE_DIALOG=1 solo en el env de esa llamada $.process.run, con el ospec del PATH o node <raíz>/scripts/ospec.js como la banda.",
+      "Al grabar, el resultado vuelve como { ...result, context } con las líneas pregunta → respuesta y que ospec next da el siguiente paso (probado en vivo con Haiku que el modelo lo lee) y la banda se relee. Si no se graba (Esc, Answer in the chat, respuesta vacía o no del usuario, otra que Yes en un gate de aprobación, gate cambiado, registro rechazado o fallido) el resultado vuelve como lo dio la herramienta y hay un aviso 'ospec: gate <gate> on <change> left for the chat: <por qué>'. Un gate con un carácter de control (salvo tabulador y salto de línea) o una marca bidi o de anchura cero en sus textos no abre el diálogo.",
+      "La respuesta del diálogo nombra con --shown lo que mostró (gate, pregunta, razón y preguntas como las da next) y el CLI la compara con el gate abierto dentro de la misma escritura bloqueada: si difiere o falta, gate-changed y no graba; así un cambio entre la última lectura del mod y el registro no amplía lo que aprueba un Yes",
+      "En Windows, o cuando $.session.info() no dice la plataforma, el mod graba por node con scripts/ospec.js del plugin cargado y nunca por el ospec.cmd del PATH, porque cmd.exe volvería a leer las comillas, & y % del texto libre; sin el plugin el gate queda para el chat",
+      "El diálogo no se abre si un texto lleva un carácter de control (salvo tab y salto de línea), de formato, un surrogate suelto, un separador de línea o párrafo o un code point ignorable por defecto, por clases Unicode y no por una lista a mano",
+      "La documentación dice que user-dialog es una declaración: el CLI la rechaza sin la marca y el guard deniega las formas directas, pero un script u otro rodeo puede falsificar ambas, el mismo límite que ADR 0013",
+      "En el gate abandon, el diálogo muestra el cambio sustituto (superseded by <id>) y --shown lo incluye, así que un ospec abandon que cambia o quita el sustituto entre el diálogo y el registro se rechaza con gate-changed",
+      "El diálogo graba con record gate --stdin: la respuesta y lo que mostró van como JSON {answer, shown} por la entrada estándar y los argumentos solo llevan ids, así que ningún fichero por lotes del camino (ospec.cmd en Windows, un shim de node) relee su texto; sustituye a --shown y a grabar por node en Windows, y el mod ya no mira la plataforma"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1292
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared 3 work units",
+      "source": "declaration",
+      "recorded_turn": 1292
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1292
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/pre-tool-use.js and 1 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1292
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0013",
+      "source": "declaration",
+      "recorded_turn": 1292
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La regla de qué fuente se acepta la decide el CLI (requireDialog y requireUserSource en idd-record.js, con tests en idd-record.test.js y ospec.test.js); approvals.md y el mod citan las órdenes (record gate --resolve, ospec next) y no reimplementan la regla."
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia qué señales ni obligaciones deriva un cambio ni su ceremonia."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre sigue ligado a la misma evidencia; user-dialog no añade ni quita ninguna."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No toca la memoria entre sesiones: la respuesta del diálogo queda en el estado en disco."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "La regla nueva del guard deniega pasar --source user-dialog o asignar OSPEC_GATE_DIALOG en todo modo de permisos y también a los subagentes; el mod falla cerrado: sin oír la llamada de AskUserQuestion, con afkTimeoutMs o followUp, con el gate cambiado o con el registro rechazado no graba nada."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas; la regla está en pre-tool-use.js y en internal/rules/rules.json del binario de Go, y parity-contract.test.js comprueba la paridad con 20 reglas."
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No toca la separación en disco entre SDD e IDD."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "user-dialog sigue el patrón de las respuestas delegadas: la marca OSPEC_GATE_DIALOG va solo en el entorno de la propia llamada del mod, nunca con $.env.set, y la spec y approvals.md dicen que una indirección puede falsificarla; las respuestas delegadas no cambian."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No cambia la construcción delegada en el worker."
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No cambia la lectura previa delegada en el explorador."
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "none",
+      "reason": "No cambia el perfil de ejecución que calcula el CLI."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La respuesta del diálogo se escribe en state.yaml como las demás, así que una sesión nueva lee el mismo siguiente paso; idd-next e idd-store no cambian."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Regla DENY nueva en el guard, probada en pre-tool-use.test.js y en rules_test.go en default, bypassPermissions y desde un subagente."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Ni el CLI, ni el guard, ni el mod añaden llamadas de red: el mod ejecuta ospec con $.process.run y pregunta con $.ui.ask."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-16"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-20"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-17"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-19"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-18"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1292,
+      "recommendations": [
+        {
+          "question": "¿Cómo distingue el CLI una respuesta user-dialog del mod de una que lanza el agente? Desde Bash el agente falsifica variables de entorno, argumentos y ficheros del repositorio, y el $.state del mod lo lee cualquier plugin, así que ninguna opción es infalsificable. (a) Una marca OSPEC_GATE_DIALOG que el mod pone solo en el env de su propio $.process.run (nunca con $.env.set, que llega a Bash), como OSPEC_AUTO_RUN: mínima, pero el agente puede anteponerla a su orden. (b) La marca de (a) más una regla del guard PreToolUse que deniega al agente y a sus subagentes una orden que pase --source user-dialog o asigne la marca: frena el uso directo y el accidental también sin el mod, no una indirección (un script escrito antes, base64). (c) La marca de (a) más esa misma denegación en el tool.call del mod: solo protege con el mod cargado. (d) Un recibo de un solo uso en .ospec/: el agente lo escribe igual desde Bash. En todas, la spec y approvals.md dicen el límite, como ADR 0013.",
+          "answer": "(b): la marca OSPEC_GATE_DIALOG solo en el env de la propia llamada $.process.run del mod, nunca con $.env.set, más una regla del guard PreToolUse que deniega al agente y a sus subagentes una orden que pase --source user-dialog o asigne la marca; la spec y approvals.md dicen que una indirección sigue pudiendo falsificarla, como en ADR 0013"
+        },
+        {
+          "question": "¿Qué registra user-dialog y cómo cuenta? (a) Solo record gate --resolve, en cualquier gate, como respuesta del usuario allí donde hoy cuenta user, sin que la valla de turnos la rebaje y sin campos nuevos: un CLI anterior lee el estado, porque un gate resuelto solo pide respuesta y fuente; la intención ambigua y las retracciones siguen en texto. (b) También la intención ambigua y las retracciones: un CLI anterior rechazaría una retracción con esa fuente (idd-contract.js:438). (c) Lo de (a) más un campo con la sesión de Claude o el diálogo usado: más rastro y otro campo que validar.",
+          "answer": "(a): solo record gate --resolve, en cualquier gate, contando como respuesta del usuario donde cuenta user, sin que la valla de turnos la rebaje y sin campos nuevos; la intención ambigua y las retracciones siguen en texto"
+        },
+        {
+          "question": "¿Qué diálogo abre el mod y qué queda escrito? (a) Tras la llamada Bash que deja un gate abierto, y antes de devolver su resultado al modelo, un $.ui.ask por cada pregunta del CLI (pending_decision.questions, o su question y su reason), con la recomendación registrada como opción, otra para contestar en el chat y texto libre en Other; queda una línea «pregunta → respuesta» por pregunta, como la delegada; los textos propios del diálogo en inglés como la banda y las preguntas tal como se registraron. (b) Capturar el resultado de AskUserQuestion: sus preguntas las redacta el modelo, el mod no puede casarlas con las del gate con certeza y admite 4 como mucho. (c) Las dos.",
+          "answer": "(a): un $.ui.ask por pregunta del CLI tras la llamada Bash que deja el gate abierto y antes de devolver su resultado, con la recomendación como opción, otra para contestar en el chat y texto libre en Other; una línea «pregunta → respuesta» por pregunta; textos propios en inglés y preguntas tal como se registraron"
+        },
+        {
+          "question": "¿Qué pasa cuando algo falla? (a) --source user-dialog sin la marca se rechaza con un código nuevo dialog-refused que dice que solo el diálogo del mod la registra y remite a user o user-unverified. (b) Esc en cualquier pregunta, la opción de contestar en el chat, una sesión sin interfaz (-p, donde $.ui.ask se rechaza) o un fallo al grabar (gate-conflict, ospec que no corre, tope de tiempo): no se graba nada, el gate sigue para el texto y, salvo en -p, un aviso dice por qué. (c) Si el gate cambió o se resolvió mientras el diálogo estaba abierto, solo se graba si sigue abierto con las mismas preguntas.",
+          "answer": "(a), (b) y (c) juntas: dialog-refused para la fuente sin la marca; sin grabar nada y con el gate para el texto (y un aviso salvo en -p) ante Esc, la opción de contestar en el chat, -p o un fallo al grabar; y grabar solo si el gate sigue abierto con las mismas preguntas"
+        }
+      ],
+      "answer": "¿Cómo distingue el CLI una respuesta user-dialog del mod de una que lanza el agente? Desde Bash el agente falsifica variables de entorno, argumentos y ficheros del repositorio, y el $.state del mod lo lee cualquier plugin, así que ninguna opción es infalsificable. (a) Una marca OSPEC_GATE_DIALOG que el mod pone solo en el env de su propio $.process.run (nunca con $.env.set, que llega a Bash), como OSPEC_AUTO_RUN: mínima, pero el agente puede anteponerla a su orden. (b) La marca de (a) más una regla del guard PreToolUse que deniega al agente y a sus subagentes una orden que pase --source user-dialog o asigne la marca: frena el uso directo y el accidental también sin el mod, no una indirección (un script escrito antes, base64). (c) La marca de (a) más esa misma denegación en el tool.call del mod: solo protege con el mod cargado. (d) Un recibo de un solo uso en .ospec/: el agente lo escribe igual desde Bash. En todas, la spec y approvals.md dicen el límite, como ADR 0013. → (b): la marca OSPEC_GATE_DIALOG solo en el env de la propia llamada $.process.run del mod, nunca con $.env.set, más una regla del guard PreToolUse que deniega al agente y a sus subagentes una orden que pase --source user-dialog o asigne la marca; la spec y approvals.md dicen que una indirección sigue pudiendo falsificarla, como en ADR 0013\n¿Qué registra user-dialog y cómo cuenta? (a) Solo record gate --resolve, en cualquier gate, como respuesta del usuario allí donde hoy cuenta user, sin que la valla de turnos la rebaje y sin campos nuevos: un CLI anterior lee el estado, porque un gate resuelto solo pide respuesta y fuente; la intención ambigua y las retracciones siguen en texto. (b) También la intención ambigua y las retracciones: un CLI anterior rechazaría una retracción con esa fuente (idd-contract.js:438). (c) Lo de (a) más un campo con la sesión de Claude o el diálogo usado: más rastro y otro campo que validar. → (a): solo record gate --resolve, en cualquier gate, contando como respuesta del usuario donde cuenta user, sin que la valla de turnos la rebaje y sin campos nuevos; la intención ambigua y las retracciones siguen en texto\n¿Qué diálogo abre el mod y qué queda escrito? (a) Tras la llamada Bash que deja un gate abierto, y antes de devolver su resultado al modelo, un $.ui.ask por cada pregunta del CLI (pending_decision.questions, o su question y su reason), con la recomendación registrada como opción, otra para contestar en el chat y texto libre en Other; queda una línea «pregunta → respuesta» por pregunta, como la delegada; los textos propios del diálogo en inglés como la banda y las preguntas tal como se registraron. (b) Capturar el resultado de AskUserQuestion: sus preguntas las redacta el modelo, el mod no puede casarlas con las del gate con certeza y admite 4 como mucho. (c) Las dos. → (a): un $.ui.ask por pregunta del CLI tras la llamada Bash que deja el gate abierto y antes de devolver su resultado, con la recomendación como opción, otra para contestar en el chat y texto libre en Other; una línea «pregunta → respuesta» por pregunta; textos propios en inglés y preguntas tal como se registraron\n¿Qué pasa cuando algo falla? (a) --source user-dialog sin la marca se rechaza con un código nuevo dialog-refused que dice que solo el diálogo del mod la registra y remite a user o user-unverified. (b) Esc en cualquier pregunta, la opción de contestar en el chat, una sesión sin interfaz (-p, donde $.ui.ask se rechaza) o un fallo al grabar (gate-conflict, ospec que no corre, tope de tiempo): no se graba nada, el gate sigue para el texto y, salvo en -p, un aviso dice por qué. (c) Si el gate cambió o se resolvió mientras el diálogo estaba abierto, solo se graba si sigue abierto con las mismas preguntas. → (a), (b) y (c) juntas: dialog-refused para la fuente sin la marca; sin grabar nada y con el gate para el texto (y un aviso salvo en -p) ante Esc, la opción de contestar en el chat, -p o un fallo al grabar; y grabar solo si el gate sigue abierto con las mismas preguntas",
+      "source": "delegated",
+      "run": "auto-20261218-003511",
+      "resolved_at": "2026-12-18T00:46:49.834Z",
+      "resolved_turn": 1293
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "detail": {
+        "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "detail": {
+        "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-18T02:13:53.960Z",
+      "detail": {
+        "lineage_id": "sha256:6f819390985bbda96430a011884234654a23f071df134152ebe5230b02424172",
+        "candidate_id": "sha256:55b0615b130e4eaba7da7b49b67cb249fa066ba713f6c097f0d1f16bcc0c4908",
+        "candidate_tree": "3fc463acac16a0edf1c62a47853ef036b290182a",
+        "findings_digest": "sha256:6055e8d5a84dd5feee56bbe43506cc3166d98447d55d3b12a1ca22cd923a5cf2",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "detail": {
+        "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+        "runs": [
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "detail": {
+        "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+        "check": "ev-5",
+        "documents": [
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+        "fitness": [
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-18T02:39:57.253Z",
+      "detail": {
+        "lineage_id": "sha256:69f517b9ab2be9c0e29178ee6dc09cffeb86f3d250ac2edfbbc46f89a5976bbb",
+        "candidate_id": "sha256:928cf409efe1ef75c2f3d43e25786a000eb4a9e0a50cf1806e7958996f271be5",
+        "candidate_tree": "f677aa25593211435b36b6025dcc389036994f09",
+        "findings_digest": "sha256:055821d4bec904bd741e68c5672bd7a2b2f1d7c17e20d699c326ab6af7c92926",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "detail": {
+        "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+        "runs": [
+          "run-29"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "detail": {
+        "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+        "check": "ev-9",
+        "documents": [
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+        "fitness": [
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34",
+          "run-35",
+          "run-36",
+          "run-37",
+          "run-38",
+          "run-39",
+          "run-40",
+          "run-41",
+          "run-42"
+        ]
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-18T03:06:50.841Z",
+      "detail": {
+        "lineage_id": "sha256:e5dfac52839e4ef544e228c0666cb9691c37369e056f8bed2f58e391f8cd85a9",
+        "candidate_id": "sha256:2474baa8d7eab512a19e66e94e00dff962fd29081cc76ce3c3a702956ce441d6",
+        "candidate_tree": "73a12bed986db1352b287799d4677823f7827521",
+        "findings_digest": "sha256:992d7dbb0d7e37f4449345f863ab4a56f72ce43a9f37967fdfbb44210f6e1035",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-13",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "detail": {
+        "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+        "runs": [
+          "run-43"
+        ]
+      }
+    },
+    {
+      "id": "ev-14",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "detail": {
+        "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+        "check": "ev-13",
+        "documents": [
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-15",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+        "fitness": [
+          "run-44",
+          "run-45",
+          "run-46",
+          "run-47",
+          "run-48",
+          "run-49",
+          "run-50",
+          "run-51",
+          "run-52",
+          "run-53",
+          "run-54",
+          "run-55",
+          "run-56"
+        ]
+      }
+    },
+    {
+      "id": "ev-16",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "detail": {
+        "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+        "runs": [
+          "run-57"
+        ]
+      }
+    },
+    {
+      "id": "ev-17",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "detail": {
+        "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+        "check": "ev-16",
+        "documents": [
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-18",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+        "fitness": [
+          "run-58",
+          "run-59",
+          "run-60",
+          "run-61",
+          "run-62",
+          "run-63",
+          "run-64",
+          "run-65",
+          "run-66",
+          "run-67",
+          "run-68",
+          "run-69",
+          "run-70"
+        ]
+      }
+    },
+    {
+      "id": "ev-19",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-18T03:20:16.077Z",
+      "detail": {
+        "lineage_id": "sha256:e5dfac52839e4ef544e228c0666cb9691c37369e056f8bed2f58e391f8cd85a9",
+        "candidate_id": "sha256:2474baa8d7eab512a19e66e94e00dff962fd29081cc76ce3c3a702956ce441d6",
+        "candidate_tree": "d46af7bf99b7b58a89f07c4963573c04233d22a6",
+        "findings_digest": "sha256:992d7dbb0d7e37f4449345f863ab4a56f72ce43a9f37967fdfbb44210f6e1035",
+        "correction": "advisory",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-20",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-18T03:20:48.008Z"
+    }
+  ],
+  "base": "526f4ceda75e4d0d052767a8b5c388de955e4ba9",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6172eb66c4836f65e0ba956a432ca5cbb213b80a9dad3cfa9c92900347807286",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 5561,
+      "tests_passed": 5555,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:80f36289a7016a7e8a72e995f6f109d3c96a197fdcaf6a7a5f42b2a36e37aabe",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:00b4d3b7461d104416138063d81d6fbfd078770d76a21dd0c11d5bcdd51c9bfe",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5870b3dcf161d415e60769d4654b659bbc23bae3508082901d615b1284825dc1",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:982bb015a35f6a802ae60b1294e9109ba3dcd6d6b49556e7c9b8d9133a04ccfa",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a71d67bea018c5cc4976f0f1ca2fe7f34f99ed2a6b065857e4c8664f8cc5c9ba",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aa61455792a00a87e7659aa5259d769d52c005f0b39add9f46dd505f0247257c",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:12988d4930cde118817241594f98f43ef2cbe88defc1dd2349da0a8eb3e1eaa7",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dbd91b1cfa96d181f558e67e0903e5f423513740bea0abfeeb95a40e59d23639",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3da244ed3f7ed93c9959ae22341a235d52ab61132fd774905b0874f456790bfa",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:456049fdaaca18befbb313d835a2ba75a762fe3462bd15b85fb5719e8f34b3c3",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:208ea478f588f3419b21295548be9d1be000c45f075aa52129ceb9ce9d25ce25",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cf4e1cb248d72da806bdcf4f1fd5883a27c65ea4c4bd81138307c5aeebf32558",
+      "tree": "sha256:cceed392d59071d5b7809451a8cee18c800f16ed8aef1e3fc1a33d2f0faf1a93",
+      "recorded_at": "2026-12-18T01:34:41.796Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b98e60567db2eabaea3fef870ee7b05a060a0a6b8ac2f64dd3b44c0795919864",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 5561,
+      "tests_passed": 5555,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fc600ad0e05abb8e64743a2c95bad2a52a89d4c99f3b4b1a8fa1b86ead7ddb38",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8749023e6be7d97c32014935f628a60ed8ce12aa09a5a6b2c56d8553188fa938",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d8d95c27f5030940847b296e66af909488eeb1acdffcf770d110d0d4e1972c16",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3f6a78e6c002cb2d0e5bcb3e105a5dbb448e8e8fe42bac3bcb55bac1bdee042d",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z"
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:81137d5007d3a5da77aced0c4e138d57e8037c438f1dbeea77e6e96328eed130",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:90149cbf0cf10ad44a0f1f09887507b184aee18e60b0c02b1f78e10106475ce7",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:867a158bba256156a38c11d9ae91a701eba8548e221eeebde607a76a8ceb770d",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ff15656f130bc95266e0f5038892b52e264f17d346a4cf43c303404c5f343464",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3a57b66e0b94e14e9bc514628fa1ac643764deedd64fb42a904fef3f7c498c34",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:db8a4dc81d1ba7a9497d0fbc47c5461f2a6f69f6ce65ed397ff8046a280569e5",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0403823d1e67b3cc1b9ebcfcff6d26e17b1dbbf04d3f7eb139e1f4857370bd11",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:875d816c4ef49130f575a85b72cd8db7c9b77c215541d79e4fdab87242a02030",
+      "tree": "sha256:eb48054a09953136f0ecac46b3fff08d32828aa58913133c7e5c6cde4f9d0142",
+      "recorded_at": "2026-12-18T02:21:51.788Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7b8fb369f8dcbd1557bb5d4faba25fb73b48ee2f76fc5e2f4f5f074c558aea6c",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 5562,
+      "tests_passed": 5556,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3bb8cd22f2c865596bfd1611b60964f1224dd4247f2c232763dc240c01bbd7d",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fd6a346ac43cd52f3a0aa81835a55c2e3ceefe6cd40fa2d08c15600b0673768d",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:09fbd53add799f30098e02d9f9250a00f6922cfd0479b692bb1708edf465fe45",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8d276fc4872d3f4adfcc9555c97dda3129895009d104572373c466115ccd9fe6",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z"
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b613232c4c468b55990f094ba48b0f10bd47e4af82e2d9db06cba9e50b2a7b70",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:83f35a7e91f47485ac40a299bf043e433895bc6604e65cca7eae9b479e9823b7",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f46393bbc18d1100bb3e307e581cffaf335f266521838cf5ee11bbf7fc00489f",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-38",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:71957e05a67094dcb71aaf4f0a613a7bec556747e5e4fa650f200fdc7dfad590",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 53,
+      "tests_passed": 53,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-39",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:896969e7d24c6ae7e5aa6a2fecbcfd9370004830b0d1c048b157d435995e5cf2",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 53,
+      "tests_passed": 53,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-40",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cd41ef4b59c7789592823fd57b3a6a3743623875dd07f5c21f7104f69088e1e1",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 119,
+      "tests_passed": 119,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-41",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:301852540c44be096dc99a779d85ae3d34e2d90f54bc89f69b3080b043852b58",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-42",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a35e49695b22e64ee369c2ee2b7800c2f475ff1ae353861a7070e9863f8c57fa",
+      "tree": "sha256:8b70ad1f5f3d67d560445bf4f8ed52efc642cfa11adf43ac989ff91516a143e1",
+      "recorded_at": "2026-12-18T02:43:12.689Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-43",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:49e1e2fe9840ad1c91bbdb29361ebce1ae491203769bc256d4c04398b923105e",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 5562,
+      "tests_passed": 5556,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-44",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2b7eabe16e5e06f62277cab0b527cdc9613749c73cbf80f8955dcd1bf69c70b8",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-45",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:151ea74c316ebe202550a688f3ea40d1372ac35922e5e648b4eebfd86f4c1796",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-46",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:83f607fd40032e9ce61362f607cdd6c36bab0ac4f46ddecafeac004ee75ff7bf",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-47",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7eecca46c1057acb90356cb8cd314d03bb3efcf9768f84419aef61f68d13ca68",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-48",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z"
+    },
+    {
+      "id": "run-49",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3e53feca20cb6db65cc418fd1728131136b43b9934daa39d56777277acdd3251",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-50",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6b2a2197fa98cd09ab074ec9ffc5254cd823dfa3f4b076b16fe88ee6202a5419",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-51",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b2e6bf75550399bc5e0f25a22fd916a6797679955e395debe263816821974385",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-52",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1558bfc3b980271fdc61175e886d05de02af1a3603738c175769b9c6c53dc387",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 53,
+      "tests_passed": 53,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-53",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9ef05822fc6c84b06560dc4fcc1f795ae5fec608c01408af5cbf5030ac6db633",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 53,
+      "tests_passed": 53,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-54",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:acbdd8eed2cd77feb64faed8715768e69176e82e56e9520481883f7466f7d94b",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 119,
+      "tests_passed": 119,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-55",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:27871bb3e2dd04ee845f2be54ae47eb33ad9017bc2c081b14aaf65e8eb403393",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-56",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cc6e533985a7c059dbdec486044e494c3eebf54a25563405401e7716149045c0",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:11:48.642Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-57",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1ca25b3d86b4b1ac4355b8e4b1a63f5e2d81626b07a0a8beafb734db4d747b25",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 5562,
+      "tests_passed": 5556,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-58",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:57d06a1e85937374f2b57f663ca480554f6e8aca601c5e11f9a630462bb868f7",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-59",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:368e940d4fe02d95569de2f243202103f6f6aa0bbb22ad7828556a5078a77d48",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-60",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:54df8aac6bc129fe07a507f374bb9a6631f3ba8ca324681a61ef0e4a2df74ff1",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-61",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f6bd6ef4b25a2a4612df1e4c8b9e3bd44909b6c1bc14edc8bd22fc5f49ceac0e",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-62",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z"
+    },
+    {
+      "id": "run-63",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bff1afa25d0850b941e58f7c63aa2351daca34fca77119d67925ea93da9b4cd0",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-64",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8161dd4f92a8b071c06ed3885fc926fc75eb37921059138fb64dbef1cd557a75",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-65",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:85222248093d06d499e7272e7b39fe3daa9e08b321748756740f64f5abbc58b4",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-66",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:05cb2287891c76f7dba356abb7636c175cdcf47a30967dc79869bea11f8244e2",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 53,
+      "tests_passed": 53,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-67",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4f5158ee1f7d48fecd857c65f345d82164f01b466b8f80841b45e205af7723e6",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 53,
+      "tests_passed": 53,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-68",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d9fba7269b4d19bd5ae21dfd7cc6f083bde836874a15b08b4d6792ddf9d2a83e",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 119,
+      "tests_passed": 119,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-69",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:efd6fef2f14bdecb0abbb9f9e91344f37c2f16ef522413da4cbcce778814591a",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-70",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7c7a911f5570b18a35f768ab5e243228ba65fa0422727b53d40998966bc08ab4",
+      "tree": "sha256:88996da0c9bb2d750251aa5400fad3d09607889e7dd3f03b1231891308ffe06b",
+      "recorded_at": "2026-12-18T03:13:57.287Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:6f819390985bbda96430a011884234654a23f071df134152ebe5230b02424172",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "68f07f5175d1c39dfba10fd998c2d52c5f682af9",
+          "candidate_tree": "3fc463acac16a0edf1c62a47853ef036b290182a",
+          "paths": [
+            "README.es.md",
+            "README.md",
+            "docs/plugin-installation.es.md",
+            "docs/plugin-installation.md",
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "handbook/empezar/instalacion.md",
+            "handbook/idd/flujo-idd.md",
+            "internal/rules/rules.json",
+            "internal/rules/rules_test.go",
+            "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+            "mods/claude/ospec-workflow-mod/hooks/register.ts",
+            "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/idd/spec.md",
+            "openspec/specs/install/spec.md",
+            "scripts/hooks/parity-contract.test.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/lib/idd-contract.js",
+            "scripts/lib/idd-record.js",
+            "scripts/lib/idd-record.test.js",
+            "scripts/lib/idd-refusals.js",
+            "scripts/ospec.js",
+            "scripts/ospec.test.js",
+            "skills/idd/references/approvals.md"
+          ],
+          "diff_hash": "sha256:4825507eb9d6e3b7443cf5a7824077103a95dd5bffdca85f3af0e7fa4174cedd",
+          "paths_digest": "sha256:bee75b331abd00c2d0bc0b401b62662b198c361e2ca158d3c007836335fed1ba",
+          "authored_lines": 846,
+          "original_changed_lines": 897
+        },
+        "candidate_id": "sha256:55b0615b130e4eaba7da7b49b67cb249fa066ba713f6c097f0d1f16bcc0c4908",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "handbook/idd/flujo-idd.md",
+          "internal/rules/rules.json",
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-contract.js",
+          "scripts/lib/idd-record.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-refusals.js",
+          "scripts/ospec.js",
+          "scripts/ospec.test.js",
+          "skills/idd/references/approvals.md"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "3fc463acac16a0edf1c62a47853ef036b290182a",
+        "original_changed_lines": 897,
+        "authored_lines": 846
+      },
+      "current_candidate_id": "sha256:55b0615b130e4eaba7da7b49b67cb249fa066ba713f6c097f0d1f16bcc0c4908",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "68f07f5175d1c39dfba10fd998c2d52c5f682af9",
+        "candidate_tree": "3fc463acac16a0edf1c62a47853ef036b290182a",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "handbook/idd/flujo-idd.md",
+          "internal/rules/rules.json",
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-contract.js",
+          "scripts/lib/idd-record.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-refusals.js",
+          "scripts/ospec.js",
+          "scripts/ospec.test.js",
+          "skills/idd/references/approvals.md"
+        ],
+        "diff_hash": "sha256:4825507eb9d6e3b7443cf5a7824077103a95dd5bffdca85f3af0e7fa4174cedd",
+        "paths_digest": "sha256:bee75b331abd00c2d0bc0b401b62662b198c361e2ca158d3c007836335fed1ba",
+        "authored_lines": 846,
+        "original_changed_lines": 897
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "gate-dialog-provenance:lens-start:1:0",
+          "result_digest": "sha256:d0cf2612b7eb0f7e38146a7fc259256bc3ae808d7ba6e643fd8e85093474e12e",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "docs/plugin-installation.md:312 and its Spanish twin docs/plugin-installation.es.md:314 tell users that the agent cannot use that source, and handbook/idd/flujo-idd.md:142 says that only the mod records it. The spec and skills/idd/references/approvals.md:31-34 say the mark is a declaration that an indirection forges (openspec/specs/hooks/spec.md:2102, openspec/specs/idd/spec.md:582-586). One Bash line does it: node -e calling child_process.execFileSync with an argv array that holds --source and user-dialog as two elements and an env object that adds the dialog mark. The guard keeps a node line as written, and its DENY rule (scripts/hooks/pre-tool-use.js:202) matches neither the split argv nor the mark as an object key. The CLI then takes the source (scripts/lib/idd-record.js:486), the turn fence keeps it and close does not warn (scripts/ospec.test.js:1122), so a forged same-turn approval reads as one the user gave. Traced in source, not run.",
+                "acceptance_criteria": "docs/plugin-installation.md, docs/plugin-installation.es.md and handbook/idd/flujo-idd.md no longer state that the agent cannot use the user-dialog source or that only the mod records it. They state the limit that the spec and approvals.md state: the CLI refuses the source without the dialog mark and the guard denies the plain ways to pass it or assign the mark, but a script or another indirection can still forge both, so a user-dialog answer is a declaration, like a source user answer of the agent (ADR 0013).",
+                "location": "docs/plugin-installation.md:312"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "recordAnswer (register.ts:303) passes the answer as an argv element. register.ts:343 builds that answer from model-written text (open-fact and user-decision questions, recommendations, contract-removal hits) and the text the user types under Other. runOspec tries the PATH ospec first (register.ts:221), which on Windows is a batch shim: bin/ospec.cmd:4 forwards %* so cmd.exe parses the arguments again, and docs/target-capabilities.md:292 lists ospec.cmd, executed without a shell, as unverified. Suppose process.run of the engine starts a .cmd through CreateProcess without cmd escaping, the BatBadBut class. Then a single-line question holding a double quote followed by & <command> & runs that command in the process of the mod, outside the permission prompts of Claude Code and the PreToolUse guard, and an honest answer holding & or % breaks. Condition: Windows, an ospec.cmd on the PATH, and engine escaping that is still unverified.",
+                "acceptance_criteria": "On Windows, an answer whose question, recommendation or typed text holds a double quote, &, |, % or ^ is recorded verbatim and runs no command. Either the record call never goes through a .cmd or .bat shim (it runs node with scripts/ospec.js of the ospec-workflow plugin and the answer as one argv element, or the gate stays for the chat), with a claude plugin test asserting the record argv, or the argument escaping of the engine for a .cmd is verified live and noted in section 10 of docs/target-capabilities.md.",
+                "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:303"
+              },
+              {
+                "severity": "SUGGESTION",
+                "summary": "UNSHOWN (register.ts:46) is the only filter between gate texts and the dialog, and it misses U+061C ARABIC LETTER MARK, a bidi control. REQ-install-048 (openspec/specs/install/spec.md:1574) says a bidi or zero-width mark MUST leave the gate for the chat. The filter also misses invisible Cf and default-ignorable code points: U+00AD, U+180E, U+206A-206F, the tag characters U+E0000-E007F and variation selectors. A model can hide text in an open-fact or user-decision recommendation. dialogsOf offers that recommendation as an option (register.ts:160-163), and the mod records it as the answer of the user with source user-dialog (register.ts:343). The record then holds text the user never saw, and ALM can reorder what a bidi-aware surface shows. Tests cover only ESC and RLO (register.test.ts:681). The marginal risk is low, since the accepted indirection already forges the source.",
+                "acceptance_criteria": "A gate whose question, reason, item or recommendation holds U+061C, U+00AD, U+180E, a tag character such as U+E0041 or a variation selector such as U+FE0F opens no dialog and records nothing, covered by claude plugin test. The check rejects every control, Cf and default-ignorable code point other than tab and line feed, not a hand-kept list.",
+                "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:46"
+              },
+              {
+                "severity": "SUGGESTION",
+                "summary": "askGate re-reads ospec next (register.ts:346-347) and then records in a separate ospec call (register.ts:349). recordGate resolves whichever entry is open without comparing its content (scripts/lib/idd-record.js:464-466 and 497-501). Three gates change their content while they stay open: irreversible-operation takes in operations (idd-record.js:693-696), and ospec check rewrites the checks of checks-changed and the hits of contract-removal on their open entry. If a background agent or process writes the state between that re-read and the record, the Yes of the user approves an operation, a list of checks or a removed line the dialog never showed. Nothing flags it: the turn fence leaves user-dialog as it is (turn-fence.js:154), though it marks a source user answer to a gate changed in the turn of the answer. The window is about one ospec process start, so the likelihood is low.",
+                "acceptance_criteria": "No ospec write between the last look of the dialog at the gate and its record can widen what a user-dialog answer approves. The record fails, and the gate stays for the chat, when the question, reason or questions of the open entry differ from what the dialog asked, and that comparison happens in the same locked state write as the record. A test changes an open irreversible-operation or checks-changed entry between the re-read and the record and sees the record refused.",
+                "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:349"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "gate-dialog-provenance:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-964619052666b743",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "docs/plugin-installation.md:312 and its Spanish twin docs/plugin-installation.es.md:314 tell users that the agent cannot use that source, and handbook/idd/flujo-idd.md:142 says that only the mod records it. The spec and skills/idd/references/approvals.md:31-34 say the mark is a declaration that an indirection forges (openspec/specs/hooks/spec.md:2102, openspec/specs/idd/spec.md:582-586). One Bash line does it: node -e calling child_process.execFileSync with an argv array that holds --source and user-dialog as two elements and an env object that adds the dialog mark. The guard keeps a node line as written, and its DENY rule (scripts/hooks/pre-tool-use.js:202) matches neither the split argv nor the mark as an object key. The CLI then takes the source (scripts/lib/idd-record.js:486), the turn fence keeps it and close does not warn (scripts/ospec.test.js:1122), so a forged same-turn approval reads as one the user gave. Traced in source, not run.",
+          "acceptance_criteria": "docs/plugin-installation.md, docs/plugin-installation.es.md and handbook/idd/flujo-idd.md no longer state that the agent cannot use the user-dialog source or that only the mod records it. They state the limit that the spec and approvals.md state: the CLI refuses the source without the dialog mark and the guard denies the plain ways to pass it or assign the mark, but a script or another indirection can still forge both, so a user-dialog answer is a declaration, like a source user answer of the agent (ADR 0013).",
+          "location": "docs/plugin-installation.md:312",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-7e6a3f5ce8cf1e75",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "recordAnswer (register.ts:303) passes the answer as an argv element. register.ts:343 builds that answer from model-written text (open-fact and user-decision questions, recommendations, contract-removal hits) and the text the user types under Other. runOspec tries the PATH ospec first (register.ts:221), which on Windows is a batch shim: bin/ospec.cmd:4 forwards %* so cmd.exe parses the arguments again, and docs/target-capabilities.md:292 lists ospec.cmd, executed without a shell, as unverified. Suppose process.run of the engine starts a .cmd through CreateProcess without cmd escaping, the BatBadBut class. Then a single-line question holding a double quote followed by & <command> & runs that command in the process of the mod, outside the permission prompts of Claude Code and the PreToolUse guard, and an honest answer holding & or % breaks. Condition: Windows, an ospec.cmd on the PATH, and engine escaping that is still unverified.",
+          "acceptance_criteria": "On Windows, an answer whose question, recommendation or typed text holds a double quote, &, |, % or ^ is recorded verbatim and runs no command. Either the record call never goes through a .cmd or .bat shim (it runs node with scripts/ospec.js of the ospec-workflow plugin and the answer as one argv element, or the gate stays for the chat), with a claude plugin test asserting the record argv, or the argument escaping of the engine for a .cmd is verified live and noted in section 10 of docs/target-capabilities.md.",
+          "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:303",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-1e14fbaaab4c599b",
+          "owner": "trust",
+          "severity": "SUGGESTION",
+          "summary": "UNSHOWN (register.ts:46) is the only filter between gate texts and the dialog, and it misses U+061C ARABIC LETTER MARK, a bidi control. REQ-install-048 (openspec/specs/install/spec.md:1574) says a bidi or zero-width mark MUST leave the gate for the chat. The filter also misses invisible Cf and default-ignorable code points: U+00AD, U+180E, U+206A-206F, the tag characters U+E0000-E007F and variation selectors. A model can hide text in an open-fact or user-decision recommendation. dialogsOf offers that recommendation as an option (register.ts:160-163), and the mod records it as the answer of the user with source user-dialog (register.ts:343). The record then holds text the user never saw, and ALM can reorder what a bidi-aware surface shows. Tests cover only ESC and RLO (register.test.ts:681). The marginal risk is low, since the accepted indirection already forges the source.",
+          "acceptance_criteria": "A gate whose question, reason, item or recommendation holds U+061C, U+00AD, U+180E, a tag character such as U+E0041 or a variation selector such as U+FE0F opens no dialog and records nothing, covered by claude plugin test. The check rejects every control, Cf and default-ignorable code point other than tab and line feed, not a hand-kept list.",
+          "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:46",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-a75153812439012f",
+          "owner": "trust",
+          "severity": "SUGGESTION",
+          "summary": "askGate re-reads ospec next (register.ts:346-347) and then records in a separate ospec call (register.ts:349). recordGate resolves whichever entry is open without comparing its content (scripts/lib/idd-record.js:464-466 and 497-501). Three gates change their content while they stay open: irreversible-operation takes in operations (idd-record.js:693-696), and ospec check rewrites the checks of checks-changed and the hits of contract-removal on their open entry. If a background agent or process writes the state between that re-read and the record, the Yes of the user approves an operation, a list of checks or a removed line the dialog never showed. Nothing flags it: the turn fence leaves user-dialog as it is (turn-fence.js:154), though it marks a source user answer to a gate changed in the turn of the answer. The window is about one ospec process start, so the likelihood is low.",
+          "acceptance_criteria": "No ospec write between the last look of the dialog at the gate and its record can widen what a user-dialog answer approves. The record fails, and the gate stays for the chat, when the question, reason or questions of the open entry differ from what the dialog asked, and that comparison happens in the same locked state write as the record. A test changes an open irreversible-operation or checks-changed entry between the re-read and the record and sees the record refused.",
+          "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:349",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:6055e8d5a84dd5feee56bbe43506cc3166d98447d55d3b12a1ca22cd923a5cf2",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:69f517b9ab2be9c0e29178ee6dc09cffeb86f3d250ac2edfbbc46f89a5976bbb",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:6f819390985bbda96430a011884234654a23f071df134152ebe5230b02424172",
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "68f07f5175d1c39dfba10fd998c2d52c5f682af9",
+          "candidate_tree": "f677aa25593211435b36b6025dcc389036994f09",
+          "paths": [
+            "README.es.md",
+            "README.md",
+            "docs/plugin-installation.es.md",
+            "docs/plugin-installation.md",
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "handbook/empezar/instalacion.md",
+            "handbook/idd/flujo-idd.md",
+            "internal/rules/rules.json",
+            "internal/rules/rules_test.go",
+            "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+            "mods/claude/ospec-workflow-mod/hooks/register.ts",
+            "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/idd/spec.md",
+            "openspec/specs/install/spec.md",
+            "scripts/hooks/parity-contract.test.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/lib/idd-contract.js",
+            "scripts/lib/idd-next.js",
+            "scripts/lib/idd-record.js",
+            "scripts/lib/idd-record.test.js",
+            "scripts/lib/idd-refusals.js",
+            "scripts/ospec.js",
+            "scripts/ospec.test.js",
+            "skills/idd/references/approvals.md"
+          ],
+          "diff_hash": "sha256:cbe9112c08fc13e1595d988db2f2f308e01c1b9903d6b85d76bf0e2c16cb898b",
+          "paths_digest": "sha256:23021bbeb7dcb8515d09f99fb522407d120b7a48e24b5ef782e257f241b752f8",
+          "authored_lines": 981,
+          "original_changed_lines": 1037
+        },
+        "candidate_id": "sha256:928cf409efe1ef75c2f3d43e25786a000eb4a9e0a50cf1806e7958996f271be5",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "handbook/idd/flujo-idd.md",
+          "internal/rules/rules.json",
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-contract.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-record.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-refusals.js",
+          "scripts/ospec.js",
+          "scripts/ospec.test.js",
+          "skills/idd/references/approvals.md"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "f677aa25593211435b36b6025dcc389036994f09",
+        "original_changed_lines": 1037,
+        "authored_lines": 981
+      },
+      "current_candidate_id": "sha256:928cf409efe1ef75c2f3d43e25786a000eb4a9e0a50cf1806e7958996f271be5",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "68f07f5175d1c39dfba10fd998c2d52c5f682af9",
+        "candidate_tree": "f677aa25593211435b36b6025dcc389036994f09",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "handbook/idd/flujo-idd.md",
+          "internal/rules/rules.json",
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-contract.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-record.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-refusals.js",
+          "scripts/ospec.js",
+          "scripts/ospec.test.js",
+          "skills/idd/references/approvals.md"
+        ],
+        "diff_hash": "sha256:cbe9112c08fc13e1595d988db2f2f308e01c1b9903d6b85d76bf0e2c16cb898b",
+        "paths_digest": "sha256:23021bbeb7dcb8515d09f99fb522407d120b7a48e24b5ef782e257f241b752f8",
+        "authored_lines": 981,
+        "original_changed_lines": 1037
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "gate-dialog-provenance:lens-start:2:0",
+          "result_digest": "sha256:6278ec12a5e9d5733712b308c761758c1c26682bbb66e3525047584a18a72274",
+          "result": {
+            "findings": [
+              {
+                "severity": "SUGGESTION",
+                "summary": "The dialog for the abandon gate leaves out superseded_by. next gives that field (scripts/lib/idd-next.js:244), but dialogView keeps only the gate, question, reason and questions (idd-next.js:264-267), and the mod neither reads nor shows it (register.ts:134, 147-149, 162). recordAbandon treats a new replacement under the same reason as a changed question (idd-record.js:632-634), and the answer copies the replacement into the archived change (idd-record.js:601, ospec.js:2134). A Yes in the dialog therefore archives the change as superseded by a change the user never saw. An ospec abandon that swaps or drops the replacement between the dialog and the record passes both the mod's re-read and the CLI's --shown check. The impact is low: superseded_by is an informational pointer on the abandoned change and grants nothing.",
+                "acceptance_criteria": "When an abandon gate names a replacement, the dialog shows that replacement. The --shown value the mod sends, and that the CLI compares inside the locked write, covers it. If the open abandon entry names a different replacement, or none, after the dialog asked, the record is refused with gate-changed, nothing is archived and the gate stays for the chat. A CLI or reducer test and a claude plugin test cover this.",
+                "location": "scripts/lib/idd-next.js:264"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "gate-dialog-provenance:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-c68727cac5975bf3",
+          "owner": "trust",
+          "severity": "SUGGESTION",
+          "summary": "The dialog for the abandon gate leaves out superseded_by. next gives that field (scripts/lib/idd-next.js:244), but dialogView keeps only the gate, question, reason and questions (idd-next.js:264-267), and the mod neither reads nor shows it (register.ts:134, 147-149, 162). recordAbandon treats a new replacement under the same reason as a changed question (idd-record.js:632-634), and the answer copies the replacement into the archived change (idd-record.js:601, ospec.js:2134). A Yes in the dialog therefore archives the change as superseded by a change the user never saw. An ospec abandon that swaps or drops the replacement between the dialog and the record passes both the mod's re-read and the CLI's --shown check. The impact is low: superseded_by is an informational pointer on the abandoned change and grants nothing.",
+          "acceptance_criteria": "When an abandon gate names a replacement, the dialog shows that replacement. The --shown value the mod sends, and that the CLI compares inside the locked write, covers it. If the open abandon entry names a different replacement, or none, after the dialog asked, the record is refused with gate-changed, nothing is archived and the gate stays for the chat. A CLI or reducer test and a claude plugin test cover this.",
+          "location": "scripts/lib/idd-next.js:264",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:055821d4bec904bd741e68c5672bd7a2b2f1d7c17e20d699c326ab6af7c92926",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:e5dfac52839e4ef544e228c0666cb9691c37369e056f8bed2f58e391f8cd85a9",
+      "generation": 3,
+      "predecessor_lineage_id": "sha256:69f517b9ab2be9c0e29178ee6dc09cffeb86f3d250ac2edfbbc46f89a5976bbb",
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "68f07f5175d1c39dfba10fd998c2d52c5f682af9",
+          "candidate_tree": "73a12bed986db1352b287799d4677823f7827521",
+          "paths": [
+            "README.es.md",
+            "README.md",
+            "docs/plugin-installation.es.md",
+            "docs/plugin-installation.md",
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "handbook/empezar/instalacion.md",
+            "handbook/idd/flujo-idd.md",
+            "internal/rules/rules.json",
+            "internal/rules/rules_test.go",
+            "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+            "mods/claude/ospec-workflow-mod/hooks/register.ts",
+            "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/idd/spec.md",
+            "openspec/specs/install/spec.md",
+            "scripts/hooks/parity-contract.test.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/lib/idd-contract.js",
+            "scripts/lib/idd-next.js",
+            "scripts/lib/idd-next.test.js",
+            "scripts/lib/idd-record.js",
+            "scripts/lib/idd-record.test.js",
+            "scripts/lib/idd-refusals.js",
+            "scripts/ospec.js",
+            "scripts/ospec.test.js",
+            "skills/idd/references/approvals.md"
+          ],
+          "diff_hash": "sha256:a5d4657aa7bbcfa421ff0d8a8e601ec958672ab488e3e41656992bd51716e19e",
+          "paths_digest": "sha256:d7582711c48785157840a4f66504d7079934ff89d5c43aae5b0543f6f3a07fd3",
+          "authored_lines": 1011,
+          "original_changed_lines": 1067
+        },
+        "candidate_id": "sha256:2474baa8d7eab512a19e66e94e00dff962fd29081cc76ce3c3a702956ce441d6",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "handbook/idd/flujo-idd.md",
+          "internal/rules/rules.json",
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-contract.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-refusals.js",
+          "scripts/ospec.js",
+          "scripts/ospec.test.js",
+          "skills/idd/references/approvals.md"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "73a12bed986db1352b287799d4677823f7827521",
+        "original_changed_lines": 1067,
+        "authored_lines": 1011
+      },
+      "current_candidate_id": "sha256:2474baa8d7eab512a19e66e94e00dff962fd29081cc76ce3c3a702956ce441d6",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "68f07f5175d1c39dfba10fd998c2d52c5f682af9",
+        "candidate_tree": "73a12bed986db1352b287799d4677823f7827521",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/empezar/instalacion.md",
+          "handbook/idd/flujo-idd.md",
+          "internal/rules/rules.json",
+          "internal/rules/rules_test.go",
+          "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/hooks/parity-contract.test.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/idd-contract.js",
+          "scripts/lib/idd-next.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/lib/idd-refusals.js",
+          "scripts/ospec.js",
+          "scripts/ospec.test.js",
+          "skills/idd/references/approvals.md"
+        ],
+        "diff_hash": "sha256:a5d4657aa7bbcfa421ff0d8a8e601ec958672ab488e3e41656992bd51716e19e",
+        "paths_digest": "sha256:d7582711c48785157840a4f66504d7079934ff89d5c43aae5b0543f6f3a07fd3",
+        "authored_lines": 1011,
+        "original_changed_lines": 1067
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "gate-dialog-provenance:lens-start:3:0",
+          "result_digest": "sha256:e877aefcee867a00ac6324d50c86cf17ec566786c292799e330e6fe5647004cb",
+          "result": {
+            "findings": [
+              {
+                "severity": "SUGGESTION",
+                "summary": "On Windows the record skips the PATH ospec.cmd but still starts node by name (register.ts:237, via mayBeWindows at register.ts:312-319 and recordAnswer at register.ts:324-328), with model-written text in argv: --shown is the JSON of the gate's question, reason and questions (register.ts:148-150), and --answer holds open-fact questions and the picked recommendation; UNSHOWN (register.ts:49) lets quotes, & and % through. If the first node on Claude Code's PATH is a batch file (a version manager's shim) and $.process.run starts a .cmd through cmd.exe without batch-safe quoting, unverified per docs/target-capabilities.md:308, which also says the mod no longer records through a .cmd, a gate reason holding a quote and & <command> & runs that command in the mod's process once the user answers, outside Claude Code's permission prompts and the PreToolUse guard. Traced in source, not run; likelihood low.",
+                "acceptance_criteria": "On Windows, a dialog whose gate question, reason, item, recommendation or typed answer holds a double quote, &, |, % or ^ records that text verbatim and runs no other command, or leaves the gate for the chat, also when the first node on Claude Code's PATH is a batch file. Either a claude plugin test of the Windows record call shows that such text reaches the CLI in a form cmd.exe does not reinterpret, or section 10 of docs/target-capabilities.md records a live check of how $.process.run passes the arguments of a .cmd to cmd.exe, and the record keeps to what that check shows safe.",
+                "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:237"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "gate-dialog-provenance:lens-result:3:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-e1c9ab72fc917786",
+          "owner": "trust",
+          "severity": "SUGGESTION",
+          "summary": "On Windows the record skips the PATH ospec.cmd but still starts node by name (register.ts:237, via mayBeWindows at register.ts:312-319 and recordAnswer at register.ts:324-328), with model-written text in argv: --shown is the JSON of the gate's question, reason and questions (register.ts:148-150), and --answer holds open-fact questions and the picked recommendation; UNSHOWN (register.ts:49) lets quotes, & and % through. If the first node on Claude Code's PATH is a batch file (a version manager's shim) and $.process.run starts a .cmd through cmd.exe without batch-safe quoting, unverified per docs/target-capabilities.md:308, which also says the mod no longer records through a .cmd, a gate reason holding a quote and & <command> & runs that command in the mod's process once the user answers, outside Claude Code's permission prompts and the PreToolUse guard. Traced in source, not run; likelihood low.",
+          "acceptance_criteria": "On Windows, a dialog whose gate question, reason, item, recommendation or typed answer holds a double quote, &, |, % or ^ records that text verbatim and runs no other command, or leaves the gate for the chat, also when the first node on Claude Code's PATH is a batch file. Either a claude plugin test of the Windows record call shows that such text reaches the CLI in a form cmd.exe does not reinterpret, or section 10 of docs/target-capabilities.md records a live check of how $.process.run passes the arguments of a .cmd to cmd.exe, and the record keeps to what that check shows safe.",
+          "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:237",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:992d7dbb0d7e37f4449345f863ab4a56f72ce43a9f37967fdfbb44210f6e1035",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:e5dfac52839e4ef544e228c0666cb9691c37369e056f8bed2f58e391f8cd85a9",
+      "status": "passed",
+      "finding_ids": [
+        "F-e1c9ab72fc917786"
+      ],
+      "paths": [
+        "docs/plugin-installation.es.md",
+        "docs/plugin-installation.md",
+        "docs/target-capabilities.md",
+        "mods/claude/ospec-workflow-mod/hooks/register.ts",
+        "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+        "openspec/specs/idd/spec.md",
+        "openspec/specs/install/spec.md",
+        "scripts/lib/idd-next.js",
+        "scripts/lib/idd-record.js",
+        "scripts/ospec.js",
+        "scripts/ospec.test.js"
+      ],
+      "changed_lines": 195,
+      "candidate_tree": "d46af7bf99b7b58a89f07c4963573c04233d22a6",
+      "diff_hash": "sha256:df2d2d6f7a1605006ce8b481d0d71795c900f8d1f4fce5afe466ef30367b44a1",
+      "recorded_at": "2026-12-18T03:14:08.689Z",
+      "validation": {
+        "recorded_at": "2026-12-18T03:20:16.077Z",
+        "outcomes": [
+          {
+            "id": "F-e1c9ab72fc917786",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "Trigger traced and gone: recordAnswer passes only ids in argv (register.ts:309-313); change and gate must match [A-Za-z0-9_-]+ (register.ts:70-72, 92-95, 135), and the mod has no platform branch left (no mayBeWindows, platform or session.info), so the PATH ospec, which bin/ospec.cmd runs as node ... %*, and the node fallback (register.ts:225-233) both get the gate texts and the answer only as JSON on stdin, which cmd.exe does not parse.",
+            "register.test.ts:666-682 asserts, for the PATH ospec and for node <root>/scripts/ospec.js, an argv equal to recordRun (ids only, 477-480), stdin equal to {answer, shown} holding Red \"&calc& and 3 %PATH% verbatim (482-486), and OSPEC_GATE_DIALOG=1 only in those runs; 503-526 and 573-582 assert the question, reason, items and abandon replacement go in that stdin too. Not run by this validator.",
+            "CLI side: dialogInput JSON.parses stdin (ospec.js:1625-1639), --stdin is refused with another source or with --answer before stdin is read (ospec.js:463-465), and recordGate stores the answer as given after comparing shown with dialogView in the locked write (idd-record.js:497-506, idd-next.js:261-268); ospec.test.js:1106-1136 feeds stdin through spawnSync input, gets gate-changed for a stale view and finds the answer stored as sent.",
+            "No regression against the earlier passed abandon-replacement finding: shownOf still carries supersededBy (register.ts:148-150), dialogView superseded_by (idd-next.js:265-268), asserted by register.test.ts:559-582 and idd-next.test.js:27-38. Docs and specs describe the stdin record consistently: plugin-installation.md:312, plugin-installation.es.md:314, install spec 1574 and 1594, idd spec 579-598 and 612-621, target-capabilities.md:308.",
+            "Execution evidence is recorded, not observed: run-57 in idd/gate-dialog-provenance/state.yaml:1421-1432 has node scripts/check.js exit 0, 5556 of 5562 passed and 6 skipped on tree sha256:88996da0...; it does not show that this tree holds the correction, nor whether the claude plugin test e2e (scripts/configure/e2e.test.js:124-142) ran or skipped. target-capabilities.md:308 records a live Linux check of $.process.run stdin on 2.1.337 and 2.1.346."
+          ]
+        },
+        "follow_ups": [
+          {
+            "owner": "runtime",
+            "summary": "Windows is still unverified for the stdin record (docs/target-capabilities.md:308): no live check yet that $.process.run stdin reaches node through ospec.cmd or a node batch shim and that fs.readFileSync(0) (scripts/ospec.js:1633) reads it to EOF there. A failure is safe, the gate goes to the chat, but the Windows dialog would then never record."
+          },
+          {
+            "owner": "runtime",
+            "summary": "The node fallback still puts the plugin folder in argv (register.ts:232), so the spec's claim that the arguments hold ids alone (openspec/specs/install/spec.md:1574) is not literal there: a folder path with & or % (a Windows profile name) through a batch node shim would be re-read by cmd.exe, also in the band's reads since E1.81. Not model-written; low likelihood."
+          }
+        ]
+      }
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(claude): diálogo del gate con la fuente user-dialog en el mod ospec-workflow-mod (E1.82)",
+    "body": "Un gate obligaba a terminar el turno en texto, y una respuesta dada en el mismo turno quedaba user-unverified. Con el mod cargado en una sesión interactiva, la llamada Bash que deja un gate abierto lo pregunta en el diálogo de Claude Code (un $.ui.ask por pregunta) antes de devolver su resultado, y el mod graba la respuesta con la fuente nueva user-dialog, que la valla de turnos no rebaja.\n\nEl CLI acepta user-dialog solo con OSPEC_GATE_DIALOG=1, que el mod pone en el entorno de su propia llamada, y con --stdin: la respuesta y lo que mostró el diálogo llegan como JSON por la entrada estándar, de modo que ningún fichero por lotes del camino relee el texto libre, y el CLI los compara con el gate abierto en la misma escritura bloqueada (gate-changed si difiere). Rechaza la fuente sin la marca con dialog-refused, y la rechaza siempre en la intención ambigua y en las retracciones. El guard deniega al agente una orden que pase esa fuente o asigne la marca; un script u otro rodeo aún puede falsificar ambas, el mismo límite que ADR 0013, y la documentación lo dice.\n\nEn los gates de aprobación el diálogo solo graba Yes. Esc, contestar en el chat, una respuesta por inactividad, -p, textos con caracteres de control, de formato o invisibles, o un registro rechazado dejan el gate para el chat con un aviso. Specs idd, hooks e install, approvals.md, guías y la sección 10 de target-capabilities, con lo que solo se ve en una sesión interactiva."
+  },
+  "closed_at": "2026-12-18T03:20:48.008Z"
+}

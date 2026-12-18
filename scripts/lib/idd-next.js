@@ -258,6 +258,15 @@ function pendingDecision(state, gate) {
   return decision;
 }
 
+// What the dialog of the Claude Code mod ospec-workflow-mod shows of the open
+// gate `gate` and sends to record gate --stdin as `shown` (E1.82): its id, question,
+// reason, questions and the change that replaces an abandoned one, as next
+// gives them.
+function dialogView(state, gate) {
+  const { gate: id, question, reason, questions, superseded_by: supersededBy } = pendingDecision(state, gate);
+  return JSON.stringify([id, question, reason ?? null, questions ?? [], supersededBy ?? null]);
+}
+
 // The steps where the branching decides something: the work starts on a
 // branch, and the change is delivered once it closes.
 const DELIVERY_STEPS = Object.freeze(["declare-plan", "close"]);
@@ -508,6 +517,7 @@ module.exports = {
   HOW,
   WORK_ORDER,
   answerSignalOf,
+  dialogView,
   foundationSuggestion,
   nextForChange,
   planDeclared,

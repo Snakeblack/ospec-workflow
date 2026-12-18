@@ -1,0 +1,74 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-turn-idle-cap-roadmap",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "con lo recomendado en las dos (respuesta a: ¿la B, tope por inactividad con un tope duro alto y sin contar como error un corte con avance, como ítem del roadmap delante de la superficie de edición de E4.13?)",
+    "requested_at": "2026-12-18T07:58:08.869Z",
+    "kind": "docs",
+    "summary": "El roadmap gana E1.157 auto-turn-idle-cap, detrás de E1.82, y recoge el orden de la superficie de edición de E4.13, E1.85 y E1.87 en modo auto",
+    "acceptance": "docs/roadmaps/harness-evolution.md tiene la fila y la sección de E1.157 con la evidencia de la ejecución de E1.82, la decisión del usuario, sus hechos abiertos y su criterio de hecho; el orden ▶ del bloque C pone tras E1.82 a E1.157, la superficie de edición de E4.13, E1.85 y E1.87, y el bloque D deja E1.86 aparcado"
+  },
+  "facts": {
+    "basis": "El usuario eligió la opción B y su lugar en el orden; el 2026-12-17 ya fijó el orden de la superficie de edición, E1.85 y E1.87 tras E1.82 con E1.86 aparcado (engram roadmap/next-change); la evidencia sale de .ospec/auto/auto-20261218-003511 y de scripts/lib/auto-conductor.js:432"
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1303
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T08:00:35.965Z",
+      "detail": {
+        "tree": "sha256:78d79871f3eec107f04d9943219ddd9f0ae61874f6ee7d0b175560a38fba8182",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "ee5766cf94236af96e7a12608c7681c60d19d586",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1c93b362e799da78e3989db26f22c981c9f1a153ba7a2a436e02ba8f019be205",
+      "tree": "sha256:78d79871f3eec107f04d9943219ddd9f0ae61874f6ee7d0b175560a38fba8182",
+      "recorded_at": "2026-12-18T08:00:35.965Z",
+      "tests": 5562,
+      "tests_passed": 5556,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-18T08:00:36.056Z"
+}

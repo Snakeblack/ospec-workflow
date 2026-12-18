@@ -9,12 +9,16 @@ const BAND = { plugin: 'ospec-workflow-mod', key: 'band' } as const
 // The folder of the ospec-workflow plugin the session loaded, kept in the
 // session's state, since a reload of this mod does not see it load again.
 const ROOT = { plugin: 'ospec-workflow-mod', key: 'root' } as const
+// What a folder of the plugin may not hold to be run by node (see runOspec):
+// a character cmd.exe reads again when a batch file forwards %*, and any
+// control character, tab and line break included.
+const REREAD = /[&|<>^%"!()\p{Cc}]/u
 // The plugins as the session last loaded them, after every plugin.register
 // hook has judged them: the engine's own value, with no folder.
 const PLUGINS = { plugin: 'engine', key: 'plugins' } as const
 const MAIN_PLUGIN = 'ospec-workflow'
-const STATUS = ['ospec', 'status', '--json']
-const STATUS_TIMEOUT_MS = 10_000
+const STATUS = ['status', '--json']
+const OSPEC_TIMEOUT_MS = 10_000
 const MAX_ROWS = 3
 // The notices of one read: up to four and, past four, three and one with the
 // count of the rest, which so is never of one. The band and ospec status show
@@ -24,7 +28,40 @@ const MAX_NOTICES = 4
 // scripts/ospec.js, alone or after a path.
 const RUNS_OSPEC = /(?:^|[\s;&|(`])(?:[^\s;&|()`'"]*[\\/])?ospec(?:\.js|\.cmd)?(?=$|[\s;&|)`])/
 
+// The dialog on a gate (E1.82). The CLI takes the source user-dialog only
+// under OSPEC_GATE_DIALOG=1, which goes in the environment of the mod's own
+// record call alone: $.env.set would hand it to the agent's Bash too.
+const DIALOG_SOURCE = 'user-dialog'
+const DIALOG_MARK = { OSPEC_GATE_DIALOG: '1' }
+const CHAT = 'Answer in the chat'
+const CHANGED = 'the gate changed while the dialog was open'
+const YES = 'Yes'
+const NO = 'No'
+// The gates whose answer is what the user says, so any answer resolves them.
+// Resolving any other gate approves what it asks, so only Yes does.
+const ANSWERED_GATES = new Set(['open-facts', 'user-decision'])
+// The gates whose questions are asked one by one: the open facts, the agent's
+// question and each removed line of a refactor. The questions of base-moved
+// are the lines of the move, shown under its one question.
+const ITEM_GATES = new Set(['open-facts', 'user-decision', 'contract-removal'])
+const HEADER_MAX = 12
+// What the dialog never shows: a control character other than a tab or a
+// line break, a format character (bidi and zero-width marks, tags), a lone
+// surrogate, a line or paragraph separator and any default-ignorable code
+// point, so the answer holds no text the user did not see. A state.yaml comes
+// with the repository, and the terminal would act on an escape sequence in it.
+const UNSHOWN = /(?![\t\n])[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u
+
 type Change = { change: string; risk?: string; pending: string[]; gates: string[]; failing: string[] }
+type Notice = { text: string; change: string; gate?: string }
+// A gate a read found newly open, taken by the first Bash call that asks
+// about it, so two calls never ask twice.
+type Opened = { change: string; gate: string; taken: boolean }
+// What `ospec next` asks of a change: its first open gate.
+type Decision = { gate: string; question: string; reason?: string; questions: string[]; supersededBy?: string; recommended: Map<string, string> }
+// One question of the dialog: the text the answer line names, what the dialog
+// shows, its options, and whether an answer resolves the gate.
+type Dialog = { asked: string; prompt: string; options: string[]; resolves: (answer: string) => boolean }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -79,13 +116,68 @@ function rows(changes: Change[]): OspecWorkflowModBand {
 }
 
 // What deserves a notice, by key: each open gate and each failing check.
-function notices(changes: Change[]): Map<string, string> {
-  const found = new Map<string, string>()
+function notices(changes: Change[]): Map<string, Notice> {
+  const found = new Map<string, Notice>()
   for (const { change, gates, failing } of changes) {
-    for (const gate of gates) found.set(`gate\u0000${change}\u0000${gate}`, `ospec: gate ${gate} open on ${change}`)
-    for (const check of failing) found.set(`check\u0000${change}\u0000${check}`, `ospec: check ${check} failed on ${change}`)
+    for (const gate of gates) found.set(`gate\u0000${change}\u0000${gate}`, { text: `ospec: gate ${gate} open on ${change}`, change, gate })
+    for (const check of failing) found.set(`check\u0000${change}\u0000${check}`, { text: `ospec: check ${check} failed on ${change}`, change })
   }
   return found
+}
+
+// The pending decision of `ospec next --json`, or null when it has none or
+// cannot be read.
+function decisionOf(stdout: string): Decision | null {
+  let next: unknown
+  try {
+    next = JSON.parse(stdout)
+  } catch {
+    return null
+  }
+  if (!isRecord(next) || next.ok !== true || !isRecord(next.pending_decision)) return null
+  const { gate, question, reason, questions = [], superseded_by: supersededBy, recommendations = [] } = next.pending_decision
+  if (!isShown(gate) || typeof question !== 'string') return null
+  if (reason !== undefined && typeof reason !== 'string') return null
+  if (supersededBy !== undefined && !isShown(supersededBy)) return null
+  if (!Array.isArray(questions) || !questions.every(item => typeof item === 'string')) return null
+  const recommended = new Map<string, string>()
+  for (const entry of Array.isArray(recommendations) ? recommendations : []) {
+    if (isRecord(entry) && typeof entry.question === 'string' && typeof entry.answer === 'string') recommended.set(entry.question, entry.answer)
+  }
+  return { gate, question, reason, questions, supersededBy, recommended }
+}
+
+// What the dialog shows of a gate, as record gate --stdin takes it: the CLI
+// records the answer only while the gate still shows the same.
+function shownOf(decision: Decision): string {
+  return JSON.stringify([decision.gate, decision.question, decision.reason ?? null, decision.questions, decision.supersededBy ?? null])
+}
+
+// The questions of a gate's dialog, or null when the gate stays for the chat:
+// a text the dialog does not show, or no question. Each shows the change, the
+// gate's question and the item it asks about, as ospec recorded them. Its
+// options: on a gate whose answer is what the user says, the recommendation,
+// or Yes and No without one; on any other, Yes alone; and on every one a way
+// back to the chat. Other takes free text.
+function dialogsOf(change: string, decision: Decision): Dialog[] | null {
+  const head = `ospec · ${change} · ${decision.gate}`
+  const answered = ANSWERED_GATES.has(decision.gate)
+  const items = ITEM_GATES.has(decision.gate)
+    ? decision.questions.map(item => ({ asked: item, lines: [head, decision.question, item] }))
+    : [{ asked: decision.question, lines: [head, decision.question, ...(decision.reason ? [decision.reason] : []), ...decision.questions, ...(decision.supersededBy ? [`superseded by ${decision.supersededBy}`] : [])] }]
+  const dialogs = items.map(({ asked, lines }) => {
+    const recommended = answered ? decision.recommended.get(asked) : undefined
+    const options = answered ? [...(recommended ? [recommended] : [YES, NO]), CHAT] : [YES, CHAT]
+    return { asked, prompt: lines.join('\n'), options, resolves: (answer: string) => answered || answer === YES }
+  })
+  const shown = dialogs.every(({ prompt, options }) => !UNSHOWN.test(prompt) && options.every(option => !UNSHOWN.test(option)))
+  return dialogs.length > 0 && shown ? dialogs : null
+}
+
+// The chip of the i-th question of n: `ospec 2/7`, or `ospec` alone.
+function header(index: number, count: number): string {
+  const numbered = `ospec ${index + 1}/${count}`
+  return count > 1 && numbered.length <= HEADER_MAX ? numbered : 'ospec'
 }
 
 // A native notification, or a toast where none is sent (Desktop, VS Code).
@@ -100,9 +192,18 @@ async function notify($: EngineInterface, text: string): Promise<void> {
 
 // What the mod keeps of this load: what was open or failing at the last
 // readable status, null until the first one, which is the base and gives no
-// notice since the band shows it; and the read under way, with whether
-// another was asked for meanwhile. register starts it anew at each load.
-const memory: { known: Set<string> | null; reading: Promise<void> | null; again: boolean } = { known: null, reading: null, again: false }
+// notice since the band shows it; the read under way, with whether another
+// was asked for meanwhile; whether session.start said the session is
+// interactive; and each question the dialog asks, with whether the engine's
+// AskUserQuestion call gave the user's answer to it, null until heard.
+// register starts it anew at each load.
+const memory: {
+  known: Set<string> | null
+  reading: Promise<Opened[]> | null
+  again: boolean
+  interactive: boolean | null
+  asked: Map<string, boolean | null>
+} = { known: null, reading: null, again: false, interactive: null, asked: new Map() }
 
 // Whether the session still has ospec-workflow loaded and on, by the engine's
 // list, which holds the final verdict of every plugin.register hook: also of
@@ -119,60 +220,175 @@ async function isLoaded($: EngineInterface): Promise<boolean> {
   }
 }
 
-// The status from the ospec of the PATH and, when that one cannot run, from
-// the ospec-workflow plugin by node, as its bin/ospec runs it, while the
-// session has it loaded: the Bash tool gets that bin/ at the end of its PATH,
-// the processes of a mod do not. The folder kept stays for a later read.
-async function readStatus($: EngineInterface): Promise<string> {
+// The output of the ospec of the PATH and, when that one cannot run, of the
+// ospec-workflow plugin by node, as its bin/ospec runs it, while the session
+// has it loaded: the Bash tool gets that bin/ at the end of its PATH, the
+// processes of a mod do not. The folder kept stays for a later run. The
+// folder goes in the arguments of node, and a node on the PATH may be a batch
+// file (a shim of a version manager) whose cmd.exe reads them again when it
+// forwards %*: a folder with & | < > ^ % " or !, with ( or ) for a shim that
+// forwards it inside an IF ( ... ) block, or with a control character, which
+// cuts its line, would break the call or run another command, so it is never
+// run, on any platform, and the error of the ospec of the PATH stands. `env`
+// goes on top of the environment of the process, and `stdin` to its standard
+// input.
+async function runOspec($: EngineInterface, args: string[], extra: { env?: Record<string, string>; stdin?: string } = {}): Promise<{ exitCode: number; stdout: string }> {
+  const init = { ...extra, timeoutMs: OSPEC_TIMEOUT_MS }
   try {
-    return (await $.process.run(STATUS, { timeoutMs: STATUS_TIMEOUT_MS })).stdout
+    return await $.process.run(['ospec', ...args], init)
   } catch (error) {
     const { value: root } = await $.state.get(ROOT)
-    if (!root || !(await isLoaded($))) throw error
-    return (await $.process.run(['node', `${root}/scripts/ospec.js`, ...STATUS.slice(1)], { timeoutMs: STATUS_TIMEOUT_MS })).stdout
+    if (!root || REREAD.test(root) || !(await isLoaded($))) throw error
+    return await $.process.run(['node', `${root}/scripts/ospec.js`, ...args], init)
   }
 }
 
-async function read($: EngineInterface): Promise<void> {
+// Reads the status, draws the band, gives the notices, and returns the gates
+// newly open since the last readable status: none at the base.
+async function read($: EngineInterface): Promise<Opened[]> {
   let changes: Change[] | null = null
   try {
-    changes = openChanges(await readStatus($))
+    changes = openChanges((await runOspec($, STATUS)).stdout)
   } catch {
     // No ospec to run, or one slower than the limit: no band.
   }
   await $.state.set(BAND, changes ? rows(changes) : [])
-  if (!changes) return
+  if (!changes) return []
   const found = notices(changes)
   const { known } = memory
+  const opened: Opened[] = []
   if (known) {
-    const fresh = [...found].filter(([key]) => !known.has(key)).map(([, text]) => text)
+    const fresh = [...found].filter(([key]) => !known.has(key)).map(([, notice]) => notice)
     const shown = fresh.length > MAX_NOTICES ? fresh.slice(0, MAX_NOTICES - 1) : fresh
-    for (const text of shown) await notify($, text)
+    for (const { text } of shown) await notify($, text)
     if (shown.length < fresh.length) await notify($, `ospec: ${fresh.length - shown.length} more gates opened or checks failed`)
+    for (const { change, gate } of fresh) if (gate) opened.push({ change, gate, taken: false })
   }
   memory.known = new Set(found.keys())
+  return opened
 }
 
-// One read at a time: a request while one runs reads once more after it.
-function refresh($: EngineInterface): Promise<void> {
+// One read at a time: a request while one runs reads once more after it. It
+// resolves with the gates its reads found newly open.
+function refresh($: EngineInterface): Promise<Opened[]> {
   if (memory.reading) {
     memory.again = true
     return memory.reading
   }
   const reading = (async () => {
+    const opened: Opened[] = []
     do {
       memory.again = false
       try {
-        await read($)
+        opened.push(...(await read($)))
       } catch {
         // A failed read leaves the band as the last write left it.
       }
     } while (memory.again)
+    return opened
   })().finally(() => {
     if (memory.reading === reading) memory.reading = null
   })
   memory.reading = reading
   return reading
+}
+
+// Whether the session has a surface to ask on: none in a -p run, nor in the
+// SDK until a surface attaches. Where $.session.surfaces cannot answer, the
+// session is asked only when session.start said it is interactive.
+async function canAsk($: EngineInterface): Promise<boolean> {
+  try {
+    return (await $.session.surfaces()).length > 0
+  } catch {
+    return memory.interactive === true
+  }
+}
+
+async function readDecision($: EngineInterface, change: string): Promise<Decision | null> {
+  try {
+    return decisionOf((await runOspec($, ['next', '--change', change, '--json'])).stdout)
+  } catch {
+    return null
+  }
+}
+
+// Records the answer with the dialog's mark and what the dialog showed; null
+// once ospec took it, else why not. Both hold free text, so they go on the
+// standard input and the arguments hold only ids: a batch file on the way
+// (bin/ospec.cmd on Windows, a shim of node) would read quotes, & and % again.
+async function recordAnswer($: EngineInterface, change: string, gate: string, answer: string, shown: string): Promise<string | null> {
+  const args = ['record', 'gate', '--change', change, '--gate', gate, '--resolve', '--source', DIALOG_SOURCE, '--stdin', '--json']
+  let stdout: string
+  try {
+    stdout = (await runOspec($, args, { env: DIALOG_MARK, stdin: JSON.stringify({ answer, shown }) })).stdout
+  } catch {
+    return 'ospec did not run'
+  }
+  let recorded: unknown
+  try {
+    recorded = JSON.parse(stdout)
+  } catch {
+    return 'ospec did not answer in JSON'
+  }
+  if (isRecord(recorded) && recorded.ok === true) return null
+  const code = isRecord(recorded) && isRecord(recorded.error) && isShown(recorded.error.code) ? recorded.error.code : 'no code'
+  if (code === 'gate-changed') return CHANGED
+  return `ospec refused it (${code})`
+}
+
+// Asks the user each question of a gate a Bash call opened, and records the
+// answers, one `question → answer` line each, with the source user-dialog.
+// Returns what the model reads after the call's result, or null when the gate
+// stays for the chat: the dialog closed, the chat chosen, an answer the
+// engine's dialog gave without the user, one that cannot resolve the gate, a
+// gate that changed meanwhile or a record ospec refused, each with a notice.
+// Only the gate next asks about is asked, never the ambiguous intent, which
+// record intent takes in text.
+async function askGate($: EngineInterface, { change, gate }: Opened): Promise<string | null> {
+  const decision = await readDecision($, change)
+  if (!decision || decision.gate !== gate || gate === 'ambiguous-intent') return null
+  const dialogs = dialogsOf(change, decision)
+  if (!dialogs) return null
+  const lines: string[] = []
+  let why: string | null = null
+  for (const [index, { asked, prompt, options, resolves }] of dialogs.entries()) {
+    memory.asked.set(prompt, null)
+    const answer = await $.ui.ask(prompt, { options, header: header(index, dialogs.length) }).catch(() => null)
+    const byUser = memory.asked.get(prompt) === true
+    memory.asked.delete(prompt)
+    if (answer === null) why = 'the dialog was closed'
+    else if (!byUser || answer.trim() === '') why = 'the dialog gave no answer of the user'
+    else if (answer === CHAT) why = 'the user chose to answer in the chat'
+    else if (!resolves(answer)) why = 'only Yes approves it in the dialog'
+    if (why) break
+    lines.push(`${asked} → ${answer}`)
+  }
+  if (!why) {
+    const again = await readDecision($, change)
+    if (!again || shownOf(decision) !== shownOf(again)) why = CHANGED
+  }
+  if (!why) why = await recordAnswer($, change, gate, lines.join('\n'), shownOf(decision))
+  if (why) {
+    await notify($, `ospec: gate ${gate} on ${change} left for the chat: ${why}`)
+    return null
+  }
+  return [
+    `ospec: the user answered gate ${gate} of ${change} in the dialog of ospec-workflow-mod, and the mod recorded it with --source ${DIALOG_SOURCE}:`,
+    ...lines,
+    `The gate is resolved: run ospec next --change ${change} for the next step.`,
+  ].join('\n')
+}
+
+// Each gate not yet taken, in the order the reads found them.
+async function askGates($: EngineInterface, opened: Opened[]): Promise<string[]> {
+  const recorded: string[] = []
+  for (const entry of opened) {
+    if (entry.taken) continue
+    entry.taken = true
+    const said = await askGate($, entry)
+    if (said) recorded.push(said)
+  }
+  return recorded
 }
 
 // OSPEC_CLAUDE_MOD marks every process the session starts after it, so
@@ -184,6 +400,8 @@ export const register: Register = on => {
   memory.known = null
   memory.reading = null
   memory.again = false
+  memory.interactive = null
+  memory.asked = new Map()
 
   // Only watches: every plugin loads as it would without this hook. The
   // folder counts once the plugins beneath have admitted ospec-workflow; one
@@ -215,15 +433,43 @@ export const register: Register = on => {
       // Without a readable version the mark still says the mod is active.
     }
     await $.env.set('OSPEC_CLAUDE_MOD', version)
+    memory.interactive = e.isInteractive === true
     void refresh($)
     return next(e)
   })
 
-  // After a Bash call that runs the CLI, in the main thread or a subagent. The
-  // result goes back as the tool gave it, without waiting for the read.
+  // After a Bash call that runs the CLI, in the main thread or a subagent.
+  // With a surface to ask on, the hook waits for the read and, before the
+  // result goes back, asks the user about each gate the read found newly open;
+  // the result then carries, for the model, each answer the mod recorded.
+  // Without a surface, or after a refused call, the result goes back as the
+  // tool gave it, without waiting for the read.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const result = await next(e)
-    if (typeof e.command === 'string' && RUNS_OSPEC.test(e.command)) void refresh($)
+    if (typeof e.command !== 'string' || !RUNS_OSPEC.test(e.command)) return result
+    if (result.deny !== undefined || !(await canAsk($))) {
+      void refresh($)
+      return result
+    }
+    const recorded = await askGates($, await refresh($))
+    if (recorded.length === 0) return result
+    void refresh($)
+    return { ...result, context: [...(result.context ?? []), ...recorded] }
+  })
+
+  // Hears the engine's AskUserQuestion call under each $.ui.ask of the dialog,
+  // which resolves to an answer even when the user gave none: a result with
+  // afkTimeoutMs resolved by itself after the user was idle, and one with
+  // followUp asked for another round. Only the questions the dialog asks are
+  // kept, and the result goes on as it came.
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    const result = await next(e)
+    const output: unknown = result.result
+    const byUser = isRecord(output) && output.afkTimeoutMs === undefined && output.followUp !== true
+    const { questions } = e as { questions?: unknown }
+    for (const entry of Array.isArray(questions) ? questions : []) {
+      if (isRecord(entry) && typeof entry.question === 'string' && memory.asked.has(entry.question)) memory.asked.set(entry.question, byUser)
+    }
     return result
   })
 

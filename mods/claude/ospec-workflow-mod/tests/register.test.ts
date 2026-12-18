@@ -24,6 +24,10 @@ const BAND = {
 const TURN = { answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as const
 
 type Status = string | { deny: string }
+// What the user does in the dialog: picks an option or types under Other
+// (the text), closes it, or lets the engine's dialog resolve without them.
+type Reply = string | { deny: string } | { answer: string; afkTimeoutMs?: number; followUp?: boolean }
+type Asked = { question: string; header: string; options: Array<{ label: string }> }
 
 // One change of `ospec status --json`, open unless said otherwise.
 function change(id: string, fields: Record<string, unknown> = {}) {
@@ -34,18 +38,39 @@ function status(...changes: object[]): string {
   return JSON.stringify(changes.length > 0 ? { ok: true, command: 'status', changes } : { ok: true, command: 'status' })
 }
 
-// The world beneath the mod: its manifest, or none, the status ospec answers,
-// the variables it sets, the commands it runs and the notices it gives.
+// `ospec next --json` with the pending decision of its first open gate.
+function next(decision: Record<string, unknown> | null): string {
+  return JSON.stringify({ ok: true, command: 'next', pending_decision: decision })
+}
+
+const RECORDED = JSON.stringify({ ok: true, command: 'record', changed: true })
+const RAN = { result: { stdout: 'ran', stderr: '', interrupted: false } }
+
+// The world beneath the mod: its manifest, or none, the status, the next step
+// and the record ospec answers, whether the ospec of the PATH runs and the
+// commands it outlasts the limit on, the surfaces the session draws on, the
+// variables it sets, the commands it runs with their environment, the
+// dialogs it opens and what the user does in them, and the notices it gives.
 function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' } = {}) {
   const seen = {
     writes: [] as Array<{ name: string; value: string | undefined }>,
     runs: [] as Array<{ argv: readonly string[]; timeoutMs: number | undefined }>,
+    envs: [] as Array<Readonly<Record<string, string>> | undefined>,
+    inputs: [] as string[],
     notified: [] as string[],
     toasts: [] as string[],
+    asks: [] as Array<{ question: string; header: string; options: string[] }>,
     status: status() as Status,
+    next: next(null) as Status,
+    recorded: RECORDED as Status,
+    surfaces: ['terminal'] as string[] | null,
+    bash: RAN as object,
+    reply: ((): Reply => ({ deny: 'no reply' })) as (question: string) => Reply,
     isOnPath: true,
+    slowOnPath: [] as string[],
   }
   on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('session.surfaces', () => (seen.surfaces ? { value: seen.surfaces } : { deny: 'refused by a mod above' }))
   on('fs.read', ($, e) =>
     options.manifest !== undefined && e.path.endsWith('/.claude-plugin/plugin.json') ? { value: options.manifest } : { deny: `ENOENT: ${e.path}` })
   on('env.set', ($, e) => {
@@ -54,10 +79,15 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
   })
   on('process.run', ($, e) => {
     seen.runs.push({ argv: e.argv, timeoutMs: e.init?.timeoutMs })
+    seen.envs.push(e.init?.env)
+    if (e.init?.stdin !== undefined) seen.inputs.push(e.init.stdin)
     if (e.argv[0] === 'ospec' && !seen.isOnPath) return { deny: 'ENOENT: Executable not found in $PATH: "ospec"' }
-    const answer = seen.status
+    if (e.argv[0] === 'ospec' && seen.slowOnPath.includes(e.argv[1])) return { deny: 'timed out after 10000 ms' }
+    const command = e.argv[0] === 'ospec' ? e.argv[1] : e.argv[2]
+    const answer = command === 'next' ? seen.next : command === 'record' ? seen.recorded : seen.status
     if (typeof answer !== 'string') return answer
-    return { value: { exitCode: 0, stdout: answer, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    const exitCode = answer.startsWith('{"ok":false') ? 1 : 0
+    return { value: { exitCode, stdout: answer, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('ui.notify', ($, e) => {
     if (options.isSent === 'deny') return { deny: 'refused' }
@@ -68,7 +98,17 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
     seen.toasts.push(e.text)
     return { value: undefined }
   })
-  on('tool.call', () => ({ result: { stdout: 'ran', stderr: '', interrupted: false } }))
+  // The engine's AskUserQuestion under $.ui.ask, one question per call, and
+  // a Bash that runs nothing.
+  on('tool.call', ($, e) => {
+    if (e.tool !== 'AskUserQuestion') return seen.bash
+    const [asked] = (e as unknown as { questions: Asked[] }).questions
+    seen.asks.push({ question: asked.question, header: asked.header, options: asked.options.map(option => option.label) })
+    const reply = seen.reply(asked.question)
+    if (typeof reply !== 'string' && 'deny' in reply) return reply
+    const { answer, ...extra } = typeof reply === 'string' ? { answer: reply } : reply
+    return { result: { questions: [asked], answers: { [asked.question]: answer }, ...extra } }
+  })
   on('turn.complete', () => ({ text: 'done' }))
   return seen
 }
@@ -418,4 +458,374 @@ test('the band yields to a survey', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, hasSurvey: true }, surface: 'terminal' })
   expect(await ui.findAll({ type: 'Text' })).toEqual([])
   await ui.unmount()
+})
+
+// The dialog on a gate (E1.82).
+
+const FACTS = 'Before the change is built, answer these behavior questions that neither the request nor the code settles.'
+const APPROVE = 'This operation is destructive or irreversible. Approve it?'
+const DECIDE = 'The agent asked the user a question no other gate asks. Answer it.'
+const REMOVED = 'This refactor removes documentation lines that read like a contract. Do they state no contract?'
+const MOVED = 'The base of this change moves to a later commit. Do they all belong to other changes?'
+const ABANDON = 'Abandon this change? It is archived as abandoned, with no check, review or changelog entry.'
+const FACTS_DECISION = {
+  gate: 'open-facts',
+  question: FACTS,
+  questions: ['Which color, red or blue?', 'How many items?'],
+  recommendations: [{ question: 'Which color, red or blue?', answer: 'Red' }],
+}
+const STATUS_RUN = ['ospec', 'status', '--json']
+const NEXT_RUN = ['ospec', 'next', '--change', 'a-change', '--json']
+
+// The record of the dialog's answer, with ids alone in its arguments.
+function recordRun(gate: string, ospec: readonly string[] = ['ospec']) {
+  return [...ospec, 'record', 'gate', '--change', 'a-change', '--gate', gate, '--resolve', '--source', 'user-dialog', '--stdin', '--json']
+}
+
+// Its standard input: the answer and what the dialog showed of `decision`.
+function recordInput(answer: string, decision: Record<string, unknown>) {
+  const shown = JSON.stringify([decision.gate, decision.question, decision.reason ?? null, decision.questions ?? [], decision.superseded_by ?? null])
+  return JSON.stringify({ answer, shown })
+}
+
+function resolved(gate: string, answer: string) {
+  return `ospec: the user answered gate ${gate} of a-change in the dialog of ospec-workflow-mod, and the mod recorded it with --source user-dialog:\n${answer}\nThe gate is resolved: run ospec next --change a-change for the next step.`
+}
+
+type Seen = ReturnType<typeof world>
+
+// Past the base read of the start, what the next ospec call leaves: `gate`
+// open on a-change, with the decision next gives for it.
+async function opens($: Engine, clock: ReturnType<typeof mock.clock>, seen: Seen, gate: string, decision: Record<string, unknown>) {
+  await $.session.start(SESSION)
+  await clock.settle()
+  seen.status = status(change('a-change', { open_gates: [gate] }))
+  seen.next = next(decision)
+}
+
+test('the answers in the dialog resolve the gate a Bash call opened, before its result goes back', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  await opens($, clock, seen, 'open-facts', FACTS_DECISION)
+  // The recommendation picked, and a text typed under Other.
+  seen.reply = question => (question.endsWith('red or blue?') ? 'Red' : 'Twelve')
+  const result = await $.tool.call({ tool: 'Bash', command: 'ospec record intent --change a-change' })
+  await clock.settle()
+
+  expect(seen.asks).toEqual([
+    { question: `ospec · a-change · open-facts\n${FACTS}\nWhich color, red or blue?`, header: 'ospec 1/2', options: ['Red', 'Answer in the chat'] },
+    { question: `ospec · a-change · open-facts\n${FACTS}\nHow many items?`, header: 'ospec 2/2', options: ['Yes', 'No', 'Answer in the chat'] },
+  ])
+  const answer = 'Which color, red or blue? → Red\nHow many items? → Twelve'
+  // The gate is read again before the record, and the status after it.
+  expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN, STATUS_RUN, NEXT_RUN, NEXT_RUN, recordRun('open-facts'), STATUS_RUN])
+  expect(seen.inputs).toEqual([recordInput(answer, FACTS_DECISION)])
+  expect(seen.runs.every(run => run.timeoutMs === 10_000)).toBe(true)
+  // The dialog's mark goes only in the environment of its own record call.
+  expect(seen.envs).toEqual([undefined, undefined, undefined, undefined, { OSPEC_GATE_DIALOG: '1' }, undefined])
+  expect(seen.writes.map(write => write.name)).toEqual(['OSPEC_CLAUDE_MOD'])
+  expect(result).toEqual({ ...RAN, context: [resolved('open-facts', answer)] })
+  expect(seen.notified).toEqual(['ospec: gate open-facts open on a-change'])
+})
+
+for (const [gate, decision, reply, asks, answer] of [
+  [
+    'user-decision',
+    { gate: 'user-decision', question: DECIDE, reason: 'Ship it today?', questions: ['Ship it today?'] },
+    'No',
+    [{ question: `ospec · a-change · user-decision\n${DECIDE}\nShip it today?`, header: 'ospec', options: ['Yes', 'No', 'Answer in the chat'] }],
+    'Ship it today? → No',
+  ],
+  [
+    'contract-removal',
+    { gate: 'contract-removal', question: REMOVED, questions: ['GET /pages', '#menu'] },
+    'Yes',
+    [
+      { question: `ospec · a-change · contract-removal\n${REMOVED}\nGET /pages`, header: 'ospec 1/2', options: ['Yes', 'Answer in the chat'] },
+      { question: `ospec · a-change · contract-removal\n${REMOVED}\n#menu`, header: 'ospec 2/2', options: ['Yes', 'Answer in the chat'] },
+    ],
+    'GET /pages → Yes\n#menu → Yes',
+  ],
+  [
+    'base-moved',
+    { gate: 'base-moved', question: MOVED, questions: ['the base moves from a1 to b2, past 2 commits', 'paths that leave the diff: none', 'changes archived in between: none'] },
+    'Yes',
+    [
+      {
+        question: `ospec · a-change · base-moved\n${MOVED}\nthe base moves from a1 to b2, past 2 commits\npaths that leave the diff: none\nchanges archived in between: none`,
+        header: 'ospec',
+        options: ['Yes', 'Answer in the chat'],
+      },
+    ],
+    `${MOVED} → Yes`,
+  ],
+  [
+    'abandon',
+    { gate: 'abandon', question: ABANDON, reason: 'replaced by a smaller change', superseded_by: 'b-change' },
+    'Yes',
+    [
+      {
+        question: `ospec · a-change · abandon\n${ABANDON}\nreplaced by a smaller change\nsuperseded by b-change`,
+        header: 'ospec',
+        options: ['Yes', 'Answer in the chat'],
+      },
+    ],
+    `${ABANDON} → Yes`,
+  ],
+] as const) {
+  test(`the dialog of ${gate} asks its questions as ospec recorded them`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    await opens($, clock, seen, gate, decision)
+    seen.reply = () => reply
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec check --change a-change' })).toEqual({ ...RAN, context: [resolved(gate, answer)] })
+    expect(seen.asks).toEqual(asks)
+    expect(seen.runs.filter(run => run.argv[1] === 'record').map(run => run.argv)).toEqual([recordRun(gate)])
+    expect(seen.inputs).toEqual([recordInput(answer, decision)])
+  })
+}
+
+test('an approval gate shows its reason, offers Yes and no recommendation, and only Yes resolves it', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  // A recommendation that refuses would approve once recorded.
+  const decision = { gate: 'irreversible-operation', question: APPROVE, reason: 'drop the old pages', recommendations: [{ question: APPROVE, answer: 'No, keep them' }] }
+  await opens($, clock, seen, 'irreversible-operation', decision)
+  seen.reply = () => 'No'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec record gate --open' })).toEqual(RAN)
+  expect(seen.asks).toEqual([{ question: `ospec · a-change · irreversible-operation\n${APPROVE}\ndrop the old pages`, header: 'ospec', options: ['Yes', 'Answer in the chat'] }])
+  expect(seen.runs.filter(run => run.argv[1] === 'record')).toEqual([])
+  expect(seen.notified).toEqual([
+    'ospec: gate irreversible-operation open on a-change',
+    'ospec: gate irreversible-operation on a-change left for the chat: only Yes approves it in the dialog',
+  ])
+
+  // Resolved in the chat and opened again: Yes resolves it.
+  seen.status = status(change('a-change'))
+  await $.turn.complete(TURN)
+  await clock.settle()
+  seen.status = status(change('a-change', { open_gates: ['irreversible-operation'] }))
+  seen.reply = () => 'Yes'
+  const answer = `${APPROVE} → Yes`
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec record gate --open' })).toEqual({ ...RAN, context: [resolved('irreversible-operation', answer)] })
+  expect(seen.runs.filter(run => run.argv[1] === 'record').map(run => run.argv)).toEqual([recordRun('irreversible-operation')])
+  expect(seen.inputs).toEqual([recordInput(answer, decision)])
+})
+
+for (const [name, reply, why] of [
+  ['closed with Esc', { deny: 'the user dismissed the dialog' }, 'the dialog was closed'],
+  ['answered with the way back to the chat', 'Answer in the chat', 'the user chose to answer in the chat'],
+  ['resolved by itself while the user was idle', { answer: 'Red', afkTimeoutMs: 60_000 }, 'the dialog gave no answer of the user'],
+  ['that asked for another round', { answer: 'Red', followUp: true }, 'the dialog gave no answer of the user'],
+] as const) {
+  test(`a dialog ${name} records nothing and leaves the gate for the chat`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    await opens($, clock, seen, 'open-facts', FACTS_DECISION)
+    seen.reply = () => reply
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec record intent --change a-change' })).toEqual(RAN)
+    await clock.settle()
+    // The first question ends the dialog.
+    expect(seen.asks.length).toBe(1)
+    expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN, STATUS_RUN, NEXT_RUN])
+    expect(seen.notified).toEqual(['ospec: gate open-facts open on a-change', `ospec: gate open-facts on a-change left for the chat: ${why}`])
+  })
+}
+
+test('a gate that changed while the dialog was open, or an answer ospec refuses, is left for the chat', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  await opens($, clock, seen, 'open-facts', FACTS_DECISION)
+  // The agent records the intent again while the user reads the dialog.
+  seen.reply = () => {
+    seen.next = next({ ...FACTS_DECISION, questions: ['Which color, red or green?', 'How many items?'] })
+    return 'Red'
+  }
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual(RAN)
+  expect(seen.runs.filter(run => run.argv[1] === 'record')).toEqual([])
+  expect(seen.notified[seen.notified.length - 1]).toBe('ospec: gate open-facts on a-change left for the chat: the gate changed while the dialog was open')
+
+  // Opened again, and the ospec of the PATH does not know the source.
+  seen.status = status(change('a-change'))
+  await $.turn.complete(TURN)
+  await clock.settle()
+  seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+  seen.next = next(FACTS_DECISION)
+  seen.reply = () => 'Red'
+  seen.recorded = JSON.stringify({ ok: false, command: 'record', error: { code: 'invalid-source', message: 'unknown source: user-dialog' } })
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual(RAN)
+  expect(seen.notified[seen.notified.length - 1]).toBe('ospec: gate open-facts on a-change left for the chat: ospec refused it (invalid-source)')
+
+  // Opened again, and the gate changed between the mod's last look and the record.
+  seen.status = status(change('a-change'))
+  await $.turn.complete(TURN)
+  await clock.settle()
+  seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+  seen.recorded = JSON.stringify({ ok: false, command: 'record', error: { code: 'gate-changed', message: 'gate open-facts is not what the dialog showed' } })
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual(RAN)
+  expect(seen.notified[seen.notified.length - 1]).toBe('ospec: gate open-facts on a-change left for the chat: the gate changed while the dialog was open')
+})
+
+test('the free text of an answer goes on standard input, never in the arguments, also by the ospec-workflow plugin', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  stateWith(on, '/plugins/ospec-workflow/2.212.0')
+  await opens($, clock, seen, 'open-facts', FACTS_DECISION)
+  // Quotes, & and % that a batch file on the way would read again.
+  seen.reply = (question: string) => (question.includes('How many') ? '3 %PATH%' : 'Red "&calc&')
+  seen.isOnPath = false
+  await $.tool.call({ tool: 'Bash', command: 'ospec next' })
+  const answer = 'Which color, red or blue? → Red "&calc&\nHow many items? → 3 %PATH%'
+  expect(seen.runs.filter(run => run.argv.includes('record')).map(run => run.argv)).toEqual([
+    recordRun('open-facts'),
+    recordRun('open-facts', ['node', '/plugins/ospec-workflow/2.212.0/scripts/ospec.js']),
+  ])
+  expect(seen.inputs).toEqual([recordInput(answer, FACTS_DECISION), recordInput(answer, FACTS_DECISION)])
+  expect(seen.envs.filter(env => env !== undefined)).toEqual([{ OSPEC_GATE_DIALOG: '1' }, { OSPEC_GATE_DIALOG: '1' }])
+})
+
+// The folder of the plugin goes in the arguments of node, and a node on the
+// PATH may be a batch file (a shim of a version manager) whose cmd.exe reads
+// them again when it forwards %*: a folder with one of these characters, or
+// a control character, is never run.
+const REREAD = [...'&|<>^%"!()', '\t', '\n', '\r', '\u001b', '\u007f', '\u0085', '\u009b']
+const PLAIN_ROOTS = [
+  ['spaces and letters with a tilde', 'C:\\Users\\Ana María\\.claude\\plugins\\cache\\ospec-tools\\ospec-workflow\\2.212.0'],
+  ['letters with a tilde', '/home/josé/.claude/plugins/cache/ospec-tools/ospec-workflow/2.212.0'],
+  ['spaces', '/home/me/my plugins/ospec-workflow/2.212.0'],
+] as const
+
+function named(char: string): string {
+  return /\p{Cc}/u.test(char) ? `U+${char.codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')}` : char
+}
+
+for (const char of REREAD) {
+  test(`without ospec on the PATH the band does not run the ospec-workflow plugin from a folder with ${named(char)}`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    stateWith(on, `/plugins/a${char}b/ospec-workflow/2.212.0`)
+    seen.isOnPath = false
+    seen.status = status(change('a-change'))
+    await $.session.start(SESSION)
+    await clock.settle()
+    expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN])
+    expect(await band($, 'terminal')).toEqual([])
+  })
+}
+
+for (const char of ['&', '%']) {
+  test(`the answer is not recorded by the ospec-workflow plugin from a folder with ${char}, and the gate stays for the chat`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    stateWith(on, `/plugins/a${char}b/ospec-workflow/2.212.0`)
+    await opens($, clock, seen, 'open-facts', FACTS_DECISION)
+    seen.reply = () => 'Red'
+    // The ospec of the PATH reads, and outlasts the limit on the record.
+    seen.slowOnPath = ['record']
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual(RAN)
+    expect(seen.asks.length).toBe(2)
+    expect(seen.runs.filter(run => run.argv.includes('record')).map(run => run.argv)).toEqual([recordRun('open-facts')])
+    expect(seen.runs.filter(run => run.argv[0] === 'node')).toEqual([])
+    expect(seen.notified).toEqual(['ospec: gate open-facts open on a-change', 'ospec: gate open-facts on a-change left for the chat: ospec did not run'])
+  })
+}
+
+for (const [name, root] of PLAIN_ROOTS) {
+  test(`a folder of the ospec-workflow plugin with ${name} is run by node, for the band and to record`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    stateWith(on, root)
+    seen.isOnPath = false
+    seen.status = status(change('a-change'))
+    const plugin = ['node', `${root}/scripts/ospec.js`]
+    await $.session.start(SESSION)
+    await clock.settle()
+    expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN, [...plugin, 'status', '--json']])
+    expect(await band($, 'terminal')).toEqual(['ospec · a-change'])
+
+    seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+    seen.next = next(FACTS_DECISION)
+    seen.reply = () => 'Red'
+    const answer = 'Which color, red or blue? → Red\nHow many items? → Red'
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual({ ...RAN, context: [resolved('open-facts', answer)] })
+    expect(seen.runs.filter(run => run.argv.includes('record')).map(run => run.argv)).toEqual([recordRun('open-facts'), recordRun('open-facts', plugin)])
+  })
+}
+
+test('without a surface to ask on, as in a -p run, no dialog opens and the gate stays for the chat', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  seen.surfaces = []
+  await $.session.start({ ...SESSION, isInteractive: false })
+  await clock.settle()
+  seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+  seen.next = next(FACTS_DECISION)
+  seen.reply = () => 'Red'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec record intent --change a-change' })).toEqual(RAN)
+  await clock.settle()
+  expect(seen.asks).toEqual([])
+  expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN, STATUS_RUN])
+  expect(seen.notified).toEqual(['ospec: gate open-facts open on a-change'])
+})
+
+for (const isInteractive of [true, false]) {
+  test(`where the surfaces cannot be read, a session that started ${isInteractive ? '' : 'not '}interactive ${isInteractive ? 'asks' : 'does not ask'}`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    seen.surfaces = null
+    await $.session.start({ ...SESSION, isInteractive })
+    await clock.settle()
+    seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+    seen.next = next(FACTS_DECISION)
+    seen.reply = () => 'Answer in the chat'
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec record intent --change a-change' })).toEqual(RAN)
+    expect(seen.asks.length).toBe(isInteractive ? 1 : 0)
+  })
+}
+
+test('no dialog opens for a gate open at the start, behind another gate, of the ambiguous intent or with a text it does not show', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  seen.reply = () => 'Red'
+  seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+  seen.next = next(FACTS_DECISION)
+  await $.session.start(SESSION)
+  await clock.settle()
+  const call = async (...changes: object[]) => {
+    seen.status = status(...changes)
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual(RAN)
+  }
+  // Open at the start: the band shows it.
+  await call(change('a-change', { open_gates: ['open-facts'] }))
+  // Behind open-facts, which next asks about first.
+  await call(change('a-change', { open_gates: ['open-facts', 'user-decision'] }))
+  // The ambiguous intent, which record intent takes in text.
+  seen.next = next({ gate: 'ambiguous-intent', question: 'What must this change achieve?', reason: 'Make it better.' })
+  await call(change('a-change', { open_gates: ['open-facts', 'user-decision'] }), change('b-change', { kind: null, open_gates: ['ambiguous-intent'] }))
+  // An escape sequence or a bidi mark in a text of the gate.
+  for (const [id, reason] of [
+    ['c-change', 'Ship it?\u001b]52;c;eA==\u0007'],
+    ['d-change', 'Ship ‮it?'],
+    ['e-change', 'Ship\u061c it?'],
+    ['f-change', 'Ship\u00ad it?'],
+    ['g-change', 'Ship\u180e it?'],
+    ['h-change', 'Ship it?\u{E0041}'],
+    ['i-change', 'Ship it?\ufe0f'],
+  ]) {
+    seen.next = next({ gate: 'user-decision', question: DECIDE, reason, questions: [reason] })
+    await call(change(id, { open_gates: ['user-decision'] }))
+  }
+  expect(seen.asks).toEqual([])
+  expect(seen.runs.filter(run => run.argv[1] === 'record')).toEqual([])
+})
+
+test('the model\'s own AskUserQuestion passes as it came and records nothing', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  await opens($, clock, seen, 'open-facts', FACTS_DECISION)
+  const asked = { question: 'Which color, red or blue?', header: 'Color', options: [{ label: 'Red' }, { label: 'Blue' }], multiSelect: false }
+  seen.reply = () => 'Blue'
+  expect(await $.tool.call({ tool: 'AskUserQuestion', questions: [asked] })).toEqual({ result: { questions: [asked], answers: { 'Which color, red or blue?': 'Blue' } } })
+  await clock.settle()
+  expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN])
 })

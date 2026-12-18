@@ -129,6 +129,40 @@ test("a user's answer comes from user or user-unverified, in a gate and in the a
   }
 });
 
+// E1.82: the answer the user gave in the dialog of the Claude Code mod
+// ospec-workflow-mod, recorded by the mod under its mark, on any gate that
+// record gate resolves; the ambiguous intent and a retraction stay in text.
+test("[E1.82] user-dialog resolves a gate only with the dialog's mark, and never the ambiguous intent or a retraction", () => {
+  const refusedWith = (fn, cause) =>
+    assert.throws(fn, (error) => error instanceof IddRecordError && error.code === "dialog-refused" && cause.test(error.message), String(cause));
+  const irreversible = recordGate(opened(), { id: "irreversible-operation", action: "open", reason: "drops fax_number" }).state;
+  const asked = recordIntent(null, { ...BUG_INTENT, noOpenFacts: undefined, basis: undefined, openFacts: ["Is an unknown code an error?"] }).state;
+  for (const [open, id] of [[irreversible, "irreversible-operation"], [asked, "open-facts"]]) {
+    const answer = { id, action: "resolve", answer: "Q → Yes", source: "user-dialog" };
+    for (const dialog of [undefined, false, "1"]) {
+      refusedWith(() => recordGate(open, { ...answer, dialog }), /only the dialog of the Claude Code mod ospec-workflow-mod records --source user-dialog/);
+    }
+    for (const view of [{}, { shown: "A" }, { showing: () => "A" }, { shown: "A", showing: () => "B" }]) {
+      assertCode(() => recordGate(open, { ...answer, dialog: true, ...view }), "gate-changed");
+    }
+    const { state, changed } = recordGate(open, { ...answer, dialog: true, shown: "A", showing: (entry) => (entry.id === id ? "A" : "B") });
+    assert.strictEqual(changed, true);
+    const gate = state.gates.find((entry) => entry.id === id);
+    assert.deepStrictEqual([gate.status, gate.source, gate.answer], ["resolved", "user-dialog", "Q → Yes"]);
+    assertValid(state);
+    assertValid({ ...state, gates: state.gates.map((entry) => (entry === gate ? { ...entry, opened_turn: 3, resolved_turn: 3 } : entry)) });
+    assert.strictEqual(recordGate(state, { ...answer, dialog: true }).changed, false, "the same answer again changes nothing");
+    assertCode(() => recordGate(state, { ...answer, source: "user" }), "gate-conflict");
+  }
+
+  const ambiguous = recordIntent(null, { change: "improve-login", ambiguous: true, request: "Improve the login." }).state;
+  refusedWith(
+    () => recordIntent(ambiguous, { change: "improve-login", kind: "bug", summary: "s", acceptance: "a", answer: "x", source: "user-dialog", dialog: true, ...NO_OPEN_FACTS }),
+    /ambiguous-intent takes the user's answer in text/,
+  );
+  refusedWith(() => recordRetract(opened(), { id: "persistent-data", reason: "no data", answer: "No data.", source: "user-dialog" }), /the retraction of persistent-data takes the user's answer in text/);
+});
+
 // ---------------------------------------------------------------------------
 // open facts (REQ-idd-018)
 // ---------------------------------------------------------------------------
