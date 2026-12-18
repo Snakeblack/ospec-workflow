@@ -338,6 +338,7 @@ test("status summarizes each change in id order", () => {
         obligations: { pending: ["repro-test"], satisfied: ["checks-pass"], withdrawn: [] },
         open_gates: [],
         delegated_answers: [],
+        failing_checks: [],
       },
       {
         change: "improve-login",
@@ -349,9 +350,32 @@ test("status summarizes each change in id order", () => {
         obligations: { pending: [], satisfied: [], withdrawn: [] },
         open_gates: ["ambiguous-intent"],
         delegated_answers: [],
+        failing_checks: [],
       },
     ],
   });
+});
+
+test("status names the checks whose last run failed", () => {
+  const run = (id, name, exitCode, purpose = "checks") => ({
+    id, purpose, ...(name ? { name } : {}), command: `npm run ${name || "x"}`, exit_code: exitCode,
+    output_sha256: `sha256:${"0".repeat(64)}`, tree: `sha256:${"1".repeat(64)}`, recorded_at: "t",
+  });
+  const state = recordIntent(null, { change: "fix-it", kind: "bug", summary: "Fix it.", acceptance: "a", ...NO_OPEN_FACTS }).state;
+  const status = (runs) => statusOf([{ ...state, runs }]).changes[0].failing_checks;
+
+  assert.deepStrictEqual(status(undefined), []);
+  assert.deepStrictEqual(status([run("run-1", "test", 1), run("run-2", "lint", 0)]), ["test"]);
+  // The last run of each check decides: one that passes again stops failing.
+  assert.deepStrictEqual(status([run("run-1", "test", 1), run("run-2", "test", 0)]), []);
+  assert.deepStrictEqual(status([run("run-1", "test", 0), run("run-2", "test", 2)]), ["test"]);
+  // Sorted by name, each once.
+  assert.deepStrictEqual(status([run("run-1", "test", 1), run("run-2", "lint", 1), run("run-3", "test", 1)]), ["lint", "test"]);
+  // A red run of an obligation or a counterproof on the base is no check.
+  assert.deepStrictEqual(status([run("run-1", null, 1, "tdd-red-green"), run("run-2", "test", 1, "counterproof"), run("run-3", "test", 0)]), []);
+  // A name no key of the checks can have, such as one a state.yaml brings with
+  // an escape sequence, is left out.
+  assert.deepStrictEqual(status([run("run-1", "lint", 1), run("run-2", "\u001b]52;c;eA==\u0007", 1), run("run-3", "a b", 1), run("run-4", "t\u202e", 1)]), ["lint"]);
 });
 
 test("the work order and gate questions cover the whole catalog", () => {

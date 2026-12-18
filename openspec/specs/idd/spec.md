@@ -764,7 +764,7 @@ reproduce these expectations.
 
 The `ospec` CLI MUST expose `status`, `next` and `record`, each with a `--json`
 output. `status` MUST list each change with its kind, its risk level (REQ-idd-035), its open gates, its
-obligations by status, the ids of its recorded signals and the answers an automatic run recorded (`delegated_answers`, REQ-idd-030), read-only. `record` MUST accept the types `intent`, `signal`, `gate`, `recommendation` (REQ-idd-030), `withdraw`,
+obligations by status, the ids of its recorded signals, the answers an automatic run recorded (`delegated_answers`, REQ-idd-030) and the names of the checks whose last run failed (`failing_checks`, read from the runs of purpose `checks` that `ospec check` records, or an `ospec run` that counts as the only check, only names made of ASCII letters, digits, `_` and `-` as the keys of the checks are, sorted and left out of the JSON when none), read-only. `record` MUST accept the types `intent`, `signal`, `gate`, `recommendation` (REQ-idd-030), `withdraw`,
 `retract` (REQ-idd-006), `risk` (REQ-idd-035) and `impact` (REQ-idd-020), and MUST NOT accept evidence: evidence is recorded only by the CLI
 commands that observe the execution it proves (REQ-idd-007). Every `record`
 MUST be idempotent: repeating it MUST leave `state.yaml` byte-identical, and
@@ -5013,8 +5013,10 @@ MUST return it for each change, and `ospec signals` and every `ospec record`
 on a change with a resolved intent MUST return it beside their `next`, which
 then leaves it out. The text output of `signals`, and of a `record intent`
 that declares a plan, MUST print `; risk <level>` after the `; floor <floor>`
-it prints, which MUST NOT change. The session files of the Stop and
-PreCompact hooks MUST NOT show it. The text output of `status` MUST print
+it prints, which MUST NOT change. The detailed session summary PreCompact
+writes for each open change (`openspec/specs/hooks/spec.md` §4.7) MUST show
+the level alone under `## Risk level`, and `None` for a change whose intent
+is ambiguous; the latest-session file of Stop MUST NOT show it. The text output of `status` MUST print
 `risk: <level>` after the kind of each change, without what sustains it, and
 `risk: -` for a change whose intent is ambiguous. The text output of `record
 risk` MUST print `recorded risk on <id>; risk <level>` when it raises the

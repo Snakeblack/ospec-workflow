@@ -6,6 +6,9 @@
 ## Intent
 feature: Two units.
 
+## Risk level
+standard
+
 ## Pending obligations
 - living-doc
 

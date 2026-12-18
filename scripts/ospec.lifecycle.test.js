@@ -474,7 +474,11 @@ test("[REQ-idd-014] a failing run keeps its whole output in .ospec/runs and clos
 test("[REQ-idd-014] a failing check names the file with its whole output (#511)", (t) => {
   const { root } = project(t, { checks: `checks:\n  test: ${LONG_FAILURE}\n  lint: node -e 0\n` });
   ospec(root, ...OPEN_DOCS);
+  const listed = () => ospec(root, "status", "--json").json.changes[0];
+  assert.ok(!("failing_checks" in listed()), "status leaves the empty list out");
   const failing = ospec(root, "check", "--change", "fix-readme", "--json");
+  // E1.81: status names the check whose last run failed, and only that one.
+  assert.deepStrictEqual(listed().failing_checks, ["test"]);
   const [test_, lint] = failing.json.checks;
   assert.strictEqual(test_.output_file, ".ospec/runs/fix-readme/run-1.log");
   assert.strictEqual(lint.output_file, undefined);

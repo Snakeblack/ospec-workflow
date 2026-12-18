@@ -6,6 +6,9 @@
 ## Intent
 refactor: Rename a helper.
 
+## Risk level
+standard
+
 ## Pending obligations
 - checks-pass
 

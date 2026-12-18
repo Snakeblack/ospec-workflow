@@ -6,6 +6,9 @@
 ## Intent
 refactor: Drop a table.
 
+## Risk level
+standard
+
 ## Pending obligations
 - None
 

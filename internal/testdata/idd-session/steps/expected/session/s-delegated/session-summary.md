@@ -6,6 +6,9 @@
 ## Intent
 docs: Document the page size.
 
+## Risk level
+passive
+
 ## Pending obligations
 - checks-pass
 

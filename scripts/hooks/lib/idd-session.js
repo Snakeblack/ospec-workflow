@@ -11,7 +11,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
-const { ARCHIVE_ROOT, CHANGE_ID_PATTERN, CHANGE_ROOT, GATES, STATE_FILE, validateState } = require("../../lib/idd-contract.js");
+const { ARCHIVE_ROOT, CHANGE_ID_PATTERN, CHANGE_ROOT, GATES, STATE_FILE, riskOf, validateState } = require("../../lib/idd-contract.js");
 const { answerSignalOf, nextForChange } = require("../../lib/idd-next.js");
 
 const CONFIG_FILE = path.posix.join(CHANGE_ROOT, "config.yaml");
@@ -142,6 +142,10 @@ function renderIddSummary(state, nextAction) {
     "",
     "## Intent",
     intent,
+    "",
+    // The level alone, as status prints it (E1.81); none while ambiguous.
+    "## Risk level",
+    riskOf(state)?.level ?? "None",
     "",
     "## Pending obligations",
     renderList(next.pending_obligations.map((obligation) => obligation.id)),

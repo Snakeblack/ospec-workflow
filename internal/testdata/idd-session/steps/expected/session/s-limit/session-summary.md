@@ -6,6 +6,9 @@
 ## Intent
 bug: Fix the auth check.
 
+## Risk level
+high
+
 ## Pending obligations
 - boundary-tests
 - trust-review

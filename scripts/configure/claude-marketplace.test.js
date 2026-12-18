@@ -191,7 +191,9 @@ test("the marketplace publishes the mod as a second plugin with the main version
   assert.equal(result.modDir, path.join(result.outDir, "plugins", MOD_NAME));
   const manifest = readJson(path.join(result.modDir, ".claude-plugin", "plugin.json"));
   assert.deepEqual(manifest, { ...own, version: "9.8.7", dependencies: ["ospec-workflow"] });
-  for (const file of [path.join("hooks", "hooks.json"), path.join("hooks", "register.ts")]) {
+  // E1.81: the types contract the manifest names is published with the module.
+  assert.equal(manifest.types, "./types/index.d.ts");
+  for (const file of [path.join("hooks", "hooks.json"), path.join("hooks", "register.ts"), path.join("types", "index.d.ts")]) {
     assert.equal(fs.readFileSync(path.join(result.modDir, file), "utf8"), fs.readFileSync(path.join(MOD_SOURCE, file), "utf8"), file);
   }
   assert.equal(fs.readFileSync(path.join(result.modDir, "LICENSE"), "utf8"), "MIT License\n");

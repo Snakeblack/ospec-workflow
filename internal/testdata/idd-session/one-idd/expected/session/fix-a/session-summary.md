@@ -6,6 +6,9 @@
 ## Intent
 bug: Fix the last page.
 
+## Risk level
+standard
+
 ## Pending obligations
 - repro-test
 - checks-pass

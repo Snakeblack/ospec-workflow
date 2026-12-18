@@ -6,6 +6,9 @@
 ## Intent
 feature: Add a column.
 
+## Risk level
+high
+
 ## Pending obligations
 - migration-compat-and-test
 - checks-pass

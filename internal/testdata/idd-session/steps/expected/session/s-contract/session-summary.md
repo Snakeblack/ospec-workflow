@@ -6,6 +6,9 @@
 ## Intent
 feature: Change the API.
 
+## Risk level
+high
+
 ## Pending obligations
 - contract-spec-and-test
 - checks-pass

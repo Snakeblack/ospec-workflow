@@ -6,6 +6,9 @@
 ## Intent
 refactor: All done.
 
+## Risk level
+standard
+
 ## Pending obligations
 - None
 

@@ -6,6 +6,9 @@
 ## Intent
 feature: Add a tdd unit.
 
+## Risk level
+standard
+
 ## Pending obligations
 - tdd-red-green
 - checks-pass

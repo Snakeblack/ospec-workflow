@@ -456,6 +456,24 @@ function idsWithStatus(state, status) {
     .map((obligation) => obligation.id);
 }
 
+// The checks whose last run failed, by name: the runs of purpose `checks`,
+// which ospec check records, as does an ospec run whose command is the only
+// check (E4.15). Only a name a key of the checks in idd/config.yaml can have
+// counts: state.yaml comes with the repository, and a reader of status may
+// show the name in a terminal. Compact JSON leaves the empty list out.
+const CHECK_NAME = /^[A-Za-z0-9_-]+$/;
+
+function failingChecks(state) {
+  const last = new Map();
+  for (const run of state.runs || []) {
+    if (run.purpose === "checks" && typeof run.name === "string" && CHECK_NAME.test(run.name)) last.set(run.name, run);
+  }
+  return [...last.values()]
+    .filter((run) => run.exit_code !== 0)
+    .map((run) => run.name)
+    .sort();
+}
+
 function statusOf(states) {
   const changes = [...states]
     .sort((left, right) => (left.change < right.change ? -1 : left.change > right.change ? 1 : 0))
@@ -478,6 +496,7 @@ function statusOf(states) {
       // Each answer an automatic run recorded (REQ-idd-030); compact JSON
       // leaves the empty list out.
       delegated_answers: delegatedAnswers(state),
+      failing_checks: failingChecks(state),
     }));
   return { changes };
 }

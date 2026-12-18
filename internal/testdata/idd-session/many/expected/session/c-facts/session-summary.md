@@ -6,6 +6,9 @@
 ## Intent
 feature: Discount codes.
 
+## Risk level
+standard
+
 ## Pending obligations
 - checks-pass
 
