@@ -7,11 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.213.0] - 2026-12-18
+
 ### Added
 - El mod ospec-workflow-mod abre en un diálogo de Claude Code el gate que queda abierto y registra la respuesta del usuario con la fuente nueva user-dialog, que el CLI acepta solo desde la llamada del mod (gate-dialog-provenance)
+  - **El diálogo**: en una sesión con interfaz, tras una llamada Bash que ejecuta `ospec` y deja un gate recién abierto, el mod hace un `$.ui.ask` por pregunta del CLI antes de que el modelo lea el resultado. En `open-facts` y `user-decision` ofrece la recomendación; en los gates de aprobación, solo `Yes`; en todos, `Answer in the chat` y texto libre en Other. Al grabar, el resultado vuelve con las líneas pregunta → respuesta y la banda se relee
+  - **La fuente `user-dialog`**: el CLI la acepta solo en `record gate --resolve`, con `OSPEC_GATE_DIALOG=1` en el entorno de la llamada del mod y con `--stdin`, que trae la respuesta y lo que mostró el diálogo como JSON; los argumentos solo llevan ids. Sin la marca responde `dialog-refused`, y en la intención ambigua y en las retracciones la rechaza siempre. La valla de turnos no la rebaja y el estado no gana campos
+  - **Lo que no se graba**: Esc, `Answer in the chat`, una respuesta por inactividad (`afkTimeoutMs`), una sesión `-p`, otra respuesta que `Yes` en un gate de aprobación, un texto con un carácter de control, de formato o invisible, y un gate que cambió entre el diálogo y el registro (`gate-changed`, comparado en la misma escritura bloqueada). En esos casos el gate se queda para el chat con el aviso `ospec: gate <gate> on <change> left for the chat: <motivo>`
+  - **El guard**: una regla DENY, en Node y en `internal/rules/rules.json` para Go, deniega al agente una orden que pase `--source user-dialog` o asigne `OSPEC_GATE_DIALOG`. Un script u otro rodeo todavía puede falsificar las dos, el mismo límite que ADR 0013, y la documentación lo dice
+  - **Seguimiento** (gate-dialog-follow-ups): el respaldo `node <raíz>/scripts/ospec.js` ya no corre cuando la carpeta del plugin lleva `& | < > ^ % " ! ( )` o un carácter de control, que un `node` por lotes de Windows volvería a leer: no hay banda y el gate se queda para el chat. Siguen sin verificar en vivo un shim por lotes de `node` en Windows y lo que solo se ve en una sesión interactiva (sección 10 de `docs/target-capabilities.md`)
 
 ### Changed
 - El roadmap gana E1.157 auto-turn-idle-cap, detrás de E1.82, y recoge el orden de la superficie de edición de E4.13, E1.85 y E1.87 en modo auto (auto-turn-idle-cap-roadmap)
+
+**Verificación directa**: `node scripts/check.js` (5556 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release`, la puerta de Go, `claude plugin test` del mod en Claude Code 2.1.346 (66 pasando, 0 fallos) y las tres revisiones de confianza de E1.82, aprobadas con sus 6 hallazgos corregidos y validados.
 
 ## [2.212.0] - 2026-12-18
 
