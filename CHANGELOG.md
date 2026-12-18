@@ -7,8 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.214.0] - 2026-12-18
+
 ### Added
 - Un turno de ospec auto se corta por inactividad de su transcripción, con un tope duro alto de último recurso, y un turno cortado que avanzó el cambio o el árbol no cuenta como error del host (auto-turn-idle-cap)
+  - **Los topes**: el tope fijo de 60 minutos medía cuánto duraba un turno, no si estaba atascado, y en E1.82 cortó dos turnos que trabajaban. Ahora un turno se corta cuando su transcripción lleva 15 minutos sin crecer, solo en Claude Code, cuyo stream-json escribe un latido cada 30 s con un Agent o un Bash en curso, o pasados 240 minutos en cualquier host. El error del turno dice qué tope saltó (`no output for <N> minutes` o `past the turn's limit of <M> minutes`)
+  - **Las opciones**: `ospec auto start --turn-idle-minutes <n> --turn-max-minutes <n>` (enteros desde 1; la inactividad, menor que el tope si se pasan los dos). `run.json` las guarda solo si se pasan, `resume` las conserva sin cambiarlas y una ejecución anterior sin ellas usa los valores de su host. `--turn-idle-minutes` activa la inactividad en cualquier host
+  - **El corte con avance**: un turno cortado cuya huella (el `state.yaml` del cambio, `git status` y `git diff HEAD`) cambió no cuenta como error del host. Pone a 0 los errores seguidos y los turnos sin avance, y la ejecución lo dice en una línea. Uno sin avance suma un error como antes, y un primer turno cortado sin sesión sigue parando la ejecución. El mensaje a la sesión no cambia. REQ-idd-031 y la documentación de `ospec auto` lo recogen
+  - **Seguimiento** (auto-turn-cut-escalation): un corte o un `ospec auto stop` manda SIGTERM. Si el proceso no cierra en 5 s, recibe SIGKILL, y 2 s después el turno acaba sin su `close` y suelta los pipes que retiene un descendiente, así que un CLI que ignora SIGTERM ya no deja la ejecución `running` para siempre. Las lecturas de git del conductor llevan un búfer de 64 MiB, y una lectura de la huella que falla o desborda no prueba avance: el corte cuenta como error del host. Matar el grupo o el árbol de procesos queda fuera, porque cambia cómo llega Ctrl-C al hijo
+
+### Changed
+- El roadmap marca E1.157 como hecho, con lo que se decidió en su gate `open-facts`, respondido en el diálogo de `ospec-workflow-mod` con la fuente `user-dialog`
+
+**Verificación directa**: `node scripts/check.js` (5564 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release` y una revisión independiente de fiabilidad en tiempo de ejecución, cuyo único hallazgo (WARNING) se corrigió en el seguimiento.
 
 ## [2.213.0] - 2026-12-18
 
