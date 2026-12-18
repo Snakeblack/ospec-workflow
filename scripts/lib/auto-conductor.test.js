@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const { resumeRun, startRun, stopRun } = require("./auto-conductor.js");
+const { blockQuestions, resumeRun, startRun, stopRun } = require("./auto-conductor.js");
 const { createHost } = require("./auto-hosts.js");
 const { REQUESTS_FILE, callKey } = require("./auto-permission.js");
 const { readRun, runDir, runIsRunning } = require("./auto-run.js");
@@ -26,6 +26,8 @@ const session = (root, ...args) => {
   return result;
 };
 const OPEN_DOCS = (change, summary, ...facts) => ["record", "intent", "--change", change, "--kind", "docs", "--summary", summary, "--acceptance", "Done.", ...(facts.length ? facts.flatMap((fact) => ["--open-fact", fact]) : ["--no-open-facts", "--basis", "The request fixes every behavior."])];
+// The options a session gives the open facts it asked, keyed by their number (E1.158).
+const OPTIONS = (...options) => options.flatMap((option) => ["--option", option]);
 const closeChange = (root, change) => {
   assert.equal(session(root, "check", "--change", change, "--json").json.verdict, "ready");
   session(root, "close", "--change", change);
@@ -94,13 +96,11 @@ function claudeProcess(turns, calls) {
   };
 }
 
-test("[REQ-idd-031] a run works each item in a new session, answers open-facts from the recommendations and commits each closed change", async (t) => {
+test("[REQ-idd-031] a run works each item in a new session, answers open-facts with the recommended options and commits each closed change", async (t) => {
   const { root, git } = runProject(t);
   const host = scriptedHost([
     ({ root: cwd }) => {
-      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.", "Is the old spelling kept as an alias?", "Is the fix listed in the changelog?"));
-      session(cwd, "record", "recommendation", "--change", "fix-readme", "--gate", "open-facts", "--question", "1", "--answer", "No alias.");
-      session(cwd, "record", "recommendation", "--change", "fix-readme", "--gate", "open-facts", "--question", "2", "--answer", "Yes, under Fixed.");
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.", "Is the old spelling kept as an alias?", "Is the fix listed in the changelog?"), ...OPTIONS("1=No alias: nobody links to it", "1=An alias: old links work", "2=Yes, under Fixed: it lists every fix", "2=Not listed: no behavior changes"));
     },
     ({ root: cwd }) => {
       writeFile(cwd, "src/pages.txt", "2");
@@ -128,21 +128,21 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts f
 
   // Each item starts with the brief in a new session; the delegated answer resumes the same one.
   assert.match(host.prompts[0].prompt, /^Fix the typo of the README\.\n\nThis request runs inside the automatic ospec run auto-/);
-  assert.match(host.prompts[0].prompt, /ospec record recommendation/);
+  assert.match(host.prompts[0].prompt, /\n- Give each question you ask its options when you ask it, 2 to 4 with your recommended one first and each with its why: `--option` on `ospec record intent`/);
   assert.match(host.prompts[0].prompt, /\n- If a problem of the task or of the environment that you cannot solve stops you \(a missing credential, tool or file, or a check that fails for a cause outside the change\), run `ospec auto alert --reason "<the problem>"` and end your turn/);
   assert.deepEqual(host.prompts.map((entry) => entry.sessionId), [null, "s-1", null]);
-  assert.match(host.prompts[1].prompt, /answered open-facts with your recommendations/);
+  assert.match(host.prompts[1].prompt, /answered open-facts with the option you recommended for each question/);
   // The brief names the item's turns, and each message of the conductor's own what is left of them.
   assert.ok(host.prompts[0].prompt.endsWith("\n- This item has at most 30 turns left, this one included."), host.prompts[0].prompt);
   assert.ok(host.prompts[1].prompt.endsWith("succeeds.\n\nThis item has at most 29 turns left, this one included."), host.prompts[1].prompt);
   assert.ok(host.prompts[2].prompt.endsWith("\n- This item has at most 30 turns left, this one included."), "each item has its own turns");
   const archived = fs.readdirSync(path.join(root, "idd", "archive")).find((name) => name.endsWith("-fix-readme"));
   const gate = JSON.parse(fs.readFileSync(path.join(root, "idd", "archive", archived, "state.yaml"), "utf8")).gates[0];
-  assert.deepEqual([gate.source, gate.run], ["delegated", run.id]);
+  assert.deepEqual([gate.source, gate.run, gate.answer], ["delegated", run.id, "Is the old spelling kept as an alias? → No alias: nobody links to it\nIs the fix listed in the changelog? → Yes, under Fixed: it lists every fix"]);
 
   assert.deepEqual(events.filter((line) => !line.startsWith("run ")), [
     "item 1/2 started: Fix the typo of the README.",
-    "item 1/2: open-facts answered from the recommendations",
+    "item 1/2: open-facts answered with the recommended options",
     `item 1/2 closed: fix-readme (2 turns, $0.02), commit ${run.items[0].commit.slice(0, 7)}`,
     "item 2/2 started: Fix the notes.",
     `item 2/2 closed: fix-notes (1 turns, $0.03), commit ${run.items[1].commit.slice(0, 7)}`,
@@ -367,19 +367,40 @@ test("[REQ-idd-031] a FIFO the session leaves as the request file, or names in a
   assert.equal(host.prompts.length, 3, "neither FIFO blocked the run nor hung it");
 });
 
-test("[REQ-idd-031] open-facts with a question without recommendation blocks the run with its cause", async (t) => {
+test("[REQ-idd-031] open-facts with a question without options blocks the run with its cause", async (t) => {
   const { root } = runProject(t);
   const host = scriptedHost([
     ({ root: cwd }) => {
-      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.", "Is the old spelling kept?", "Is it in the changelog?"));
-      session(cwd, "record", "recommendation", "--change", "fix-readme", "--gate", "open-facts", "--question", "1", "--answer", "No.");
-      session(cwd, "record", "recommendation", "--change", "fix-readme", "--gate", "open-facts", "--question", "2", "--none");
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.", "Is the old spelling kept?", "Is it in the changelog?"), ...OPTIONS("1=No: nobody links to it", "1=Yes: old links work"));
     },
   ]);
   const run = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host) });
   assert.equal(run.status, "blocked");
-  assert.deepEqual([run.block.gate, run.block.cause, run.block.questions], ["open-facts", "a question has no recommendation", ["Is the old spelling kept?", "Is it in the changelog?"]]);
+  assert.deepEqual([run.block.gate, run.block.cause, run.block.questions], ["open-facts", "a question has no options", ["Is the old spelling kept?", "Is it in the changelog?"]]);
+  // The question that has options keeps them on the block (E1.158).
+  assert.deepEqual(run.block.options, [{ question: "Is the old spelling kept?", options: [{ label: "No", why: "nobody links to it" }, { label: "Yes", why: "old links work" }] }]);
   assert.equal(stateOf(root, "fix-readme").gates[0].status, "open");
+});
+
+test("[E1.158] a block on a question with options keeps them, and the run shows them under it, the recommended one first", async (t) => {
+  const { root } = runProject(t);
+  const host = scriptedHost([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "user-decision", "--open", "--reason", "Ship it today?", ...OPTIONS("Today: the fix is ready", "Tomorrow: after the review"));
+    },
+  ]);
+  const events = [];
+  const run = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host, events) });
+  assert.equal(run.status, "blocked");
+  const options = [{ question: "Ship it today?", options: [{ label: "Today", why: "the fix is ready" }, { label: "Tomorrow", why: "after the review" }] }];
+  assert.deepEqual([run.block.gate, run.block.questions, run.block.options], ["user-decision", ["Ship it today?"], options]);
+  const shown = ["  - Ship it today?", "      (recommended) Today: the fix is ready", "      Tomorrow: after the review"];
+  const at = events.indexOf(shown[0]);
+  assert.deepEqual(events.slice(at, at + 3), shown, events.join("\n"));
+  assert.deepEqual(blockQuestions(run.block), shown);
+  // A block written without options shows its questions alone.
+  assert.deepEqual(blockQuestions({ gate: "irreversible-operation", questions: ["Drop the pages?"] }), ["  - Drop the pages?"]);
 });
 
 test("[REQ-idd-031] stop ends the turn in progress and leaves the run stopped, and resume continues the same session", async (t) => {
@@ -817,8 +838,7 @@ test("[REQ-idd-031] on a host whose end-of-turn hook does not run headless the c
   const { root } = runProject(t);
   const host = scriptedHost([
     ({ root: cwd }) => {
-      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.", "Is the old spelling kept as an alias?"));
-      session(cwd, "record", "recommendation", "--change", "fix-readme", "--gate", "open-facts", "--question", "1", "--answer", "No alias.");
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.", "Is the old spelling kept as an alias?"), ...OPTIONS("1=No alias: nobody links to it", "1=An alias: old links work"));
     },
     ({ root: cwd }) => {
       writeFile(cwd, "src/pages.txt", "2");

@@ -22,6 +22,9 @@ const {
   IMPACTS,
   INTENT_KINDS,
   OBLIGATIONS,
+  OPTIONS_MAX,
+  OPTIONS_MIN,
+  OPTION_GATES,
   RECORDED_IMPACTS,
   REFERENCE_KINDS,
   RAISED_RISK_LEVELS,
@@ -33,10 +36,11 @@ const {
   USER_DECISION_GATE,
   USER_SOURCES,
   canWithdraw,
-  currentRecommendations,
+  currentOptions,
   gateQuestions,
   isAutoRunId,
   isIntentAmbiguous,
+  optionText,
   riskOf,
   riskyFeature,
   signalGaps,
@@ -175,9 +179,104 @@ function questionsOf(facts) {
   return facts?.open || (facts?.coverage || []).flatMap((entry) => (entry.question ? [entry.question] : []));
 }
 
+// Records the facts, and opens open-facts when they ask: returns the entry it
+// opened, or null.
 function applyFacts(state, facts) {
   state.facts = facts;
-  if (questionsOf(facts).length > 0) state.gates.push({ id: "open-facts", status: "open" });
+  if (questionsOf(facts).length === 0) return null;
+  const gate = { id: "open-facts", status: "open" };
+  state.gates.push(gate);
+  return gate;
+}
+
+// An option of a question (E1.158): "<label>: <why>" on one line, split at
+// the first colon a space follows, so a label may hold a time or a URL.
+function parseOption(raw) {
+  const text = String(raw).trim();
+  if (/[\r\n\u2028\u2029]/.test(text)) refuse("options-invalid", `an option is one line, got ${JSON.stringify(text)}`);
+  const split = /:\s/.exec(text);
+  const label = split ? text.slice(0, split.index).trim() : "";
+  const why = split ? text.slice(split.index + split[0].length).trim() : "";
+  if (label === "" || why === "") refuse("options-invalid", `an option is "<label>: <why>", the answer and why it fits, got ${JSON.stringify(text)}`);
+  return { label, why };
+}
+
+/**
+ * The options of the questions `asks` lists as { key, question } (E1.158):
+ * each raw value is "<key>=<label>: <why>" when `keyed`, else
+ * "<label>: <why>" for the one question. Each question with options holds
+ * OPTIONS_MIN to OPTIONS_MAX, no two labels alike but for case, in the order
+ * given: the first is the recommended one. Returned in question order.
+ */
+function questionOptions(asks, raw, { keyed }) {
+  const given = new Map();
+  for (const value of raw) {
+    let text = String(value);
+    let asked = asks[0];
+    if (keyed) {
+      const at = text.indexOf("=");
+      if (at === -1) refuse("options-invalid", `--option of record intent names its question: <category or number>=<label>: <why>, got ${JSON.stringify(text)}`);
+      const key = text.slice(0, at).trim();
+      text = text.slice(at + 1);
+      asked = asks.find((entry) => entry.key === key);
+      if (!asked) {
+        refuse("options-invalid", asks.length === 0
+          ? "record intent asks no question: --option goes with the --open-fact it answers"
+          : `--option names ${JSON.stringify(key)}, which no --open-fact asks: name ${asks.map((entry) => entry.key).join(", ")}`);
+      }
+    }
+    given.set(asked.question, [...(given.get(asked.question) || []), parseOption(text)]);
+  }
+  return asks.flatMap(({ question }) => {
+    const options = given.get(question);
+    if (!options) return [];
+    if (options.length < OPTIONS_MIN || options.length > OPTIONS_MAX) {
+      refuse("options-invalid", `${JSON.stringify(question)} has ${options.length} ${options.length === 1 ? "option" : "options"}: give it ${OPTIONS_MIN} to ${OPTIONS_MAX}`);
+    }
+    const labels = new Set();
+    for (const { label } of options) {
+      if (labels.has(label.toLowerCase())) refuse("options-invalid", `${JSON.stringify(question)} repeats the option ${JSON.stringify(label)}`);
+      labels.add(label.toLowerCase());
+    }
+    return [{ question, options }];
+  });
+}
+
+// The questions of declared facts with the key --option names them by: the
+// category of a feature, or the number of an open fact from 1, as next lists
+// them.
+function factKeys(facts) {
+  if (Array.isArray(facts?.coverage)) return facts.coverage.flatMap((entry) => (entry.question ? [{ key: entry.category, question: entry.question }] : []));
+  return (facts?.open || []).map((question, at) => ({ key: String(at + 1), question }));
+}
+
+// Puts the options of record intent on the open-facts entry its write opened
+// (E1.158); without one they have no question to go with.
+function attachOptions(next, facts, raw, opened) {
+  if (!raw?.length) return;
+  const options = questionOptions(factKeys(facts), raw, { keyed: true });
+  if (!opened) refuse("gate-not-open", "this record intent opens no open-facts question: the options of the questions already answered stay as they were");
+  opened.options = options;
+}
+
+// The options the same intent gives again while open-facts waits for the
+// user (E1.158): each question it names takes them in place of the ones it
+// had, and the others keep theirs.
+function replaceOptions(state, facts, raw) {
+  const asks = factKeys(facts);
+  const given = questionOptions(asks, raw, { keyed: true });
+  // The open entry takes them; a replay after the answer changes nothing.
+  let index = state.gates.findIndex((gate) => gate.id === "open-facts" && gate.status === "open");
+  const open = index !== -1;
+  if (!open) index = state.gates.findLastIndex((gate) => gate.id === "open-facts");
+  const kept = new Map((index === -1 ? [] : state.gates[index].options || []).map((entry) => [entry.question, entry]));
+  for (const entry of given) kept.set(entry.question, entry);
+  const options = asks.flatMap(({ question }) => (kept.has(question) ? [kept.get(question)] : []));
+  if (index !== -1 && sameJson(options, state.gates[index].options)) return unchanged(state);
+  if (!open) refuse("gate-not-open", "open-facts is not open: the options of the questions already answered stay as they were");
+  const next = structuredClone(state);
+  next.gates[index].options = options;
+  return { state: next, changed: true };
 }
 
 /**
@@ -222,6 +321,7 @@ function extendCoverage(state, input, risk) {
       : `the change touches a UI file: ${asked.join(", ")} joins the feature, and the questions already answered keep their answer`;
     next.gates.push({ id: "open-facts", status: "open", reason });
   }
+  attachOptions(next, facts, input.options, asked.length > 0 ? next.gates.at(-1) : null);
   return { state: next, changed: true };
 }
 
@@ -275,6 +375,7 @@ function raiseIntent(state, input) {
   // even a question answered for the lower kind.
   const asks = input.kind === "feature" ? questionsOf(facts).length > 0 : questionsOf(facts).some((question) => !asked.has(question));
   if (asks) next.gates.push({ id: "open-facts", status: "open" });
+  attachOptions(next, facts, input.options, asks ? next.gates.at(-1) : null);
   return { state: next, changed: true };
 }
 
@@ -292,7 +393,8 @@ function recordIntent(state, input = {}) {
       }
       const candidate = resolvedIntent({ ...rest, request, requested_at: state.intent.requested_at });
       const repeated = !input.ambiguous && sameJson(candidate, state.intent);
-      if (repeated && sameFacts(state, input)) return unchanged(state);
+      // The same intent may give its questions their options again (E1.158).
+      if (repeated && sameFacts(state, input)) return input.options?.length ? replaceOptions(state, state.facts, input.options) : unchanged(state);
       if (repeated && input.kind === "feature" && Array.isArray(state.facts?.coverage)) return extendCoverage(state, input, unaskedRisk(state));
       refuse("intent-conflict", `change ${state.change} already has a different resolved intent`);
     }
@@ -316,7 +418,7 @@ function recordIntent(state, input = {}) {
     gate.answer = input.answer;
     gate.source = input.source;
     if (input.recordedAt) gate.resolved_at = input.recordedAt;
-    applyFacts(next, facts);
+    attachOptions(next, facts, input.options, applyFacts(next, facts));
     addSignal(next, { id: "always", reason: ALWAYS_REASON, source: "declaration" });
     return { state: next, changed: true };
   }
@@ -350,7 +452,7 @@ function recordIntent(state, input = {}) {
     validateResolvedIntent(input);
     const facts = factsFor(input);
     next.intent = resolvedIntent({ ...input, requested_at: input.recordedAt });
-    applyFacts(next, facts);
+    attachOptions(next, facts, input.options, applyFacts(next, facts));
     addSignal(next, { id: "always", reason: ALWAYS_REASON, source: "declaration" });
   }
   return { state: next, changed: true };
@@ -429,7 +531,7 @@ function recordRisk(state, { level, reason } = {}) {
   return { state: next, changed: true };
 }
 
-function recordGate(state, { id, action, reason, answer, source, recordedAt, run, registered, turn, dialog, shown, showing } = {}) {
+function recordGate(state, { id, action, reason, options, answer, source, recordedAt, run, registered, turn, dialog, shown, showing } = {}) {
   requireOpen(state);
   if (!GATES.includes(id)) refuse("unknown-gate", `unknown gate: ${id}`);
   if (id === "ambiguous-intent") {
@@ -456,6 +558,13 @@ function recordGate(state, { id, action, reason, answer, source, recordedAt, run
   if (id === ABANDON_GATE && action === "open") {
     refuse("gate-managed-by-abandon", "abandon is opened by ospec abandon, which takes the reason and the change that replaces this one");
   }
+  // Only the agent's own question takes options here; the open facts take
+  // theirs on record intent (E1.158).
+  if (options?.length && !(action === "open" && id === USER_DECISION_GATE)) {
+    refuse("options-invalid", id === "open-facts"
+      ? 'the open facts take their options on record intent: --option <category or number>="<label>: <why>"'
+      : `only record gate --gate ${USER_DECISION_GATE} --open takes --option: ${action === "open" ? `resolving ${id} approves what it asks` : "the answer names the option the user chose"}`);
+  }
   // review-limit, checks-changed, contract-removal, irreversible-operation
   // and adr-amend-or-contradict repeat, one entry per authorized review
   // (REQ-idd-016), approved set of checks or of removed lines, set of
@@ -467,7 +576,7 @@ function recordGate(state, { id, action, reason, answer, source, recordedAt, run
 
   if (action === "open") {
     if (id === IRREVERSIBLE_GATE) return openIrreversible(state, reason);
-    if (id === USER_DECISION_GATE) return openUserDecision(state, reason);
+    if (id === USER_DECISION_GATE) return openUserDecision(state, reason, options);
     if (existing) return unchanged(state);
     const next = structuredClone(state);
     const gate = { id, status: "open" };
@@ -494,11 +603,12 @@ function recordGate(state, { id, action, reason, answer, source, recordedAt, run
         ? `gate ${id} is already resolved with the same answer from source ${declared}`
         : `gate ${id} is already resolved with a different answer`);
     }
+    if (OPTION_GATES.includes(id)) requireNamedOption(state, existing, answer);
     // The dialog's answer approves what the dialog showed: the record names it
     // (`shown`), and `showing` gives what next shows of the gate now, in the
     // same locked write, so a change in between widens nothing (E1.82).
     if (source === DIALOG_SOURCE && (typeof shown !== "string" || typeof showing !== "function" || shown !== showing(existing))) {
-      refuse("gate-changed", `gate ${id} is not what the dialog showed: its question, reason, questions or replacement changed since, or the record names nothing it showed`);
+      refuse("gate-changed", `gate ${id} is not what the dialog showed: its question, reason, questions, options or replacement changed since, or the record names nothing it showed`);
     }
     const next = structuredClone(state);
     const gate = next.gates[index];
@@ -515,14 +625,15 @@ function recordGate(state, { id, action, reason, answer, source, recordedAt, run
 }
 
 // A delegated answer (REQ-idd-030): the conductor of the automatic run `run`
-// resolves a delegable gate with the recommendation of each question, after
-// the session's turn ended, so the model never answers its own question. The
-// CLI writes the answer from the recommendations; a replay by the same run
-// changes nothing. `registered` says whether the run is recorded as running in
-// .ospec/auto (REQ-idd-031).
+// resolves a delegable gate with the option the model recommended for each
+// question, after the session's turn ended, so the model never answers its
+// own question. The CLI writes the answer, and keeps it as `recommendations`,
+// which the CLI of an earlier version reads too; a replay by the same run
+// changes nothing. `registered` says whether the run is recorded as running
+// in .ospec/auto (REQ-idd-031).
 function resolveDelegated(state, index, { id, answer, run, registered, turn, recordedAt }) {
   const refused = (cause) => refuse("delegation-refused", cause);
-  if (answer !== undefined) refused("a delegated answer is written from the recommendations: pass no --answer");
+  if (answer !== undefined) refused("a delegated answer is written from the recommended options: pass no --answer");
   if (!DELEGABLE_GATES.includes(id)) refused(`gate ${id} takes only the user's answer: a delegated answer resolves only ${DELEGABLE_GATES.join(", ")}`);
   if (run === undefined || run === "") refused("a delegated answer is recorded only inside an automatic run: OSPEC_AUTO_RUN is not set");
   if (!isAutoRunId(run)) refused(`OSPEC_AUTO_RUN must name the run as a kebab-case id of at most 64 characters, got ${JSON.stringify(run)}`);
@@ -533,11 +644,13 @@ function resolveDelegated(state, index, { id, answer, run, registered, turn, rec
     if (existing.source === DELEGATED_SOURCE && existing.run === run) return unchanged(state);
     refuse("gate-conflict", `gate ${id} is already resolved from source ${existing.declared_source ?? existing.source}`);
   }
+  // The recommended option of each question is its first, with its why
+  // (E1.158).
   const questions = gateQuestions(state, existing);
-  const recommended = new Map(currentRecommendations(state, existing).filter((entry) => entry.none !== true).map((entry) => [entry.question, entry.answer]));
+  const recommended = new Map(currentOptions(state, existing).map(({ question, options }) => [question, optionText(options[0])]));
   const missing = questions.flatMap((question, at) => (recommended.has(question) ? [] : [at + 1]));
   if (missing.length > 0) {
-    refused(`${missing.length === 1 ? "question" : "questions"} ${missing.join(", ")} of ${id} ${missing.length === 1 ? "has" : "have"} no recommendation: only the user answers ${missing.length === 1 ? "it" : "them"}`);
+    refused(`${missing.length === 1 ? "question" : "questions"} ${missing.join(", ")} of ${id} ${missing.length === 1 ? "has" : "have"} no options: only the user answers ${missing.length === 1 ? "it" : "them"}`);
   }
   if (turn === null || turn === undefined) refused("no turn count in .ospec/turns: no end-of-turn hook ran in this workspace, so no turn end separates the question from its answer");
   if (!Object.hasOwn(existing, "opened_turn")) refused(`gate ${id} keeps no turn of its opening, so no turn end can separate the question from its answer`);
@@ -550,35 +663,6 @@ function resolveDelegated(state, index, { id, answer, run, registered, turn, rec
   gate.source = DELEGATED_SOURCE;
   gate.run = run;
   if (recordedAt) gate.resolved_at = recordedAt;
-  return { state: next, changed: true };
-}
-
-// The answer the model recommends for question `question` of the open gate
-// `gate`, numbered from 1 as next lists them, or `none` when it recommends
-// none (REQ-idd-030). Recording it again replaces it while the gate is open;
-// the turn fence does not count it as a change of the gate.
-function recordRecommendation(state, { gate: id, question, answer, none = false } = {}) {
-  requireOpen(state);
-  if (!GATES.includes(id)) refuse("unknown-gate", `unknown gate: ${id}`);
-  const index = state.gates.findIndex((gate) => gate.id === id && gate.status === "open");
-  if (index === -1) {
-    const answered = state.gates.some((gate) => gate.id === id);
-    refuse("gate-not-open", answered ? `gate ${id} is already answered: its recommendations stay as they were` : `gate ${id} is not open`);
-  }
-  if (none === (answer !== undefined)) refuse("recommendation-required", "a recommendation is an answer, or none when no answer is recommended");
-  if (!none) requireText(answer, "recommendation-required", "a recommended answer must be text");
-  const questions = gateQuestions(state, state.gates[index]);
-  if (!Number.isSafeInteger(question) || question < 1 || question > questions.length) {
-    refuse("invalid-question", `gate ${id} asks ${questions.length} ${questions.length === 1 ? "question" : "questions"}: pass --question from 1 to ${questions.length}`);
-  }
-  const text = questions[question - 1];
-  const entry = none ? { question: text, none: true } : { question: text, answer };
-  const kept = new Map(currentRecommendations(state, state.gates[index]).map((item) => [item.question, item]));
-  kept.set(text, entry);
-  const recommendations = questions.flatMap((item) => (kept.has(item) ? [kept.get(item)] : []));
-  if (sameJson(recommendations, state.gates[index].recommendations)) return unchanged(state);
-  const next = structuredClone(state);
-  next.gates[index].recommendations = recommendations;
   return { state: next, changed: true };
 }
 
@@ -707,18 +791,56 @@ function openIrreversible(state, reason) {
 }
 
 // user-decision asks the user one question no other gate asks (E1.112), its
-// reason: an open one asked again changes nothing, another question waits
+// reason, with its options when given (E1.158): an open one asked again
+// changes nothing but the options it gives again, another question waits
 // until the user answers it, and an answered one opens a new entry.
-function openUserDecision(state, reason) {
+function openUserDecision(state, reason, raw) {
   requireText(reason, "reason-required", `gate ${USER_DECISION_GATE} needs the question it asks the user, as --reason`);
-  const open = state.gates.find((gate) => gate.id === USER_DECISION_GATE && gate.status === "open");
-  if (open) {
-    if (open.reason === reason) return unchanged(state);
-    refuse("gate-open", `gate ${USER_DECISION_GATE} already waits for the user's answer to: ${open.reason}`);
+  const options = raw?.length ? questionOptions([{ question: reason }], raw, { keyed: false }) : null;
+  const index = state.gates.findIndex((gate) => gate.id === USER_DECISION_GATE && gate.status === "open");
+  if (index !== -1) {
+    const open = state.gates[index];
+    if (open.reason !== reason) refuse("gate-open", `gate ${USER_DECISION_GATE} already waits for the user's answer to: ${open.reason}`);
+    if (!options || sameJson(options, open.options)) return unchanged(state);
+    const next = structuredClone(state);
+    next.gates[index].options = options;
+    return { state: next, changed: true };
   }
   const next = structuredClone(state);
-  next.gates.push({ id: USER_DECISION_GATE, status: "open", reason });
+  next.gates.push({ id: USER_DECISION_GATE, status: "open", reason, ...(options ? { options } : {}) });
   return { state: next, changed: true };
+}
+
+// The words that only say yes or no (E1.158), compared without case, accents
+// or the quotes and punctuation around them.
+const BARE_ANSWERS = new Set(["yes", "y", "no", "n", "si", "ok", "okay", "vale"]);
+
+function bareWord(text) {
+  return String(text).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/^[\s¡¿"'«“]+|[\s.,;:!?"'»”]+$/gu, "");
+}
+
+// A question with options takes one of them or the user's own words, never a
+// bare yes or no that none of its options says (E1.158): neither as the whole
+// answer nor as the answer of one of its `<question> → <answer>` lines.
+function requireNamedOption(state, gate, answer) {
+  const asked = currentOptions(state, gate);
+  if (asked.length === 0) return;
+  const bare = (text, entries) => {
+    const word = bareWord(text);
+    return BARE_ANSWERS.has(word) && entries.some(({ options }) => !options.some(({ label }) => bareWord(label) === word)) ? word : null;
+  };
+  const whole = bare(answer, asked);
+  if (whole !== null) refuse("bare-yes-no", `gate ${gate.id} asks questions with options, and a bare ${JSON.stringify(whole)} names none of them`);
+  // Each question so answered is named, so the agent asks again only those.
+  const byQuestion = new Map(asked.map((entry) => [entry.question, entry]));
+  const named = [];
+  for (const line of String(answer).split(/\r?\n/)) {
+    const at = line.indexOf(" → ");
+    const entry = at === -1 ? undefined : byQuestion.get(line.slice(0, at).trim());
+    const word = entry ? bare(line.slice(at + 3), [entry]) : null;
+    if (word !== null) named.push(`a bare ${JSON.stringify(word)} to ${JSON.stringify(entry.question)}`);
+  }
+  if (named.length > 0) refuse("bare-yes-no", `gate ${gate.id} asks questions with options, and ${named.join(" and ")} ${named.length === 1 ? "names none of its options" : "name none of their options"}`);
 }
 
 function recordWithdraw(state, { obligation: obligationId, reason } = {}) {
@@ -1123,7 +1245,6 @@ module.exports = {
   recordImpact,
   recordIntent,
   recordPlan,
-  recordRecommendation,
   recordReferences,
   recordRetract,
   recordRisk,

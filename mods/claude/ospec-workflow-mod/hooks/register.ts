@@ -33,18 +33,60 @@ const RUNS_OSPEC = /(?:^|[\s;&|(`])(?:[^\s;&|()`'"]*[\\/])?ospec(?:\.js|\.cmd)?(
 // record call alone: $.env.set would hand it to the agent's Bash too.
 const DIALOG_SOURCE = 'user-dialog'
 const DIALOG_MARK = { OSPEC_GATE_DIALOG: '1' }
-const CHAT = 'Answer in the chat'
 const CHANGED = 'the gate changed while the dialog was open'
-const YES = 'Yes'
-const NO = 'No'
-// The gates whose answer is what the user says, so any answer resolves them.
-// Resolving any other gate approves what it asks, so only Yes does.
+// The gates whose questions the user answers in their own words, each with
+// the options the agent gave it, the recommended one first (E1.158).
+// Resolving any other gate approves what it asks, so only the option that
+// approves it does.
 const ANSWERED_GATES = new Set(['open-facts', 'user-decision'])
 // The gates whose questions are asked one by one: the open facts, the agent's
 // question and each removed line of a refactor. The questions of base-moved
-// are the lines of the move, shown under its one question.
+// are the lines of the move, shown in its one dialog.
 const ITEM_GATES = new Set(['open-facts', 'user-decision', 'contract-removal'])
 const HEADER_MAX = 12
+// The words of the dialog itself, in the language of the session's settings:
+// Spanish when it names it, else English. The questions and options of
+// open-facts and user-decision are the agent's, in the user's language
+// (E1.158). Each approval gate asks its own question with two options whose
+// labels say what each means: the first approves what the gate asks, the only
+// one that resolves it, and the second leaves it for the chat. A gate this
+// table does not know stays for the chat.
+type Approval = { question: string; approve: string; decline: string }
+type Words = { recommended: string; supersededBy: string; approvals: ReadonlyMap<string, Approval> }
+const WORDS: Record<'en' | 'es', Words> = {
+  en: {
+    recommended: '(Recommended)',
+    supersededBy: 'superseded by',
+    approvals: new Map([
+      ['abandon', { question: 'Abandon this change? It is archived as it is, without checks, reviews or a changelog entry, and the working tree stays as it is.', approve: 'Abandon: archive it as it is', decline: 'Keep it: the change goes on' }],
+      ['kind-change', { question: 'This bug became a feature, which withdraws its reproduction test (repro-test). Approve the new kind?', approve: 'Feature: drop the repro test', decline: 'Bug: keep the repro test' }],
+      ['adr-amend-or-contradict', { question: 'This change amends or contradicts an ADR. Approve the amendment?', approve: 'Approve: amend the ADR', decline: 'Reject: the ADR stays as it is' }],
+      ['irreversible-operation', { question: 'This operation is destructive or irreversible. Approve it?', approve: 'Approve: run the operation', decline: 'Reject: do not run it' }],
+      ['review-limit', { question: 'The trust reviews of this change are used up. Authorize one more trust review?', approve: 'Authorize: one more review', decline: 'Refuse: no more reviews' }],
+      ['checks-changed', { question: "The checks or the ceremony settings (strict_tdd, impact, contracts) in idd/config.yaml differ from the change's base. Approve them for this change?", approve: 'Approve: check with them', decline: 'Reject: do not run them' }],
+      ['contract-removal', { question: 'This refactor removes a documentation line that reads like a contract (an HTTP route or a selector). Does it state a contract: a route, request, response or published API?', approve: 'Not a contract: stays a refactor', decline: 'A contract: raise the kind' }],
+      ['base-moved', { question: 'The base of this change moves to a later commit, so the commits in between and the paths they change leave its diff. Do they all belong to other changes?', approve: 'Other changes: move the base', decline: "Some are this one's: keep it" }],
+    ]),
+  },
+  es: {
+    recommended: '(recomendada)',
+    supersededBy: 'sustituido por',
+    approvals: new Map([
+      ['abandon', { question: '¿Abandonar este cambio? Se archiva tal como está, sin checks, revisiones ni entrada en el changelog, y el árbol de trabajo queda como está.', approve: 'Abandonar: se archiva como está', decline: 'Seguir: el cambio continúa' }],
+      ['kind-change', { question: 'Este bug pasó a ser una feature, lo que retira su test de reproducción (repro-test). ¿Apruebas el tipo nuevo?', approve: 'Feature: sin test de reproducción', decline: 'Bug: con test de reproducción' }],
+      ['adr-amend-or-contradict', { question: 'Este cambio enmienda o contradice un ADR. ¿Apruebas la enmienda?', approve: 'Apruebo: se enmienda el ADR', decline: 'No la apruebo: el ADR sigue igual' }],
+      ['irreversible-operation', { question: 'Esta operación es destructiva o irreversible. ¿La apruebas?', approve: 'Apruebo: se hace la operación', decline: 'No la apruebo: no se hace' }],
+      ['review-limit', { question: 'Las revisiones de confianza de este cambio se han agotado. ¿Autorizas una revisión de confianza más?', approve: 'Autorizo: una revisión más', decline: 'No autorizo: ninguna más' }],
+      ['checks-changed', { question: 'Los checks o los ajustes de ceremonia (strict_tdd, impact, contracts) de idd/config.yaml difieren de la base del cambio. ¿Los apruebas para este cambio?', approve: 'Apruebo: se comprueba con ellos', decline: 'No los apruebo: no se ejecutan' }],
+      ['contract-removal', { question: 'Este refactor quita una línea de documentación que parece un contrato (una ruta HTTP o un selector). ¿Declara un contrato: una ruta, una petición, una respuesta o una API publicada?', approve: 'No es contrato: sigue como refactor', decline: 'Es contrato: subo el tipo' }],
+      ['base-moved', { question: 'La base de este cambio pasa a un commit posterior, así que los commits intermedios y las rutas que cambian salen de su diff. ¿Son todos de otros cambios?', approve: 'De otros cambios: muevo la base', decline: 'Alguno es de este: no la muevo' }],
+    ]),
+  },
+}
+const SPANISH = /^(?:es(?:[-_][a-z]+)?|spanish|espanol|castellano)\b/
+// A gate a question of which has no options: it stays for the chat, and the
+// model is told to give them (E1.158).
+const UNOPTIONED = 'unoptioned'
 // What the dialog never shows: a control character other than a tab or a
 // line break, a format character (bidi and zero-width marks, tags), a lone
 // surrogate, a line or paragraph separator and any default-ignorable code
@@ -57,11 +99,16 @@ type Notice = { text: string; change: string; gate?: string }
 // A gate a read found newly open, taken by the first Bash call that asks
 // about it, so two calls never ask twice.
 type Opened = { change: string; gate: string; taken: boolean }
-// What `ospec next` asks of a change: its first open gate.
-type Decision = { gate: string; question: string; reason?: string; questions: string[]; supersededBy?: string; recommended: Map<string, string> }
-// One question of the dialog: the text the answer line names, what the dialog
-// shows, its options, and whether an answer resolves the gate.
-type Dialog = { asked: string; prompt: string; options: string[]; resolves: (answer: string) => boolean }
+// An option of a question: what the user picks and why it fits.
+type Option = { label: string; why: string }
+type Offered = { question: string; options: Option[] }
+// What `ospec next` asks of a change: its first open gate, with the options of
+// each question it asks for the user's words.
+type Decision = { gate: string; question: string; reason?: string; questions: string[]; supersededBy?: string; options: Offered[] }
+// One question of the dialog: what it shows, its options with the why of each
+// by the label it shows, and the line an answer records, or null when the
+// answer resolves nothing: an approval the user did not give.
+type Dialog = { prompt: string; options: string[]; whys: Map<string, string>; line: (answer: string) => string | null }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -135,43 +182,95 @@ function decisionOf(stdout: string): Decision | null {
     return null
   }
   if (!isRecord(next) || next.ok !== true || !isRecord(next.pending_decision)) return null
-  const { gate, question, reason, questions = [], superseded_by: supersededBy, recommendations = [] } = next.pending_decision
+  const { gate, question, reason, questions = [], superseded_by: supersededBy, options = [] } = next.pending_decision
   if (!isShown(gate) || typeof question !== 'string') return null
   if (reason !== undefined && typeof reason !== 'string') return null
   if (supersededBy !== undefined && !isShown(supersededBy)) return null
   if (!Array.isArray(questions) || !questions.every(item => typeof item === 'string')) return null
-  const recommended = new Map<string, string>()
-  for (const entry of Array.isArray(recommendations) ? recommendations : []) {
-    if (isRecord(entry) && typeof entry.question === 'string' && typeof entry.answer === 'string') recommended.set(entry.question, entry.answer)
+  if (!Array.isArray(options)) return null
+  const offered: Offered[] = []
+  for (const entry of options) {
+    if (!isRecord(entry) || typeof entry.question !== 'string' || !Array.isArray(entry.options)) return null
+    const listed: Option[] = []
+    for (const option of entry.options) {
+      if (!isRecord(option) || typeof option.label !== 'string' || typeof option.why !== 'string') return null
+      listed.push({ label: option.label, why: option.why })
+    }
+    offered.push({ question: entry.question, options: listed })
   }
-  return { gate, question, reason, questions, supersededBy, recommended }
+  return { gate, question, reason, questions, supersededBy, options: offered }
 }
 
 // What the dialog shows of a gate, as record gate --stdin takes it: the CLI
-// records the answer only while the gate still shows the same.
+// records the answer only while the gate still shows the same. The options
+// follow only on a gate that has them, so on one without them a mod and a
+// CLI of v2.214.0 and later agree (E1.158).
 function shownOf(decision: Decision): string {
-  return JSON.stringify([decision.gate, decision.question, decision.reason ?? null, decision.questions, decision.supersededBy ?? null])
+  const shown: unknown[] = [decision.gate, decision.question, decision.reason ?? null, decision.questions, decision.supersededBy ?? null]
+  return JSON.stringify(decision.options.length > 0 ? [...shown, decision.options] : shown)
 }
 
-// The questions of a gate's dialog, or null when the gate stays for the chat:
-// a text the dialog does not show, or no question. Each shows the change, the
-// gate's question and the item it asks about, as ospec recorded them. Its
-// options: on a gate whose answer is what the user says, the recommendation,
-// or Yes and No without one; on any other, Yes alone; and on every one a way
-// back to the chat. Other takes free text.
-function dialogsOf(change: string, decision: Decision): Dialog[] | null {
+// Whether the dialog shows every text of its questions as they are.
+function shows(dialogs: Dialog[]): boolean {
+  const texts = dialogs.flatMap(({ prompt, options, whys }) => [prompt, ...options, ...whys.values()])
+  return dialogs.length > 0 && texts.every(text => !UNSHOWN.test(text))
+}
+
+// The questions of a gate's dialog; null when the gate stays for the chat
+// unasked, for a text the dialog does not show or an approval gate it does
+// not know; and UNOPTIONED when a question the user answers in their own
+// words has no options (E1.158). Such a question shows only its text, the
+// agent's, under the chip `ospec 2/7`, and offers its options, the
+// recommended one first and marked, each with its why as its description: the
+// one picked is recorded as `label: why`, and a text typed under Other as it
+// is. An approval shows the change, the gate, its question in the session's
+// language and what it approves, and offers the option that approves it,
+// recorded as the answer to that question or item, and the one that does not.
+function dialogsOf(change: string, decision: Decision, words: Words): Dialog[] | typeof UNOPTIONED | null {
+  if (ANSWERED_GATES.has(decision.gate)) {
+    const offered = new Map(decision.options.map(entry => [entry.question, entry.options]))
+    if (!decision.questions.every(asked => offered.has(asked))) return UNOPTIONED
+    const dialogs = decision.questions.map(asked => {
+      const options = offered.get(asked) ?? []
+      const labels = options.map(({ label }, index) => (index === 0 ? `${label} ${words.recommended}` : label))
+      const picked = new Map<string, Option>()
+      options.forEach((option, index) => {
+        picked.set(option.label, option)
+        picked.set(labels[index], option)
+      })
+      const line = (answer: string) => {
+        const option = picked.get(answer)
+        return `${asked} → ${option ? `${option.label}: ${option.why}` : answer}`
+      }
+      return { prompt: asked, options: labels, whys: new Map(options.map(({ why }, index) => [labels[index], why])), line }
+    })
+    return shows(dialogs) ? dialogs : null
+  }
+  const approval = words.approvals.get(decision.gate)
+  if (!approval) return null
   const head = `ospec · ${change} · ${decision.gate}`
-  const answered = ANSWERED_GATES.has(decision.gate)
-  const items = ITEM_GATES.has(decision.gate)
-    ? decision.questions.map(item => ({ asked: item, lines: [head, decision.question, item] }))
-    : [{ asked: decision.question, lines: [head, decision.question, ...(decision.reason ? [decision.reason] : []), ...decision.questions, ...(decision.supersededBy ? [`superseded by ${decision.supersededBy}`] : [])] }]
-  const dialogs = items.map(({ asked, lines }) => {
-    const recommended = answered ? decision.recommended.get(asked) : undefined
-    const options = answered ? [...(recommended ? [recommended] : [YES, NO]), CHAT] : [YES, CHAT]
-    return { asked, prompt: lines.join('\n'), options, resolves: (answer: string) => answered || answer === YES }
+  const ask = (asked: string, lines: string[]): Dialog => ({
+    prompt: [head, approval.question, ...lines].join('\n'),
+    options: [approval.approve, approval.decline],
+    whys: new Map(),
+    line: (answer: string) => (answer === approval.approve ? `${asked} → ${answer}` : null),
   })
-  const shown = dialogs.every(({ prompt, options }) => !UNSHOWN.test(prompt) && options.every(option => !UNSHOWN.test(option)))
-  return dialogs.length > 0 && shown ? dialogs : null
+  const shown = ITEM_GATES.has(decision.gate)
+    ? decision.questions.map(item => ask(item, [item]))
+    : [ask(approval.question, [...(decision.reason ? [decision.reason] : []), ...decision.questions, ...(decision.supersededBy ? [`${words.supersededBy} ${decision.supersededBy}`] : [])])]
+  return shows(shown) ? shown : null
+}
+
+// The words of the dialog in the language of the session's settings; English
+// where the host serves none.
+async function wordsOf($: EngineInterface): Promise<Words> {
+  try {
+    const language: unknown = await $.settings.read({ key: 'language' })
+    if (typeof language === 'string' && SPANISH.test(language.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase())) return WORDS.es
+  } catch {
+    // A host that serves no settings asks in English.
+  }
+  return WORDS.en
 }
 
 // The chip of the i-th question of n: `ospec 2/7`, or `ospec` alone.
@@ -194,15 +293,16 @@ async function notify($: EngineInterface, text: string): Promise<void> {
 // readable status, null until the first one, which is the base and gives no
 // notice since the band shows it; the read under way, with whether another
 // was asked for meanwhile; whether session.start said the session is
-// interactive; and each question the dialog asks, with whether the engine's
-// AskUserQuestion call gave the user's answer to it, null until heard.
-// register starts it anew at each load.
+// interactive; and each question the dialog asks, with the why of each of its
+// options by the label it shows and whether the engine's AskUserQuestion call
+// gave the user's answer to it, null until heard. register starts it anew at
+// each load.
 const memory: {
   known: Set<string> | null
   reading: Promise<Opened[]> | null
   again: boolean
   interactive: boolean | null
-  asked: Map<string, boolean | null>
+  asked: Map<string, { whys: Map<string, string>; byUser: boolean | null }>
 } = { known: null, reading: null, again: false, interactive: null, asked: new Map() }
 
 // Whether the session still has ospec-workflow loaded and on, by the engine's
@@ -313,64 +413,96 @@ async function readDecision($: EngineInterface, change: string): Promise<Decisio
 }
 
 // Records the answer with the dialog's mark and what the dialog showed; null
-// once ospec took it, else why not. Both hold free text, so they go on the
-// standard input and the arguments hold only ids: a batch file on the way
-// (bin/ospec.cmd on Windows, a shim of node) would read quotes, & and % again.
-async function recordAnswer($: EngineInterface, change: string, gate: string, answer: string, shown: string): Promise<string | null> {
+// once ospec took it, else why not, with ospec's own words when it refused an
+// answer of the user's that names none of a question's options (bare-yes-no,
+// E1.158). Both hold free text, so they go on the standard input and the
+// arguments hold only ids: a batch file on the way (bin/ospec.cmd on Windows,
+// a shim of node) would read quotes, & and % again.
+async function recordAnswer($: EngineInterface, change: string, gate: string, answer: string, shown: string): Promise<{ why: string; bare?: string } | null> {
   const args = ['record', 'gate', '--change', change, '--gate', gate, '--resolve', '--source', DIALOG_SOURCE, '--stdin', '--json']
   let stdout: string
   try {
     stdout = (await runOspec($, args, { env: DIALOG_MARK, stdin: JSON.stringify({ answer, shown }) })).stdout
   } catch {
-    return 'ospec did not run'
+    return { why: 'ospec did not run' }
   }
   let recorded: unknown
   try {
     recorded = JSON.parse(stdout)
   } catch {
-    return 'ospec did not answer in JSON'
+    return { why: 'ospec did not answer in JSON' }
   }
   if (isRecord(recorded) && recorded.ok === true) return null
-  const code = isRecord(recorded) && isRecord(recorded.error) && isShown(recorded.error.code) ? recorded.error.code : 'no code'
-  if (code === 'gate-changed') return CHANGED
-  return `ospec refused it (${code})`
+  const error: Record<string, unknown> = isRecord(recorded) && isRecord(recorded.error) ? recorded.error : {}
+  const code = isShown(error.code) ? error.code : 'no code'
+  if (code === 'gate-changed') return { why: CHANGED }
+  const refused = `ospec refused it (${code})`
+  return code === 'bare-yes-no' ? { why: refused, bare: typeof error.message === 'string' ? error.message : refused } : { why: refused }
 }
 
 // Asks the user each question of a gate a Bash call opened, and records the
 // answers, one `question → answer` line each, with the source user-dialog.
 // Returns what the model reads after the call's result, or null when the gate
-// stays for the chat: the dialog closed, the chat chosen, an answer the
-// engine's dialog gave without the user, one that cannot resolve the gate, a
-// gate that changed meanwhile or a record ospec refused, each with a notice.
+// stays for the chat: the dialog closed, an answer the engine's dialog gave
+// without the user, a gate that changed meanwhile or a record ospec refused,
+// each with a notice. The model also reads an approval the user did not give,
+// the answers ospec refused because one names none of its question's options
+// (E1.158), with ospec's words on which, and a question left without options.
 // Only the gate next asks about is asked, never the ambiguous intent, which
 // record intent takes in text.
 async function askGate($: EngineInterface, { change, gate }: Opened): Promise<string | null> {
   const decision = await readDecision($, change)
   if (!decision || decision.gate !== gate || gate === 'ambiguous-intent') return null
-  const dialogs = dialogsOf(change, decision)
+  const dialogs = dialogsOf(change, decision, await wordsOf($))
+  if (dialogs === UNOPTIONED) {
+    await notify($, `ospec: gate ${gate} on ${change} left for the chat: a question has no options`)
+    return `ospec: gate ${gate} of ${change} asks a question without options, so the dialog of ospec-workflow-mod did not open: give each question its options and ask them in the chat, as ospec next --change ${change} says.`
+  }
   if (!dialogs) return null
   const lines: string[] = []
   let why: string | null = null
-  for (const [index, { asked, prompt, options, resolves }] of dialogs.entries()) {
-    memory.asked.set(prompt, null)
+  let declined: string | null = null
+  for (const [index, { prompt, options, whys, line }] of dialogs.entries()) {
+    memory.asked.set(prompt, { whys, byUser: null })
     const answer = await $.ui.ask(prompt, { options, header: header(index, dialogs.length) }).catch(() => null)
-    const byUser = memory.asked.get(prompt) === true
+    const byUser = memory.asked.get(prompt)?.byUser === true
     memory.asked.delete(prompt)
     if (answer === null) why = 'the dialog was closed'
     else if (!byUser || answer.trim() === '') why = 'the dialog gave no answer of the user'
-    else if (answer === CHAT) why = 'the user chose to answer in the chat'
-    else if (!resolves(answer)) why = 'only Yes approves it in the dialog'
+    else {
+      const recorded = line(answer)
+      if (recorded === null) {
+        why = 'the user did not approve it'
+        declined = answer
+      } else lines.push(recorded)
+    }
     if (why) break
-    lines.push(`${asked} → ${answer}`)
   }
   if (!why) {
     const again = await readDecision($, change)
     if (!again || shownOf(decision) !== shownOf(again)) why = CHANGED
   }
-  if (!why) why = await recordAnswer($, change, gate, lines.join('\n'), shownOf(decision))
+  let bare: string | null = null
+  if (!why) {
+    const refused = await recordAnswer($, change, gate, lines.join('\n'), shownOf(decision))
+    why = refused?.why ?? null
+    bare = refused?.bare ?? null
+  }
   if (why) {
     await notify($, `ospec: gate ${gate} on ${change} left for the chat: ${why}`)
-    return null
+    if (bare !== null) {
+      return [
+        `ospec: ospec refused the answers the user gave to gate ${gate} of ${change} in the dialog of ospec-workflow-mod, so the mod recorded nothing: ${bare}. Their answers:`,
+        ...lines,
+        'The gate stays open: in the chat, ask again only the questions ospec names, each with its options, and once they reply, record those answers together with the others.',
+      ].join('\n')
+    }
+    if (declined === null) return null
+    return [
+      `ospec: the user did not approve gate ${gate} of ${change} in the dialog of ospec-workflow-mod, so the mod recorded nothing. Their answer:`,
+      declined,
+      'The gate stays open: take up their answer in the chat, and record an answer only after they reply there.',
+    ].join('\n')
   }
   return [
     `ospec: the user answered gate ${gate} of ${change} in the dialog of ospec-workflow-mod, and the mod recorded it with --source ${DIALOG_SOURCE}:`,
@@ -457,18 +589,32 @@ export const register: Register = on => {
     return { ...result, context: [...(result.context ?? []), ...recorded] }
   })
 
-  // Hears the engine's AskUserQuestion call under each $.ui.ask of the dialog,
-  // which resolves to an answer even when the user gave none: a result with
-  // afkTimeoutMs resolved by itself after the user was idle, and one with
-  // followUp asked for another round. Only the questions the dialog asks are
-  // kept, and the result goes on as it came.
+  // The engine's AskUserQuestion call under each $.ui.ask of the dialog. It
+  // gives each option of a question the dialog asks its why as its
+  // description, which $.ui.ask does not take (E1.158), and hears whether the
+  // user answered: the call resolves to an answer even when the user gave
+  // none, a result with afkTimeoutMs resolved by itself after the user was
+  // idle, and one with followUp asked for another round. Any other question
+  // goes on as it came, and every result as it came back.
   on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
-    const result = await next(e)
+    const { questions } = e as { questions?: unknown }
+    const listed: unknown[] = Array.isArray(questions) ? questions : []
+    const askedOf = (entry: unknown) => (isRecord(entry) && typeof entry.question === 'string' ? memory.asked.get(entry.question) : undefined)
+    const described = listed.map(entry => {
+      const asked = askedOf(entry)
+      if (!asked || !isRecord(entry) || !Array.isArray(entry.options)) return entry
+      const options = entry.options.map((option: unknown) =>
+        isRecord(option) && typeof option.label === 'string' && asked.whys.has(option.label) ? { ...option, description: asked.whys.get(option.label) } : option,
+      )
+      return { ...entry, options }
+    })
+    const ours = listed.some(entry => askedOf(entry) !== undefined)
+    const result = await next(ours ? ({ ...e, questions: described } as typeof e) : e)
     const output: unknown = result.result
     const byUser = isRecord(output) && output.afkTimeoutMs === undefined && output.followUp !== true
-    const { questions } = e as { questions?: unknown }
-    for (const entry of Array.isArray(questions) ? questions : []) {
-      if (isRecord(entry) && typeof entry.question === 'string' && memory.asked.has(entry.question)) memory.asked.set(entry.question, byUser)
+    for (const entry of listed) {
+      const asked = askedOf(entry)
+      if (asked) asked.byUser = byUser
     }
     return result
   })

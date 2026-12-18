@@ -5,7 +5,7 @@
 // same inputs yield the same output, whatever order the state's signals were
 // recorded in.
 
-const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, changeSize, currentRecommendations, delegatedAnswers, executionProfile, owedQuestion, riskOf } = require("./idd-contract.js");
+const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, OPTIONS_MAX, OPTIONS_MIN, OPTION_GATES, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, USER_DECISION_GATE, changeSize, currentOptions, delegatedAnswers, executionProfile, gateQuestions, owedQuestion, riskOf } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, featureCommand, projectCategories, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
@@ -56,7 +56,7 @@ const HOW = Object.freeze({
 // The literal command of each step (E1.45, B5): the agent runs it as written,
 // filling in only the <placeholders> the CLI cannot know. After a red run, the
 // command of that run replaces "<test>", so the green run repeats it exactly.
-const INTENT_FACTS = '((--open-fact "<question>")... | --no-open-facts --basis "<why>")';
+const INTENT_FACTS = '((--open-fact "<question>")... (--option <n>="<label>: <why>")... | --no-open-facts --basis "<why>")';
 const INTENT_FIELDS = `--kind <${INTENT_KINDS.join("|")}> --summary "<what>" --acceptance "<observable result>" ${INTENT_FACTS}`;
 const USER_ANSWER = '--answer "<the user\'s words>" --source user';
 
@@ -214,7 +214,7 @@ function askOpenFactsStep(state, owed) {
     ...(owed.signal ? { signal: owed.signal } : { risk: owed.risk }),
     how:
       `${owed.reason}. ` +
-      'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>"; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
+      'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>" and its options, --option <category>="<label>: <why>", 2 to 4 with the recommended first; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
       "The questions open open-facts.",
     command: `${recordedFeatureCommand(state)} ${cites.join(" ")}`,
   };
@@ -251,20 +251,65 @@ function pendingDecision(state, gate) {
       `changes archived in between: ${gate.archived.join(", ") || "none"}`,
     ];
   }
-  // What the model recommends for each question (REQ-idd-030), so the user
-  // can take it and an automatic run can answer a delegable gate with it.
-  const recommendations = currentRecommendations(state, gate);
-  if (recommendations.length > 0) decision.recommendations = recommendations;
+  // The options of each question, the recommended one first, each with its
+  // why (E1.158): what the chat, the dialog of ospec-workflow-mod and an
+  // automatic run read alike.
+  const options = OPTION_GATES.includes(gate.id) ? currentOptions(state, gate) : [];
+  if (options.length > 0) decision.options = options;
   return decision;
 }
 
 // What the dialog of the Claude Code mod ospec-workflow-mod shows of the open
-// gate `gate` and sends to record gate --stdin as `shown` (E1.82): its id, question,
-// reason, questions and the change that replaces an abandoned one, as next
+// gate `gate` and sends to record gate --stdin as `shown` (E1.82): its id,
+// question, reason, questions, the change that replaces an abandoned one and,
+// when the gate has them, the options of its questions (E1.158), as next
 // gives them.
 function dialogView(state, gate) {
-  const { gate: id, question, reason, questions, superseded_by: supersededBy } = pendingDecision(state, gate);
-  return JSON.stringify([id, question, reason ?? null, questions ?? [], supersededBy ?? null]);
+  const { gate: id, question, reason, questions, superseded_by: supersededBy, options = [] } = pendingDecision(state, gate);
+  const shown = [id, question, reason ?? null, questions ?? [], supersededBy ?? null];
+  // The options follow only on a gate that has them, so a gate without them
+  // shows what v2.214.0 showed and a mod and a CLI of either version agree on
+  // it (E1.158); their keys in the order the mod writes them.
+  if (options.length > 0) shown.push(options.map((entry) => ({ question: entry.question, options: entry.options.map(({ label, why }) => ({ label, why })) })));
+  return JSON.stringify(shown);
+}
+
+// How the questions the user answers in their own words are asked (E1.158):
+// each with its options, as the dialog of ospec-workflow-mod and an automatic
+// run read them; a question without them goes to the chat once it has them.
+const ASK_WITH_OPTIONS =
+  "end your turn with each question of pending_decision and its options, in the user's language, the first marked as the recommended one and each with its why; " +
+  "record what they chose as one line per question, <question> → <label>: <why>, or their own words, never a bare yes or no";
+
+// The numbers, from 1, of the questions of `gate` without options.
+function unoptioned(state, gate) {
+  const optioned = new Set((gate.options || []).map((entry) => entry.question));
+  return gateQuestions(state, gate).flatMap((question, at) => (optioned.has(question) ? [] : [at + 1]));
+}
+
+// What a record that asked questions without options warns (E1.158): the
+// dialog of ospec-workflow-mod leaves them to the chat and an automatic run
+// stops at them.
+function unoptionedWarnings(state, id) {
+  if (!OPTION_GATES.includes(id)) return [];
+  const gate = state.gates.find((entry) => entry.id === id && entry.status === "open");
+  const missing = gate ? unoptioned(state, gate) : [];
+  if (missing.length === 0) return [];
+  const one = missing.length === 1;
+  return [
+    `gate ${id}: ${one ? "question" : "questions"} ${missing.join(", ")} ${one ? "has" : "have"} no options, so the dialog of ospec-workflow-mod leaves ${one ? "it" : "them"} to the chat and an automatic run stops at ${one ? "it" : "them"}: ` +
+      `give ${one ? "it" : "each"} ${OPTIONS_MIN} to ${OPTIONS_MAX} options, the recommended one first, as next says`,
+  ];
+}
+
+function askHow(state, gate) {
+  const missing = unoptioned(state, gate);
+  if (missing.length === 0) return ASK_WITH_OPTIONS;
+  const run = gate.id === USER_DECISION_GATE
+    ? `ospec record gate --change ${state.change} --gate ${USER_DECISION_GATE} --open --reason ${shellArg(gate.reason)} --option "<label>: <why>"...`
+    : 'the record intent that asked them again, adding --option <category or number>="<label>: <why>"...';
+  const which = missing.length === 1 ? `question ${missing[0]} its options` : `questions ${missing.join(", ")} their options`;
+  return `first give ${which}, ${OPTIONS_MIN} to ${OPTIONS_MAX} with the recommended one first: run ${run}; then ${ASK_WITH_OPTIONS}`;
 }
 
 // The steps where the branching decides something: the work starts on a
@@ -364,6 +409,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     // Every gate is the user's decision, taken before the work it decides
     // (REQ-idd-008, REQ-idd-018), in gate order: ambiguous-intent first.
     nextStep = { action: "resolve-gate", gate: openGates[0].id, command: gateCommand(state, openGates[0].id) };
+    if (OPTION_GATES.includes(openGates[0].id)) nextStep.how = askHow(state, openGates[0]);
   } else if (!planDeclared(state)) {
     // The plan is declared before anything is edited (E1.11).
     nextStep = declarePlanStep(state.change);
@@ -525,4 +571,5 @@ module.exports = {
   retractOffer,
   shellArg,
   statusOf,
+  unoptionedWarnings,
 };

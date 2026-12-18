@@ -11,7 +11,6 @@ metadata:
 
 Load this skill once, when the router sends a code change here (IDD is the
 default). It is the whole protocol — no phases, proposal or specs first.
-Questions, explanations and read-only work need no change and do not use it.
 
 Outside a git work tree `ospec` opens no change (`not-a-git-repo`,
 `git-not-found`): set up the repository first, as `references/repository.md`
@@ -45,7 +44,8 @@ delete anything under `idd/` by hand.
    Decide none yourself.
 2. Open the change: pick a short kebab-case id from the request and record
    the intent with `ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" --request "<the user's words>"`
-   plus the open facts, one `--open-fact "<question>"` each, or
+   plus the open facts, one `--open-fact "<question>"` each with 2 to 4
+   `--option <n>="<label>: <why>"`, recommended first, or
    `--no-open-facts --basis "<what settles every behavior>"` when there are
    none. A `feature` covers the categories of the template `ospec next`
    prints, as `references/open-facts.md` says. Assumptions: `ospec record assumption --text`
@@ -164,8 +164,8 @@ questions and wait. Open a gate yourself with
 - `contract-removal`: `ospec check` opens it, running nothing, when a
   refactor removes documentation lines that only read like a contract. The
   answer keeps the kind for those lines; otherwise raise the kind.
-- `user-decision`: open it with any other question for the user before you
-  end a turn to ask it.
+- `user-decision`: open it with any other question for the user and its
+  `--option`s before you end a turn.
 
 Resolve each one with `ospec record gate --change <id> --gate <id> --resolve --answer "<their words>" --source user`,
 or `user-unverified` for a relayed answer. The CLI cannot verify who answered:

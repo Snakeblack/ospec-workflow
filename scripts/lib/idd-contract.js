@@ -71,8 +71,9 @@ const GATE_STATUSES = Object.freeze(["open", "resolved"]);
 // Only new answers are checked; a stored state keeps the source it has.
 const USER_SOURCES = Object.freeze(["user", "user-unverified"]);
 // An answer the conductor of an automatic run the user authorized records from
-// the recommendations the model left (E1.107, REQ-idd-030): only on the
-// DELEGABLE_GATES, with the id of the run, and never on a retraction.
+// the option the model recommended for each question (E1.107, E1.158,
+// REQ-idd-030): only on the DELEGABLE_GATES, with the id of the run, and never
+// on a retraction.
 const DELEGATED_SOURCE = "delegated";
 // The answer the user gave in the dialog that the Claude Code mod
 // ospec-workflow-mod opens on a gate (E1.82): only `record gate --resolve`
@@ -190,8 +191,15 @@ const ABANDON_GATE = "abandon";
 // from asking to continue while the user has not answered.
 const USER_DECISION_GATE = "user-decision";
 
+// The gates whose questions the user answers with their own words, so each
+// question may carry its options (E1.158): the one recommended first, each
+// with its why. Resolving any other gate approves what it asks.
+const OPTION_GATES = Object.freeze(["open-facts", USER_DECISION_GATE]);
+const OPTIONS_MIN = 2;
+const OPTIONS_MAX = 4;
+
 // What each gate asks the user (REQ-idd-011): next shows it as the pending
-// decision, and a recommendation names one of its questions (REQ-idd-030).
+// decision, and the options of a gate name its questions (E1.158).
 const GATE_QUESTIONS = Object.freeze({
   abandon:
     "This change is abandoned: archived as it is, without checks, reviews or a changelog entry, and the working tree stays as it is. Abandon it? If not, withdraw the question with ospec abandon --cancel.",
@@ -210,7 +218,7 @@ const GATE_QUESTIONS = Object.freeze({
 });
 
 /**
- * The questions a recommendation answers, numbered from 1 (REQ-idd-030): the
+ * The questions a gate asks, in the order next lists them (REQ-idd-011): the
  * open facts of open-facts, the removed lines of contract-removal, each the
  * user's to judge, and the one question of any other gate.
  */
@@ -224,10 +232,15 @@ function gateQuestions(state, gate) {
   return [GATE_QUESTIONS[gate.id]];
 }
 
-/** The recommendations of `gate` that name one of its current questions, in their order. */
-function currentRecommendations(state, gate) {
-  const stored = new Map((gate.recommendations || []).map((entry) => [entry.question, entry]));
+/** The options of `gate` that name one of its current questions, in their order (E1.158). */
+function currentOptions(state, gate) {
+  const stored = new Map((gate.options || []).map((entry) => [entry.question, entry]));
   return gateQuestions(state, gate).flatMap((question) => (stored.has(question) ? [stored.get(question)] : []));
+}
+
+/** An option as an answer names it: `<label>: <why>` (E1.158). */
+function optionText({ label, why }) {
+  return `${label}: ${why}`;
 }
 
 /** Each gate a delegated answer resolved (REQ-idd-030), oldest first: what status and close list. */
@@ -533,6 +546,13 @@ function validateState(state) {
     }
     if (gate.source === "user" && gate.resolved_turn !== undefined && !(gate.opened_turn !== null && gate.resolved_turn !== null && gate.resolved_turn !== gate.opened_turn)) {
       fail(`gate ${gate.id} is answered user without a turn end after it opened`);
+    }
+    // E1.158: the options of the questions a gate asks for the user's words.
+    if (gate.options !== undefined) {
+      if (!OPTION_GATES.includes(gate.id)) fail(`gate ${gate.id}: only ${OPTION_GATES.join(" and ")} hold options`);
+      else if (!isQuestionOptions(gate.options)) {
+        fail(`gate ${gate.id} options must name each question once, with ${OPTIONS_MIN} to ${OPTIONS_MAX} options of one line each: a label, unique in the question, and its why`);
+      }
     }
     // REQ-idd-030: a delegated answer comes from the recommendations, on a
     // delegable gate, with the run that recorded it, after a turn end.
@@ -889,6 +909,28 @@ function isTextList(value) {
   return Array.isArray(value) && value.every((entry) => typeof entry === "string" && entry !== "");
 }
 
+// The options of a gate (E1.158): each entry names a question once and holds
+// OPTIONS_MIN to OPTIONS_MAX options, each a label and its why on one line,
+// no two labels of a question alike but for case.
+function isQuestionOptions(value) {
+  const isLine = (text) => typeof text === "string" && text.trim() !== "" && !/[\r\n\u2028\u2029]/.test(text);
+  const questions = new Set();
+  return Array.isArray(value) && value.every((entry) => {
+    if (entry === null || typeof entry !== "object" || Object.keys(entry).sort().join(",") !== "options,question") return false;
+    if (typeof entry.question !== "string" || entry.question.trim() === "" || questions.has(entry.question)) return false;
+    questions.add(entry.question);
+    const { options } = entry;
+    if (!Array.isArray(options) || options.length < OPTIONS_MIN || options.length > OPTIONS_MAX) return false;
+    const labels = new Set();
+    return options.every((option) => {
+      if (option === null || typeof option !== "object" || Object.keys(option).sort().join(",") !== "label,why") return false;
+      if (!isLine(option.label) || !isLine(option.why) || labels.has(option.label.toLowerCase())) return false;
+      labels.add(option.label.toLowerCase());
+      return true;
+    });
+  });
+}
+
 // The recommendations of a gate (REQ-idd-030): each names a question once,
 // with the recommended answer or `none: true`.
 function isRecommendations(value) {
@@ -1168,6 +1210,9 @@ module.exports = {
   MODES,
   OBLIGATIONS,
   OBLIGATION_STATUSES,
+  OPTIONS_MAX,
+  OPTIONS_MIN,
+  OPTION_GATES,
   PLAN_MARKERS,
   PROFILE_TIERS,
   RECORDED_IMPACTS,
@@ -1191,13 +1236,14 @@ module.exports = {
   changeSize,
   counterproofDetected,
   counterproofDetects,
-  currentRecommendations,
+  currentOptions,
   delegatedAnswers,
   deriveObligations,
   executionProfile,
   gateQuestions,
   isAutoRunId,
   isIntentAmbiguous,
+  optionText,
   owedQuestion,
   resolveMode,
   riskLabel,

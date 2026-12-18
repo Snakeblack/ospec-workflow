@@ -122,11 +122,12 @@ const CASES = [
     setup: (t) => ({ root: openBug(t).root, change: "fix-pagination", args: ["record", "gate", "--change", "fix-pagination", "--gate", "user-decision", "--open", "--reason", "Which page size?"] }),
   },
   {
-    name: "record recommendation",
+    name: "record intent giving the options of its open facts",
     setup: (t) => {
       const { root } = project(t);
-      ospec(root, "record", "intent", "--change", "fix-pagination", "--kind", "bug", "--summary", "Fix the last page.", "--acceptance", "Two full pages.", "--open-fact", "Is an empty last page shown?");
-      return { root, change: "fix-pagination", args: ["record", "recommendation", "--change", "fix-pagination", "--gate", "open-facts", "--question", "1", "--answer", "No empty page."] };
+      const intent = ["record", "intent", "--change", "fix-pagination", "--kind", "bug", "--summary", "Fix the last page.", "--acceptance", "Two full pages.", "--open-fact", "Is an empty last page shown?"];
+      ospec(root, ...intent);
+      return { root, change: "fix-pagination", args: [...intent, "--option", "1=No: an empty page is the bug", "--option", "1=Yes: it marks the end"] };
     },
   },
   {

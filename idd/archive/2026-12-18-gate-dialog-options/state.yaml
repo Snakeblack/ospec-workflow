@@ -1,0 +1,992 @@
+{
+  "schema": "idd-state/v1",
+  "change": "gate-dialog-options",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "las preguntas antes te daban opcioned y recomendaciones incluso justificscion, con lo nuevo del mod, solo veo yes, no y pregunta en el chat, ademas siempre hay un texto en ingles al principio de la pregunta, esto es peor que antes no? luego continuamos con esto / hagamos las cosas bien desde el principio, el cambio actual lo abandonaremos y empezaremos de nuevo, con lo corregido y bien, siempre pensado para que el flujo de desarrollo o accion sea mejor, a grosso modo un harness mejor y coherente",
+    "requested_at": "2026-12-18T21:02:19.427Z",
+    "kind": "feature",
+    "summary": "Las preguntas de un gate nacen con sus opciones, la recomendada y su porqué, y el diálogo del mod, el chat y ospec auto las muestran igual, en el idioma del usuario y sin la frase fija del CLI; una pregunta con opciones no se resuelve con un Yes",
+    "acceptance": "Con el mod cargado, cada pregunta de open-facts o user-decision sale en el diálogo con sus opciones, la recomendada primero y su porqué, sin preámbulo en inglés; un Yes que no es una de sus opciones no la resuelve; la skill presenta las mismas opciones en el chat en todos los hosts y ospec auto responde con la opción recomendada y su porqué"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cuándo da el agente las opciones? a) al abrir el gate: cada pregunta nace con sus opciones, la recomendada y su porqué, y el diálogo sale completo en esa llamada; b) en un paso aparte con record recommendation y un diálogo que espera a tenerlas todas; c) el diálogo solo en gates de aprobación y las preguntas al chat"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Cómo se presentan las opciones? a) de 2 a 4, la recomendada primero y marcada, el porqué como descripción de cada opción y sin «Answer in the chat», porque Other y cerrar el diálogo ya llevan al chat; b) igual pero con «Answer in the chat» y 3 como máximo; c) el porqué en el enunciado y opciones solo con etiqueta"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Qué se guarda? a) cada pregunta guarda sus opciones y la recomendada, y la respuesta registrada es la opción elegida con su porqué o el texto libre del usuario; b) solo la etiqueta de la opción elegida"
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué texto muestra el diálogo? a) en las preguntas, solo lo que escribe el agente en el idioma del usuario con la etiqueta «ospec 2/7»; en los gates de aprobación, lo que se aprueba sin la frase en inglés y los botones en el idioma de la sesión si el mod puede leerlo; b) los textos del mod en el language de next; c) una tabla es/en"
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué pasa si una pregunta llega sin opciones o la respuesta no es una opción? a) sin opciones no sale el diálogo, queda para el chat y el agente recibe un aviso para registrarlas; con opciones solo resuelve una de ellas o el texto libre del usuario, nunca un Sí o un No que no estén entre ellas; b) sin opciones sale Sí/No como hoy"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/README.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/idd/flujo-idd.md",
+      "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+      "mods/claude/ospec-workflow-mod/hooks/register.ts",
+      "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+      "openspec/specs/idd/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/idd-contract.js",
+      "scripts/lib/idd-contract.test.js",
+      "scripts/lib/idd-facts.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/lib/idd-record.js",
+      "scripts/lib/idd-record.test.js",
+      "scripts/lib/idd-refusals.js",
+      "scripts/ospec.auto.test.js",
+      "scripts/ospec.config-before-write.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.lifecycle.test.js",
+      "scripts/ospec.test.js",
+      "skills/idd/SKILL.md",
+      "skills/idd/references/approvals.md",
+      "skills/idd/references/open-facts.md"
+    ],
+    "work_units": 3,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Las opciones nacen con la pregunta: --option <categoría o número>=\"<etiqueta>: <porqué>\" en record intent y --option \"<etiqueta>: <porqué>\" en record gate --gate user-decision --open; de 2 a 4 por pregunta, una línea cada una, y la primera es la recomendada; repetir la orden con el gate abierto las sustituye",
+      "El gate guarda options ([{question, options: [{label, why}]}]) y next las da en pending_decision.options y en lo que compara el diálogo (shown): el chat, el diálogo y ospec auto leen lo mismo",
+      "Se quita ospec record recommendation: la respuesta delegada escribe <pregunta> → <etiqueta>: <porqué> con la primera opción de cada pregunta y guarda recommendations, que la versión anterior sigue leyendo",
+      "Con opciones, record gate --resolve rechaza con bare-yes-no un sí, un no o un ok sueltos que no son la etiqueta de una opción; la regla vive en el CLI y el mod no la repite",
+      "$.ui.ask solo acepta etiquetas y el motor rechaza un tool.call de AskUserQuestion, así que el mod pone el porqué como descripción de cada opción desde su hook de AskUserQuestion; la recomendada va primera, marcada (recomendada) o (Recommended) según el language de los ajustes de Claude Code",
+      "En los gates de aprobación el diálogo muestra ospec · cambio · gate y lo que se aprueba, sin la frase fija del CLI, con Sí y No (o Yes y No); un No u otro texto no se graba y el modelo recibe la respuesta para seguir en el chat",
+      "Una pregunta sin opciones deja el gate para el chat: record intent y record gate --open avisan al agente, next le dice cómo darlas y el mod no abre el diálogo y se lo dice al modelo",
+      "dialogView escribe las opciones con sus claves en el orden question, options y label, why, el mismo en que el mod las arma, para que un estado editado a mano no dé gate-changed por el orden",
+      "La skill nombra --option en la regla 2 y en user-decision sin crecer: la sección Gates junta en una frase que solo la respuesta explícita del usuario resuelve un gate; cómo preguntar con opciones lo dice el how de next",
+      "Corrige la anterior sobre la skill: la sección Gates queda como estaba, porque el test del protocolo fija sus frases en todos los hosts. La skill nombra --option en la regla 2 y en user-decision y, para no crecer, quita «Questions, explanations and read-only work need no change and do not use it», que ya dice el router de cada host",
+      "Los gates de aprobación muestran en el diálogo su pregunta y botones que dicen lo que aprueban, en el idioma de la sesión, desde una tabla del mod (es y en, inglés por defecto); solo el botón que aprueba resuelve el gate",
+      "ospec record recommendation se retira en una versión minor con nota en el changelog; una ejecución automática con un gate abierto por la versión anterior se para una vez y la responde el usuario",
+      "shown solo lleva las opciones como sexto elemento cuando el gate las tiene, para que un mod y un CLI de versiones distintas sigan de acuerdo en un gate sin opciones",
+      "Si el CLI rechaza con bare-yes-no lo contestado en el diálogo, el mod pasa al modelo esas respuestas para que repregunte en el chat solo la que no vale",
+      "Un bloqueo de ospec auto en una pregunta con opciones guarda sus opciones y status las muestra, para que el usuario sepa qué nombrar en resume --answer",
+      "Se entrega en una sola PR por encima del presupuesto de revisión, por decisión del usuario: las partes dependen unas de otras y la revisión independiente la leyó entera",
+      "La pregunta y los dos botones de cada gate de aprobación viven en una tabla del mod, en inglés y en español; un gate que la tabla no conoce, de un CLI posterior, se queda para el chat, y un test de idd-next comprueba que cada gate de aprobación del CLI está en la tabla en los dos idiomas",
+      "El diálogo de contract-removal ya no muestra la razón que escribe el CLI, en inglés: la pregunta de la tabla y la línea quitada lo dicen; la respuesta graba la pregunta mostrada o la línea, con la etiqueta del botón que aprueba",
+      "El rechazo bare-yes-no nombra cada pregunta respondida con un sí o un no sueltos, y el mod pasa al modelo esas palabras del CLI con las respuestas, así que la regla sigue solo en el CLI"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1331
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared 3 work units",
+      "source": "declaration",
+      "recorded_turn": 1331
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1331
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, cli, idd-engine, skills: ADR 0003, 0004, 0005, 0006, 0010, 0011, 0013, 0014, 0015, 0016 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1331
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/idd-store.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1332
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "Las reglas de las opciones (de 2 a 4 con su porqué, la primera es la recomendada), el rechazo de un sí o un no sueltos y la respuesta delegada desde la primera opción viven en idd-record.js con tests; la skill solo dice cuándo pasar --option y cómo presentarlas"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia ninguna señal ni obligación: las opciones son parte de la pregunta de un gate"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre sigue ligado a la evidencia observada; los gates se resuelven igual, solo con respuesta del usuario o la delegada"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No toca la memoria entre sesiones"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas: el CLI usa la biblioteca estándar y el mod la API del motor ($.ui.ask, $.settings.read)"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "Solo toca el estado IDD bajo idd/"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "La respuesta delegada sigue saliendo de la recomendación que el modelo dejó para cada pregunta, ahora la primera de sus opciones con su porqué, solo en open-facts, tras un turno terminado y con la ejecución registrada; el gate guarda recommendations, así que la versión anterior sigue leyendo el estado"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "El worker no cambia: los gates siguen en el hilo principal"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "El explorador no cambia"
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "none",
+      "reason": "El perfil de ejecución no cambia"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Las opciones viven en el gate de state.yaml y next las devuelve igual en cada lectura"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Ninguna llamada de red: el mod lee el idioma de los ajustes con $.settings.read y el CLI no cambia su entrada y salida"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1331,
+      "recommendations": [
+        {
+          "question": "¿Cuándo da el agente las opciones? a) al abrir el gate: cada pregunta nace con sus opciones, la recomendada y su porqué, y el diálogo sale completo en esa llamada; b) en un paso aparte con record recommendation y un diálogo que espera a tenerlas todas; c) el diálogo solo en gates de aprobación y las preguntas al chat",
+          "answer": "a) Al abrir el gate: el agente conoce las opciones al escribir la pregunta, el diálogo nunca sale incompleto y el chat, el diálogo y ospec auto leen lo mismo"
+        },
+        {
+          "question": "¿Cómo se presentan las opciones? a) de 2 a 4, la recomendada primero y marcada, el porqué como descripción de cada opción y sin «Answer in the chat», porque Other y cerrar el diálogo ya llevan al chat; b) igual pero con «Answer in the chat» y 3 como máximo; c) el porqué en el enunciado y opciones solo con etiqueta",
+          "answer": "a) De 2 a 4, la recomendada primero y marcada, el porqué como descripción, sin «Answer in the chat»: Other y cerrar el diálogo ya llevan al chat"
+        },
+        {
+          "question": "¿Qué se guarda? a) cada pregunta guarda sus opciones y la recomendada, y la respuesta registrada es la opción elegida con su porqué o el texto libre del usuario; b) solo la etiqueta de la opción elegida",
+          "answer": "a) Opciones y recomendada por pregunta; la respuesta guarda la opción elegida con su porqué o el texto libre, para que change.md y ospec auto conserven qué se decidió y por qué"
+        },
+        {
+          "question": "¿Qué texto muestra el diálogo? a) en las preguntas, solo lo que escribe el agente en el idioma del usuario con la etiqueta «ospec 2/7»; en los gates de aprobación, lo que se aprueba sin la frase en inglés y los botones en el idioma de la sesión si el mod puede leerlo; b) los textos del mod en el language de next; c) una tabla es/en",
+          "answer": "a) Solo lo que escribe el agente en tu idioma, con «ospec 2/7»; en aprobaciones, lo aprobado sin la frase en inglés y botones en el idioma de la sesión si el mod puede leerlo"
+        },
+        {
+          "question": "¿Qué pasa si una pregunta llega sin opciones o la respuesta no es una opción? a) sin opciones no sale el diálogo, queda para el chat y el agente recibe un aviso para registrarlas; con opciones solo resuelve una de ellas o el texto libre del usuario, nunca un Sí o un No que no estén entre ellas; b) sin opciones sale Sí/No como hoy",
+          "answer": "a) Sin opciones, al chat con aviso al agente; con opciones, solo una de ellas o tu texto libre, nunca un Sí o un No que no estén entre ellas"
+        }
+      ],
+      "answer": "¿Cuándo da el agente las opciones? a) al abrir el gate: cada pregunta nace con sus opciones, la recomendada y su porqué, y el diálogo sale completo en esa llamada; b) en un paso aparte con record recommendation y un diálogo que espera a tenerlas todas; c) el diálogo solo en gates de aprobación y las preguntas al chat → a) Al abrir el gate: el agente conoce las opciones al escribir la pregunta, el diálogo nunca sale incompleto y el chat, el diálogo y ospec auto leen lo mismo\n¿Cómo se presentan las opciones? a) de 2 a 4, la recomendada primero y marcada, el porqué como descripción de cada opción y sin «Answer in the chat», porque Other y cerrar el diálogo ya llevan al chat; b) igual pero con «Answer in the chat» y 3 como máximo; c) el porqué en el enunciado y opciones solo con etiqueta → a) De 2 a 4, la recomendada primero y marcada, el porqué como descripción, sin «Answer in the chat»: Other y cerrar el diálogo ya llevan al chat\n¿Qué se guarda? a) cada pregunta guarda sus opciones y la recomendada, y la respuesta registrada es la opción elegida con su porqué o el texto libre del usuario; b) solo la etiqueta de la opción elegida → a) Opciones y recomendada por pregunta; la respuesta guarda la opción elegida con su porqué o el texto libre, para que change.md y ospec auto conserven qué se decidió y por qué\n¿Qué texto muestra el diálogo? a) en las preguntas, solo lo que escribe el agente en el idioma del usuario con la etiqueta «ospec 2/7»; en los gates de aprobación, lo que se aprueba sin la frase en inglés y los botones en el idioma de la sesión si el mod puede leerlo; b) los textos del mod en el language de next; c) una tabla es/en → a) Solo lo que escribe el agente en tu idioma, con «ospec 2/7»; en aprobaciones, lo aprobado sin la frase en inglés y botones en el idioma de la sesión si el mod puede leerlo\n¿Qué pasa si una pregunta llega sin opciones o la respuesta no es una opción? a) sin opciones no sale el diálogo, queda para el chat y el agente recibe un aviso para registrarlas; con opciones solo resuelve una de ellas o el texto libre del usuario, nunca un Sí o un No que no estén entre ellas; b) sin opciones sale Sí/No como hoy → a) Sin opciones, al chat con aviso al agente; con opciones, solo una de ellas o tu texto libre, nunca un Sí o un No que no estén entre ellas",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-18T21:03:52.357Z",
+      "resolved_turn": 1331
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "Tres decisiones tras la revisión. (1) Diálogo de los gates de aprobación: a) la pregunta y botones que dicen lo que aprueban, en el idioma de la sesión, desde una tabla del mod (es/en, inglés por defecto); b) volver a mostrar la pregunta del CLI en inglés; c) contract-removal, base-moved, abandon y kind-change al chat y el resto con Sí/No. (2) record recommendation: a) se retira, versión minor con nota en el changelog; b) se conserva para los gates abiertos antes; c) se retira como major. (3) Entrega: a) una PR por encima del presupuesto; b) una cadena de 3 PRs.",
+      "opened_turn": 1334,
+      "recommendations": [
+        {
+          "question": "Tres decisiones tras la revisión. (1) Diálogo de los gates de aprobación: a) la pregunta y botones que dicen lo que aprueban, en el idioma de la sesión, desde una tabla del mod (es/en, inglés por defecto); b) volver a mostrar la pregunta del CLI en inglés; c) contract-removal, base-moved, abandon y kind-change al chat y el resto con Sí/No. (2) record recommendation: a) se retira, versión minor con nota en el changelog; b) se conserva para los gates abiertos antes; c) se retira como major. (3) Entrega: a) una PR por encima del presupuesto; b) una cadena de 3 PRs.",
+          "answer": "1a, 2a y 3a: botones que dicen lo que aprueban en tu idioma, retirada en minor con nota, y una sola PR"
+        }
+      ],
+      "answer": "Tres decisiones tras la revisión. (1) Diálogo de los gates de aprobación: a) la pregunta y botones que dicen lo que aprueban, en el idioma de la sesión, desde una tabla del mod (es/en, inglés por defecto); b) volver a mostrar la pregunta del CLI en inglés; c) contract-removal, base-moved, abandon y kind-change al chat y el resto con Sí/No. (2) record recommendation: a) se retira, versión minor con nota en el changelog; b) se conserva para los gates abiertos antes; c) se retira como major. (3) Entrega: a) una PR por encima del presupuesto; b) una cadena de 3 PRs. → 1a, 2a y 3a: botones que dicen lo que aprueban en tu idioma, retirada en minor con nota, y una sola PR",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-18T22:03:35.789Z",
+      "resolved_turn": 1334
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "detail": {
+        "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "detail": {
+        "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+        "check": "ev-2",
+        "documents": [
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.config-before-write.test.js",
+          "scripts/ospec.lifecycle.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-18T21:49:05.334Z",
+      "detail": {
+        "run": "run-25",
+        "tree": "sha256:339391d499a47ebe7dfe76b529147620e848f6049414ab8f1196bf6af2f1bab3",
+        "plan": "El estado crece sin esquema nuevo (ADR 0009): un gate guarda options y la respuesta delegada sigue guardando recommendations, así que el CLI v2.214.0 valida un estado escrito por esta versión y esta versión valida los estados con recommendations de antes. No hay migración de datos: volver a v2.214.0 lee el estado tal cual, y un open-facts abierto sin opciones solo pide darlas."
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "detail": {
+        "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+        "runs": [
+          "run-26"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "detail": {
+        "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+        "check": "ev-6",
+        "documents": [
+          "openspec/specs/idd/spec.md",
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-record.test.js",
+          "scripts/ospec.auto.test.js",
+          "scripts/ospec.config-before-write.test.js",
+          "scripts/ospec.lifecycle.test.js",
+          "scripts/ospec.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+        "fitness": [
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34",
+          "run-35",
+          "run-36",
+          "run-37"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-18T22:20:00.454Z",
+      "detail": {
+        "run": "run-38",
+        "tree": "sha256:eb9573b55cca03b8b8aac6f2a312fbde5a09b229170f15be451f0cd8d01b5a08",
+        "plan": "El estado crece sin esquema nuevo (ADR 0009): un gate guarda options y la respuesta delegada sigue guardando recommendations, así que el CLI v2.214.0 valida un estado escrito por esta versión y esta versión valida los estados con recommendations de antes. Un gate sin opciones muestra al diálogo los cinco elementos de v2.214.0, así que un mod y un CLI de versiones distintas siguen de acuerdo. No hay migración de datos: volver a v2.214.0 lee el estado tal cual, y un open-facts abierto sin opciones solo pide darlas."
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-18T22:21:04.499Z"
+    }
+  ],
+  "base": "a23274e04b8c337a49d0bcd55fac664789b27a36",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ed3cee5d553baeed10339f1490b89a5a09a84560616e10ff8be8c9eb9d5fbb25",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4c4fca2ced8404dec17e20c53eda12f46f379e16316fb12495433115ba616f74",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ebbe2602b877ee8e1420a152ef2961d6e2bdfe030079345c3789650f6d3873b2",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:43cc893e1abf3b97964f3ecb69a81e57feb7f52815d08b4873cd882355d4884a",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:27529ab58118f69969e9b6d7363b763d1cedda6ce49e01193af1875cbd3eddd8",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:db5806a168a2d960487d56f5d0b7ba0775a32d0260baa4285316490619109b96",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cbe6c27277f95001afbcbd07ae98c43bfa448707a1ee6a904d7554d93a337edd",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c481c774e9e8bc60de5bde4f30c651533896319f4fe6324e09f590d406e10c02",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 54,
+      "tests_passed": 54,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b7be31c74f0686f364f8a68be5fc0a8014cb3d36cbc2b8ee35f2b834fc0651b3",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 54,
+      "tests_passed": 54,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:acbe68593ec5897f32ac335231d190fb0a53e860a78df35964e0b093feea3c2e",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 122,
+      "tests_passed": 122,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:18d9f911e9d0a9b2ebaff5650c87ede67e11ad9e14353111bb90fe51a7959a82",
+      "tree": "sha256:b97a1018228269116538553a7fb61148f5c15bfa9dfa6214ad06896ad15b64de",
+      "recorded_at": "2026-12-18T21:44:18.736Z",
+      "tests": 73,
+      "tests_passed": 73,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9bd60f69f4fb054ec8e9d9e8e97f1f5c9d2a45e270076aa5b9597273414cffed",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 5576,
+      "tests_passed": 5570,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f02bf165543fdabf0c29fb564005d624cddb9ab60bb69b7de7ba686f11097e23",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:925306c6e5dcffb7b22b0226833364b6ae70780c6199dc398865d7371c2ee9f6",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:213c1688acd6df6c4da475649f5863dfeff5f4c3aa779b868ecef9dedbcddb9d",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2520be7982de92c0ea860dff2612b1e5aed71adac1b837fd1a834dece93829ce",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2cab2dafabc9ac1334cd349b009328792decf69eea76f87ff32adc3cc074cf3b",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:19e35954945e2637bf6aadb3b1ea89d9c61d3f3b030e63d947f2737a43837fce",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2c387161eb50ecce4573c5208628d54e4752f339bee865d1944becac82238b4c",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 54,
+      "tests_passed": 54,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c8786dd92595460a7e3838a48b6c9890728101f3fdd417632bafd979811c1ed4",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 54,
+      "tests_passed": 54,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:26c13595ebcbb5274d0fcf1e46aec08c5ca8bfc4b12ef187a1206f21d91ceae2",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 122,
+      "tests_passed": 122,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c95535d40cea480d90ec2498fe13c1e9e2e0b1e0bd380286f163f9c02b0022e6",
+      "tree": "sha256:70d1267e08881cc53ea4f5932720d87476d97375b05cebe8d0861d532b4c7dfd",
+      "recorded_at": "2026-12-18T21:48:54.926Z",
+      "tests": 73,
+      "tests_passed": 73,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern=\"contract of v2\\.(214\\.0|187\\.1) still accepts\" scripts/lib/idd-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:79f0f5e636dbdb8a44f7ac5e2a5a8b6ba36946f0792b27b59f155905870f5932",
+      "tree": "sha256:339391d499a47ebe7dfe76b529147620e848f6049414ab8f1196bf6af2f1bab3",
+      "recorded_at": "2026-12-18T21:49:05.334Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:753abb51730245c8a5c65930ac712f3f03540c26ea3d5da7862c38665289d853",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 5579,
+      "tests_passed": 5573,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7a97c6faa78a90ce5facd5f161851395048262c8c338e5c5178979a009ed75b2",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:41ff8722e49dad27429359f8ef9e22b9b038976757a1db83f5825de948e14b62",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4f4f1595e824c9d8dda01f164552c03a97a6a5b8d124fafe525668c066375e23",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z"
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b16d74354a93aba88b42d0709a707545347c3ae4937e2bc58e5ff9c83ad48bcd",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:216c440b8e78ddbdf07029acc3682e67ee4961a5bd00f3999a512fe16a100cc1",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:97e72e0dd78b3ff2f2e2b9bfc8556f9fbad5c8a3ef3cdaf33faa19aff01acb4d",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5153163c353cdcf1d52eaf6122bd441ade2e8c3e3f222cdb1a52b86e62736c1d",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:82eec287ef5475c0d4f8801b245a717ececf5cb682c54b5b91f38197b46dfd6a",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:92293384c8909dcc4571b6b7c26b9bd11397d634a1b6545e5e904fc13ff36d25",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 124,
+      "tests_passed": 124,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1fbb4e2756fda26b6b28410d96307872882eb1e9653910141d973c616ba04710",
+      "tree": "sha256:78afccd7e91136316e1df14c4b142932c21cd1cd2dd77da4f34bce694da05b87",
+      "recorded_at": "2026-12-18T22:19:53.598Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-38",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern=\"contract of v2\\.(214\\.0|187\\.1) still accepts|five elements of v2\\.214\\.0\" scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3241e87174f6e4992dae538b506cd9618cea6a388cfa6bebedb8209ba4dd6c9a",
+      "tree": "sha256:eb9573b55cca03b8b8aac6f2a312fbde5a09b229170f15be451f0cd8d01b5a08",
+      "recorded_at": "2026-12-18T22:20:00.454Z",
+      "tests": 3,
+      "tests_passed": 3,
+      "tests_skipped": 0
+    }
+  ],
+  "assumptions": [
+    "El cambio cubre el CLI, el diálogo del mod, la skill (las mismas opciones en el chat en todos los hosts) y las respuestas delegadas de ospec auto, porque el usuario pide un harness mejor y coherente"
+  ],
+  "changelog_line": "Cada pregunta de `open-facts` y `user-decision` nace con sus opciones, de 2 a 4, la recomendada primero y cada una con su porqué, y el chat, el diálogo de `ospec-workflow-mod` y `ospec auto` muestran las mismas en el idioma del usuario; los gates de aprobación preguntan en el diálogo con botones que dicen lo que aprueban, y un sí o un no sueltos no resuelven una pregunta con opciones (`bare-yes-no`). Se retira `ospec record recommendation`: las opciones se dan con `--option` al abrir la pregunta, y una ejecución automática con un gate `open-facts` abierto por v2.214.0 se para una vez para que lo responda el usuario",
+  "closed_at": "2026-12-18T22:21:04.499Z"
+}

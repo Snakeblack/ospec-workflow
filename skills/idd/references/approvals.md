@@ -21,10 +21,18 @@ With `ospec-workflow-mod` loaded in a session with a surface to ask on, a gate
 that your `ospec` call opens is asked in Claude Code's own dialog before you
 read the call's result. When the user answers it, the mod records the answer
 with `--source user-dialog` and the result tells you so: the gate is resolved,
-the turn fence keeps the source, and `ospec next` gives the next step. When
-the gate stays open (the user closed the dialog or chose to answer in the
-chat), end your turn with its questions as usual. The ambiguous intent and the
-retractions always take the user's answer in text.
+the turn fence keeps the source, and `ospec next` gives the next step. The
+dialog shows each question of `open-facts` and `user-decision` with its
+options, and an approval with its question, what it approves and two options
+that say what each means: only the first approves it. A question without
+options opens no dialog, and the result tells you to give them. When the gate
+stays open (the user closed the dialog, did not approve it, or ospec refused
+the answer), end your turn with its questions as usual; when the user did not
+approve it, the result gives you their answer to take up in the chat, and when
+ospec refused a bare yes or no, their answers and the questions it names: ask
+again only those.
+The ambiguous intent and the retractions always take the user's answer in
+text.
 
 The CLI takes `user-dialog` only with `OSPEC_GATE_DIALOG=1`, which the mod sets
 in the environment of its own call alone, and refuses it with `dialog-refused`
@@ -33,19 +41,27 @@ command that passes that source or sets the mark, but a script or another
 indirection can still do both, so this source, too, is only as true as you
 make it.
 
-## Recommendations and delegated answers
+## Options and delegated answers
 
-Before you end your turn with a gate's questions, you may record the answer
-you recommend for each, numbered from 1 as `pending_decision` lists them:
-`ospec record recommendation --change <id> --gate <gate> --question <n>
---answer "<text>"`, or `--none` when you recommend none. `next` shows them
-to the user, who may take them; the answer you record is still their words.
+Give each question you ask its options when you ask it: 2 to 4, one line each
+as `"<label>: <why>"`, the one you recommend first. An open fact takes them on
+`record intent` (`--option <n>="<label>: <why>"`, or `--option
+<category>=...` for a feature), and your own question on `record gate --gate
+user-decision --open --reason "<question>" --option "<label>: <why>"`. The
+same command given again replaces them while the gate waits. `next` lists
+them in `pending_decision.options`; ask each question with them in the user's
+language, the first marked as the recommended one, each with its why, so the
+chat, the dialog of the mod and an automatic run offer the same.
+
+Record the option the user chose as `<question> → <label>: <why>`, or their
+own words. A bare yes or no answers none of the options, and the CLI refuses
+it with `bare-yes-no`: ask again with the options.
 
 Inside an automatic run, after your turn ends, the conductor answers
 `open-facts` with `--source delegated` and `OSPEC_AUTO_RUN=<run>`: the CLI
-writes the answer from your recommendations, and refuses it with
-`delegation-refused` on any other gate, a retraction or the ambiguous intent,
-when a question has no recommendation, and before a turn ends. `status` and
+writes the answer from the recommended option of each question, and refuses it
+with `delegation-refused` on any other gate, a retraction or the ambiguous
+intent, when a question has no options, and before a turn ends. `status` and
 `close` list each delegated answer with its run.
 
 ## What the CLI does not verify

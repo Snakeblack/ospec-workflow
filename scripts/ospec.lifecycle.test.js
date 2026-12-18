@@ -125,26 +125,29 @@ test("[REQ-idd-008] an answer that retracts a security sink before a turn ends i
   assert.deepStrictEqual(warnings, ["warning: the retraction of security-boundary withdrew trust-review on an answer user-unverified: no turn ended between the signal's record and the answer"]);
 });
 
-// E1.107 delegated-answers (REQ-idd-030): the model leaves a recommendation
-// per question, and the conductor of an automatic run, with OSPEC_AUTO_RUN in
-// its environment, answers open-facts with them once the session's turn ended.
-// Since E1.108 the run must be registered as running in .ospec/auto.
-test("[REQ-idd-030] an automatic run answers open-facts with the recommendations after a turn end, and status and close name it", (t) => {
+// E1.107 delegated-answers (REQ-idd-030), E1.158: the model gives each
+// question its options when it asks, the recommended one first, and the
+// conductor of an automatic run, with OSPEC_AUTO_RUN in its environment,
+// answers open-facts with the recommended option of each once the session's
+// turn ended. Since E1.108 the run must be registered as running in
+// .ospec/auto.
+test("[REQ-idd-030] an automatic run answers open-facts with the recommended options after a turn end, and status and close name it", (t) => {
   const { root } = project(t);
   const { OSPEC_AUTO_RUN: _unset, ...outside } = process.env;
   const inside = { ...outside, OSPEC_AUTO_RUN: "run-1" };
   const run = { schema: "ospec-auto-run/v1", id: "run-1", status: "running", pid: process.pid, current: 0, items: [{ text: "Fix the typo.", status: "running" }] };
   writeFile(root, ".ospec/auto/run-1/run.json", JSON.stringify(run));
   writeTurns(root, 3);
-  ospec(root, "record", "intent", "--change", "fix-readme", "--kind", "docs", "--summary", "Fix a typo.", "--acceptance", "No typo.", "--open-fact", "Is the old spelling kept as an alias?", "--open-fact", "Is the fix listed in the changelog?");
-  const recommend = (question, ...answer) => ospec(root, "record", "recommendation", "--change", "fix-readme", "--gate", "open-facts", "--question", String(question), ...answer, "--json");
-  assert.strictEqual(recommend(1, "--answer", "No alias.").code, 0);
-  assert.strictEqual(recommend(2, "--none").code, 0);
-  const next = ospec(root, "next", "--change", "fix-readme", "--json").json;
-  assert.deepStrictEqual(next.pending_decision.recommendations, [
-    { question: "Is the old spelling kept as an alias?", answer: "No alias." },
-    { question: "Is the fix listed in the changelog?", none: true },
+  const questions = ["Is the old spelling kept as an alias?", "Is the fix listed in the changelog?"];
+  const intent = (...options) =>
+    ospec(root, "record", "intent", "--change", "fix-readme", "--kind", "docs", "--summary", "Fix a typo.", "--acceptance", "No typo.", ...questions.flatMap((question) => ["--open-fact", question]), ...options.flatMap((option) => ["--option", option]), "--json");
+  const asked = intent("1=No alias: nobody links to the old spelling", "1=An alias: old links keep working");
+  assert.strictEqual(asked.code, 0, asked.stdout);
+  assert.deepStrictEqual(asked.json.warnings.filter((warning) => warning.startsWith("gate open-facts")), [
+    "gate open-facts: question 2 has no options, so the dialog of ospec-workflow-mod leaves it to the chat and an automatic run stops at it: give it 2 to 4 options, the recommended one first, as next says",
   ]);
+  const first = [{ label: "No alias", why: "nobody links to the old spelling" }, { label: "An alias", why: "old links keep working" }];
+  assert.deepStrictEqual(ospec(root, "next", "--change", "fix-readme", "--json").json.pending_decision.options, [{ question: questions[0], options: first }]);
 
   const delegate = (env) => ospecWith(env, root, "record", "gate", "--change", "fix-readme", "--gate", "open-facts", "--resolve", "--source", "delegated", "--json");
   const refused = (result, cause) => {
@@ -153,14 +156,20 @@ test("[REQ-idd-030] an automatic run answers open-facts with the recommendations
     assert.match(result.json.error.message, cause);
     assert.match(result.json.error.how, /end your turn with its questions/);
   };
-  refused(delegate(inside), /question 2 of open-facts has no recommendation/);
-  assert.strictEqual(recommend(2, "--answer", "Yes, under Fixed.").code, 0);
+  refused(delegate(inside), /question 2 of open-facts has no options/);
+  // In a later turn the same intent gives question 2 its options; question 1
+  // keeps its own, and the gate counts from that turn.
+  writeTurns(root, 4);
+  const given = intent("2=Yes, under Fixed: the changelog lists every fix", "2=Not listed: a typo changes no behavior");
+  assert.strictEqual(given.code, 0, given.stdout);
+  assert.deepStrictEqual((given.json.warnings || []).filter((warning) => warning.startsWith("gate open-facts")), []);
+  assert.deepStrictEqual(stateOf(root, "fix-readme").gates[0].options.map((entry) => entry.options[0].label), ["No alias", "Yes, under Fixed"]);
+  assert.strictEqual(stateOf(root, "fix-readme").gates[0].opened_turn, 4, "options given later open the gate again for the turn fence");
   refused(delegate(outside), /OSPEC_AUTO_RUN is not set/);
   refused(delegate({ ...outside, OSPEC_AUTO_RUN: "Run 1" }), /kebab-case id/);
   refused(delegate(inside), /no turn ended since gate open-facts opened/);
-  assert.strictEqual(stateOf(root, "fix-readme").gates[0].opened_turn, 3, "a recommendation keeps the turn the gate opened in");
 
-  writeTurns(root, 4);
+  writeTurns(root, 5);
   writeFile(root, ".ospec/auto/run-1/run.json", JSON.stringify({ ...run, status: "blocked" }));
   refused(delegate(inside), /run run-1 is not registered as running in \.ospec\/auto/);
   fs.rmSync(path.join(root, ".ospec", "auto", "run-1"), { recursive: true });
@@ -172,16 +181,12 @@ test("[REQ-idd-030] an automatic run answers open-facts with the recommendations
   const gate = stateOf(root, "fix-readme").gates[0];
   assert.deepStrictEqual(
     [gate.status, gate.source, gate.run, gate.opened_turn, gate.resolved_turn, gate.answer],
-    ["resolved", "delegated", "run-1", 3, 4, "Is the old spelling kept as an alias? → No alias.\nIs the fix listed in the changelog? → Yes, under Fixed."],
+    ["resolved", "delegated", "run-1", 4, 5, `${questions[0]} → No alias: nobody links to the old spelling\n${questions[1]} → Yes, under Fixed: the changelog lists every fix`],
   );
   assert.strictEqual(delegate(inside).json.changed, false);
   const [listed] = ospec(root, "status", "--json").json.changes;
   assert.deepStrictEqual(listed.delegated_answers, [{ gate: "open-facts", run: "run-1", at: gate.resolved_at, answer: gate.answer }]);
   assert.match(ospec(root, "status").stdout, /delegated: open-facts \(run run-1\)$/m);
-
-  const usage = recommend("x", "--answer", "a");
-  assert.strictEqual(usage.code, 2);
-  assert.strictEqual(ospec(root, "record", "recommendation", "--change", "fix-readme", "--gate", "open-facts", "--question", "1", "--answer", "a", "--none").code, 2);
 
   writeFile(root, "src/pages.txt", "2");
   assert.strictEqual(ospec(root, "check", "--change", "fix-readme", "--json").json.verdict, "ready");

@@ -40,6 +40,7 @@ const COVERAGE_RULES = [
   "A cite never names a manifest or a lockfile, and one outside the documentation names a file of the plan or the diff.",
   "With public-contract, persistent-data or security-boundary among its signals, at least one category is an --open-fact, so the user sees that plan before it is built.",
   "A question that only names the category is refused.",
+  'Each --open-fact takes 2 to 4 options, --option <category>="<label>: <why>", the recommended one first.',
 ].join(" ");
 
 function isUiFile(file) {

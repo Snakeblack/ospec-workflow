@@ -498,7 +498,22 @@ reason: without one, or with a blank one, it MUST be refused with
 changes nothing, another question while one is open MUST be refused with
 `gate-open`, and once answered the next question opens a new entry. `next`
 MUST show its question as the only one of `pending_decision.questions`, and
-`validateState` MUST refuse an entry without a reason. Each set of checks and settings MUST get
+`validateState` MUST refuse an entry without a reason. Since E1.158 the agent
+MAY give that question its options with `--option "<label>: <why>"`,
+repeatable, as an open fact takes them (REQ-idd-018): 2 to 4, the recommended
+one first, kept on the entry as `options`. The same question with other
+options MUST replace them while it is open, and without `--option` change
+nothing. `--option` on the open of any other gate, or with `--resolve`, MUST
+be refused with `options-invalid`, and `record gate --open` MUST warn of the
+question while it has no options. A question with options takes one of them or
+the user's own words: `record gate --resolve` with any user source MUST refuse
+with `bare-yes-no`, writing nothing, an answer of `open-facts` or
+`user-decision` that only says yes or no (`yes`, `y`, `no`, `n`, `si`, `ok`,
+`okay` or `vale`, without case, accents or the quotes and punctuation around
+it), as a whole or as the answer of a `<question> → <answer>` line of a
+question with options, unless an option of that question has it as its label;
+on such lines its message MUST name each question so answered, and no other,
+so the agent asks again only those. Each set of checks and settings MUST get
 its own entry, holding the `checks` and the `config` it approves, so an answer
 approves only what it was asked about. `irreversible-operation` MUST ask about
 each operation once: its entry MUST list in `operations` the operations it
@@ -582,13 +597,16 @@ come with `--stdin` in place of `--answer`: `record gate` reads
 free text never goes through the arguments, which a batch file on the way
 (`ospec.cmd`, a shim of `node`) would read again. `shown` names what the dialog
 showed: the JSON array of the gate's id, question, reason (or null), questions
-(or an empty list) and the change that replaces an abandoned one (or null) as
-`next` gives them. `record gate` MUST take `--stdin` only with that source and
+(or an empty list) and the change that replaces an abandoned one (or null)
+and, since E1.158 and only on a gate that has them, the options of its
+questions as `next` gives them, so a gate without options shows the five
+elements of v2.214.0 and a mod and a CLI of either version agree on it.
+`record gate` MUST take `--stdin` only with that source and
 without `--answer`. In the same locked write that records the answer, the CLI
 MUST compare `shown` with what `next` shows of the open gate then, and refuse
 with `gate-changed`, writing nothing, when it is missing or differs: a
-question, reason, questions or replacement changed after the dialog asked
-widen nothing the user's answer approves. The turn fence MUST leave a
+question, reason, questions, options or replacement changed after the dialog
+asked widen nothing the user's answer approves. The turn fence MUST leave a
 `user-dialog` answer as it is, with the counts it keeps for any answer, since
 the dialog waits for the user inside the turn: it counts as the user's answer
 wherever `user` does, and it adds no field to the gate. The mark is a
@@ -2750,6 +2768,51 @@ questions recorded once. Open facts MUST open the `open-facts` gate, which only
 with its source. While it is open, `next` MUST return the questions as one
 batch, so they are asked together before the change is built.
 
+Since E1.158 each open fact MAY carry its options, the answers the agent
+offers: `record intent` MUST take `--option <key>="<label>: <why>"`,
+repeatable, whose key is the number of an open fact from 1, in the order
+given, or the category of a feature's question. An option splits at the first
+colon a space follows into a label and its why, neither of them blank nor on
+more than one line. A question with options MUST have 2 to 4, no two labels
+alike but for case, in the order given: the first is the recommended one.
+Otherwise, or with a key that names no question, `record intent` MUST be
+refused with `options-invalid`, writing nothing. The options MUST go on the
+`open-facts` entry the same write opens, as `options`: one entry per question
+with options, `{question, options: [{label, why}]}`, in the order of the
+questions. Options on a write that opens no `open-facts` entry MUST be refused
+with `gate-not-open`, but the same intent given again while `open-facts` is
+open MUST give the questions it names the options it gives, keeping those of
+the others, and a replay of the options already recorded MUST change nothing,
+also once the gate is answered. Options given or replaced count as a change of
+the gate for the turn fence (REQ-idd-008). `next` MUST show the options of the
+questions the gate asks in `pending_decision.options`, leaving out those of a
+question it no longer asks, and the `how` of its `resolve-gate` step MUST say
+to end the turn with each question and its options, in the user's language,
+the recommended one first and each with its why, and to record the option the
+user chose as `<question> → <label>: <why>`, or their own words, never a bare
+yes or no; while a question has no options, the `how` MUST first say how to
+give them. `record intent` MUST warn of each question of the open entry
+without options, since the dialog of `ospec-workflow-mod` leaves it to the chat
+(REQ-install-048) and an automatic run stops at it (REQ-idd-030).
+`validateState` MUST refuse `options` on a gate other than `open-facts` and
+`user-decision`, and options that name a question twice, hold fewer than 2 or
+more than 4 options, two labels alike but for case, a blank label or why, one
+on more than one line, or any other key.
+
+#### Scenario: Each open fact carries its options, the recommended one first
+
+- GIVEN a bug recorded with the open facts "Is the threshold checked after the
+  discount?" and "Is an unknown code an error?", and `--option 1="After the
+  discount: the threshold reads what the customer pays"` and `--option
+  1="Before the discount: the threshold reads the list price"`
+- WHEN `next` runs
+- THEN `pending_decision.options` MUST hold those two options for the first
+  question, and its step MUST say how to give the second its options
+- AND the same intent with two `--option 2=...` MUST keep the options of the
+  first question and give the second its own
+- AND one option for a question, five, two labels alike or an option without
+  its why MUST be refused with `options-invalid`
+
 #### Scenario: An intent without the declaration is refused
 
 - GIVEN a new change with kind, summary and acceptance
@@ -4406,22 +4469,11 @@ keep requiring every obligation of a change that is delivered (REQ-idd-009).
 
 ### Requirement: Delegated Answers In An Automatic Run {#REQ-idd-030}
 
-A gate MAY keep the answer the model recommends for each of its questions.
-`ospec record recommendation --change <id> --gate <id> --question <n>
-(--answer <text> | --none)` MUST record it on the open entry of that gate as
-`recommendations`, one per question, each with its `question` text and either
-the recommended `answer` or `none: true`, in the order of the questions. The
-questions of a gate are numbered from 1: the open facts of `open-facts`, the
-removed lines of `contract-removal`, and the one question of any other gate,
-the one `next` shows. A number outside them MUST be refused with
-`invalid-question`, a gate that is not open with `gate-not-open`, and an answer
-that is no text, or both `--answer` and `--none`, with
-`recommendation-required`. Recording a question again MUST replace its
-recommendation while the gate is open, the same one MUST change nothing, and
-a recommendation MUST NOT count as a change of the gate for the turn fence
-(REQ-idd-008), so the gate keeps the turn it opened in. `next` MUST show the
-recommendations of the questions the gate asks in `pending_decision`, as
-`recommendations`; one of a question it no longer asks MUST be left out.
+The answer the model recommends for each question of `open-facts` is the
+first of the options it gave the question when it asked it (REQ-idd-018,
+E1.158), with its why. Since E1.158 the CLI has no `record recommendation`:
+the options come with the question, so the chat, the dialog of
+`ospec-workflow-mod` and an automatic run read the same ones.
 
 The source `delegated` is the answer of an automatic run the user authorized.
 `record gate --resolve --source delegated` MUST take no `--answer` and MUST
@@ -4430,14 +4482,16 @@ at most 64 characters. The conductor of the run MUST set it only in the
 environment of its own `ospec` call that records the answer, never in that of
 the host session where the model works, so the model never holds it. It MUST resolve the gate only when the gate is
 `open-facts`, the run is registered as running with a live conductor
-(REQ-idd-031), every question of the gate has a recommended answer, and a turn
+(REQ-idd-031), every question of the gate has its options, and a turn
 ended since the gate opened: the count of REQ-idd-008 at the answer exists and
 differs from `opened_turn`. Then the gate MUST hold `source` `delegated`, the
-`run`, the `recommendations` it was answered with and, as `answer`, one line
-per question, `<question> → <answer>`, written by the CLI. Otherwise it MUST be
+`run`, as `answer` one line per question, `<question> → <label>: <why>` of its
+recommended option, written by the CLI, and as `recommendations` the
+`{question, answer}` of each line, which the CLI of an earlier version reads
+too. Otherwise it MUST be
 refused with `delegation-refused`, whose message names the cause: an
 `--answer`, a gate that takes only the user's answer, `OSPEC_AUTO_RUN` unset or
-not an id, a run not registered as running, the questions without a recommendation, or no turn count or no turn
+not an id, a run not registered as running, the questions without options, or no turn count or no turn
 end since the gate opened. `record intent` resolving `ambiguous-intent` and
 `record retract` with the user's answer (REQ-idd-006) MUST refuse `delegated`
 with `delegation-refused` too. Resolving again from the same run MUST change
@@ -4455,21 +4509,20 @@ MUST name its source `delegated, run <run>`. The CLI cannot verify who sets
 
 #### Scenario: An automatic run answers open facts after the turn ends
 
-- GIVEN `.ospec/turns` holds 3 when a change opens with two open facts, the
-  model recommends an answer for each, and the run `run-1` is registered as
-  running
+- GIVEN `.ospec/turns` holds 3 when a change opens with two open facts, each
+  with its options, and the run `run-1` is registered as running
 - WHEN `record gate --gate open-facts --resolve --source delegated` runs with
   `OSPEC_AUTO_RUN=run-1` while the count is still 3
 - THEN it MUST be refused with `delegation-refused`, naming that no turn ended
 - AND once the count is 4 the same command MUST resolve the gate with `source`
-  `delegated`, `run` `run-1`, `resolved_turn` 4 and one line per question
+  `delegated`, `run` `run-1`, `resolved_turn` 4 and one line per question,
+  `<question> → <label>: <why>` of its first option
 - AND `status` and `close` MUST list it in `delegated_answers`, and `close`
   MUST NOT warn about it
 
 #### Scenario: A delegated answer outside its limits is refused with its cause
 
-- GIVEN an open `open-facts` whose second question has no recommendation, or
-  only `none`
+- GIVEN an open `open-facts` whose second question has no options
 - WHEN it is resolved with `--source delegated` after a turn end
 - THEN it MUST be refused with `delegation-refused`, naming question 2
 - AND without `OSPEC_AUTO_RUN`, with a run that is not registered as running,
@@ -4477,12 +4530,23 @@ MUST name its source `delegated, run <run>`. The CLI cannot verify who sets
   `ambiguous-intent` through `record intent` or on a retraction, it MUST be
   refused with `delegation-refused` and its cause
 
-#### Scenario: A recommendation keeps the turn of the gate
+#### Scenario: Options given later open the gate again for the turn fence
 
-- GIVEN an `open-facts` gate opened at turn 3
-- WHEN its first question is recommended at turn 6
-- THEN the gate MUST keep `opened_turn` 3
-- AND `next` MUST show that recommendation for the question
+- GIVEN an `open-facts` gate opened at turn 3 without options
+- WHEN the same intent gives each question its options at turn 6
+- THEN the gate MUST hold `opened_turn` 6, so a delegated answer waits for a
+  turn end after the options
+- AND `next` MUST show them in `pending_decision.options`
+
+#### Scenario: A bare yes answers no question with options
+
+- GIVEN an open `user-decision` whose question has the options `Sí, solo el
+  repositorio` and `No`
+- WHEN it is resolved with the answer `sí`, `Yes.` or `<question> → vale`
+- THEN it MUST be refused with `bare-yes-no`, writing nothing, and the
+  refusal of `<question> → vale` MUST name that question
+- AND the answer `no`, the label of an option, or `<question> → No: <why>`
+  MUST resolve it
 
 ### Requirement: Automatic Run Conductor {#REQ-idd-031}
 
@@ -4518,8 +4582,8 @@ of a Claude Code session that launched the conductor; each turn's MUST hold
 `OSPEC_AUTO_SESSION` with the absolute path of the run's directory, for ospec's
 guard (REQ-hooks-035), and `OSPEC_AUTO_ALLOW` only in the turn after an
 approval. Each item MUST start with its request followed by a brief that asks
-for one IDD change until `ospec close`, a recommendation per question before a
-turn ends with a gate's questions (REQ-idd-030), and no commit, push, pull
+for one IDD change until `ospec close`, the options of each question it asks
+when it asks it, the recommended one first (REQ-idd-030), and no commit, push, pull
 request or release, that names `ospec auto alert` for a problem of the task or
 the environment the session cannot solve, and that ends with the turns left to
 the item, that turn included, and, when the run has a spending cap, what is
@@ -4589,12 +4653,12 @@ body as separate paragraphs, or without one with the subject
 summary of its intent, through the user's git hooks; the brief of each item
 MUST ask the session to record that message before `ospec close`; a
 refused commit MUST fail the run with `commit-failed`, and nothing MUST be
-pushed. An open `open-facts` whose every question has a recommendation MUST be
+pushed. An open `open-facts` whose every question has its options MUST be
 answered with the source `delegated` and the run's id in the environment of
 the conductor's own `ospec` call, and the session resumed. Any other gate, or
-an `open-facts` with a question without recommendation or whose delegated
-answer is refused, MUST stop the run as `blocked` with the gate, its
-questions, the cause and the session. A call ospec's guard stopped for the
+an `open-facts` with a question without options or whose delegated answer is
+refused, MUST stop the run as `blocked` with the gate, its questions, the
+options of those that have them (E1.158), the cause and the session. A call ospec's guard stopped for the
 user in the turn (`permission-requests.jsonl`), unless that turn closed the
 change, MUST stop the run as `blocked` at `permission`, once, with each call
 by its tool, its commands and every other value its key binds, those of each
@@ -4685,7 +4749,9 @@ session, turns, cost, tokens on a host without cost, delegated answers and
 commit; each turn's transcript
 MUST sit beside it. A record that cannot be read MUST be refused with
 `run-invalid` and left untouched. `ospec auto status [--run <id>]` MUST report
-the latest run, or the one named, read-only. `ospec auto stop` MUST make a
+the latest run, or the one named, read-only, with the questions of a block
+and, under each, the options it was asked with, the recommended one first, so
+the user knows what to name in `resume --answer` (E1.158). `ospec auto stop` MUST make a
 running conductor stop its turn in progress within a second, the turn ending
 when its process closes or at the latest after both graces of a cut (7
 seconds), and stop the run as `stopped`, and MUST stop at once a run that is blocked, paused or whose
@@ -4722,6 +4788,8 @@ exit 0 only when the run is `done`.
 - GIVEN a session that opens `irreversible-operation`
 - WHEN its turn ends
 - THEN the run MUST be `blocked` with that gate, its question and the session
+- AND a `user-decision` asked with options MUST keep them on the block, and
+  `status` MUST show them under its question, the recommended one first
 - AND `resume` without `--answer` MUST be refused with `still-blocked`, and
   `resume --answer <text>` MUST send that text to the same session
 

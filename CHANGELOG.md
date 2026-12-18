@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.215.0] - 2026-12-18
+
+### Added
+- Cada pregunta de `open-facts` y `user-decision` nace con sus opciones, de 2 a 4, la recomendada primero y cada una con su porqué, y el chat, el diálogo de `ospec-workflow-mod` y `ospec auto` muestran las mismas en el idioma del usuario; los gates de aprobación preguntan en el diálogo con botones que dicen lo que aprueban, y un sí o un no sueltos no resuelven una pregunta con opciones (`bare-yes-no`). Se retira `ospec record recommendation`: las opciones se dan con `--option` al abrir la pregunta, y una ejecución automática con un gate `open-facts` abierto por v2.214.0 se para una vez para que lo responda el usuario (gate-dialog-options)
+  - **Por qué**: con el diálogo de E1.82 el usuario solo veía Sí, No y «Answer in the chat», con la frase fija del CLI en inglés delante de cada pregunta, y un «Yes» resolvía una pregunta que pedía elegir entre varias opciones. Antes el agente daba en el chat las opciones, la recomendada y su porqué.
+  - **Las opciones**: `ospec record intent` acepta `--option <categoría o número>="<etiqueta>: <porqué>"` y `ospec record gate --gate user-decision --open --reason <pregunta>` acepta `--option "<etiqueta>: <porqué>"`, de 2 a 4 por pregunta y la primera es la recomendada. Repetir la orden con el gate abierto las sustituye. El gate las guarda y `next` las devuelve en `pending_decision.options`.
+  - **Las respuestas**: la respuesta a una pregunta con opciones es la opción elegida (`<pregunta> → <etiqueta>: <porqué>`) o el texto libre del usuario. Un sí, un no o un ok sueltos que no son la etiqueta de una opción se rechazan con `bare-yes-no`, que nombra cada pregunta afectada. Una pregunta sin opciones deja el gate para el chat y el agente recibe un aviso para darlas.
+  - **El diálogo de `ospec-workflow-mod`**: muestra solo la pregunta y sus opciones, la recomendada primero y marcada, con el porqué como descripción de cada una, sin la cabecera ni la frase fija del CLI. Los gates de aprobación (abandono, cambio de tipo, ADR, operación irreversible, límite de revisiones, checks, contrato quitado y base movida) muestran su pregunta y dos botones que dicen lo que aprueban, en español o en inglés según el idioma de la sesión de Claude Code. Si el CLI rechaza lo contestado con `bare-yes-no`, el mod pasa las respuestas al modelo para que repregunte en el chat solo la que no vale. Lo que compara el diálogo antes de grabar solo lleva las opciones cuando el gate las tiene, así que un mod y un CLI de versiones distintas siguen entendiéndose en un gate sin opciones.
+  - **`ospec auto`**: la respuesta delegada a `open-facts` es la opción recomendada de cada pregunta, con su porqué. Un bloqueo en una pregunta con opciones las guarda y `ospec auto status` las muestra, para saber qué nombrar en `resume --answer`.
+
+### Removed
+- `ospec record recommendation`: las opciones, con la recomendada primero, se dan con `--option` al abrir la pregunta. Una ejecución automática que, al actualizar, tenga abierto un gate `open-facts` de v2.214.0 con recomendaciones y sin opciones se para una vez para que lo responda el usuario; nada se corrompe y la versión anterior sigue leyendo el estado que escribe esta.
+
+### Changed
+- El roadmap marca E1.158 `gate-dialog-options` como hecho, con lo que se decidió en sus gates `open-facts` y `user-decision`, respondidos en el diálogo de `ospec-workflow-mod`.
+
+**Verificación directa**: `node scripts/check.js` (5573 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release`, los 73 tests del mod con `claude plugin test` y una revisión independiente con contexto limpio, que dio dos hallazgos MAJOR y seis MINOR: se corrigieron los dos MAJOR y dos MINOR, y los otros cuatro quedaron anotados.
+
 ## [2.214.0] - 2026-12-18
 
 ### Added
