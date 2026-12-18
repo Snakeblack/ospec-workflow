@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - El mod ospec-workflow-mod abre en un diálogo de Claude Code el gate que queda abierto y registra la respuesta del usuario con la fuente nueva user-dialog, que el CLI acepta solo desde la llamada del mod (gate-dialog-provenance)
 
+### Changed
+- El roadmap gana E1.157 auto-turn-idle-cap, detrás de E1.82, y recoge el orden de la superficie de edición de E4.13, E1.85 y E1.87 en modo auto (auto-turn-idle-cap-roadmap)
+
 ## [2.212.0] - 2026-12-18
 
 ### Added
