@@ -4634,11 +4634,19 @@ which (`no output for <n> minutes`, `past the turn's limit of <n> minutes`). By
 default the idle limit MUST be 15 minutes on Claude Code, whose stream-json
 shows the work of a running agent or command as it goes, and none on the other
 hosts, where nothing shows that work reaching the transcript; the hard limit
-MUST be 240 minutes on every host. A cut turn counts as a host error, unless the item has a session
+MUST be 240 minutes on every host. A process cut at a limit, or stopped, that
+has not closed 5 seconds after SIGTERM MUST get SIGKILL, and one that has not
+closed 2 seconds after that, as when a descendant keeps its output open, MUST
+end its turn without waiting any longer, its output released, as `timed_out`
+or stopped as it was.
+A cut turn counts as a host error, unless the item has a session
 and the change's state or the tree differs from before the turn: then it MUST
 count as a turn without error, which resets the host errors and the turns
 without progress in a row, and the run MUST print a line saying it is not
-counted as a host error. After a host error or a cut the session MUST be told
+counted as a host error. A `git status` or `git diff HEAD` of the tree that
+fails or overflows, before or after the turn, MUST show no progress, so the cut
+counts as a host error; the stop for no progress MUST still compare what git
+read. After a host error or a cut the session MUST be told
 whether its turn was cut at the time limit or ended with an error of the host,
 without the error's text, that what it was doing may be half done, and to run
 `ospec next --change <id>`, or `ospec next` with no change open, before it goes
@@ -4678,8 +4686,9 @@ commit; each turn's transcript
 MUST sit beside it. A record that cannot be read MUST be refused with
 `run-invalid` and left untouched. `ospec auto status [--run <id>]` MUST report
 the latest run, or the one named, read-only. `ospec auto stop` MUST make a
-running conductor end its turn in progress within a second and stop the run
-as `stopped`, and MUST stop at once a run that is blocked, paused or whose
+running conductor stop its turn in progress within a second, the turn ending
+when its process closes or at the latest after both graces of a cut (7
+seconds), and stop the run as `stopped`, and MUST stop at once a run that is blocked, paused or whose
 conductor is gone; any other run MUST be refused with `run-not-active`.
 `ospec auto resume [--run <id>] [--allow] [--answer <text>]` MUST continue a run that is
 not `done` and not running with a live conductor, in the item's session: with
@@ -4757,6 +4766,26 @@ exit 0 only when the run is `done`.
 - AND a first turn cut without a session MUST still fail the run with
   `host-error`
 
+#### Scenario: A tree git cannot read whole proves no progress
+
+- GIVEN a session whose turns move its change on and are cut, and a `git
+  status` or `git diff HEAD` of the tree that fails after the first turn and
+  before the second
+- WHEN the conductor reads each turn
+- THEN both MUST count as host errors and the run MUST fail with `host-error`
+- AND a cut turn that leaves 2 MiB of diff MUST still count its progress, and
+  two turns that change nothing MUST still stop the run for no progress while
+  `git diff HEAD` fails
+
+#### Scenario: A process that does not close is killed and its turn ends
+
+- GIVEN a turn cut at a time limit, or stopped, whose process ignores SIGTERM
+- WHEN 5 seconds pass without its close
+- THEN it MUST get SIGKILL, and the turn MUST end as `timed_out`, or stopped
+- AND a process that does not close even then MUST end its turn 2 seconds
+  later, without what it writes afterwards in the transcript, while one that
+  closes on SIGTERM MUST get no SIGKILL
+
 #### Scenario: A turn is cut when its transcript stops growing
 
 - GIVEN a Claude Code turn whose transcript grows every 10 minutes for 90
@@ -4780,8 +4809,8 @@ exit 0 only when the run is `done`.
 
 - GIVEN a run whose session is in a turn
 - WHEN `ospec auto stop` runs
-- THEN the conductor MUST end the turn within a second and the run MUST be
-  `stopped`
+- THEN the conductor MUST stop the turn within a second and the run MUST be
+  `stopped` once its process closes, or 7 seconds later at the latest
 - AND `resume` MUST continue the same session
 
 #### Scenario: A host without cost is capped by tokens

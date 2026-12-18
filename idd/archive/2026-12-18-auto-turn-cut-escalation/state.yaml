@@ -1,0 +1,540 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-turn-cut-escalation",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz como un cambio IDD con id `auto-turn-cut-escalation` (kind bug) el seguimiento del cambio cerrado `auto-turn-idle-cap` (E1.157, idd/archive/2026-12-18-auto-turn-idle-cap/) que encontró una revisión independiente, y regístralo como su seguimiento con `ospec record completes --of auto-turn-idle-cap`, porque E1.157 sigue bajo [Unreleased] y van en la misma PR.\n\nDefecto 1 (WARNING confirmado): en scripts/lib/headless-session.js, `runProcess` corta un turno (tope duro o inactividad, `cutAfter`, hacia las líneas 126-131) y atiende `ospec auto stop` (`abort`, hacia 142-145) con un único `child.kill()` (SIGTERM), sin escalar, y su promesa solo se resuelve con los eventos `error` o `close` del hijo. Si el CLI del host atiende SIGTERM sin terminar, o termina pero un descendiente conserva abierto su stdout o stderr (en Windows `kill()` no mata a los descendientes), `close` no llega nunca: el turno no acaba, la ejecución queda `running` sin `timed_out` ni `host-error`, y un `start` nuevo se rechaza hasta matar los procesos a mano. Es anterior a E1.157, pero desde E1.157 es lo único que aplica los dos topes. El arreglo que eligió el usuario: tras el corte o el abort, si `close` no llega en un plazo de gracia corto (unos segundos, para un CLI que guarda su sesión al recibir SIGTERM), se manda SIGKILL; y si después de otro plazo corto sigue sin llegar `close` (un descendiente retiene los pipes), `runProcess` se resuelve igualmente con `timedOut` o `aborted` como corresponda, soltando sus streams, para que el turno salga como `timed_out` (o parado) y el conductor siga. Los plazos van con los `timers` inyectables que ya usa, nunca con esperas reales en los tests. Fuera de este seguimiento: matar el grupo de procesos o el árbol (spawn `detached` o `taskkill /T`), porque cambia cómo llega Ctrl-C al hijo; anótalo como límite donde la documentación de `ospec auto` explica los topes.\n\nDefecto 2 (código anterior, comprobado en Node): la huella de avance de scripts/lib/auto-conductor.js (`fingerprint` con `defaultGit`, hacia las líneas 111 y 214) lee `git diff --no-ext-diff HEAD` con `spawnSync` sin `maxBuffer`, cuyo valor por defecto es 1 MiB: con más diff sin confirmar la salida se trunca (ENOBUFS) y, si el corte no cae siempre en el mismo sitio, un corte sin avance parece avance y deja de contar como error. Arreglo: un `maxBuffer` holgado para las lecturas de la huella, y si git falla o desborda, la huella no prueba avance: el corte cuenta como error del host, como antes de E1.157; la parada por falta de avance se comporta como hoy.\n\nHecho cuando, con el proceso simulado de scripts/lib/auto-hosts.test.js (o el de headless-session): un hijo que ignora el primer kill recibe SIGKILL pasado el plazo y el turno sale como `timed_out`; un hijo que no emite `close` ni tras SIGKILL deja que `runProcess` se resuelva tras el segundo plazo; lo mismo para el abort de `ospec auto stop`; un hijo que sale con el primer SIGTERM se comporta como hoy, sin SIGKILL; y un `git diff` que falla o desborda hace que un corte cuente como error. Actualiza REQ-idd-031 si su texto del turno cortado lo necesita. Para las pruebas usa cada vez una carpeta nueva de mktemp -d y no borres carpetas de forma recursiva, que el guard lo para.",
+    "requested_at": "2026-12-18T14:45:36.944Z",
+    "kind": "bug",
+    "summary": "Tras cortar un turno o atender ospec auto stop, runProcess escala a SIGKILL y se resuelve aunque el hijo no cierre; y una huella de avance que git no puede leer entera no prueba avance",
+    "acceptance": "Con el proceso y el reloj simulados: un hijo que ignora el primer kill recibe SIGKILL tras la primera gracia y el turno sale timed_out; uno que no emite close ni tras SIGKILL deja que runProcess se resuelva tras la segunda gracia; lo mismo con el abort de ospec auto stop, que deja el turno parado; uno que sale con el primer SIGTERM no recibe SIGKILL; y un git status o git diff de la huella que falla o desborda hace que un corte cuente como error del host, mientras la parada por falta de avance sigue como hoy"
+  },
+  "facts": {
+    "open": [
+      "¿Cuánto espera runProcess, tras el SIGTERM de un corte o de ospec auto stop, a que llegue close antes de mandar SIGKILL? (3 s, 5 s o 10 s)",
+      "¿Cuánto espera runProcess tras el SIGKILL a que llegue close antes de resolverse sin él? (1 s, 2 s o 5 s)",
+      "¿El abort de ospec auto stop usa los mismos plazos que el corte? REQ-idd-031 y handbook/idd/flujo-idd.md prometen hoy que stop acaba el turno en menos de un segundo, cosa que un hijo que ignora SIGTERM ya no cumple",
+      "¿Se distingue, en el resultado de runProcess o en el error del turno, que runProcess se resolvió sin close, o el turno sale igual que un corte o un stop normales?",
+      "¿Qué maxBuffer llevan las lecturas de git de la huella, y va solo en esas dos lecturas o en defaultGit, para todas las llamadas de git del conductor?",
+      "¿Qué cuenta como fallo de la huella: solo un error de spawnSync (ENOBUFS incluido) o también una señal o un código distinto de 0; en git diff solo o también en git status; y antes del turno, después o en cualquiera de los dos? Con HEAD sin nacer, git diff HEAD sale con código distinto de 0",
+      "¿Avisa la ejecución con una línea cuando la huella no se pudo leer, o el corte cuenta como error del host en silencio, con su texto de siempre, como antes de E1.157?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/target-capabilities.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/auto-hosts.test.js",
+      "scripts/lib/headless-session.js",
+      "scripts/lib/headless-session.test.js",
+      "scripts/lib/idd-workspace.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La escalada vive en runProcess, que comparten todos los adaptadores de ospec auto y el bench de Claude: ningún adaptador cambia",
+      "Al resolverse sin close, runProcess quita sus listeners de data, destruye stdout y stderr del hijo y solo termina una vez, para que la salida tardía de un descendiente no se escriba tras el end de la transcripción ni llegue un segundo resultado",
+      "La huella devuelve, junto al hash de hoy, si alguna lectura de git falló; solo el corte mira ese fallo, y la parada por falta de avance compara los hashes como hoy",
+      "Matar el grupo o el árbol de procesos (spawn detached, taskkill /T) queda fuera porque cambia cómo llega Ctrl-C al hijo; se anota como límite en handbook/idd/flujo-idd.md y docs/target-capabilities.md, donde se explican los topes",
+      "defaultGit da status null cuando spawnSync devuelve un error, ENOBUFS incluido, porque una salida truncada no tiene un código fiable; lo ven todas las llamadas de git del conductor",
+      "GIT_MAX_BUFFER se exporta de idd-workspace.js y el conductor lo importa, para no repetir el valor de 64 MiB"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1321
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1321
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1321
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1321
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/headless-session.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1322
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La escalada de señales y la regla de avance con lecturas de git fallidas se calculan en runProcess y en el conductor, con tests; ninguna skill describe la regla en prosa"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "No toca el cierre ni la evidencia: cambia cómo acaba un turno de ospec auto y cuándo un corte cuenta como avance"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas: usa child_process de Node y la constante GIT_MAX_BUFFER del propio runtime"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No cambia qué gates responde una ejecución automática ni cómo delega open-facts"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Una huella que git no lee entera ya no depende de dónde se trunca la salida, y un turno colgado acaba como timed_out o parado en lugar de dejar la ejecución running"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "No añade llamadas de red: solo señales a un proceso local y lecturas locales de git"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "Solo exporta GIT_MAX_BUFFER de idd-workspace.js para que el conductor lea git con el mismo buffer; no cambia la ceremonia ni las obligaciones que deriva un cambio"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "Solo exporta GIT_MAX_BUFFER de idd-workspace.js para que el conductor lea git con el mismo buffer; no toca la separación en disco de SDD e IDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "Solo exporta GIT_MAX_BUFFER de idd-workspace.js para que el conductor lea git con el mismo buffer; no cambia la delegación de la construcción en el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "Solo exporta GIT_MAX_BUFFER de idd-workspace.js para que el conductor lea git con el mismo buffer; no cambia la lectura previa delegada en el explorador"
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "none",
+      "reason": "Solo exporta GIT_MAX_BUFFER de idd-workspace.js para que el conductor lea git con el mismo buffer; no cambia el perfil de ejecución que calcula el CLI"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff no toca ninguna skill; la escalada y la regla de avance viven en scripts/lib/headless-session.js y scripts/lib/auto-conductor.js, con tests en auto-hosts.test.js y auto-conductor.test.js",
+      "recorded_at": "2026-12-18T14:58:11.725Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "git diff sin require de http, https, net, dns ni tls, sin fetch ni URLs: solo señales a un proceso local y git local; next, check y close no cambian",
+      "recorded_at": "2026-12-18T14:58:11.982Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1321,
+      "recommendations": [
+        {
+          "question": "¿Cuánto espera runProcess, tras el SIGTERM de un corte o de ospec auto stop, a que llegue close antes de mandar SIGKILL? (3 s, 5 s o 10 s)",
+          "answer": "5 s: deja a un CLI que guarda su sesión al recibir SIGTERM tiempo de sobra, y un turno colgado acaba en segundos"
+        },
+        {
+          "question": "¿Cuánto espera runProcess tras el SIGKILL a que llegue close antes de resolverse sin él? (1 s, 2 s o 5 s)",
+          "answer": "2 s: tras SIGKILL el propio hijo muere en el acto; lo que siga sin cerrar es un descendiente que retiene los pipes, y esperar más no lo arregla"
+        },
+        {
+          "question": "¿El abort de ospec auto stop usa los mismos plazos que el corte? REQ-idd-031 y handbook/idd/flujo-idd.md prometen hoy que stop acaba el turno en menos de un segundo, cosa que un hijo que ignora SIGTERM ya no cumple",
+          "answer": "Sí, los mismos plazos. REQ-idd-031 y flujo-idd.md pasan a decir que stop manda la señal al turno en menos de un segundo y que el turno acaba cuando el proceso cierra o, como mucho, tras las dos gracias (7 s)"
+        },
+        {
+          "question": "¿Se distingue, en el resultado de runProcess o en el error del turno, que runProcess se resolvió sin close, o el turno sale igual que un corte o un stop normales?",
+          "answer": "Igual que un corte o un stop normales: timed_out con su error de siempre, o parado; sin campo ni sufijo nuevo"
+        },
+        {
+          "question": "¿Qué maxBuffer llevan las lecturas de git de la huella, y va solo en esas dos lecturas o en defaultGit, para todas las llamadas de git del conductor?",
+          "answer": "64 MiB, el GIT_MAX_BUFFER de scripts/lib/idd-workspace.js, puesto en defaultGit: un solo sitio, y ninguna llamada de git del conductor se trunca a 1 MiB"
+        },
+        {
+          "question": "¿Qué cuenta como fallo de la huella: solo un error de spawnSync (ENOBUFS incluido) o también una señal o un código distinto de 0; en git diff solo o también en git status; y antes del turno, después o en cualquiera de los dos? Con HEAD sin nacer, git diff HEAD sale con código distinto de 0",
+          "answer": "Cualquiera: un error de spawnSync (ENOBUFS incluido), una señal o un código distinto de 0, en git status o en git diff, antes o después del turno; la huella no prueba avance y el corte cuenta como error del host, como antes de E1.157, también con HEAD sin nacer"
+        },
+        {
+          "question": "¿Avisa la ejecución con una línea cuando la huella no se pudo leer, o el corte cuenta como error del host en silencio, con su texto de siempre, como antes de E1.157?",
+          "answer": "En silencio: el corte cuenta como error del host con su texto de siempre, como antes de E1.157"
+        }
+      ],
+      "answer": "¿Cuánto espera runProcess, tras el SIGTERM de un corte o de ospec auto stop, a que llegue close antes de mandar SIGKILL? (3 s, 5 s o 10 s) → 5 s: deja a un CLI que guarda su sesión al recibir SIGTERM tiempo de sobra, y un turno colgado acaba en segundos\n¿Cuánto espera runProcess tras el SIGKILL a que llegue close antes de resolverse sin él? (1 s, 2 s o 5 s) → 2 s: tras SIGKILL el propio hijo muere en el acto; lo que siga sin cerrar es un descendiente que retiene los pipes, y esperar más no lo arregla\n¿El abort de ospec auto stop usa los mismos plazos que el corte? REQ-idd-031 y handbook/idd/flujo-idd.md prometen hoy que stop acaba el turno en menos de un segundo, cosa que un hijo que ignora SIGTERM ya no cumple → Sí, los mismos plazos. REQ-idd-031 y flujo-idd.md pasan a decir que stop manda la señal al turno en menos de un segundo y que el turno acaba cuando el proceso cierra o, como mucho, tras las dos gracias (7 s)\n¿Se distingue, en el resultado de runProcess o en el error del turno, que runProcess se resolvió sin close, o el turno sale igual que un corte o un stop normales? → Igual que un corte o un stop normales: timed_out con su error de siempre, o parado; sin campo ni sufijo nuevo\n¿Qué maxBuffer llevan las lecturas de git de la huella, y va solo en esas dos lecturas o en defaultGit, para todas las llamadas de git del conductor? → 64 MiB, el GIT_MAX_BUFFER de scripts/lib/idd-workspace.js, puesto en defaultGit: un solo sitio, y ninguna llamada de git del conductor se trunca a 1 MiB\n¿Qué cuenta como fallo de la huella: solo un error de spawnSync (ENOBUFS incluido) o también una señal o un código distinto de 0; en git diff solo o también en git status; y antes del turno, después o en cualquiera de los dos? Con HEAD sin nacer, git diff HEAD sale con código distinto de 0 → Cualquiera: un error de spawnSync (ENOBUFS incluido), una señal o un código distinto de 0, en git status o en git diff, antes o después del turno; la huella no prueba avance y el corte cuenta como error del host, como antes de E1.157, también con HEAD sin nacer\n¿Avisa la ejecución con una línea cuando la huella no se pudo leer, o el corte cuenta como error del host en silencio, con su texto de siempre, como antes de E1.157? → En silencio: el corte cuenta como error del host con su texto de siempre, como antes de E1.157",
+      "source": "delegated",
+      "run": "auto-20261218-144032",
+      "resolved_at": "2026-12-18T14:46:01.919Z",
+      "resolved_turn": 1322
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-18T14:56:23.593Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "detail": {
+        "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "adr:0004 none",
+          "adr:0011 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none"
+        ],
+        "records": [],
+        "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-18T15:01:05.411Z",
+      "detail": {
+        "run": "run-16",
+        "tree": "sha256:5d9a110e4202b4faab9e4ddeb60aea9e19447b9a2b7fe17b9f34a761765013f3",
+        "plan": "La transcripción de un turno sigue siendo el stream-json que escribe el proceso del host, en el mismo fichero y con el mismo formato; un turno que acaba sin close la cierra con lo escrito hasta entonces y no le añade la salida tardía de un descendiente. run.json sigue en el esquema ospec-auto-run/v1 sin campos nuevos: un turno así queda timed_out o parado con los campos de siempre, y una ejecución grabada antes se lee y se reanuda igual. Vuelta atrás: revertir el cambio; ninguna transcripción ni ejecución necesita migrarse."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-18T15:02:05.012Z"
+    }
+  ],
+  "base": "7d97230d73a91e72ff99aa997f1c96085e37dc5c",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"SIGKILL|could not read the tree whole\" scripts/lib/auto-hosts.test.js scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:1ac496bcbe7143bdcaabea3e1cbab2093a5e2f6b4e9de04217a6c47568ef52a5",
+      "tree": "sha256:b4376f305a454953805fce8b6baf0427e3b111910ef11effe3879f075d031964",
+      "recorded_at": "2026-12-18T14:55:20.356Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"SIGKILL|could not read the tree whole\" scripts/lib/auto-hosts.test.js scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6dd766e97f61e9d0f187e6d90c2cb9841c04e9e61dfbb2ce5f2830366b8e3977",
+      "tree": "sha256:5d684517a2eae362e7990e113e808b4b89f06853541057fa264ac3d278d1d91d",
+      "recorded_at": "2026-12-18T14:56:23.593Z",
+      "tests": 3,
+      "tests_passed": 3,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "7d97230d73a91e72ff99aa997f1c96085e37dc5c",
+      "mount": "sha256:62218fd06b0f36b87521c7a66d2e001081c02b4fe3bf584c107c6e6789cdcb21",
+      "command": "node --test --test-name-pattern=\"SIGKILL|could not read the tree whole\" scripts/lib/auto-hosts.test.js scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b4bff65906b07df780b52629b6268eeea56093def00dc7cc856e107f6c3eedc8",
+      "tree": "sha256:5d684517a2eae362e7990e113e808b4b89f06853541057fa264ac3d278d1d91d",
+      "recorded_at": "2026-12-18T14:56:23.593Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "7d97230d73a91e72ff99aa997f1c96085e37dc5c",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=\"SIGKILL|could not read the tree whole\" scripts/lib/auto-hosts.test.js scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:78165a4bb8a931823d5dea32fcd62034f329a0e3fc08573ecab2658e04930155",
+      "tree": "sha256:5d684517a2eae362e7990e113e808b4b89f06853541057fa264ac3d278d1d91d",
+      "recorded_at": "2026-12-18T14:56:23.593Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:81431a69395700b21cae759ddc90ef71461cd1a003a24c34dc480fec4db839f3",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 5570,
+      "tests_passed": 5564,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d574d36ab514169fabb39334ed8498b1ebe70d1c84592f76e135a3f82fc42d88",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9c5f735cb46889d5d1a0af7ba91e7bb43a71ab55c272a6c796a2a87116a28572",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:120df1399e77e3d15c5b0053096d37a937d4007034284ce1a07c83d9c06823fc",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:418f91bd2e814c9cea9a74b2de7f2623e932276d6b021da734cfa57b62d11a7e",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0601bb96289d59f7dcb1fd07a861a69dd0ae7a967f5272b474a058ea36884745",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b8fb3efa5fa3ca7fb0fa67c428ef102955e19934bb2e3400f0dd67046d5aa83e",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e77b99f8e0500dc9b43d0af944e1251bc2b8e45e8e5ace0f793631fb8a603777",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 53,
+      "tests_passed": 53,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:72e71794304285ad08b194ac6c067fc9ab1d07bff1ac61522db89dca76fd2538",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 53,
+      "tests_passed": 53,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1b7ffc739a5337df7ccf15900a4d7be8302ddfc6ee7d8b86d2e9d710f18c9966",
+      "tree": "sha256:01e4eb0d449934aef0cf2c111fbc79e0adfafc831b8a57766b3a90e21365a2b2",
+      "recorded_at": "2026-12-18T15:00:30.684Z",
+      "tests": 119,
+      "tests_passed": 119,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern=\"transcript|a run recorded before\" scripts/lib/auto-hosts.test.js scripts/lib/auto-conductor.test.js scripts/ospec.auto.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:707ec01f4456383dd3e4118b8d7746d852bc32a502d970227368e7fc38c44e50",
+      "tree": "sha256:5d9a110e4202b4faab9e4ddeb60aea9e19447b9a2b7fe17b9f34a761765013f3",
+      "recorded_at": "2026-12-18T15:01:05.411Z",
+      "tests": 6,
+      "tests_passed": 6,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(auto): matar con SIGKILL el turno que no cierra y no tomar por avance un árbol que git no lee entero",
+    "body": "Un turno cortado por un tope de tiempo, o parado con ospec auto stop, solo recibía un SIGTERM, y runProcess esperaba el close del hijo sin plazo: un CLI que ignora SIGTERM, o un descendiente que retiene stdout o stderr, dejaba la ejecución running para siempre. Ahora, si el proceso no cierra 5 s después del SIGTERM, recibe SIGKILL, y 2 s después runProcess se resuelve igualmente como timed_out o parado y suelta los pipes del hijo, para que la salida tardía no llegue a la transcripción.\n\nLa huella de avance leía git status y git diff HEAD con el maxBuffer de 1 MiB de spawnSync: un diff mayor se truncaba (ENOBUFS) y un corte sin avance podía parecer avance. defaultGit lleva ahora 64 MiB (GIT_MAX_BUFFER), y una lectura que falla o desborda, antes o después del turno, no prueba avance: el corte cuenta como error del host. La parada por dos turnos sin avance compara los hashes como antes.\n\nREQ-idd-031, el handbook y docs/target-capabilities.md recogen los plazos, el stop de 7 s como mucho y el límite de no matar el grupo ni el árbol de procesos. Seguimiento de auto-turn-idle-cap (E1.157)."
+  },
+  "completes": "auto-turn-idle-cap",
+  "closed_at": "2026-12-18T15:02:05.012Z"
+}

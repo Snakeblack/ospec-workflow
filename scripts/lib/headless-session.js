@@ -17,6 +17,12 @@ const STDERR_TAIL = 2000;
 // The longest delay a timer of Node holds; a longer one fires at once.
 const MAX_TIMER_MS = 2 ** 31 - 1;
 const TIMERS = Object.freeze({ setTimeout, clearTimeout });
+// After the SIGTERM of a cut or a stop, the time a process has to close, as a
+// CLI that saves its session on SIGTERM does, before SIGKILL; and after
+// SIGKILL, the time its pipes may stay open, held by a descendant, before the
+// run ends without them.
+const KILL_GRACE_MS = 5000;
+const CLOSE_GRACE_MS = 2000;
 
 const USAGE_KEYS = Object.freeze({
   input: "inputTokens",
@@ -109,8 +115,10 @@ function resolveClaudeExecutable(bin = resolveClaudeBin()) {
  * to `stdoutPath` when given, else into the result; its stderr keeps a tail.
  * The process is killed once `timeoutMs` passes, or `idleMs` passes without
  * output on its stdout (`timedOut` in the result, and `idle` for the latter),
- * or when `signal` aborts (`aborted`). `spawn` and `timers` stand in for
- * Node's, so a test drives a simulated process on a simulated clock.
+ * or when `signal` aborts (`aborted`). A killed process that has not closed
+ * KILL_GRACE_MS later gets SIGKILL, and CLOSE_GRACE_MS after that the run
+ * ends without its close, its pipes released. `spawn` and `timers` stand in
+ * for Node's, so a test drives a simulated process on a simulated clock.
  */
 function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, idleMs = null, children = null, signal = null, spawn: spawnProcess = spawn, timers = TIMERS }) {
   return new Promise((resolve) => {
@@ -122,35 +130,60 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
     let timedOut = false;
     let idle = false;
     let aborted = false;
+    let finished = false;
+    let grace = null;
     const out = stdoutPath ? fs.createWriteStream(stdoutPath) : null;
+    // Each grace is armed before its signal, since a process may close at once.
+    const kill = () => {
+      if (grace === null) {
+        grace = timers.setTimeout(() => {
+          grace = timers.setTimeout(release, CLOSE_GRACE_MS);
+          child.kill("SIGKILL");
+        }, KILL_GRACE_MS);
+      }
+      child.kill();
+    };
     const cutAfter = (ms, byIdle) => timers.setTimeout(() => {
       if (timedOut) return;
       timedOut = true;
       idle = byIdle;
-      child.kill();
+      kill();
     }, Math.min(ms, MAX_TIMER_MS));
     const timer = cutAfter(timeoutMs, false);
     let quiet = idleMs ? cutAfter(idleMs, true) : null;
-    child.stdout.on("data", (chunk) => {
+    const onStdout = (chunk) => {
       if (out) out.write(chunk);
       else chunks.push(chunk);
       if (quiet === null) return;
       timers.clearTimeout(quiet);
       quiet = cutAfter(idleMs, true);
-    });
-    child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-STDERR_TAIL); });
+    };
+    const onStderr = (chunk) => { stderr = (stderr + chunk).slice(-STDERR_TAIL); };
+    child.stdout.on("data", onStdout);
+    child.stderr.on("data", onStderr);
+    // A descendant that keeps the pipes open holds the close back for good.
+    const release = () => {
+      child.stdout.removeListener("data", onStdout);
+      child.stderr.removeListener("data", onStderr);
+      child.stdout.destroy();
+      child.stderr.destroy();
+      finish(null, null);
+    };
     const abort = () => {
       aborted = true;
-      child.kill();
+      kill();
     };
     if (signal) {
       if (signal.aborted) abort();
       else signal.addEventListener("abort", abort, { once: true });
     }
     const finish = (code, error) => {
+      if (finished) return;
+      finished = true;
       timers.clearTimeout(timer);
       if (quiet !== null) timers.clearTimeout(quiet);
       quiet = null;
+      if (grace !== null) timers.clearTimeout(grace);
       if (signal) signal.removeEventListener("abort", abort);
       if (children) children.delete(child);
       const done = () => resolve({

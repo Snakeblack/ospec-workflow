@@ -500,6 +500,66 @@ test("[REQ-idd-031] a turn cut at a time limit after it moved the change or the 
   assert.deepEqual([stopped.status, stopped.reason, sessionless.prompts.length], ["failed", "host-error", 1]);
 });
 
+test("[REQ-idd-031] a cut turn counts as a host error when git could not read the tree whole before or after it; the stop for no progress still compares what it read; and a diff past 1 MiB is read whole", async (t) => {
+  const cut = (error) => ({ is_error: true, timed_out: true, error });
+  // git as the conductor runs it, but the next `failing.left` reads of the
+  // tree's fingerprint by `failing.read` fail, as one past its buffer does.
+  const flakyGit = (root, failing) => (args) => {
+    const fingerprintRead = args[0] === "diff" || (args[0] === "status" && args.length === 3);
+    if (fingerprintRead && args[0] === failing.read && failing.left > 0) {
+      failing.left -= 1;
+      return { status: null, stdout: "", stderr: "Error: spawnSync git ENOBUFS" };
+    }
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    return { status: result.status, stdout: result.stdout || "", stderr: result.stderr || "" };
+  };
+
+  for (const read of ["status", "diff"]) {
+    const { root } = runProject(t);
+    const failing = { read, left: 0 };
+    const events = [];
+    // Both turns move the change on; git fails after the first and before the second.
+    const host = scriptedHost([
+      ({ root: cwd }) => {
+        session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+        failing.left = 2;
+        return cut("no output for 15 minutes");
+      },
+      ({ root: cwd }) => {
+        writeFile(cwd, "src/pages.txt", "2");
+        return cut("past the turn's limit of 240 minutes");
+      },
+    ]);
+    const failed = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: { ...deps(host, events), git: flakyGit(root, failing) } });
+    assert.deepEqual([failed.status, failed.reason, failed.detail, host.prompts.length, failing.left], ["failed", "host-error", "past the turn's limit of 240 minutes", 2, 0], read);
+    assert.deepEqual(events.filter((line) => line.includes("cut off")), [], read);
+  }
+
+  // A diff git never reads: the change's state still shows progress, and two quiet turns still stop the run.
+  const quiet = runProject(t).root;
+  const stalled = scriptedHost([({ root: cwd }) => session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.")), () => {}, () => {}]);
+  const noProgress = await startRun({ root: quiet, items: ["Fix the typo."], host: "claude", deps: { ...deps(stalled), git: flakyGit(quiet, { read: "diff", left: Infinity }) } });
+  assert.deepEqual([noProgress.status, noProgress.reason, stalled.prompts.length], ["failed", "no-progress", 3]);
+
+  // A cut turn that leaves 2 MiB of diff counts its progress.
+  const { root } = runProject(t);
+  const events = [];
+  const host = scriptedHost([
+    ({ root: cwd }) => session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.")),
+    ({ root: cwd }) => {
+      writeFile(cwd, "src/pages.txt", "a line of the page\n".repeat(110000));
+      return cut("no output for 15 minutes");
+    },
+    ({ root: cwd }) => {
+      writeFile(cwd, "src/pages.txt", "2");
+      closeChange(cwd, "fix-readme");
+    },
+  ]);
+  const done = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host, events) });
+  assert.equal(done.status, "done", events.join("\n"));
+  assert.deepEqual(events.filter((line) => line.includes("cut off")), ["item 1/1: turn 2 cut off with progress, not counted as a host error: no output for 15 minutes"]);
+});
+
 test("[REQ-idd-031] the time limits of a turn given to start are kept in the run and every turn carries them, after resume too; a run without them takes its host's", async (t) => {
   const MINUTE = 60 * 1000;
   const turns = [

@@ -23,6 +23,7 @@ const { ARCHIVE_ROOT, CHANGE_ROOT, STATE_FILE } = require("./idd-contract.js");
 const { CONFIG_FILE, parseIddConfig } = require("./idd-config.js");
 const { runCommand } = require("./idd-exec.js");
 const { listChanges } = require("./idd-store.js");
+const { GIT_MAX_BUFFER } = require("./idd-workspace.js");
 const { countTurnEnd, turnsRoot } = require("./turn-fence.js");
 
 // Only the turns of an item are capped by default: a spending cap, on cost,
@@ -108,8 +109,9 @@ const spent = (run, item = null) => {
 
 function defaultGit(root) {
   return (args) => {
-    const result = spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
-    return { status: result.status, stdout: result.stdout || "", stderr: result.stderr || String(result.error || "") };
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, windowsHide: true });
+    // An output past the buffer (ENOBUFS), or a git that did not run, has no status.
+    return { status: result.error ? null : result.status, stdout: result.stdout || "", stderr: result.stderr || String(result.error || "") };
   };
 }
 
@@ -200,7 +202,8 @@ function readState(root, relativeDir) {
   return JSON.parse(fs.readFileSync(path.join(root, relativeDir, STATE_FILE), "utf8"));
 }
 
-// What changes when a turn moves the item on: the change's state, and the tree.
+// What changes when a turn moves the item on: the change's state, and the
+// tree; `failed` when git could not read the tree whole.
 function fingerprint(root, git, change) {
   const hash = crypto.createHash("sha256");
   if (change) {
@@ -210,9 +213,9 @@ function fingerprint(root, git, change) {
       hash.update("no-state");
     }
   }
-  hash.update(git(["status", "--porcelain", "--untracked-files=all"]).stdout);
-  hash.update(git(["diff", "--no-ext-diff", "HEAD"]).stdout);
-  return hash.digest("hex");
+  const reads = [git(["status", "--porcelain", "--untracked-files=all"]), git(["diff", "--no-ext-diff", "HEAD"])];
+  for (const read of reads) hash.update(read.stdout);
+  return { hash: hash.digest("hex"), failed: reads.some((read) => read.status !== 0) };
 }
 
 function questionsOf(decision) {
@@ -362,7 +365,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
   let message = firstMessage;
   let errors = 0;
   let stalls = 0;
-  let previous = fingerprint(root, deps.git, item.change);
+  let previous = fingerprint(root, deps.git, item.change).hash;
 
   if (message === null) {
     const seen = await observe(root, deps.git);
@@ -432,11 +435,12 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     if (turn.is_error) {
       // A turn cut at a time limit after it moved the change or the tree on
       // counts as a turn without error; its session still hears it was cut.
+      // A tree git could not read whole, before or after, proves nothing.
       const after = turn.timed_out === true && item.session_id ? fingerprint(root, deps.git, item.change) : before;
-      if (after !== before) {
+      if (!before.failed && !after.failed && after.hash !== before.hash) {
         errors = 0;
         stalls = 0;
-        previous = after;
+        previous = after.hash;
         emit(`${label}: turn ${item.turns} cut off with progress, not counted as a host error${turn.error ? `: ${turn.error}` : ""}`);
         message = own(afterError(true, item.change));
         continue;
@@ -462,7 +466,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
             emit(`${label}: open-facts answered from the recommendations`);
             message = own(DELEGATED);
             stalls = 0;
-            previous = fingerprint(root, deps.git, item.change);
+            previous = fingerprint(root, deps.git, item.change).hash;
             continue;
           }
           cause = answered.json?.error?.message || "the delegated answer was refused";
@@ -478,7 +482,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
       }
     }
 
-    const current = fingerprint(root, deps.git, item.change);
+    const current = fingerprint(root, deps.git, item.change).hash;
     stalls = current === previous ? stalls + 1 : 0;
     previous = current;
     if (stalls >= 2) {

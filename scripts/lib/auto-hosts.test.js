@@ -45,32 +45,46 @@ function simulatedClock() {
 }
 
 // A host's process the test drives: it writes a line of its transcript or
-// ends when told, and closes when it is killed, as a process does.
-function simulatedProcess() {
+// ends when told, and closes on the signals of `closesOn`, as a process does
+// on both; `signals` keeps each signal it gets. Once its pipes are destroyed
+// nothing it writes reaches them.
+function simulatedProcess({ closesOn = ["SIGTERM", "SIGKILL"] } = {}) {
   const child = new EventEmitter();
-  child.stdout = new EventEmitter();
-  child.stderr = new EventEmitter();
+  const pipe = () => Object.assign(new EventEmitter(), { destroyed: false, destroy() { this.destroyed = true; } });
+  child.stdout = pipe();
+  child.stderr = pipe();
   child.stdin = Object.assign(new EventEmitter(), { end: () => {} });
   child.killed = false;
-  child.kill = () => {
+  child.signals = [];
+  child.kill = (signal = "SIGTERM") => {
     child.killed = true;
-    child.emit("close", null);
+    child.signals.push(signal);
+    if (closesOn.includes(signal)) child.emit("close", null);
   };
-  child.writes = (event) => child.stdout.emit("data", Buffer.from(`${JSON.stringify(event)}\n`));
+  child.writes = (event) => {
+    if (!child.stdout.destroyed) child.stdout.emit("data", Buffer.from(`${JSON.stringify(event)}\n`));
+  };
   child.exits = (code) => child.emit("close", code);
   return child;
 }
 
 // The real process runner, on simulated processes and a simulated clock:
-// `processes` gets each process it starts.
-const simulated = (clock, processes) => (options) => runProcess({
+// `processes` gets each process it starts, with the `traits` given.
+const simulated = (clock, processes, traits = {}) => (options) => runProcess({
   ...options,
   timers: clock,
   spawn: () => {
-    processes.push(simulatedProcess());
+    processes.push(simulatedProcess(traits));
     return processes.at(-1);
   },
 });
+
+// Whether `promise` has settled, read after the microtasks queued so far run.
+function settlement(promise) {
+  const state = { settled: false };
+  promise.then(() => { state.settled = true; });
+  return state;
+}
 
 test("[REQ-idd-031] a Claude turn runs headless in the auto permission mode and resumes its session", () => {
   assert.deepEqual(claudeTurnArgs(), ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto"]);
@@ -264,6 +278,89 @@ test("[REQ-idd-031] by default only Claude Code cuts a turn whose transcript sto
       child.exits(0);
     });
     assert.equal(long.timed_out, undefined, name);
+  }
+});
+
+test("[REQ-idd-031] a process cut or stopped that has not closed 5 seconds after SIGTERM gets SIGKILL, its run ends without close 2 seconds after that, and one that closes on SIGTERM gets nothing more", async () => {
+  const SECOND = 1000;
+  for (const cause of ["cut", "stop"]) {
+    const start = (closesOn) => {
+      const clock = simulatedClock();
+      const processes = [];
+      const controller = new AbortController();
+      const running = simulated(clock, processes, { closesOn })({ executable: "host", args: [], input: "Fix it.", timeoutMs: MINUTE, signal: controller.signal });
+      if (cause === "cut") clock.advance(MINUTE);
+      else controller.abort();
+      return { clock, child: processes[0], running, state: settlement(running) };
+    };
+    const outcome = async (running) => {
+      const result = await running;
+      return [result.timedOut, result.aborted, result.code, result.error];
+    };
+    const expected = cause === "cut" ? [true, false, null, null] : [false, true, null, null];
+
+    const quick = start(["SIGTERM", "SIGKILL"]);
+    quick.clock.advance(10 * SECOND);
+    assert.deepEqual(quick.child.signals, ["SIGTERM"], cause);
+    assert.deepEqual(await outcome(quick.running), expected, cause);
+
+    const deaf = start(["SIGKILL"]);
+    deaf.clock.advance(5 * SECOND - 1);
+    await null;
+    assert.deepEqual([deaf.child.signals, deaf.state.settled], [["SIGTERM"], false], cause);
+    deaf.clock.advance(1);
+    assert.deepEqual(deaf.child.signals, ["SIGTERM", "SIGKILL"], cause);
+    assert.deepEqual(await outcome(deaf.running), expected, cause);
+
+    // A descendant keeps its pipes open: close never comes.
+    const held = start([]);
+    held.clock.advance(5 * SECOND);
+    assert.deepEqual(held.child.signals, ["SIGTERM", "SIGKILL"], cause);
+    held.clock.advance(2 * SECOND - 1);
+    await null;
+    assert.equal(held.state.settled, false, cause);
+    held.clock.advance(1);
+    await null;
+    assert.equal(held.state.settled, true, cause);
+    assert.deepEqual(await outcome(held.running), expected, cause);
+    assert.deepEqual([held.child.stdout.destroyed, held.child.stderr.destroyed], [true, true], cause);
+  }
+});
+
+test("[REQ-idd-031] a turn whose process does not close on SIGTERM, or not even on SIGKILL, still ends timed_out when cut and stopped when stopped, and what the process writes later does not reach its transcript", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-host-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const init = { type: "system", subtype: "init", session_id: "s-1" };
+  let turns = 0;
+  for (const closesOn of [["SIGKILL"], []]) {
+    for (const cause of ["cut", "stop"]) {
+      const label = `${cause}, closing on ${closesOn.join(" ") || "nothing"}`;
+      const clock = simulatedClock();
+      const processes = [];
+      const controller = new AbortController();
+      const host = createClaudeHost({ baseEnv: { PATH: "/bin" }, resolveExecutable: () => "claude", run: simulated(clock, processes, { closesOn }) });
+      turns += 1;
+      const transcriptPath = path.join(dir, `${turns}.jsonl`);
+      const running = host.turn({ cwd: dir, prompt: "Fix it.", transcriptPath, signal: controller.signal });
+      const child = processes[0];
+      child.writes(init);
+      if (cause === "cut") clock.advance(15 * MINUTE);
+      else controller.abort();
+      clock.advance(7 * 1000);
+      assert.deepEqual(child.signals, ["SIGTERM", "SIGKILL"], label);
+      const turn = await running;
+      if (cause === "cut") {
+        assert.deepEqual([turn.is_error, turn.timed_out, turn.aborted, turn.session_id], [true, true, false, "s-1"], label);
+        assert.equal(turn.error, "no output for 15 minutes (no result event in the transcript)", label);
+      } else {
+        assert.deepEqual([turn.is_error, turn.timed_out, turn.aborted, turn.error], [true, undefined, true, "stopped (no result event in the transcript)"], label);
+      }
+      if (closesOn.length > 0) continue;
+      child.writes({ type: "result", subtype: "success", is_error: false, session_id: "s-1", result: "late", modelUsage: {} });
+      child.exits(0);
+      await new Promise(setImmediate);
+      assert.equal(fs.readFileSync(transcriptPath, "utf8"), `${JSON.stringify(init)}\n`, label);
+    }
   }
 });
 
