@@ -144,7 +144,7 @@ test("[REQ-idd-030] an automatic run answers open-facts with the recommended opt
   const asked = intent("1=No alias: nobody links to the old spelling", "1=An alias: old links keep working");
   assert.strictEqual(asked.code, 0, asked.stdout);
   assert.deepStrictEqual(asked.json.warnings.filter((warning) => warning.startsWith("gate open-facts")), [
-    "gate open-facts: question 2 has no options, so the dialog of ospec-workflow-mod leaves it to the chat and an automatic run stops at it: give it 2 to 4 options, the recommended one first, as next says",
+    "gate open-facts: question 2 has no options, so the dialog of ospec-workflow-mod leaves it to the chat and an automatic run cannot answer it: give it 2 to 4 options, the recommended one first, as next says",
   ]);
   const first = [{ label: "No alias", why: "nobody links to the old spelling" }, { label: "An alias", why: "old links keep working" }];
   assert.deepStrictEqual(ospec(root, "next", "--change", "fix-readme", "--json").json.pending_decision.options, [{ question: questions[0], options: first }]);

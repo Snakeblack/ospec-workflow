@@ -1198,3 +1198,70 @@ test("[E1.158] user-decision takes its options on open, next shows them, and a b
   // record recommendation is gone: the options come with the question.
   assert.strictEqual(ospec(root, "record", "recommendation", "--change", "fix-readme", "--gate", "open-facts", "--question", "1", "--answer", "a").code, 2);
 });
+
+// The words a POSIX shell splits a command into, for the quoting next writes:
+// double quotes without escapes, single quotes and a backslash outside them.
+function shellWords(command) {
+  const words = [];
+  let word = null;
+  for (let at = 0; at < command.length; at += 1) {
+    const char = command[at];
+    if (char === " ") {
+      if (word !== null) words.push(word);
+      word = null;
+      continue;
+    }
+    word ??= "";
+    if (char === '"' || char === "'") {
+      const end = command.indexOf(char, at + 1);
+      word += command.slice(at + 1, end);
+      at = end;
+    } else if (char === "\\") {
+      word += command[at + 1];
+      at += 1;
+    } else word += char;
+  }
+  if (word !== null) words.push(word);
+  return words;
+}
+
+// E1.159 gate-options-followups: the command next prints to give the
+// questions of an open-facts asked without options their options runs as it
+// is, once the placeholders are filled in, for a feature and for any other kind.
+test("[E1.159] the command next prints to give open facts their options runs as printed", (t) => {
+  const { root, git } = project(t);
+  writeFile(root, "README.md", "One total per page.\n");
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "readme");
+  const filled = (how) => {
+    const command = /: run (ospec record intent .*?); then /.exec(how)[1];
+    const words = shellWords(command.replace(/--option (\S+?)="<label>: <why>"\.\.\./g, '--option $1="Keep $1: it is the default" --option $1="Change $1: it reads better"'));
+    assert.strictEqual(words.shift(), "ospec");
+    return words;
+  };
+  const features = [
+    "--request", 'The request fixes every behavior; it\'s "the user\'s".',
+    "--open-fact", "inputs:Is a page size above 100 refused?",
+    "--open-fact", "errors:Is a page size of 0 an error?",
+    "--cite", "uniqueness=README.md:1",
+    ...["persistence=fixes every behavior", 'copy=it\'s "the user\'s"', "url-state=The request fixes", "accessibility=request fixes every"].flatMap((quote) => ["--quote", quote]),
+  ];
+  for (const [change, keys, intent] of [
+    ["fix-sizes", ["1", "2"], ["--kind", "bug", "--summary", "Fix page sizes.", "--acceptance", "Sizes stay in range.", "--open-fact", "Is a page size above 100 refused?", "--open-fact", "Is a page size of 0 an error?"]],
+    ["add-sizes", ["inputs", "errors"], ["--kind", "feature", "--summary", "Page sizes.", "--acceptance", "Sizes stay in range.", ...features]],
+  ]) {
+    const asked = ospec(root, "record", "intent", "--change", change, ...intent, "--json");
+    assert.strictEqual(asked.code, 0, asked.stdout);
+    const words = filled(asked.json.next.next_step.how);
+    const given = ospec(root, ...words, "--json");
+    assert.strictEqual(given.code, 0, `${words.join(" ")}\n${given.stdout}`);
+    const { pending_decision: decision, next_step: step } = given.json.next;
+    assert.deepStrictEqual(
+      decision.options.map((entry) => entry.options.map(({ label }) => label)),
+      keys.map((key) => [`Keep ${key}`, `Change ${key}`]),
+    );
+    assert.doesNotMatch(step.how, /^first give/);
+    // Answered, so the next change opens on a tree without an open gate.
+    assert.strictEqual(ospec(root, "record", "gate", "--change", change, "--gate", "open-facts", "--resolve", "--answer", "Las recomendadas.", "--source", "user").code, 0);
+  }
+});

@@ -86,6 +86,15 @@ function recordedFeatureCommand({ change, intent }) {
   return `ospec record intent --change ${change} --kind feature --summary ${shellArg(intent.summary)} --acceptance ${shellArg(intent.acceptance)}${request}`;
 }
 
+// The arguments that declare each category of a recorded coverage again, as
+// it was recorded: its question, its cite or its quote.
+function recordedCoverageArgs(coverage) {
+  return coverage.map(({ category, question, cite }) => {
+    if (question != null) return `--open-fact ${shellArg(`${category}:${question}`)}`;
+    return cite.kind === "path" ? `--cite ${shellArg(`${category}=${cite.path}:${cite.line}`)}` : `--quote ${shellArg(`${category}=${cite.text}`)}`;
+  });
+}
+
 // The record intent of a feature with one question per category, to fill in.
 function featureCommand(categories = CATEGORY_IDS) {
   return [
@@ -432,6 +441,7 @@ module.exports = {
   lineCount,
   missingUiCategories,
   projectCategories,
+  recordedCoverageArgs,
   recordedFeatureCommand,
   resolveFeatureCoverage,
   shellArg,

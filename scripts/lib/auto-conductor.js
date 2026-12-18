@@ -6,8 +6,9 @@
 // turn it reads the disk, never the model's words: a closed change is
 // committed and the next item starts; an open open-facts gate whose questions
 // all carry their options is answered with the recommended one of each, with
-// the source `delegated` (REQ-idd-030, ADR 0013, E1.158); any other gate, or
-// an alert the session raised
+// the source `delegated` (REQ-idd-030, ADR 0013, E1.158), and one asked
+// without options first gives the session a turn to give them (E1.159); any
+// other gate, or an alert the session raised
 // with `ospec auto alert`, stops the run for the user. Every step is written
 // to .ospec/auto/<run>/run.json before the next one.
 
@@ -45,6 +46,11 @@ const SHOWN_TEXT = 300;
 const KIND_TYPES = Object.freeze({ bug: "fix", feature: "feat", refactor: "refactor", docs: "docs" });
 const CONTINUE = "Continue the change until `ospec close` succeeds. If a gate is open, end your turn with its questions once each has its options.";
 const DELEGATED = "The run answered open-facts with the option you recommended for each question (source delegated). Continue the change until `ospec close` succeeds.";
+// The turn an open-facts asked without options gets to take them (E1.159):
+// `how` is what next says, and the run then answers as with any other.
+const optionsTurn = (missing, how) =>
+  `The run answers open-facts with the option you recommend for each question, and ${missing === 1 ? "one question has" : `${missing} questions have`} none. ` +
+  `Give each its options as ospec next says, then end your turn without asking the user: the run answers with the first option of each. ospec next says: ${how}`;
 // After a turn cut at a time limit or ended by an error of the host,
 // without the error's text.
 const afterError = (timedOut, change) => `Your last turn ${timedOut ? "was cut off at the time limit of a turn" : "ended with an error of the host"}, so what you were doing may be half done. Run \`${change ? `ospec next --change ${change}` : "ospec next"}\` before you go on.`;
@@ -232,12 +238,15 @@ function optionsOf(decision) {
   return (Array.isArray(decision?.options) ? decision.options : []).filter((entry) => questions.has(entry?.question) && Array.isArray(entry.options) && entry.options.length > 0);
 }
 
-// Whether every question of the decision has its options: only then may the
-// run answer open-facts.
-function allOptioned(decision) {
-  const questions = questionsOf(decision);
+// The questions of the decision without options: the run answers open-facts
+// only once none is left.
+function unoptioned(decision) {
   const optioned = new Set(optionsOf(decision).map((entry) => entry.question));
-  return questions.length > 0 && questions.every((question) => optioned.has(question));
+  return questionsOf(decision).filter((question) => !optioned.has(question));
+}
+
+function allOptioned(decision) {
+  return questionsOf(decision).length > 0 && unoptioned(decision).length === 0;
 }
 
 // The lines of the questions of a block, each with the options it was asked
@@ -387,6 +396,8 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
   let errors = 0;
   let stalls = 0;
   let previous = fingerprint(root, deps.git, item.change).hash;
+  // The questions of each open-facts already given a turn to take their options.
+  const optionTurns = new Set();
 
   if (message === null) {
     const seen = await observe(root, deps.git);
@@ -492,6 +503,17 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
           }
           cause = answered.json?.error?.message || "the delegated answer was refused";
         } else if (step.gate === "open-facts") {
+          // Asked without options, as v2.214.0 asked it: one turn to give
+          // them, then the run answers or stops (E1.159).
+          const asked = JSON.stringify(questionsOf(decision));
+          if (!optionTurns.has(asked)) {
+            optionTurns.add(asked);
+            emit(`${label}: open-facts has questions without options, so the session gets a turn to give them`);
+            message = own(optionsTurn(unoptioned(decision).length, step.how || `run ospec next --change ${item.change}`));
+            stalls = 0;
+            previous = fingerprint(root, deps.git, item.change).hash;
+            continue;
+          }
           cause = "a question has no options";
         }
         run.status = "blocked";

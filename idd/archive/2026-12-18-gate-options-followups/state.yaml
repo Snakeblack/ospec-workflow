@@ -1,0 +1,806 @@
+{
+  "schema": "idd-state/v1",
+  "change": "gate-options-followups",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Las 4 correcciones menores que dejó la revisión independiente de gate-dialog-options: a) huecos léxicos del rechazo bare-yes-no («claro», «dale»…; BARE_ANSWERS en scripts/lib/idd-record.js); b) el how literal para añadir opciones a una pregunta de un feature ya abierto (MINOR 7); c) probar en vivo en el diálogo del mod que el porqué sale como descripción, la marca «(recomendada)» y etiquetas largas (MINOR 8; depende del motor de AskUserQuestion); d) un gate open-facts abierto con v2.214.0 (recomendaciones, sin opciones) para una vez una ejecución de ospec auto (MINOR 4: se aceptó en la opción 2a, pero el usuario quiere corregirlo).",
+    "requested_at": "2026-12-18T23:02:20.168Z",
+    "kind": "feature",
+    "summary": "Cierra los cuatro hallazgos menores de la revisión de gate-dialog-options: más respuestas sueltas que rechaza bare-yes-no, un how literal para dar opciones a preguntas abiertas sin ellas, la prueba en vivo del diálogo del mod y ospec auto ante un gate open-facts sin opciones",
+    "acceptance": "record gate --resolve rechaza también las respuestas sueltas acordadas; next da una orden literal y ejecutable para dar opciones a las preguntas abiertas sin ellas; ospec auto ya no se para ante un gate open-facts abierto con v2.214.0 sin opciones; docs/target-capabilities.md recoge lo que mostró la prueba en vivo del diálogo"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué respuestas cuenta bare-yes-no como un sí o un no sueltos, además de yes, y, no, n, si, ok, okay y vale?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/idd-record.js",
+          "line": 644,
+          "sha256": "e52e430ecefbd20b7a887c8a1f20fd334fe5bec9767007d7ee0383a95137ab7e"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/idd-record.js",
+          "line": 660,
+          "sha256": "b58d58af0706e255516fb704e5cc21485ad7cc588aa38253701d5adc1a2f67a1"
+        }
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué orden literal da next para dar opciones a las preguntas de un gate open-facts que se abrió sin ellas?"
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué hace ospec auto ante un gate open-facts abierto con v2.214.0, con recomendaciones y sin opciones, que hoy lo para?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "README.es.md",
+      "README.md",
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/empezar/instalacion.md",
+      "handbook/idd/flujo-idd.md",
+      "mods/claude/ospec-workflow-mod/.claude-plugin/plugin.json",
+      "mods/claude/ospec-workflow-mod/hooks/register.ts",
+      "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+      "openspec/specs/idd/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/idd-facts.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/lib/idd-record.js",
+      "scripts/lib/idd-record.test.js",
+      "scripts/ospec.test.js",
+      "skills/idd/references/approvals.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Punto e): el mod pregunta en el diálogo, una vez por sesión, por el gate que pending_decision de ospec next pone primero si aún no lo ha preguntado en esa sesión, tras una llamada Bash que ejecuta ospec; cubre el gate abierto ya al arrancar la sesión y el que se abre detrás de otro gate pendiente",
+      "bare-yes-no compara la respuesta sin mayúsculas, tildes ni puntuación (la de dentro también, que pasa a espacio) y la rechaza cuando solo la forman respuestas sueltas: yes, y, no, n, si, ok, okay, vale, claro, dale, venga, adelante, perfecto, correcto, okey, sure, yep, yeah, nope y la frase de acuerdo; nombra una opción cuando queda igual que su etiqueta normalizada del mismo modo",
+      "El how de next para dar opciones a un open-facts sin ellas es la orden literal: en una feature, el record intent de recordedFeatureCommand con cada categoría como se registró (--open-fact, --cite o --quote) y --option <categoría>=\"<label>: <why>\"... por pregunta sin opciones; en bug, refactor o docs, record intent con kind, summary y acceptance y --option <n>=\"<label>: <why>\"...; un helper de idd-facts.js escribe la cobertura registrada y lo usa también ask-open-facts",
+      "El turno para dar opciones de ospec auto vale solo para open-facts, el único gate que responde la ejecución (ADR 0013): user-decision sigue parando para el usuario. Se da una vez por conjunto de preguntas en cada tramo de la ejecución, con el how de next, y si tras él falta alguna la ejecución se para con la causa a question has no options",
+      "El mod recuerda cada gate que ha tomado por cambio y por lo que muestra (shown): un gate que recibe sus opciones después, o una operación más en irreversible-operation, muestra otra cosa y se pregunta de nuevo; uno que el usuario cerró o dejó para el chat no se vuelve a preguntar en la sesión",
+      "El diálogo del mod pregunta por el primer gate de next solo en el cambio que la orden de ospec nombra con --change; una orden que no nombra ninguno pregunta solo por los gates que acaba de abrir, como en v2.215.0. Un cambio aparcado con un gate abierto no abre su diálogo mientras se trabaja en otro"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1339
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, idd-engine, skills: ADR 0003, 0004, 0005, 0006, 0010, 0011, 0013, 0014, 0015, 0016 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1339
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1342
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La regla de las respuestas sueltas y la orden que da opciones viven en el CLI (record gate, next); el conductor y el mod usan el how y el pending_decision de next sin repetir la regla"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia qué obligaciones deriva un cambio ni su ceremonia"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre sigue ligado a la evidencia; nada del cambio toca close ni las obligaciones"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No lee ni escribe memoria entre sesiones"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas: el CLI, el conductor y el mod siguen con lo que traen"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No toca el modo SDD ni dónde vive el estado de IDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "La ejecución automática sigue respondiendo solo open-facts, con la primera opción de cada pregunta y tras un turno terminado; el turno para dar opciones no responde nada y user-decision sigue parando para el usuario"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No cambia la delegación de la construcción en el worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No cambia la lectura previa del explorador"
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "none",
+      "reason": "No cambia el perfil de ejecución que calcula el CLI"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "next sigue siendo determinista: la orden que da opciones sale del estado registrado (intención, cobertura y opciones)"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Sin llamadas de red nuevas en el CLI, el conductor, los hooks ni las skills"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Las reglas nuevas viven en el CLI y tienen tests: bare-yes-no en idd-record.test.js, la orden que da opciones en idd-next.test.js y ospec.test.js, el turno de opciones en auto-conductor.test.js; approvals.md cita las órdenes del CLI (record gate, next) sin describir un cálculo propio",
+      "recorded_at": "2026-12-18T23:24:48.669Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "git diff sin fetch, http, https, net ni dns añadidos: el CLI, el conductor y el mod solo leen el estado y lanzan ospec localmente; next, check y close no dependen de red ni memoria",
+      "recorded_at": "2026-12-18T23:24:48.949Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué respuestas cuenta bare-yes-no como un sí o un no sueltos, además de yes, y, no, n, si, ok, okay y vale?",
+          "options": [
+            {
+              "label": "Palabras y frases hechas solo de ellas",
+              "why": "añade claro, dale, venga, adelante, perfecto, correcto, okey, sure, yep, yeah y nope, y rechaza también «de acuerdo», «sí, claro» o «vale, adelante» tras quitar la puntuación; «Sí, como recomiendas.» sigue valiendo porque señala la recomendada"
+            },
+            {
+              "label": "Solo palabras sueltas",
+              "why": "añade las mismas palabras una a una; es más simple, pero «sí, claro» o «de acuerdo» siguen pasando como respuesta"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué orden literal da next para dar opciones a las preguntas de un gate open-facts que se abrió sin ellas?",
+          "options": [
+            {
+              "label": "Para todo tipo de cambio",
+              "why": "un feature repite record intent con sus categorías tal como se registraron y un --option por pregunta; un bug, refactor o docs repite kind, summary y acceptance con sus --option. Un gate sin opciones puede ser de cualquier tipo"
+            },
+            {
+              "label": "Solo para un feature",
+              "why": "la orden completa con sus categorías y un --option por pregunta; en bug, refactor y docs el how sigue siendo una frase"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué hace ospec auto ante un gate open-facts abierto con v2.214.0, con recomendaciones y sin opciones, que hoy lo para?",
+          "options": [
+            {
+              "label": "Un turno para dar opciones",
+              "why": "el conductor da a la sesión un turno con el how de next para añadirlas y luego responde delegada con la primera; solo se para si siguen sin opciones. Sirve para cualquier gate sin opciones y reutiliza lo que ya hay"
+            },
+            {
+              "label": "Responder con las recomendaciones antiguas",
+              "why": "el CLI responde delegada con el texto de v2.214.0 de cada pregunta; next tiene que exponerlas y es código que solo sirve a los gates viejos"
+            },
+            {
+              "label": "Las dos",
+              "why": "primero las recomendaciones antiguas y, sin ellas, el turno para dar opciones; lo cubre todo, pero es el cambio más grande"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1339,
+      "answer": "«las recomendadas»:\n¿Qué respuestas cuenta bare-yes-no como un sí o un no sueltos, además de yes, y, no, n, si, ok, okay y vale? → Palabras y frases hechas solo de ellas: añade claro, dale, venga, adelante, perfecto, correcto, okey, sure, yep, yeah y nope, y rechaza también «de acuerdo», «sí, claro» o «vale, adelante» tras quitar la puntuación; «Sí, como recomiendas.» sigue valiendo porque señala la recomendada\n¿Qué orden literal da next para dar opciones a las preguntas de un gate open-facts que se abrió sin ellas? → Para todo tipo de cambio: un feature repite record intent con sus categorías tal como se registraron y un --option por pregunta; un bug, refactor o docs repite kind, summary y acceptance con sus --option. Un gate sin opciones puede ser de cualquier tipo\n¿Qué hace ospec auto ante un gate open-facts abierto con v2.214.0, con recomendaciones y sin opciones, que hoy lo para? → Un turno para dar opciones: el conductor da a la sesión un turno con el how de next para añadirlas y luego responde delegada con la primera; solo se para si siguen sin opciones. Sirve para cualquier gate sin opciones y reutiliza lo que ya hay",
+      "source": "user",
+      "resolved_at": "2026-12-18T23:09:52.149Z",
+      "resolved_turn": 1342
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "El diálogo del mod solo pregunta por un gate que una orden de ospec abre en la sesión; uno abierto ya al arrancar, como el open-facts de este cambio, se queda para el chat. ¿Qué hacemos con ese hueco?",
+      "options": [
+        {
+          "question": "El diálogo del mod solo pregunta por un gate que una orden de ospec abre en la sesión; uno abierto ya al arrancar, como el open-facts de este cambio, se queda para el chat. ¿Qué hacemos con ese hueco?",
+          "options": [
+            {
+              "label": "Punto e) de este cambio",
+              "why": "el mod pregunta también, una vez por sesión, por un gate abierto al arrancar la primera vez que ospec next lo nombra; es la misma zona que el punto c) y va en la misma PR, que crece hacia el presupuesto de 400 líneas"
+            },
+            {
+              "label": "Ítem aparte del roadmap",
+              "why": "se anota como fricción con las de #3257 en el cambio de roadmap; este cambio no crece, pero hasta entonces cada gate retomado se pregunta en el chat"
+            },
+            {
+              "label": "Dejarlo así",
+              "why": "un gate retomado se pregunta en el chat; no cuesta código y el diálogo queda para los gates que se abren en la sesión"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1341,
+      "answer": "«las recomendadas»:\nEl diálogo del mod solo pregunta por un gate que una orden de ospec abre en la sesión; uno abierto ya al arrancar, como el open-facts de este cambio, se queda para el chat. ¿Qué hacemos con ese hueco? → Punto e) de este cambio: el mod pregunta también, una vez por sesión, por un gate abierto al arrancar la primera vez que ospec next lo nombra; es la misma zona que el punto c) y va en la misma PR, que crece hacia el presupuesto de 400 líneas (con la regla que cubre también el gate abierto detrás de otro: el mod pregunta una vez por sesión por el gate que next pone primero si aún no lo ha preguntado)",
+      "source": "user",
+      "resolved_at": "2026-12-18T23:09:55.931Z",
+      "resolved_turn": 1342
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Por qué gates pregunta el diálogo del mod tras una orden de ospec: por los del cambio que nombra la orden o por los de todos los cambios abiertos?",
+      "options": [
+        {
+          "question": "¿Por qué gates pregunta el diálogo del mod tras una orden de ospec: por los del cambio que nombra la orden o por los de todos los cambios abiertos?",
+          "options": [
+            {
+              "label": "Solo el cambio que nombra la orden",
+              "why": "el diálogo pregunta por el primer gate del cambio que la orden nombra con --change; una orden que no nombra ninguno pregunta solo por los gates que acaba de abrir, como hasta ahora. Un cambio aparcado no te interrumpe mientras trabajas en otro; cuesta unas 15 líneas y un test"
+            },
+            {
+              "label": "Todos los cambios abiertos, como está",
+              "why": "cualquier orden de ospec pregunta, una vez por sesión, por el primer gate de cada cambio abierto. No cuesta más código, pero un cambio aparcado con un gate abierto te abre su diálogo en la primera orden de cada sesión"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1343,
+      "answer": "¿Por qué gates pregunta el diálogo del mod tras una orden de ospec: por los del cambio que nombra la orden o por los de todos los cambios abiertos? → Solo el cambio que nombra la orden: el diálogo pregunta por el primer gate del cambio que la orden nombra con --change; una orden que no nombra ninguno pregunta solo por los gates que acaba de abrir, como hasta ahora. Un cambio aparcado no te interrumpe mientras trabajas en otro; cuesta unas 15 líneas y un test",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-18T23:30:36.555Z",
+      "resolved_turn": 1343
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La PR de este cambio sale con unas 455 líneas añadidas (439 ahora, más el arreglo del cambio nombrado), por encima del presupuesto de revisión de 400. ¿La entregamos en una sola PR o la partimos en una cadena?",
+      "options": [
+        {
+          "question": "La PR de este cambio sale con unas 455 líneas añadidas (439 ahora, más el arreglo del cambio nombrado), por encima del presupuesto de revisión de 400. ¿La entregamos en una sola PR o la partimos en una cadena?",
+          "options": [
+            {
+              "label": "Una sola PR por encima del presupuesto",
+              "why": "los cinco puntos comparten el diálogo de gates y sus tests, y casi la mitad del diff son tests y spec; una cadena duplica revisión y CI para un exceso del 14 %. Es lo que elegiste en gate-dialog-options"
+            },
+            {
+              "label": "Cadena de dos PRs",
+              "why": "una con el CLI y el conductor (puntos a, b y d) y otra con el mod (c y e), cada una bajo el presupuesto; cuesta dos revisiones, dos esperas de CI, y la release solo va en la última"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1343,
+      "answer": "La PR de este cambio sale con unas 455 líneas añadidas (439 ahora, más el arreglo del cambio nombrado), por encima del presupuesto de revisión de 400. ¿La entregamos en una sola PR o la partimos en una cadena? → Una sola PR por encima del presupuesto: los cinco puntos comparten el diálogo de gates y sus tests, y casi la mitad del diff son tests y spec; una cadena duplica revisión y CI para un exceso del 14 %. Es lo que elegiste en gate-dialog-options",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-18T23:30:59.944Z",
+      "resolved_turn": 1343
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "Prueba en vivo del punto c): en los dos diálogos que acabas de responder, ¿cómo se vieron las opciones? Si se juntan varias cosas, escríbelas en Other",
+      "options": [
+        {
+          "question": "Prueba en vivo del punto c): en los dos diálogos que acabas de responder, ¿cómo se vieron las opciones? Si se juntan varias cosas, escríbelas en Other",
+          "options": [
+            {
+              "label": "Todo se vio bien",
+              "why": "cada opción llevaba su porqué debajo como descripción, la primera llevaba «(recomendada)» y las etiquetas largas se leían enteras"
+            },
+            {
+              "label": "Faltaba el porqué",
+              "why": "las opciones salían solo con su etiqueta, sin la descripción debajo"
+            },
+            {
+              "label": "Etiquetas cortadas",
+              "why": "alguna etiqueta larga, con «(recomendada)» al final, salía truncada"
+            },
+            {
+              "label": "Sin la marca",
+              "why": "la primera opción no llevaba «(recomendada)»"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1343,
+      "answer": "Prueba en vivo del punto c): en los dos diálogos que acabas de responder, ¿cómo se vieron las opciones? Si se juntan varias cosas, escríbelas en Other → Todo se vio bien: cada opción llevaba su porqué debajo como descripción, la primera llevaba «(recomendada)» y las etiquetas largas se leían enteras",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-18T23:35:36.419Z",
+      "resolved_turn": 1343
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "detail": {
+        "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "detail": {
+        "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 conforms",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-18T23:38:20.278Z"
+    }
+  ],
+  "base": "533ae546d5c72cdc09e6c3ce38b7e6292181e738",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5f14cd35468118ba1535d33f88623d9d2e3a6acf27ed4b79053d53aafa6ca9c9",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 5581,
+      "tests_passed": 5575,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:22a59b1d168f0d70313e44c6dbe5869e617d5c928021bcbec1a760e556c4f626",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:88785c214052d43fefd64e96df6e105f1cbd62f5ad630f751c34e5f4c9ba7209",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e09350beca464df70c9d2eb9668ffb9e87708b042c447efad21b0b7354dcc319",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:baa46ad7899dc703ec462e405cbdecbafe6ecaf9f804a1f735670e73b8ea914f",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d42b0b42d3de6d2134d58d41ee5965ffbb97a476cd853c36cf5302d876ff9a81",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:92ff5fc0107fa613c3c240e4751fdb9d9ada342b4aaa0a1dc5479fb147a0c1ae",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4f1c63bdf5063fff280afbe1f8bb3f46aa9050c1dcb2530b205eda7c0dacef4d",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6d1a59369fc414d0840a9d9e94e35c56df7aed8baad4ee577b3583aa3b0ef232",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f17a9dd138e63fb7c61627fadcd1f27b6459e5d9eec612e04281d5f459b5658a",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 124,
+      "tests_passed": 124,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9be69fc7512c561811a4cc3ad61459e21f97beff3563b73e761cbfd80c30c354",
+      "tree": "sha256:6ce228465076c0d9448fdc57cbc2b45750d8d241ccc88c3fddd9d20c562117cd",
+      "recorded_at": "2026-12-18T23:26:46.976Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a4cac9e78627b600cedbb3a24289deedc2c65de643f53c231702e6c70fb2b66a",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 5581,
+      "tests_passed": 5575,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:497a9be85203345533f65c0bb7f422a40ea58311d95406946fc861c9e9fb7e5b",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1b290be371e0b6b6538e8b09db67241fc84b826f46d63d1402c3560fdcc6d3f5",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b3f66ae8a18db2772a471bcdfc6b732cb2b32617b2cb7a9cfb2c0177930f0ade",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:caae30dbbd3dde684a2fac1e0cf425ddd256458255c22e81bc7e5e09d70a7c7d",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9b88db3a3b35aff4e45aa0bff708d89a46d7da08a44e3dc631fc567856796d38",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d90d24b2fc0b6130c90d672def7c27bc08ecf1862213ea7b2023e5822857b5c9",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b69fa57ecf08ebd2e59f66c1d3bedd693c13399f316bfc526bb2080e70ee6d1f",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f5940c44cddcd22fffabef770634851c8b51991b38e73936b142d045c555997d",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3de9227cb6c3a0680009f65e1d460724bca266d238808857d1f377694e24d117",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 124,
+      "tests_passed": 124,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e5217fc295cecd2947604f5ff8580aef5471cf6939dbfedb57d60f75e09c293a",
+      "tree": "sha256:e3fa71e98b8a015fc6a6cb1712c3e7f705c9c2a86b6e4969f699ceb03554da55",
+      "recorded_at": "2026-12-18T23:37:56.117Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    }
+  ],
+  "assumptions": [
+    "Lo que muestre la prueba en vivo del diálogo del mod (porqué como descripción, marca «(recomendada)», etiquetas largas) se anota en docs/target-capabilities.md y, si sale un defecto, se arregla en este mismo cambio: regla del usuario de arreglo completo, sin pendientes"
+  ],
+  "changelog_line": "`bare-yes-no` rechaza también «claro», «dale», «venga», «adelante», «de acuerdo», «sí, claro» y otras respuestas hechas solo de palabras que dicen sí o no; `ospec next` da la orden literal que añade opciones a un gate `open-facts` abierto sin ellas, en todo tipo de cambio; `ospec auto` da a la sesión un turno para darlas antes de pararse, también ante un gate abierto con v2.214.0; y el diálogo de `ospec-workflow-mod` pregunta por el primer gate del cambio que nombra la orden de `ospec`, también si ya estaba abierto al empezar la sesión o se abrió detrás de otro, sin interrumpir por un cambio aparcado.",
+  "closed_at": "2026-12-18T23:38:20.278Z"
+}

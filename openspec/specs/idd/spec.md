@@ -508,10 +508,13 @@ be refused with `options-invalid`, and `record gate --open` MUST warn of the
 question while it has no options. A question with options takes one of them or
 the user's own words: `record gate --resolve` with any user source MUST refuse
 with `bare-yes-no`, writing nothing, an answer of `open-facts` or
-`user-decision` that only says yes or no (`yes`, `y`, `no`, `n`, `si`, `ok`,
-`okay` or `vale`, without case, accents or the quotes and punctuation around
-it), as a whole or as the answer of a `<question> → <answer>` line of a
-question with options, unless an option of that question has it as its label;
+`user-decision` that only says yes or no, made only of `yes`, `y`, `no`, `n`,
+`si`, `ok`, `okay`, `okey`, `vale`, `claro`, `dale`, `venga`, `adelante`,
+`perfecto`, `correcto`, `sure`, `yep`, `yeah`, `nope` and `de acuerdo` once
+case, accents and punctuation are gone (`Sí, claro.` or `vale, adelante`,
+not `Sí, como recomiendas.`, E1.159), as a whole or as the answer of a
+`<question> → <answer>` line of a question with options, unless an option of
+that question has it, compared the same way, as its label;
 on such lines its message MUST name each question so answered, and no other,
 so the agent asks again only those. Each set of checks and settings MUST get
 its own entry, holding the `checks` and the `config` it approves, so an answer
@@ -2790,10 +2793,16 @@ question it no longer asks, and the `how` of its `resolve-gate` step MUST say
 to end the turn with each question and its options, in the user's language,
 the recommended one first and each with its why, and to record the option the
 user chose as `<question> → <label>: <why>`, or their own words, never a bare
-yes or no; while a question has no options, the `how` MUST first say how to
-give them. `record intent` MUST warn of each question of the open entry
+yes or no; while a question has no options, the `how` MUST first give the
+command that gives them (E1.159): on a feature, `record intent` with its
+kind, summary, acceptance and request and each category as recorded
+(`--open-fact`, `--cite` or `--quote`), and on any other kind `record intent`
+with its kind, summary and acceptance, each followed by `--option
+<key>="<label>: <why>"...` for each question without options, by its category
+or its number. `record intent` MUST warn of each question of the open entry
 without options, since the dialog of `ospec-workflow-mod` leaves it to the chat
-(REQ-install-048) and an automatic run stops at it (REQ-idd-030).
+(REQ-install-048) and an automatic run gives its session one turn to give them
+(REQ-idd-031).
 `validateState` MUST refuse `options` on a gate other than `open-facts` and
 `user-decision`, and options that name a question twice, hold fewer than 2 or
 more than 4 options, two labels alike but for case, a blank label or why, one
@@ -2807,9 +2816,14 @@ on more than one line, or any other key.
   1="Before the discount: the threshold reads the list price"`
 - WHEN `next` runs
 - THEN `pending_decision.options` MUST hold those two options for the first
-  question, and its step MUST say how to give the second its options
+  question, and its step MUST give the command that gives the second its
+  options, `ospec record intent --change <id> --kind bug --summary "<summary>"
+  --acceptance "<acceptance>" --option 2="<label>: <why>"...`
 - AND the same intent with two `--option 2=...` MUST keep the options of the
   first question and give the second its own
+- AND on a feature that command MUST declare each category as recorded and
+  name the question by its category, and with its placeholders filled in it
+  MUST run as printed
 - AND one option for a question, five, two labels alike or an option without
   its why MUST be refused with `options-invalid`
 
@@ -4542,7 +4556,8 @@ MUST name its source `delegated, run <run>`. The CLI cannot verify who sets
 
 - GIVEN an open `user-decision` whose question has the options `Sí, solo el
   repositorio` and `No`
-- WHEN it is resolved with the answer `sí`, `Yes.` or `<question> → vale`
+- WHEN it is resolved with the answer `sí`, `Yes.`, `Sí, claro.`, `De
+  acuerdo` or `<question> → vale`
 - THEN it MUST be refused with `bare-yes-no`, writing nothing, and the
   refusal of `<question> → vale` MUST name that question
 - AND the answer `no`, the label of an option, or `<question> → No: <why>`
@@ -4655,10 +4670,14 @@ MUST ask the session to record that message before `ospec close`; a
 refused commit MUST fail the run with `commit-failed`, and nothing MUST be
 pushed. An open `open-facts` whose every question has its options MUST be
 answered with the source `delegated` and the run's id in the environment of
-the conductor's own `ospec` call, and the session resumed. Any other gate, or
-an `open-facts` with a question without options or whose delegated answer is
-refused, MUST stop the run as `blocked` with the gate, its questions, the
-options of those that have them (E1.158), the cause and the session. A call ospec's guard stopped for the
+the conductor's own `ospec` call, and the session resumed. An `open-facts`
+with a question without options, such as one v2.214.0 opened, MUST first give
+the session one turn, with the `how` of `next`, to give them, and be answered
+so once they all have them (E1.159). Any other gate, an `open-facts` still
+with a question without options after that turn, or one whose delegated
+answer is refused, MUST stop the run as `blocked` with the gate, its
+questions, the options of those that have them (E1.158), the cause and the
+session. A call ospec's guard stopped for the
 user in the turn (`permission-requests.jsonl`), unless that turn closed the
 change, MUST stop the run as `blocked` at `permission`, once, with each call
 by its tool, its commands and every other value its key binds, those of each
@@ -4790,6 +4809,17 @@ exit 0 only when the run is `done`.
 - THEN the run MUST be `blocked` with that gate, its question and the session
 - AND a `user-decision` asked with options MUST keep them on the block, and
   `status` MUST show them under its question, the recommended one first
+
+#### Scenario: Open facts without options get one turn to take them
+
+- GIVEN a session whose `open-facts` has no options, as v2.214.0 left it with
+  its recommendations
+- WHEN its turn ends
+- THEN the conductor MUST resume the session once with the `how` of `next`,
+  which gives the command that gives each question its options
+- AND once each has them it MUST answer `open-facts` with `delegated` and the
+  first option of each; if one still has none after that turn, the run MUST
+  be `blocked` with the cause `a question has no options`
 - AND `resume` without `--answer` MUST be refused with `still-blocked`, and
   `resume --answer <text>` MUST send that text to the same session
 

@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.215.0, 2026-12-18.
+> **Versión de referencia:** v2.216.0, 2026-12-19.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -280,6 +280,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.156** | `model-vocabulary-as-data` (el vocabulario de cada host vive en una entrada de `scripts/lib/model-vocabulary.js`, que viaja en el runtime: niveles de effort, alias conocidos, forma de alias y la orden que lista sus modelos; los niveles de `ospec auto` salen de ahí, y Codex suma `max` y `ultra`, que su referencia ya nombra; ningún validador lleva una lista de nombres: el mapa del usuario solo exige una línea de 1 a 200 caracteres, y en Antigravity un valor con forma de alias se escribe, también uno nuevo, y un ID concreto omite `model` y el agente usa el de la sesión; el instalador de OpenCode consulta `opencode models` y omite con aviso el modelo que no lista; `ospec doctor` gana la comprobación `models`, que avisa con `npm run setup:<target> -- --model <tier>=<nuevo>` de un modelo que `opencode models` ya no lista o de un nombre de Antigravity fuera de sus alias, y solo informa en los hosts que no listan; la sección 9 de `docs/target-capabilities.md` da el caso de cada target; ADR 0017 amplía E4.12; REQ-generator-029, REQ-install-020, REQ-idd-019 y REQ-idd-031) | feature |
 | `done` | **E1.157** | `auto-turn-idle-cap` (un turno de `ospec auto` se corta cuando su transcripción lleva un rato sin crecer, no a los 60 minutos fijos, con un tope duro alto de último recurso, y un turno cortado que avanzó el cambio o el árbol no cuenta como error del host; detrás de E1.82 y delante de la superficie de edición de E4.13) | feature |
 | `done` | **E1.158** | `gate-dialog-options` (cada pregunta de `open-facts` y `user-decision` nace con sus opciones, de 2 a 4, la recomendada primero y cada una con su porqué; el chat, el diálogo de `ospec-workflow-mod` y `ospec auto` leen las mismas; el diálogo pregunta sin la frase fija en inglés del CLI, con los botones en el idioma de la sesión, y un sí o un no sueltos no resuelven una pregunta con opciones; sustituye a `ospec record recommendation`; detrás de E1.157) | feature |
+| `done` | **E1.159** | `gate-options-followups` (los cuatro hallazgos menores de la revisión de E1.158 y uno más: `bare-yes-no` rechaza también «claro», «de acuerdo» o «sí, claro»; `next` da la orden literal que da opciones a un `open-facts` abierto sin ellas; `ospec auto` da a la sesión un turno para darlas antes de pararse; el diálogo del mod pregunta una vez por el gate que `next` pone primero en el cambio que nombra la llamada, también el abierto al empezar la sesión o detrás de otro) | feature |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -442,6 +443,8 @@ E1.157 `auto-turn-idle-cap` entró el 2026-12-18, al entregar E1.82: el tope fij
 
 E1.158 `gate-dialog-options` entró el 2026-12-18, tras E1.157: con el diálogo de E1.82 el usuario solo veía Sí, No y «Answer in the chat», con la frase fija en inglés del CLI delante de cada pregunta, donde antes el agente le daba opciones, una recomendada y su porqué. Pidió hacerlo bien desde el principio, pensando en un flujo coherente en el chat, el diálogo y `ospec auto`.
 
+E1.159 `gate-options-followups` entró el 2026-12-18, al entregar E1.158: la revisión independiente dejó cuatro hallazgos menores, y el usuario quiso corregir también el que había aceptado, que una ejecución automática se parase ante un `open-facts` abierto por v2.214.0. Al preguntarle, añadió un quinto: el diálogo no preguntaba por el gate que ya estaba abierto al empezar la sesión.
+
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
 E1.28 `supply-chain-hardening` depende de E1.30, no de su posición. Iba a entrar el 2026-10-29 si E1.30 cumplía su plazo de 0 flakes, pero el flake de PowerShell en la PR #436 lo rompió el 2026-10-26, y el usuario lo dejó como fallido, sin plazo nuevo. E1.28 espera a que E1.30 cumpla su criterio de hecho.
@@ -601,7 +604,7 @@ E1.79 (R1) ─┬─ E1.59 (lentes por nivel)
             └─ E4.13 (R5)
 E1.77 (R9) ─┬─ E3.7
             └─ E1.87 (M5)
-E1.80 (M0) ─┬─ E1.81 (M1) / E1.82 (M2) ─ E1.158
+E1.80 (M0) ─┬─ E1.81 (M1) / E1.82 (M2) ─ E1.158 ─ E1.159
             └─ E1.85 (M3) / E1.86 (M4) / E1.87 (M5), los tres también detrás de E4.13
 E1.30 ─ E1.28 ─ E1.89 (R11)
 Fuera del orden ▶: solo E1.89 (R11), que espera a E1.30 y E1.28
@@ -2754,8 +2757,19 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
   - `shown` lleva las opciones como sexto elemento solo cuando el gate las tiene, así que un mod y un CLI de versiones distintas siguen de acuerdo en un gate sin opciones.
   - El rechazo `bare-yes-no` nombra cada pregunta respondida con un sí o un no sueltos, y el mod pasa al modelo las respuestas del diálogo para que repregunte en el chat solo esas.
   - Un bloqueo de `ospec auto` en una pregunta con opciones las guarda, y `ospec auto status` las muestra debajo de la pregunta, la recomendada primero.
-  - `ospec record recommendation` se retira en una versión minor con nota en el changelog; una ejecución automática con un `open-facts` abierto por v2.214.0 sin opciones se para una vez y lo responde el usuario.
+  - `ospec record recommendation` se retira en una versión minor con nota en el changelog; una ejecución automática con un `open-facts` abierto por v2.214.0 sin opciones se para una vez y lo responde el usuario (E1.159 lo corrige).
 - **Sin verificar en vivo:** el diálogo pintado en una sesión interactiva (la descripción de cada opción y la marca de la recomendada), probado con `claude plugin test` en 2.1.346.
+
+### E1.159 — `gate-options-followups`
+
+- **Origen:** la revisión independiente de E1.158 (2026-12-18) dejó cuatro hallazgos menores, y el usuario pidió corregirlos todos, también el que había aceptado.
+- **Decidido en los gates** (2026-12-18, las recomendadas):
+  1. `bare-yes-no` rechaza las respuestas hechas solo de palabras que dicen sí o no, sin mayúsculas, tildes ni puntuación: además de las de E1.158, «claro», «dale», «venga», «adelante», «perfecto», «correcto», «okey», «sure», «yep», «yeah», «nope» y «de acuerdo», y frases como «sí, claro» o «vale, adelante». «Sí, como recomiendas.» sigue valiendo.
+  2. Para un `open-facts` sin opciones, `next` da la orden literal que se las da, en todo tipo de cambio: una feature repite `record intent` con sus categorías como se registraron y un `--option` por pregunta, por su categoría; un bug, un refactor o un docs repite tipo, resumen y aceptación con un `--option` por pregunta, por su número.
+  3. `ospec auto` da a la sesión un turno, con el `how` de `next`, para dar opciones a un `open-facts` que no las tiene, como el que abrió v2.214.0, y luego lo responde con la primera de cada pregunta; solo se para si siguen faltando. `user-decision` sigue parando para el usuario (ADR 0013).
+  4. El diálogo del mod pregunta, tras una llamada a `ospec`, por el gate que `next` pone primero en el cambio que la llamada nombra con `--change` o, si no nombra ninguno, en el que acaba de abrir un gate, una vez mientras sigue abierto y muestra lo mismo: también el que estaba abierto al empezar la sesión y el que se abrió detrás de otro. Uno que recibe sus opciones después muestra otra cosa y se pregunta. Un cambio aparcado con un gate abierto no abre su diálogo mientras se trabaja en otro (2026-12-19, en el diálogo).
+  5. Se entrega en una sola PR por encima del presupuesto de 400 líneas (2026-12-19, en el diálogo).
+- **Hecho cuando:** `record gate --resolve` rechaza también esas respuestas; `next` da una orden que, con sus huecos rellenos, se ejecuta tal cual; `ospec auto` ya no se para ante un `open-facts` sin opciones si la sesión las da; y `docs/target-capabilities.md` recoge lo que mostró la prueba en vivo del diálogo.
 
 ### El algoritmo: ciclo de descubrimiento guiado por huecos de decisión
 
