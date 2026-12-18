@@ -1,0 +1,208 @@
+{
+  "schema": "idd-state/v1",
+  "change": "gate-dialog-follow-ups",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz como un cambio IDD con id `gate-dialog-follow-ups` (kind bug) el seguimiento que deja el cambio cerrado `gate-dialog-provenance` (E1.82) en idd/archive/2026-12-18-gate-dialog-provenance/change.md sobre la carpeta del plugin en los argumentos del respaldo por node, y regístralo como su seguimiento con `ospec record completes --of gate-dialog-provenance`, porque E1.82 sigue bajo [Unreleased] y van en la misma PR. El defecto: cuando el ospec del PATH no se puede ejecutar, runOspec de mods/claude/ospec-workflow-mod/hooks/register.ts lanza `node <root>/scripts/ospec.js` con la carpeta del plugin como argumento; si el node del PATH es un fichero por lotes (.cmd o .bat, un shim de un gestor de versiones), cmd.exe vuelve a leer %* y una carpeta con & | < > ^ % \" o ! rompe la llamada o ejecuta otra orden. Pasa en las lecturas de la banda desde E1.81 y, desde E1.82, al grabar la respuesta del diálogo. El arreglo que eligió el usuario: el mod no usa ese respaldo cuando la carpeta lleva un carácter que cmd.exe vuelve a leer al reenviar %* (o un carácter de control), en todas las plataformas porque el mod ya no mira la plataforma; sin respaldo pasa lo mismo que cuando ospec no corre: sin banda, y el gate queda para el chat con su aviso. Cúbrelo con claude plugin test (una carpeta con & o % no lanza node, ni para la banda ni para grabar; una normal, también con espacios o letras con tilde, sigue lanzándolo) y anótalo en la sección 10 de docs/target-capabilities.md y en el comentario de runOspec. El otro seguimiento, verificar en vivo en Windows que el stdin de $.process.run llega a node por ospec.cmd, no se puede probar aquí: déjalo anotado como sin verificar, como ya está, sin construir nada. El código vive en mods/claude/ospec-workflow-mod/, nunca en la carpeta de mods de la sesión. Para las pruebas usa cada vez una carpeta nueva de mktemp -d y no borres carpetas con rm -rf, que el guard lo para.",
+    "requested_at": "2026-12-18T07:49:25.145Z",
+    "kind": "bug",
+    "summary": "El mod ospec-workflow-mod no usa el respaldo node <root>/scripts/ospec.js cuando la carpeta del plugin lleva un carácter que cmd.exe vuelve a leer al reenviar %* o un carácter de control",
+    "acceptance": "Con claude plugin test: una raíz con & o % no lanza node ni en la lectura de la banda (sin banda) ni al grabar la respuesta del diálogo (aviso left for the chat: ospec did not run); una raíz normal, con espacios o letras con tilde, sigue lanzando node <root>/scripts/ospec.js; la sección 10 de docs/target-capabilities.md y el comentario de runOspec lo anotan"
+  },
+  "facts": {
+    "open": [
+      "Además de & | < > ^ % \" y !, ¿cierran el respaldo los paréntesis ( y ), que cmd.exe vuelve a leer cuando un shim reenvía %* dentro de un bloque IF ( ... )? Con ellos, una raíz como C:\\Users\\Ana (Trabajo)\\... se queda sin banda; sin ellos, un shim con bloque puede romper la llamada.",
+      "¿Qué cuenta como carácter de control que cierra el respaldo: (a) todo \\p{Cc} (C0, DEL y C1, también el tab y el salto de línea, que ninguna ruta necesita y que cortan la línea de cmd.exe), (b) la clase UNSHOWN de register.ts, que exime el tab y el salto de línea y añade los de formato, o (c) solo C0 y DEL?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/target-capabilities.md",
+      "mods/claude/ospec-workflow-mod/hooks/register.ts",
+      "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+      "openspec/specs/install/spec.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El filtro va en runOspec, en cada ejecución del respaldo, y no en plugin.register: claude plugin test no lanza plugin.register y la raíz sigue guardada para un ospec del PATH que vuelva a correr",
+      "Una raíz rechazada relanza el error del ospec del PATH, el mismo camino que sin raíz: sin banda y, al grabar, el aviso left for the chat: ospec did not run, sin motivo nuevo",
+      "El párrafo Band de REQ-install-048 en openspec/specs/install/spec.md gana la excepción, como el seguimiento de E1.81 dejó la spec al día",
+      "Los tests de grabar dejan que el ospec del PATH lea y agote el tope solo en record (campo slowOnPath del mundo de prueba), para que la grabación caiga en el respaldo; con las lecturas también caídas el diálogo nunca se abre y no probaría nada de la grabación",
+      "Sigue sin verificar en vivo, sin construir nada: que el stdin de $.process.run llegue a node por ospec.cmd en Windows y el respaldo con un shim por lotes de node"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1299
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1299
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1299
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1299,
+      "recommendations": [
+        {
+          "question": "Además de & | < > ^ % \" y !, ¿cierran el respaldo los paréntesis ( y ), que cmd.exe vuelve a leer cuando un shim reenvía %* dentro de un bloque IF ( ... )? Con ellos, una raíz como C:\\Users\\Ana (Trabajo)\\... se queda sin banda; sin ellos, un shim con bloque puede romper la llamada.",
+          "answer": "Sí: los paréntesis ( y ) también cierran el respaldo. Un shim que reenvía %* dentro de un bloque IF ( ... ) los vuelve a leer, y una llamada rota o desviada cuesta más que quedarse sin banda en una raíz con paréntesis, que es rara (la caché de plugins cuelga de la carpeta del usuario); espacios y tildes siguen pasando."
+        },
+        {
+          "question": "¿Qué cuenta como carácter de control que cierra el respaldo: (a) todo \\p{Cc} (C0, DEL y C1, también el tab y el salto de línea, que ninguna ruta necesita y que cortan la línea de cmd.exe), (b) la clase UNSHOWN de register.ts, que exime el tab y el salto de línea y añade los de formato, o (c) solo C0 y DEL?",
+          "answer": "(a) Todo \\p{Cc}: C0, DEL y C1, también el tab y el salto de línea. Ninguna ruta los necesita y un salto de línea corta la línea que lee cmd.exe; los de formato no los vuelve a leer cmd.exe, así que no cierran el respaldo."
+        }
+      ],
+      "answer": "Además de & | < > ^ % \" y !, ¿cierran el respaldo los paréntesis ( y ), que cmd.exe vuelve a leer cuando un shim reenvía %* dentro de un bloque IF ( ... )? Con ellos, una raíz como C:\\Users\\Ana (Trabajo)\\... se queda sin banda; sin ellos, un shim con bloque puede romper la llamada. → Sí: los paréntesis ( y ) también cierran el respaldo. Un shim que reenvía %* dentro de un bloque IF ( ... ) los vuelve a leer, y una llamada rota o desviada cuesta más que quedarse sin banda en una raíz con paréntesis, que es rara (la caché de plugins cuelga de la carpeta del usuario); espacios y tildes siguen pasando.\n¿Qué cuenta como carácter de control que cierra el respaldo: (a) todo \\p{Cc} (C0, DEL y C1, también el tab y el salto de línea, que ninguna ruta necesita y que cortan la línea de cmd.exe), (b) la clase UNSHOWN de register.ts, que exime el tab y el salto de línea y añade los de formato, o (c) solo C0 y DEL? → (a) Todo \\p{Cc}: C0, DEL y C1, también el tab y el salto de línea. Ninguna ruta los necesita y un salto de línea corta la línea que lee cmd.exe; los de formato no los vuelve a leer cmd.exe, así que no cierran el respaldo.",
+      "source": "delegated",
+      "run": "auto-20261218-074512",
+      "resolved_at": "2026-12-18T07:50:51.580Z",
+      "resolved_turn": 1302
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-18T07:54:00.334Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T07:56:15.401Z",
+      "detail": {
+        "tree": "sha256:d0c0a630dd0ff07ce46e5b7e74789eeb7f53954d9d672ffcfd8c3e9294af369f",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-18T07:57:15.152Z"
+    }
+  ],
+  "base": "69ccf2911f4788317e0f8b6fed20d88ac2c104b9",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "claude plugin test mods/claude/ospec-workflow-mod",
+      "exit_code": 1,
+      "output_sha256": "sha256:ace8f893f1a0a89c7755c6d2cb5afb50b83f59a941832c1b1bc4b393a70db1ed",
+      "tree": "sha256:11e7102fe1fa1c9912720f011b3b6eb051f149e4ec15fcdc5bbb292aac67d4b1",
+      "recorded_at": "2026-12-18T07:53:42.027Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "claude plugin test mods/claude/ospec-workflow-mod",
+      "exit_code": 0,
+      "output_sha256": "sha256:87174f909bb18a60c20a54ebe97f261dade14a70186afc9584e25596ed7437ab",
+      "tree": "sha256:09c703a65fb849ecda06af92bdf25ec55ae27edd1fb19445fb6925050610ef48",
+      "recorded_at": "2026-12-18T07:54:00.334Z",
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "69ccf2911f4788317e0f8b6fed20d88ac2c104b9",
+      "mount": "sha256:03e4e8d23f6ee2be531db7a4993e3631fd705e864961c296cd9f9db84480e6ce",
+      "command": "claude plugin test mods/claude/ospec-workflow-mod",
+      "exit_code": 1,
+      "output_sha256": "sha256:b7daa57d6d65632b6c3046f04a834c19f327399b2600fce5a6a1d4a4049c5219",
+      "tree": "sha256:09c703a65fb849ecda06af92bdf25ec55ae27edd1fb19445fb6925050610ef48",
+      "recorded_at": "2026-12-18T07:54:00.334Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "69ccf2911f4788317e0f8b6fed20d88ac2c104b9",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "claude plugin test mods/claude/ospec-workflow-mod",
+      "exit_code": 0,
+      "output_sha256": "sha256:46113bed181b65b99404baea72846a586ed551d37c015f801c74e56ff8d65563",
+      "tree": "sha256:09c703a65fb849ecda06af92bdf25ec55ae27edd1fb19445fb6925050610ef48",
+      "recorded_at": "2026-12-18T07:54:00.334Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:272c2284b41a11704e8d5f79d20d7c2f80876d0d392d9da009f5c610560a2189",
+      "tree": "sha256:d0c0a630dd0ff07ce46e5b7e74789eeb7f53954d9d672ffcfd8c3e9294af369f",
+      "recorded_at": "2026-12-18T07:56:15.401Z",
+      "tests": 5562,
+      "tests_passed": 5556,
+      "tests_skipped": 6
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(claude): sin respaldo por node con una carpeta del plugin que cmd.exe vuelve a leer en el mod (E1.82)",
+    "body": "Cuando el ospec del PATH no corre, runOspec lanza node <raíz>/scripts/ospec.js con la carpeta del plugin como argumento. Si el node del PATH es un fichero por lotes (el shim de un gestor de versiones), cmd.exe vuelve a leer %* al reenviarlo, y una carpeta con & | < > ^ % \" ! ( o ) o con un carácter de control rompería la llamada o ejecutaría otra orden, en las lecturas de la banda y al grabar la respuesta del diálogo.\n\nEl mod ya no usa ese respaldo con una carpeta así, en ninguna plataforma: queda el error del ospec del PATH, sin banda, y el gate del diálogo se queda para el chat con el aviso left for the chat: ospec did not run. La raíz sigue guardada; los espacios, las letras con tilde y la barra invertida siguen pasando.\n\nLos tests de claude plugin test cubren cada carácter para la banda, & y % para grabar y carpetas con espacios y tildes que siguen lanzando node. La sección 10 de docs/target-capabilities.md, el comentario de runOspec y el párrafo Band de REQ-install-048 lo recogen. Sigue sin verificar en vivo Windows con un shim por lotes de node."
+  },
+  "completes": "gate-dialog-provenance",
+  "closed_at": "2026-12-18T07:57:15.152Z"
+}

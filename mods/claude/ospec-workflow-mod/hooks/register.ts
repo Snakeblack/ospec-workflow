@@ -9,6 +9,10 @@ const BAND = { plugin: 'ospec-workflow-mod', key: 'band' } as const
 // The folder of the ospec-workflow plugin the session loaded, kept in the
 // session's state, since a reload of this mod does not see it load again.
 const ROOT = { plugin: 'ospec-workflow-mod', key: 'root' } as const
+// What a folder of the plugin may not hold to be run by node (see runOspec):
+// a character cmd.exe reads again when a batch file forwards %*, and any
+// control character, tab and line break included.
+const REREAD = /[&|<>^%"!()\p{Cc}]/u
 // The plugins as the session last loaded them, after every plugin.register
 // hook has judged them: the engine's own value, with no folder.
 const PLUGINS = { plugin: 'engine', key: 'plugins' } as const
@@ -219,7 +223,13 @@ async function isLoaded($: EngineInterface): Promise<boolean> {
 // The output of the ospec of the PATH and, when that one cannot run, of the
 // ospec-workflow plugin by node, as its bin/ospec runs it, while the session
 // has it loaded: the Bash tool gets that bin/ at the end of its PATH, the
-// processes of a mod do not. The folder kept stays for a later run. `env`
+// processes of a mod do not. The folder kept stays for a later run. The
+// folder goes in the arguments of node, and a node on the PATH may be a batch
+// file (a shim of a version manager) whose cmd.exe reads them again when it
+// forwards %*: a folder with & | < > ^ % " or !, with ( or ) for a shim that
+// forwards it inside an IF ( ... ) block, or with a control character, which
+// cuts its line, would break the call or run another command, so it is never
+// run, on any platform, and the error of the ospec of the PATH stands. `env`
 // goes on top of the environment of the process, and `stdin` to its standard
 // input.
 async function runOspec($: EngineInterface, args: string[], extra: { env?: Record<string, string>; stdin?: string } = {}): Promise<{ exitCode: number; stdout: string }> {
@@ -228,7 +238,7 @@ async function runOspec($: EngineInterface, args: string[], extra: { env?: Recor
     return await $.process.run(['ospec', ...args], init)
   } catch (error) {
     const { value: root } = await $.state.get(ROOT)
-    if (!root || !(await isLoaded($))) throw error
+    if (!root || REREAD.test(root) || !(await isLoaded($))) throw error
     return await $.process.run(['node', `${root}/scripts/ospec.js`, ...args], init)
   }
 }

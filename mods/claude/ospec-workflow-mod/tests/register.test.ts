@@ -47,7 +47,8 @@ const RECORDED = JSON.stringify({ ok: true, command: 'record', changed: true })
 const RAN = { result: { stdout: 'ran', stderr: '', interrupted: false } }
 
 // The world beneath the mod: its manifest, or none, the status, the next step
-// and the record ospec answers, the surfaces the session draws on, the
+// and the record ospec answers, whether the ospec of the PATH runs and the
+// commands it outlasts the limit on, the surfaces the session draws on, the
 // variables it sets, the commands it runs with their environment, the
 // dialogs it opens and what the user does in them, and the notices it gives.
 function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' } = {}) {
@@ -66,6 +67,7 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
     bash: RAN as object,
     reply: ((): Reply => ({ deny: 'no reply' })) as (question: string) => Reply,
     isOnPath: true,
+    slowOnPath: [] as string[],
   }
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('session.surfaces', () => (seen.surfaces ? { value: seen.surfaces } : { deny: 'refused by a mod above' }))
@@ -80,6 +82,7 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
     seen.envs.push(e.init?.env)
     if (e.init?.stdin !== undefined) seen.inputs.push(e.init.stdin)
     if (e.argv[0] === 'ospec' && !seen.isOnPath) return { deny: 'ENOENT: Executable not found in $PATH: "ospec"' }
+    if (e.argv[0] === 'ospec' && seen.slowOnPath.includes(e.argv[1])) return { deny: 'timed out after 10000 ms' }
     const command = e.argv[0] === 'ospec' ? e.argv[1] : e.argv[2]
     const answer = command === 'next' ? seen.next : command === 'record' ? seen.recorded : seen.status
     if (typeof answer !== 'string') return answer
@@ -680,6 +683,74 @@ test('the free text of an answer goes on standard input, never in the arguments,
   expect(seen.inputs).toEqual([recordInput(answer, FACTS_DECISION), recordInput(answer, FACTS_DECISION)])
   expect(seen.envs.filter(env => env !== undefined)).toEqual([{ OSPEC_GATE_DIALOG: '1' }, { OSPEC_GATE_DIALOG: '1' }])
 })
+
+// The folder of the plugin goes in the arguments of node, and a node on the
+// PATH may be a batch file (a shim of a version manager) whose cmd.exe reads
+// them again when it forwards %*: a folder with one of these characters, or
+// a control character, is never run.
+const REREAD = [...'&|<>^%"!()', '\t', '\n', '\r', '\u001b', '\u007f', '\u0085', '\u009b']
+const PLAIN_ROOTS = [
+  ['spaces and letters with a tilde', 'C:\\Users\\Ana María\\.claude\\plugins\\cache\\ospec-tools\\ospec-workflow\\2.212.0'],
+  ['letters with a tilde', '/home/josé/.claude/plugins/cache/ospec-tools/ospec-workflow/2.212.0'],
+  ['spaces', '/home/me/my plugins/ospec-workflow/2.212.0'],
+] as const
+
+function named(char: string): string {
+  return /\p{Cc}/u.test(char) ? `U+${char.codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')}` : char
+}
+
+for (const char of REREAD) {
+  test(`without ospec on the PATH the band does not run the ospec-workflow plugin from a folder with ${named(char)}`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    stateWith(on, `/plugins/a${char}b/ospec-workflow/2.212.0`)
+    seen.isOnPath = false
+    seen.status = status(change('a-change'))
+    await $.session.start(SESSION)
+    await clock.settle()
+    expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN])
+    expect(await band($, 'terminal')).toEqual([])
+  })
+}
+
+for (const char of ['&', '%']) {
+  test(`the answer is not recorded by the ospec-workflow plugin from a folder with ${char}, and the gate stays for the chat`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    stateWith(on, `/plugins/a${char}b/ospec-workflow/2.212.0`)
+    await opens($, clock, seen, 'open-facts', FACTS_DECISION)
+    seen.reply = () => 'Red'
+    // The ospec of the PATH reads, and outlasts the limit on the record.
+    seen.slowOnPath = ['record']
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual(RAN)
+    expect(seen.asks.length).toBe(2)
+    expect(seen.runs.filter(run => run.argv.includes('record')).map(run => run.argv)).toEqual([recordRun('open-facts')])
+    expect(seen.runs.filter(run => run.argv[0] === 'node')).toEqual([])
+    expect(seen.notified).toEqual(['ospec: gate open-facts open on a-change', 'ospec: gate open-facts on a-change left for the chat: ospec did not run'])
+  })
+}
+
+for (const [name, root] of PLAIN_ROOTS) {
+  test(`a folder of the ospec-workflow plugin with ${name} is run by node, for the band and to record`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    stateWith(on, root)
+    seen.isOnPath = false
+    seen.status = status(change('a-change'))
+    const plugin = ['node', `${root}/scripts/ospec.js`]
+    await $.session.start(SESSION)
+    await clock.settle()
+    expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN, [...plugin, 'status', '--json']])
+    expect(await band($, 'terminal')).toEqual(['ospec · a-change'])
+
+    seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+    seen.next = next(FACTS_DECISION)
+    seen.reply = () => 'Red'
+    const answer = 'Which color, red or blue? → Red\nHow many items? → Red'
+    expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual({ ...RAN, context: [resolved('open-facts', answer)] })
+    expect(seen.runs.filter(run => run.argv.includes('record')).map(run => run.argv)).toEqual([recordRun('open-facts'), recordRun('open-facts', plugin)])
+  })
+}
 
 test('without a surface to ask on, as in a -p run, no dialog opens and the gate stays for the chat', async ($, on) => {
   const clock = mock.clock(on)
