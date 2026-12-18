@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.213.0, 2026-12-18.
+> **Versión de referencia:** v2.214.0, 2026-12-18.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -278,7 +278,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.154** | `execution-profile-sdd-go` (el perfil de ejecución de E1.94 para los agentes de fase de SDD, que despacha `route-dispatch-run.js`, y su cálculo en Go con el mismo corpus; al final del bloque C, detrás de E1.88) | feature |
 | `pending` | **E1.155** | `cite-plan-path-spelling` (una cita de `src/util.js` se rechaza con `cite-outside-plan` cuando el plan declara el mismo fichero como `src//util.js`, `src/./util.js` o `src/util.js/`, porque `citesOutsidePlan` compara las rutas del plan tal como se guardaron; salió al arreglar el tamaño del perfil de E1.94; fuera del orden ▶ hasta que el usuario lo coloque) | bugfix |
 | `done` | **E1.156** | `model-vocabulary-as-data` (el vocabulario de cada host vive en una entrada de `scripts/lib/model-vocabulary.js`, que viaja en el runtime: niveles de effort, alias conocidos, forma de alias y la orden que lista sus modelos; los niveles de `ospec auto` salen de ahí, y Codex suma `max` y `ultra`, que su referencia ya nombra; ningún validador lleva una lista de nombres: el mapa del usuario solo exige una línea de 1 a 200 caracteres, y en Antigravity un valor con forma de alias se escribe, también uno nuevo, y un ID concreto omite `model` y el agente usa el de la sesión; el instalador de OpenCode consulta `opencode models` y omite con aviso el modelo que no lista; `ospec doctor` gana la comprobación `models`, que avisa con `npm run setup:<target> -- --model <tier>=<nuevo>` de un modelo que `opencode models` ya no lista o de un nombre de Antigravity fuera de sus alias, y solo informa en los hosts que no listan; la sección 9 de `docs/target-capabilities.md` da el caso de cada target; ADR 0017 amplía E4.12; REQ-generator-029, REQ-install-020, REQ-idd-019 y REQ-idd-031) | feature |
-| `pending` | **E1.157** | `auto-turn-idle-cap` (un turno de `ospec auto` se corta cuando su transcripción lleva un rato sin crecer, no a los 60 minutos fijos, con un tope duro alto de último recurso, y un turno cortado que avanzó el cambio o el árbol no cuenta como error del host; detrás de E1.82 y delante de la superficie de edición de E4.13) | feature |
+| `done` | **E1.157** | `auto-turn-idle-cap` (un turno de `ospec auto` se corta cuando su transcripción lleva un rato sin crecer, no a los 60 minutos fijos, con un tope duro alto de último recurso, y un turno cortado que avanzó el cambio o el árbol no cuenta como error del host; detrás de E1.82 y delante de la superficie de edición de E4.13) | feature |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -2723,6 +2723,12 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
   - Un turno cortado que avanzó el cambio o el árbol no cuenta para los dos errores seguidos, y uno sin avance sí.
   - Una ejecución sin cortes se comporta como hoy.
 - **Depende de:** E1.131. El usuario lo colocó detrás de E1.82 y delante de la superficie de edición de E4.13.
+- **Decidido en el gate `open-facts`** (2026-12-18, las recomendadas, respondidas por el usuario en el diálogo de `ospec-workflow-mod` con la fuente `user-dialog`):
+  - N = 15 minutos sin que crezca la transcripción y tope duro = 240 minutos. `node scripts/check.js` entero tarda 107 s en la máquina de desarrollo, el mayor silencio en 60 transcripciones de `.ospec/auto` fue de 116 s y E1.82 entero duró 2 h 46 min.
+  - Solo Claude Code corta por inactividad por defecto: su stream-json escribe un latido `tool_progress` cada 30 s con un Agent o un Bash en curso. Cursor, OpenCode, Codex, GitHub Copilot y Antigravity quedan con el tope duro, y `--turn-idle-minutes` activa la inactividad en cualquiera.
+  - `ospec auto start --turn-idle-minutes <n> --turn-max-minutes <n>`: enteros desde 1, la inactividad menor que el tope si se pasan los dos, guardados en `run.json` y conservados por `resume`.
+  - El avance es la huella de la parada por falta de avance (`state.yaml` del cambio, `git status` y `git diff HEAD`). Un corte con avance pone a 0 los contadores y lo dice en una línea; el mensaje a la sesión no cambia.
+- **Seguimiento** (`auto-turn-cut-escalation`, de una revisión independiente): un corte o un `ospec auto stop` manda SIGTERM, SIGKILL a los 5 s si el proceso no cierra, y 2 s después el turno acaba sin su `close` (un descendiente que retiene los pipes). Las lecturas de git de la huella llevan 64 MiB, y una que falla o desborda no prueba avance. Matar el grupo o el árbol de procesos queda fuera, porque cambia cómo llega Ctrl-C al hijo.
 
 ### El algoritmo: ciclo de descubrimiento guiado por huecos de decisión
 

@@ -66,6 +66,36 @@ test("[REQ-idd-031] ospec auto names its subcommands and refuses a bad call befo
   assert.strictEqual(ospec(plainRoot(t), "auto", "start", "--item", "x", "--json").json.error.code, "not-a-git-repo");
 });
 
+test("[REQ-idd-031] ospec auto start takes the time limits of a turn in whole minutes from 1, the idle one below the hard one; resume does not take them, and a record with a broken one cannot be read", (t) => {
+  const { root } = project(t);
+  const usage = (...args) => {
+    const result = ospec(root, "auto", ...args, "--json");
+    assert.deepStrictEqual([result.code, result.json.error.code], [2, "usage"], args.join(" "));
+    return result.json.error.message;
+  };
+  assert.strictEqual(usage("start", "--item", "x", "--turn-idle-minutes", "0"), '--turn-idle-minutes takes a whole number of minutes from 1, got "0"');
+  assert.strictEqual(usage("start", "--item", "x", "--turn-max-minutes", "1.5"), '--turn-max-minutes takes a whole number of minutes from 1, got "1.5"');
+  assert.strictEqual(usage("start", "--item", "x", "--turn-max-minutes", "four"), '--turn-max-minutes takes a whole number of minutes from 1, got "four"');
+  assert.strictEqual(usage("start", "--item", "x", "--turn-idle-minutes", "30", "--turn-max-minutes", "30"), "--turn-idle-minutes must be less than --turn-max-minutes, got 30 and 30");
+  // Accepted, the start is refused for what it always is: here, the default branch.
+  assert.strictEqual(ospec(root, "auto", "start", "--item", "x", "--turn-idle-minutes", "20", "--turn-max-minutes", "300", "--json").json.error.code, "default-branch");
+  assert.strictEqual(ospec(root, "auto", "start", "--item", "x", "--turn-idle-minutes", "500", "--json").json.error.code, "default-branch", "one alone is not compared with the host's other limit");
+  assert.match(ospec(root, "auto", "resume", "--turn-idle-minutes", "20").stderr, /auto resume does not take --turn-idle-minutes/);
+  assert.match(ospec(root, "auto", "resume", "--turn-max-minutes", "300").stderr, /auto resume does not take --turn-max-minutes/);
+  assert.strictEqual(fs.existsSync(path.join(root, ".ospec", "auto")), false, "a refused start creates no run");
+
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, turn_idle_minutes: 20, turn_max_minutes: 300 }));
+  const read = ospec(root, "auto", "status", "--json").json.run;
+  assert.deepStrictEqual([read.turn_idle_minutes, read.turn_max_minutes], [20, 300]);
+  for (const broken of [{ turn_idle_minutes: 0 }, { turn_max_minutes: "240" }, { turn_max_minutes: null }]) {
+    writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, ...broken }));
+    const invalid = ospec(root, "auto", "status", "--json");
+    assert.strictEqual(invalid.json.error.code, "run-invalid", JSON.stringify(broken));
+    const [key, value] = Object.entries(broken)[0];
+    assert.match(invalid.json.error.message, new RegExp(`: its ${key} ${JSON.stringify(value)} is not a whole number of minutes from 1$`));
+  }
+});
+
 test("[REQ-idd-031] ospec auto status reports the latest run, its block and each item; stop stops a run waiting for the user", (t) => {
   const { root } = project(t);
   const none = ospec(root, "auto", "status", "--json");

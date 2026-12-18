@@ -1182,6 +1182,7 @@ function treeNumstat(root, from, to) {
 module.exports = {
   DEPENDENCY_DIRS,
   EMPTY_TREE,
+  GIT_MAX_BUFFER,
   IddWorkspaceError,
   changesNoProduct,
   checkDeliveryOrder,

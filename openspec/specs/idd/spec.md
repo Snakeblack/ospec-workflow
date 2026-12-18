@@ -4509,7 +4509,11 @@ in GitHub Copilot; and `none`, `low`, `medium`, `high`, `xhigh` or `max` as
 `--effort` in Antigravity. Cursor and OpenCode, whose model names carry the
 effort, take none. Each host's levels are data in its entry of
 `scripts/lib/model-vocabulary.js` (E1.156). Without `--effort` no turn MUST carry one, and an empty
-`--effort` MUST be a usage error. Its environment MUST NOT hold `OSPEC_AUTO_RUN` nor the markers
+`--effort` MUST be a usage error. `--turn-idle-minutes <n>` and
+`--turn-max-minutes <n>` MUST replace the idle and the hard time limit of every
+turn of the run, after `resume` too, which does not take them; each MUST be a
+whole number of minutes from 1, and the idle one less than the hard one when
+both are given, or a usage error; a run without them MUST take its host's. Its environment MUST NOT hold `OSPEC_AUTO_RUN` nor the markers
 of a Claude Code session that launched the conductor; each turn's MUST hold
 `OSPEC_AUTO_SESSION` with the absolute path of the run's directory, for ospec's
 guard (REQ-hooks-035), and `OSPEC_AUTO_ALLOW` only in the turn after an
@@ -4623,12 +4627,30 @@ MUST name `resume --answer` and
 `paused`, also when the host reports it only as a failed process (Cursor exits
 1 with it on stderr and no event); two host errors in a row, `--max-turns` turns of the item (default
 30) and two turns in a row that change neither the change's state nor the
-tree MUST stop it as `failed` on the item, with no later item started. A turn
-cut at its time limit (60 minutes, which the host adapter marks `timed_out`)
-counts as a host error. After one host error the session MUST be told whether
-its turn was cut at the time limit or ended with an error of the host, without
-the error's text, that what it was doing may be half done, and to run `ospec
-next --change <id>`, or `ospec next` with no change open, before it goes on.
+tree MUST stop it as `failed` on the item, with no later item started. The
+host adapter MUST cut a turn, marked `timed_out`, once its transcript has not
+grown for the idle limit or past the hard limit, and the turn's error MUST name
+which (`no output for <n> minutes`, `past the turn's limit of <n> minutes`). By
+default the idle limit MUST be 15 minutes on Claude Code, whose stream-json
+shows the work of a running agent or command as it goes, and none on the other
+hosts, where nothing shows that work reaching the transcript; the hard limit
+MUST be 240 minutes on every host. A process cut at a limit, or stopped, that
+has not closed 5 seconds after SIGTERM MUST get SIGKILL, and one that has not
+closed 2 seconds after that, as when a descendant keeps its output open, MUST
+end its turn without waiting any longer, its output released, as `timed_out`
+or stopped as it was.
+A cut turn counts as a host error, unless the item has a session
+and the change's state or the tree differs from before the turn: then it MUST
+count as a turn without error, which resets the host errors and the turns
+without progress in a row, and the run MUST print a line saying it is not
+counted as a host error. A `git status` or `git diff HEAD` of the tree that
+fails or overflows, before or after the turn, MUST show no progress, so the cut
+counts as a host error; the stop for no progress MUST still compare what git
+read. After a host error or a cut the session MUST be told
+whether its turn was cut at the time limit or ended with an error of the host,
+without the error's text, that what it was doing may be half done, and to run
+`ospec next --change <id>`, or `ospec next` with no change open, before it goes
+on.
 The stop for no progress MUST keep the model's last reply of the turn, when
 there is one, as `reply` of the run, which `resume` drops, and print it as
 `last reply:` in the stop and in `status`. The reason of an alert and that
@@ -4652,7 +4674,9 @@ the least Copilot takes, are left. The run is `done` when every item is closed.
 
 The run MUST be recorded in `.ospec/auto/<run>/run.json`, written atomically
 after every step, with its id `auto-<YYYYMMDD>-<HHMMSS>` in UTC, schema
-`ospec-auto-run/v1`, host, model, effort, branch, limits, what it counts as spent (`spend`:
+`ospec-auto-run/v1`, host, model, effort, the time limits of a turn `start` was
+given (`turn_idle_minutes`, `turn_max_minutes`, each a whole number of minutes
+from 1), branch, limits, what it counts as spent (`spend`:
 `cost`, or `tokens` on a host without cost), status (`running`, `blocked`,
 `paused`, `stopped`, `failed` or `done`), reason, the last reply of a stop for
 no progress, conductor pid, current item
@@ -4662,8 +4686,9 @@ commit; each turn's transcript
 MUST sit beside it. A record that cannot be read MUST be refused with
 `run-invalid` and left untouched. `ospec auto status [--run <id>]` MUST report
 the latest run, or the one named, read-only. `ospec auto stop` MUST make a
-running conductor end its turn in progress within a second and stop the run
-as `stopped`, and MUST stop at once a run that is blocked, paused or whose
+running conductor stop its turn in progress within a second, the turn ending
+when its process closes or at the latest after both graces of a cut (7
+seconds), and stop the run as `stopped`, and MUST stop at once a run that is blocked, paused or whose
 conductor is gone; any other run MUST be refused with `run-not-active`.
 `ospec auto resume [--run <id>] [--allow] [--answer <text>]` MUST continue a run that is
 not `done` and not running with a live conductor, in the item's session: with
@@ -4719,22 +4744,73 @@ exit 0 only when the run is `done`.
 - AND `resume` MUST continue the same session with the message to continue,
   and `resume --answer <text>` MUST send it that text
 
-#### Scenario: A turn cut at its time limit is named to the session
+#### Scenario: A turn cut at a time limit is named to the session
 
-- GIVEN a session whose change is open and whose turn the host cuts at its
-  time limit
+- GIVEN a session whose change is open and whose turn the host cuts at a time
+  limit
 - WHEN the conductor resumes it
 - THEN the message MUST say the turn was cut at the time limit of a turn and
   tell it to run `ospec next --change <id>` before it goes on, ending with the
   turns left to the item
-- AND a second host error in a row MUST fail the run with `host-error`
+- AND a cut that changed neither the change's state nor the tree MUST count as
+  a host error, so a second host error in a row MUST fail the run with
+  `host-error`
+
+#### Scenario: Cut turns that move the change on do not stop the run
+
+- GIVEN a session whose first turn opens its change and is cut, and whose
+  second turn edits the tree and is cut
+- WHEN the conductor reads each turn
+- THEN neither MUST count as a host error, the run MUST print a line for each,
+  and the session MUST be told each time that its turn was cut
+- AND a first turn cut without a session MUST still fail the run with
+  `host-error`
+
+#### Scenario: A tree git cannot read whole proves no progress
+
+- GIVEN a session whose turns move its change on and are cut, and a `git
+  status` or `git diff HEAD` of the tree that fails after the first turn and
+  before the second
+- WHEN the conductor reads each turn
+- THEN both MUST count as host errors and the run MUST fail with `host-error`
+- AND a cut turn that leaves 2 MiB of diff MUST still count its progress, and
+  two turns that change nothing MUST still stop the run for no progress while
+  `git diff HEAD` fails
+
+#### Scenario: A process that does not close is killed and its turn ends
+
+- GIVEN a turn cut at a time limit, or stopped, whose process ignores SIGTERM
+- WHEN 5 seconds pass without its close
+- THEN it MUST get SIGKILL, and the turn MUST end as `timed_out`, or stopped
+- AND a process that does not close even then MUST end its turn 2 seconds
+  later, without what it writes afterwards in the transcript, while one that
+  closes on SIGTERM MUST get no SIGKILL
+
+#### Scenario: A turn is cut when its transcript stops growing
+
+- GIVEN a Claude Code turn whose transcript grows every 10 minutes for 90
+  minutes, and another whose transcript stops growing
+- WHEN 15 minutes pass without output
+- THEN the first MUST go on past 60 minutes, and the second MUST be cut as
+  `timed_out` with the error `no output for 15 minutes`
+- AND on the other hosts only the hard limit of 240 minutes MUST cut a turn,
+  unless the run was started with `--turn-idle-minutes`
+
+#### Scenario: The time limits of a turn are the run's
+
+- GIVEN `ospec auto start --turn-idle-minutes 20 --turn-max-minutes 300`
+- WHEN the run stops at a gate and resumes
+- THEN every turn, the resumed ones too, MUST be cut after 20 minutes without
+  output or past 300 minutes
+- AND `--turn-idle-minutes 30 --turn-max-minutes 30`, or `0` minutes, MUST be
+  a usage error, and `resume` MUST NOT take either flag
 
 #### Scenario: Stop ends the turn in progress
 
 - GIVEN a run whose session is in a turn
 - WHEN `ospec auto stop` runs
-- THEN the conductor MUST end the turn within a second and the run MUST be
-  `stopped`
+- THEN the conductor MUST stop the turn within a second and the run MUST be
+  `stopped` once its process closes, or 7 seconds later at the latest
 - AND `resume` MUST continue the same session
 
 #### Scenario: A host without cost is capped by tokens

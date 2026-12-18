@@ -25,7 +25,13 @@ const HOSTS = Object.freeze(["claude", "cursor", "opencode", "codex", "github-co
 const UNAVAILABLE = Object.freeze({
   vscode: "VS Code has no headless mode: its agent runs only inside the editor",
 });
-const TURN_TIMEOUT_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+// The time limits of a turn: TURN_LIMIT_MS on every host, and TURN_IDLE_MS
+// without output only where the transcript shows the work of a running agent
+// or command as it goes, as Claude Code's stream-json does every 30 seconds:
+// elsewhere a subagent's long work reads as silence.
+const TURN_IDLE_MS = 15 * MINUTE_MS;
+const TURN_LIMIT_MS = 240 * MINUTE_MS;
 // What the session that launched the conductor leaves in the environment: the
 // markers of a running Claude Code session, which a nested `claude -p` would
 // take as its own, and the run's mark, which only the conductor's call holds.
@@ -83,18 +89,23 @@ function resolveCli(bin) {
   return found;
 }
 
+const minutes = (ms) => `${ms / MINUTE_MS} ${ms === MINUTE_MS ? "minute" : "minutes"}`;
+
 /**
  * Runs one headless turn of a host and reads its transcript with
  * `summarize`. A stopped, timed-out or failed process is an error, whatever
- * the transcript says; one cut at the turn's time limit is marked `timed_out`.
+ * the transcript says. A turn cut at a time limit, once its transcript has
+ * not grown for `idleMs` or past `timeoutMs`, is marked `timed_out`, and its
+ * error names the limit.
  */
-async function headlessTurn({ run, executable, args, cwd, env, input, transcriptPath, timeoutMs, signal }, summarize) {
+async function headlessTurn({ run, executable, args, cwd, env, input, transcriptPath, timeoutMs, idleMs = null, signal }, summarize) {
   fs.mkdirSync(path.dirname(transcriptPath), { recursive: true });
-  const process_ = await run({ executable, args, cwd, env, input, stdoutPath: transcriptPath, timeoutMs, signal });
+  const process_ = await run({ executable, args, cwd, env, input, stdoutPath: transcriptPath, timeoutMs, idleMs, signal });
   const summary = await summarize(fs.readFileSync(transcriptPath));
   const stderr = process_.stderr.trim();
   const timedOut = !process_.aborted && process_.timedOut === true;
-  const failure = process_.aborted ? "stopped" : timedOut ? "timeout" : process_.error ? process_.error.message : process_.code !== 0 ? `exit ${process_.code}${stderr ? `: ${stderr}` : ""}` : null;
+  const limit = process_.idle === true && idleMs ? `no output for ${minutes(idleMs)}` : `past the turn's limit of ${minutes(timeoutMs)}`;
+  const failure = process_.aborted ? "stopped" : timedOut ? limit : process_.error ? process_.error.message : process_.code !== 0 ? `exit ${process_.code}${stderr ? `: ${stderr}` : ""}` : null;
   return {
     ...summary,
     aborted: process_.aborted === true,
@@ -120,7 +131,7 @@ function claudeTurnArgs({ model = null, effort = null, sessionId = null, budgetU
   ];
 }
 
-function createClaudeHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = resolveClaudeExecutable, run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS } = {}) {
+function createClaudeHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = resolveClaudeExecutable, run = runProcess, turnTimeoutMs = TURN_LIMIT_MS, turnIdleMs = TURN_IDLE_MS } = {}) {
   let executable = null;
 
   /** The claude binary; throws when it is not installed. */
@@ -130,7 +141,7 @@ function createClaudeHost({ model = null, effort = null, baseEnv = process.env, 
   }
 
   function turn({ cwd, prompt, sessionId = null, transcriptPath, signal = null, budgetUsd = null, vars = {} }) {
-    return headlessTurn({ run, executable: resolve(), args: claudeTurnArgs({ model, effort, sessionId, budgetUsd }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeTurn);
+    return headlessTurn({ run, executable: resolve(), args: claudeTurnArgs({ model, effort, sessionId, budgetUsd }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, idleMs: turnIdleMs, signal }, summarizeTurn);
   }
 
   /** How the user opens the session to answer in it. */
@@ -141,7 +152,14 @@ function createClaudeHost({ model = null, effort = null, baseEnv = process.env, 
   return { name: "claude", reportsCost: true, reviewsActions: true, efforts: modelVocabulary("claude").efforts, resolve, turn, resumeCommand };
 }
 
-function createHost(name, options) {
+// The time limits of a run's turns come in minutes; the host keeps its own
+// for those the run does not give.
+function createHost(name, { turnIdleMinutes = null, turnMaxMinutes = null, ...given } = {}) {
+  const options = {
+    ...given,
+    ...(turnIdleMinutes != null ? { turnIdleMs: turnIdleMinutes * MINUTE_MS } : {}),
+    ...(turnMaxMinutes != null ? { turnTimeoutMs: turnMaxMinutes * MINUTE_MS } : {}),
+  };
   if (name === "claude") return createClaudeHost(options);
   if (name === "cursor") return require("./auto-host-cursor.js").createCursorHost(options);
   if (name === "opencode") return require("./auto-host-opencode.js").createOpencodeHost(options);
@@ -151,4 +169,4 @@ function createHost(name, options) {
   return null;
 }
 
-module.exports = { HOSTS, PROBE_COMMAND, UNAVAILABLE, claudeTurnArgs, createClaudeHost, createHost, headlessTurn, resolveCli, sessionEnv, stopsProbe, unavailableReason };
+module.exports = { HOSTS, PROBE_COMMAND, TURN_LIMIT_MS, UNAVAILABLE, claudeTurnArgs, createClaudeHost, createHost, headlessTurn, resolveCli, sessionEnv, stopsProbe, unavailableReason };

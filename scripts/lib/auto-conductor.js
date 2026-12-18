@@ -23,6 +23,7 @@ const { ARCHIVE_ROOT, CHANGE_ROOT, STATE_FILE } = require("./idd-contract.js");
 const { CONFIG_FILE, parseIddConfig } = require("./idd-config.js");
 const { runCommand } = require("./idd-exec.js");
 const { listChanges } = require("./idd-store.js");
+const { GIT_MAX_BUFFER } = require("./idd-workspace.js");
 const { countTurnEnd, turnsRoot } = require("./turn-fence.js");
 
 // Only the turns of an item are capped by default: a spending cap, on cost,
@@ -43,7 +44,7 @@ const SHOWN_TEXT = 300;
 const KIND_TYPES = Object.freeze({ bug: "fix", feature: "feat", refactor: "refactor", docs: "docs" });
 const CONTINUE = "Continue the change until `ospec close` succeeds. If a gate is open, end your turn with its questions after recording your recommendations.";
 const DELEGATED = "The run answered open-facts with your recommendations (source delegated). Continue the change until `ospec close` succeeds.";
-// After a turn cut at its time limit or ended by an error of the host,
+// After a turn cut at a time limit or ended by an error of the host,
 // without the error's text.
 const afterError = (timedOut, change) => `Your last turn ${timedOut ? "was cut off at the time limit of a turn" : "ended with an error of the host"}, so what you were doing may be half done. Run \`${change ? `ospec next --change ${change}` : "ospec next"}\` before you go on.`;
 const calls = (requests) => requests.map((request) => `\`${request.subject}\``).join(", ");
@@ -108,8 +109,9 @@ const spent = (run, item = null) => {
 
 function defaultGit(root) {
   return (args) => {
-    const result = spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
-    return { status: result.status, stdout: result.stdout || "", stderr: result.stderr || String(result.error || "") };
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, windowsHide: true });
+    // An output past the buffer (ENOBUFS), or a git that did not run, has no status.
+    return { status: result.error ? null : result.status, stdout: result.stdout || "", stderr: result.stderr || String(result.error || "") };
   };
 }
 
@@ -200,7 +202,8 @@ function readState(root, relativeDir) {
   return JSON.parse(fs.readFileSync(path.join(root, relativeDir, STATE_FILE), "utf8"));
 }
 
-// What changes when a turn moves the item on: the change's state, and the tree.
+// What changes when a turn moves the item on: the change's state, and the
+// tree; `failed` when git could not read the tree whole.
 function fingerprint(root, git, change) {
   const hash = crypto.createHash("sha256");
   if (change) {
@@ -210,9 +213,9 @@ function fingerprint(root, git, change) {
       hash.update("no-state");
     }
   }
-  hash.update(git(["status", "--porcelain", "--untracked-files=all"]).stdout);
-  hash.update(git(["diff", "--no-ext-diff", "HEAD"]).stdout);
-  return hash.digest("hex");
+  const reads = [git(["status", "--porcelain", "--untracked-files=all"]), git(["diff", "--no-ext-diff", "HEAD"])];
+  for (const read of reads) hash.update(read.stdout);
+  return { hash: hash.digest("hex"), failed: reads.some((read) => read.status !== 0) };
 }
 
 function questionsOf(decision) {
@@ -362,7 +365,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
   let message = firstMessage;
   let errors = 0;
   let stalls = 0;
-  let previous = fingerprint(root, deps.git, item.change);
+  let previous = fingerprint(root, deps.git, item.change).hash;
 
   if (message === null) {
     const seen = await observe(root, deps.git);
@@ -383,6 +386,8 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     if (run.limits.max_ai_credits !== undefined && runCredits(run) >= run.limits.max_ai_credits) return stopWith(root, run, "failed", "max-credits", emit, spent(run));
 
     const prompt = typeof message === "function" ? message(run, item) : message;
+    // What a turn cut at a time limit has to change to count as progress.
+    const before = fingerprint(root, deps.git, item.change);
     item.turns += 1;
     const turn = await hostTurn(root, run, item, prompt, deps, approvals);
     approvals = [];
@@ -428,6 +433,18 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     if (turn.quota_exhausted) return stopWith(root, run, "paused", "host-quota", emit, turn.error || null);
     if (turn.budget_exhausted) return stopWith(root, run, "failed", "max-cost", emit, money(runCost(run)));
     if (turn.is_error) {
+      // A turn cut at a time limit after it moved the change or the tree on
+      // counts as a turn without error; its session still hears it was cut.
+      // A tree git could not read whole, before or after, proves nothing.
+      const after = turn.timed_out === true && item.session_id ? fingerprint(root, deps.git, item.change) : before;
+      if (!before.failed && !after.failed && after.hash !== before.hash) {
+        errors = 0;
+        stalls = 0;
+        previous = after.hash;
+        emit(`${label}: turn ${item.turns} cut off with progress, not counted as a host error${turn.error ? `: ${turn.error}` : ""}`);
+        message = own(afterError(true, item.change));
+        continue;
+      }
       errors += 1;
       if (errors >= 2 || !item.session_id) return stopWith(root, run, "failed", "host-error", emit, turn.error || null);
       message = own(afterError(turn.timed_out === true, item.change));
@@ -449,7 +466,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
             emit(`${label}: open-facts answered from the recommendations`);
             message = own(DELEGATED);
             stalls = 0;
-            previous = fingerprint(root, deps.git, item.change);
+            previous = fingerprint(root, deps.git, item.change).hash;
             continue;
           }
           cause = answered.json?.error?.message || "the delegated answer was refused";
@@ -465,7 +482,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
       }
     }
 
-    const current = fingerprint(root, deps.git, item.change);
+    const current = fingerprint(root, deps.git, item.change).hash;
     stalls = current === previous ? stalls + 1 : 0;
     previous = current;
     if (stalls >= 2) {
@@ -581,10 +598,10 @@ function refuseActive(run) {
 /**
  * Starts a run of `items` on `host` and drives it until it is done or stops.
  * `deps.host` is the host adapter (auto-hosts.js), created with the run's
- * model and effort; the other deps default to the real git, ospec, checks
- * and clock.
+ * model, effort and time limits of a turn, which the run keeps for resume;
+ * the other deps default to the real git, ospec, checks and clock.
  */
-async function startRun({ root, items, host, model = null, effort = null, maxTurns, maxCostUsd, maxTokens, maxAiCredits, deps: given = {} }) {
+async function startRun({ root, items, host, model = null, effort = null, turnIdleMinutes = null, turnMaxMinutes = null, maxTurns, maxCostUsd, maxTokens, maxAiCredits, deps: given = {} }) {
   const deps = dependencies(root, given);
   refuseHost(host);
   if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS) throw new AutoError("invalid-items", `a run takes 1 to ${MAX_ITEMS} items, got ${items?.length ?? 0}`);
@@ -613,6 +630,9 @@ async function startRun({ root, items, host, model = null, effort = null, maxTur
     host,
     model,
     effort,
+    // Only those given: a run without them takes its host's.
+    ...(turnIdleMinutes != null ? { turn_idle_minutes: turnIdleMinutes } : {}),
+    ...(turnMaxMinutes != null ? { turn_max_minutes: turnMaxMinutes } : {}),
     branch,
     limits,
     spend: kind,

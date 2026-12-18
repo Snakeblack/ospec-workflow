@@ -11,11 +11,10 @@
 // in `-c model_reasoning_effort`, whose levels Codex's configuration lists
 // (its entry in model-vocabulary.js).
 
-const { headlessTurn, resolveCli, sessionEnv } = require("./auto-hosts.js");
+const { TURN_LIMIT_MS, headlessTurn, resolveCli, sessionEnv } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
 const { modelVocabulary } = require("./model-vocabulary.js");
 
-const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const QUOTA = /usage[ _]limit|rate[ _]limit|quota|insufficient[ _]quota|"status":\s*429/i;
 const LOG_LINE = /^\d{4}-\d{2}-\d{2}T\S+\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s/;
 const EFFORTS = modelVocabulary("codex").efforts;
@@ -63,7 +62,7 @@ function summarizeCodexTurn(bytes) {
   return { session_id: sessionId, final_text: text, cost_usd: 0, tokens, is_error: false, quota_exhausted: false };
 }
 
-function createCodexHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = () => resolveCli("codex"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS } = {}) {
+function createCodexHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = () => resolveCli("codex"), run = runProcess, turnTimeoutMs = TURN_LIMIT_MS, turnIdleMs = null } = {}) {
   let executable = null;
   const resolve = () => {
     executable = executable || resolveExecutable();
@@ -74,7 +73,7 @@ function createCodexHost({ model = null, effort = null, baseEnv = process.env, r
     return { ...result, stderr: String(result.stderr || "").split("\n").filter((line) => !LOG_LINE.test(line)).join("\n") };
   };
   const turn = ({ cwd, prompt, sessionId = null, transcriptPath, signal = null, vars = {} }) =>
-    headlessTurn({ run: withoutLogs, executable: resolve(), args: codexTurnArgs({ model, effort, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeCodexTurn);
+    headlessTurn({ run: withoutLogs, executable: resolve(), args: codexTurnArgs({ model, effort, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, idleMs: turnIdleMs, signal }, summarizeCodexTurn);
   return { name: "codex", reportsCost: false, reviewsActions: true, countsTurnEnds: false, efforts: EFFORTS, resolve, turn, resumeCommand: (sessionId) => `codex resume ${sessionId}` };
 }
 
