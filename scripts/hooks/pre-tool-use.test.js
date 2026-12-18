@@ -2184,8 +2184,8 @@ test("OSP-017: explicit decisions still reach stdout", (t) => {
 // its subagents, in any permission mode, may neither pass that source nor
 // assign the mark; reading the mark and the user's own sources pass.
 test("[E1.82] a command that passes --source user-dialog or assigns OSPEC_GATE_DIALOG is denied, and reading the mark passes", () => {
-  const decide = (tool_name, command, extra = {}) =>
-    evaluateToolUse({ tool_name, tool_input: { command }, ...extra }, { workspace: os.tmpdir() })?.hookSpecificOutput ?? NO_DECISION;
+  const decide = (tool_name, command, extra = {}, platform = undefined) =>
+    evaluateToolUse({ tool_name, tool_input: { command }, ...extra }, { workspace: os.tmpdir(), platform })?.hookSpecificOutput ?? NO_DECISION;
   const denied = [
     "ospec record gate --change x --gate open-facts --resolve --answer a --source user-dialog",
     "node scripts/ospec.js record gate --change x --gate g --resolve --answer a --source=user-dialog",
@@ -2234,7 +2234,10 @@ test("[E1.82] a command that passes --source user-dialog or assigns OSPEC_GATE_D
   }
   // The rules read a POSIX line without the text it only carries (E1.116):
   // a quoted source among listed commands reaches the CLI, which refuses it
-  // without the mark (dialog-refused).
-  assert.equal(decide("Bash", "ospec record gate --change x --gate g --resolve --answer 'a' --source 'user-dialog'").permissionDecision, null);
-  assert.equal(decide("runTerminalCommand", "ospec record gate --change x --gate g --resolve --answer 'a' --source 'user-dialog'").permissionDecision, "deny");
+  // without the mark (dialog-refused). On Windows, and from a terminal, they
+  // read the line as written and deny it.
+  const quoted = "ospec record gate --change x --gate g --resolve --answer 'a' --source 'user-dialog'";
+  assert.equal(decide("Bash", quoted, {}, "linux").permissionDecision, null);
+  assert.equal(decide("Bash", quoted, {}, "win32").permissionDecision, "deny");
+  assert.equal(decide("runTerminalCommand", quoted, {}, "linux").permissionDecision, "deny");
 });

@@ -1,0 +1,453 @@
+{
+  "schema": "idd-state/v1",
+  "change": "gate-dialog-windows-test",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "sí, sigue con el paso 6 (cerrar la PR #646 y rehacer la entrega con un seguimiento que arregle el test de E1.82 que falla en Windows: scripts/hooks/pre-tool-use.test.js:2238 espera la lectura POSIX del guard sin fijar la plataforma)",
+    "requested_at": "2026-12-18T11:37:48.137Z",
+    "kind": "bug",
+    "summary": "El test del guard de E1.82 fija la plataforma de la lectura POSIX y comprueba que en Windows Bash deniega --source 'user-dialog' entre comillas",
+    "acceptance": "scripts/hooks/pre-tool-use.test.js pasa en Linux y en Windows: con platform linux, Bash deja pasar una orden con --source 'user-dialog' entre comillas simples entre órdenes listadas; con platform win32, Bash la deniega; runTerminalCommand la deniega"
+  },
+  "facts": {
+    "basis": "El comportamiento ya está decidido y probado: readByPosixShell (scripts/hooks/pre-tool-use.js:380) solo lee como POSIX fuera de win32 (E1.116), y scripts/hooks/text-arguments.test.js:44-48 fija ya que en Windows las reglas leen la línea tal cual; solo el test de E1.82 no fija la plataforma"
+  },
+  "plan": {
+    "paths": [
+      "scripts/hooks/pre-tool-use.test.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1306
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1306
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/pre-tool-use.test.js (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1306
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1306
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Solo el test cambia: fija en cada plataforma la denegación de --source user-dialog que pre-tool-use.test.js ya exige; en Windows y desde un terminal la línea se lee tal cual y se deniega"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "Ni dependencias ni runtime: solo cambia un test de node:test"
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "El test comprueba que en Windows y desde un terminal Bash y runTerminalCommand deniegan --source 'user-dialog' entre comillas; el producto no cambia"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-18T11:39:24.067Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data, documentation or CI configuration, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T11:41:34.847Z",
+      "detail": {
+        "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+        "runs": [
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T11:41:34.847Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 none",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+        "fitness": [
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-18T11:42:34.120Z",
+      "detail": {
+        "lineage_id": "sha256:881e2f99281cc6388c6529e9900c0f79152792b8c3c02bbf677f126442e4d7c9",
+        "candidate_id": "sha256:5cfae1d5428e012a96749c63addea11b4412916bdbd21679eaa795720ba42ecc",
+        "candidate_tree": "1df608e96fc9567f6c429c5350b69ff3cc6b4206",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "subagent-stop",
+        "receipt": {
+          "agent": "review-trust",
+          "recorded_at": "2026-12-18T11:42:29.548Z",
+          "result_digest": "sha256:c84027a43fc069f28459e35be41541525f872336ab77c63d37b5835ba53c2530"
+        }
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T11:44:25.405Z",
+      "detail": {
+        "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+        "runs": [
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T11:44:25.405Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 none",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+        "fitness": [
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    }
+  ],
+  "base": "eaced449bbb4e2aa98e67a074f3f72dd8f17295f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test-name-pattern E1.82 scripts/hooks/pre-tool-use.test.js && node --import \"data:text/javascript,Object.defineProperty(process,'platform',{value:'win32'})\" --test-name-pattern E1.82 scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:2fa16ef2b26887dfd1e328dbdc9624de8557fc682d4f5fd7ae73e7e5bb7598c6",
+      "tree": "sha256:86be0c3adc4ac2e3e1370c9ca7aa72748ab3e6115fe8f84b6556e4a4854b5f75",
+      "recorded_at": "2026-12-18T11:39:03.330Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test-name-pattern E1.82 scripts/hooks/pre-tool-use.test.js && node --import \"data:text/javascript,Object.defineProperty(process,'platform',{value:'win32'})\" --test-name-pattern E1.82 scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0f39408cf04a44b27f0de67856c36fda8380d98d67f7922f5d3f3781a13d5f5e",
+      "tree": "sha256:877a833ccf809db75d70b29de6e6e01531e65c56c570eb3fc7539d7302d44934",
+      "recorded_at": "2026-12-18T11:39:24.067Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:084460ef3eb5fa1ec3d093e2013c92196eaa9c6f3b8d61c226658506abb3a9ed",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:41:34.847Z",
+      "tests": 5562,
+      "tests_passed": 5556,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a182a427b18a7538d1278fba9a3cb012d7cdcb4c888381e02f5b581228d4c53c",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:41:34.847Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:41:34.847Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ff16fa82ca0756584cb85bd1002c8ddfe78a4f6a884f4afa583d502081e5d461",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:41:34.847Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cfb41f9a0289bc8280fd2d81c713363454a4e78a3e0890f1a49661a37266151d",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:41:34.847Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2d1e8fc02eec31cbad32916944dcdf3a26ddd5219c47eab0deece21e7027f703",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:44:25.405Z",
+      "tests": 5562,
+      "tests_passed": 5556,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:239b4b535313d7950e2ae599bb91cb76f75ab19e3030e445d39c207f4ebb7b61",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:44:25.405Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:44:25.405Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5ed5068d580854853f6a2f9a4575ccb2c191a334804cd8724e64ca6da1c639c4",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:44:25.405Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b6238a2e21694a19a76cfef4b66816f073184fc39bc510c830bdbf7506704f05",
+      "tree": "sha256:92b32771bce53be32fd46fe81c4e675d38db05fc7e3916d638ee4884f99052b3",
+      "recorded_at": "2026-12-18T11:44:25.405Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:881e2f99281cc6388c6529e9900c0f79152792b8c3c02bbf677f126442e4d7c9",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "13f98726a63b5922ff22dccce039d174963b8a72",
+          "candidate_tree": "1df608e96fc9567f6c429c5350b69ff3cc6b4206",
+          "paths": [
+            "scripts/hooks/pre-tool-use.test.js"
+          ],
+          "diff_hash": "sha256:6ff8aa4f5440c6193b4abd79c603aaff3b4f046593440f5e1f28661c42169a58",
+          "paths_digest": "sha256:416e54e3c1b48e3e32ca1e89339c4030b3841c290ec22304555d1c5b3fd28181",
+          "authored_lines": 8,
+          "original_changed_lines": 13
+        },
+        "candidate_id": "sha256:5cfae1d5428e012a96749c63addea11b4412916bdbd21679eaa795720ba42ecc",
+        "paths": [
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "1df608e96fc9567f6c429c5350b69ff3cc6b4206",
+        "original_changed_lines": 13,
+        "authored_lines": 8
+      },
+      "current_candidate_id": "sha256:5cfae1d5428e012a96749c63addea11b4412916bdbd21679eaa795720ba42ecc",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "13f98726a63b5922ff22dccce039d174963b8a72",
+        "candidate_tree": "1df608e96fc9567f6c429c5350b69ff3cc6b4206",
+        "paths": [
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "diff_hash": "sha256:6ff8aa4f5440c6193b4abd79c603aaff3b4f046593440f5e1f28661c42169a58",
+        "paths_digest": "sha256:416e54e3c1b48e3e32ca1e89339c4030b3841c290ec22304555d1c5b3fd28181",
+        "authored_lines": 8,
+        "original_changed_lines": 13
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "gate-dialog-windows-test:lens-start:1:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "gate-dialog-windows-test:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 7,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "completes": "gate-dialog-provenance",
+  "closed_at": "2026-12-18T11:44:25.789Z"
+}
