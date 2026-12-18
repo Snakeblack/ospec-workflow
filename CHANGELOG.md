@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.212.0] - 2026-12-18
+
 ### Added
 - El mod ospec-workflow-mod de Claude Code pinta una banda sobre el prompt con el cambio IDD abierto, su nivel de riesgo, sus obligaciones pendientes y el gate abierto, leída de ospec status --json, y avisa cuando se abre un gate o falla un check (E1.81) (claude-mod-change-band)
+  - **La banda**: una fila por cambio abierto, por id, hasta 3 y después `+N more`: `ospec · <change> · risk <level> · pending <ids> · gate <id> · failing <check>`, en inglés como el CLI, sin las partes vacías y recortada al ancho de la banda. Sin cambio abierto no aparece. El mod relee `ospec status --json` al arrancar la sesión, tras cada llamada Bash que ejecuta el CLI (del hilo principal o de un subagente) y, de respaldo, al final de cada turno, con un tope de 10 s. Sin `ospec`, lento o con una salida ilegible, la banda queda vacía y el resultado de la herramienta no cambia
+  - **Avisos**: `ospec: gate <gate> open on <change>` y `ospec: check <name> failed on <change>`, por `$.ui.notify` o, donde no se envía, por `$.ui.toast`. La primera lectura de cada carga es la base y no avisa, así que una reanudación o una recarga no repiten nada. Una lectura da hasta 4 avisos; desde 5, da 3 y una línea con la cuenta del resto, contra las ráfagas de notificaciones que podría lanzar un `state.yaml` versionado
+  - **De dónde sale `ospec`**: primero el del PATH, porque los procesos de un mod no reciben el `bin/` de los plugins; si ese no se puede ejecutar, `node <raíz>/scripts/ospec.js` del plugin `ospec-workflow`. La raíz la guarda el hook `plugin.register` solo cuando los hooks de debajo admiten el plugin, y el mod solo la usa si `engine.plugins` lista `ospec-workflow` como `enabled`; si no puede confirmarlo, no la ejecuta
+  - **Lo que llega a la terminal**: la banda y los avisos solo muestran ids `[A-Za-z0-9_-]+`, así que un `state.yaml` versionado no lleva secuencias de escape ni marcas bidi a la terminal
+  - **`ospec status --json`** gana por cambio `failing_checks`: los checks cuya última ejecución de `ospec check` falló, omitido cuando está vacío. El texto de `status` no cambia
+  - **Resumen de sesión**: el de PreCompact gana `## Risk level` tras `## Intent`, en Node y en Go, con `None` mientras el intent es ambiguo
+  - **Pruebas**: los tests del mod van con `claude plugin test`. La sección 10 de `docs/target-capabilities.md` anota lo probado en vivo con `claude -p`, `/reload-plugins` y un mod juez en Claude Code 2.1.337 y 2.1.346, el límite que la API no cierra (una copia de `ospec-workflow` de otra carpeta admitida por un juez por encima sin `next(e)`) y lo que solo se ve en una sesión interactiva. Las specs de `idd`, `hooks` e `install` quedan al día
+  - **Seguimiento** (claude-mod-band-follow-ups): con exactamente 4 avisos nuevos salía `1 more gates opened or checks failed` en vez del cuarto, y un juez que rechazaba `ospec-workflow` solo en una recarga dejaba la raíz de la admisión anterior. Los dos quedan corregidos antes de esta versión
+
+**Verificación directa**: `node scripts/check.js` (5552 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release`, `claude plugin test` del mod en Claude Code 2.1.346 (27 pasando, 0 fallos) y las tres revisiones de confianza de E1.81, aprobadas con sus 5 hallazgos corregidos y validados.
 
 ## [2.211.0] - 2026-12-17
 
