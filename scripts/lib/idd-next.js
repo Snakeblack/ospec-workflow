@@ -7,7 +7,7 @@
 
 const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, OPTIONS_MAX, OPTIONS_MIN, OPTION_GATES, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, USER_DECISION_GATE, changeSize, currentOptions, delegatedAnswers, executionProfile, gateQuestions, owedQuestion, riskOf } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
-const { COVERAGE_RULES, featureCommand, projectCategories, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
+const { COVERAGE_RULES, featureCommand, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
 const { classifyPath } = require("./idd-signals.js");
 
@@ -206,9 +206,7 @@ function declarePlanStep(change) {
 // and cites as recorded, for the agent to turn one cite into a question. The
 // step names the signal that owes it, or the level the model raised (E1.79).
 function askOpenFactsStep(state, owed) {
-  const cites = state.facts.coverage.map(({ category, cite }) =>
-    cite.kind === "path" ? `--cite ${shellArg(`${category}=${cite.path}:${cite.line}`)}` : `--quote ${shellArg(`${category}=${cite.text}`)}`,
-  );
+  const cites = recordedCoverageArgs(state.facts.coverage);
   return {
     action: "ask-open-facts",
     ...(owed.signal ? { signal: owed.signal } : { risk: owed.risk }),
@@ -288,8 +286,11 @@ function unoptioned(state, gate) {
 }
 
 // What a record that asked questions without options warns (E1.158): the
-// dialog of ospec-workflow-mod leaves them to the chat and an automatic run
-// stops at them.
+// dialog of ospec-workflow-mod leaves them to the chat, and an automatic run
+// answers open-facts only once each has them (E1.159) and stops at
+// user-decision.
+const RUN_WITHOUT_OPTIONS = Object.freeze({ "open-facts": "cannot answer", [USER_DECISION_GATE]: "stops at" });
+
 function unoptionedWarnings(state, id) {
   if (!OPTION_GATES.includes(id)) return [];
   const gate = state.gates.find((entry) => entry.id === id && entry.status === "open");
@@ -297,9 +298,25 @@ function unoptionedWarnings(state, id) {
   if (missing.length === 0) return [];
   const one = missing.length === 1;
   return [
-    `gate ${id}: ${one ? "question" : "questions"} ${missing.join(", ")} ${one ? "has" : "have"} no options, so the dialog of ospec-workflow-mod leaves ${one ? "it" : "them"} to the chat and an automatic run stops at ${one ? "it" : "them"}: ` +
+    `gate ${id}: ${one ? "question" : "questions"} ${missing.join(", ")} ${one ? "has" : "have"} no options, so the dialog of ospec-workflow-mod leaves ${one ? "it" : "them"} to the chat and an automatic run ${RUN_WITHOUT_OPTIONS[id]} ${one ? "it" : "them"}: ` +
       `give ${one ? "it" : "each"} ${OPTIONS_MIN} to ${OPTIONS_MAX} options, the recommended one first, as next says`,
   ];
+}
+
+// The record intent that gives the questions `missing`, by their number from
+// 1, their options (E1.158): the same intent, which keeps its facts, with an
+// --option for each. A feature declares its categories again as recorded and
+// names each question by its category; any other kind keeps its open facts
+// without declaring them and names each by its number.
+function optionsIntentCommand(state, missing) {
+  const { change, intent, facts } = state;
+  const feature = Array.isArray(facts?.coverage);
+  const asked = feature ? facts.coverage.filter((entry) => entry.question != null).map((entry) => entry.category) : null;
+  const keys = missing.map((number) => (feature ? asked[number - 1] : number));
+  const head = feature
+    ? [recordedFeatureCommand(state), ...recordedCoverageArgs(facts.coverage)]
+    : [`ospec record intent --change ${change} --kind ${intent.kind} --summary ${shellArg(intent.summary)} --acceptance ${shellArg(intent.acceptance)}`];
+  return [...head, ...keys.map((key) => `--option ${key}="<label>: <why>"...`)].join(" ");
 }
 
 function askHow(state, gate) {
@@ -307,7 +324,7 @@ function askHow(state, gate) {
   if (missing.length === 0) return ASK_WITH_OPTIONS;
   const run = gate.id === USER_DECISION_GATE
     ? `ospec record gate --change ${state.change} --gate ${USER_DECISION_GATE} --open --reason ${shellArg(gate.reason)} --option "<label>: <why>"...`
-    : 'the record intent that asked them again, adding --option <category or number>="<label>: <why>"...';
+    : optionsIntentCommand(state, missing);
   const which = missing.length === 1 ? `question ${missing[0]} its options` : `questions ${missing.join(", ")} their options`;
   return `first give ${which}, ${OPTIONS_MIN} to ${OPTIONS_MAX} with the recommended one first: run ${run}; then ${ASK_WITH_OPTIONS}`;
 }

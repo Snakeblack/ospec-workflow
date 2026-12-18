@@ -726,6 +726,11 @@ test("[E1.158] a question with options takes one of them or the user's words, ne
   const state = askedFacts([...OPTIONS]);
   const answer = (text, source = "user") => recordGate(state, { id: "open-facts", action: "resolve", answer: text, source });
   for (const text of ["Sí", "yes.", " OK! ", "vale", "No", "«Si»", "y"]) assertCode(() => answer(text), "bare-yes-no");
+  // Other words that only say yes or no, and phrases made of them alone once
+  // the punctuation is gone.
+  for (const text of ["Claro.", "¡Dale!", "venga", "Adelante", "perfecto", "Correcto", "okey", "Sure", "yep", "Yeah!", "nope", "De acuerdo.", "Sí, claro", "vale, adelante", "ok... ¡perfecto!"]) {
+    assertCode(() => answer(text), "bare-yes-no");
+  }
   assertCode(() => answer(`${QUESTIONS[0]} → ok\n${QUESTIONS[1]} → ${ERROR.label}: ${ERROR.why}`), "bare-yes-no");
   assertCode(() => answer(`${QUESTIONS[0]} → ${AFTER.label}: ${AFTER.why}\n${QUESTIONS[1]} → Sí.`, "user-unverified"), "bare-yes-no");
   // The refusal names each question so answered, and no other, so the agent
@@ -746,9 +751,17 @@ test("[E1.158] a question with options takes one of them or the user's words, ne
     refused(`${QUESTIONS[0]} → ok\n${QUESTIONS[1]} → no`),
     `gate open-facts asks questions with options, and a bare "ok" to ${JSON.stringify(QUESTIONS[0])} and a bare "no" to ${JSON.stringify(QUESTIONS[1])} name none of their options`,
   );
-  for (const text of [`${QUESTIONS[0]} → ${AFTER.label}: ${AFTER.why}\n${QUESTIONS[1]} → ${ERROR.label}: ${ERROR.why}`, "Sí, como recomiendas.", "Depende del cliente."]) {
+  assert.strictEqual(
+    refused(`${QUESTIONS[0]} → Sí, claro.\n${QUESTIONS[1]} → ${ERROR.label}: ${ERROR.why}`),
+    `gate open-facts asks questions with options, and a bare "si claro" to ${JSON.stringify(QUESTIONS[0])} names none of its options`,
+  );
+  // An answer with any other word says more than yes or no.
+  for (const text of [`${QUESTIONS[0]} → ${AFTER.label}: ${AFTER.why}\n${QUESTIONS[1]} → ${ERROR.label}: ${ERROR.why}`, "Sí, como recomiendas.", "Depende del cliente.", "Claro que sí, la recomendada", "Vale, la primera"]) {
     assertValid(answer(text).state);
   }
+  // An option whose label is such a phrase answers its question.
+  const agreed = recordGate(opened(), { id: "user-decision", action: "open", reason: "¿Lo publico hoy?", options: ["De acuerdo: está listo", "Mañana: tras la revisión"] }).state;
+  assertValid(recordGate(agreed, { id: "user-decision", action: "resolve", answer: "de acuerdo", source: "user" }).state);
   // A question without options takes a bare yes as before.
   assertValid(recordGate(askedFacts(), { id: "open-facts", action: "resolve", answer: "Sí", source: "user" }).state);
 });

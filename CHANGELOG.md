@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `bare-yes-no` rechaza también «claro», «dale», «venga», «adelante», «de acuerdo», «sí, claro» y otras respuestas hechas solo de palabras que dicen sí o no; `ospec next` da la orden literal que añade opciones a un gate `open-facts` abierto sin ellas, en todo tipo de cambio; `ospec auto` da a la sesión un turno para darlas antes de pararse, también ante un gate abierto con v2.214.0; y el diálogo de `ospec-workflow-mod` pregunta por el primer gate del cambio que nombra la orden de `ospec`, también si ya estaba abierto al empezar la sesión o se abrió detrás de otro, sin interrumpir por un cambio aparcado. (gate-options-followups)
+
 ## [2.215.0] - 2026-12-18
 
 ### Added

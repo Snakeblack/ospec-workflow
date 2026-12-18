@@ -756,16 +756,24 @@ test('a gate that changed while the dialog was open, or an answer ospec refuses,
   expect(seen.notified[seen.notified.length - 1]).toBe('ospec: gate open-facts on a-change left for the chat: ospec refused it (bare-yes-no)')
 })
 
-test('a question without options opens no dialog, and the model reads how to give them', async ($, on) => {
+test('a question without options opens no dialog, the model reads how to give them, and once they have them the dialog asks them', async ($, on) => {
   const clock = mock.clock(on)
   const seen = world(on)
   await opens($, clock, seen, 'open-facts', { ...FACTS_DECISION, options: [FACTS_DECISION.options[0]] })
   seen.reply = () => 'Red'
-  const said = 'ospec: gate open-facts of a-change asks a question without options, so the dialog of ospec-workflow-mod did not open: give each question its options and ask them in the chat, as ospec next --change a-change says.'
+  const said = 'ospec: gate open-facts of a-change asks a question without options, so the dialog of ospec-workflow-mod did not open: give each question its options, as ospec next --change a-change says, and the dialog asks them; if it does not open, ask them in the chat.'
   expect(await $.tool.call({ tool: 'Bash', command: 'ospec record intent --change a-change' })).toEqual({ ...RAN, context: [said] })
   expect(seen.asks).toEqual([])
   expect(seen.runs.filter(run => run.argv[1] === 'record')).toEqual([])
   expect(seen.notified).toEqual(['ospec: gate open-facts open on a-change', 'ospec: gate open-facts on a-change left for the chat: a question has no options'])
+  // Told once while it shows the same.
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next --change a-change' })).toEqual(RAN)
+  // The agent gives the other question its options: the gate shows them, so
+  // the dialog asks it (E1.159).
+  seen.next = next(FACTS_DECISION)
+  const answer = 'Which color, red or blue? → Red: it matches the logo\nHow many items? → Red'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec record intent --change a-change' })).toEqual({ ...RAN, context: [resolved('open-facts', answer)] })
+  expect(seen.asks.map(asked => asked.question)).toEqual(['Which color, red or blue?', 'How many items?'])
 })
 
 for (const language of ['Español', 'es-ES', 'spanish']) {
@@ -948,25 +956,87 @@ for (const isInteractive of [true, false]) {
   })
 }
 
-test('no dialog opens for a gate open at the start, behind another gate, of the ambiguous intent or with a text it does not show', async ($, on) => {
+// E1.159: the dialog asks about the gate next puts first on each change the
+// call names, once while it stays open and shows the same, also one open when
+// the session started and one that opened behind another.
+test('a gate open when the session started is asked at the first ospec call that names its change, once while it stays open', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+  seen.next = next(FACTS_DECISION)
+  await $.session.start(SESSION)
+  await clock.settle()
+  // The user closes the dialog: the gate stays for the chat.
+  seen.reply = () => ({ deny: 'the user dismissed the dialog' })
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next --change a-change' })).toEqual(RAN)
+  expect(seen.asks.length).toBe(1)
+  // Another call while it stays open asks nothing.
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next --change a-change' })).toEqual(RAN)
+  expect(seen.asks.length).toBe(1)
+  expect(seen.runs.filter(run => run.argv[1] === 'next')).toEqual([{ argv: NEXT_RUN, timeoutMs: 10_000 }, { argv: NEXT_RUN, timeoutMs: 10_000 }])
+  // Answered in the chat and asked again: a gate open anew is asked anew.
+  seen.status = status(change('a-change'))
+  await $.turn.complete(TURN)
+  await clock.settle()
+  seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
+  seen.reply = question => (question.endsWith('red or blue?') ? 'Red (Recommended)' : '12 (Recommended)')
+  const answer = 'Which color, red or blue? → Red: it matches the logo\nHow many items? → 12: a page holds twelve'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next --change a-change' })).toEqual({ ...RAN, context: [resolved('open-facts', answer)] })
+  expect(seen.asks.length).toBe(3)
+  // The band showed it at the start, so only its opening anew gives a notice.
+  expect(seen.notified).toEqual(['ospec: gate open-facts on a-change left for the chat: the dialog was closed', 'ospec: gate open-facts open on a-change'])
+})
+
+test('a gate that opened behind another is asked once next puts it first', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  await $.session.start(SESSION)
+  await clock.settle()
+  seen.status = status(change('a-change', { open_gates: ['open-facts', 'user-decision'] }))
+  seen.next = next(FACTS_DECISION)
+  seen.reply = question => (question.endsWith('red or blue?') ? 'Red' : '12')
+  const facts = 'Which color, red or blue? → Red: it matches the logo\nHow many items? → 12: a page holds twelve'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec record gate --open' })).toEqual({ ...RAN, context: [resolved('open-facts', facts)] })
+  seen.status = status(change('a-change', { open_gates: ['user-decision'] }))
+  seen.next = next({ gate: 'user-decision', question: DECIDE, reason: 'Ship it today?', questions: ['Ship it today?'], options: [{ question: 'Ship it today?', options: [{ label: 'Today', why: 'the fix is ready' }, { label: 'Tomorrow', why: 'after the review' }] }] })
+  seen.reply = () => 'Today (Recommended)'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next --change a-change' })).toEqual({ ...RAN, context: [resolved('user-decision', 'Ship it today? → Today: the fix is ready')] })
+  expect(seen.asks.map(asked => asked.question)).toEqual(['Which color, red or blue?', 'How many items?', 'Ship it today?'])
+  expect(seen.runs.filter(run => run.argv[1] === 'record').map(run => run.argv)).toEqual([recordRun('open-facts'), recordRun('user-decision')])
+})
+
+test('a gate on a change the call does not name is left alone until a call names it', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  // a-change was left with its open-facts gate open before the session.
+  seen.status = status(change('a-change', { open_gates: ['open-facts'] }), change('b-change'))
+  seen.next = next(FACTS_DECISION)
+  await $.session.start(SESSION)
+  await clock.settle()
+  // A call on another change, or one that names none, asks nothing.
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next --change b-change' })).toEqual(RAN)
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec status' })).toEqual(RAN)
+  expect(seen.asks.length).toBe(0)
+  expect(seen.runs.filter(run => run.argv[1] === 'next')).toEqual([])
+  // The call that names it asks it.
+  seen.reply = question => (question.endsWith('red or blue?') ? 'Red' : '12')
+  const answer = 'Which color, red or blue? → Red: it matches the logo\nHow many items? → 12: a page holds twelve'
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next --change=a-change' })).toEqual({ ...RAN, context: [resolved('open-facts', answer)] })
+})
+
+test('no dialog opens for the ambiguous intent, an approval gate the table does not know or a text it does not show', async ($, on) => {
   const clock = mock.clock(on)
   const seen = world(on)
   seen.reply = () => 'Red'
-  seen.status = status(change('a-change', { open_gates: ['open-facts'] }))
-  seen.next = next(FACTS_DECISION)
   await $.session.start(SESSION)
   await clock.settle()
   const call = async (...changes: object[]) => {
     seen.status = status(...changes)
     expect(await $.tool.call({ tool: 'Bash', command: 'ospec next' })).toEqual(RAN)
   }
-  // Open at the start: the band shows it.
-  await call(change('a-change', { open_gates: ['open-facts'] }))
-  // Behind open-facts, which next asks about first.
-  await call(change('a-change', { open_gates: ['open-facts', 'user-decision'] }))
   // The ambiguous intent, which record intent takes in text.
   seen.next = next({ gate: 'ambiguous-intent', question: 'What must this change achieve?', reason: 'Make it better.' })
-  await call(change('a-change', { open_gates: ['open-facts', 'user-decision'] }), change('b-change', { kind: null, open_gates: ['ambiguous-intent'] }))
+  await call(change('b-change', { kind: null, open_gates: ['ambiguous-intent'] }))
   // An approval gate the mod's table does not know, from a later ospec.
   seen.next = next({ gate: 'later-gate', question: 'Approve what a later ospec asks?', reason: 'drop the old pages' })
   await call(change('l-change', { open_gates: ['later-gate'] }))

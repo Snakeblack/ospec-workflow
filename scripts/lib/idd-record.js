@@ -811,12 +811,15 @@ function openUserDecision(state, reason, raw) {
   return { state: next, changed: true };
 }
 
-// The words that only say yes or no (E1.158), compared without case, accents
-// or the quotes and punctuation around them.
-const BARE_ANSWERS = new Set(["yes", "y", "no", "n", "si", "ok", "okay", "vale"]);
+// The words and phrases that only say yes or no (E1.158), compared without
+// case, accents or punctuation; an answer made of them alone says nothing
+// else, such as «sí, claro» or «vale, adelante».
+const BARE_ANSWERS = ["de acuerdo", "yes", "y", "no", "n", "si", "ok", "okay", "okey", "vale", "claro", "dale", "venga", "adelante", "perfecto", "correcto", "sure", "yep", "yeah", "nope"];
+const BARE_PHRASE = new RegExp(`^(?:${BARE_ANSWERS.join("|")})(?: (?:${BARE_ANSWERS.join("|")}))*$`);
 
+// Its words without case, accents or punctuation, one space apart.
 function bareWord(text) {
-  return String(text).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/^[\s¡¿"'«“]+|[\s.,;:!?"'»”]+$/gu, "");
+  return String(text).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, " ").trim();
 }
 
 // A question with options takes one of them or the user's own words, never a
@@ -827,7 +830,7 @@ function requireNamedOption(state, gate, answer) {
   if (asked.length === 0) return;
   const bare = (text, entries) => {
     const word = bareWord(text);
-    return BARE_ANSWERS.has(word) && entries.some(({ options }) => !options.some(({ label }) => bareWord(label) === word)) ? word : null;
+    return BARE_PHRASE.test(word) && entries.some(({ options }) => !options.some(({ label }) => bareWord(label) === word)) ? word : null;
   };
   const whole = bare(answer, asked);
   if (whole !== null) refuse("bare-yes-no", `gate ${gate.id} asks questions with options, and a bare ${JSON.stringify(whole)} names none of them`);

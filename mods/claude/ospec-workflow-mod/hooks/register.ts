@@ -27,6 +27,8 @@ const MAX_NOTICES = 4
 // A Bash command that runs the CLI: ospec, bin/ospec, ospec.cmd or
 // scripts/ospec.js, alone or after a path.
 const RUNS_OSPEC = /(?:^|[\s;&|(`])(?:[^\s;&|()`'"]*[\\/])?ospec(?:\.js|\.cmd)?(?=$|[\s;&|)`])/
+// Each change a command names: the dialog asks only about those (E1.159).
+const CHANGE_ARG = /(?:^|\s)--change(?:=|\s+)["']?([^\s"';&|()`]+)/g
 
 // The dialog on a gate (E1.82). The CLI takes the source user-dialog only
 // under OSPEC_GATE_DIALOG=1, which goes in the environment of the mod's own
@@ -95,10 +97,10 @@ const UNOPTIONED = 'unoptioned'
 const UNSHOWN = /(?![\t\n])[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u
 
 type Change = { change: string; risk?: string; pending: string[]; gates: string[]; failing: string[] }
+// A readable status: its open changes and the ids of those on which a gate
+// opened since the read before it.
+type Read = { changes: Change[]; opened: Set<string> }
 type Notice = { text: string; change: string; gate?: string }
-// A gate a read found newly open, taken by the first Bash call that asks
-// about it, so two calls never ask twice.
-type Opened = { change: string; gate: string; taken: boolean }
 // An option of a question: what the user picks and why it fits.
 type Option = { label: string; why: string }
 type Offered = { question: string; options: Option[] }
@@ -293,17 +295,19 @@ async function notify($: EngineInterface, text: string): Promise<void> {
 // readable status, null until the first one, which is the base and gives no
 // notice since the band shows it; the read under way, with whether another
 // was asked for meanwhile; whether session.start said the session is
-// interactive; and each question the dialog asks, with the why of each of its
-// options by the label it shows and whether the engine's AskUserQuestion call
-// gave the user's answer to it, null until heard. register starts it anew at
-// each load.
+// interactive; each gate the dialog took, by its change and what it showed,
+// while it stays open, so it is asked once (E1.159); and each question the
+// dialog asks, with the why of each of its options by the label it shows and
+// whether the engine's AskUserQuestion call gave the user's answer to it, null
+// until heard. register starts it anew at each load.
 const memory: {
   known: Set<string> | null
-  reading: Promise<Opened[]> | null
+  reading: Promise<Read | null> | null
   again: boolean
   interactive: boolean | null
+  taken: Map<string, { change: string; gate: string }>
   asked: Map<string, { whys: Map<string, string>; byUser: boolean | null }>
-} = { known: null, reading: null, again: false, interactive: null, asked: new Map() }
+} = { known: null, reading: null, again: false, interactive: null, taken: new Map(), asked: new Map() }
 
 // Whether the session still has ospec-workflow loaded and on, by the engine's
 // list, which holds the final verdict of every plugin.register hook: also of
@@ -343,9 +347,12 @@ async function runOspec($: EngineInterface, args: string[], extra: { env?: Recor
   }
 }
 
-// Reads the status, draws the band, gives the notices, and returns the gates
-// newly open since the last readable status: none at the base.
-async function read($: EngineInterface): Promise<Opened[]> {
+// Reads the status, draws the band, gives the notices of what opened or
+// started failing since the last readable status, none at the base, forgets
+// each gate taken that is no longer open, so one that opens again is asked
+// again, and returns the open changes with the ids of those on which a gate
+// opened since, or null when the status cannot be read.
+async function read($: EngineInterface): Promise<Read | null> {
   let changes: Change[] | null = null
   try {
     changes = openChanges((await runOspec($, STATUS)).stdout)
@@ -353,39 +360,48 @@ async function read($: EngineInterface): Promise<Opened[]> {
     // No ospec to run, or one slower than the limit: no band.
   }
   await $.state.set(BAND, changes ? rows(changes) : [])
-  if (!changes) return []
+  if (!changes) return null
   const found = notices(changes)
   const { known } = memory
-  const opened: Opened[] = []
+  const opened = new Set<string>()
   if (known) {
     const fresh = [...found].filter(([key]) => !known.has(key)).map(([, notice]) => notice)
     const shown = fresh.length > MAX_NOTICES ? fresh.slice(0, MAX_NOTICES - 1) : fresh
     for (const { text } of shown) await notify($, text)
     if (shown.length < fresh.length) await notify($, `ospec: ${fresh.length - shown.length} more gates opened or checks failed`)
-    for (const { change, gate } of fresh) if (gate) opened.push({ change, gate, taken: false })
+    for (const { change, gate } of fresh) if (gate) opened.add(change)
   }
   memory.known = new Set(found.keys())
-  return opened
+  for (const [key, { change, gate }] of memory.taken) {
+    if (!found.has(`gate\u0000${change}\u0000${gate}`)) memory.taken.delete(key)
+  }
+  return { changes, opened }
 }
 
 // One read at a time: a request while one runs reads once more after it. It
-// resolves with the gates its reads found newly open.
-function refresh($: EngineInterface): Promise<Opened[]> {
+// resolves with the open changes of its last readable status and the ids of
+// those on which any of its reads found a gate newly open, or null.
+function refresh($: EngineInterface): Promise<Read | null> {
   if (memory.reading) {
     memory.again = true
     return memory.reading
   }
   const reading = (async () => {
-    const opened: Opened[] = []
+    let changes: Change[] | null = null
+    const opened = new Set<string>()
     do {
       memory.again = false
       try {
-        opened.push(...(await read($)))
+        const got = await read($)
+        if (got) {
+          changes = got.changes
+          for (const change of got.opened) opened.add(change)
+        }
       } catch {
         // A failed read leaves the band as the last write left it.
       }
     } while (memory.again)
-    return opened
+    return changes ? { changes, opened } : null
   })().finally(() => {
     if (memory.reading === reading) memory.reading = null
   })
@@ -440,23 +456,23 @@ async function recordAnswer($: EngineInterface, change: string, gate: string, an
   return code === 'bare-yes-no' ? { why: refused, bare: typeof error.message === 'string' ? error.message : refused } : { why: refused }
 }
 
-// Asks the user each question of a gate a Bash call opened, and records the
-// answers, one `question → answer` line each, with the source user-dialog.
-// Returns what the model reads after the call's result, or null when the gate
-// stays for the chat: the dialog closed, an answer the engine's dialog gave
-// without the user, a gate that changed meanwhile or a record ospec refused,
-// each with a notice. The model also reads an approval the user did not give,
-// the answers ospec refused because one names none of its question's options
-// (E1.158), with ospec's words on which, and a question left without options.
-// Only the gate next asks about is asked, never the ambiguous intent, which
-// record intent takes in text.
-async function askGate($: EngineInterface, { change, gate }: Opened): Promise<string | null> {
-  const decision = await readDecision($, change)
-  if (!decision || decision.gate !== gate || gate === 'ambiguous-intent') return null
+// Asks the user each question of the gate next puts first on a change, and
+// records the answers, one `question → answer` line each, with the source
+// user-dialog. Returns what the model reads after the call's result, or null
+// when the gate stays for the chat: the dialog closed, an answer the engine's
+// dialog gave without the user, a gate that changed meanwhile or a record
+// ospec refused, each with a notice. The model also reads an approval the user
+// did not give, the answers ospec refused because one names none of its
+// question's options (E1.158), with ospec's words on which, and a question
+// left without options. The ambiguous intent is never asked: record intent
+// takes it in text.
+async function askGate($: EngineInterface, change: string, decision: Decision): Promise<string | null> {
+  const { gate } = decision
+  if (gate === 'ambiguous-intent') return null
   const dialogs = dialogsOf(change, decision, await wordsOf($))
   if (dialogs === UNOPTIONED) {
     await notify($, `ospec: gate ${gate} on ${change} left for the chat: a question has no options`)
-    return `ospec: gate ${gate} of ${change} asks a question without options, so the dialog of ospec-workflow-mod did not open: give each question its options and ask them in the chat, as ospec next --change ${change} says.`
+    return `ospec: gate ${gate} of ${change} asks a question without options, so the dialog of ospec-workflow-mod did not open: give each question its options, as ospec next --change ${change} says, and the dialog asks them; if it does not open, ask them in the chat.`
   }
   if (!dialogs) return null
   const lines: string[] = []
@@ -511,13 +527,22 @@ async function askGate($: EngineInterface, { change, gate }: Opened): Promise<st
   ].join('\n')
 }
 
-// Each gate not yet taken, in the order the reads found them.
-async function askGates($: EngineInterface, opened: Opened[]): Promise<string[]> {
+// On each change the call names with --change, or without one on each change
+// on which a gate newly opened, by id, the gate next puts first, once while it
+// stays open and shows the same (E1.159): one open when the session started,
+// one that opened behind another and one whose questions took their options
+// since are asked too, and a change the call does not name is left alone. The
+// gate is taken before it is asked, so two calls never ask it twice.
+async function askGates($: EngineInterface, read: Read | null, named: Set<string>): Promise<string[]> {
   const recorded: string[] = []
-  for (const entry of opened) {
-    if (entry.taken) continue
-    entry.taken = true
-    const said = await askGate($, entry)
+  for (const { change, gates } of read?.changes ?? []) {
+    if (gates.length === 0 || !(named.size > 0 ? named : read!.opened).has(change)) continue
+    const decision = await readDecision($, change)
+    if (!decision) continue
+    const key = `${change}\u0000${shownOf(decision)}`
+    if (memory.taken.has(key)) continue
+    memory.taken.set(key, { change, gate: decision.gate })
+    const said = await askGate($, change, decision)
     if (said) recorded.push(said)
   }
   return recorded
@@ -533,6 +558,7 @@ export const register: Register = on => {
   memory.reading = null
   memory.again = false
   memory.interactive = null
+  memory.taken = new Map()
   memory.asked = new Map()
 
   // Only watches: every plugin loads as it would without this hook. The
@@ -572,7 +598,8 @@ export const register: Register = on => {
 
   // After a Bash call that runs the CLI, in the main thread or a subagent.
   // With a surface to ask on, the hook waits for the read and, before the
-  // result goes back, asks the user about each gate the read found newly open;
+  // result goes back, asks the user about the gate next puts first on each
+  // change the call names, or on one where a gate just opened, once per gate;
   // the result then carries, for the model, each answer the mod recorded.
   // Without a surface, or after a refused call, the result goes back as the
   // tool gave it, without waiting for the read.
@@ -583,7 +610,8 @@ export const register: Register = on => {
       void refresh($)
       return result
     }
-    const recorded = await askGates($, await refresh($))
+    const named = new Set([...e.command.matchAll(CHANGE_ARG)].map(([, change]) => change))
+    const recorded = await askGates($, await refresh($), named)
     if (recorded.length === 0) return result
     void refresh($)
     return { ...result, context: [...(result.context ?? []), ...recorded] }

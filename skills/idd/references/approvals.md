@@ -17,20 +17,22 @@ Any other source is refused with `invalid-source`.
 
 ## The dialog of the Claude Code mod
 
-With `ospec-workflow-mod` loaded in a session with a surface to ask on, a gate
-that your `ospec` call opens is asked in Claude Code's own dialog before you
-read the call's result. When the user answers it, the mod records the answer
-with `--source user-dialog` and the result tells you so: the gate is resolved,
-the turn fence keeps the source, and `ospec next` gives the next step. The
-dialog shows each question of `open-facts` and `user-decision` with its
-options, and an approval with its question, what it approves and two options
-that say what each means: only the first approves it. A question without
-options opens no dialog, and the result tells you to give them. When the gate
-stays open (the user closed the dialog, did not approve it, or ospec refused
-the answer), end your turn with its questions as usual; when the user did not
-approve it, the result gives you their answer to take up in the chat, and when
-ospec refused a bare yes or no, their answers and the questions it names: ask
-again only those.
+With `ospec-workflow-mod` loaded in a session with a surface to ask on, the
+gate `ospec next` puts first on the change one of your `ospec` calls names
+with `--change` is asked in Claude Code's own dialog, before you read its
+result, once while it stays open: also one open when the session started. When the user answers
+it, the mod records the answer with `--source user-dialog` and the result
+tells you so: the gate is resolved, the turn fence keeps the source, and
+`ospec next` gives the next step. The dialog shows each question of
+`open-facts` and `user-decision` with its options, and an approval with its
+question, what it approves and two options that say what each means: only the
+first approves it. A question without options opens no dialog, and the result
+tells you to give them; once they have them, the dialog asks them. When the
+gate stays open (the user closed the dialog, did not approve it, or ospec
+refused the answer), end your turn with its questions as usual; when the user
+did not approve it, the result gives you their answer to take up in the chat,
+and when ospec refused a bare yes or no, their answers and the questions it
+names: ask again only those.
 The ambiguous intent and the retractions always take the user's answer in
 text.
 
@@ -61,8 +63,9 @@ Inside an automatic run, after your turn ends, the conductor answers
 `open-facts` with `--source delegated` and `OSPEC_AUTO_RUN=<run>`: the CLI
 writes the answer from the recommended option of each question, and refuses it
 with `delegation-refused` on any other gate, a retraction or the ambiguous
-intent, when a question has no options, and before a turn ends. `status` and
-`close` list each delegated answer with its run.
+intent, when a question has no options, and before a turn ends. An
+`open-facts` without options first gets one turn to give them, as `next`
+says. `status` and `close` list each delegated answer with its run.
 
 ## What the CLI does not verify
 

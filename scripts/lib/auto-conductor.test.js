@@ -14,6 +14,7 @@ const { blockQuestions, resumeRun, startRun, stopRun } = require("./auto-conduct
 const { createHost } = require("./auto-hosts.js");
 const { REQUESTS_FILE, callKey } = require("./auto-permission.js");
 const { readRun, runDir, runIsRunning } = require("./auto-run.js");
+const { serializeState } = require("./idd-store.js");
 const { countTurnEnd } = require("./turn-fence.js");
 const { ospecWith, project, stateOf, writeFile } = require("./test-support/ospec-cli.js");
 
@@ -367,19 +368,66 @@ test("[REQ-idd-031] a FIFO the session leaves as the request file, or names in a
   assert.equal(host.prompts.length, 3, "neither FIFO blocked the run nor hung it");
 });
 
-test("[REQ-idd-031] open-facts with a question without options blocks the run with its cause", async (t) => {
+test("[REQ-idd-031] open-facts still without options after the turn to give them blocks the run with its cause", async (t) => {
   const { root } = runProject(t);
   const host = scriptedHost([
     ({ root: cwd }) => {
       session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.", "Is the old spelling kept?", "Is it in the changelog?"), ...OPTIONS("1=No: nobody links to it", "1=Yes: old links work"));
     },
+    // The turn to give the options, which gives none.
+    () => {},
   ]);
-  const run = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host) });
+  const events = [];
+  const run = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host, events) });
   assert.equal(run.status, "blocked");
   assert.deepEqual([run.block.gate, run.block.cause, run.block.questions], ["open-facts", "a question has no options", ["Is the old spelling kept?", "Is it in the changelog?"]]);
   // The question that has options keeps them on the block (E1.158).
   assert.deepEqual(run.block.options, [{ question: "Is the old spelling kept?", options: [{ label: "No", why: "nobody links to it" }, { label: "Yes", why: "old links work" }] }]);
   assert.equal(stateOf(root, "fix-readme").gates[0].status, "open");
+  // One turn to give them, with how next says to, and no other (E1.159).
+  assert.equal(host.prompts.length, 2);
+  assert.match(host.prompts[1].prompt, /^The run answers open-facts with the option you recommend for each question, and one question has none\. /);
+  assert.ok(host.prompts[1].prompt.includes('run ospec record intent --change fix-readme --kind docs --summary "Fix a typo." --acceptance "Done." --option 2="<label>: <why>"...; then '), host.prompts[1].prompt);
+  assert.ok(events.includes("item 1/1: open-facts has questions without options, so the session gets a turn to give them"), events.join("\n"));
+});
+
+// E1.159: an open-facts that v2.214.0 opened, with the recommendations of
+// record recommendation and without options, stopped the run once; now its
+// session gets a turn to give them, and the run answers as with any other.
+test("[E1.159] open-facts asked without options, as v2.214.0 left it, gets a turn to give them and is answered delegated", async (t) => {
+  const { root } = runProject(t);
+  const questions = ["Is the old spelling kept as an alias?", "Is the fix listed in the changelog?"];
+  const host = scriptedHost([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo.", ...questions));
+      const file = path.join(cwd, "idd", "fix-readme", "state.yaml");
+      const state = stateOf(cwd, "fix-readme");
+      state.gates[0].recommendations = questions.map((question) => ({ question, answer: "Yes." }));
+      fs.writeFileSync(file, serializeState(state));
+    },
+    // The command next printed, with its placeholders filled in.
+    ({ root: cwd, prompt }) => {
+      assert.ok(prompt.includes('ospec record intent --change fix-readme --kind docs --summary "Fix a typo." --acceptance "Done." --option 1="<label>: <why>"... --option 2="<label>: <why>"...'), prompt);
+      session(cwd, "record", "intent", "--change", "fix-readme", "--kind", "docs", "--summary", "Fix a typo.", "--acceptance", "Done.", ...OPTIONS("1=No alias: nobody links to it", "1=An alias: old links work", "2=Yes, under Fixed: it lists every fix", "2=Not listed: no behavior changes"));
+    },
+    ({ root: cwd }) => {
+      writeFile(cwd, "src/pages.txt", "2");
+      closeChange(cwd, "fix-readme");
+    },
+  ]);
+  const events = [];
+  const run = await startRun({ root, items: ["Fix the typo of the README."], host: "claude", deps: deps(host, events) });
+  assert.equal(run.status, "done", events.join("\n"));
+  assert.deepEqual([run.items[0].turns, run.items[0].delegated], [3, 1]);
+  assert.match(host.prompts[1].prompt, /, and 2 questions have none\. /);
+  assert.match(host.prompts[2].prompt, /answered open-facts with the option you recommended for each question/);
+  assert.deepEqual(events.filter((line) => line.startsWith("item 1/1: ")), [
+    "item 1/1: open-facts has questions without options, so the session gets a turn to give them",
+    "item 1/1: open-facts answered with the recommended options",
+  ]);
+  const archived = fs.readdirSync(path.join(root, "idd", "archive")).find((name) => name.endsWith("-fix-readme"));
+  const gate = JSON.parse(fs.readFileSync(path.join(root, "idd", "archive", archived, "state.yaml"), "utf8")).gates[0];
+  assert.deepEqual([gate.source, gate.answer], ["delegated", `${questions[0]} → No alias: nobody links to it\n${questions[1]} → Yes, under Fixed: it lists every fix`]);
 });
 
 test("[E1.158] a block on a question with options keeps them, and the run shows them under it, the recommended one first", async (t) => {

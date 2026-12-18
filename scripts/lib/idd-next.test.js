@@ -188,8 +188,13 @@ test("open facts are asked before any obligation, as one batch of questions", ()
     gate: "open-facts",
     command: 'ospec record gate --change discount-codes --gate open-facts --resolve --answer "<the user\'s words>" --source user',
   });
-  // Without options, the step says how to give them before asking (E1.158).
-  assert.match(how, /^first give questions 1, 2 their options, 2 to 4 with the recommended one first: run the record intent that asked them again, adding --option <category or number>="<label>: <why>"\.\.\.; then end your turn with each question/);
+  // Without options, the step says how to give them before asking (E1.158):
+  // the same intent, with an --option for each question by its number.
+  assert.strictEqual(
+    how.split("; then ")[0],
+    'first give questions 1, 2 their options, 2 to 4 with the recommended one first: run ospec record intent --change discount-codes --kind bug --summary "s" --acceptance "a" --option 1="<label>: <why>"... --option 2="<label>: <why>"...',
+  );
+  assert.match(how, /; then end your turn with each question/);
   assert.strictEqual(result.pending_decision.gate, "open-facts");
   assert.ok(result.pending_decision.question.length > 0);
   assert.deepStrictEqual(result.pending_decision.questions, questions);
@@ -225,8 +230,26 @@ test("[E1.158] next gives the options of each question, the recommended one firs
   assert.deepStrictEqual(nextForChange(partial).pending_decision.options, [options[1]]);
   assert.match(nextForChange(partial).next_step.how, /^first give question 1 its options, 2 to 4 with the recommended one first: /);
   assert.deepStrictEqual(unoptionedWarnings(partial, "open-facts"), [
-    "gate open-facts: question 1 has no options, so the dialog of ospec-workflow-mod leaves it to the chat and an automatic run stops at it: give it 2 to 4 options, the recommended one first, as next says",
+    "gate open-facts: question 1 has no options, so the dialog of ospec-workflow-mod leaves it to the chat and an automatic run cannot answer it: give it 2 to 4 options, the recommended one first, as next says",
   ]);
+
+  // A feature declares its categories again as recorded, and names each
+  // question without options by its category.
+  const { citedCoverage } = require("./idd-facts.js");
+  const asks = { inputs: "¿Se admiten más de 200 caracteres?", errors: "¿Un código desconocido es un error?" };
+  const coverage = citedCoverage().map((entry) =>
+    asks[entry.category] ? { category: entry.category, question: asks[entry.category] } : entry.category === "uniqueness" ? { category: "uniqueness", cite: { kind: "path", path: "src/codes.js", line: 4 } } : entry,
+  );
+  const feature = planned({ change: "discount-codes", kind: "feature", summary: "Codes take 10%.", acceptance: "a", request: "Add codes: the user asked for this behavior.", coverage, options: ["inputs=No: the field holds 200", "inputs=Yes: long codes exist"] });
+  const declared = feature.facts.coverage.map(({ category, question, cite }) =>
+    question ? `--open-fact "${category}:${question}"` : cite.kind === "path" ? `--cite "${category}=${cite.path}:${cite.line}"` : `--quote "${category}=${cite.text}"`,
+  );
+  assert.strictEqual(
+    nextForChange(feature).next_step.how.split("; then ")[0],
+    "first give question 2 its options, 2 to 4 with the recommended one first: run " +
+      `ospec record intent --change discount-codes --kind feature --summary "Codes take 10%." --acceptance "a" --request "Add codes: the user asked for this behavior." ${declared.join(" ")} --option errors="<label>: <why>"...`,
+  );
+  assert.ok(declared.includes('--cite "uniqueness=src/codes.js:4"') && declared.includes(`--open-fact "errors:${asks.errors}"`), declared.join(" "));
 
   // user-decision names the open that gives its question its options.
   const reason = "¿Divido E1.111 por host?";
