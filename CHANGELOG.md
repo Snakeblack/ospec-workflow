@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.216.0] - 2026-12-19
+
 ### Added
 - `bare-yes-no` rechaza también «claro», «dale», «venga», «adelante», «de acuerdo», «sí, claro» y otras respuestas hechas solo de palabras que dicen sí o no; `ospec next` da la orden literal que añade opciones a un gate `open-facts` abierto sin ellas, en todo tipo de cambio; `ospec auto` da a la sesión un turno para darlas antes de pararse, también ante un gate abierto con v2.214.0; y el diálogo de `ospec-workflow-mod` pregunta por el primer gate del cambio que nombra la orden de `ospec`, también si ya estaba abierto al empezar la sesión o se abrió detrás de otro, sin interrumpir por un cambio aparcado. (gate-options-followups)
+  - **Por qué**: la revisión independiente de E1.158 dejó cuatro hallazgos menores, y el usuario quiso corregir también el que había aceptado: una ejecución automática se paraba ante un `open-facts` abierto por v2.214.0. Al retomar el cambio en una sesión nueva apareció un quinto: el diálogo no preguntaba por un gate que ya estaba abierto al empezar la sesión ni por uno abierto detrás de otro.
+  - **`bare-yes-no`**: compara la respuesta sin mayúsculas, tildes ni puntuación, y rechaza la que solo está hecha de palabras que dicen sí o no. «Sí, como recomiendas.» sigue valiendo, porque señala la opción recomendada, y una respuesta igual a la etiqueta de una opción sigue nombrándola.
+  - **La orden para dar opciones**: con un `open-facts` sin opciones, `next` da la orden `ospec record intent` completa. En una feature repite las categorías tal como se registraron y añade un `--option` por pregunta, por su categoría; en un bug, un refactor o un docs repite tipo, resumen y aceptación con un `--option` por pregunta, por su número.
+  - **`ospec auto`**: ante un `open-facts` con preguntas sin opciones, el conductor da a la sesión un turno con el `how` de `next` para darlas y luego lo responde con la primera de cada pregunta; solo se para si siguen faltando. `user-decision` sigue parando para el usuario (ADR 0013).
+  - **El diálogo de `ospec-workflow-mod`**: tras una llamada a `ospec`, pregunta por el gate que `next` pone primero en cada cambio que la llamada nombra con `--change` o, si no nombra ninguno, en el que acaba de abrir un gate; una vez mientras sigue abierto y muestra lo mismo, y de nuevo si recibe sus opciones o se vuelve a abrir. Un cambio aparcado con un gate abierto no abre su diálogo mientras se trabaja en otro.
+
+### Changed
+- El roadmap marca E1.159 `gate-options-followups` como hecho, con lo que se decidió en sus gates, y `docs/target-capabilities.md` recoge la prueba en vivo del diálogo en una sesión interactiva: el porqué sale como descripción de cada opción, la recomendada lleva «(recomendada)» y las etiquetas largas se leen enteras.
+
+**Verificación directa**: `node scripts/check.js` (5575 tests pasando, 0 fallos y 6 omitidos), los 76 tests del mod con `claude plugin test` y la prueba en vivo del diálogo con tres gates `user-decision` respondidos por el usuario.
 
 ## [2.215.0] - 2026-12-18
 
