@@ -216,13 +216,17 @@ const USAGE = `Usage:
                 without --reason or --cancel it finishes an archive that was interrupted
   ospec auto start --item <request>... [--host <host>] [--model <model>] [--effort <level>] [--max-turns <n>]
                    [--max-cost-usd <usd> | --max-tokens <n> | --max-ai-credits <credits>]
+                   [--turn-idle-minutes <n>] [--turn-max-minutes <n>]
                    works each request as one IDD change in a new headless session, in order: answers
                    open-facts from the recommendations, stops at any other gate and commits each closed change;
                    --host is claude (the default), cursor, opencode, codex, github-copilot or antigravity;
                    --effort is a level the host's CLI lists, kept on resume; cursor and opencode take none, since
                    the name of their --model carries it; a spending cap is optional:
                    --max-cost-usd on a host that reports its cost, which Claude Code also applies inside each turn,
-                   --max-tokens on one that does not, --max-ai-credits on GitHub Copilot, which also applies it from 30 credits
+                   --max-tokens on one that does not, --max-ai-credits on GitHub Copilot, which also applies it from 30 credits;
+                   a turn is cut once its transcript has not grown for --turn-idle-minutes (by default 15 on claude,
+                   none elsewhere) or past --turn-max-minutes (by default 240), both kept on resume; a cut turn that
+                   moved the change or the tree on is no host error
   ospec auto status [--run <id>]
   ospec auto resume [--run <id>] [--allow] [--answer <text>] [--max-turns <n>] [--max-cost-usd <usd> | --max-tokens <n> | --max-ai-credits <credits>]
                     continues a run that stopped; --answer goes to the session as the user's reply to its block;
@@ -365,6 +369,8 @@ const OPTIONS = {
   "max-cost-usd": { type: "string" },
   "max-tokens": { type: "string" },
   "max-ai-credits": { type: "string" },
+  "turn-idle-minutes": { type: "string" },
+  "turn-max-minutes": { type: "string" },
   run: { type: "string" },
   json: { type: "boolean" },
   help: { type: "boolean", short: "h" },
@@ -1987,6 +1993,18 @@ function autoNumber(values, flag, integer) {
   return value;
 }
 
+// A time limit of a turn of ospec auto start, in minutes, or undefined when
+// the flag is absent.
+function turnMinutes(values, flag) {
+  const text = values[flag];
+  if (text === undefined) return undefined;
+  const value = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(value) || value < 1) {
+    throw new UsageError(`--${flag} takes a whole number of minutes from 1, got ${JSON.stringify(text)}`);
+  }
+  return value;
+}
+
 // The automatic run (E1.108, REQ-idd-031). start and resume print a line per
 // step as they go, unless --json, and exit 0 only when the run is done.
 async function auto(root, [sub], values) {
@@ -2006,12 +2024,18 @@ async function auto(root, [sub], values) {
   if (sub === "start") {
     if (!values.item) throw new UsageError("auto start needs --item <request>, once per request");
     if (values.effort === "") throw new UsageError('--effort takes a level of the host\'s CLI, got ""');
+    const turnIdleMinutes = turnMinutes(values, "turn-idle-minutes");
+    const turnMaxMinutes = turnMinutes(values, "turn-max-minutes");
+    if (turnIdleMinutes !== undefined && turnMaxMinutes !== undefined && turnIdleMinutes >= turnMaxMinutes) {
+      throw new UsageError(`--turn-idle-minutes must be less than --turn-max-minutes, got ${turnIdleMinutes} and ${turnMaxMinutes}`);
+    }
     const host = values.host ?? "claude";
-    const options = { model: values.model ?? null, effort: values.effort ?? null };
+    const options = { model: values.model ?? null, effort: values.effort ?? null, turnIdleMinutes, turnMaxMinutes };
     run = await startRun({ root, items: values.item, host, ...options, ...limits, deps: { host: createHost(host, options), onEvent } });
   } else {
     const stored = selectRun(root, values.run);
-    run = await resumeRun({ root, id: stored.id, answer: values.answer, allow: values.allow === true, ...limits, deps: { host: createHost(stored.host, { model: stored.model, effort: stored.effort }), onEvent } });
+    const options = { model: stored.model, effort: stored.effort, turnIdleMinutes: stored.turn_idle_minutes, turnMaxMinutes: stored.turn_max_minutes };
+    run = await resumeRun({ root, id: stored.id, answer: values.answer, allow: values.allow === true, ...limits, deps: { host: createHost(stored.host, options), onEvent } });
   }
   return { auto: sub, run, exit_code: run.status === "done" ? 0 : 1 };
 }

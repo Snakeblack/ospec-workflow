@@ -4,11 +4,73 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
 const { HOSTS, claudeTurnArgs, createClaudeHost, createHost, sessionEnv, unavailableReason } = require("./auto-hosts.js");
+const { runProcess } = require("./headless-session.js");
+
+const MINUTE = 60 * 1000;
+
+// A clock the test moves by hand, with the rules of Node's timers: a timer
+// fires once its delay has passed, and a delay past what a timer holds
+// (2^31 - 1 ms) fires at once.
+function simulatedClock() {
+  let now = 0;
+  let last = 0;
+  const pending = new Map();
+  return {
+    setTimeout(fn, ms) {
+      last += 1;
+      pending.set(last, { at: now + (ms >= 1 && ms <= 2 ** 31 - 1 ? ms : 1), fn });
+      return last;
+    },
+    clearTimeout(id) {
+      pending.delete(id);
+    },
+    advance(ms) {
+      const until = now + ms;
+      for (;;) {
+        const due = [...pending].filter(([, timer]) => timer.at <= until).sort(([, a], [, b]) => a.at - b.at)[0];
+        if (!due) break;
+        pending.delete(due[0]);
+        now = due[1].at;
+        due[1].fn();
+      }
+      now = until;
+    },
+  };
+}
+
+// A host's process the test drives: it writes a line of its transcript or
+// ends when told, and closes when it is killed, as a process does.
+function simulatedProcess() {
+  const child = new EventEmitter();
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  child.stdin = Object.assign(new EventEmitter(), { end: () => {} });
+  child.killed = false;
+  child.kill = () => {
+    child.killed = true;
+    child.emit("close", null);
+  };
+  child.writes = (event) => child.stdout.emit("data", Buffer.from(`${JSON.stringify(event)}\n`));
+  child.exits = (code) => child.emit("close", code);
+  return child;
+}
+
+// The real process runner, on simulated processes and a simulated clock:
+// `processes` gets each process it starts.
+const simulated = (clock, processes) => (options) => runProcess({
+  ...options,
+  timers: clock,
+  spawn: () => {
+    processes.push(simulatedProcess());
+    return processes.at(-1);
+  },
+});
 
 test("[REQ-idd-031] a Claude turn runs headless in the auto permission mode and resumes its session", () => {
   assert.deepEqual(claudeTurnArgs(), ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto"]);
@@ -108,9 +170,100 @@ test("[REQ-idd-031] every host marks a turn cut at its time limit as timed_out, 
     const host = createHost(name, { baseEnv: { PATH: "/bin" }, resolveExecutable: () => name, run });
     const cut = await host.turn({ cwd: dir, prompt: "Fix it.", transcriptPath: path.join(dir, name, "1.jsonl") });
     assert.deepEqual([cut.is_error, cut.timed_out, cut.aborted], [true, true, false], name);
-    assert.match(cut.error, /^timeout/, name);
+    assert.match(cut.error, /^past the turn's limit of 240 minutes/, name);
     const stopped = await host.turn({ cwd: dir, prompt: "Fix it.", transcriptPath: path.join(dir, name, "2.jsonl") });
     assert.deepEqual([stopped.is_error, stopped.timed_out, stopped.aborted], [true, undefined, true], name);
+  }
+});
+
+test("[REQ-idd-031] a Claude turn whose transcript keeps growing goes on past 60 minutes, and one whose transcript stops growing is cut 15 minutes later as timed_out", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-host-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const clock = simulatedClock();
+  const processes = [];
+  const host = createClaudeHost({ baseEnv: { PATH: "/bin" }, resolveExecutable: () => "claude", run: simulated(clock, processes) });
+  const progress = { type: "system", subtype: "task_progress", session_id: "s-1" };
+
+  // A subagent that works for 90 minutes, its progress in the transcript every 10.
+  const working = host.turn({ cwd: dir, prompt: "Fix it.", transcriptPath: path.join(dir, "1.jsonl") });
+  for (let minutes = 0; minutes < 90; minutes += 10) {
+    processes[0].writes(progress);
+    clock.advance(10 * MINUTE);
+  }
+  assert.equal(processes[0].killed, false);
+  processes[0].writes({ type: "result", subtype: "success", is_error: false, session_id: "s-1", result: "done", total_cost_usd: 0.25, num_turns: 3, modelUsage: {} });
+  processes[0].exits(0);
+  const worked = await working;
+  assert.deepEqual([worked.is_error, worked.timed_out, worked.session_id, worked.final_text], [false, undefined, "s-1", "done"]);
+
+  // Each line starts the 15 minutes again.
+  const stuck = host.turn({ cwd: dir, prompt: "Go on.", sessionId: "s-1", transcriptPath: path.join(dir, "2.jsonl") });
+  processes[1].writes({ type: "system", subtype: "init", session_id: "s-1" });
+  clock.advance(14 * MINUTE);
+  processes[1].writes(progress);
+  clock.advance(15 * MINUTE - 1);
+  assert.equal(processes[1].killed, false);
+  clock.advance(1);
+  assert.equal(processes[1].killed, true);
+  const cut = await stuck;
+  assert.deepEqual([cut.is_error, cut.timed_out, cut.aborted, cut.session_id], [true, true, false, "s-1"]);
+  assert.equal(cut.error, "no output for 15 minutes (no result event in the transcript)");
+});
+
+test("[REQ-idd-031] by default only Claude Code cuts a turn whose transcript stops growing, every host cuts one past 240 minutes, and the run's own limits replace both on any host", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-host-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let turns = 0;
+  for (const name of HOSTS) {
+    const turn = async (options, play) => {
+      const clock = simulatedClock();
+      const processes = [];
+      const host = createHost(name, { ...options, baseEnv: { PATH: "/bin" }, resolveExecutable: () => name, run: simulated(clock, processes) });
+      turns += 1;
+      const result = host.turn({ cwd: dir, prompt: "Fix it.", transcriptPath: path.join(dir, name, `${turns}.jsonl`) });
+      play(processes[0], clock);
+      return result;
+    };
+    // Silent from its start: cut at 15 minutes on Claude Code, else at 240.
+    const silent = await turn({}, (child, clock) => {
+      clock.advance(15 * MINUTE - 1);
+      assert.equal(child.killed, false, name);
+      clock.advance(1);
+      assert.equal(child.killed, name === "claude", name);
+      clock.advance(225 * MINUTE - 1);
+      assert.equal(child.killed, name === "claude", name);
+      clock.advance(1);
+    });
+    assert.equal(silent.timed_out, true, name);
+    assert.match(silent.error, name === "claude" ? /^no output for 15 minutes/ : /^past the turn's limit of 240 minutes/, name);
+    // Writing every 10 minutes: cut at 240 on every host.
+    const endless = await turn({}, (child, clock) => {
+      for (let minutes = 0; minutes < 240; minutes += 10) {
+        assert.equal(child.killed, false, name);
+        child.writes({ type: "progress" });
+        clock.advance(10 * MINUTE);
+      }
+    });
+    assert.equal(endless.timed_out, true, name);
+    assert.match(endless.error, /^past the turn's limit of 240 minutes/, name);
+
+    // The run's limits, given in minutes.
+    const idle = await turn({ turnIdleMinutes: 1, turnMaxMinutes: 30 }, (child, clock) => clock.advance(MINUTE));
+    assert.match(idle.error, /^no output for 1 minute( \(|$)/, name);
+    const capped = await turn({ turnIdleMinutes: 5, turnMaxMinutes: 30 }, (child, clock) => {
+      for (let minutes = 0; minutes < 30; minutes += 1) {
+        child.writes({ type: "progress" });
+        clock.advance(MINUTE);
+      }
+    });
+    assert.match(capped.error, /^past the turn's limit of 30 minutes/, name);
+    // A limit past what a timer holds does not cut the turn at once.
+    const long = await turn({ turnIdleMinutes: 60, turnMaxMinutes: 100000 }, (child, clock) => {
+      clock.advance(MINUTE);
+      assert.equal(child.killed, false, name);
+      child.exits(0);
+    });
+    assert.equal(long.timed_out, undefined, name);
   }
 });
 

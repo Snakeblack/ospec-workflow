@@ -19,11 +19,10 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const { PROBE_COMMAND, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
+const { PROBE_COMMAND, TURN_LIMIT_MS, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
 const { modelVocabulary } = require("./model-vocabulary.js");
 
-const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 30 * 1000;
 const MAX_JSON_BYTES = 1024 * 1024;
 const QUOTA = /quota|rate limit|usage limit|resource[ _]exhausted|\b429\b/i;
@@ -325,7 +324,7 @@ function antigravityGuardRefusal({ root, home = os.homedir(), baseEnv = process.
   return probeFailures.length === 0 ? null : { reason: probeFailures.join("; "), fix: UPDATE };
 }
 
-function createAntigravityHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = () => resolveCli("agy"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS, home = os.homedir(), stops = stopsCriticalCall } = {}) {
+function createAntigravityHost({ model = null, effort = null, baseEnv = process.env, resolveExecutable = () => resolveCli("agy"), run = runProcess, turnTimeoutMs = TURN_LIMIT_MS, turnIdleMs = null, home = os.homedir(), stops = stopsCriticalCall } = {}) {
   let executable = null;
   const resolve = () => {
     executable = executable || resolveExecutable();
@@ -337,7 +336,7 @@ function createAntigravityHost({ model = null, effort = null, baseEnv = process.
     return { ...result, stderr: firstLine(String(result.stderr || "").split("\n").filter((line) => !/^warning:/i.test(line.trim())).join("\n")) };
   };
   const turn = ({ cwd, prompt, sessionId = null, transcriptPath, signal = null, vars = {} }) =>
-    headlessTurn({ run: errorLine, executable: resolve(), args: antigravityTurnArgs({ prompt, model, effort, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: "", transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeAntigravityTurn);
+    headlessTurn({ run: errorLine, executable: resolve(), args: antigravityTurnArgs({ prompt, model, effort, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: "", transcriptPath, timeoutMs: turnTimeoutMs, idleMs: turnIdleMs, signal }, summarizeAntigravityTurn);
   const guardRefusal = (root) => antigravityGuardRefusal({ root, home, baseEnv, stops });
   return { name: "antigravity", reportsCost: false, reviewsActions: false, reviewNote: REVIEW_NOTE, efforts: EFFORTS, resolve, turn, guardRefusal, resumeCommand: (sessionId) => `agy --conversation ${sessionId}` };
 }

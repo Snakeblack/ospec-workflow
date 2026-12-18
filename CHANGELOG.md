@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Un turno de ospec auto se corta por inactividad de su transcripción, con un tope duro alto de último recurso, y un turno cortado que avanzó el cambio o el árbol no cuenta como error del host (auto-turn-idle-cap)
+
 ## [2.213.0] - 2026-12-18
 
 ### Added

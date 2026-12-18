@@ -450,6 +450,90 @@ test("[REQ-idd-031] after a turn cut at its time limit or ended by an error of t
   assert.equal(host.prompts.length, 4);
 });
 
+test("[REQ-idd-031] a turn cut at a time limit after it moved the change or the tree on is no host error, so two in a row go on; one without progress still counts, and a first one without a session stops the run", async (t) => {
+  const cut = (error) => ({ is_error: true, timed_out: true, error });
+  const { root } = runProject(t);
+  const events = [];
+  const host = scriptedHost([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      return cut("no output for 15 minutes (no result event in the transcript)");
+    },
+    ({ root: cwd }) => {
+      writeFile(cwd, "src/pages.txt", "2");
+      return cut("past the turn's limit of 240 minutes (no result event in the transcript)");
+    },
+    ({ root: cwd }) => closeChange(cwd, "fix-readme"),
+  ]);
+  const done = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host, events) });
+  assert.equal(done.status, "done", events.join("\n"));
+  assert.deepEqual(events.filter((line) => line.includes("cut off")), [
+    "item 1/1: turn 1 cut off with progress, not counted as a host error: no output for 15 minutes (no result event in the transcript)",
+    "item 1/1: turn 2 cut off with progress, not counted as a host error: past the turn's limit of 240 minutes (no result event in the transcript)",
+  ]);
+  // The session is still told its turn was cut.
+  const told = (left) => `Your last turn was cut off at the time limit of a turn, so what you were doing may be half done. Run \`ospec next --change fix-readme\` before you go on.\n\nThis item has at most ${left} turns left, this one included.`;
+  assert.deepEqual(host.prompts.slice(1).map((entry) => entry.prompt), [told(29), told(28)]);
+
+  // After a cut with progress, two cuts in a row without it fail the run.
+  const stuck = runProject(t).root;
+  const stalled = scriptedHost([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      return cut("no output for 15 minutes");
+    },
+    () => cut("no output for 15 minutes"),
+    () => cut("past the turn's limit of 240 minutes"),
+  ]);
+  const failed = await startRun({ root: stuck, items: ["Fix the typo."], host: "claude", deps: deps(stalled) });
+  assert.deepEqual([failed.status, failed.reason, failed.detail, stalled.prompts.length], ["failed", "host-error", "past the turn's limit of 240 minutes", 3]);
+
+  // A first turn cut without a session stops the run, whatever it changed.
+  const lost = runProject(t).root;
+  const sessionless = scriptedHost([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      return { ...cut("no output for 15 minutes"), session_id: null };
+    },
+  ]);
+  const stopped = await startRun({ root: lost, items: ["Fix the typo."], host: "claude", deps: deps(sessionless) });
+  assert.deepEqual([stopped.status, stopped.reason, sessionless.prompts.length], ["failed", "host-error", 1]);
+});
+
+test("[REQ-idd-031] the time limits of a turn given to start are kept in the run and every turn carries them, after resume too; a run without them takes its host's", async (t) => {
+  const MINUTE = 60 * 1000;
+  const turns = [
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop the old pages");
+    },
+    ({ root: cwd, prompt }) => {
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--resolve", "--answer", prompt, "--source", "user");
+      writeFile(cwd, "src/pages.txt", "2");
+      closeChange(cwd, "fix-readme");
+    },
+  ];
+  for (const [given, carried] of [[{ turnIdleMinutes: 20, turnMaxMinutes: 300 }, [20 * MINUTE, 300 * MINUTE]], [{}, [15 * MINUTE, 240 * MINUTE]]]) {
+    const { root } = runProject(t);
+    const limits = [];
+    const process_ = claudeProcess(turns, []);
+    const run = (options) => {
+      limits.push([options.idleMs, options.timeoutMs]);
+      return process_(options);
+    };
+    const claude = (options) => createHost("claude", { ...options, baseEnv: SESSION_ENV, resolveExecutable: () => "claude", run });
+    const blocked = await startRun({ root, items: ["Fix the typo."], host: "claude", ...given, deps: deps(claude(given)) });
+    assert.equal(blocked.status, "blocked");
+    // ospec auto resume creates the host from the run's record.
+    const stored = readRun(root, blocked.id);
+    assert.deepEqual([stored.turn_idle_minutes, stored.turn_max_minutes], [given.turnIdleMinutes, given.turnMaxMinutes]);
+    assert.equal("turn_idle_minutes" in stored, given.turnIdleMinutes !== undefined);
+    const done = await resumeRun({ root, answer: "Sí.", deps: deps(claude({ model: stored.model, effort: stored.effort, turnIdleMinutes: stored.turn_idle_minutes, turnMaxMinutes: stored.turn_max_minutes })) });
+    assert.equal(done.status, "done");
+    assert.deepEqual(limits, [carried, carried]);
+  }
+});
+
 test("[REQ-idd-031] a stop for no progress shows the model's last reply in one line, cut to its end, until the run resumes", async (t) => {
   const { root } = runProject(t);
   const events = [];

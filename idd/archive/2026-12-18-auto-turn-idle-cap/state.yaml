@@ -1,0 +1,400 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-turn-idle-cap",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz el ítem E1.157 auto-turn-idle-cap de docs/roadmaps/harness-evolution.md (su sección «### E1.157») como un cambio IDD con id auto-turn-idle-cap (kind feature). Hoy un turno de ospec auto se corta a los 60 minutos fijos (TURN_TIMEOUT_MS en scripts/lib/auto-hosts.js y el timeoutMs de headlessTurn en cada scripts/lib/auto-host-*.js), y un turno cortado cuenta como error del host: dos seguidos paran la ejecución en failed con host-error (scripts/lib/auto-conductor.js, hacia la línea 432, REQ-idd-031). El usuario eligió la estrategia recomendada, que la sección recoge: (1) el turno se corta por inactividad, cuando su transcripción lleva N minutos sin crecer; (2) queda un tope duro alto de último recurso para un turno que escribe sin parar; (3) un turno cortado que cambió el estado del cambio (state.yaml) o el árbol de trabajo no cuenta como error del host, así que dos cortes con avance no paran la ejecución; uno sin avance sigue contando. El mensaje al reanudar sigue diciendo que el turno se cortó, y una ejecución sin cortes se comporta como hoy. Los hechos abiertos de la sección los decide el cambio con evidencia, no de memoria: (a) N tiene que superar la orden más larga que no escribe nada en la transcripción, así que mide en esta máquina cuánto tarda node scripts/check.js entero y deja margen; el tope duro tiene que superar un turno largo con el worker y las revisiones. (b) En qué hosts llega a la transcripción la actividad de los subagentes mientras trabajan: en Claude sí; para los demás contrasta con lo que ya documenta docs/target-capabilities.md y con sus adaptadores, sin lanzar sus CLI, y un host del que no se sabe conserva un tope que no corte un turno largo. (c) Si N y el tope duro se pueden cambiar en ospec auto start (y se conservan al reanudar, como --effort). Hecho cuando, con un host simulado en los tests: un turno que sigue escribiendo pasa de 60 minutos sin cortarse (usa relojes y plazos inyectables, nunca esperas reales); uno que deja de escribir N minutos se corta como timed_out; un turno cortado que avanzó el cambio o el árbol no cuenta para los dos errores seguidos, y uno sin avance sí; una ejecución sin cortes se comporta como hoy. Actualiza REQ-idd-031 y su escenario del turno cortado, y la documentación de ospec auto que nombre el tope de 60 minutos.",
+    "requested_at": "2026-12-18T12:32:59.567Z",
+    "kind": "feature",
+    "summary": "Un turno de ospec auto se corta por inactividad de su transcripción, con un tope duro alto de último recurso, y un turno cortado que avanzó el cambio o el árbol no cuenta como error del host",
+    "acceptance": "Con un host simulado y relojes inyectables: un turno que sigue escribiendo pasa de 60 minutos sin cortarse; uno que deja de escribir N minutos se corta como timed_out; un turno cortado que avanzó el cambio o el árbol no cuenta para los dos errores seguidos y uno sin avance sí; una ejecución sin cortes se comporta como hoy. REQ-idd-031, su escenario del turno cortado y la documentación de ospec auto ya no nombran el tope fijo de 60 minutos."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿N = 15 minutos sin que la transcripción crezca y tope duro = 240 minutos? Evidencia: node scripts/check.js entero tarda 107 s en esta máquina (dos medidas, 107 y 107,3 s); el mayor silencio en las 60 transcripciones de .ospec/auto es de 116 s; el worker de E1.82 trabajó 51 min seguidos en un subagente y el ítem E1.82 entero, con sus revisiones repetidas, duró 2 h 46 min."
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Avance de un turno cortado = la huella que ya usa la parada por falta de avance (state.yaml del cambio, git status --porcelain --untracked-files=all y git diff HEAD) distinta de la de antes del turno? ¿Un corte con avance reinicia a 0 los errores seguidos y los turnos sin avance, como un turno sin error, mientras que uno sin avance suma un error como hoy, y un primer turno sin sesión cortado sigue parando la ejecución?"
+      },
+      {
+        "category": "persistence",
+        "question": "¿N y el tope duro se cambian en ospec auto start con --turn-idle-minutes <n> y --turn-max-minutes <n> (minutos enteros desde 1, la inactividad menor que el tope duro; si no, error de uso), se guardan en run.json junto a effort y se conservan al reanudar sin cambiarse en resume? Una ejecución anterior sin esos campos usa los valores por defecto de su host."
+      },
+      {
+        "category": "copy",
+        "question": "¿El mensaje a la sesión tras un corte sigue igual (was cut off at the time limit of a turn), el error del turno dice qué tope fue (no output for 15 minutes o past the turn's limit of 240 minutes) y la salida de la ejecución añade una línea cuando un corte con avance no cuenta como error del host?"
+      },
+      {
+        "category": "errors",
+        "question": "¿Solo Claude Code corta por inactividad por defecto? Su stream-json escribe un latido tool_progress cada 30 s mientras corre un Agent o un Bash, y los task_progress de sus subagentes. En Cursor, OpenCode, Codex, GitHub Copilot y Antigravity ni docs/target-capabilities.md ni sus adaptadores muestran actividad de subagentes en la transcripción, así que ahí queda solo el tope duro de 240 minutos, salvo que la ejecución pida la inactividad."
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/README.md",
+      "docs/target-capabilities.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/auto-host-antigravity.js",
+      "scripts/lib/auto-host-codex.js",
+      "scripts/lib/auto-host-copilot.js",
+      "scripts/lib/auto-host-cursor.js",
+      "scripts/lib/auto-host-opencode.js",
+      "scripts/lib/auto-hosts.js",
+      "scripts/lib/auto-hosts.test.js",
+      "scripts/lib/auto-run.js",
+      "scripts/lib/headless-session.js",
+      "scripts/ospec.auto.test.js",
+      "scripts/ospec.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "runProcess corta el proceso por inactividad cuando su stdout (la transcripción) lleva idleMs sin crecer, además del tope duro timeoutMs; los dos marcan timedOut y el resultado dice cuál fue. Los temporizadores se inyectan, para probarlo sin esperas reales.",
+      "Valores por defecto: inactividad 15 minutos y tope duro 240 minutos. Solo Claude Code corta por inactividad por defecto, porque su stream-json escribe un latido cada 30 s con un Agent o un Bash en curso; Cursor, OpenCode, Codex, GitHub Copilot y Antigravity quedan con el tope duro de 240 minutos.",
+      "ospec auto start acepta --turn-idle-minutes y --turn-max-minutes (enteros desde 1; error de uso si se pasan los dos y la inactividad no es menor), que run.json guarda junto a effort y resume conserva sin cambiarlos; una ejecución sin esos campos usa los valores de su host, y --turn-idle-minutes activa la inactividad en cualquier host.",
+      "Un turno cortado cuya huella (state.yaml del cambio, git status y git diff HEAD) cambió respecto a la de antes del turno no cuenta como error del host: pone a 0 los errores seguidos y los turnos sin avance, y la ejecución lo dice en una línea; uno sin avance suma un error como hoy, y un primer turno cortado sin sesión sigue parando la ejecución. El mensaje a la sesión no cambia.",
+      "run.json guarda turn_idle_minutes y turn_max_minutes solo cuando start los recibe, y al leerse rechaza con run-invalid uno que no sea un entero desde 1, como ya hace con spend; createHost los pasa a milisegundos para el adaptador.",
+      "Un corte con avance no lee los gates en ese turno: sigue con el mensaje de corte, que manda a la sesión a ejecutar ospec next, y el turno siguiente trata los gates como siempre."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1313
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1313
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, cli: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1313
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1315
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/headless-session.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1316
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El corte por inactividad y la decisión de si un turno cortado cuenta como error se calculan en el CLI (runProcess y el conductor), con tests; ninguna skill lo describe en prosa."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre y su evidencia no cambian: solo cambia cuándo se corta un turno y si un corte cuenta como error del host."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Los temporizadores de inactividad usan solo setTimeout de Node; no se añade ninguna dependencia."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Las respuestas delegadas de open-facts no cambian."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Los topes de tiempo de la ejecución se guardan en run.json y resume los conserva, así que reanudar corta los turnos igual que antes de la interrupción."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "El corte de un turno no depende de la red ni de la memoria entre sesiones."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El corte por inactividad, el tope duro y la regla del corte con avance los decide el CLI (runProcess, headlessTurn, el conductor y ospec auto start), con tests en scripts/lib/auto-hosts.test.js, scripts/lib/auto-conductor.test.js y scripts/ospec.auto.test.js; ninguna skill ni agente describe esa regla (grep de host-error, time limit, timed_out y tope de tiempo en skills, agents, commands y mods sin resultados).",
+      "recorded_at": "2026-12-18T13:55:12.225Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff no añade llamadas de red: los cortes usan temporizadores de Node y matan el proceso del host; un grep de fetch, URLs y los módulos net, http, https, dns y tls en las líneas añadidas de scripts/ no da resultados. Ni next, ni check ni close cambian: el cambio solo toca ospec auto.",
+      "recorded_at": "2026-12-18T13:55:12.450Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1313,
+      "recommendations": [
+        {
+          "question": "¿N = 15 minutos sin que la transcripción crezca y tope duro = 240 minutos? Evidencia: node scripts/check.js entero tarda 107 s en esta máquina (dos medidas, 107 y 107,3 s); el mayor silencio en las 60 transcripciones de .ospec/auto es de 116 s; el worker de E1.82 trabajó 51 min seguidos en un subagente y el ítem E1.82 entero, con sus revisiones repetidas, duró 2 h 46 min.",
+          "answer": "Sí: N = 15 minutos y tope duro = 240 minutos. 15 minutos es más de 8 veces lo que tarda check.js entero aquí (107 s) y el mayor silencio visto (116 s), con margen para una máquina más lenta; un turno colgado solo pierde esos 15 minutos sin gastar. 240 minutos supera el ítem E1.82 entero (2 h 46 min, con sus revisiones repetidas)."
+        },
+        {
+          "question": "¿Avance de un turno cortado = la huella que ya usa la parada por falta de avance (state.yaml del cambio, git status --porcelain --untracked-files=all y git diff HEAD) distinta de la de antes del turno? ¿Un corte con avance reinicia a 0 los errores seguidos y los turnos sin avance, como un turno sin error, mientras que uno sin avance suma un error como hoy, y un primer turno sin sesión cortado sigue parando la ejecución?",
+          "answer": "Sí: la misma huella de la parada por falta de avance, comparada con la de antes del turno. Un corte con avance reinicia a 0 los errores seguidos y los turnos sin avance, como un turno sin error; uno sin avance suma un error como hoy; un primer turno cortado sin sesión sigue parando la ejecución, porque no hay sesión que reanudar."
+        },
+        {
+          "question": "¿N y el tope duro se cambian en ospec auto start con --turn-idle-minutes <n> y --turn-max-minutes <n> (minutos enteros desde 1, la inactividad menor que el tope duro; si no, error de uso), se guardan en run.json junto a effort y se conservan al reanudar sin cambiarse en resume? Una ejecución anterior sin esos campos usa los valores por defecto de su host.",
+          "answer": "Sí: --turn-idle-minutes y --turn-max-minutes en start, enteros desde 1, guardados en run.json junto a effort y conservados al reanudar; resume no los cambia. Se rechaza con error de uso cuando se pasan los dos y la inactividad no es menor que el tope duro. Una ejecución sin esos campos usa los valores por defecto de su host. Los valores medidos aquí no valen para un proyecto cuyo check sin salida dure más."
+        },
+        {
+          "question": "¿El mensaje a la sesión tras un corte sigue igual (was cut off at the time limit of a turn), el error del turno dice qué tope fue (no output for 15 minutes o past the turn's limit of 240 minutes) y la salida de la ejecución añade una línea cuando un corte con avance no cuenta como error del host?",
+          "answer": "Sí: el mensaje a la sesión no cambia; el error del turno dice qué tope fue (no output for <N> minutes o past the turn's limit of <M> minutes), y la salida de la ejecución añade una línea cuando un corte con avance no cuenta como error del host."
+        },
+        {
+          "question": "¿Solo Claude Code corta por inactividad por defecto? Su stream-json escribe un latido tool_progress cada 30 s mientras corre un Agent o un Bash, y los task_progress de sus subagentes. En Cursor, OpenCode, Codex, GitHub Copilot y Antigravity ni docs/target-capabilities.md ni sus adaptadores muestran actividad de subagentes en la transcripción, así que ahí queda solo el tope duro de 240 minutos, salvo que la ejecución pida la inactividad.",
+          "answer": "Sí: solo Claude Code corta por inactividad por defecto; Cursor, OpenCode, Codex, GitHub Copilot y Antigravity quedan solo con el tope duro de 240 minutos, porque nada documenta que la actividad de sus subagentes llegue a la transcripción y un worker puede pasar 51 minutos en uno; --turn-idle-minutes activa la inactividad en cualquier host."
+        }
+      ],
+      "answer": "¿N = 15 minutos sin que la transcripción crezca y tope duro = 240 minutos? Evidencia: node scripts/check.js entero tarda 107 s en esta máquina (dos medidas, 107 y 107,3 s); el mayor silencio en las 60 transcripciones de .ospec/auto es de 116 s; el worker de E1.82 trabajó 51 min seguidos en un subagente y el ítem E1.82 entero, con sus revisiones repetidas, duró 2 h 46 min. → Sí: N = 15 minutos y tope duro = 240 minutos. 15 minutos es más de 8 veces lo que tarda check.js entero aquí (107 s) y el mayor silencio visto (116 s), con margen para una máquina más lenta; un turno colgado solo pierde esos 15 minutos sin gastar. 240 minutos supera el ítem E1.82 entero (2 h 46 min, con sus revisiones repetidas).\n¿Avance de un turno cortado = la huella que ya usa la parada por falta de avance (state.yaml del cambio, git status --porcelain --untracked-files=all y git diff HEAD) distinta de la de antes del turno? ¿Un corte con avance reinicia a 0 los errores seguidos y los turnos sin avance, como un turno sin error, mientras que uno sin avance suma un error como hoy, y un primer turno sin sesión cortado sigue parando la ejecución? → Sí: la misma huella de la parada por falta de avance, comparada con la de antes del turno. Un corte con avance reinicia a 0 los errores seguidos y los turnos sin avance, como un turno sin error; uno sin avance suma un error como hoy; un primer turno cortado sin sesión sigue parando la ejecución, porque no hay sesión que reanudar.\n¿N y el tope duro se cambian en ospec auto start con --turn-idle-minutes <n> y --turn-max-minutes <n> (minutos enteros desde 1, la inactividad menor que el tope duro; si no, error de uso), se guardan en run.json junto a effort y se conservan al reanudar sin cambiarse en resume? Una ejecución anterior sin esos campos usa los valores por defecto de su host. → Sí: --turn-idle-minutes y --turn-max-minutes en start, enteros desde 1, guardados en run.json junto a effort y conservados al reanudar; resume no los cambia. Se rechaza con error de uso cuando se pasan los dos y la inactividad no es menor que el tope duro. Una ejecución sin esos campos usa los valores por defecto de su host. Los valores medidos aquí no valen para un proyecto cuyo check sin salida dure más.\n¿El mensaje a la sesión tras un corte sigue igual (was cut off at the time limit of a turn), el error del turno dice qué tope fue (no output for 15 minutes o past the turn's limit of 240 minutes) y la salida de la ejecución añade una línea cuando un corte con avance no cuenta como error del host? → Sí: el mensaje a la sesión no cambia; el error del turno dice qué tope fue (no output for <N> minutes o past the turn's limit of <M> minutes), y la salida de la ejecución añade una línea cuando un corte con avance no cuenta como error del host.\n¿Solo Claude Code corta por inactividad por defecto? Su stream-json escribe un latido tool_progress cada 30 s mientras corre un Agent o un Bash, y los task_progress de sus subagentes. En Cursor, OpenCode, Codex, GitHub Copilot y Antigravity ni docs/target-capabilities.md ni sus adaptadores muestran actividad de subagentes en la transcripción, así que ahí queda solo el tope duro de 240 minutos, salvo que la ejecución pida la inactividad. → Sí: solo Claude Code corta por inactividad por defecto; Cursor, OpenCode, Codex, GitHub Copilot y Antigravity quedan solo con el tope duro de 240 minutos, porque nada documenta que la actividad de sus subagentes llegue a la transcripción y un worker puede pasar 51 minutos en uno; --turn-idle-minutes activa la inactividad en cualquier host.",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-18T13:34:52.072Z",
+      "resolved_turn": 1314
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T13:54:07.280Z",
+      "detail": {
+        "tree": "sha256:ae02752834062039ac03ca71d5c0f6bbd1ac0f989cafa2c488752b83088a35e3",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-18T13:54:07.280Z",
+      "detail": {
+        "tree": "sha256:ae02752834062039ac03ca71d5c0f6bbd1ac0f989cafa2c488752b83088a35e3",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-hosts.test.js",
+          "scripts/ospec.auto.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-18T13:54:07.280Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:ae02752834062039ac03ca71d5c0f6bbd1ac0f989cafa2c488752b83088a35e3",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-18T13:54:55.775Z",
+      "detail": {
+        "run": "run-7",
+        "tree": "sha256:04a80e93c52a318611105ccfdc5b393a4cdee745e25e9975ac45d7439c9001a6",
+        "plan": "run.json sigue en el esquema ospec-auto-run/v1: turn_idle_minutes y turn_max_minutes son opcionales y solo se escriben cuando ospec auto start los recibe. Una ejecución grabada antes, sin ellos, se lee igual y se reanuda con los topes por defecto de su host; un valor que no sea un entero desde 1 se rechaza con run-invalid sin tocar el fichero. Un ospec anterior ignora esos campos, porque la lectura del registro no rechaza campos desconocidos, y reanuda con su tope fijo de 60 minutos. Vuelta atrás: revertir el cambio; ninguna ejecución necesita migrarse."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-18T13:56:43.876Z"
+    }
+  ],
+  "base": "a516df92f3412d51bcdbfe09b5c88b1620901983",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d832a1740827c21819faa5036d91ef3e5fb44e3bc70c94dd3531c5a3213e6518",
+      "tree": "sha256:ae02752834062039ac03ca71d5c0f6bbd1ac0f989cafa2c488752b83088a35e3",
+      "recorded_at": "2026-12-18T13:54:07.280Z",
+      "tests": 5567,
+      "tests_passed": 5561,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5ff82ae3bcb060f6de3d767f330fd9932a59501f7d8e5324910850fa7f61cdac",
+      "tree": "sha256:ae02752834062039ac03ca71d5c0f6bbd1ac0f989cafa2c488752b83088a35e3",
+      "recorded_at": "2026-12-18T13:54:07.280Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ae02752834062039ac03ca71d5c0f6bbd1ac0f989cafa2c488752b83088a35e3",
+      "recorded_at": "2026-12-18T13:54:07.280Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7ceecdbce6ca3d409d40c2d70668056d1eae514f4394340b55cd63a32fcb3955",
+      "tree": "sha256:ae02752834062039ac03ca71d5c0f6bbd1ac0f989cafa2c488752b83088a35e3",
+      "recorded_at": "2026-12-18T13:54:07.280Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:10d42b803b5f121afac9e9b6e651965219a06ca28ddd05cdac6030a23fbc737d",
+      "tree": "sha256:ae02752834062039ac03ca71d5c0f6bbd1ac0f989cafa2c488752b83088a35e3",
+      "recorded_at": "2026-12-18T13:54:07.280Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:614bf820e390e482a6782277884ee5c2f132db2331e229e4865ff1234491a59c",
+      "tree": "sha256:ae02752834062039ac03ca71d5c0f6bbd1ac0f989cafa2c488752b83088a35e3",
+      "recorded_at": "2026-12-18T13:54:07.280Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern=\"time limits of a turn|a run recorded before\" scripts/lib/auto-conductor.test.js scripts/ospec.auto.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eb34ddd27cc3ed7018638612d96304f101773d42bba0eee8caea49131c18b022",
+      "tree": "sha256:04a80e93c52a318611105ccfdc5b393a4cdee745e25e9975ac45d7439c9001a6",
+      "recorded_at": "2026-12-18T13:54:55.775Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0
+    }
+  ],
+  "assumptions": [
+    "Un tope de turno por encima de 35 791 minutos (unos 24,8 días, el plazo más largo que admite un temporizador de Node) corta a ese máximo en vez de en el valor pedido: sin ese límite Node lo dispararía al instante."
+  ],
+  "commit_message": {
+    "subject": "feat(auto): cortar el turno por inactividad y no contar como error un corte con avance (E1.157)",
+    "body": "El tope fijo de 60 minutos medía cuánto duraba un turno, no si estaba atascado: en E1.82 cortó dos turnos seguidos que trabajaban, perdió dos revisiones y paró la ejecución en host-error.\n\nUn turno de ospec auto se corta ahora cuando su transcripción lleva 15 minutos sin crecer (solo en Claude Code, cuyo stream-json escribe un latido cada 30 s con un Agent o un Bash en curso) o pasados 240 minutos en cualquier host. El error del turno dice qué tope saltó. ospec auto start acepta --turn-idle-minutes y --turn-max-minutes, que run.json guarda y resume conserva. Un turno cortado que cambió el estado del cambio o el árbol no cuenta como error del host; uno sin avance sigue contando. REQ-idd-031, su escenario del turno cortado y la documentación de ospec auto lo recogen."
+  },
+  "closed_at": "2026-12-18T13:56:43.876Z"
+}

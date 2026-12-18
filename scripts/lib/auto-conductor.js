@@ -43,7 +43,7 @@ const SHOWN_TEXT = 300;
 const KIND_TYPES = Object.freeze({ bug: "fix", feature: "feat", refactor: "refactor", docs: "docs" });
 const CONTINUE = "Continue the change until `ospec close` succeeds. If a gate is open, end your turn with its questions after recording your recommendations.";
 const DELEGATED = "The run answered open-facts with your recommendations (source delegated). Continue the change until `ospec close` succeeds.";
-// After a turn cut at its time limit or ended by an error of the host,
+// After a turn cut at a time limit or ended by an error of the host,
 // without the error's text.
 const afterError = (timedOut, change) => `Your last turn ${timedOut ? "was cut off at the time limit of a turn" : "ended with an error of the host"}, so what you were doing may be half done. Run \`${change ? `ospec next --change ${change}` : "ospec next"}\` before you go on.`;
 const calls = (requests) => requests.map((request) => `\`${request.subject}\``).join(", ");
@@ -383,6 +383,8 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     if (run.limits.max_ai_credits !== undefined && runCredits(run) >= run.limits.max_ai_credits) return stopWith(root, run, "failed", "max-credits", emit, spent(run));
 
     const prompt = typeof message === "function" ? message(run, item) : message;
+    // What a turn cut at a time limit has to change to count as progress.
+    const before = fingerprint(root, deps.git, item.change);
     item.turns += 1;
     const turn = await hostTurn(root, run, item, prompt, deps, approvals);
     approvals = [];
@@ -428,6 +430,17 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     if (turn.quota_exhausted) return stopWith(root, run, "paused", "host-quota", emit, turn.error || null);
     if (turn.budget_exhausted) return stopWith(root, run, "failed", "max-cost", emit, money(runCost(run)));
     if (turn.is_error) {
+      // A turn cut at a time limit after it moved the change or the tree on
+      // counts as a turn without error; its session still hears it was cut.
+      const after = turn.timed_out === true && item.session_id ? fingerprint(root, deps.git, item.change) : before;
+      if (after !== before) {
+        errors = 0;
+        stalls = 0;
+        previous = after;
+        emit(`${label}: turn ${item.turns} cut off with progress, not counted as a host error${turn.error ? `: ${turn.error}` : ""}`);
+        message = own(afterError(true, item.change));
+        continue;
+      }
       errors += 1;
       if (errors >= 2 || !item.session_id) return stopWith(root, run, "failed", "host-error", emit, turn.error || null);
       message = own(afterError(turn.timed_out === true, item.change));
@@ -581,10 +594,10 @@ function refuseActive(run) {
 /**
  * Starts a run of `items` on `host` and drives it until it is done or stops.
  * `deps.host` is the host adapter (auto-hosts.js), created with the run's
- * model and effort; the other deps default to the real git, ospec, checks
- * and clock.
+ * model, effort and time limits of a turn, which the run keeps for resume;
+ * the other deps default to the real git, ospec, checks and clock.
  */
-async function startRun({ root, items, host, model = null, effort = null, maxTurns, maxCostUsd, maxTokens, maxAiCredits, deps: given = {} }) {
+async function startRun({ root, items, host, model = null, effort = null, turnIdleMinutes = null, turnMaxMinutes = null, maxTurns, maxCostUsd, maxTokens, maxAiCredits, deps: given = {} }) {
   const deps = dependencies(root, given);
   refuseHost(host);
   if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS) throw new AutoError("invalid-items", `a run takes 1 to ${MAX_ITEMS} items, got ${items?.length ?? 0}`);
@@ -613,6 +626,9 @@ async function startRun({ root, items, host, model = null, effort = null, maxTur
     host,
     model,
     effort,
+    // Only those given: a run without them takes its host's.
+    ...(turnIdleMinutes != null ? { turn_idle_minutes: turnIdleMinutes } : {}),
+    ...(turnMaxMinutes != null ? { turn_max_minutes: turnMaxMinutes } : {}),
     branch,
     limits,
     spend: kind,

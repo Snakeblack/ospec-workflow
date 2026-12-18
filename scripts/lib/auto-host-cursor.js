@@ -15,10 +15,9 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const { PROBE_COMMAND, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
+const { PROBE_COMMAND, TURN_LIMIT_MS, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
 
-const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const USAGE_KEYS = Object.freeze(["inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens"]);
 const QUOTA = /rate limit|usage limit|quota|out of (credits|requests)/i;
 // The command an ospec install writes for Cursor's preToolUse event.
@@ -107,14 +106,14 @@ function cursorGuardRefusal({ root, home = os.homedir(), baseEnv = process.env, 
   return { reason: `ospec's preToolUse hook in ${[...new Set(guards.map(({ file }) => file))].join(", ")} lets it run, as one older than the run's permission policy does`, fix: UPDATE };
 }
 
-function createCursorHost({ model = null, baseEnv = process.env, resolveExecutable = () => resolveCli("cursor-agent"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS, home = os.homedir(), stops = stopsCriticalCall } = {}) {
+function createCursorHost({ model = null, baseEnv = process.env, resolveExecutable = () => resolveCli("cursor-agent"), run = runProcess, turnTimeoutMs = TURN_LIMIT_MS, turnIdleMs = null, home = os.homedir(), stops = stopsCriticalCall } = {}) {
   let executable = null;
   const resolve = () => {
     executable = executable || resolveExecutable();
     return executable;
   };
   const turn = async ({ cwd, prompt, sessionId = null, transcriptPath, signal = null, vars = {} }) => {
-    const result = await headlessTurn({ run, executable: resolve(), args: cursorTurnArgs({ model, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, summarizeCursorTurn);
+    const result = await headlessTurn({ run, executable: resolve(), args: cursorTurnArgs({ model, sessionId }), cwd, env: sessionEnv(baseEnv, vars), input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, idleMs: turnIdleMs, signal }, summarizeCursorTurn);
     // A spent plan comes on stderr, with exit 1 and no event.
     return result.is_error && !result.quota_exhausted && QUOTA.test(result.error || "") ? { ...result, quota_exhausted: true } : result;
   };

@@ -15,10 +15,9 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const { PROBE_COMMAND, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
+const { PROBE_COMMAND, TURN_LIMIT_MS, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
 
-const TURN_TIMEOUT_MS = 60 * 60 * 1000;
 const EXPORT_TIMEOUT_MS = 60 * 1000;
 const QUOTA = /rate limit|usage limit|quota|\b429\b|insufficient (credits|balance)/i;
 // OpenCode loads plugins from both directories of each configuration directory.
@@ -152,7 +151,7 @@ function opencodeGuardRefusal({ root, home = os.homedir(), baseEnv = process.env
   return failures.length === 0 ? null : { reason: failures.join("; "), fix: UPDATE };
 }
 
-function createOpencodeHost({ model = null, baseEnv = process.env, resolveExecutable = () => resolveCli("opencode"), run = runProcess, turnTimeoutMs = TURN_TIMEOUT_MS, home = os.homedir(), stops = stopsCriticalCall } = {}) {
+function createOpencodeHost({ model = null, baseEnv = process.env, resolveExecutable = () => resolveCli("opencode"), run = runProcess, turnTimeoutMs = TURN_LIMIT_MS, turnIdleMs = null, home = os.homedir(), stops = stopsCriticalCall } = {}) {
   let executable = null;
   const resolve = () => {
     executable = executable || resolveExecutable();
@@ -170,7 +169,7 @@ function createOpencodeHost({ model = null, baseEnv = process.env, resolveExecut
 
   function turn({ cwd, prompt, sessionId = null, transcriptPath, signal = null, vars = {} }) {
     const env = sessionEnv(baseEnv, vars);
-    return headlessTurn({ run, executable: resolve(), args: opencodeTurnArgs({ model, sessionId }), cwd, env, input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, signal }, async (bytes) => {
+    return headlessTurn({ run, executable: resolve(), args: opencodeTurnArgs({ model, sessionId }), cwd, env, input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, idleMs: turnIdleMs, signal }, async (bytes) => {
       const summary = summarizeOpencodeTurn(bytes);
       if (!summary.session_id || signal?.aborted) return summary;
       try {
