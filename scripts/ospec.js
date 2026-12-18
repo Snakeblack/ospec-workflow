@@ -63,7 +63,7 @@ const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOu
 const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
-const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, nextForChange, nextForProject, retractOffer, statusOf } = require("./lib/idd-next.js");
+const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, retractOffer, statusOf } = require("./lib/idd-next.js");
 const { refusalHow } = require("./lib/idd-refusals.js");
 const {
   IddRecordError,
@@ -179,7 +179,11 @@ const USAGE = `Usage:
   ospec record gate --change <id> --gate <id> (--open [--reason <text>] | --resolve --answer <text> --source user|user-unverified)
                     --gate user-decision --open --reason <question> asks the user a question no other gate asks;
                     only an automatic run resolves open-facts with --resolve --source delegated, under
-                    OSPEC_AUTO_RUN=<run>: its answer is the recommendation of each question, so no --answer
+                    OSPEC_AUTO_RUN=<run>: its answer is the recommendation of each question, so no --answer;
+                    only the dialog of the Claude Code mod ospec-workflow-mod resolves a gate with
+                    --source user-dialog --stdin, under OSPEC_GATE_DIALOG=1, with
+                    {"answer": <text>, "shown": <json>} on standard input: shown is what it showed,
+                    [gate, question, reason, questions, superseded_by] as next gives them
   ospec record recommendation --change <id> --gate <id> --question <n> (--answer <text> | --none)
                     the answer recommended for question <n> of an open gate, numbered from 1 as next lists them
   ospec record base --change <id> (--to <rev> --reason <text> | --cancel)
@@ -305,6 +309,7 @@ const OPTIONS = {
   level: { type: "string" },
   allow: { type: "boolean" },
   source: { type: "string" },
+  stdin: { type: "boolean" },
   signal: { type: "string" },
   reason: { type: "string" },
   gate: { type: "string" },
@@ -455,19 +460,27 @@ function reducerFor(type, values, root) {
         throw new UsageError("record gate --open takes no --answer or --source: resolve the gate with --resolve once the user answers");
       }
       if (values.resolve && values.reason !== undefined) throw new UsageError("record gate --resolve takes no --reason: the gate keeps the reason it was opened with");
+      if (values.stdin && values.source !== "user-dialog") throw new UsageError("record gate --stdin goes only with --source user-dialog: the dialog of ospec-workflow-mod sends its answer and what it showed there");
+      if (values.stdin && values.answer !== undefined) throw new UsageError("record gate --stdin takes no --answer: the answer comes on standard input");
+      const dialogAnswer = values.stdin ? dialogInput() : {};
       const action = values.open ? "open" : "resolve";
       // A delegated answer names the automatic run the conductor set in its
       // environment, registered as running in .ospec/auto, and needs a turn
-      // end since the gate opened (REQ-idd-030, REQ-idd-031).
+      // end since the gate opened (REQ-idd-030, REQ-idd-031). The answer of
+      // the dialog of ospec-workflow-mod comes with the mark the mod sets in
+      // the environment of its own call (E1.82).
       const delegated = values.source === "delegated";
       return existing((state) =>
         recordGate(state, {
           id: values.gate,
           action,
           reason: values.reason,
-          answer: values.answer,
+          answer: values.stdin ? dialogAnswer.answer : values.answer,
           source: values.source,
           recordedAt: new Date().toISOString(),
+          dialog: process.env.OSPEC_GATE_DIALOG === "1",
+          shown: dialogAnswer.shown,
+          showing: (entry) => dialogView(state, entry),
           ...(delegated ? { run: process.env.OSPEC_AUTO_RUN, registered: runIsRunning(root, process.env.OSPEC_AUTO_RUN), turn: workspaceTurn(root) } : {}),
         }),
       );
@@ -1607,6 +1620,22 @@ function readKnowledgeRecords(root, state, destination) {
     if (heading) adrTitles.set(record, heading[1]);
   }
   return knowledgeRecords({ state, livingDoc, destination, adrTitles });
+}
+
+// The answer of the dialog of ospec-workflow-mod and what the dialog showed,
+// as JSON on standard input (E1.82): their free text never goes through the
+// arguments, which a batch file on the way (ospec.cmd, a shim of node) would
+// read again.
+function dialogInput() {
+  const needs = 'record gate --stdin needs {"answer": <text>, "shown": <text>} as JSON on standard input';
+  let input;
+  try {
+    input = JSON.parse(fs.readFileSync(0, "utf8"));
+  } catch (error) {
+    throw new UsageError(`${needs}: ${error.message}`);
+  }
+  if (input === null || typeof input !== "object" || typeof input.answer !== "string" || typeof input.shown !== "string") throw new UsageError(needs);
+  return { answer: input.answer, shown: input.shown };
 }
 
 // --- trust review on the bounded review lineage (REQ-idd-016) --------------

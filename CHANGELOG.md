@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- El mod ospec-workflow-mod abre en un diálogo de Claude Code el gate que queda abierto y registra la respuesta del usuario con la fuente nueva user-dialog, que el CLI acepta solo desde la llamada del mod (gate-dialog-provenance)
+
 ## [2.212.0] - 2026-12-18
 
 ### Added

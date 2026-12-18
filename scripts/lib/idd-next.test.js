@@ -24,6 +24,19 @@ function askedCoverage() {
     .map((entry) => (entry.category === "inputs" ? { category: "inputs", question: "¿Se admiten más de 200 caracteres?" } : entry));
 }
 
+test("[E1.82] the dialog's view of a gate names the change that replaces an abandoned one", () => {
+  const { dialogView } = require("./idd-next.js");
+  const { recordAbandon } = require("./idd-record.js");
+  const open = recordIntent(null, { change: "improve-login", kind: "docs", summary: "Fix a typo.", acceptance: "No typo.", ...NO_OPEN_FACTS }).state;
+  const view = (supersededBy) => {
+    const { state } = recordAbandon(open, { reason: "replaced", supersededBy, supersededKnown: true });
+    return JSON.parse(dialogView(state, state.gates.find((gate) => gate.id === "abandon" && gate.status === "open")));
+  };
+  assert.deepStrictEqual(view("next-login").slice(2), ["replaced", [], "next-login"]);
+  assert.notDeepStrictEqual(view("next-login"), view("other-login"));
+  assert.strictEqual(view(undefined)[4], null);
+});
+
 function answered(state) {
   return recordGate(state, { id: "open-facts", action: "resolve", answer: "No, 200 como máximo.", source: "user" }).state;
 }

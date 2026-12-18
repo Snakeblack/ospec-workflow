@@ -72,6 +72,7 @@ const REFUSALS = Object.freeze({
   "content-language": "declare delivery.language: es in idd/config.yaml, keeping its other keys: version 1 of the content contract takes only es",
   "counterproof-unmounted": { byDesign: "the CLI skips that counterproof with this reason, marked in the evidence and warned by run, check and close (E1.48); it never refuses a command" },
   "delegation-refused": `the gate waits for the user: end your turn with its questions and record their answer with ospec record gate --change <id> --gate <gate> --resolve ${ANSWER}; only an automatic run answers open-facts with --source delegated, once a turn ended and every question has a recommendation`,
+  "dialog-refused": `the gate waits for the user: end your turn with its questions and record their answer with ospec record gate --change <id> --gate <gate> --resolve ${ANSWER}, or --source user-unverified when it reached you relayed; only the dialog of the Claude Code mod ospec-workflow-mod records --source user-dialog`,
   "decisions-invalid":
     "fix the ADR header at the line the message names ('# NNNN. <title>', '- Status:' and '- Date:'), or give its decision a reason under '## Decisions' of the progress file",
   "evidence-conflict": { byDesign: CLI_ONLY },
@@ -85,6 +86,7 @@ const REFUSALS = Object.freeze({
   "facts-unasked":
     'run the record intent of ospec next --change <id> --json (ask-open-facts), with the --cite or --quote of at least one category turned into --open-fact <category>:"<question>" and the rest as recorded; ask the user the questions it opens, then close again',
   "gate-answer-required": `add the user's answer: ${ANSWER}, or --source user-unverified for a relayed one`,
+  "gate-changed": "the gate changed since the dialog showed it: it stays open for the user's answer in the chat; ask its questions again from ospec next --change <id>",
   "gate-conflict": `nothing to record: the gate keeps the answer it has; ${NEXT}`,
   "gate-managed-by-abandon": `ospec abandon --change <id> --reason "<why>" [--superseded-by <other change>] opens abandon, only when the user asked to give the change up; once open, resolve it with ospec record gate --change <id> --gate abandon --resolve ${ANSWER}`,
   "gate-managed-by-base": `ospec record base --change <id> --to <rev> --reason "<why>" opens base-moved; once open, resolve it with ospec record gate --change <id> --gate base-moved --resolve ${ANSWER}`,

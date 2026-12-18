@@ -48,6 +48,12 @@
     "reason": "Formatting or clearing a disk is blocked."
   },
   {
+    "action": "deny",
+    "flags": "i",
+    "pattern": "--source(?:=|[^\\S\\r\\n]+)[\"']?user-dialog(?![\\w-])|\\bOSPEC_GATE_DIALOG\\b(?:[\"'\\]]|[^\\S\\r\\n])*:?\\+?=|\\b(?:export|declare|typeset|local|readonly|read|set|setenv|setx|printf[^\\S\\r\\n]+-v|SetEnvironmentVariable)\\b[^\\r\\n;&|]*\\bOSPEC_GATE_DIALOG\\b|(?:^|[^\\w$])env:\\\\?OSPEC_GATE_DIALOG\\b",
+    "reason": "Only the ospec-workflow-mod dialog records a gate answer as user-dialog or sets OSPEC_GATE_DIALOG: record the user's answer with --source user, or user-unverified when it reached you relayed."
+  },
+  {
     "action": "ask",
     "flags": "i",
     "pattern": "\\b(?:npm|pnpm|yarn|bun)\\s+(?:install|add|i|ci)\\b",

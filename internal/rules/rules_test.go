@@ -118,6 +118,17 @@ func TestEvaluate_Deny(t *testing.T) {
 		{name: "argument list array of flags", command: "Start-Process powershell -ArgumentList @('-NoProfile','-Command','format D:')"},
 		{name: "rm -r -f /", command: "rm -r -f /"},
 		{name: "git push origin +main", command: "git push origin +main"},
+		// Rule 9 (E1.82): the source and the mark of the ospec-workflow-mod dialog.
+		{name: "source user-dialog", command: "ospec record gate --change x --gate open-facts --resolve --answer a --source user-dialog"},
+		{name: "source=user-dialog", command: "node scripts/ospec.js record gate --resolve --source='user-dialog' --answer a"},
+		{name: "mark before the command", command: "OSPEC_GATE_DIALOG=1 ospec record gate --change x --gate g --resolve"},
+		{name: "exported mark", command: "export OSPEC_GATE_DIALOG"},
+		{name: "fish mark", command: "set -gx OSPEC_GATE_DIALOG 1"},
+		{name: "csh mark", command: "setenv OSPEC_GATE_DIALOG 1"},
+		{name: "Windows mark", command: "setx OSPEC_GATE_DIALOG 1"},
+		{name: "PowerShell mark", command: `$env:OSPEC_GATE_DIALOG = "1"`},
+		{name: "PowerShell env drive", command: `New-Item -Path Env:\OSPEC_GATE_DIALOG -Value 1`},
+		{name: "default expansion", command: ": ${OSPEC_GATE_DIALOG:=1}"},
 	}
 
 	for _, tt := range tests {
@@ -227,6 +238,13 @@ func TestEvaluate_Allow(t *testing.T) {
 		{name: "runas with a domain user runs a formatter", command: `runas /user:CORP\admin "dotnet format C:\repo"`},
 		{name: "runas with a variable domain runs a formatter", command: `runas /user:%USERDOMAIN%\admin "dotnet format C:\repo"`},
 		{name: "doubled quote before a formatter", command: `cmd /c ""C:\tools\dotnet.exe" format C:\repo"`},
+		// E1.82: reading the mark, and the user's own sources, pass.
+		{name: "read the mark", command: "echo $OSPEC_GATE_DIALOG"},
+		{name: "search the mark", command: "grep -rn OSPEC_GATE_DIALOG scripts/"},
+		{name: "PowerShell reads the mark", command: "echo $env:OSPEC_GATE_DIALOG"},
+		{name: "unset the mark", command: "unset OSPEC_GATE_DIALOG"},
+		{name: "source user", command: "ospec record gate --change x --gate g --resolve --answer a --source user"},
+		{name: "source user-unverified", command: "ospec record gate --change x --gate g --resolve --answer a --source user-unverified"},
 	}
 
 	for _, tt := range tests {

@@ -15,6 +15,7 @@ const {
   DECISIONS_ROOT,
   DELEGABLE_GATES,
   DELEGATED_SOURCE,
+  DIALOG_SOURCE,
   GATED_IMPACTS,
   GATES,
   GATE_SOURCES,
@@ -359,10 +360,21 @@ function requireGateSource(source) {
   if (!GATE_SOURCES.includes(source)) refuse("invalid-source", `gate source must be one of ${GATE_SOURCES.join(", ")}`);
 }
 
-// What only the user's answer settles refuses a delegated one (REQ-idd-030).
+// What only the user's answer settles refuses a delegated one (REQ-idd-030),
+// and what the user answers in text refuses the dialog's (E1.82).
 function requireUserSource(source, what) {
   if (source === DELEGATED_SOURCE) refuse("delegation-refused", `${what} takes only the user's answer: a delegated answer resolves only ${DELEGABLE_GATES.join(", ")}`);
+  if (source === DIALOG_SOURCE) refuse("dialog-refused", `${what} takes the user's answer in text: the dialog of ospec-workflow-mod answers only record gate --resolve`);
   if (!USER_SOURCES.includes(source)) refuse("invalid-source", `the user's answer comes from one of ${USER_SOURCES.join(", ")}`);
+}
+
+// The dialog of the Claude Code mod ospec-workflow-mod records its answer
+// with OSPEC_GATE_DIALOG=1 in the environment of its own ospec call, never in
+// the session's (E1.82); `dialog` says whether the call has that mark.
+function requireDialog(dialog) {
+  if (dialog !== true) {
+    refuse("dialog-refused", "only the dialog of the Claude Code mod ospec-workflow-mod records --source user-dialog, under OSPEC_GATE_DIALOG=1 in the environment of its own ospec call");
+  }
 }
 
 function recordSignal(state, { id, reason, source } = {}) {
@@ -417,7 +429,7 @@ function recordRisk(state, { level, reason } = {}) {
   return { state: next, changed: true };
 }
 
-function recordGate(state, { id, action, reason, answer, source, recordedAt, run, registered, turn } = {}) {
+function recordGate(state, { id, action, reason, answer, source, recordedAt, run, registered, turn, dialog, shown, showing } = {}) {
   requireOpen(state);
   if (!GATES.includes(id)) refuse("unknown-gate", `unknown gate: ${id}`);
   if (id === "ambiguous-intent") {
@@ -471,6 +483,7 @@ function recordGate(state, { id, action, reason, answer, source, recordedAt, run
     if (source === DELEGATED_SOURCE) return resolveDelegated(state, index, { id, answer, run, registered, turn, recordedAt });
     if (!answer || !source) refuse("gate-answer-required", `resolving ${id} needs the user's answer and its source`);
     requireGateSource(source);
+    if (source === DIALOG_SOURCE) requireDialog(dialog);
     if (!existing) refuse("gate-not-open", `gate ${id} is not open`);
     if (existing.status === "resolved") {
       // An answer the turn fence recorded user-unverified keeps the source it
@@ -480,6 +493,12 @@ function recordGate(state, { id, action, reason, answer, source, recordedAt, run
       refuse("gate-conflict", existing.answer === answer
         ? `gate ${id} is already resolved with the same answer from source ${declared}`
         : `gate ${id} is already resolved with a different answer`);
+    }
+    // The dialog's answer approves what the dialog showed: the record names it
+    // (`shown`), and `showing` gives what next shows of the gate now, in the
+    // same locked write, so a change in between widens nothing (E1.82).
+    if (source === DIALOG_SOURCE && (typeof shown !== "string" || typeof showing !== "function" || shown !== showing(existing))) {
+      refuse("gate-changed", `gate ${id} is not what the dialog showed: its question, reason, questions or replacement changed since, or the record names nothing it showed`);
     }
     const next = structuredClone(state);
     const gate = next.gates[index];

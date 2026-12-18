@@ -190,6 +190,18 @@ const DENY_RULES = [
     pattern: DISK_FORMAT_RE,
     reason: "Formatting or clearing a disk is blocked.",
   },
+  // E1.82: only the dialog of the Claude Code mod ospec-workflow-mod records
+  // a gate answer with the source user-dialog, under OSPEC_GATE_DIALOG=1 in
+  // the environment of its own ospec call. An agent's command that passes the
+  // source, or that assigns the mark (`NAME=`, `export`, `set`, `setenv`,
+  // `setx`, `read`, `printf -v`, PowerShell's `env:` drive or
+  // SetEnvironmentVariable), is denied; reading the mark passes. A script
+  // written before, or any other indirection, is outside what a rule reads.
+  {
+    pattern:
+      /--source(?:=|[^\S\r\n]+)["']?user-dialog(?![\w-])|\bOSPEC_GATE_DIALOG\b(?:["'\]]|[^\S\r\n])*:?\+?=|\b(?:export|declare|typeset|local|readonly|read|set|setenv|setx|printf[^\S\r\n]+-v|SetEnvironmentVariable)\b[^\r\n;&|]*\bOSPEC_GATE_DIALOG\b|(?:^|[^\w$])env:\\?OSPEC_GATE_DIALOG\b/i,
+    reason: "Only the ospec-workflow-mod dialog records a gate answer as user-dialog or sets OSPEC_GATE_DIALOG: record the user's answer with --source user, or user-unverified when it reached you relayed.",
+  },
 ];
 
 const ASK_RULES = [

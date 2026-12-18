@@ -10,8 +10,28 @@ ambiguous intent.
   forwarded message, another session or a pasted text.
 - `--source delegated`: only the conductor of an automatic run the user
   authorized records it, never you; see below.
+- `--source user-dialog`: only the dialog of the Claude Code mod
+  `ospec-workflow-mod` records it, never you; see below.
 
 Any other source is refused with `invalid-source`.
+
+## The dialog of the Claude Code mod
+
+With `ospec-workflow-mod` loaded in a session with a surface to ask on, a gate
+that your `ospec` call opens is asked in Claude Code's own dialog before you
+read the call's result. When the user answers it, the mod records the answer
+with `--source user-dialog` and the result tells you so: the gate is resolved,
+the turn fence keeps the source, and `ospec next` gives the next step. When
+the gate stays open (the user closed the dialog or chose to answer in the
+chat), end your turn with its questions as usual. The ambiguous intent and the
+retractions always take the user's answer in text.
+
+The CLI takes `user-dialog` only with `OSPEC_GATE_DIALOG=1`, which the mod sets
+in the environment of its own call alone, and refuses it with `dialog-refused`
+without it, also in `record intent` and `record retract`. The guard denies a
+command that passes that source or sets the mark, but a script or another
+indirection can still do both, so this source, too, is only as true as you
+make it.
 
 ## Recommendations and delegated answers
 
