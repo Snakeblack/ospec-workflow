@@ -1,0 +1,88 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-rethinking-practices",
+  "mode": "idd",
+  "status": "abandoned",
+  "intent": {
+    "request": "https://claude.dev/blog/rethinking-claude-code-best-practices/ debemos aprender de esto y aplicarlo al harness",
+    "requested_at": "2026-12-18T16:10:39.406Z",
+    "kind": "docs",
+    "summary": "Llevar al roadmap lo que sale de contrastar ospec con el artículo «Rethinking Claude Code best practices»: guard de ficheros del CLI también frente a Bash, comprobación del guard en ospec auto con Claude, gate sobre la superficie de los checks, sandbox en ospec auto, minado del archivo de cambios y ajustes a E4.18 y E1.28",
+    "acceptance": "harness-evolution.md tiene los ítems nuevos con la fila o la garantía que mueven, colocados en el orden y en el diagrama, y las fichas ampliadas; un análisis fechado en docs/analysis/ recoge la evidencia con rutas y líneas"
+  },
+  "facts": {
+    "open": [
+      "¿Qué entra? a) E1.158 cli-owned-shell-guard (bug: el guard de state.yaml, idd/archive, recibos y turnos no ve Bash); b) E1.159 auto-claude-guard-check (bug: ospec auto con Claude no comprueba que el guard está activo, los otros tres hosts sí); c) E1.160 check-surface-gate; d) E1.161 auto-sandbox; e) E3.10 archive-retro; f) E1.162 settings-deny-backstop; g) E1.163 smoke-check-proposal; h) E4.18 mide también los cambios standard sin revisor; i) E1.28 añade No Model Attribution a los checks requeridos; j) regla: repetir la auditoría de E4.19 al cambiar el modelo por defecto de un target",
+      "¿Dónde van? a y b a la cabeza del orden, delante de la superficie de edición de E4.13; c, d, f y g al final del bloque C, detrás de E1.154; e detrás de E3.7",
+      "¿E1.160 protege los checks con un gate como checks-changed, que decide el CLI en los 7 targets y deja editar con permiso, o con deny rules en .claude/settings.json como el artículo, solo en Claude y bloqueando también las ediciones legítimas?",
+      "¿Se añade un gate en el que el usuario lee los tests en rojo antes de construir, o basta E1.83, que deriva las pruebas del pedido congelado con un verificador independiente?",
+      "¿ospec-workflow añade CODEOWNERS sobre .github/, hooks/ y scripts/check.js, aunque con un solo mantenedor exigir code owner bloquea sus propias PR?",
+      "¿Una verificación en CI de la evidencia de ospec para proyectos consumidores, lo único que se cumple en sesiones en la nube o sin hooks, entra como E5.x por demanda o queda fuera?",
+      "¿La evidencia va en un análisis fechado en docs/analysis/ o solo en las fichas del roadmap?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/analysis/2026-12-18-rethinking-best-practices.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1328
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "pending",
+      "evidence": []
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1328,
+      "answer": "¿Qué entra? a) E1.158 cli-owned-shell-guard (bug: el guard de state.yaml, idd/archive, recibos y turnos no ve Bash); b) E1.159 auto-claude-guard-check (bug: ospec auto con Claude no comprueba que el guard está activo, los otros tres hosts sí); c) E1.160 check-surface-gate; d) E1.161 auto-sandbox; e) E3.10 archive-retro; f) E1.162 settings-deny-backstop; g) E1.163 smoke-check-proposal; h) E4.18 mide también los cambios standard sin revisor; i) E1.28 añade No Model Attribution a los checks requeridos; j) regla: repetir la auditoría de E4.19 al cambiar el modelo por defecto de un target → Yes\n¿Dónde van? a y b a la cabeza del orden, delante de la superficie de edición de E4.13; c, d, f y g al final del bloque C, detrás de E1.154; e detrás de E3.7 → Yes\n¿E1.160 protege los checks con un gate como checks-changed, que decide el CLI en los 7 targets y deja editar con permiso, o con deny rules en .claude/settings.json como el artículo, solo en Claude y bloqueando también las ediciones legítimas? → Yes\n¿Se añade un gate en el que el usuario lee los tests en rojo antes de construir, o basta E1.83, que deriva las pruebas del pedido congelado con un verificador independiente? → Yes\n¿ospec-workflow añade CODEOWNERS sobre .github/, hooks/ y scripts/check.js, aunque con un solo mantenedor exigir code owner bloquea sus propias PR? → Yes\n¿Una verificación en CI de la evidencia de ospec para proyectos consumidores, lo único que se cumple en sesiones en la nube o sin hooks, entra como E5.x por demanda o queda fuera? → Yes\n¿La evidencia va en un análisis fechado en docs/analysis/ o solo en las fichas del roadmap? → Yes",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-18T19:47:05.281Z",
+      "resolved_turn": 1328
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "Cuatro preguntas de open-facts tenían dos opciones, y «Yes» no elige ninguna. ¿Se resuelven con lo recomendado? (3) E1.160 protege los checks con un gate como checks-changed, que decide el CLI en los 7 targets, y no con deny rules solo de Claude. (4) No se añade un gate para leer los tests en rojo, porque basta E1.83, que deriva las pruebas del pedido congelado con un verificador independiente. (6) La verificación en CI de la evidencia de ospec entra como E5.17, por demanda, al final del bloque E. (7) La evidencia va en un análisis fechado en docs/analysis/. Corrección sobre la 5: CODEOWNERS solo bloquea si el ruleset exige revisión de code owner, así que entra en E1.28 sin esa exigencia.",
+      "opened_turn": 1328,
+      "answer": "Cuatro preguntas de open-facts tenían dos opciones, y «Yes» no elige ninguna. ¿Se resuelven con lo recomendado? (3) E1.160 protege los checks con un gate como checks-changed, que decide el CLI en los 7 targets, y no con deny rules solo de Claude. (4) No se añade un gate para leer los tests en rojo, porque basta E1.83, que deriva las pruebas del pedido congelado con un verificador independiente. (6) La verificación en CI de la evidencia de ospec entra como E5.17, por demanda, al final del bloque E. (7) La evidencia va en un análisis fechado en docs/analysis/. Corrección sobre la 5: CODEOWNERS solo bloquea si el ruleset exige revisión de code owner, así que entra en E1.28 sin esa exigencia. → Yes",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-18T20:55:02.934Z",
+      "resolved_turn": 1330
+    },
+    {
+      "id": "abandon",
+      "status": "resolved",
+      "reason": "El usuario pide rehacerlo desde el principio cuando el diálogo de gates del mod pregunte con opciones, recomendación y porqué: sus respuestas Yes a preguntas de dos opciones no eligieron nada",
+      "opened_turn": 1330,
+      "answer": "hagamos las cosas bien desde el principio, el cambio actual lo abandonaremos y empezaremos de nuevo, con lo corregido y bien",
+      "source": "user-unverified",
+      "resolved_at": "2026-12-18T20:55:16.446Z",
+      "resolved_turn": 1330,
+      "declared_source": "user",
+      "unverified_reason": "no turn ended between the gate's opening and the answer"
+    }
+  ],
+  "evidence": [],
+  "base": "a23274e04b8c337a49d0bcd55fac664789b27a36",
+  "abandoned": {
+    "at": "2026-12-18T20:55:16.446Z",
+    "reason": "El usuario pide rehacerlo desde el principio cuando el diálogo de gates del mod pregunte con opciones, recomendación y porqué: sus respuestas Yes a preguntas de dos opciones no eligieron nada"
+  }
+}
