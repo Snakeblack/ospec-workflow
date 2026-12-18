@@ -1,0 +1,224 @@
+{
+  "schema": "idd-state/v1",
+  "change": "claude-mod-band-follow-ups",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Haz como un cambio IDD con id claude-mod-band-follow-ups (kind bug) los dos seguimientos que deja el cambio cerrado claude-mod-change-band (E1.81) al final de idd/archive/2026-12-17-claude-mod-change-band/change.md, y regístralo como su seguimiento con ospec record completes --of claude-mod-change-band, porque E1.81 sigue bajo [Unreleased] y van en la misma PR. (1) Con exactamente cuatro avisos nuevos en una lectura, mods/claude/ospec-workflow-mod/hooks/register.ts da tres y después ospec: 1 more gates opened or checks failed: con uno de más tiene que salir ese cuarto aviso, y la línea con la cuenta solo aparece desde dos de más. (2) Si un juez por encima del mod empieza a rechazar ospec-workflow solo en una recarga posterior y sin llamar a next(e), el hook plugin.register no ve ese registro y la raíz de la admisión anterior se queda en $.state (ospec-workflow-mod/root), así que el mod puede ejecutar el scripts/ospec.js de un plugin que la sesión ya no carga. Busca en la API de mods de Claude Code (skill plugin-authoring y sus tipos, solo como referencia; lo que uses tiene que existir en 2.1.346, la instalada, y en 2.1.337, la que fija el CI) cómo confirmar antes de ejecutarlo que ospec-workflow sigue cargado con esa raíz, y pruébalo en vivo como hizo E1.81 (sección 10 de docs/target-capabilities.md) con claude -p --plugin-dir y un mod juez. Si la API no deja confirmarlo, documenta el límite en esa sección 10 y en el comentario del hook. El código vive en mods/claude/ospec-workflow-mod/, nunca en la carpeta de mods de la sesión; sus tests van con claude plugin test. Para las pruebas usa cada vez una carpeta nueva de mktemp -d y no borres carpetas con rm -rf, que el guard lo para.",
+    "requested_at": "2026-12-18T00:03:33.826Z",
+    "kind": "bug",
+    "summary": "Seguimientos de E1.81 en el mod ospec-workflow-mod: el cuarto aviso de una lectura sale en vez de «1 more», y el mod confirma que ospec-workflow sigue cargado antes de ejecutar su scripts/ospec.js",
+    "acceptance": "Con 4 avisos nuevos en una lectura salen los 4 y ninguna línea de cuenta; desde 5 salen 3 y «ospec: N more gates opened or checks failed» con N>=2. El mod no ejecuta node <root>/scripts/ospec.js si engine.plugins no lista ospec-workflow como cargado, probado con claude plugin test y en vivo con claude -p --plugin-dir y un mod juez que rechaza solo en la recarga sin next(e); lo que la API no deja confirmar (la raíz) queda documentado en la sección 10 de docs/target-capabilities.md y en el comentario del hook"
+  },
+  "facts": {
+    "open": [
+      "La API (engine.plugins, en 2.1.337 y 2.1.346) da nombre, scope y estado de cada plugin cargado, pero no su raíz. ¿Basta con que liste ospec-workflow para ejecutar <root>/scripts/ospec.js (a), o además hay que guardar la provenance que vio plugin.register y casarla con el scope (b)?",
+      "Si engine.plugins no se puede leer (undefined porque el host no lo sirve, o un mod por encima rechaza el state.get), ¿el mod no ejecuta scripts/ospec.js y la banda queda vacía cuando ospec no está en el PATH (a, falla cerrado), o lo ejecuta como hoy (b, falla abierto)?",
+      "¿Una entrada de ospec-workflow con state 'failed' (activado pero con un error) cuenta como cargada para ejecutar su scripts/ospec.js (b), o solo 'enabled' (a)?",
+      "¿Dónde se comprueba? (a) leyendo engine.plugins justo antes de cada ejecución de reserva, sin borrar la raíz guardada; (b) un hook state.set sobre engine.plugins que borra la raíz cuando ospec-workflow desaparece; (c) los dos.",
+      "Queda un hueco que la API no cierra: si un juez por encima admite sin next(e) una copia de ospec-workflow de otra carpeta, la lista dice cargado y la raíz guardada es la vieja. ¿Se documenta como límite en la sección 10 y en el comentario del hook (a), o además se comprueba con $.fs que <root>/.claude-plugin/plugin.json sigue diciendo ospec-workflow (b)?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/target-capabilities.md",
+      "mods/claude/ospec-workflow-mod/hooks/register.ts",
+      "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+      "openspec/specs/install/spec.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Antes de ejecutar node <root>/scripts/ospec.js, el mod lee $.state.get({ plugin: 'engine', key: 'plugins' }) (EngineState, igual en 2.1.337 y 2.1.346) y solo ejecuta si hay una entrada name 'ospec-workflow' con state 'enabled'; con undefined, sin entrada, otro estado o un state.get rechazado no ejecuta (falla cerrado) y no borra la raíz guardada",
+      "engine.plugins refleja el veredicto final de todos los jueces de plugin.register, también el de un juez por encima que rechaza sin next(e); no trae raíz, así que una copia de ospec-workflow de otra carpeta admitida por un juez por encima sin next(e) queda como límite documentado en la sección 10 de docs/target-capabilities.md y en el comentario del hook",
+      "Avisos por lectura: con hasta 4 nuevos salen todos; desde 5 salen 3 y una línea con la cuenta del resto, que así siempre es 2 o más",
+      "La lectura de engine.plugins cubre también al juez por encima que rechaza después de su propio next(e) (probado en vivo en 2.1.337 y 2.1.346), así que la documentación deja de pedir a una política por encima que rechace sin next(e); solo a la que admite ospec-workflow sin next(e) le pide rechazar también ospec-workflow-mod"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1285
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1285
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1286
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "opened_turn": 1285,
+      "recommendations": [
+        {
+          "question": "La API (engine.plugins, en 2.1.337 y 2.1.346) da nombre, scope y estado de cada plugin cargado, pero no su raíz. ¿Basta con que liste ospec-workflow para ejecutar <root>/scripts/ospec.js (a), o además hay que guardar la provenance que vio plugin.register y casarla con el scope (b)?",
+          "answer": "(a) Basta con que engine.plugins liste ospec-workflow: la lista refleja el veredicto final de todos los jueces, y casar provenance con scope solo cubre una parte del caso de otra carpeta y añade estado que guardar."
+        },
+        {
+          "question": "Si engine.plugins no se puede leer (undefined porque el host no lo sirve, o un mod por encima rechaza el state.get), ¿el mod no ejecuta scripts/ospec.js y la banda queda vacía cuando ospec no está en el PATH (a, falla cerrado), o lo ejecuta como hoy (b, falla abierto)?",
+          "answer": "(a) Falla cerrado: sin poder confirmar que ospec-workflow sigue cargado, el mod no ejecuta su scripts/ospec.js; el ospec del PATH sigue funcionando."
+        },
+        {
+          "question": "¿Una entrada de ospec-workflow con state 'failed' (activado pero con un error) cuenta como cargada para ejecutar su scripts/ospec.js (b), o solo 'enabled' (a)?",
+          "answer": "(a) Solo 'enabled': un plugin en 'failed' puede estar cargado a medias, y la reserva no debe ejecutar su código."
+        },
+        {
+          "question": "¿Dónde se comprueba? (a) leyendo engine.plugins justo antes de cada ejecución de reserva, sin borrar la raíz guardada; (b) un hook state.set sobre engine.plugins que borra la raíz cuando ospec-workflow desaparece; (c) los dos.",
+          "answer": "(a) Leer engine.plugins justo antes de cada ejecución de reserva, sin borrar la raíz: comprueba en el momento que importa y no añade un segundo hook."
+        },
+        {
+          "question": "Queda un hueco que la API no cierra: si un juez por encima admite sin next(e) una copia de ospec-workflow de otra carpeta, la lista dice cargado y la raíz guardada es la vieja. ¿Se documenta como límite en la sección 10 y en el comentario del hook (a), o además se comprueba con $.fs que <root>/.claude-plugin/plugin.json sigue diciendo ospec-workflow (b)?",
+          "answer": "(a) Documentarlo como límite en la sección 10 y en el comentario del hook: $.fs solo confirma que la carpeta existe, no que esa copia sea la cargada."
+        }
+      ],
+      "answer": "La API (engine.plugins, en 2.1.337 y 2.1.346) da nombre, scope y estado de cada plugin cargado, pero no su raíz. ¿Basta con que liste ospec-workflow para ejecutar <root>/scripts/ospec.js (a), o además hay que guardar la provenance que vio plugin.register y casarla con el scope (b)? → (a) Basta con que engine.plugins liste ospec-workflow: la lista refleja el veredicto final de todos los jueces, y casar provenance con scope solo cubre una parte del caso de otra carpeta y añade estado que guardar.\nSi engine.plugins no se puede leer (undefined porque el host no lo sirve, o un mod por encima rechaza el state.get), ¿el mod no ejecuta scripts/ospec.js y la banda queda vacía cuando ospec no está en el PATH (a, falla cerrado), o lo ejecuta como hoy (b, falla abierto)? → (a) Falla cerrado: sin poder confirmar que ospec-workflow sigue cargado, el mod no ejecuta su scripts/ospec.js; el ospec del PATH sigue funcionando.\n¿Una entrada de ospec-workflow con state 'failed' (activado pero con un error) cuenta como cargada para ejecutar su scripts/ospec.js (b), o solo 'enabled' (a)? → (a) Solo 'enabled': un plugin en 'failed' puede estar cargado a medias, y la reserva no debe ejecutar su código.\n¿Dónde se comprueba? (a) leyendo engine.plugins justo antes de cada ejecución de reserva, sin borrar la raíz guardada; (b) un hook state.set sobre engine.plugins que borra la raíz cuando ospec-workflow desaparece; (c) los dos. → (a) Leer engine.plugins justo antes de cada ejecución de reserva, sin borrar la raíz: comprueba en el momento que importa y no añade un segundo hook.\nQueda un hueco que la API no cierra: si un juez por encima admite sin next(e) una copia de ospec-workflow de otra carpeta, la lista dice cargado y la raíz guardada es la vieja. ¿Se documenta como límite en la sección 10 y en el comentario del hook (a), o además se comprueba con $.fs que <root>/.claude-plugin/plugin.json sigue diciendo ospec-workflow (b)? → (a) Documentarlo como límite en la sección 10 y en el comentario del hook: $.fs solo confirma que la carpeta existe, no que esa copia sea la cargada.",
+      "source": "delegated",
+      "run": "auto-20261217-235520",
+      "resolved_at": "2026-12-18T00:03:55.448Z",
+      "resolved_turn": 1286
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-18T00:07:29.087Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-18T00:12:37.109Z",
+      "detail": {
+        "tree": "sha256:149e5ef9441fbfccf05c60935eaa775ebc2d4a790d095375a89cfa9e934c9045",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-18T00:13:18.485Z"
+    }
+  ],
+  "base": "27eaea4acb1db5e04ee5c86b0dcbd5ff1601eaa2",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "claude plugin test mods/claude/ospec-workflow-mod",
+      "exit_code": 1,
+      "output_sha256": "sha256:bbc6856c9fda05b5a154a5b4c3c05ef90beabbcc21d6d8bb4e39b985377490ea",
+      "tree": "sha256:8bf669e4612731205f3fa4a69d1d76f9e2fcab75dab989765a904822b20ca911",
+      "recorded_at": "2026-12-18T00:06:43.759Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "claude plugin test mods/claude/ospec-workflow-mod",
+      "exit_code": 0,
+      "output_sha256": "sha256:c8223d26c8f49396e714ddae69f6657ed693e7aa1dbfd97efb6bd6874ac73194",
+      "tree": "sha256:a999806ad2a008282aef6a9911ecc08b4da699e8a0348cc2f023cbc280544940",
+      "recorded_at": "2026-12-18T00:07:29.087Z",
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "27eaea4acb1db5e04ee5c86b0dcbd5ff1601eaa2",
+      "mount": "sha256:57779e44f5560ccf465b1318e65240be9eea4a5587cd979bc0597343024ff906",
+      "command": "claude plugin test mods/claude/ospec-workflow-mod",
+      "exit_code": 1,
+      "output_sha256": "sha256:ddb33cc7d78ff1f92bf4d0eeecbf6cc7943060ca18af857977acca2a367ae78a",
+      "tree": "sha256:a999806ad2a008282aef6a9911ecc08b4da699e8a0348cc2f023cbc280544940",
+      "recorded_at": "2026-12-18T00:07:29.087Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "27eaea4acb1db5e04ee5c86b0dcbd5ff1601eaa2",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "claude plugin test mods/claude/ospec-workflow-mod",
+      "exit_code": 0,
+      "output_sha256": "sha256:380096c0ded04ede68d9530f99372afca16a543bf314aa145d44817d324f4b02",
+      "tree": "sha256:a999806ad2a008282aef6a9911ecc08b4da699e8a0348cc2f023cbc280544940",
+      "recorded_at": "2026-12-18T00:07:29.087Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fddb632382bf52d6a703f789afe8c4c3d08f38b78a98f8b65779378a72143858",
+      "tree": "sha256:149e5ef9441fbfccf05c60935eaa775ebc2d4a790d095375a89cfa9e934c9045",
+      "recorded_at": "2026-12-18T00:12:37.109Z",
+      "tests": 5558,
+      "tests_passed": 5552,
+      "tests_skipped": 6
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(claude): cuarto aviso y reserva de ospec solo con ospec-workflow cargado en el mod (E1.81)",
+    "body": "Seguimientos de E1.81 en ospec-workflow-mod.\n\nCon exactamente cuatro avisos nuevos en una lectura, el mod daba tres y «1 more». Ahora salen hasta cuatro y, desde cinco, tres y una línea con la cuenta del resto, que siempre es de dos o más.\n\nUn juez por encima del mod que rechazaba ospec-workflow solo en una recarga y sin next(e), o después de su propio next(e), dejaba en el estado la raíz de la admisión anterior, y el mod podía ejecutar el scripts/ospec.js de un plugin que la sesión ya no carga. Antes de esa ejecución de reserva, el mod lee ahora la lista engine.plugins, que recoge el veredicto final de todos los jueces, y solo ejecuta si lista ospec-workflow como enabled; sin la lista o con la lectura rechazada no ejecuta. La lista no da la raíz: una copia de otra carpeta admitida sin next(e) por un juez por encima queda como límite documentado.\n\nProbado con claude plugin test y en vivo con claude -p, /reload-plugins y un mod juez en 2.1.337 y 2.1.346; la sección 10 de docs/target-capabilities.md recoge los resultados."
+  },
+  "completes": "claude-mod-change-band",
+  "closed_at": "2026-12-18T00:13:18.485Z"
+}

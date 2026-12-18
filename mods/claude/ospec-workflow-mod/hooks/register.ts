@@ -9,13 +9,17 @@ const BAND = { plugin: 'ospec-workflow-mod', key: 'band' } as const
 // The folder of the ospec-workflow plugin the session loaded, kept in the
 // session's state, since a reload of this mod does not see it load again.
 const ROOT = { plugin: 'ospec-workflow-mod', key: 'root' } as const
+// The plugins as the session last loaded them, after every plugin.register
+// hook has judged them: the engine's own value, with no folder.
+const PLUGINS = { plugin: 'engine', key: 'plugins' } as const
 const MAIN_PLUGIN = 'ospec-workflow'
 const STATUS = ['ospec', 'status', '--json']
 const STATUS_TIMEOUT_MS = 10_000
 const MAX_ROWS = 3
-// The notices of one read, past which one more gives the count: the band and
-// ospec status show the rest.
-const MAX_NOTICES = 3
+// The notices of one read: up to four and, past four, three and one with the
+// count of the rest, which so is never of one. The band and ospec status show
+// the rest.
+const MAX_NOTICES = 4
 // A Bash command that runs the CLI: ospec, bin/ospec, ospec.cmd or
 // scripts/ospec.js, alone or after a path.
 const RUNS_OSPEC = /(?:^|[\s;&|(`])(?:[^\s;&|()`'"]*[\\/])?ospec(?:\.js|\.cmd)?(?=$|[\s;&|)`])/
@@ -100,15 +104,31 @@ async function notify($: EngineInterface, text: string): Promise<void> {
 // another was asked for meanwhile. register starts it anew at each load.
 const memory: { known: Set<string> | null; reading: Promise<void> | null; again: boolean } = { known: null, reading: null, again: false }
 
+// Whether the session still has ospec-workflow loaded and on, by the engine's
+// list, which holds the final verdict of every plugin.register hook: also of
+// a judge above the mod that refuses it at a reload without calling next(e),
+// which the mod's own hook never hears. The list gives no folder (see the
+// plugin.register hook). A list the host does not serve, or a read a mod above
+// refuses, counts as not loaded.
+async function isLoaded($: EngineInterface): Promise<boolean> {
+  try {
+    const { value: plugins } = await $.state.get(PLUGINS)
+    return Array.isArray(plugins) && plugins.some(plugin => plugin.name === MAIN_PLUGIN && plugin.state === 'enabled')
+  } catch {
+    return false
+  }
+}
+
 // The status from the ospec of the PATH and, when that one cannot run, from
-// the ospec-workflow plugin by node, as its bin/ospec runs it: the Bash tool
-// gets that bin/ at the end of its PATH, the processes of a mod do not.
+// the ospec-workflow plugin by node, as its bin/ospec runs it, while the
+// session has it loaded: the Bash tool gets that bin/ at the end of its PATH,
+// the processes of a mod do not. The folder kept stays for a later read.
 async function readStatus($: EngineInterface): Promise<string> {
   try {
     return (await $.process.run(STATUS, { timeoutMs: STATUS_TIMEOUT_MS })).stdout
   } catch (error) {
     const { value: root } = await $.state.get(ROOT)
-    if (!root) throw error
+    if (!root || !(await isLoaded($))) throw error
     return (await $.process.run(['node', `${root}/scripts/ospec.js`, ...STATUS.slice(1)], { timeoutMs: STATUS_TIMEOUT_MS })).stdout
   }
 }
@@ -126,8 +146,9 @@ async function read($: EngineInterface): Promise<void> {
   const { known } = memory
   if (known) {
     const fresh = [...found].filter(([key]) => !known.has(key)).map(([, text]) => text)
-    for (const text of fresh.slice(0, MAX_NOTICES)) await notify($, text)
-    if (fresh.length > MAX_NOTICES) await notify($, `ospec: ${fresh.length - MAX_NOTICES} more gates opened or checks failed`)
+    const shown = fresh.length > MAX_NOTICES ? fresh.slice(0, MAX_NOTICES - 1) : fresh
+    for (const text of shown) await notify($, text)
+    if (shown.length < fresh.length) await notify($, `ospec: ${fresh.length - shown.length} more gates opened or checks failed`)
   }
   memory.known = new Set(found.keys())
 }
@@ -168,7 +189,11 @@ export const register: Register = on => {
   // folder counts once the plugins beneath have admitted ospec-workflow; one
   // they refuse starts nothing of its own, so its registration, at a load or
   // a reload, takes back the folder kept before and the mod runs nothing of it.
-  // A judge above the mod that refuses after its own next(e) is not seen here.
+  // A judge above the mod is not seen here: one that refuses after its own
+  // next(e), or without calling it at a reload, leaves the folder kept, and
+  // isLoaded keeps the mod from running it while the engine does not list
+  // ospec-workflow on. The engine's list names no folder: a copy from another
+  // folder that such a judge admits without next(e) passes for the one kept.
   on('plugin.register', async ($, e, next) => {
     const verdict = await next(e)
     if (e.name === MAIN_PLUGIN) {

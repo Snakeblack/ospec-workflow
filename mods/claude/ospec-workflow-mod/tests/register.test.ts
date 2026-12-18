@@ -222,7 +222,30 @@ test('a gate that opens and a check that starts failing give one notice each', a
   expect(seen.toasts).toEqual([])
 })
 
-test('past three notices a read gives one more with the count', async ($, on) => {
+test('a read gives up to four notices, and past four three and one with the count of the rest', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  await $.session.start(SESSION)
+  await clock.settle()
+  const read = async (failing: string[]) => {
+    seen.status = status(change('a-change', { failing_checks: failing }))
+    await $.turn.complete(TURN)
+    await clock.settle()
+  }
+  const checks = ['c1', 'c2', 'c3', 'c4', 'c5']
+  await read(checks.slice(0, 4))
+  expect(seen.notified).toEqual(checks.slice(0, 4).map(check => `ospec: check ${check} failed on a-change`))
+  await read([])
+  await read(checks)
+  expect(seen.notified.slice(4)).toEqual([
+    'ospec: check c1 failed on a-change',
+    'ospec: check c2 failed on a-change',
+    'ospec: check c3 failed on a-change',
+    'ospec: 2 more gates opened or checks failed',
+  ])
+})
+
+test('past four notices a read gives three and one more with the count', async ($, on) => {
   const clock = mock.clock(on)
   const seen = world(on)
   await $.session.start(SESSION)
@@ -276,18 +299,33 @@ for (const [name, answer] of [
   })
 }
 
+type Plugins = Array<{ name: string; scope: string; state: 'enabled' | 'disabled' | 'failed' }> | undefined
+const LOADED: Plugins = [
+  { name: 'ospec-workflow-mod', scope: 'user', state: 'enabled' },
+  { name: 'ospec-workflow', scope: 'user', state: 'enabled' },
+]
+
 // The session's state as the engine keeps it, seeded with the folder of the
 // ospec-workflow plugin that the mod's plugin.register hook keeps when that
-// plugin loads; claude plugin test raises no plugin.register.
+// plugin loads, and with the plugins the engine lists as loaded (its own
+// value `plugins`), or a refusal to read them; claude plugin test raises no
+// plugin.register.
 function stateWith(on: On, root: string) {
+  const engine: { plugins: Plugins | { deny: string } } = { plugins: LOADED }
   const values = new Map<string, unknown>([['root', root]])
   let version = 0
-  on('state.get', ($, e) => ({ value: { value: values.get(e.key), version } }))
+  on('state.get', ($, e) => {
+    if (e.plugin !== 'engine') return { value: { value: e.plugin === PLUGIN ? values.get(e.key) : undefined, version } }
+    const { plugins } = engine
+    if (plugins && 'deny' in plugins) return plugins
+    return { value: { value: e.key === 'plugins' ? plugins : undefined, version: 1 } }
+  })
   on('state.set', ($, e) => {
     values.set(e.key, e.value)
     version += 1
     return { value: { isSet: true, version } }
   })
+  return engine
 }
 
 test('without ospec on the PATH the band reads the status from the ospec-workflow plugin', async ($, on) => {
@@ -311,6 +349,44 @@ test('without ospec on the PATH the band reads the status from the ospec-workflo
   await clock.settle()
   expect(seen.runs.slice(2).map(run => run.argv)).toEqual([['ospec', 'status', '--json']])
 })
+
+// A judge above the mod that refuses ospec-workflow at a reload without
+// calling next(e) leaves the folder kept before: the engine's list of plugins
+// is what says whether the plugin is still loaded.
+for (const [name, plugins] of [
+  ['no list of plugins', undefined],
+  ['a list without ospec-workflow', [{ name: 'ospec-workflow-mod', scope: 'user', state: 'enabled' }]],
+  ['ospec-workflow disabled', [{ name: 'ospec-workflow', scope: 'user', state: 'disabled' }]],
+  ['ospec-workflow on with an error', [{ name: 'ospec-workflow', scope: 'user', state: 'failed' }]],
+  ['a refused read of the plugins', { deny: 'refused by a mod above' }],
+] as const) {
+  test(`with ${name} the band does not run the ospec-workflow plugin, and runs it again once it is loaded`, async ($, on) => {
+    const clock = mock.clock(on)
+    const seen = world(on)
+    const engine = stateWith(on, '/plugins/ospec-workflow/2.212.0')
+    seen.isOnPath = false
+    seen.status = status(change('a-change'))
+    const plugin = ['node', '/plugins/ospec-workflow/2.212.0/scripts/ospec.js', 'status', '--json']
+    const path = ['ospec', 'status', '--json']
+    await $.session.start(SESSION)
+    await clock.settle()
+    expect(seen.runs.map(run => run.argv)).toEqual([path, plugin])
+    expect(await band($, 'terminal')).toEqual(['ospec · a-change'])
+
+    engine.plugins = plugins as Plugins | { deny: string }
+    await $.turn.complete(TURN)
+    await clock.settle()
+    expect(seen.runs.slice(2).map(run => run.argv)).toEqual([path])
+    expect(await band($, 'terminal')).toEqual([])
+
+    // The folder kept is still there for a plugin the engine lists again.
+    engine.plugins = LOADED
+    await $.turn.complete(TURN)
+    await clock.settle()
+    expect(seen.runs.slice(3).map(run => run.argv)).toEqual([path, plugin])
+    expect(await band($, 'terminal')).toEqual(['ospec · a-change'])
+  })
+}
 
 test('a text that is not an id reaches neither the band nor a notice', async ($, on) => {
   const clock = mock.clock(on)
