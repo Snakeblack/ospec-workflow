@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.1] - 2026-12-19
+
 ### Fixed
-- Ampliar el guard de ficheros del CLI en PreToolUse para denegar escrituras, movimientos y borrados desde órdenes de shell en Node y Go (cli-owned-shell-guard)
+- Ampliar el guard de ficheros del CLI en `PreToolUse` para denegar escrituras, movimientos y borrados desde órdenes de shell en Node y Go (cli-owned-shell-guard)
+  - **Rutas y ancestros protegidos**: el guard común de shell cubre `idd/<id>/state.yaml`, `idd/archive/**`, `.ospec/review-receipts/**` y `.ospec/turns`, así como borrados y movimientos sobre los directorios ancestro `idd`, `idd/<id>`, `idd/archive`, `.ospec` y `.ospec/review-receipts`, manteniendo libres las lecturas (como `cat idd/archive/x/change.md`) y los argumentos citados en prosa.
+  - **Catálogo POSIX, cmd y PowerShell**: reconoce redirecciones (`>`, `>>`, `&>`, `>|`, `<>`, `1>`, `2>`), `rm`, `rmdir`/`rd`, `unlink`, `del`/`erase`, `mv`, `move`, `ren`/`rename`, `cp`, `copy` (solo destino, incluyendo `-t`/`--target-directory`, clusters cortos y `-Destination`, con rutas de unidad Windows `-tC:/...`), `install`, `ln`, `sed -i`, `tee`, `touch`, `truncate`, `dd of=`, `git rm`/`git mv` (con `-C` y `--work-tree`), `find -delete`/`-exec` y cmdlets/alias de PowerShell (`Remove-Item`, `Move-Item`, `Copy-Item`, `Rename-Item`, `Set-Content`, `Add-Content`, `Out-File`, `Clear-Content`, `New-Item`, `Tee-Object`).
+  - **Shells anidados, `cd` y paridad Node/Go**: inspecciona shells anidados (`sh`/`bash` con clusters POSIX antes de `-c`, `pwsh -c`, `cmd` con switches concatenados `/d/c` y pegados `del/f/q`), sustituciones `$(...)`, wrappers (`env -iS`/`-iC`/`-iu`, `sudo -nu`/`-nD`) y rutas relativas tras `cd`/`Push-Location` hasta profundidad 2, espejado entre `scripts/hooks/lib/shell-file-access.js` e `internal/hooks/shellfileaccess.go` y verificado por el corpus compartido `internal/testdata/cli-owned-shell/cases.json` (REQ-hooks-029).
+
+**Verificación directa**: `node scripts/check.js` (5593 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release 2edd3734906655bba1645d8bd4af99c100e35b8e`, revisión independiente de confianza (`ev-4`) y gate de Go (`gofmt -l cmd internal`, `go vet ./... && go test ./...`).
 
 ## [2.218.0] - 2026-12-19
 
