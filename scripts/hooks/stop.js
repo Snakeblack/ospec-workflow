@@ -19,11 +19,11 @@ let traceModules = null;
 function trace() {
   if (!traceModules) {
     const { extractFirstScalar, formatNextAction } = require("./pre-compact.js");
-    const { ARTIFACT_STORE_RELATIVE_PATHS, createArtifactStoreFromConfig } = require("../lib/artifact-store.js");
-    const { readIddSession } = require("./lib/idd-session.js");
+    const { ARTIFACT_STORE_RELATIVE_PATHS } = require("../lib/artifact-store.js");
+    const { readIddSession, sessionStore } = require("./lib/idd-session.js");
     const { stopNudge } = require("./lib/idd-nudge.js");
     traceModules = {
-      createArtifactStoreFromConfig,
+      sessionStore,
       extractFirstScalar,
       formatNextAction,
       latestRelativePath: ARTIFACT_STORE_RELATIVE_PATHS.latestSession,
@@ -165,9 +165,9 @@ async function runStop({
   now = () => new Date(),
   env = process.env,
 } = {}) {
-  const { createArtifactStoreFromConfig, extractFirstScalar, formatNextAction, latestRelativePath, readIddSession, stopNudge } = trace();
+  const { sessionStore, extractFirstScalar, formatNextAction, latestRelativePath, readIddSession, stopNudge } = trace();
   const workspace = resolveWorkspaceCwd(input.cwd, fallbackCwd);
-  const store = await createArtifactStoreFromConfig({ mode, workspace });
+  const store = await sessionStore({ mode, workspace });
   const sddChanges = await store.findActiveChanges();
   const iddSession = await readIddSession(workspace);
 

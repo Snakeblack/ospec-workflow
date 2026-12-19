@@ -4,12 +4,9 @@
 
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const {
-  createArtifactStoreFromConfig,
-} = require("../lib/artifact-store.js");
 const { writeFileAtomic } = require("../lib/atomic-write.js");
 const { resolveWorkspaceCwd } = require("../lib/pathsafe.js");
-const { readIddSession, renderIddSummary } = require("./lib/idd-session.js");
+const { readIddSession, renderIddSummary, sessionStore } = require("./lib/idd-session.js");
 // The YAML-lite reader of state.yaml, shared with readStatus and mirrored from
 // internal/yamllite (REQ-lifecycle-kernel-033 and -035).
 const {
@@ -245,7 +242,7 @@ function resolveCurrentPhase(content) {
 }
 
 async function findActiveChange(workspace, mode) {
-  const store = await createArtifactStoreFromConfig({ mode, workspace });
+  const store = await sessionStore({ mode, workspace });
 
   return (await store.findActiveChanges())[0] || null;
 }
@@ -489,7 +486,7 @@ async function preCompact({
   mode,
 } = {}) {
   const workspace = resolveWorkspaceCwd(input.cwd, fallbackCwd);
-  const store = await createArtifactStoreFromConfig({ mode, workspace });
+  const store = await sessionStore({ mode, workspace });
   const activeChange = (await store.findActiveChanges())[0] || null;
   const iddSession = await readIddSession(workspace);
 

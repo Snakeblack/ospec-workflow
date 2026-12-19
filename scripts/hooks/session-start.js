@@ -12,13 +12,10 @@ const {
   parseCapabilities,
   capabilityNames,
 } = require("../lib/capability-registry.js");
-const {
-  ARTIFACT_STORE_RELATIVE_PATHS,
-  createArtifactStoreFromConfig,
-} = require("../lib/artifact-store.js");
+const { ARTIFACT_STORE_RELATIVE_PATHS } = require("../lib/artifact-store.js");
 const { resolveWorkspaceCwd } = require("../lib/pathsafe.js");
 const { resolveGitState, composeAdvisory } = require("./lib/git-state.js");
-const { readIddSession } = require("./lib/idd-session.js");
+const { readIddSession, sessionStore } = require("./lib/idd-session.js");
 const { sessionStartNudge } = require("./lib/idd-nudge.js");
 
 const CACHE_RELATIVE_PATH = ARTIFACT_STORE_RELATIVE_PATHS.cache;
@@ -70,37 +67,7 @@ function resolveWorkspace(input, fallbackCwd) {
   return resolveWorkspaceCwd(inputCwd, fallbackCwd);
 }
 
-async function runSessionStart({
-  input = {},
-  fallbackCwd = process.cwd(),
-  pluginRoot = path.resolve(__dirname, "../.."),
-  target = process.env.OSPEC_TARGET,
-  homeDir = os.homedir(),
-  codexHome = process.env.CODEX_HOME,
-  mode,
-  now = () => new Date(),
-  gitRunner = undefined,
-  env = process.env,
-} = {}) {
-  const workspace = resolveWorkspace(input, fallbackCwd);
-  // E1.51: an IDD project needs no openspec/config.yaml, so the open changes
-  // are read before the ospec detection.
-  const iddStart = await iddSessionStart({ workspace, input, target, env });
-  const store = await createArtifactStoreFromConfig({ mode, workspace });
-  const cachePath = store.cachePath();
-  const ospecDetected = await store.isInitialized();
-
-  if (!ospecDetected) {
-    return withIddStart({
-      status: "ok",
-      ospecDetected: false,
-      registry: {
-        status: "skipped",
-        path: store.cacheRelativePath,
-      },
-    }, iddStart);
-  }
-
+async function openSpecContext({ store, pluginRoot, target, homeDir, codexHome, now }) {
   let baselineHint = null;
   let activeCapabilities = [];
   try {
@@ -117,7 +84,7 @@ async function runSessionStart({
   // reused: matching inputs and entries, no write. generated: created or
   // refreshed. Callers tell a cheap cache hit from real regeneration work.
   const refreshed = await refreshRegistryCache({
-    cachePath,
+    cachePath: store.cachePath(),
     pluginRoot,
     skillsRoot: resolveSkillsRoot({ pluginRoot, target, homeDir, codexHome }),
     now,
@@ -133,6 +100,41 @@ async function runSessionStart({
   if (activeCapabilities.length > 0) {
     result.capabilities = activeCapabilities;
   }
+  return result;
+}
+
+async function runSessionStart({
+  input = {},
+  fallbackCwd = process.cwd(),
+  pluginRoot = path.resolve(__dirname, "../.."),
+  target = process.env.OSPEC_TARGET,
+  homeDir = os.homedir(),
+  codexHome = process.env.CODEX_HOME,
+  mode,
+  now = () => new Date(),
+  gitRunner = undefined,
+  env = process.env,
+} = {}) {
+  const workspace = resolveWorkspace(input, fallbackCwd);
+  // E1.51: an IDD project needs no openspec/config.yaml, so the open changes
+  // are read before the ospec detection.
+  const iddStart = await iddSessionStart({ workspace, input, target, env });
+  const store = await sessionStore({ mode, workspace });
+  const ospecDetected = await store.isInitialized();
+
+  if (!ospecDetected) {
+    return withIddStart(store.iddOnly ? { status: "ok" } : {
+      status: "ok",
+      ospecDetected: false,
+      registry: {
+        status: "skipped",
+        path: store.cacheRelativePath,
+      },
+    }, iddStart);
+  }
+
+  const result = store.iddOnly ? { status: "ok" } :
+    await openSpecContext({ store, pluginRoot, target, homeDir, codexHome, now });
 
   if (process.env.DISABLE_AGENT_SHIELD !== "true") {
     const alerts = [];
