@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Ampliar el guard de ficheros del CLI en PreToolUse para denegar escrituras, movimientos y borrados desde órdenes de shell en Node y Go (cli-owned-shell-guard)
+
 ## [2.218.0] - 2026-12-19
 
 ### Added

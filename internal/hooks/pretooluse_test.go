@@ -1442,6 +1442,7 @@ func TestPreToolUse_CLIOwnedWrites(t *testing.T) {
 		{"Write", map[string]interface{}{"file_path": "notes.txt", "content": "*** Update File: idd/fix-pagination/state.yaml"}},
 		{"Bash", map[string]interface{}{"command": "cat idd/fix-pagination/state.yaml"}},
 		{"apply_patch", map[string]interface{}{"input": "*** Begin Patch\n*** Update File: src/a.js\n*** End Patch"}},
+		{"apply_patch", map[string]interface{}{"command": "*** Begin Patch\n*** Update File: docs/notes.md\n@@\n+echo > .ospec/turns\n*** End Patch"}},
 		{"Write", map[string]interface{}{"file_path": ".ospec/turns.md", "content": "notes"}},
 		{"Write", map[string]interface{}{"file_path": ".ospec/turns/notes.md", "content": "notes"}},
 		{"Write", map[string]interface{}{"file_path": "docs/turns", "content": "notes"}},
@@ -1450,6 +1451,78 @@ func TestPreToolUse_CLIOwnedWrites(t *testing.T) {
 		stdin, _ := json.Marshal(map[string]interface{}{"tool_name": c.tool, "tool_input": c.input, "permission_mode": "default"})
 		if got, _ := runPreToolUse(t, stdin); got.PermissionDecision != noDecision {
 			t.Errorf("%s %v: got %+v, want no decision", c.tool, c.input, got)
+		}
+	}
+}
+
+// E1.160: shell commands that write, move or delete CLI-owned paths or their
+// ancestor directories are denied with the CLI reason, while reads pass.
+// Shared with scripts/hooks/pre-tool-use.test.js via internal/testdata/cli-owned-shell/cases.json.
+func TestPreToolUse_CLIOwnedShellCorpus(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "testdata", "cli-owned-shell", "cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var corpus struct {
+		Cases []struct {
+			Name     string `json:"name"`
+			Command  string `json:"command"`
+			Deny     bool   `json:"deny"`
+			Decision string `json:"decision"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &corpus); err != nil {
+		t.Fatal(err)
+	}
+	if len(corpus.Cases) == 0 {
+		t.Fatal("empty cli-owned-shell corpus")
+	}
+	workspace := t.TempDir()
+	t.Chdir(workspace)
+	t.Setenv("DISABLE_AGENT_SHIELD", "")
+	t.Setenv("DISABLE_GIT_COLLABORATION_GUARD", "true")
+	t.Setenv("DISABLE_SPEC_DRIFT_GUARD", "true")
+	t.Setenv("OSPEC_TARGET", "")
+	t.Setenv("OSPEC_CODEX_WRAPPER", "")
+
+	for _, tc := range corpus.Cases {
+		want := tc.Decision
+		if tc.Deny {
+			want = "deny"
+		}
+		for _, mode := range []string{"default", "bypassPermissions"} {
+			stdin, _ := json.Marshal(map[string]interface{}{
+				"tool_name":       "Bash",
+				"tool_input":      map[string]interface{}{"command": tc.Command},
+				"permission_mode": mode,
+			})
+			got, _ := runPreToolUse(t, stdin)
+			if got.PermissionDecision != want {
+				t.Errorf("%s (%s) in %s: got %q (%s), want %q", tc.Name, tc.Command, mode, got.PermissionDecision, got.PermissionDecisionReason, want)
+			}
+			if tc.Deny && !strings.Contains(got.PermissionDecisionReason, "CLI de ospec") {
+				t.Errorf("%s (%s) in %s: reason %q lacks CLI de ospec", tc.Name, tc.Command, mode, got.PermissionDecisionReason)
+			}
+		}
+	}
+
+	// CLI-owned shell denials ignore DISABLE_AGENT_SHIELD and honor tool_input.cwd / Cwd.
+	t.Setenv("DISABLE_AGENT_SHIELD", "true")
+	for _, input := range []map[string]interface{}{
+		{"command": "rm -r idd/archive/x"},
+		{"command": "echo > .ospec/turns"},
+		{"command": "mv .ospec/review-receipts/a b"},
+		{"command": "rm -r x", "cwd": "idd/archive"},
+		{"command": "rm state.yaml", "Cwd": filepath.Join(workspace, "idd", "fix-pagination")},
+	} {
+		stdin, _ := json.Marshal(map[string]interface{}{
+			"tool_name":       "Bash",
+			"tool_input":      input,
+			"permission_mode": "bypassPermissions",
+		})
+		got, _ := runPreToolUse(t, stdin)
+		if got.PermissionDecision != "deny" || !strings.Contains(got.PermissionDecisionReason, "CLI de ospec") {
+			t.Errorf("%v with DISABLE_AGENT_SHIELD=true: got %+v, want CLI deny", input, got)
 		}
 	}
 }

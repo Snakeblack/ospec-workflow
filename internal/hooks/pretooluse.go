@@ -968,11 +968,12 @@ var contentKeys = map[string]bool{
 }
 
 // cliOwnedReason, writeToolRe and patchFileRe port writesCliOwnedFile of
-// pre-tool-use.js: the ospec CLI owns the state of an IDD change, its archive
-// and the review receipts (E1.43, ADR 0002), so a tool that writes a file never
-// touches them, whatever the permission mode. A tool writes when its name says
-// so; a patch tool names its files in the patch headers. Shell commands are
-// left to the revalidation of ospec close.
+// pre-tool-use.js: the ospec CLI owns the state of an IDD change, its archive,
+// the review receipts and the turn count (E1.43, E1.160, ADR 0002), so a tool
+// that writes a file or a shell command that writes, moves or deletes them (or
+// deletes/moves their ancestor directories) never touches them, whatever the
+// permission mode. A tool writes when its name says so; a patch tool names its
+// files in the patch headers.
 const cliOwnedReason = "Bloqueado: este fichero es del CLI de ospec (el estado de un cambio IDD, su archivo, un recibo de review o la cuenta de turnos). Avanza con los comandos de ospec (record, run, check, review, close); no lo edites a mano."
 
 // copy, append, save and upload cover third-party MCP tools (E1.46).
@@ -1040,25 +1041,40 @@ func isCLIOwnedPath(filePath string) bool {
 	return false
 }
 
-func writesCLIOwnedFile(toolName string, stdin []byte) bool {
+func writesCLIOwnedFile(toolName string, stdin []byte, cmds []string) bool {
 	name := toolNamePunctuationRe.ReplaceAllString(strings.ToLower(toolName), "")
-	if readTools[name] || !writeToolRe.MatchString(name) {
-		return false
-	}
 	var raw struct {
 		ToolInput interface{} `json:"tool_input"`
 	}
 	_ = json.Unmarshal(stdin, &raw)
-	files := collectKeyedStrings(raw.ToolInput, ownedPathKeys)
-	if strings.Contains(name, "patch") {
-		for _, text := range collectStrings(raw.ToolInput) {
-			for _, match := range patchFileRe.FindAllStringSubmatch(text, -1) {
-				files = append(files, strings.TrimSpace(match[1]))
+	if !readTools[name] && writeToolRe.MatchString(name) {
+		files := collectKeyedStrings(raw.ToolInput, ownedPathKeys)
+		if strings.Contains(name, "patch") {
+			for _, text := range collectStrings(raw.ToolInput) {
+				for _, match := range patchFileRe.FindAllStringSubmatch(text, -1) {
+					files = append(files, strings.TrimSpace(match[1]))
+				}
+			}
+		}
+		for _, file := range files {
+			if absolute, err := filepath.Abs(file); err == nil && isCLIOwnedPath(absolute) {
+				return true
 			}
 		}
 	}
-	for _, file := range files {
-		if absolute, err := filepath.Abs(file); err == nil && isCLIOwnedPath(absolute) {
+	if len(cmds) == 0 || strings.Contains(name, "patch") || readTools[name] {
+		return false
+	}
+	workspace, _ := os.Getwd()
+	if rawMap, ok := raw.ToolInput.(map[string]interface{}); ok {
+		if dir, ok := rawMap["cwd"].(string); ok && dir != "" {
+			workspace = resolveShellPath(workspace, dir)
+		} else if dir, ok := rawMap["Cwd"].(string); ok && dir != "" {
+			workspace = resolveShellPath(workspace, dir)
+		}
+	}
+	for _, cmd := range cmds {
+		if shellWritesCLIOwned(cmd, workspace) {
 			return true
 		}
 	}
@@ -1413,7 +1429,7 @@ func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, i
 			return makeDecision("deny", reason), 0, false
 		}
 	}
-	if writesCLIOwnedFile(input.ToolName, stdin) {
+	if writesCLIOwnedFile(input.ToolName, stdin, cmds) {
 		return makeDecision("deny", cliOwnedReason), 0, false
 	}
 

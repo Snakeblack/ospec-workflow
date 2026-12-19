@@ -1,0 +1,1110 @@
+{
+  "schema": "idd-state/v1",
+  "change": "cli-owned-shell-guard",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua (E1.160 cli-owned-shell-guard: el guard de Bash reconoce las órdenes que escriben, mueven o borran idd/<id>/state.yaml, idd/archive/**, .ospec/review-receipts/** y .ospec/turns — redirecciones, rm, mv, cp, sed -i, tee y sus equivalentes en PowerShell — y las deniega en Node y en Go; leerlas sigue libre)",
+    "requested_at": "2026-12-19T07:32:23.093Z",
+    "kind": "bug",
+    "summary": "Ampliar el guard de ficheros del CLI en PreToolUse para denegar escrituras, movimientos y borrados desde órdenes de shell en Node y Go",
+    "acceptance": "rm -r idd/archive/x, echo > .ospec/turns y mv .ospec/review-receipts/a b se deniegan con el motivo del CLI; cat idd/archive/x/change.md pasa; y el corpus compartido da las mismas decisiones en Node y en Go"
+  },
+  "facts": {
+    "open": [
+      "En cp, copy y Copy-Item, ¿debe contar solo el destino como escritura (permitiendo copiar un fichero del CLI hacia fuera) o bloquear tanto origen como destino?",
+      "¿Qué conjunto de órdenes de mutación debe cubrir el guard además de redirecciones, rm, mv, cp, sed -i y tee?",
+      "¿Debe denegarse también borrar o mover un directorio ancestro que contiene rutas del CLI (como rm -r idd, rm -r .ospec, mv idd/archive o mv idd/<cambio>)?",
+      "¿Debe inspeccionar también shells anidados (sh -c, bash -lc, pwsh -c, cmd /c), sustituciones $(...) y rutas relativas tras cd/Push-Location reutilizando el walker de shell-file-access (profundidad 2)?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/pretooluse_test.go",
+      "internal/hooks/shellfileaccess.go",
+      "internal/testdata/cli-owned-shell/cases.json",
+      "openspec/specs/hooks/spec.md",
+      "scripts/hooks/lib/shell-file-access.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/pre-tool-use.test.js"
+    ],
+    "work_units": 3,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Prior decision (memory): attribution-guard-gaps: shellTokens compartido por los guards de secretos y atribución -> idd/archive/2026-11-07-attribution-guard-gaps/change.md: current",
+      "Prior decision (memory): attribution-guard-gaps: el guard es un reconocedor literal acotado -> idd/archive/2026-11-07-attribution-guard-gaps/change.md: current",
+      "Normalización léxica de rutas con barra / independiente de plataforma en resolveShellPath para que rutas Windows y .. tras cd/Push-Location den la misma decisión en Linux y Windows, en Node y Go",
+      "Exclusión de herramientas patch del reconocedor de shell en writesCliOwnedFile para evitar falsos positivos sobre diffs de documentación que citan redirecciones, ya cubiertas por cabeceras de parche",
+      "Parser de opciones compartido (parseCommandArgs) y glob lineal por segmento sin backtracking (globMatchesSegment) espejados entre shell-file-access.js y shellfileaccess.go",
+      "Tras dos generaciones de trust-review y corrección acotada: escáner compartido de clusters cortos en wrappers (env -iS/-iC/-iu, sudo -nu/-nD) y destinos -t con exención de letra de unidad Windows (-tC:/...), flags combinados/mayúsculas POSIX antes de -c (-euo, -O, -oc), switches concatenados y pegados de cmd.exe (cmd /d/c, del/f/q), git --work-tree, install -Z de coreutils 8.22+ y token.end/unquoted parens para subshells tras cd"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1394
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1394
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared 3 work units",
+      "source": "declaration",
+      "recorded_turn": 1394
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/lib/shell-file-access.js and 2 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1394
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1394
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "La denegación de mutaciones de shell sobre rutas del CLI o sus directorios ancestro corre tras las reglas deny, nunca se degrada en bypassPermissions ni con DISABLE_AGENT_SHIELD y queda cubierta por el corpus compartido en Node y Go."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Usa solo la biblioteca estándar de Node y Go sin añadir dependencias y mantiene paridad exacta entre ambos runtimes mediante internal/testdata/cli-owned-shell/cases.json."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "El guard bloquea las mutaciones de shell (redirecciones, borrados, movimientos, copias hacia destino y ediciones in-place) sobre rutas del CLI y sus ancestros antes de ASK_RULES y sin degradarse por modo de permisos."
+    },
+    {
+      "kind": "adr",
+      "id": "0002",
+      "impact": "conforms",
+      "reason": "Amplía la protección de ficheros del CLI (state.yaml, idd/archive/**, .ospec/review-receipts/** y .ospec/turns) a las órdenes de shell en PreToolUse (Node y Go), reforzando que solo el CLI los escriba."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "En cp, copy y Copy-Item, ¿debe contar solo el destino como escritura (permitiendo copiar un fichero del CLI hacia fuera) o bloquear tanto origen como destino?",
+          "options": [
+            {
+              "label": "Solo destino",
+              "why": "copiar desde una ruta del CLI hacia fuera es una lectura y no modifica estado; copiar hacia una ruta del CLI sí se deniega (incluyendo -t/--target-directory y -Destination)"
+            },
+            {
+              "label": "Origen y destino",
+              "why": "cualquier operando que nombre una ruta del CLI se deniega, igual que REQ-hooks-029 hace hoy con la herramienta copy_file"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué conjunto de órdenes de mutación debe cubrir el guard además de redirecciones, rm, mv, cp, sed -i y tee?",
+          "options": [
+            {
+              "label": "Conjunto estándar POSIX + cmd + PowerShell",
+              "why": "añade rmdir/rd, unlink, del/erase, ren/rename, move, copy, touch, truncate, ln, dd of=, install, git rm/mv, find -delete y los cmdlets/alias de PowerShell (Remove-Item/ri, Move-Item/mi, Copy-Item/ci, Rename-Item/rni, Set-Content/sc, Add-Content/ac, Out-File, Clear-Content/clc, New-Item/ni, Tee-Object)"
+            },
+            {
+              "label": "Lista mínima del roadmap",
+              "why": "solo redirecciones, rm, mv, cp, sed -i/--in-place, tee y sus equivalentes directos en PowerShell (Remove-Item, Move-Item, Copy-Item, Set-Content, Add-Content, Out-File, Tee-Object)"
+            }
+          ]
+        },
+        {
+          "question": "¿Debe denegarse también borrar o mover un directorio ancestro que contiene rutas del CLI (como rm -r idd, rm -r .ospec, mv idd/archive o mv idd/<cambio>)?",
+          "options": [
+            {
+              "label": "Denegar borrados y movimientos de directorios ancestro",
+              "why": "rm/rmdir/mv/Remove-Item/Move-Item/Rename-Item sobre idd, idd/<cambio>, idd/archive, .ospec o .ospec/review-receipts destruye o desplaza state.yaml, el archivo o los recibos"
+            },
+            {
+              "label": "Solo rutas exactas del CLI",
+              "why": "bloquear únicamente state.yaml, idd/archive/**, .ospec/review-receipts/** y .ospec/turns y dejar pasar operaciones sobre directorios padre, como anota hoy REQ-hooks-029"
+            }
+          ]
+        },
+        {
+          "question": "¿Debe inspeccionar también shells anidados (sh -c, bash -lc, pwsh -c, cmd /c), sustituciones $(...) y rutas relativas tras cd/Push-Location reutilizando el walker de shell-file-access (profundidad 2)?",
+          "options": [
+            {
+              "label": "Sí, reutilizar el walker con cd y profundidad 2",
+              "why": "cierra evasiones triviales como bash -c o cd idd/archive && rm -r x y mantiene paridad con el escáner de secretos"
+            },
+            {
+              "label": "Solo órdenes de primer nivel",
+              "why": "analizar únicamente comandos directos y redirecciones sin descender a subshells ni rastrear cd"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1394,
+      "answer": "En cp, copy y Copy-Item, ¿debe contar solo el destino como escritura (permitiendo copiar un fichero del CLI hacia fuera) o bloquear tanto origen como destino? → Solo destino: copiar desde una ruta del CLI hacia fuera es una lectura y no modifica estado; copiar hacia una ruta del CLI sí se deniega (incluyendo -t/--target-directory y -Destination)\n¿Qué conjunto de órdenes de mutación debe cubrir el guard además de redirecciones, rm, mv, cp, sed -i y tee? → Conjunto estándar POSIX + cmd + PowerShell: añade rmdir/rd, unlink, del/erase, ren/rename, move, copy, touch, truncate, ln, dd of=, install, git rm/mv, find -delete y los cmdlets/alias de PowerShell (Remove-Item/ri, Move-Item/mi, Copy-Item/ci, Rename-Item/rni, Set-Content/sc, Add-Content/ac, Out-File, Clear-Content/clc, New-Item/ni, Tee-Object)\n¿Debe denegarse también borrar o mover un directorio ancestro que contiene rutas del CLI (como rm -r idd, rm -r .ospec, mv idd/archive o mv idd/<cambio>)? → Denegar borrados y movimientos de directorios ancestro: rm/rmdir/mv/Remove-Item/Move-Item/Rename-Item sobre idd, idd/<cambio>, idd/archive, .ospec o .ospec/review-receipts destruye o desplaza state.yaml, el archivo o los recibos\n¿Debe inspeccionar también shells anidados (sh -c, bash -lc, pwsh -c, cmd /c), sustituciones $(...) y rutas relativas tras cd/Push-Location reutilizando el walker de shell-file-access (profundidad 2)? → Sí, reutilizar el walker con cd y profundidad 2: cierra evasiones triviales como bash -c o cd idd/archive && rm -r x y mantiene paridad con el escáner de secretos",
+      "source": "user",
+      "resolved_at": "2026-12-19T07:37:33.660Z",
+      "resolved_turn": 1395
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Qué hallazgos de trust-review quieres corregir ahora en cli-owned-shell-guard y si anotamos el seguimiento de model: pro en Antigravity?",
+      "options": [
+        {
+          "question": "¿Qué hallazgos de trust-review quieres corregir ahora en cli-owned-shell-guard y si anotamos el seguimiento de model: pro en Antigravity?",
+          "options": [
+            {
+              "label": "Corregir los 8 hallazgos (4 CRITICAL + 4 WARNING) y anotar seguimiento",
+              "why": "cierra todos los bypasses encontrados en el mismo pase acotado con idd-worker (Gemini Neon XHigh) y deja anotado quitar model: pro de los revisores en Antigravity"
+            },
+            {
+              "label": "Corregir los 8 hallazgos sin seguimiento aparte",
+              "why": "corrige los 4 CRITICAL y 4 WARNING en este pase acotado sin abrir ítem nuevo para Antigravity"
+            },
+            {
+              "label": "Corregir solo los 4 CRITICAL bloqueantes",
+              "why": "aplica el arreglo mínimo para aprobar trust-review y cerrar E1.160"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1401,
+      "answer": "¿Qué hallazgos de trust-review quieres corregir ahora en cli-owned-shell-guard y si anotamos el seguimiento de model: pro en Antigravity? → Corregir los 8 hallazgos (4 CRITICAL + 4 WARNING) y anotar seguimiento: cierra todos los bypasses encontrados en el mismo pase acotado con idd-worker (Gemini Neon XHigh) y deja anotado quitar model: pro de los revisores en Antigravity; el usuario añade que en modo inferido por defecto el modelo principal decide modelo y effort según múltiples factores alineados con la filosofía del harness y el subagente debe ejecutar exactamente lo indicado en Antigravity, Claude y el resto de targets",
+      "source": "user",
+      "resolved_at": "2026-12-19T08:19:08.018Z",
+      "resolved_turn": 1402
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-19T07:59:56.287Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T08:05:10.996Z",
+      "detail": {
+        "tree": "sha256:7899158bb07981c9cfed593263d37c6a97a460ef78c807c96bac50ee74fbf6dc",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T08:05:10.996Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0002 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:7899158bb07981c9cfed593263d37c6a97a460ef78c807c96bac50ee74fbf6dc",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-19T08:49:26.706Z",
+      "detail": {
+        "lineage_id": "sha256:19bc5b50a2c8c736f70765d3457d7d3a09c066896e4609316c9d32e5368fd8e9",
+        "candidate_id": "sha256:aa300264bc5c5eeeb0d2401e6edeeb2df4cb53e80dd590b73f524149e59828b9",
+        "candidate_tree": "bdaa208927301c321b80c0be742e043d15f56420",
+        "findings_digest": "sha256:cbf2d722ac2b638123407028828cb80051176eba3716e0d4eea7daf6f027e7fb",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T08:51:57.173Z",
+      "detail": {
+        "tree": "sha256:cf2954bcdcdda21e8af6020aa4f7d8a5c09da6c9996ebae95531511750f259d8",
+        "runs": [
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T08:51:57.173Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0002 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:cf2954bcdcdda21e8af6020aa4f7d8a5c09da6c9996ebae95531511750f259d8",
+        "fitness": [
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T08:52:06.509Z"
+    }
+  ],
+  "base": "443947ad5047157500ab1adb31b01b7d21582cc7",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:1d9fd079e3aa422abc8031bdd8e0eeecad934b768e3d0ebdadf24625e5c88f39",
+      "tree": "sha256:f7f0dd46ec980ebe8e70d609c783703ebc099afe6e5346deabfdc3a17a939be7",
+      "recorded_at": "2026-12-19T07:50:07.452Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:807beb9f44d90ebc8ed1582160f27f8b24900b3d29c743c0d54353b5cb1b8ff5",
+      "tree": "sha256:1e6e67963a05611a19048211eb15e1bc2d05691c2e60f31f2c8e29b86b8e130c",
+      "recorded_at": "2026-12-19T07:59:56.287Z",
+      "tests": 91,
+      "tests_passed": 91,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "443947ad5047157500ab1adb31b01b7d21582cc7",
+      "mount": "sha256:8918c6c90a794c2853d1a49aa76fa0ac08d135cd1421bf00e8283497847739c4",
+      "command": "node --test scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:09cc5d07055e90684edb0bde9c804f09ab1232df4856f6c5771c486c2663e23f",
+      "tree": "sha256:1e6e67963a05611a19048211eb15e1bc2d05691c2e60f31f2c8e29b86b8e130c",
+      "recorded_at": "2026-12-19T07:59:56.287Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "443947ad5047157500ab1adb31b01b7d21582cc7",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b19fe77d5525dd0fc1fd7075b679aa211a0e8d48902786e812b230efb817f1b7",
+      "tree": "sha256:1e6e67963a05611a19048211eb15e1bc2d05691c2e60f31f2c8e29b86b8e130c",
+      "recorded_at": "2026-12-19T07:59:56.287Z",
+      "tests": 90,
+      "tests_passed": 90,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:908149db044691c42c0de22e197548e79fd54f99051b2d46e2f2ec7f1839e4e3",
+      "tree": "sha256:7899158bb07981c9cfed593263d37c6a97a460ef78c807c96bac50ee74fbf6dc",
+      "recorded_at": "2026-12-19T08:05:10.996Z",
+      "tests": 5599,
+      "tests_passed": 5593,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8382d5fb418cd474741fc39fd65b57053a4d59c281324803f4cb93a2225c856c",
+      "tree": "sha256:7899158bb07981c9cfed593263d37c6a97a460ef78c807c96bac50ee74fbf6dc",
+      "recorded_at": "2026-12-19T08:05:10.996Z",
+      "tests": 105,
+      "tests_passed": 105,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:7899158bb07981c9cfed593263d37c6a97a460ef78c807c96bac50ee74fbf6dc",
+      "recorded_at": "2026-12-19T08:05:10.996Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:01b1ec30d32f708b3fa1c9b085cf0e02f419e7f37084f2d2b67386e1c9ba82d8",
+      "tree": "sha256:7899158bb07981c9cfed593263d37c6a97a460ef78c807c96bac50ee74fbf6dc",
+      "recorded_at": "2026-12-19T08:05:10.996Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:051cfcd812747150905d89a4bb58acd2f837918488c0a6f34470c6fd9ed261b9",
+      "tree": "sha256:7899158bb07981c9cfed593263d37c6a97a460ef78c807c96bac50ee74fbf6dc",
+      "recorded_at": "2026-12-19T08:05:10.996Z",
+      "tests": 105,
+      "tests_passed": 105,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0002",
+      "command": "node --test scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6272ff366094b05ae239b00567138ab5d746d710fbf7b51f4302745edd0144d8",
+      "tree": "sha256:7899158bb07981c9cfed593263d37c6a97a460ef78c807c96bac50ee74fbf6dc",
+      "recorded_at": "2026-12-19T08:05:10.996Z",
+      "tests": 19,
+      "tests_passed": 19,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:061867fe26b5c460cc2379290358adb8f7e8df3fe74bd6194c7f2dc89fedc878",
+      "tree": "sha256:cf2954bcdcdda21e8af6020aa4f7d8a5c09da6c9996ebae95531511750f259d8",
+      "recorded_at": "2026-12-19T08:51:57.173Z",
+      "tests": 5599,
+      "tests_passed": 5593,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:07741c02e14d5b23974075276c484ff43da1934a6209bc5e456cb2aed562c001",
+      "tree": "sha256:cf2954bcdcdda21e8af6020aa4f7d8a5c09da6c9996ebae95531511750f259d8",
+      "recorded_at": "2026-12-19T08:51:57.173Z",
+      "tests": 105,
+      "tests_passed": 105,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:cf2954bcdcdda21e8af6020aa4f7d8a5c09da6c9996ebae95531511750f259d8",
+      "recorded_at": "2026-12-19T08:51:57.173Z"
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e614533aa842f9ae344120aab880e4c0982286717010b3931db150d864b530c3",
+      "tree": "sha256:cf2954bcdcdda21e8af6020aa4f7d8a5c09da6c9996ebae95531511750f259d8",
+      "recorded_at": "2026-12-19T08:51:57.173Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fcf37152825731d5f71771001b4defbbd6deb42e3559804237f05f0d005f7166",
+      "tree": "sha256:cf2954bcdcdda21e8af6020aa4f7d8a5c09da6c9996ebae95531511750f259d8",
+      "recorded_at": "2026-12-19T08:51:57.173Z",
+      "tests": 105,
+      "tests_passed": 105,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0002",
+      "command": "node --test scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:be20adb10fc550cb1ad74f479ae6e99b42b4160886014d3d4d955c699319663d",
+      "tree": "sha256:cf2954bcdcdda21e8af6020aa4f7d8a5c09da6c9996ebae95531511750f259d8",
+      "recorded_at": "2026-12-19T08:51:57.173Z",
+      "tests": 19,
+      "tests_passed": 19,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:062e598139c8daf8e78ca9ee39b2c8b8626d74bf6390ce76bc0f5df97e7b3eec",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 4,
+      "status": "escalated",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "1fa423d141e0a2f67aed78f14cfb3facf2976ec4",
+          "candidate_tree": "366074ed2acfaa835bf486071bf5d59478e2ee56",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_test.go",
+            "internal/hooks/shellfileaccess.go",
+            "internal/testdata/cli-owned-shell/cases.json",
+            "openspec/specs/hooks/spec.md",
+            "scripts/hooks/lib/shell-file-access.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js"
+          ],
+          "diff_hash": "sha256:1be9810a024d1dd8478435384426df0f5804b3ab60b8c3380e0260aa2191eb4f",
+          "paths_digest": "sha256:8fe349a6392b025ab2e73c2b53c2e5e335da5c363aeb7c3774b824079e5e850b",
+          "authored_lines": 2782,
+          "original_changed_lines": 2893
+        },
+        "candidate_id": "sha256:001ae9857be8a96a0f62ee398d8befe502fa1452ffbcdd0a65074b70403cb296",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/shellfileaccess.go",
+          "internal/testdata/cli-owned-shell/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/lib/shell-file-access.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "366074ed2acfaa835bf486071bf5d59478e2ee56",
+        "original_changed_lines": 2893,
+        "authored_lines": 2782
+      },
+      "current_candidate_id": "sha256:001ae9857be8a96a0f62ee398d8befe502fa1452ffbcdd0a65074b70403cb296",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "1fa423d141e0a2f67aed78f14cfb3facf2976ec4",
+        "candidate_tree": "366074ed2acfaa835bf486071bf5d59478e2ee56",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/shellfileaccess.go",
+          "internal/testdata/cli-owned-shell/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/lib/shell-file-access.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "diff_hash": "sha256:1be9810a024d1dd8478435384426df0f5804b3ab60b8c3380e0260aa2191eb4f",
+        "paths_digest": "sha256:8fe349a6392b025ab2e73c2b53c2e5e335da5c363aeb7c3774b824079e5e850b",
+        "authored_lines": 2782,
+        "original_changed_lines": 2893
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "cli-owned-shell-guard:lens-start:1:0",
+          "result_digest": "sha256:ad5060b2b44f82cc6ee7905e14f2526e19add86b7cf792a714315b5852b662b7",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:891 and internal/hooks/shellfileaccess.go:1488, `parseCommandArgs` checks `val.startsWith('-t')` only at index 1, so clustered short target-directory flags (`cp -rt`, `cp -ft`, `cp -at`, `cp -rtDIR`, `ln -st`, `ln -sft`, `install -Ct`, `install -Dt`) swap destination into `positionals[0]` (source) and bypass destination-only checks in `cp`, `ln`, and `install` in both Node and Go, defeating REQ-hooks-029's sole control for archive, receipts, and turns. Fix by scanning short-flag clusters for `t`, stopping at any valued short option (`-m`/`-g`/`-o`/`-S`/`-Z` on `install`, `-S` on `cp`/`ln`) so `-mt` is not misread as `-t`.",
+                "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `cp -rt idd/archive /tmp/a`, `cp -ft idd/fix-pagination /tmp/state.yaml`, `cp -rtidd/archive /tmp/a`, `ln -st idd/archive /tmp/a`, and `install -Dt idd/archive /tmp/a` are denied with the CLI-owned reason, while `cp -rt /tmp idd/fix-pagination/state.yaml` (copying out) and `install -mt 644 /tmp/a /tmp/b` continue to pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:891"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:1105 and internal/hooks/shellfileaccess.go:1830, `evalFind` checks only `execTokens[0]` against `CLI_FIND_MUTATORS` (omitting wrappers, `git`, `cp`, `copy`, `install`, `ln`), and `evalTokenCommand` resolves `{}` against `cwd` rather than `startPaths` and omits `env -S` splicing. Commands like `find idd/archive -exec sudo rm {} +`, `find idd/archive -exec env rm {} +`, `find idd/archive -exec git rm {} +`, `find idd/archive -exec cp /tmp/fake {} \\;`, `find idd/archive -exec ln -sf /tmp/fake {} \\;`, and `find /tmp -exec env -S \"rm -r idd/archive/x\" \\;` bypass the guard in both Node and Go. Fix by unwrapping wrappers (including `env -S`), checking `git rm`/`git mv`, and substituting `startPaths` for `{}` so destination-only `cp` out remains allowed.",
+                "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `find idd/archive -exec sudo rm {} +`, `find idd/archive -exec env rm {} +`, `find idd/archive -exec git rm {} +`, `find idd/archive -exec git mv {} /tmp/ \\;`, `find idd/archive -exec cp /tmp/fake {} \\;`, `find idd/archive -exec install -m 644 /tmp/fake {} \\;`, `find idd/archive -exec ln -sf /tmp/fake {} \\;`, and `find /tmp -exec env -S \"rm -r idd/archive/x\" \\;` are denied with the CLI-owned reason, while `find idd/archive -exec cat {} +` and `find idd/archive -exec cp {} /tmp/ \\;` pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:1105"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:1230 and internal/hooks/shellfileaccess.go:2012, `evalNestedShell` requires `/c`, `/k`, or `//c` to stand alone (`CMD_CODE_OPT_RE = /^\\/\\/?[ck]$/i`). In valid `cmd.exe` syntax without a space (`cmd /c\"del /f /q .ospec\\turns\"`, `cmd /c\"echo 99>.ospec\\turns\"`, `cmd /k\"del .ospec\\turns\"`), `shellTokens` merges `/c` with the quoted command into one token, which misses `CMD_CODE_OPT_RE`, is skipped by `/^\\/\\/?[a-z]/i`, and hides `>` inside quotes from `walkCommands` (note `pre-tool-use.test.js:635` already denies `'cmd /c\"format D:\"'` in `DISK_FORMAT_RE`). Accept an inline command payload immediately after `^\\/\\/?[ck]` when present and inspect it with `shellWritesCliOwnedIn`.",
+                "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `cmd /c\"del /f /q .ospec\\turns\"`, `cmd /c\"echo 99>.ospec\\turns\"`, `cmd /k\"rmdir /s /q idd\\archive\\x\"`, and `cmd //c\"del .ospec\\turns\"` are denied with the CLI-owned reason, while `cmd /c\"type idd\\archive\\x\\change.md\"` continues to pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:1230"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:1338 and internal/hooks/shellfileaccess.go:2201, `closeSubshell` records the start offset `tok.pos` of the closing token rather than the offset of its closing `)`. In `(cd idd/archive && echo \"$(rm -r x)\")`, `tok.pos` is the opening quote (24), strictly before `$(`'s offset (25), so `cwdHistory` restores `workspace` before the substitution lookup (`24 < 25`) and misses `rm -r x` in both Node and Go. Same for `(cd idd/fix-pagination && echo \"$(rm state.yaml)\")` and `(cd .ospec && echo \"$(rm turns)\")`. Record the closing-paren offset (e.g. token end position in source coordinates) instead of token start.",
+                "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `(cd idd/archive && echo \"$(rm -r x)\")`, `(cd idd/fix-pagination && echo \"$(rm state.yaml)\")`, `(cd .ospec && echo \"$(rm turns)\")`, and `(cd idd/archive && \"$(rm -r x)\")` are denied with the CLI-owned reason, while `(cd idd/archive && ls); echo \"$(rm build.txt)\"` continues to pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:1338"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:1194 and internal/hooks/shellfileaccess.go:1953, POSIX `evalNestedShell` treats only `-o`/`+o` as special and returns false on any other word not starting with `-`. Valid invocations such as `sh +e -c \"rm -r idd/archive/x\"`, `bash +x -c \"echo 1 > .ospec/turns\"`, `bash --rcfile /dev/null -c \"rm -r idd/archive/x\"`, and `bash --init-file /dev/null -c \"rm -r idd/archive/x\"` exit before seeing `-c` in both Node and Go. Allow `+[A-Za-z]+` flags and skip the argument of known valued bash long options (`--rcfile`, `--init-file`) before stopping at positional script operands.",
+                "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `sh +e -c \"rm -r idd/archive/x\"`, `bash +x -c \"echo 1 > .ospec/turns\"`, and `bash --rcfile /dev/null -c \"rm -r idd/archive/x\"` are denied with the CLI-owned reason, while `bash -c 'echo rm -r idd/archive/x'` and `sh script.sh` (non-option operand before `-c`) continue to pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:1194"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:165 and internal/hooks/shellfileaccess.go:283, `subshellCloses` cannot distinguish an unquoted subshell-closing `)` from a double-quoted `)` because `shellTokens` only sets `literal = false`. In `(cd idd/archive && echo \"foo)\" && rm -r x)`, the quoted token `foo)` pops `subshellStack` early, resetting `cwd` to `workspace` so `rm -r x)` resolves outside `idd/archive` and passes in both Node and Go. Track unquoted leading `(` and trailing `)` counts in `shellTokens` (or otherwise avoid closing subshells on quoted parens).",
+                "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `(cd idd/archive && echo \"foo)\" && rm -r x)` is denied with the CLI-owned reason, while `(cd idd/archive && ls); rm build.txt` and `Program Files (x86)` path handling keep their existing behavior.",
+                "location": "scripts/hooks/lib/shell-file-access.js:165"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:767,778,791,799 and internal/hooks/shellfileaccess.go:1297,1310,1329,1339, `isCliOwnedShellPath` and `isCliOwnedShellAncestor` match `idd` and `.ospec` only as exact literals while using `segmentMatches` on child segments. Globs like `rm -r i?d/archive/x`, `rm -r [i]dd/archive/x`, `rm .ospe?/turns`, `rm -r .ospe*/review-receipts/a` pass unblocked in both Node and Go. Use `segmentMatches` on `idd`/`.ospec` when paired with CLI-owned child segments (taking care with bare `*` or `.*` at `after === 0` to avoid false positives on unrelated paths).",
+                "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `rm -r i?d/archive/x`, `rm -r [i]dd/archive/x`, `rm .ospe?/turns`, and `rm -r .ospe*/review-receipts/a` are denied with the CLI-owned reason, while `rm idd/fix-pagination/*.md`, `rm -r dist/*`, and `rm docs/idd/archive.md` continue to pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:767"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:299 and internal/hooks/shellfileaccess.go:534, `substitutionAt` ignores quotes and backslash escapes while matching parentheses in `$(...)`. For `echo \"$(echo ')' ; rm .ospec/turns)\"`, `walkCommands` sees one double-quoted arg to `echo` and `substitutionAt` stops at `')'`, yielding only `echo '` and skipping `; rm .ospec/turns)` in both Node and Go. Make parenthesis-depth scanning inside `substitutionAt` respect single quotes, double quotes, and escapes (consistent with the bounded scanner).",
+                "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `echo \"$(echo ')' ; rm .ospec/turns)\"` and `echo \"$(echo ')' && rm -r idd/archive/x)\"` are denied with the CLI-owned reason, while `echo '$(rm -r idd/archive/x)'` and `cat <<'EOF'\n$(rm -r idd/archive/x)\nEOF` continue to pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:299"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "cli-owned-shell-guard:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-aeefa94d5c66f6a9",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:891 and internal/hooks/shellfileaccess.go:1488, `parseCommandArgs` checks `val.startsWith('-t')` only at index 1, so clustered short target-directory flags (`cp -rt`, `cp -ft`, `cp -at`, `cp -rtDIR`, `ln -st`, `ln -sft`, `install -Ct`, `install -Dt`) swap destination into `positionals[0]` (source) and bypass destination-only checks in `cp`, `ln`, and `install` in both Node and Go, defeating REQ-hooks-029's sole control for archive, receipts, and turns. Fix by scanning short-flag clusters for `t`, stopping at any valued short option (`-m`/`-g`/`-o`/`-S`/`-Z` on `install`, `-S` on `cp`/`ln`) so `-mt` is not misread as `-t`.",
+          "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `cp -rt idd/archive /tmp/a`, `cp -ft idd/fix-pagination /tmp/state.yaml`, `cp -rtidd/archive /tmp/a`, `ln -st idd/archive /tmp/a`, and `install -Dt idd/archive /tmp/a` are denied with the CLI-owned reason, while `cp -rt /tmp idd/fix-pagination/state.yaml` (copying out) and `install -mt 644 /tmp/a /tmp/b` continue to pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:891",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-22dbd24c442b4af4",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:1105 and internal/hooks/shellfileaccess.go:1830, `evalFind` checks only `execTokens[0]` against `CLI_FIND_MUTATORS` (omitting wrappers, `git`, `cp`, `copy`, `install`, `ln`), and `evalTokenCommand` resolves `{}` against `cwd` rather than `startPaths` and omits `env -S` splicing. Commands like `find idd/archive -exec sudo rm {} +`, `find idd/archive -exec env rm {} +`, `find idd/archive -exec git rm {} +`, `find idd/archive -exec cp /tmp/fake {} \\;`, `find idd/archive -exec ln -sf /tmp/fake {} \\;`, and `find /tmp -exec env -S \"rm -r idd/archive/x\" \\;` bypass the guard in both Node and Go. Fix by unwrapping wrappers (including `env -S`), checking `git rm`/`git mv`, and substituting `startPaths` for `{}` so destination-only `cp` out remains allowed.",
+          "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `find idd/archive -exec sudo rm {} +`, `find idd/archive -exec env rm {} +`, `find idd/archive -exec git rm {} +`, `find idd/archive -exec git mv {} /tmp/ \\;`, `find idd/archive -exec cp /tmp/fake {} \\;`, `find idd/archive -exec install -m 644 /tmp/fake {} \\;`, `find idd/archive -exec ln -sf /tmp/fake {} \\;`, and `find /tmp -exec env -S \"rm -r idd/archive/x\" \\;` are denied with the CLI-owned reason, while `find idd/archive -exec cat {} +` and `find idd/archive -exec cp {} /tmp/ \\;` pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:1105",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-fe912a752a4d24ba",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:1230 and internal/hooks/shellfileaccess.go:2012, `evalNestedShell` requires `/c`, `/k`, or `//c` to stand alone (`CMD_CODE_OPT_RE = /^\\/\\/?[ck]$/i`). In valid `cmd.exe` syntax without a space (`cmd /c\"del /f /q .ospec\\turns\"`, `cmd /c\"echo 99>.ospec\\turns\"`, `cmd /k\"del .ospec\\turns\"`), `shellTokens` merges `/c` with the quoted command into one token, which misses `CMD_CODE_OPT_RE`, is skipped by `/^\\/\\/?[a-z]/i`, and hides `>` inside quotes from `walkCommands` (note `pre-tool-use.test.js:635` already denies `'cmd /c\"format D:\"'` in `DISK_FORMAT_RE`). Accept an inline command payload immediately after `^\\/\\/?[ck]` when present and inspect it with `shellWritesCliOwnedIn`.",
+          "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `cmd /c\"del /f /q .ospec\\turns\"`, `cmd /c\"echo 99>.ospec\\turns\"`, `cmd /k\"rmdir /s /q idd\\archive\\x\"`, and `cmd //c\"del .ospec\\turns\"` are denied with the CLI-owned reason, while `cmd /c\"type idd\\archive\\x\\change.md\"` continues to pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:1230",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-94475cb807f0d442",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:1338 and internal/hooks/shellfileaccess.go:2201, `closeSubshell` records the start offset `tok.pos` of the closing token rather than the offset of its closing `)`. In `(cd idd/archive && echo \"$(rm -r x)\")`, `tok.pos` is the opening quote (24), strictly before `$(`'s offset (25), so `cwdHistory` restores `workspace` before the substitution lookup (`24 < 25`) and misses `rm -r x` in both Node and Go. Same for `(cd idd/fix-pagination && echo \"$(rm state.yaml)\")` and `(cd .ospec && echo \"$(rm turns)\")`. Record the closing-paren offset (e.g. token end position in source coordinates) instead of token start.",
+          "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `(cd idd/archive && echo \"$(rm -r x)\")`, `(cd idd/fix-pagination && echo \"$(rm state.yaml)\")`, `(cd .ospec && echo \"$(rm turns)\")`, and `(cd idd/archive && \"$(rm -r x)\")` are denied with the CLI-owned reason, while `(cd idd/archive && ls); echo \"$(rm build.txt)\"` continues to pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:1338",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-751e22596b00ab81",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:1194 and internal/hooks/shellfileaccess.go:1953, POSIX `evalNestedShell` treats only `-o`/`+o` as special and returns false on any other word not starting with `-`. Valid invocations such as `sh +e -c \"rm -r idd/archive/x\"`, `bash +x -c \"echo 1 > .ospec/turns\"`, `bash --rcfile /dev/null -c \"rm -r idd/archive/x\"`, and `bash --init-file /dev/null -c \"rm -r idd/archive/x\"` exit before seeing `-c` in both Node and Go. Allow `+[A-Za-z]+` flags and skip the argument of known valued bash long options (`--rcfile`, `--init-file`) before stopping at positional script operands.",
+          "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `sh +e -c \"rm -r idd/archive/x\"`, `bash +x -c \"echo 1 > .ospec/turns\"`, and `bash --rcfile /dev/null -c \"rm -r idd/archive/x\"` are denied with the CLI-owned reason, while `bash -c 'echo rm -r idd/archive/x'` and `sh script.sh` (non-option operand before `-c`) continue to pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:1194",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-442b35209ec94ebe",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:165 and internal/hooks/shellfileaccess.go:283, `subshellCloses` cannot distinguish an unquoted subshell-closing `)` from a double-quoted `)` because `shellTokens` only sets `literal = false`. In `(cd idd/archive && echo \"foo)\" && rm -r x)`, the quoted token `foo)` pops `subshellStack` early, resetting `cwd` to `workspace` so `rm -r x)` resolves outside `idd/archive` and passes in both Node and Go. Track unquoted leading `(` and trailing `)` counts in `shellTokens` (or otherwise avoid closing subshells on quoted parens).",
+          "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `(cd idd/archive && echo \"foo)\" && rm -r x)` is denied with the CLI-owned reason, while `(cd idd/archive && ls); rm build.txt` and `Program Files (x86)` path handling keep their existing behavior.",
+          "location": "scripts/hooks/lib/shell-file-access.js:165",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-182111bbcb587f68",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:767,778,791,799 and internal/hooks/shellfileaccess.go:1297,1310,1329,1339, `isCliOwnedShellPath` and `isCliOwnedShellAncestor` match `idd` and `.ospec` only as exact literals while using `segmentMatches` on child segments. Globs like `rm -r i?d/archive/x`, `rm -r [i]dd/archive/x`, `rm .ospe?/turns`, `rm -r .ospe*/review-receipts/a` pass unblocked in both Node and Go. Use `segmentMatches` on `idd`/`.ospec` when paired with CLI-owned child segments (taking care with bare `*` or `.*` at `after === 0` to avoid false positives on unrelated paths).",
+          "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `rm -r i?d/archive/x`, `rm -r [i]dd/archive/x`, `rm .ospe?/turns`, and `rm -r .ospe*/review-receipts/a` are denied with the CLI-owned reason, while `rm idd/fix-pagination/*.md`, `rm -r dist/*`, and `rm docs/idd/archive.md` continue to pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:767",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-88d9805b9280c339",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:299 and internal/hooks/shellfileaccess.go:534, `substitutionAt` ignores quotes and backslash escapes while matching parentheses in `$(...)`. For `echo \"$(echo ')' ; rm .ospec/turns)\"`, `walkCommands` sees one double-quoted arg to `echo` and `substitutionAt` stops at `')'`, yielding only `echo '` and skipping `; rm .ospec/turns)` in both Node and Go. Make parenthesis-depth scanning inside `substitutionAt` respect single quotes, double quotes, and escapes (consistent with the bounded scanner).",
+          "acceptance_criteria": "In both Node and Go via `internal/testdata/cli-owned-shell/cases.json`, `echo \"$(echo ')' ; rm .ospec/turns)\"` and `echo \"$(echo ')' && rm -r idd/archive/x)\"` are denied with the CLI-owned reason, while `echo '$(rm -r idd/archive/x)'` and `cat <<'EOF'\n$(rm -r idd/archive/x)\nEOF` continue to pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:299",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:ec267b2f3ddcc9976ef5f6397edd766ef75837594c13b565f89601a1930872ef",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "the correction does not fit one bounded correction (line budget or frozen paths): a successor review checks it"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:19bc5b50a2c8c736f70765d3457d7d3a09c066896e4609316c9d32e5368fd8e9",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:062e598139c8daf8e78ca9ee39b2c8b8626d74bf6390ce76bc0f5df97e7b3eec",
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "1fa423d141e0a2f67aed78f14cfb3facf2976ec4",
+          "candidate_tree": "e80858a2625ee4ee216b204d4bb40eaa2dbbe214",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_test.go",
+            "internal/hooks/shellfileaccess.go",
+            "internal/testdata/cli-owned-shell/cases.json",
+            "openspec/specs/hooks/spec.md",
+            "scripts/hooks/lib/shell-file-access.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js"
+          ],
+          "diff_hash": "sha256:b458101d0e984cf692eb072bb019408dd92676ea8cda59b3536f29fc28293c17",
+          "paths_digest": "sha256:8fe349a6392b025ab2e73c2b53c2e5e335da5c363aeb7c3774b824079e5e850b",
+          "authored_lines": 3020,
+          "original_changed_lines": 3149
+        },
+        "candidate_id": "sha256:9245baee9a1f87fe0a546901a6afa77b716775acab2423c26075b581f50670c0",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/shellfileaccess.go",
+          "internal/testdata/cli-owned-shell/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/lib/shell-file-access.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "e80858a2625ee4ee216b204d4bb40eaa2dbbe214",
+        "original_changed_lines": 3149,
+        "authored_lines": 3020
+      },
+      "current_candidate_id": "sha256:aa300264bc5c5eeeb0d2401e6edeeb2df4cb53e80dd590b73f524149e59828b9",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "1fa423d141e0a2f67aed78f14cfb3facf2976ec4",
+        "candidate_tree": "bdaa208927301c321b80c0be742e043d15f56420",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/hooks/shellfileaccess.go",
+          "internal/testdata/cli-owned-shell/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/lib/shell-file-access.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "diff_hash": "sha256:184dcd35fd57cd8e32d2acc5501cecb3bdc83b32a1e20b57419bc54d7aaea4ec",
+        "paths_digest": "sha256:8fe349a6392b025ab2e73c2b53c2e5e335da5c363aeb7c3774b824079e5e850b",
+        "authored_lines": 3020,
+        "original_changed_lines": 3149
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "cli-owned-shell-guard:lens-start:2:0",
+          "result_digest": "sha256:e387aa3d9a7da473e22c12520d5513ec856bf97e54115e418b2977ea3d808ee0",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "All four predecessor findings (F-aeefa94d5c66f6a9, F-22dbd24c442b4af4, F-fe912a752a4d24ba, F-94475cb807f0d442) are resolved for their reported cases. However, at scripts/hooks/lib/shell-file-access.js:1230 and internal/hooks/shellfileaccess.go:2054, evalNestedShell only checks exact '-o'/'+'o, so combined and uppercase flags ('bash -euo pipefail -c', 'sh -eo errexit -c', 'bash +euo pipefail -c', 'bash -O extglob -c', 'bash +O extglob -c', 'bash -oc pipefail') return false before inspecting the nested script, missing mutations to CLI-owned paths in both Node and Go.",
+                "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'bash -euo pipefail -c \"rm -r idd/archive/x\"', 'bash -eo pipefail -c \"echo 1 > .ospec/turns\"', 'sh -eo errexit -c \"rm -r idd/archive/x\"', 'bash +euo pipefail -c \"rm -r idd/archive/x\"', 'bash -O extglob -c \"rm -r idd/archive/x\"', 'bash +O extglob -c \"rm -r idd/archive/x\"', and 'bash -oc pipefail \"rm -r idd/archive/x\"' are denied with the CLI-owned reason, while 'bash -euo pipefail -c \"echo ok\"' continues to pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:1230"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:1268,169 and internal/hooks/shellfileaccess.go:2118,281, concatenated cmd.exe switches before '/c'/'/k' ('cmd /d/c\"...\"', 'cmd /s/c \"...\"', 'cmd /q/c\"...\"', 'cmd /v:on/c\"...\"') are skipped by /^\\/\\/?[a-z]/i, and glued switches on internal commands ('del/f/q', 'rd/s/q', 'rmdir/s/q', 'copy/y', 'move/y', 'cd/d') split on '/' and lose the command name. Fix by scanning concatenated '/<switch>' segments up to '/c'/'/k' and stripping trailing '/<switch>' suffixes only for known cmd.exe internal commands so POSIX paths remain unaffected.",
+                "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'cmd /d/c\"del /f /q .ospec\\turns\"', 'cmd /s/c \"del /f /q .ospec\\turns\"', 'cmd /q/c\"echo 99>.ospec\\turns\"', 'cmd /v:on/c\"del .ospec\\turns\"', 'del/f/q .ospec\\turns', 'rd/s/q idd\\archive\\x', 'rmdir/s/q idd\\archive\\x', 'copy/y C:\\tmp\\fake .ospec\\turns', 'move/y .ospec\\turns C:\\tmp\\turns', and 'cmd /c\"del/f/q .ospec\\turns\"' are denied with the CLI-owned reason, while 'cmd /d/c\"type idd\\archive\\x\\change.md\"' continues to pass and POSIX paths like '/bin/rm' keep resolving cleanly.",
+                "location": "scripts/hooks/lib/shell-file-access.js:1268"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:256,1188 and internal/hooks/shellfileaccess.go:439,1989, wrapper option parsing checks only standalone exact flags or index 1, so valid clusters ('env -iS', 'env -vS', 'env -0S', 'env -iC', 'env -iu', 'sudo -nu', 'sudo -nD') skip -S splicing, chdir tracking, or valued-flag skipping in both top-level commands and find -exec. Share one short-cluster option scanner across walkCommands and evalTokenCommand.",
+                "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'env -iS \"rm -r idd/archive/x\"', 'env -vS \"rm -r idd/archive/x\"', 'env -iC idd/archive rm -r x', 'env -iu FOO rm -r idd/archive/x', 'sudo -nu root rm -r idd/archive/x', 'sudo -nD idd/archive rm -r x', and 'find /tmp -exec env -iS \"rm -r idd/archive/x\" \\;' are denied with the CLI-owned reason, while 'env -iS \"echo ok\"' and 'sudo -nu root ls idd/archive' continue to pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:256"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:938 and internal/hooks/shellfileaccess.go:1569, guarding shortT with '!ps.hasValue' causes splitPsOption to misread attached Windows drive-letter targets ('cp -tC:/repo/idd/archive /tmp/a', 'cp -rtC:\\repo\\idd\\archive /tmp/a', 'ln -stC:\\repo\\idd\\archive /tmp/a', 'install -DtC:\\repo\\idd\\archive /tmp/a', 'mv -tC:\\repo\\idd\\archive /tmp/a') as PowerShell '-opt:value' flags, dropping dest. Exempt drive-letter '-t' forms (e.g. /^-[A-Za-z]*t[A-Za-z]:[\\\\/]/i) while keeping PowerShell named parameters intact.",
+                "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'cp -tC:/repo/idd/archive /tmp/a', 'cp -rtC:\\repo\\idd\\archive /tmp/a', 'ln -stC:\\repo\\idd\\archive /tmp/a', 'install -DtC:\\repo\\idd\\archive /tmp/a', and 'mv -tC:\\repo\\idd\\archive /tmp/a' are denied with the CLI-owned reason, while 'cp -tC:/tmp idd/fix-pagination/state.yaml' and 'cp -Destination:C:/tmp -Path idd/fix-pagination/state.yaml' continue to pass.",
+                "location": "scripts/hooks/lib/shell-file-access.js:938"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:887 and internal/hooks/shellfileaccess.go:1120, '-Z' and '--context' are in INSTALL_VALUED (reflecting F-aeefa94d5c66f6a9 / pre-8.22 coreutils). On GNU coreutils 8.22+ (modern Linux), '-Z' takes no argument and '--context[=CTX]' takes no separate token, so 'install -Z /tmp/fake idd/fix-pagination/state.yaml', 'install -Z -t idd/archive /tmp/a', 'install -Zt idd/archive /tmp/a', and 'install --context /tmp/fake .ospec/turns' drop the source or '-t' and emit no decision. Removing '-Z' and '--context' protects modern Linux; the only tradeoff is pre-2013 coreutils '-Zt'.",
+                "acceptance_criteria": "If targeting GNU coreutils 8.22+ install semantics, '-Z' and '--context' are removed from INSTALL_VALUED and shared corpus cases deny 'install -Z /tmp/fake idd/fix-pagination/state.yaml', 'install -Z -t idd/archive /tmp/a', 'install -Zt idd/archive /tmp/a', and 'install --context /tmp/fake .ospec/turns' in Node and Go, while 'install -mt 644 /tmp/a /tmp/b' and 'install -Z idd/archive/x/change.md /tmp/out.md' continue to pass."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:91 and internal/hooks/shellfileaccess.go:84, shellTokens/shellTokensWith toggle double-quote state off on inner '\"' inside double-quoted '$(...)' without tracking substitution nesting (unlike substitutionAt). In '(cd idd/archive && echo \"$(echo \")) \")\" && rm -r x)', it emits '$(echo ))' with subshellCloses=1, prematurely calling closeSubshell and restoring cwd to workspace before the following 'rm'. Track nested '$(...)' quoting in shellTokens/shellTokensWith consistently with substitutionAt.",
+                "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, '(cd idd/archive && echo \"$(echo \")) \")\" && rm -r x)', '(cd idd/archive && echo \"$(echo \")) \")\" && echo \"$(rm -r x)\")', '(cd idd/fix-pagination && echo \"$(echo \")) \")\" && rm state.yaml)', and '(cd .ospec && echo \"$(echo \")) \")\" && rm turns)' are denied with the CLI-owned reason, while '(cd idd/archive && ls); echo \"$(rm build.txt)\"' continues to pass."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "At scripts/hooks/lib/shell-file-access.js:1076 and internal/hooks/shellfileaccess.go:1796, evalGit skips '--work-tree <dir>' and '--work-tree=<dir>' without updating gitCwd. When invoked from outside that directory (such as the repo root), git resolves relative pathspecs against the work tree, so 'git --work-tree=idd/archive rm x/change.md' and 'git --work-tree idd/archive mv x /tmp/x' resolve relative to cwd instead and emit no decision. Update gitCwd (or check both cwd and work-tree resolution) for '--work-tree'.",
+                "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'git --work-tree=idd/archive rm x/change.md', 'git --work-tree idd/archive rm x/change.md', and 'git --work-tree=idd/archive mv x /tmp/x' are denied with the CLI-owned reason, while 'git --work-tree=. rm idd/fix-pagination/change.md' continues to pass."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "cli-owned-shell-guard:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-ee44677ea88d026a",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "All four predecessor findings (F-aeefa94d5c66f6a9, F-22dbd24c442b4af4, F-fe912a752a4d24ba, F-94475cb807f0d442) are resolved for their reported cases. However, at scripts/hooks/lib/shell-file-access.js:1230 and internal/hooks/shellfileaccess.go:2054, evalNestedShell only checks exact '-o'/'+'o, so combined and uppercase flags ('bash -euo pipefail -c', 'sh -eo errexit -c', 'bash +euo pipefail -c', 'bash -O extglob -c', 'bash +O extglob -c', 'bash -oc pipefail') return false before inspecting the nested script, missing mutations to CLI-owned paths in both Node and Go.",
+          "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'bash -euo pipefail -c \"rm -r idd/archive/x\"', 'bash -eo pipefail -c \"echo 1 > .ospec/turns\"', 'sh -eo errexit -c \"rm -r idd/archive/x\"', 'bash +euo pipefail -c \"rm -r idd/archive/x\"', 'bash -O extglob -c \"rm -r idd/archive/x\"', 'bash +O extglob -c \"rm -r idd/archive/x\"', and 'bash -oc pipefail \"rm -r idd/archive/x\"' are denied with the CLI-owned reason, while 'bash -euo pipefail -c \"echo ok\"' continues to pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:1230",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-9163ce0db5e46cd1",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:1268,169 and internal/hooks/shellfileaccess.go:2118,281, concatenated cmd.exe switches before '/c'/'/k' ('cmd /d/c\"...\"', 'cmd /s/c \"...\"', 'cmd /q/c\"...\"', 'cmd /v:on/c\"...\"') are skipped by /^\\/\\/?[a-z]/i, and glued switches on internal commands ('del/f/q', 'rd/s/q', 'rmdir/s/q', 'copy/y', 'move/y', 'cd/d') split on '/' and lose the command name. Fix by scanning concatenated '/<switch>' segments up to '/c'/'/k' and stripping trailing '/<switch>' suffixes only for known cmd.exe internal commands so POSIX paths remain unaffected.",
+          "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'cmd /d/c\"del /f /q .ospec\\turns\"', 'cmd /s/c \"del /f /q .ospec\\turns\"', 'cmd /q/c\"echo 99>.ospec\\turns\"', 'cmd /v:on/c\"del .ospec\\turns\"', 'del/f/q .ospec\\turns', 'rd/s/q idd\\archive\\x', 'rmdir/s/q idd\\archive\\x', 'copy/y C:\\tmp\\fake .ospec\\turns', 'move/y .ospec\\turns C:\\tmp\\turns', and 'cmd /c\"del/f/q .ospec\\turns\"' are denied with the CLI-owned reason, while 'cmd /d/c\"type idd\\archive\\x\\change.md\"' continues to pass and POSIX paths like '/bin/rm' keep resolving cleanly.",
+          "location": "scripts/hooks/lib/shell-file-access.js:1268",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-49c8ddf36a2cae2e",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:256,1188 and internal/hooks/shellfileaccess.go:439,1989, wrapper option parsing checks only standalone exact flags or index 1, so valid clusters ('env -iS', 'env -vS', 'env -0S', 'env -iC', 'env -iu', 'sudo -nu', 'sudo -nD') skip -S splicing, chdir tracking, or valued-flag skipping in both top-level commands and find -exec. Share one short-cluster option scanner across walkCommands and evalTokenCommand.",
+          "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'env -iS \"rm -r idd/archive/x\"', 'env -vS \"rm -r idd/archive/x\"', 'env -iC idd/archive rm -r x', 'env -iu FOO rm -r idd/archive/x', 'sudo -nu root rm -r idd/archive/x', 'sudo -nD idd/archive rm -r x', and 'find /tmp -exec env -iS \"rm -r idd/archive/x\" \\;' are denied with the CLI-owned reason, while 'env -iS \"echo ok\"' and 'sudo -nu root ls idd/archive' continue to pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:256",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-9b986e842dc1b691",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:938 and internal/hooks/shellfileaccess.go:1569, guarding shortT with '!ps.hasValue' causes splitPsOption to misread attached Windows drive-letter targets ('cp -tC:/repo/idd/archive /tmp/a', 'cp -rtC:\\repo\\idd\\archive /tmp/a', 'ln -stC:\\repo\\idd\\archive /tmp/a', 'install -DtC:\\repo\\idd\\archive /tmp/a', 'mv -tC:\\repo\\idd\\archive /tmp/a') as PowerShell '-opt:value' flags, dropping dest. Exempt drive-letter '-t' forms (e.g. /^-[A-Za-z]*t[A-Za-z]:[\\\\/]/i) while keeping PowerShell named parameters intact.",
+          "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'cp -tC:/repo/idd/archive /tmp/a', 'cp -rtC:\\repo\\idd\\archive /tmp/a', 'ln -stC:\\repo\\idd\\archive /tmp/a', 'install -DtC:\\repo\\idd\\archive /tmp/a', and 'mv -tC:\\repo\\idd\\archive /tmp/a' are denied with the CLI-owned reason, while 'cp -tC:/tmp idd/fix-pagination/state.yaml' and 'cp -Destination:C:/tmp -Path idd/fix-pagination/state.yaml' continue to pass.",
+          "location": "scripts/hooks/lib/shell-file-access.js:938",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-eee4251ec0e5751b",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:887 and internal/hooks/shellfileaccess.go:1120, '-Z' and '--context' are in INSTALL_VALUED (reflecting F-aeefa94d5c66f6a9 / pre-8.22 coreutils). On GNU coreutils 8.22+ (modern Linux), '-Z' takes no argument and '--context[=CTX]' takes no separate token, so 'install -Z /tmp/fake idd/fix-pagination/state.yaml', 'install -Z -t idd/archive /tmp/a', 'install -Zt idd/archive /tmp/a', and 'install --context /tmp/fake .ospec/turns' drop the source or '-t' and emit no decision. Removing '-Z' and '--context' protects modern Linux; the only tradeoff is pre-2013 coreutils '-Zt'.",
+          "acceptance_criteria": "If targeting GNU coreutils 8.22+ install semantics, '-Z' and '--context' are removed from INSTALL_VALUED and shared corpus cases deny 'install -Z /tmp/fake idd/fix-pagination/state.yaml', 'install -Z -t idd/archive /tmp/a', 'install -Zt idd/archive /tmp/a', and 'install --context /tmp/fake .ospec/turns' in Node and Go, while 'install -mt 644 /tmp/a /tmp/b' and 'install -Z idd/archive/x/change.md /tmp/out.md' continue to pass.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-6ae706c536227679",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:91 and internal/hooks/shellfileaccess.go:84, shellTokens/shellTokensWith toggle double-quote state off on inner '\"' inside double-quoted '$(...)' without tracking substitution nesting (unlike substitutionAt). In '(cd idd/archive && echo \"$(echo \")) \")\" && rm -r x)', it emits '$(echo ))' with subshellCloses=1, prematurely calling closeSubshell and restoring cwd to workspace before the following 'rm'. Track nested '$(...)' quoting in shellTokens/shellTokensWith consistently with substitutionAt.",
+          "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, '(cd idd/archive && echo \"$(echo \")) \")\" && rm -r x)', '(cd idd/archive && echo \"$(echo \")) \")\" && echo \"$(rm -r x)\")', '(cd idd/fix-pagination && echo \"$(echo \")) \")\" && rm state.yaml)', and '(cd .ospec && echo \"$(echo \")) \")\" && rm turns)' are denied with the CLI-owned reason, while '(cd idd/archive && ls); echo \"$(rm build.txt)\"' continues to pass.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-30300ad56ff63501",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "At scripts/hooks/lib/shell-file-access.js:1076 and internal/hooks/shellfileaccess.go:1796, evalGit skips '--work-tree <dir>' and '--work-tree=<dir>' without updating gitCwd. When invoked from outside that directory (such as the repo root), git resolves relative pathspecs against the work tree, so 'git --work-tree=idd/archive rm x/change.md' and 'git --work-tree idd/archive mv x /tmp/x' resolve relative to cwd instead and emit no decision. Update gitCwd (or check both cwd and work-tree resolution) for '--work-tree'.",
+          "acceptance_criteria": "In both Node and Go via internal/testdata/cli-owned-shell/cases.json, 'git --work-tree=idd/archive rm x/change.md', 'git --work-tree idd/archive rm x/change.md', and 'git --work-tree=idd/archive mv x /tmp/x' are denied with the CLI-owned reason, while 'git --work-tree=. rm idd/fix-pagination/change.md' continues to pass.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:cbf2d722ac2b638123407028828cb80051176eba3716e0d4eea7daf6f027e7fb",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 186,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "cli-owned-shell-guard:correction-start:2:3",
+          "finding_ids": [
+            "F-49c8ddf36a2cae2e",
+            "F-9163ce0db5e46cd1",
+            "F-9b986e842dc1b691",
+            "F-ee44677ea88d026a"
+          ],
+          "paths": [
+            "internal/hooks/shellfileaccess.go",
+            "internal/testdata/cli-owned-shell/cases.json",
+            "scripts/hooks/lib/shell-file-access.js"
+          ],
+          "base_candidate_id": "sha256:9245baee9a1f87fe0a546901a6afa77b716775acab2423c26075b581f50670c0",
+          "forecast_lines": 186,
+          "record_request_id": "cli-owned-shell-guard:correction-record:2:4",
+          "actual_changed_lines": 186,
+          "corrected_candidate_id": "sha256:aa300264bc5c5eeeb0d2401e6edeeb2df4cb53e80dd590b73f524149e59828b9",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "cli-owned-shell-guard:validation:2:5",
+          "request_digest": "sha256:4bceaabc0541abcf293db855bee86c9816dc8aa012e30c94dc94be9b433d483c",
+          "outcomes": [
+            {
+              "id": "F-ee44677ea88d026a",
+              "status": "resolved"
+            },
+            {
+              "id": "F-9163ce0db5e46cd1",
+              "status": "resolved"
+            },
+            {
+              "id": "F-49c8ddf36a2cae2e",
+              "status": "resolved"
+            },
+            {
+              "id": "F-9b986e842dc1b691",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Static read-only trace of Node (scripts/hooks/lib/shell-file-access.js) and Go (internal/hooks/shellfileaccess.go) confirms parity across all 4 frozen fixes: POSIX [+-][A-Za-z]+ with o/O arg skipping, cmd concatenated switches and cmdGluedRe, shared parseWrapperCluster + SPLIT_STRING in walk and evalTokenCommand, and shortT drive-letter exemption.",
+              "All acceptance-criteria cases for F-ee44677ea88d026a (lines 284-291), F-9163ce0db5e46cd1 (292-303), F-49c8ddf36a2cae2e (304-312), and F-9b986e842dc1b691 (313-319) are present in internal/testdata/cli-owned-shell/cases.json with matching deny flags; pre-tool-use.test.js and pretooluse_test.go assert decision and /CLI de ospec/ reason in default and bypassPermissions.",
+              "No causal regression found by static trace: /bin/rm->rm, cmd /d/c\"type ...\", bash -euo pipefail -c \"echo ok\", env -iS \"echo ok\", sudo -nu root ls idd/archive, cp -tC:/tmp, cp -Destination:C:/tmp, install -mt 644, and git --work-tree=. change.md keep expected behavior. No post-correction test run output was supplied (state.yaml runs target pre-correction tree sha256:7899158b...); tests were not executed."
+            ]
+          },
+          "follow_up_count": 2,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [
+        {
+          "owner": "evolution",
+          "summary": "scripts/hooks/lib/shell-file-access.js:634 defines POSIX_SHELL_CODE_RE, which is now unused after evalNestedShell switched to /^[+-][A-Za-z]+$/.",
+          "blocking": false
+        },
+        {
+          "owner": "trust",
+          "summary": "internal/testdata/cli-owned-shell/cases.json omits explicit entries for 'env -0S \"rm -r idd/archive/x\"' and 'cd/d idd\\archive && rd/s/q x'; both are covered in code by SPLIT_STRING/shellSplitStringRe and CMD_GLUED_RE/cmdGluedRe.",
+          "blocking": false
+        }
+      ],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "closed_at": "2026-12-19T08:52:06.509Z"
+}

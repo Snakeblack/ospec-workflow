@@ -23,7 +23,7 @@ const {
   MAX_SCAN_SIZE_BYTES,
 } = require("./lib/secret-scan.js");
 const { REDACTION_PATH_KEYS, containsRedactionMarker, isCoveredByRedaction, redactSecrets, redactionOptionsFor } = require("./lib/secret-redact.js");
-const { directoryExistsIn, expandHome, extractShellReadPaths, fileExistsIn, namesDeniedFile, shellReadFiles, shellTokens } = require("./lib/shell-file-access.js");
+const { directoryExistsIn, expandHome, extractShellReadPaths, fileExistsIn, namesDeniedFile, resolveShellPath, shellReadFiles, shellTokens, shellWritesCliOwned } = require("./lib/shell-file-access.js");
 const { withoutTextArguments } = require("./lib/text-arguments.js");
 
 /**
@@ -272,11 +272,12 @@ const CONTENT_KEYS = new Set(["content", "contents", "new_string", "newString", 
 // uploads) may move a file without its content passing through PostToolUse.
 const READ_TOOLS = new Set(["read", "grep", "glob", "ls", "list", "viewfile", "notebookread"]);
 
-// The ospec CLI owns the state of an IDD change, its archive and the review
-// receipts (E1.43, ADR 0002): a tool that writes a file never touches them,
-// whatever the permission mode. A tool writes when its name says so; a patch
-// tool names its files in the patch headers. Shell commands are left to the
-// revalidation of ospec close.
+// The ospec CLI owns the state of an IDD change, its archive, the review
+// receipts and the turn count (E1.43, E1.160, ADR 0002): a tool that writes a
+// file or a shell command that writes, moves or deletes them (or deletes/moves
+// their ancestor directories) never touches them, whatever the permission mode.
+// A tool writes when its name says so; a patch tool names its files in the
+// patch headers.
 const CLI_OWNED_REASON =
   "Bloqueado: este fichero es del CLI de ospec (el estado de un cambio IDD, su archivo, un recibo de review o la cuenta de turnos). Avanza con los comandos de ospec (record, run, check, review, close); no lo edites a mano.";
 // copy, append, save and upload cover third-party MCP tools (E1.46).
@@ -306,14 +307,21 @@ function isCliOwnedPath(filePath) {
   });
 }
 
-function writesCliOwnedFile(input, workspace) {
+function writesCliOwnedFile(input, workspace, commands = []) {
   const name = normalizeToolName(input?.tool_name);
-  if (READ_TOOLS.has(name) || !WRITE_TOOL_RE.test(name)) return false;
-  const files = collectKeyedStrings(input?.tool_input, OWNED_PATH_KEYS);
-  if (name.includes("patch")) {
-    for (const text of collectStrings(input?.tool_input)) files.push(...[...text.matchAll(PATCH_FILE_RE)].map((match) => match[1].trim()));
+  if (!READ_TOOLS.has(name) && WRITE_TOOL_RE.test(name)) {
+    const files = collectKeyedStrings(input?.tool_input, OWNED_PATH_KEYS);
+    if (name.includes("patch")) {
+      for (const text of collectStrings(input?.tool_input)) files.push(...[...text.matchAll(PATCH_FILE_RE)].map((match) => match[1].trim()));
+    }
+    if (files.some((file) => isCliOwnedPath(path.resolve(workspace, file)))) return true;
   }
-  return files.some((file) => isCliOwnedPath(path.resolve(workspace, file)));
+  if (commands.length === 0 || name.includes("patch") || READ_TOOLS.has(name)) return false;
+  const dir = typeof input?.tool_input?.cwd === "string" && input.tool_input.cwd ? input.tool_input.cwd
+    : typeof input?.tool_input?.Cwd === "string" && input.tool_input.Cwd ? input.tool_input.Cwd
+    : "";
+  const base = dir ? resolveShellPath(workspace, dir) : workspace;
+  return commands.some((command) => shellWritesCliOwned(command, base));
 }
 
 function collectKeyedStrings(value, keys, found = []) {
@@ -618,7 +626,7 @@ function evaluateToolUseCore(input, opts) {
     const reason = denyRule?.reason || checkCommitAttribution(command, workspace);
     if (reason) return makeDecision("deny", reason);
   }
-  if (writesCliOwnedFile(input, workspace)) return makeDecision("deny", CLI_OWNED_REASON);
+  if (writesCliOwnedFile(input, workspace, commands)) return makeDecision("deny", CLI_OWNED_REASON);
 
   if (process.env.DISABLE_AGENT_SHIELD !== "true") {
     const exists = fileExistsIn(workspace);

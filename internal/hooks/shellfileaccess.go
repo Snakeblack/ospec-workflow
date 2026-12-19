@@ -9,9 +9,13 @@ import (
 
 // shellToken is a word (quotes removed) or an operator of a command line.
 type shellToken struct {
-	value             string
-	literal, operator bool
+	value                         string
+	literal, operator, descriptor bool
+	pos, end, opens, closes       int
 }
+
+var shellDescriptorRe = regexp.MustCompile(`^(?:\d+|\*)$`)
+var shellFdOrDashRe = regexp.MustCompile(`^(?:\d+|-)$`)
 
 // shellTokens returns the words and operators of a command line, mirroring
 // shellTokens in shell-file-access.js. A word with an expansion is not
@@ -28,24 +32,26 @@ func shellTokensWith(command string, emptyWords bool) []shellToken {
 	var word []rune
 	var quote rune
 	heredoc := ""
-	stripTabs := false
-	literal := true
-	ansi := false
-	quoted := false
-	flush := func() {
+	stripTabs, literal, ansi, quoted := false, true, false, false
+	start, opens, closes, substDepth := -1, 0, 0, 0
+	chars := []rune(command)
+	flush := func(descriptor bool, endPos int) {
 		if len(word) > 0 || (emptyWords && quoted) {
 			last := len(tokens) - 1
 			if last >= 0 && tokens[last].operator && (tokens[last].value == "<<" || tokens[last].value == "<<-") {
 				heredoc = string(word)
 				stripTabs = tokens[last].value == "<<-"
 			}
-			tokens = append(tokens, token{value: string(word), literal: literal})
+			pos := start
+			if pos < 0 {
+				pos = 0
+			}
+			tokens = append(tokens, token{value: string(word), literal: literal, descriptor: descriptor, pos: pos, end: endPos, opens: opens, closes: closes})
 		}
 		word = nil
-		literal = true
-		quoted = false
+		literal, quoted = true, false
+		start, opens, closes = -1, 0, 0
 	}
-	chars := []rune(command)
 	for i := 0; i < len(chars); i++ {
 		ch := chars[i]
 		// $'…' (ANSI-C quoting): a backslash escapes the next character, so \'
@@ -63,11 +69,14 @@ func shellTokensWith(command string, emptyWords bool) []shellToken {
 			} else {
 				word = append(word, ch)
 			}
+			closes = 0
 			continue
 		}
 		if quote == 0 && ch == '$' && i+1 < len(chars) && chars[i+1] == '\'' {
-			ansi = true
-			literal = false
+			if start < 0 {
+				start = i
+			}
+			ansi, literal, closes = true, false, 0
 			i++
 			continue
 		}
@@ -77,18 +86,21 @@ func shellTokensWith(command string, emptyWords bool) []shellToken {
 			continue
 		}
 		if quote == 0 && (ch == '"' || ch == '\'') {
-			quote = ch
+			if start < 0 {
+				start = i
+			}
+			quote, closes = ch, 0
 			continue
 		}
 		if quote == 0 && ch == '<' && i+1 < len(chars) && chars[i+1] == '<' {
-			flush()
+			flush(!quoted && shellDescriptorRe.MatchString(string(word)), i)
 			i++
 			value := "<<"
 			if i+1 < len(chars) && (chars[i+1] == '-' || chars[i+1] == '<') {
 				i++
 				value += string(chars[i])
 			}
-			tokens = append(tokens, token{value: value, operator: true})
+			tokens = append(tokens, token{value: value, operator: true, pos: i, end: i + 1})
 			continue
 		}
 		if quote == 0 && ch == '#' && len(word) == 0 {
@@ -106,6 +118,10 @@ func shellTokensWith(command string, emptyWords bool) []shellToken {
 			continue
 		}
 		if quote != '\'' && (ch == '`' || (ch == '\\' && i+1 < len(chars) && strings.ContainsRune(" \t\r\n\"';&|<>\\`", chars[i+1]))) {
+			if start < 0 {
+				start = i
+			}
+			closes = 0
 			i++
 			if i < len(chars) {
 				word = append(word, chars[i])
@@ -113,9 +129,9 @@ func shellTokensWith(command string, emptyWords bool) []shellToken {
 			continue
 		}
 		if quote == 0 && strings.ContainsRune(" \t\r\n;&|<>", ch) {
-			flush()
+			flush((ch == '>' || ch == '<') && !quoted && shellDescriptorRe.MatchString(string(word)), i)
 			if strings.ContainsRune(";&|<>\n", ch) {
-				tokens = append(tokens, token{value: string(ch), operator: true})
+				tokens = append(tokens, token{value: string(ch), operator: true, pos: i, end: i + 1})
 			}
 			// Without its delimiter (`$((1<<2))` is no heredoc) nothing is skipped.
 			if ch == '\n' && heredoc != "" {
@@ -139,13 +155,37 @@ func shellTokensWith(command string, emptyWords bool) []shellToken {
 			}
 			continue
 		}
+		if start < 0 {
+			start = i
+		}
 		if quote != '\'' && strings.ContainsRune("$*?()", ch) {
 			literal = false
+		}
+		if quote == 0 {
+			if ch == '(' {
+				if substDepth > 0 || (i > 0 && strings.ContainsRune("$<>", chars[i-1])) {
+					substDepth++
+				} else if !quoted && len(word) == opens {
+					opens++
+				}
+				closes = 0
+			} else if ch == ')' {
+				if substDepth > 0 {
+					substDepth--
+					closes = 0
+				} else {
+					closes++
+				}
+			} else {
+				closes = 0
+			}
+		} else {
+			closes = 0
 		}
 		word = append(word, ch)
 	}
 	if quote == 0 && !ansi {
-		flush()
+		flush(false, len(chars))
 	}
 	return tokens
 }
@@ -185,7 +225,7 @@ var (
 	// The operands a wrapper takes before its command: the duration of timeout.
 	shellWrapperOperands = map[string]int{"timeout": 1}
 	// `env -S <string>` splits its value into the command and its arguments.
-	shellSplitStringRe = regexp.MustCompile(`(?s)^(?:-S|--split-string=?)(.*)$`)
+	shellSplitStringRe = regexp.MustCompile(`(?s)^(?:-[^uCS-]*S|--split-string=?)(.*)$`)
 	// `sh -c <command>` runs another command line; an interpreter runs code.
 	shellShells        = shellSet("sh", "bash", "zsh", "dash", "ksh")
 	shellCodeOptionRe  = regexp.MustCompile(`^-[A-Za-z]*c$`)
@@ -239,27 +279,82 @@ func shellOperand(tok shellToken) string {
 
 func shellCommandName(word string) string {
 	word = ungroup(word)
+	if m := cmdGluedRe.FindStringSubmatch(word); m != nil {
+		return strings.ToLower(m[1])
+	}
 	if index := strings.LastIndexAny(word, `/\`); index >= 0 {
 		word = word[index+1:]
 	}
-	return strings.ToLower(word)
+	return strings.TrimSuffix(strings.ToLower(word), ".exe")
+}
+
+func parseWrapperCluster(wrapper, val string) (chdir string, valueNext, chdirNext, ok bool) {
+	if len(val) <= 2 || val[1] == '-' {
+		return "", false, false, false
+	}
+	opts := shellWrapperValueOptions[wrapper]
+	var cd byte
+	if wrapper == "env" {
+		cd = 'C'
+	} else if wrapper == "sudo" || wrapper == "doas" {
+		cd = 'D'
+	}
+	for k := 1; k < len(val); k++ {
+		if val[k] == cd {
+			if k < len(val)-1 {
+				return val[k+1:], false, false, true
+			}
+			return "", true, true, true
+		}
+		if opts["-"+val[k:k+1]] {
+			return "", k == len(val)-1, false, true
+		}
+	}
+	return "", false, false, false
+}
+
+// subshellOpens and subshellCloses count unmatched unquoted leading `(` or
+// trailing `)` around a token, leaving quoted and balanced parentheses intact.
+func subshellOpens(tok shellToken) int {
+	if tok.opens <= 0 {
+		return 0
+	}
+	return min(tok.opens, max(0, openParentheses(tok.value)))
+}
+
+func subshellCloses(tok shellToken) int {
+	if tok.closes <= 0 {
+		return 0
+	}
+	return min(tok.closes, max(0, -openParentheses(tok.value)))
 }
 
 // shellVisitor receives the simple commands of a command line: command names
-// each one, word its other words, input the target of a `<` redirection and
-// assignment the `NAME=value` words before the command.
+// each one, word its other words, input the target of a `<` redirection,
+// output the target of an output redirection, and assignment the `NAME=value`
+// words before the command.
 type shellVisitor struct {
-	command    func(name string, tok shellToken)
-	word       func(name string, tok shellToken)
-	input      func(tok shellToken)
-	assignment func(tok shellToken)
+	command       func(name string, tok shellToken)
+	commandChdir  func(name string, tok shellToken, chdir string)
+	word          func(name string, tok shellToken)
+	input         func(tok shellToken)
+	output        func(tok shellToken)
+	assignment    func(tok shellToken)
+	openSubshell  func(count int)
+	closeSubshell func(count int, pos int)
+	end           func(op string)
 }
 
 func walkShellCommands(command string, visit shellVisitor) {
-	name, wrapper := "", ""
-	skip, inputRead, wrapperValue, split := false, false, false, false
+	name, redirect, wrapper, wrapperChdir := "", "", "", ""
+	wrapperValue, wrapperChdirNext, split := false, false, false
 	operands, group := 0, 0
 	tokens := shellTokensWith(command, true)
+	resetCmd := func() {
+		name, wrapper, wrapperChdir = "", "", ""
+		wrapperValue, wrapperChdirNext, split = false, false, false
+		operands = 0
+	}
 	for index := 0; index < len(tokens); index++ {
 		tok := tokens[index]
 		// The body of a process substitution (`<(cat a | sort)`) is walked as
@@ -271,28 +366,100 @@ func walkShellCommands(command string, visit shellVisitor) {
 			continue
 		}
 		if tok.operator {
-			if strings.Contains(";&|\n", tok.value) {
-				name, wrapper, wrapperValue, split = "", "", false, false
-				operands = 0
+			if redirect != "" {
+				if tok.value == "&" && (redirect == ">" || redirect == "<") {
+					redirect += "&"
+					continue
+				}
+				if tok.value == ">" && (redirect == ">" || redirect == "<") {
+					redirect = ">"
+					continue
+				}
+				if tok.value == "|" && redirect == ">" {
+					continue
+				}
 			}
-			skip = tok.value == ">" || strings.HasPrefix(tok.value, "<")
-			inputRead = tok.value == "<"
+			if tok.value == "&" && index+1 < len(tokens) && tokens[index+1].operator && tokens[index+1].value == ">" {
+				redirect = ">"
+				index++
+				continue
+			}
+			if strings.Contains(";&|\n", tok.value) {
+				if visit.end != nil {
+					visit.end(tok.value)
+				}
+				resetCmd()
+				redirect = ""
+				continue
+			}
+			if tok.value == ">" {
+				redirect = ">"
+			} else if tok.value == "<" {
+				redirect = "<"
+			} else if strings.HasPrefix(tok.value, "<<") {
+				redirect = "<<"
+			}
 			continue
 		}
-		if skip {
+		if redirect != "" {
+			closes := subshellCloses(tok)
 			if strings.HasPrefix(tok.value, "(") {
 				group = max(0, openParentheses(tok.value))
-			} else if inputRead {
+			} else if redirect == "<" {
 				visit.input(tok)
+			} else if redirect == ">" || (redirect == ">&" && !shellFdOrDashRe.MatchString(tok.value)) {
+				if visit.output != nil {
+					visit.output(tok)
+				}
 			}
-			skip, inputRead = false, false
+			redirect = ""
+			if closes > 0 {
+				if visit.end != nil {
+					visit.end(")")
+				}
+				if visit.closeSubshell != nil {
+					visit.closeSubshell(closes, tok.end)
+				}
+				resetCmd()
+			}
+			continue
+		}
+		if tok.descriptor && index+1 < len(tokens) && tokens[index+1].operator && (tokens[index+1].value == ">" || tokens[index+1].value == "<") {
+			continue
+		}
+		opens := subshellOpens(tok)
+		closes := subshellCloses(tok)
+		if opens > 0 && visit.openSubshell != nil {
+			visit.openSubshell(opens)
+		}
+		if closes > 0 && closes == len(tok.value) {
+			if visit.end != nil {
+				visit.end(")")
+			}
+			if visit.closeSubshell != nil {
+				visit.closeSubshell(closes, tok.end)
+			}
+			resetCmd()
 			continue
 		}
 		if name != "" {
 			visit.word(name, tok)
+			if closes > 0 {
+				if visit.end != nil {
+					visit.end(")")
+				}
+				if visit.closeSubshell != nil {
+					visit.closeSubshell(closes, tok.end)
+				}
+				resetCmd()
+			}
 			continue
 		}
 		if wrapperValue {
+			if wrapperChdirNext {
+				wrapperChdir = tok.value
+				wrapperChdirNext = false
+			}
 			wrapperValue = false
 			continue
 		}
@@ -306,14 +473,40 @@ func walkShellCommands(command string, visit shellVisitor) {
 			if found {
 				split = value == ""
 				if !split {
-					rest := append(shellTokensWith(value, true), tokens[index+1:]...)
+					spliced := shellTokensWith(value, true)
+					for k := range spliced {
+						spliced[k].pos = tok.pos
+						spliced[k].end = tok.end
+					}
+					rest := append(spliced, tokens[index+1:]...)
 					tokens = append(tokens[:index+1:index+1], rest...)
 				}
 				continue
 			}
 		}
 		if strings.HasPrefix(tok.value, "-") {
+			if (wrapper == "env" || wrapper == "sudo" || wrapper == "doas") && strings.HasPrefix(tok.value, "--chdir=") {
+				wrapperChdir = tok.value[len("--chdir="):]
+				continue
+			}
+			if wrapper == "env" && strings.HasPrefix(tok.value, "-C") && len(tok.value) > 2 {
+				wrapperChdir = tok.value[2:]
+				continue
+			}
+			if (wrapper == "sudo" || wrapper == "doas") && strings.HasPrefix(tok.value, "-D") && len(tok.value) > 2 {
+				wrapperChdir = tok.value[2:]
+				continue
+			}
+			if chdir, vNext, cNext, ok := parseWrapperCluster(wrapper, tok.value); ok {
+				if chdir != "" {
+					wrapperChdir = chdir
+				}
+				wrapperValue, wrapperChdirNext = vNext, cNext
+				continue
+			}
 			wrapperValue = shellWrapperValueOptions[wrapper][tok.value]
+			wrapperChdirNext = wrapperValue && ((wrapper == "env" && (tok.value == "-C" || tok.value == "--chdir")) ||
+				((wrapper == "sudo" || wrapper == "doas") && (tok.value == "-D" || tok.value == "--chdir")))
 			continue
 		}
 		if tok.value == "" {
@@ -340,18 +533,40 @@ func walkShellCommands(command string, visit shellVisitor) {
 			continue
 		}
 		name = candidate
-		visit.command(name, tok)
+		if visit.commandChdir != nil {
+			visit.commandChdir(name, tok, wrapperChdir)
+		} else if visit.command != nil {
+			visit.command(name, tok)
+		}
+		wrapperChdir = ""
+		if closes > 0 {
+			if visit.end != nil {
+				visit.end(")")
+			}
+			if visit.closeSubshell != nil {
+				visit.closeSubshell(closes, tok.end)
+			}
+			resetCmd()
+		}
 	}
+	if visit.end != nil {
+		visit.end("")
+	}
+}
+
+type shellSub struct {
+	body   string
+	offset int
 }
 
 // substitutionAt adds the body of the command substitution that starts at
 // index, if any, and returns the index of its last character; otherwise it
 // returns index.
-func substitutionAt(chars []rune, index int, bodies *[]string, process bool) int {
+func substitutionAt(chars []rune, index int, bodies *[]shellSub, process bool) int {
 	if chars[index] == '`' {
 		for end := index + 1; end < len(chars); end++ {
 			if chars[end] == '`' {
-				*bodies = append(*bodies, string(chars[index+1:end]))
+				*bodies = append(*bodies, shellSub{body: string(chars[index+1 : end]), offset: index})
 				return end
 			}
 		}
@@ -359,11 +574,38 @@ func substitutionAt(chars []rune, index int, bodies *[]string, process bool) int
 	}
 	opens := chars[index] == '$' || (process && (chars[index] == '<' || chars[index] == '>'))
 	if opens && index+1 < len(chars) && chars[index+1] == '(' && !(index+2 < len(chars) && chars[index+2] == '(') {
-		depth, end := 1, index+2
+		depth, end, q := 1, index+2, ""
 		for end < len(chars) && depth > 0 {
-			if chars[end] == '(' {
+			c := chars[end]
+			switch {
+			case q == "'":
+				if c == '\'' {
+					q = ""
+				}
+			case q == "$'":
+				if c == '\\' {
+					end++
+				} else if c == '\'' {
+					q = ""
+				}
+			case q == `"`:
+				if c == '\\' {
+					end++
+				} else if c == '"' {
+					q = ""
+				}
+			case c == '\\':
+				end++
+			case c == '\'':
+				q = "'"
+			case c == '$' && end+1 < len(chars) && chars[end+1] == '\'':
+				q = "$'"
+				end++
+			case c == '"':
+				q = `"`
+			case c == '(':
 				depth++
-			} else if chars[end] == ')' {
+			case c == ')':
 				depth--
 			}
 			end++
@@ -372,7 +614,7 @@ func substitutionAt(chars []rune, index int, bodies *[]string, process bool) int
 		if depth == 0 {
 			last = end - 1
 		}
-		*bodies = append(*bodies, string(chars[index+2:last]))
+		*bodies = append(*bodies, shellSub{body: string(chars[index+2 : last]), offset: index})
 		return end - 1
 	}
 	return index
@@ -410,14 +652,11 @@ func heredocBody(chars []rune, start int, heredoc shellHeredoc) (body []rune, en
 
 var heredocStartRe = regexp.MustCompile(`^<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|(\\?)([^ \t\n;&|<>()'"]+))`)
 
-// shellSubstitutions returns the command lines a command substitution runs:
-// the bodies of `$(…)` and of backticks. It follows the quoting of
-// shellTokens: nothing runs inside single quotes, `$'…'`, a comment or the
-// body of a heredoc with a quoted delimiter; in the body of any other heredoc
-// quotes are text and substitutions run. `$((…))` is arithmetic. Mirrors
-// shellSubstitutions in shell-file-access.js.
-func shellSubstitutions(command string) []string {
-	var bodies []string
+// shellSubstitutionsWithOffsets returns the command lines a command
+// substitution runs together with their rune offset in command. Mirrors
+// shellSubstitutionsWithOffsets in shell-file-access.js.
+func shellSubstitutionsWithOffsets(command string) []shellSub {
+	var bodies []shellSub
 	chars := []rune(command)
 	quote := ""
 	var heredoc *shellHeredoc
@@ -485,12 +724,17 @@ func shellSubstitutions(command string) []string {
 			if ch == '\n' && heredoc != nil {
 				if body, end, ok := heredocBody(chars, i+1, *heredoc); ok {
 					if !heredoc.quoted {
+						bodyStart := i + 1
+						var inner []shellSub
 						for at := 0; at < len(body); at++ {
 							if body[at] == '\\' {
 								at++
 							} else {
-								at = substitutionAt(body, at, &bodies, false)
+								at = substitutionAt(body, at, &inner, false)
 							}
+						}
+						for _, item := range inner {
+							bodies = append(bodies, shellSub{body: item.body, offset: bodyStart + item.offset})
 						}
 					}
 					i = end
@@ -515,6 +759,15 @@ func shellSubstitutions(command string) []string {
 			continue
 		}
 		wordStart = quote == "" && strings.ContainsRune(" \t\r\n;&|(", ch)
+	}
+	return bodies
+}
+
+func shellSubstitutions(command string) []string {
+	subs := shellSubstitutionsWithOffsets(command)
+	bodies := make([]string, len(subs))
+	for i, s := range subs {
+		bodies[i] = s.body
 	}
 	return bodies
 }
@@ -858,4 +1111,1308 @@ func shellDirectoryExists(file string) bool {
 	}
 	info, err := os.Stat(absolute)
 	return err == nil && info.IsDir()
+}
+
+// --- CLI-owned shell mutation guard (E1.160, REQ-hooks-029) ---
+// Mirrors shellWritesCliOwned in scripts/hooks/lib/shell-file-access.js.
+
+var (
+	cliStateFileRe     = regexp.MustCompile(`^state\.yaml(?:\.|$)`)
+	posixShortFlagRe   = regexp.MustCompile(`^[+-][A-Za-z]+$`)
+	pwshCodeOptRe      = regexp.MustCompile(`(?i)^-(?:c|co|com|comm|comma|comman|command)$`)
+	cmdCodeOptRe       = regexp.MustCompile(`(?is)^(?://?[a-bd-jl-z](?::(?:on|off|[0-9a-f]{1,2}))?)*//?[ck](.*)$`)
+	cmdGluedRe         = regexp.MustCompile(`(?i)^(del|erase|rd|rmdir|copy|move|ren|rename|cd|chdir)(?:\.exe)?(?:/(?:-?[a-z]|[a-z]:[^\s/\\]*))+$`)
+	shortTDriveRe      = regexp.MustCompile(`^-[A-Za-z]*t[A-Za-z]:[\\/]`)
+	cmdSwitchRe        = regexp.MustCompile(`(?i)^/(?:-?[a-z]|[a-z]:[^\s/\\]*)$`)
+	cmdLeadingSwitchRe = regexp.MustCompile(`(?i)^//?[a-z]`)
+	cdPosixFlagRe      = regexp.MustCompile(`^-[LPe@]+$`)
+	psOptionColonRe    = regexp.MustCompile(`(?s)^(-[A-Za-z][A-Za-z0-9_-]*):(.*)$`)
+	drivePrefixRe      = regexp.MustCompile(`^[A-Za-z]:`)
+	driveOnlyRe        = regexp.MustCompile(`^[A-Za-z]:$`)
+	alnumRe            = regexp.MustCompile(`[a-z0-9]`)
+	findPathStarRe     = regexp.MustCompile(`(?i)\*+(idd|\.ospec)([\\/]|$)`)
+	cliCmdExtRe        = regexp.MustCompile(`\.(?:exe|cmd|bat)$`)
+
+	pwshShells     = shellSet("pwsh", "powershell")
+	pwshValuedOpts = shellSet(
+		"-executionpolicy", "-ep", "-ex", "-windowstyle", "-w", "-workingdirectory", "-wd",
+		"-configurationname", "-settingsfile", "-outputformat", "-of", "-inputformat", "-if", "-version", "-v",
+	)
+	cliDirCommands     = shellSet("cd", "chdir", "set-location", "sl", "pushd", "push-location", "popd", "pop-location")
+	cliDeleteCommands  = shellSet("rm", "rmdir", "rd", "unlink", "del", "erase", "remove-item", "ri")
+	cliCmdDelete       = shellSet("del", "erase", "rd", "rmdir")
+	cliMoveCommands    = shellSet("mv", "move", "move-item", "mi")
+	cliRenameCommands  = shellSet("ren", "rename", "rename-item", "rni")
+	cliCopyCommands    = shellSet("cp", "copy", "copy-item", "ci", "install")
+	cliGitGlobalValued = shellSet("-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix")
+	psCommonValued     = shellSet(
+		"-filter", "-include", "-exclude", "-stream", "-credential",
+		"-erroraction", "-warningaction", "-informationaction", "-outvariable", "-errorvariable", "-ea", "-wa",
+	)
+	deleteValuedOpts   = shellSet("--pathspec-from-file")
+	suffixValuedOpts   = shellSet("-S", "--suffix")
+	renameValuedOpts   = shellSet("-e", "-E")
+	copyValuedOpts     = shellSet("-S", "--suffix", "-fromsession", "-tosession")
+	installValuedOpts  = shellSet("-g", "--group", "-m", "--mode", "-o", "--owner", "-S", "--suffix")
+	teeValuedOpts      = shellSet("-variable", "-inputobject", "-encoding", "--output-error")
+	touchValuedOpts    = shellSet("-d", "--date", "-r", "--reference", "-t", "--time")
+	truncateValuedOpts = shellSet("-s", "--size", "-r", "--reference")
+	psWriteValuedOpts  = shellSet("-value", "-encoding", "-delimiter", "-width", "-inputobject", "-itemtype", "-type", "-target")
+)
+
+func cliCommandName(name string) string {
+	return cliCmdExtRe.ReplaceAllString(name, "")
+}
+
+func stripUnmatchedClosing(tok shellToken) string {
+	value := tok.value
+	if tok.literal {
+		return value
+	}
+	if closes := subshellCloses(tok); closes > 0 {
+		value = value[:len(value)-closes]
+	}
+	braces := strings.Count(value, "{") - strings.Count(value, "}")
+	for braces < 0 && strings.HasSuffix(value, "}") {
+		value = value[:len(value)-1]
+		braces++
+	}
+	return value
+}
+
+// globMatchesSegment performs a linear-time glob match (*, ?, [...]) for a
+// single path segment against a short ASCII literal target.
+func globMatchesSegment(pattern, target string) bool {
+	pat := []rune(pattern)
+	tgt := []rune(target)
+	dp := make([]bool, len(tgt)+1)
+	dp[0] = true
+	for i := 0; i < len(pat); i++ {
+		ch := pat[i]
+		next := make([]bool, len(tgt)+1)
+		switch ch {
+		case '*':
+			seen := false
+			for j := 0; j <= len(tgt); j++ {
+				seen = seen || dp[j]
+				next[j] = seen
+			}
+		case '?':
+			for j := 0; j < len(tgt); j++ {
+				if dp[j] {
+					next[j+1] = true
+				}
+			}
+		case '[':
+			closeIdx := -1
+			for m := i + 1; m < len(pat); m++ {
+				if pat[m] == ']' {
+					closeIdx = m
+					break
+				}
+			}
+			if closeIdx > i+1 {
+				spec := pat[i+1 : closeIdx]
+				negate := spec[0] == '!' || spec[0] == '^'
+				body := spec
+				if negate {
+					body = spec[1:]
+				}
+				for j := 0; j < len(tgt); j++ {
+					if !dp[j] {
+						continue
+					}
+					c := tgt[j]
+					hit := false
+					for k := 0; k < len(body); k++ {
+						if k+2 < len(body) && body[k+1] == '-' {
+							if c >= body[k] && c <= body[k+2] {
+								hit = true
+							}
+							k += 2
+						} else if body[k] == c {
+							hit = true
+						}
+					}
+					if negate != hit {
+						next[j+1] = true
+					}
+				}
+				i = closeIdx
+			} else {
+				for j := 0; j < len(tgt); j++ {
+					if dp[j] && tgt[j] == '[' {
+						next[j+1] = true
+					}
+				}
+			}
+		default:
+			for j := 0; j < len(tgt); j++ {
+				if dp[j] && tgt[j] == ch {
+					next[j+1] = true
+				}
+			}
+		}
+		dp = next
+	}
+	return dp[len(tgt)]
+}
+
+func segmentMatches(segment, literal string) bool {
+	if segment == literal {
+		return true
+	}
+	if !strings.ContainsAny(segment, "*?[") {
+		return false
+	}
+	return globMatchesSegment(segment, literal)
+}
+
+// cleanSlashPath cleans a path lexically with `/` separators so Windows
+// backslashes and `..` normalize identically on Linux and Windows.
+func cleanSlashPath(raw string) string {
+	slash := strings.ReplaceAll(raw, `\`, "/")
+	prefix := ""
+	rest := slash
+	if drivePrefixRe.MatchString(slash) {
+		prefix = slash[:2] + "/"
+		rest = strings.TrimLeft(slash[2:], "/")
+	} else if strings.HasPrefix(slash, "/") {
+		prefix = "/"
+		rest = slash[1:]
+	}
+	var parts []string
+	for _, seg := range strings.Split(rest, "/") {
+		if seg == "" || seg == "." {
+			continue
+		}
+		if seg == ".." {
+			if len(parts) > 0 && parts[len(parts)-1] != ".." {
+				parts = parts[:len(parts)-1]
+			} else if prefix == "" {
+				parts = append(parts, "..")
+			}
+		} else {
+			parts = append(parts, seg)
+		}
+	}
+	return prefix + strings.Join(parts, "/")
+}
+
+func isAbsoluteSlashPath(raw string) bool {
+	slash := strings.ReplaceAll(raw, `\`, "/")
+	return strings.HasPrefix(slash, "/") || drivePrefixRe.MatchString(slash)
+}
+
+func resolveShellPath(base, raw string) string {
+	if raw == "" {
+		return ""
+	}
+	expanded := expandHome(raw)
+	if isAbsoluteSlashPath(expanded) || base == "" {
+		return cleanSlashPath(expanded)
+	}
+	return cleanSlashPath(strings.ReplaceAll(base, `\`, "/") + "/" + strings.ReplaceAll(expanded, `\`, "/"))
+}
+
+func pathBaseName(raw string) string {
+	cleaned := strings.TrimRight(cleanSlashPath(raw), "/")
+	base := cleaned
+	if slash := strings.LastIndex(cleaned, "/"); slash >= 0 {
+		base = cleaned[slash+1:]
+	}
+	if base == "" || base == "." || base == ".." || driveOnlyRe.MatchString(base) {
+		return ""
+	}
+	return base
+}
+
+func pathDirName(resolved string) string {
+	cleaned := strings.TrimRight(resolved, "/")
+	slash := strings.LastIndex(cleaned, "/")
+	if slash < 0 {
+		return ""
+	}
+	if slash == 0 {
+		return "/"
+	}
+	if slash == 2 && driveOnlyRe.MatchString(cleaned[:2]) {
+		return cleaned[:3]
+	}
+	return cleaned[:slash]
+}
+
+func splitLowerSegments(filePath string) []string {
+	var segments []string
+	for _, seg := range pathSeparatorsRe.Split(strings.ToLower(filePath), -1) {
+		if seg != "" {
+			segments = append(segments, seg)
+		}
+	}
+	return segments
+}
+
+// specificSegmentMatches matches `idd` or `.ospec` literally or via a specific
+// glob containing at least one alphanumeric character (ignoring bare `*`/`.*`).
+func specificSegmentMatches(segment, literal string) bool {
+	return segment == literal || (alnumRe.MatchString(segment) && segmentMatches(segment, literal))
+}
+
+func isCLIOwnedShellPath(filePath string) bool {
+	if filePath == "" {
+		return false
+	}
+	segments := splitLowerSegments(filePath)
+	for index, segment := range segments {
+		after := len(segments) - index - 1
+		if specificSegmentMatches(segment, "idd") {
+			if after >= 1 && segmentMatches(segments[index+1], "archive") {
+				return true
+			}
+			if after == 2 {
+				leaf := segments[index+2]
+				if cliStateFileRe.MatchString(leaf) ||
+					segmentMatches(leaf, "state.yaml") ||
+					segmentMatches(leaf, "state.yaml.bak") ||
+					segmentMatches(leaf, "state.yaml.tmp") {
+					return true
+				}
+			}
+		} else if specificSegmentMatches(segment, ".ospec") {
+			if after >= 1 && segmentMatches(segments[index+1], "review-receipts") {
+				return true
+			}
+			if after == 1 && segmentMatches(segments[index+1], "turns") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isCLIOwnedShellAncestor(filePath string) bool {
+	if filePath == "" {
+		return false
+	}
+	segments := splitLowerSegments(filePath)
+	for index, segment := range segments {
+		after := len(segments) - index - 1
+		if specificSegmentMatches(segment, "idd") {
+			if after == 0 {
+				return segment == "idd" || !strings.Contains(segment, "*")
+			}
+			if after == 1 {
+				child := segments[index+1]
+				if !strings.Contains(child, ".") || segmentMatches(child, "archive") {
+					return true
+				}
+			}
+		} else if specificSegmentMatches(segment, ".ospec") && after == 0 {
+			return segment == ".ospec" || !strings.Contains(segment, "*") || strings.HasPrefix(segment, ".osp")
+		}
+	}
+	return false
+}
+
+func isCLIOwnedOrAncestor(filePath string) bool {
+	return isCLIOwnedShellPath(filePath) || isCLIOwnedShellAncestor(filePath)
+}
+
+func expandCommaTargets(value string) []string {
+	if !strings.Contains(value, ",") {
+		return []string{value}
+	}
+	var parts []string
+	for _, part := range strings.Split(value, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			parts = append(parts, trimmed)
+		}
+	}
+	if len(parts) > 1 {
+		return append([]string{value}, parts...)
+	}
+	if len(parts) == 1 {
+		return parts
+	}
+	return []string{value}
+}
+
+type psOption struct {
+	opt, value string
+	hasValue   bool
+}
+
+func splitPsOption(word string) psOption {
+	if match := psOptionColonRe.FindStringSubmatch(word); match != nil {
+		return psOption{opt: strings.ToLower(match[1]), value: match[2], hasValue: true}
+	}
+	return psOption{opt: strings.ToLower(word)}
+}
+
+func consumePsValues(args []shellToken, index int, inlineValue string, hasInline bool, out *[]string) int {
+	i := index
+	val := inlineValue
+	if !hasInline {
+		if i+1 < len(args) {
+			i++
+			val = stripUnmatchedClosing(args[i])
+		} else {
+			val = ""
+		}
+	}
+	if val != "" {
+		*out = append(*out, val)
+	}
+	for strings.HasSuffix(val, ",") && i+1 < len(args) {
+		i++
+		val = stripUnmatchedClosing(args[i])
+		if val != "" {
+			*out = append(*out, val)
+		}
+	}
+	return i
+}
+
+func checkTargets(targets []string, cwd string, match func(string) bool) bool {
+	for _, raw := range targets {
+		for _, part := range expandCommaTargets(raw) {
+			if match(resolveShellPath(cwd, part)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func splitDestAndSources(dest string, sources, positionals []string, singleIntoCwd bool, cwd string) (srcs, dests []string) {
+	if dest != "" {
+		return append(append([]string(nil), sources...), positionals...), []string{dest}
+	}
+	if len(sources) > 0 {
+		return sources, positionals
+	}
+	if len(positionals) >= 2 {
+		return positionals[:len(positionals)-1], []string{positionals[len(positionals)-1]}
+	}
+	if singleIntoCwd && len(positionals) == 1 {
+		return positionals, []string{cwd}
+	}
+	return positionals, nil
+}
+
+func checkDestWrite(srcs, dests []string, cwd string, match func(string) bool) bool {
+	for _, d := range dests {
+		for _, dPart := range expandCommaTargets(d) {
+			rd := resolveShellPath(cwd, dPart)
+			if match(rd) {
+				return true
+			}
+			for _, s := range srcs {
+				for _, sPart := range expandCommaTargets(s) {
+					if base := pathBaseName(sPart); base != "" && match(resolveShellPath(rd, base)) {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+type cmdArgSpec struct {
+	cmdSwitches, targetDir, shortT, psPath, psFilePath, psNewName, psName bool
+	cpFlags, shortCpCluster, installDir, psCommon, skipDash               bool
+	valued                                                                map[string]bool
+}
+
+type parsedCmdArgs struct {
+	paths, positionals    []string
+	dest, newName, name   string
+	recursive, installDir bool
+}
+
+func parseCommandArgs(args []shellToken, spec cmdArgSpec) parsedCmdArgs {
+	var out parsedCmdArgs
+	endOpts := false
+	for i := 0; i < len(args); i++ {
+		val := stripUnmatchedClosing(args[i])
+		if !endOpts {
+			if val == "--" {
+				endOpts = true
+				continue
+			}
+			if spec.cmdSwitches && cmdSwitchRe.MatchString(val) {
+				continue
+			}
+			if spec.targetDir {
+				if strings.HasPrefix(val, "--target-directory=") {
+					out.dest = val[len("--target-directory="):]
+					continue
+				}
+				if val == "--target-directory" {
+					if i+1 < len(args) {
+						i++
+						out.dest = stripUnmatchedClosing(args[i])
+					}
+					continue
+				}
+			}
+			if strings.HasPrefix(val, "-") && len(val) > 1 {
+				ps := splitPsOption(val)
+				if spec.targetDir && ps.opt == "-destination" {
+					if ps.hasValue {
+						out.dest = ps.value
+					} else if i+1 < len(args) {
+						i++
+						out.dest = stripUnmatchedClosing(args[i])
+					}
+					continue
+				}
+				if spec.psPath && (ps.opt == "-path" || ps.opt == "-literalpath" || ps.opt == "-lp") {
+					i = consumePsValues(args, i, ps.value, ps.hasValue, &out.paths)
+					continue
+				}
+				if spec.psFilePath && ps.opt == "-filepath" {
+					i = consumePsValues(args, i, ps.value, ps.hasValue, &out.paths)
+					continue
+				}
+				if spec.psNewName && ps.opt == "-newname" {
+					if ps.hasValue {
+						out.newName = ps.value
+					} else if i+1 < len(args) {
+						i++
+						out.newName = stripUnmatchedClosing(args[i])
+					}
+					continue
+				}
+				if spec.psName && ps.opt == "-name" {
+					if ps.hasValue {
+						out.name = ps.value
+					} else if i+1 < len(args) {
+						i++
+						out.name = stripUnmatchedClosing(args[i])
+					}
+					continue
+				}
+				if spec.cpFlags && (ps.opt == "--recursive" || ps.opt == "--archive" || ps.opt == "-recurse") {
+					out.recursive = true
+					continue
+				}
+				if spec.installDir && val == "--directory" {
+					out.installDir = true
+					continue
+				}
+				if spec.shortT && !strings.HasPrefix(val, "--") && (!ps.hasValue || shortTDriveRe.MatchString(val)) && !psCommonValued[ps.opt] &&
+					ps.opt != "-whatif" && ps.opt != "-confirm" && ps.opt != "-passthru" && ps.opt != "-container" {
+					for k := 1; k < len(val); k++ {
+						ch := val[k]
+						if spec.shortCpCluster && (ch == 'r' || ch == 'R' || ch == 'a') {
+							out.recursive = true
+						}
+						if spec.installDir && ch == 'd' {
+							out.installDir = true
+						}
+						if spec.valued != nil && spec.valued["-"+string(ch)] {
+							if k == len(val)-1 {
+								i++
+							}
+							break
+						}
+						if ch == 't' {
+							if k < len(val)-1 {
+								out.dest = val[k+1:]
+							} else if i+1 < len(args) {
+								i++
+								out.dest = stripUnmatchedClosing(args[i])
+							}
+							break
+						}
+					}
+					continue
+				}
+				isValued := (spec.valued != nil && (spec.valued[val] || (len(ps.opt) > 2 && spec.valued[ps.opt]))) ||
+					(spec.psCommon && psCommonValued[ps.opt])
+				if isValued && !ps.hasValue && !strings.Contains(val, "=") {
+					i++
+				}
+				continue
+			}
+		}
+		if val != "" && (!spec.skipDash || val != "-") {
+			out.positionals = append(out.positionals, val)
+		}
+	}
+	return out
+}
+
+func evalDelete(name string, args []shellToken, cwd string) bool {
+	p := parseCommandArgs(args, cmdArgSpec{cmdSwitches: cliCmdDelete[name], psPath: true, psCommon: true, valued: deleteValuedOpts})
+	return checkTargets(append(p.paths, p.positionals...), cwd, isCLIOwnedOrAncestor)
+}
+
+func evalMove(name string, args []shellToken, cwd string) bool {
+	p := parseCommandArgs(args, cmdArgSpec{cmdSwitches: name == "move", targetDir: true, shortT: name == "mv", psPath: true, psCommon: true, valued: suffixValuedOpts})
+	srcs, dests := splitDestAndSources(p.dest, p.paths, p.positionals, false, cwd)
+	return checkTargets(srcs, cwd, isCLIOwnedOrAncestor) || checkDestWrite(srcs, dests, cwd, isCLIOwnedOrAncestor)
+}
+
+func evalRename(name string, args []shellToken, cwd string) bool {
+	p := parseCommandArgs(args, cmdArgSpec{cmdSwitches: name == "ren" || name == "rename", psPath: true, psNewName: true, psCommon: true, valued: renameValuedOpts})
+	if len(p.paths) > 0 || p.newName != "" {
+		srcs := p.paths
+		pos := p.positionals
+		if len(srcs) == 0 && len(pos) > 0 {
+			srcs = pos[:1]
+			pos = pos[1:]
+		}
+		next := p.newName
+		if next == "" && len(pos) > 0 {
+			next = pos[0]
+		}
+		for _, s := range srcs {
+			for _, part := range expandCommaTargets(s) {
+				rs := resolveShellPath(cwd, part)
+				if isCLIOwnedOrAncestor(rs) {
+					return true
+				}
+				if next != "" && (isCLIOwnedOrAncestor(resolveShellPath(pathDirName(rs), next)) || isCLIOwnedOrAncestor(resolveShellPath(cwd, next))) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if len(p.positionals) == 2 {
+		rs := resolveShellPath(cwd, p.positionals[0])
+		return isCLIOwnedOrAncestor(rs) ||
+			isCLIOwnedOrAncestor(resolveShellPath(pathDirName(rs), p.positionals[1])) ||
+			isCLIOwnedOrAncestor(resolveShellPath(cwd, p.positionals[1]))
+	}
+	return checkTargets(p.positionals, cwd, isCLIOwnedOrAncestor)
+}
+
+func evalCopy(name string, args []shellToken, cwd string) bool {
+	valued := copyValuedOpts
+	if name == "install" {
+		valued = installValuedOpts
+	}
+	p := parseCommandArgs(args, cmdArgSpec{
+		cmdSwitches: name == "copy", targetDir: true, shortT: name == "cp" || name == "install",
+		psPath: true, psCommon: true, cpFlags: name != "install", shortCpCluster: name == "cp",
+		installDir: name == "install", valued: valued,
+	})
+	if p.installDir {
+		return checkTargets(p.positionals, cwd, isCLIOwnedShellPath)
+	}
+	srcs, dests := splitDestAndSources(p.dest, p.paths, p.positionals, name == "copy", cwd)
+	match := isCLIOwnedShellPath
+	if p.recursive {
+		match = isCLIOwnedOrAncestor
+	}
+	return checkDestWrite(srcs, dests, cwd, match)
+}
+
+func evalLn(args []shellToken, cwd string) bool {
+	p := parseCommandArgs(args, cmdArgSpec{targetDir: true, shortT: true, valued: suffixValuedOpts})
+	srcs, dests := splitDestAndSources(p.dest, nil, p.positionals, true, cwd)
+	return checkDestWrite(srcs, dests, cwd, isCLIOwnedOrAncestor)
+}
+
+func evalSed(args []shellToken, cwd string) bool {
+	inPlace, inPlaceNext, hasScriptOpt, endOpts := false, false, false, false
+	var operands []string
+	for i := 0; i < len(args); i++ {
+		val := stripUnmatchedClosing(args[i])
+		if endOpts {
+			operands = append(operands, val)
+			continue
+		}
+		if inPlaceNext {
+			inPlaceNext = false
+			if val == "" {
+				continue
+			}
+			if !strings.HasPrefix(val, "-") && strings.HasPrefix(val, ".") && !strings.ContainsAny(val, `/\`) && i+2 < len(args) {
+				continue
+			}
+		}
+		if val == "--" {
+			endOpts = true
+			continue
+		}
+		if val == "--in-place" || strings.HasPrefix(val, "--in-place=") {
+			inPlace = true
+			continue
+		}
+		if val == "--expression" || val == "--file" {
+			hasScriptOpt = true
+			i++
+			continue
+		}
+		if strings.HasPrefix(val, "--expression=") || strings.HasPrefix(val, "--file=") {
+			hasScriptOpt = true
+			continue
+		}
+		if strings.HasPrefix(val, "--") {
+			continue
+		}
+		if strings.HasPrefix(val, "-") && len(val) > 1 {
+			for k := 1; k < len(val); k++ {
+				ch := val[k]
+				if ch == 'e' || ch == 'f' {
+					hasScriptOpt = true
+					if k == len(val)-1 {
+						i++
+					}
+					break
+				}
+				if ch == 'i' {
+					inPlace = true
+					if k == len(val)-1 {
+						inPlaceNext = true
+					}
+					break
+				}
+			}
+			continue
+		}
+		operands = append(operands, val)
+	}
+	if !inPlace {
+		return false
+	}
+	files := operands
+	if !hasScriptOpt {
+		if len(operands) > 1 {
+			files = operands[1:]
+		} else {
+			files = nil
+		}
+	}
+	for _, file := range files {
+		if file != "" && isCLIOwnedShellPath(resolveShellPath(cwd, file)) {
+			return true
+		}
+	}
+	return false
+}
+
+func evalTee(args []shellToken, cwd string) bool {
+	p := parseCommandArgs(args, cmdArgSpec{psPath: true, psFilePath: true, psCommon: true, skipDash: true, valued: teeValuedOpts})
+	var targets []string
+	for _, t := range append(p.paths, p.positionals...) {
+		if t != "-" {
+			targets = append(targets, t)
+		}
+	}
+	return checkTargets(targets, cwd, isCLIOwnedShellPath)
+}
+
+func evalTouchOrTruncate(name string, args []shellToken, cwd string) bool {
+	valued := truncateValuedOpts
+	if name == "touch" {
+		valued = touchValuedOpts
+	}
+	p := parseCommandArgs(args, cmdArgSpec{valued: valued})
+	return checkTargets(p.positionals, cwd, isCLIOwnedShellPath)
+}
+
+func evalDd(args []shellToken, cwd string) bool {
+	for _, arg := range args {
+		val := stripUnmatchedClosing(arg)
+		if len(val) > 3 && strings.ToLower(val[:3]) == "of=" {
+			if isCLIOwnedShellPath(resolveShellPath(cwd, val[3:])) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func evalGit(args []shellToken, cwd string) bool {
+	gitCwd := cwd
+	i := 0
+	for i < len(args) {
+		val := stripUnmatchedClosing(args[i])
+		if !strings.HasPrefix(val, "-") {
+			break
+		}
+		if val == "-C" || val == "--work-tree" {
+			if i+1 < len(args) {
+				gitCwd = resolveShellPath(gitCwd, stripUnmatchedClosing(args[i+1]))
+			}
+			i += 2
+			continue
+		}
+		if strings.HasPrefix(val, "--work-tree=") {
+			gitCwd = resolveShellPath(gitCwd, val[len("--work-tree="):])
+			i++
+			continue
+		}
+		if strings.HasPrefix(val, "-C") && len(val) > 2 {
+			gitCwd = resolveShellPath(gitCwd, val[2:])
+			i++
+			continue
+		}
+		if cliGitGlobalValued[val] {
+			i += 2
+			continue
+		}
+		i++
+	}
+	if i >= len(args) {
+		return false
+	}
+	sub := strings.ToLower(stripUnmatchedClosing(args[i]))
+	rest := args[i+1:]
+	if sub == "rm" {
+		return evalDelete("rm", rest, gitCwd)
+	}
+	if sub == "mv" {
+		return evalMove("mv", rest, gitCwd)
+	}
+	return false
+}
+
+func evalFind(args []shellToken, cwd string, depth int) bool {
+	var startPaths []string
+	i := 0
+	for i < len(args) {
+		val := stripUnmatchedClosing(args[i])
+		if val == "-H" || val == "-L" || val == "-P" || strings.HasPrefix(val, "-O") {
+			i++
+			continue
+		}
+		if val == "-D" {
+			i += 2
+			continue
+		}
+		break
+	}
+	for i < len(args) {
+		val := stripUnmatchedClosing(args[i])
+		if val == "" || strings.HasPrefix(val, "-") || val == "(" || val == ")" || val == "!" || val == "," {
+			break
+		}
+		startPaths = append(startPaths, val)
+		i++
+	}
+	if len(startPaths) == 0 {
+		startPaths = []string{"."}
+	}
+	type findExec struct {
+		tokens  []shellToken
+		execDir bool
+	}
+	hasDelete := false
+	var pathFilters []string
+	var execCalls []findExec
+	for ; i < len(args); i++ {
+		val := stripUnmatchedClosing(args[i])
+		if val == "-delete" {
+			hasDelete = true
+			continue
+		}
+		if (val == "-path" || val == "-ipath" || val == "-wholename" || val == "-iwholename") && i+1 < len(args) {
+			i++
+			pathFilters = append(pathFilters, stripUnmatchedClosing(args[i]))
+			continue
+		}
+		if (val == "-exec" || val == "-execdir" || val == "-ok" || val == "-okdir") && i+1 < len(args) {
+			execDir := val == "-execdir" || val == "-okdir"
+			var execTokens []shellToken
+			for i+1 < len(args) {
+				i++
+				if args[i].value == ";" || args[i].value == "+" {
+					break
+				}
+				execTokens = append(execTokens, args[i])
+			}
+			if len(execTokens) > 0 {
+				execCalls = append(execCalls, findExec{tokens: execTokens, execDir: execDir})
+			}
+		}
+	}
+	normalizedFilters := make([]string, len(pathFilters))
+	for k, f := range pathFilters {
+		normalizedFilters[k] = findPathStarRe.ReplaceAllString(f, "/$1$2")
+	}
+	for _, call := range execCalls {
+		if evalTokenCommand(call.tokens, cwd, depth) {
+			return true
+		}
+		candidates := append(append([]string(nil), startPaths...), normalizedFilters...)
+		for _, p := range candidates {
+			rp := resolveShellPath(cwd, p)
+			reps := []string{p}
+			execCwd := cwd
+			if call.execDir {
+				reps = []string{".", "*"}
+				execCwd = rp
+			} else if isCLIOwnedShellAncestor(rp) {
+				reps = []string{p, p + "/*"}
+			}
+			for _, rep := range reps {
+				sub := make([]shellToken, len(call.tokens))
+				for k, tok := range call.tokens {
+					if strings.Contains(tok.value, "{}") {
+						tok.value = strings.ReplaceAll(tok.value, "{}", rep)
+					}
+					sub[k] = tok
+				}
+				if evalTokenCommand(sub, execCwd, depth) {
+					return true
+				}
+			}
+		}
+	}
+	if !hasDelete {
+		return false
+	}
+	for _, p := range startPaths {
+		if isCLIOwnedOrAncestor(resolveShellPath(cwd, p)) {
+			return true
+		}
+	}
+	for _, f := range normalizedFilters {
+		if isCLIOwnedOrAncestor(resolveShellPath(cwd, f)) {
+			return true
+		}
+	}
+	return false
+}
+
+func evalPsWrite(name string, args []shellToken, cwd string) bool {
+	p := parseCommandArgs(args, cmdArgSpec{
+		psPath: true, psFilePath: name == "out-file", psName: name == "new-item" || name == "ni",
+		psCommon: true, valued: psWriteValuedOpts,
+	})
+	targets := p.paths
+	if len(targets) == 0 && len(p.positionals) > 0 {
+		if name == "clear-content" || name == "clc" {
+			targets = p.positionals
+		} else {
+			targets = p.positionals[:1]
+		}
+	}
+	if p.name != "" {
+		if len(targets) == 0 {
+			return isCLIOwnedShellPath(resolveShellPath(cwd, p.name))
+		}
+		for _, raw := range targets {
+			for _, part := range expandCommaTargets(raw) {
+				rp := resolveShellPath(cwd, part)
+				if isCLIOwnedShellPath(rp) || isCLIOwnedShellPath(resolveShellPath(rp, p.name)) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return checkTargets(targets, cwd, isCLIOwnedShellPath)
+}
+
+func evalTokenCommand(tokens []shellToken, cwd string, depth int) bool {
+	wrapper, wrapperChdir := "", ""
+	wrapperValue, wrapperChdirNext, split := false, false, false
+	operands := 0
+	for i := 0; i < len(tokens); i++ {
+		tok := tokens[i]
+		if wrapperValue {
+			if wrapperChdirNext {
+				wrapperChdir = tok.value
+				wrapperChdirNext = false
+			}
+			wrapperValue = false
+			continue
+		}
+		if wrapper == "env" {
+			value, found := tok.value, split
+			if !found {
+				if match := shellSplitStringRe.FindStringSubmatch(tok.value); match != nil {
+					value, found = match[1], true
+				}
+			}
+			if found {
+				split = value == ""
+				if !split {
+					rest := append(shellTokensWith(value, true), tokens[i+1:]...)
+					tokens = append(append([]shellToken(nil), tokens[:i+1]...), rest...)
+				}
+				continue
+			}
+		}
+		if strings.HasPrefix(tok.value, "-") {
+			if (wrapper == "env" || wrapper == "sudo" || wrapper == "doas") && strings.HasPrefix(tok.value, "--chdir=") {
+				wrapperChdir = tok.value[len("--chdir="):]
+				continue
+			}
+			if wrapper == "env" && strings.HasPrefix(tok.value, "-C") && len(tok.value) > 2 {
+				wrapperChdir = tok.value[2:]
+				continue
+			}
+			if (wrapper == "sudo" || wrapper == "doas") && strings.HasPrefix(tok.value, "-D") && len(tok.value) > 2 {
+				wrapperChdir = tok.value[2:]
+				continue
+			}
+			if chdir, vNext, cNext, ok := parseWrapperCluster(wrapper, tok.value); ok {
+				if chdir != "" {
+					wrapperChdir = chdir
+				}
+				wrapperValue, wrapperChdirNext = vNext, cNext
+				continue
+			}
+			wrapperValue = shellWrapperValueOptions[wrapper][tok.value]
+			wrapperChdirNext = wrapperValue && ((wrapper == "env" && (tok.value == "-C" || tok.value == "--chdir")) ||
+				((wrapper == "sudo" || wrapper == "doas") && (tok.value == "-D" || tok.value == "--chdir")))
+			continue
+		}
+		if operands > 0 {
+			operands--
+			continue
+		}
+		if shellAssignmentRe.MatchString(tok.value) {
+			continue
+		}
+		candidate := cliCommandName(shellCommandName(tok.value))
+		if shellWrappers[candidate] {
+			wrapper = candidate
+			operands = shellWrapperOperands[candidate]
+			continue
+		}
+		if candidate == "" {
+			continue
+		}
+		cmdCwd := cwd
+		if wrapperChdir != "" {
+			cmdCwd = resolveShellPath(cwd, wrapperChdir)
+		}
+		return commandMutatesCLIOwned(candidate, tokens[i+1:], cmdCwd, depth)
+	}
+	return false
+}
+
+func evalNestedShell(name string, args []shellToken, cwd string, depth int) bool {
+	if depth >= shellMaxNesting {
+		return false
+	}
+	if shellShells[name] {
+		for i := 0; i < len(args); i++ {
+			val := stripUnmatchedClosing(args[i])
+			if val == "--rcfile" || val == "--init-file" {
+				i++
+				continue
+			}
+			if posixShortFlagRe.MatchString(val) {
+				opts := strings.Count(val, "o") + strings.Count(val, "O")
+				if val[0] == '-' && strings.ContainsRune(val, 'c') {
+					next := i + 1 + opts
+					if next < len(args) && args[next].value == "--" {
+						next++
+					}
+					return next < len(args) && shellWritesCLIOwnedIn(args[next].value, cwd, depth+1)
+				}
+				i += opts
+				continue
+			}
+			if val == "--" || !strings.HasPrefix(val, "--") {
+				return false
+			}
+		}
+		return false
+	}
+	if pwshShells[name] {
+		psCwd := cwd
+		for i := 0; i < len(args); i++ {
+			val := stripUnmatchedClosing(args[i])
+			if !strings.HasPrefix(val, "-") {
+				return false
+			}
+			ps := splitPsOption(val)
+			if ps.opt == "-workingdirectory" || ps.opt == "-wd" {
+				dir := ps.value
+				if !ps.hasValue && i+1 < len(args) {
+					i++
+					dir = stripUnmatchedClosing(args[i])
+				}
+				if dir != "" {
+					psCwd = resolveShellPath(psCwd, dir)
+				}
+				continue
+			}
+			if pwshCodeOptRe.MatchString(ps.opt) {
+				if ps.hasValue {
+					return shellWritesCLIOwnedIn(ps.value, psCwd, depth+1)
+				}
+				rest := args[i+1:]
+				if len(rest) == 1 {
+					return shellWritesCLIOwnedIn(rest[0].value, psCwd, depth+1)
+				}
+				if len(rest) > 1 {
+					return shellWritesCLIOwnedIn(rest[0].value, psCwd, depth+1) || evalTokenCommand(rest, psCwd, depth+1)
+				}
+				return false
+			}
+			if pwshValuedOpts[ps.opt] && !ps.hasValue {
+				i++
+			}
+		}
+		return false
+	}
+	if name == "cmd" {
+		for i := 0; i < len(args); i++ {
+			val := stripUnmatchedClosing(args[i])
+			if match := cmdCodeOptRe.FindStringSubmatch(val); match != nil {
+				inline := match[1]
+				rest := args[i+1:]
+				if inline != "" {
+					if shellWritesCLIOwnedIn(inline, cwd, depth+1) {
+						return true
+					}
+					if len(rest) > 0 {
+						tok := args[i]
+						tok.value = inline
+						return evalTokenCommand(append([]shellToken{tok}, rest...), cwd, depth+1)
+					}
+					return false
+				}
+				if len(rest) == 1 {
+					return shellWritesCLIOwnedIn(rest[0].value, cwd, depth+1)
+				}
+				if len(rest) > 1 {
+					return shellWritesCLIOwnedIn(rest[0].value, cwd, depth+1) || evalTokenCommand(rest, cwd, depth+1)
+				}
+				return false
+			}
+			if cmdLeadingSwitchRe.MatchString(val) {
+				continue
+			}
+			return false
+		}
+	}
+	return false
+}
+
+func commandMutatesCLIOwned(name string, args []shellToken, cmdCwd string, depth int) bool {
+	if shellShells[name] || pwshShells[name] || name == "cmd" {
+		return evalNestedShell(name, args, cmdCwd, depth)
+	}
+	if cliDeleteCommands[name] {
+		return evalDelete(name, args, cmdCwd)
+	}
+	if cliMoveCommands[name] {
+		return evalMove(name, args, cmdCwd)
+	}
+	if cliRenameCommands[name] {
+		return evalRename(name, args, cmdCwd)
+	}
+	if cliCopyCommands[name] {
+		return evalCopy(name, args, cmdCwd)
+	}
+	switch name {
+	case "ln":
+		return evalLn(args, cmdCwd)
+	case "sed":
+		return evalSed(args, cmdCwd)
+	case "tee", "tee-object":
+		return evalTee(args, cmdCwd)
+	case "touch", "truncate":
+		return evalTouchOrTruncate(name, args, cmdCwd)
+	case "dd":
+		return evalDd(args, cmdCwd)
+	case "git":
+		return evalGit(args, cmdCwd)
+	case "find":
+		return evalFind(args, cmdCwd, depth)
+	case "set-content", "sc", "add-content", "ac", "out-file", "clear-content", "clc", "new-item", "ni":
+		return evalPsWrite(name, args, cmdCwd)
+	}
+	return false
+}
+
+func applyDirChange(name string, args []shellToken, cwd string, dirStack *[]string) string {
+	if name == "popd" || name == "pop-location" {
+		if len(*dirStack) > 0 {
+			top := (*dirStack)[len(*dirStack)-1]
+			*dirStack = (*dirStack)[:len(*dirStack)-1]
+			return top
+		}
+		return ""
+	}
+	var target *shellToken
+	endOpts := false
+	for i := 0; i < len(args); i++ {
+		val := stripUnmatchedClosing(args[i])
+		if !endOpts {
+			if val == "--" {
+				endOpts = true
+				continue
+			}
+			if strings.EqualFold(val, "/d") || cdPosixFlagRe.MatchString(val) {
+				continue
+			}
+			if strings.HasPrefix(val, "-") && len(val) > 1 {
+				ps := splitPsOption(val)
+				if ps.opt == "-path" || ps.opt == "-literalpath" || ps.opt == "-lp" {
+					if ps.hasValue {
+						t := shellToken{value: ps.value, literal: args[i].literal}
+						target = &t
+					} else if i+1 < len(args) {
+						i++
+						t := shellToken{value: stripUnmatchedClosing(args[i]), literal: args[i].literal}
+						target = &t
+					}
+					continue
+				}
+				if psCommonValued[ps.opt] && !ps.hasValue {
+					i++
+				}
+				continue
+			}
+		}
+		if target == nil {
+			t := shellToken{value: val, literal: args[i].literal}
+			target = &t
+		} else {
+			return ""
+		}
+	}
+	if name == "pushd" || name == "push-location" {
+		*dirStack = append(*dirStack, cwd)
+	}
+	if target == nil {
+		if name == "cd" {
+			return resolveShellPath("", "~")
+		}
+		return ""
+	}
+	if !target.literal || target.value == "" || target.value == "-" {
+		return ""
+	}
+	return resolveShellPath(cwd, target.value)
+}
+
+func shellWritesCLIOwnedIn(command, workspace string, depth int) bool {
+	cwd := ""
+	if workspace != "" {
+		cwd = cleanSlashPath(workspace)
+	}
+	type subshellFrame struct {
+		cwd      string
+		dirDepth int
+	}
+	type cwdEntry struct {
+		offset int
+		cwd    string
+	}
+	type pendingCmd struct {
+		name, chdir string
+		args        []shellToken
+		pos         int
+	}
+	var dirStack []string
+	var subshellStack []subshellFrame
+	cwdHistory := []cwdEntry{{offset: -1, cwd: cwd}}
+	found := false
+	var current *pendingCmd
+
+	flushCommand := func() {
+		if current == nil || found {
+			current = nil
+			return
+		}
+		cmd := current
+		current = nil
+		if cliDirCommands[cmd.name] {
+			cwd = applyDirChange(cmd.name, cmd.args, cwd, &dirStack)
+			cwdHistory = append(cwdHistory, cwdEntry{offset: cmd.pos, cwd: cwd})
+			return
+		}
+		cmdCwd := cwd
+		if cmd.chdir != "" {
+			cmdCwd = resolveShellPath(cwd, cmd.chdir)
+		}
+		if commandMutatesCLIOwned(cmd.name, cmd.args, cmdCwd, depth) {
+			found = true
+		}
+	}
+
+	walkShellCommands(command, shellVisitor{
+		input: func(shellToken) {},
+		output: func(tok shellToken) {
+			if found {
+				return
+			}
+			if target := stripUnmatchedClosing(tok); target != "" && isCLIOwnedShellPath(resolveShellPath(cwd, target)) {
+				found = true
+			}
+		},
+		openSubshell: func(count int) {
+			for k := 0; k < count; k++ {
+				subshellStack = append(subshellStack, subshellFrame{cwd: cwd, dirDepth: len(dirStack)})
+			}
+		},
+		closeSubshell: func(count int, pos int) {
+			flushCommand()
+			for k := 0; k < count; k++ {
+				if len(subshellStack) > 0 {
+					saved := subshellStack[len(subshellStack)-1]
+					subshellStack = subshellStack[:len(subshellStack)-1]
+					cwd = saved.cwd
+					if saved.dirDepth < len(dirStack) {
+						dirStack = dirStack[:saved.dirDepth]
+					}
+					cwdHistory = append(cwdHistory, cwdEntry{offset: pos, cwd: cwd})
+				}
+			}
+		},
+		commandChdir: func(name string, tok shellToken, chdir string) {
+			flushCommand()
+			current = &pendingCmd{name: cliCommandName(name), chdir: chdir, pos: tok.pos}
+		},
+		word: func(_ string, tok shellToken) {
+			if current != nil {
+				current.args = append(current.args, tok)
+			}
+		},
+		end: func(string) {
+			flushCommand()
+		},
+	})
+
+	if found {
+		return true
+	}
+	if depth < shellMaxNesting {
+		for _, sub := range shellSubstitutionsWithOffsets(command) {
+			subCwd := cwdHistory[0].cwd
+			for _, entry := range cwdHistory {
+				if entry.offset < sub.offset {
+					subCwd = entry.cwd
+				} else {
+					break
+				}
+			}
+			if shellWritesCLIOwnedIn(sub.body, subCwd, depth+1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// shellWritesCLIOwned reports whether a shell command writes, moves or deletes
+// a file the ospec CLI owns (idd/<id>/state.yaml, idd/archive/**,
+// .ospec/review-receipts/**, .ospec/turns) or deletes/moves an ancestor
+// directory (idd, idd/<id>, .ospec).
+func shellWritesCLIOwned(command, workspace string) bool {
+	if command == "" {
+		return false
+	}
+	if workspace == "" {
+		if wd, err := os.Getwd(); err == nil {
+			workspace = wd
+		}
+	}
+	return shellWritesCLIOwnedIn(command, workspace, 0)
 }
