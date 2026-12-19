@@ -11,6 +11,12 @@ const { packNode } = require("./codex-node.js");
 
 const NAME = "ospec-workflow";
 const SUBDIR = "plugins/ospec-workflow-codex";
+
+// Git may check out CRLF even for the launcher that Unix runs directly.
+function readLF(file) {
+  return fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+}
+
 function json(root, file, value) {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   fs.writeFileSync(path.join(root, file), JSON.stringify(value, null, 2) + "\n");
@@ -44,7 +50,7 @@ function packageRoles(root) {
 // optional package. The standalone marketplace always routes to IDD.
 function packageIdd(root) {
   const agentFile = path.join(root, "AGENTS.md");
-  const router = fs.readFileSync(agentFile, "utf8")
+  const router = readLF(agentFile)
     .replace(/ Its SDD mode .*? runs only on request\./, "")
     .replace("Code changes that are not SDD requests", "Code changes")
     .replace(/ With `mode: sdd` .*? only on request\./, " Respect projects that disable IDD.")
@@ -62,7 +68,7 @@ function packageIdd(root) {
     fs.rmSync(path.join(root, file), { recursive: true, force: true });
   }
   const policyFile = path.join(root, "models.yaml");
-  const policy = fs.readFileSync(policyFile, "utf8").replace(/^  sdd-.*\n/gm, "");
+  const policy = readLF(policyFile).replace(/^  sdd-.*\n/gm, "");
   fs.writeFileSync(policyFile, policy);
   json(root, "model-policy.json", parseModels(policy));
 }
@@ -84,7 +90,7 @@ function packageEntryPoints(root) {
     fs.copyFileSync(path.join(__dirname, file), path.join(root, file));
   }
   const bin = path.join(root, "bin");
-  fs.copyFileSync(path.join(__dirname, "codex-plugin-runtime.sh"), path.join(bin, "node"));
+  fs.writeFileSync(path.join(bin, "node"), readLF(path.join(__dirname, "codex-plugin-runtime.sh")));
   fs.chmodSync(path.join(bin, "node"), 0o755);
   for (const [shim, script] of [["ospec", "scripts/ospec.js"], ["ospec-agent", "codex-plugin-agent.js"]]) {
     const file = path.join(bin, shim);
