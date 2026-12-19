@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.3] - 2026-12-19
+
 ### Changed
 - Auditar el harness práctica por práctica frente a «Rethinking Claude Code best practices» y llevar el resultado al roadmap como bloque F, con una ficha detallada por ítem y un análisis fechado con la evidencia (roadmap-setup-audit)
 
 ### Fixed
-- Corregir la instalación global de Codex con AGENTS.md compartido y los avisos de inicio atribuibles a ospec (codex-setup-warnings)
+- El instalador global de Codex conserva el enlace de `~/.codex/AGENTS.md` a `~/.agents/AGENTS.md` y actualiza solo el bloque del router (codex-setup-warnings).
+- `npm run setup:codex` desactiva en Codex el mod exclusivo de Claude Code para evitar el aviso sobre `modules`. Conserva una copia de la configuración y deja intacto Claude Code (codex-plugin-compat).
+- La detección de Engram consulta solo su marketplace. Si la consulta falla, comprueba el plugin habilitado, el manifiesto instalado y la configuración del MCP en el directorio activo de Codex.
+
+**Verificación directa**: `node scripts/check.js` (5600 tests pasando, 0 fallos y 6 omitidos). Dos ejecuciones de `npm run setup:codex` y consulta de 18 hooks sin avisos en Codex CLI 0.179.0.
 
 ## [2.218.2] - 2026-12-19
 
