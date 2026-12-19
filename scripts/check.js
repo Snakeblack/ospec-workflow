@@ -112,6 +112,7 @@ const RELEASE_TESTS = Object.freeze([
   "scripts/check.test.js",
   "scripts/compact-lite-contract.test.js",
   "scripts/configure/cli.test.js",
+  "scripts/configure/codex-marketplace.test.js",
   "scripts/configure/install-codex.test.js",
   "scripts/configure/install-cursor.test.js",
   "scripts/configure/install-global-copilot.test.js",
