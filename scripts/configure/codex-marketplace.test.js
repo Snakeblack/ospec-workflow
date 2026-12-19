@@ -73,6 +73,27 @@ test("the release catalogs coexist and Codex gets just the Codex protocol and pu
   assert.throws(() => buildCodexMarketplace({ out, validate: false }), /fresh/);
 });
 
+test("a CRLF checkout produces an IDD-only router and model policy and a Unix launcher with LF", t => {
+  const original = fs.readFileSync;
+  const inputs = new Set(["rules/ospec-router.instructions.md", "models.yaml", "scripts/configure/codex-plugin-runtime.sh"]
+    .map(file => path.join(source, file)));
+  const files = t.mock.method(fs, "readFileSync", (file, ...args) => {
+    const data = original(file, ...args);
+    return typeof data === "string" && inputs.has(file) ? data.replace(/\r?\n/g, "\r\n") : data;
+  });
+  const root = buildCodexMarketplace({ out: folder(t), validate: false });
+  files.mock.restore();
+  const router = read(path.join(root, "AGENTS.md"));
+  assert.match(router, /## IDD by default/);
+  assert.doesNotMatch(router, /\bsdd\b/i);
+  assert.doesNotMatch(read(path.join(root, "models.yaml")), /^  sdd-/m);
+  assert.doesNotMatch(read(path.join(root, "model-policy.json")), /sdd-/);
+  const launcher = path.join(root, "bin/node");
+  assert.match(read(launcher), /^#!\/bin\/sh\n/);
+  assert.doesNotMatch(read(launcher), /\r/);
+  if (process.platform !== "win32") fs.accessSync(launcher, fs.constants.X_OK);
+});
+
 test("the packaged explorer can read files using commands without running the project", t => {
   const root = buildCodexMarketplace({ out: folder(t), validate: false });
   const explorer = json(path.join(root, "roles.json"))["idd-explorer"];
@@ -89,7 +110,7 @@ test("Linux checks sandbox readiness without passing the task or starting the mo
   const root = buildCodexMarketplace({ out, validate: false });
   const cli = path.join(out, "codex");
   const calls = path.join(out, "calls");
-  fs.writeFileSync(cli, '#!/bin/sh\necho "$*" >> "$CALLS"\nif [ "$1" = sandbox ]; then exit "$PROBE_STATUS"; fi\n', { mode: 0o700 });
+  fs.writeFileSync(cli, '#!/bin/sh\necho "$*" >> "$CALLS"\n/bin/cat >> "$CALLS.$1"\nif [ "$1" = sandbox ]; then exit "$PROBE_STATUS"; fi\n', { mode: 0o700 });
   const launch = status => require("node:child_process").spawnSync(process.execPath,
     [path.join(root, "codex-plugin-agent.js"), "idd-explorer"], {
       cwd: out, encoding: "utf8", input: "read the project", env: {
@@ -103,6 +124,8 @@ test("Linux checks sandbox readiness without passing the task or starting the mo
   const ready = launch(0);
   assert.equal(ready.status, 0, ready.stderr);
   assert.match(read(calls), /\nexec .*--sandbox read-only .*approval_policy="never"/);
+  assert.equal(read(calls + ".sandbox"), "");
+  assert.match(read(calls + ".exec"), /\n## Assigned task\nread the project$/);
 });
 
 test("Node packaging keeps license and verifies the uncompressed runtime", t => {
