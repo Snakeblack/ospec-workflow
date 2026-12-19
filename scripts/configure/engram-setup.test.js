@@ -185,7 +185,7 @@ test("detect codex: a launcher invocation (Windows npm shim) prefixes the listin
   const spawn = makeSpawn({ ...ENGRAM, "node codex.js plugin list": ok("engram@engram\n") });
   const d = detectEngram({ target: "codex", spawn, hostBin: { command: "node", args: ["codex.js"] }, fs: makeFs(), homedir, env: {} });
   assert.equal(d.protocol, "registered");
-  assert.ok(spawn.calls.includes("node codex.js plugin list"));
+  assert.ok(spawn.calls.includes("node codex.js plugin list --marketplace engram"));
 });
 
 // #264: plugin/MCP presence cannot prove that the binary supports the plugin's
@@ -1097,4 +1097,23 @@ test("update notice: the installer wrapper shows the failure note only with --ve
     assert.equal(main(argv, { engramStep: step, stdout, stderr: writer() }), 0);
     assert.equal(/No se pudo comprobar/.test(stdout.value), shown, `argv ${JSON.stringify(argv)}`);
   }
+});
+
+test("Codex listing timeout needs enabled local Engram, installed manifest and MCP", () => {
+  const root = home("custom");
+  const config = path.join(root, "config.toml");
+  const manifest = path.join(root, "plugins/cache/engram/engram/1.2.3/.codex-plugin/plugin.json");
+  const enabled = '[plugins."engram@engram"]\nenabled = true\n[mcp_servers.engram]\ncommand = "engram"\n';
+  const files = makeFs({ [config]: enabled, [manifest]: '{"name":"engram","version":"1.2.3"}' });
+  files.readdirSync = dir => dir === path.join(root, "plugins/cache/engram/engram") ? ["1.2.3"] : [];
+  const spawn = makeSpawn({ ...ENGRAM, "codex plugin list --marketplace engram": errored("ETIMEDOUT") });
+  const detect = () => detectEngram({ target: "codex", spawn, hostBin: "codex", fs: files, homedir, env: { CODEX_HOME: root } });
+  assert.equal(detect().protocol, "registered");
+  files.store.set(config, enabled.replace("true", "false"));
+  assert.equal(detect().protocol, "unknown");
+  files.store.set(config, enabled.split("[mcp_servers")[0]);
+  assert.equal(detect().mcp, "absent");
+  files.store.set(config, enabled);
+  files.store.delete(manifest);
+  assert.equal(detect().protocol, "unknown");
 });

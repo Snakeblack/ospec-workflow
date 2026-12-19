@@ -137,13 +137,19 @@ npm run setup:codex        # === npm run install:codex
 3. Fusiona los cinco eventos de OSpec en `~/.codex/hooks.json`, conservando hooks ajenos.
 4. Consulta los MCP globales y registra solo Context7/MarkItDown ausentes con
    nombres compatibles (`context7`, `markitdown`).
-5. Sincroniza los archivos `.codex/agents/*.toml` generados a `~/.codex/agents/` y el archivo `AGENTS.md` principal.
+5. Sincroniza los archivos `.codex/agents/*.toml` generados a `~/.codex/agents/` y el archivo `AGENTS.md` principal. Si `~/.codex/AGENTS.md` enlaza al archivo regular `~/.agents/AGENTS.md`, conserva el enlace y actualiza solo el bloque del router. También admite que un `CODEX_HOME` alternativo enlace a cualquiera de esos dos archivos regulares. Rechaza otros destinos.
 
 Re-ejecutar `npm run setup:codex` en cualquier momento es seguro: todos los canales convergen al mismo estado final (mismos archivos TOML, hooks registrados y una sola instancia por identidad MCP).
 
+#### Compatibilidad de plugins
+
+En la instalación global, `npm run setup:codex` desactiva la entrada habilitada `ospec-workflow-mod@ospec-tools` del `config.toml` activo. Es un mod exclusivo de Claude Code cuyo campo `modules` Codex rechaza. Se conserva el plugin principal, la caché y la configuración de Claude Code. Reinicia Codex tras actualizar.
+
+La detección de Engram consulta `codex plugin list --marketplace engram`. Si la consulta falla, comprueba el plugin habilitado, su manifiesto instalado y la entrada del MCP en el mismo directorio de Codex. Esta comprobación local no confirma el registro de la sesión en ejecución.
+
 #### Reparación opt-in de `config.toml`
 
-El flujo normal preserva `~/.codex/config.toml`. Solo cuando Codex rechaza la asignación heredada exacta top-level `service_tier = "default"`, el usuario puede solicitar explícitamente:
+Cuando Codex rechaza la asignación heredada exacta top-level `service_tier = "default"`, el usuario puede solicitar explícitamente:
 
 ```powershell
 npm run setup:codex:repair
@@ -216,8 +222,8 @@ la verificación con el binario `codex` real sigue siendo manual (ver
 
 ## Rollback
 
-Sin `--repair-config`, el instalador nunca modifica `.codex/config.toml`. Si se
-usó el opt-in, informa la ruta del backup único y ya habrá restaurado el original
+Al desactivar el mod o reparar `service_tier`, el instalador informa de la ruta
+del backup único de cada operación y restaura el original
 automáticamente ante cualquier fallo de escritura, rename o validación:
 
 1. Recuperar (o reconstruir con `git checkout <commit-anterior> -- .` seguido

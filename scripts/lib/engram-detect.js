@@ -7,6 +7,7 @@
 // lives in the runtime. Nothing here writes; spawning, the filesystem, the
 // home directory and the platform are injected.
 
+const { enabledPluginLine } = require("./codex-config.js");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -245,6 +246,30 @@ function copilotMcpFile(homedir) {
   return path.join(homedir(), ".copilot", "mcp-config.json");
 }
 
+// A cached plugin alone may be disabled or left over after removal.
+function probeCodex({ spawn, hostBin, fsImpl, homedir, env, timeoutMs }) {
+  const config = codexConfigPath(homedir, env);
+  const mcp = probeFile(fsImpl, config, content => CODEX_MCP_RE.test(content));
+  const protocol = probeList(spawn, hostBin, ["plugin", "list", "--marketplace", "engram"], PLUGIN_RE, Math.min(timeoutMs, 5000));
+  if (protocol !== "unknown" || mcp !== "registered" ||
+      probeFile(fsImpl, config, content => enabledPluginLine(content, "engram@engram") >= 0) !== "registered") {
+    return { protocol, mcp };
+  }
+  const cache = path.join(path.dirname(config), "plugins", "cache", "engram", "engram");
+  try {
+    for (const version of fsImpl.readdirSync(cache)) {
+      const file = path.join(cache, version, ".codex-plugin", "plugin.json");
+      if (probeFile(fsImpl, file, content => {
+        const manifest = JSON.parse(content);
+        return manifest.name === "engram" && manifest.version === version;
+      }) === "registered") return { protocol: "registered", mcp };
+    }
+  } catch {
+    // An unreadable cache cannot establish the state of the plugin.
+  }
+  return { protocol, mcp };
+}
+
 // `mcp` provides the mem_* tools; `protocol` delivers the memory protocol to the host.
 function probeHost(target, { spawn, hostBin, fs: fsImpl, homedir, env, platform, timeoutMs }) {
   switch (target) {
@@ -254,10 +279,7 @@ function probeHost(target, { spawn, hostBin, fs: fsImpl, homedir, env, platform,
         mcp: probeList(spawn, hostBin, ["mcp", "list"], CLAUDE_MCP_RE, timeoutMs),
       };
     case "codex":
-      return {
-        protocol: probeList(spawn, hostBin, ["plugin", "list"], PLUGIN_RE, timeoutMs),
-        mcp: probeFile(fsImpl, codexConfigPath(homedir, env), (content) => CODEX_MCP_RE.test(content)),
-      };
+      return probeCodex({ spawn, hostBin, fsImpl, homedir, env, timeoutMs });
     case "antigravity": {
       const gemini = path.join(homedir(), ".gemini");
       return {

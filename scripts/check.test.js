@@ -185,6 +185,22 @@ test("the deadline-bound tests leave the parallel phase and run after it, one fi
   ]);
 });
 
+test("the automatic permission suite runs once in the serial phase across four Windows shards", () => {
+  const file = "scripts/hooks/pre-tool-use-auto.test.js";
+  const files = listTestFiles();
+  let count = 0;
+  for (const index of [1, 2, 3, 4]) {
+    const run = runSharded(["--shard", `${index}/4`], files, SERIAL_TESTS);
+    assert.equal(run.exitCode, undefined, run.stderr);
+    for (const { args } of run.steps) {
+      if (!args.includes(file)) continue;
+      assert.ok(args.includes("--test-concurrency=1"), `${file} ran in parallel`);
+      count += args.filter((arg) => arg === file).length;
+    }
+  }
+  assert.equal(count, 1);
+});
+
 // The bench browser checks give a page 15 s to load (LOAD_TIMEOUT_MS of
 // scripts/evals/bench/browser.js), a deadline the scan below cannot see: in the
 // parallel phase of PR #519, receta-spa missed it on a Windows runner.

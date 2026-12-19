@@ -1,0 +1,189 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-ci-hook-deadline",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "antes de subir nada debe probarse la idea es que funcione todo correctamente y que funcione a cualquiera, tanto si un usuario tenga un AGENTS.md y tenga otras configuraciones ya, como un usuario que no tenga nada y acaba de descargar codex\n\nperfecto continuq entonces\n\ncontinua",
+    "requested_at": "2026-12-19T20:17:47.620Z",
+    "kind": "bug",
+    "summary": "Ejecutar en serie la prueba de permisos automáticos del lanzador que agotó su plazo en la CI de Codex",
+    "acceptance": "El conjunto scripts/hooks/pre-tool-use-auto.test.js queda fuera de la fase paralela de scripts/check.js y se ejecuta una sola vez en serie entre todos los shards. Una prueba de regresión cubre esa selección. Conservar los tiempos de espera y las decisiones de seguridad del runtime. El fallo anterior de Windows se documenta en el job 155783136151 de #660."
+  },
+  "facts": {
+    "basis": "La política E1.30 de scripts/check.js ya prescribe ejecutar fuera de la fase concurrente las pruebas ligadas al límite de cuatro segundos del lanzador. La prueba falló en Windows con ETIMEDOUT. No cambia el comportamiento del producto."
+  },
+  "plan": {
+    "paths": [
+      "scripts/check.js",
+      "scripts/check.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Aplicar la política E1.30 al archivo pre-tool-use-auto.test.js sin reintentos, sin omitir casos y sin alterar el plazo ni las decisiones del lanzador. GitHub Actions en Windows agotó los cuatro segundos de la prueba con Git y árbol sucio (#660, job 155783136151). La prueba de macOS de #659 ya es serial y la causa no está confirmada."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 0
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 0
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 0
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-19T20:18:46.173Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T20:20:53.508Z",
+      "detail": {
+        "tree": "sha256:10fa0034090812f71e7c63a45c11f8a5634b5657333623fbea9632f287a0d4ef",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T20:22:09.428Z"
+    }
+  ],
+  "base": "eb6326d2061227003f0f7679fb5b85ebbb93ab7d",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:5dca4659607d0c90529c7f65760754f7c3635d6224c5b647787685367f706ed6",
+      "recorded_at": "2026-12-19T20:18:27.681Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:4efd96487d922e04d012c37a3c156f68613886faf3aa2b7c2b70f3b7e940c4c4",
+      "tree": "sha256:5dca4659607d0c90529c7f65760754f7c3635d6224c5b647787685367f706ed6",
+      "recorded_at": "2026-12-19T20:18:45.790Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:14c94f02eadb1413fd281b9d546f1f04af5a0fa757d89114b3c60454acfb6e82",
+      "tree": "sha256:c19c5c2990e95f834a6dccf1130ee2abc35d9a31c8c9af60a1465fbe223472ff",
+      "recorded_at": "2026-12-19T20:18:46.173Z",
+      "tests": 40,
+      "tests_passed": 40,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "eb6326d2061227003f0f7679fb5b85ebbb93ab7d",
+      "mount": "sha256:fff749be72018493977d7bbe8dc9384c2195433ae0e73561985731965317db78",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:441a9ff1e8af3628324cd86462a1340f2ddf8d9e5ca13042dad69f5273478abe",
+      "tree": "sha256:c19c5c2990e95f834a6dccf1130ee2abc35d9a31c8c9af60a1465fbe223472ff",
+      "recorded_at": "2026-12-19T20:18:46.173Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "eb6326d2061227003f0f7679fb5b85ebbb93ab7d",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7b51b65ca69b61574ed9c77d5ce45847f3987af20ad9fa4aef6376bd7ea13814",
+      "tree": "sha256:c19c5c2990e95f834a6dccf1130ee2abc35d9a31c8c9af60a1465fbe223472ff",
+      "recorded_at": "2026-12-19T20:18:46.173Z",
+      "tests": 39,
+      "tests_passed": 39,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a87e9a51602d86ee845a2acb3fc8d47fd85f4dd6033f50228fb4a237b47be1ab",
+      "tree": "sha256:10fa0034090812f71e7c63a45c11f8a5634b5657333623fbea9632f287a0d4ef",
+      "recorded_at": "2026-12-19T20:20:53.508Z",
+      "tests": 5621,
+      "tests_passed": 5615,
+      "tests_skipped": 6
+    }
+  ],
+  "completes": "codex-setup-warnings",
+  "closed_at": "2026-12-19T20:22:09.428Z"
+}
