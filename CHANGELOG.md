@@ -7,11 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.3] - 2026-12-19
+
 ### Changed
-- Auditar el harness práctica por práctica frente a «Rethinking Claude Code best practices» y llevar el resultado al roadmap como bloque F, con una ficha detallada por ítem y un análisis fechado con la evidencia (roadmap-setup-audit)
+- El instalador global de Codex usa el catálogo de la rama `release` y reutiliza el plugin compatible. Incluye IDD con explorador, worker y seis revisores. SDD queda disponible por separado en la instalación nativa explícita.
+- El plugin aporta las instrucciones mediante `SessionStart` y conserva los archivos personales y del proyecto. La migración comprueba los archivos nativos y crea una copia antes de retirar los elementos propios. Se detiene si encuentra cambios locales incompatibles o una instalación con SDD sin una elección explícita.
+- El paquete distribuye Node con su licencia para Linux y macOS en x64 y arm64 y para Windows x64. La validación prueba la instalación en perfiles vacíos y configurados en los tres sistemas. Las pruebas de permisos sujetas a plazo se ejecutan en serie.
+- La auditoría de las prácticas de configuración añade al bloque F del roadmap las fichas E1.173 a E1.195 y un análisis fechado con la evidencia de cada práctica (roadmap-setup-audit).
 
 ### Fixed
-- Corregir la instalación global de Codex con AGENTS.md compartido y los avisos de inicio atribuibles a ospec (codex-setup-warnings)
+- La instalación de Codex admite el enlace compartido de `AGENTS.md` en `.agents`, respeta la configuración personal y comprueba Engram consultando su propio catálogo (codex-setup-warnings).
+- El instalador desactiva en Codex el mod exclusivo de Claude Code. El catálogo de Codex usa sus propios hooks y devuelve el JSON de inicio que espera la CLI.
+
+**Verificación directa**: `node scripts/check.js` (5615 tests pasando, 0 fallos y 6 omitidos), instalación y ejecución de roles con Codex CLI 0.179.0 en Linux y pruebas del paquete de Windows x64 bajo Wine.
 
 ## [2.218.2] - 2026-12-19
 
