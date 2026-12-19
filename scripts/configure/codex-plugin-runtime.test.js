@@ -27,6 +27,33 @@ test("SessionStart adds defaults through a single event and names the bundled ex
   assert.equal(inProject(path.join(temp, "sub")), true);
 });
 
+test("the IDD plugin skips existing OpenSpec changes and registry writes but keeps safety notices", t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec session "));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const root = require("./codex-marketplace.js").buildCodexMarketplace({ out: temp, validate: false });
+  const cwd = path.join(temp, "project");
+  const change = path.join(cwd, "openspec/changes/ongoing");
+  fs.mkdirSync(change, { recursive: true });
+  const state = "change:\n  name: ongoing\n  status: applying\n  current_phase: apply\nnext_recommended: sdd-apply\n";
+  fs.writeFileSync(path.join(change, "state.yaml"), state);
+  fs.writeFileSync(path.join(cwd, "openspec/config.yaml"), "baseline:\n  status: pending\n");
+  fs.writeFileSync(path.join(cwd, ".env"), "");
+  const hook = event => JSON.parse(require("node:child_process").execFileSync(process.execPath,
+    [path.join(root, "codex-plugin-runtime.js"), event], {
+      cwd, input: JSON.stringify({ cwd }), encoding: "utf8",
+      env: { ...process.env, HOME: temp, USERPROFILE: temp, DISABLE_AGENT_SHIELD: "", OSPEC_PLUGIN_ROLE: "" },
+    }));
+  const context = hook("session-start").hookSpecificOutput.additionalContext;
+  assert.match(context, /\.env/);
+  assert.doesNotMatch(context, /sdd-|registry|ospecDetected|ongoing/);
+  hook("pre-compact");
+  hook("stop");
+  assert.doesNotMatch(fs.readFileSync(path.join(cwd, ".ospec/session/latest.md"), "utf8"), /ongoing|sdd-/);
+  assert.equal(fs.existsSync(path.join(cwd, ".ospec/session/ongoing")), false);
+  assert.equal(fs.existsSync(path.join(cwd, ".ospec/cache/skill-registry.cache.json")), false);
+  assert.equal(fs.readFileSync(path.join(change, "state.yaml"), "utf8"), state);
+});
+
 test("roles fail closed and prohibit nested reviews", () => {
   const root = path.join(os.tmpdir(), "plugin root");
   const roles = { "review-trust": { sandbox: "workspace-write" }, "idd-explorer": { sandbox: "read-only" },
