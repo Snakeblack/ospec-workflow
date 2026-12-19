@@ -1,0 +1,188 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-setup-audit",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "haz una auditoria del harness y actualiza el roadmap, siguiendo buenas practicas de harness https://claude.dev/blog/rethinking-claude-code-best-practices/ quiero que seas detallado en este bloque que haremos en el roadmap",
+    "requested_at": "2026-12-19T10:54:00.508Z",
+    "kind": "docs",
+    "summary": "Auditar el harness práctica por práctica frente a «Rethinking Claude Code best practices» y llevar el resultado al roadmap como bloque F, con una ficha detallada por ítem y un análisis fechado con la evidencia",
+    "acceptance": "docs/analysis/2026-12-19-auditoria-harness-setup.md recoge el veredicto y la evidencia de cada hallazgo; docs/roadmaps/harness-evolution.md tiene el bloque F con una ficha por ítem (origen, problema, garantía, alcance, targets, hechos abiertos, hecho cuando y dependencias), sus filas en la tabla de estado, su sitio en el orden y las fichas ampliadas; node scripts/check.js pasa"
+  },
+  "facts": {
+    "open": [
+      "¿Dónde entra el bloque F en el orden ▶?",
+      "¿Qué hallazgos de la auditoría entran como ítems?",
+      "¿Cómo entra la nube, es decir las sesiones en la nube y los Projects de Claude Code, donde hoy ospec se apaga en silencio?",
+      "¿Cómo entran los hallazgos del propio repositorio: AGENTS.md casi todo procedimiento, el gate de Go sin evidencia, check.js que calla sin claude, sus sesiones en la nube y la publicación lanzable desde cualquier rama?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/analysis/2026-12-19-auditoria-harness-setup.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La evidencia va en un análisis fechado nuevo, como en los bloques anteriores; el del 2026-12-18 no se reescribe",
+      "Numeración desde E1.173: E1.172 es el último ítem del roadmap"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1436
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1436
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Dónde entra el bloque F en el orden ▶?",
+          "options": [
+            {
+              "label": "Cabeza partida",
+              "why": "E1.173 a E1.176, lo que hoy falla abierto, van a la cabeza por delante de E1.161 y el resto detrás del bloque C; son arreglos cortos sobre garantías en las que se apoya cada cambio, y lo demás es capacidad nueva"
+            },
+            {
+              "label": "Todo detrás del bloque C, tras E1.165",
+              "why": "no mueve nada de lo que colocaste el 2026-12-19, pero los fallos abiertos esperan a unos veinte ítems"
+            },
+            {
+              "label": "Todo a la cabeza",
+              "why": "máxima prioridad al setup, a cambio de retrasar E1.161 y las fricciones E1.166 a E1.169"
+            },
+            {
+              "label": "Fuera del orden ▶ hasta que lo coloques",
+              "why": "queda escrito con su orden interno y no compite con nada"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué hallazgos de la auditoría entran como ítems?",
+          "options": [
+            {
+              "label": "Todos",
+              "why": "23 ítems nuevos, E1.173 a E1.195, y 8 fichas ampliadas, con los de gravedad baja al final; el roadmap es la única cola y nada queda solo en el análisis"
+            },
+            {
+              "label": "Solo gravedad alta y media",
+              "why": "15 ítems, y los 7 de gravedad baja quedan anotados en el análisis sin ítem; menos cola, pero esos hallazgos se quedan sin dueño"
+            },
+            {
+              "label": "Solo los cuatro que fallan abiertos, E1.173 a E1.176, y las fichas ampliadas",
+              "why": "el resto queda en el análisis"
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo entra la nube, es decir las sesiones en la nube y los Projects de Claude Code, donde hoy ospec se apaga en silencio?",
+          "options": [
+            {
+              "label": "Sonda y después producto",
+              "why": "la sonda E1.184 entra en el orden y E1.185 detrás, con el alcance que fije la sonda; ya hubo una PR hecha desde la nube, la #385, y sin medir no se sabe qué carga allí"
+            },
+            {
+              "label": "Los dos por demanda, fuera del orden ▶",
+              "why": "si no trabajas en la nube no pagan su sitio en la cola"
+            },
+            {
+              "label": "Solo documentar",
+              "why": "el límite va a la guía de instalación, sin sonda ni ítem de producto"
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo entran los hallazgos del propio repositorio: AGENTS.md casi todo procedimiento, el gate de Go sin evidencia, check.js que calla sin claude, sus sesiones en la nube y la publicación lanzable desde cualquier rama?",
+          "options": [
+            {
+              "label": "Ítem propio más E1.28",
+              "why": "E1.195 repo-own-setup al final del bloque, y lo de GitHub (publicación, rama release y entornos) como ampliación de E1.28; separa lo que se arregla con un cambio de lo que espera a E1.30"
+            },
+            {
+              "label": "Todo dentro de E1.28",
+              "why": "una sola ficha, pero queda detrás de E1.30, que no tiene plazo"
+            },
+            {
+              "label": "Fuera del bloque",
+              "why": "solo entra el producto"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1436,
+      "answer": "¿Dónde entra el bloque F en el orden ▶? → Cabeza partida: E1.173 a E1.176, lo que hoy falla abierto, van a la cabeza por delante de E1.161 y el resto detrás del bloque C; son arreglos cortos sobre garantías en las que se apoya cada cambio, y lo demás es capacidad nueva\n¿Qué hallazgos de la auditoría entran como ítems? → Todos: 23 ítems nuevos, E1.173 a E1.195, y 8 fichas ampliadas, con los de gravedad baja al final; el roadmap es la única cola y nada queda solo en el análisis\n¿Cómo entra la nube, es decir las sesiones en la nube y los Projects de Claude Code, donde hoy ospec se apaga en silencio? → Sonda y después producto: la sonda E1.184 entra en el orden y E1.185 detrás, con el alcance que fije la sonda; ya hubo una PR hecha desde la nube, la #385, y sin medir no se sabe qué carga allí\n¿Cómo entran los hallazgos del propio repositorio: AGENTS.md casi todo procedimiento, el gate de Go sin evidencia, check.js que calla sin claude, sus sesiones en la nube y la publicación lanzable desde cualquier rama? → Ítem propio más E1.28: E1.195 repo-own-setup al final del bloque, y lo de GitHub (publicación, rama release y entornos) como ampliación de E1.28; separa lo que se arregla con un cambio de lo que espera a E1.30",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-19T10:58:29.929Z",
+      "resolved_turn": 1436
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T11:12:32.744Z",
+      "detail": {
+        "tree": "sha256:59caf4d9c60a8a310863b02ba29a26d6a27ca49b6b3848a8655a59db0bfe7039",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T11:12:32.834Z"
+    }
+  ],
+  "base": "3d9906fd39dd7b05c0073a29c0e82cb19b289e54",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4004b175a94ea1ded41fb3c5ab957288b50c0bf341398d72ece18cb806c8cbac",
+      "tree": "sha256:59caf4d9c60a8a310863b02ba29a26d6a27ca49b6b3848a8655a59db0bfe7039",
+      "recorded_at": "2026-12-19T11:12:32.744Z",
+      "tests": 5603,
+      "tests_passed": 5597,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-19T11:12:32.834Z"
+}

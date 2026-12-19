@@ -294,6 +294,29 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.170** | `session-picks-agent-profile` (el perfil de ejecución de E1.94 da límites en lugar de un effort: `tier`, el tier mínimo del agente, que solo el riesgo `high` sube a `premium`, y `effort_cap`, siempre `xhigh`; el tamaño del cambio solo queda en `reason`; la sesión principal elige el modelo y el effort de cada agente según la tarea dentro de esos límites, también por debajo del suyo, y dice al usuario en una línea cuáles y por qué; ningún perfil da `max`; las líneas `dispatch` y `delegate:` acaban en `; profile <tier>, effort up to xhigh`; la matriz de capacidades dice qué fija cada target al lanzar; ADR 0018 enmienda el 0016; REQ-idd-036) | feature |
 | `done` | **E1.171** | `agent-profiles-tui` (perfiles guardados por usuario en `~/.config/ospec/profiles.yaml` sin tocar `models.yaml`, con `inferido` reservado por defecto y nombres `kebab-case` 1–32: cada perfil fija modelo y effort (`low`, `medium`, `high` o `xhigh`, nunca `max`) por rol (`explorer`, `worker`, `reviewers`) como suelo que `ospec next` y `ospec review` devuelven junto al `tier` mínimo y `effort_cap: xhigh` fuera del `request_digest`; editable por teclado desde `npm run setup:tui` y activable con `--profile <nombre>` en los 7 instaladores; el generador escribe modelo y campo nativo de effort según `model-vocabulary.js` (`effort` en Claude, `model_reasoning_effort` en Codex, `variant` en OpenCode) y omite con aviso modelos no listados o sin forma de alias; `ospec doctor` informa del perfil activo y avisa en inglés de límites o ficheros rotos; ADR 0019 enmienda el 0018; REQ-idd-036) | feature |
 | `done` | **E1.172** | `inferred-subagent-model-enforcement` (en modo «inferido» por defecto, `tiers.premium.antigravity` pasa a `inherit` en `models.yaml` para que `review-*` y fases premium omitan `model:` y respeten `invoke_subagent.Model` conservando `cheap: flash`; verificado en vivo en Claude Code 2.1.346 que `Agent(model, effort)` manda sobre el frontmatter `model: opus`; `model-vocabulary.js` añade `agentEffortField: "reasoning-effort"` a `github-copilot` —verificado en `copilot help agents` 1.0.125— y `staticOverridesLaunch: true` a `antigravity` y `codex` con avisos de techo-además-de-suelo en `reportModels` y `ospec doctor` (`subject: precedence`); `skills/idd/references/delegation.md` fija la matriz multifactorial dentro de ADR 0018 y prohíbe `inherit` ciego; `docs/target-capabilities.md` y specs actualizados) | bugfix |
+| `pending` | **E1.173** | `hook-launch-fail-closed` (el guard no falla abierto cuando su lanzador no corre o agota el plazo: `onFailure` donde el host lo admite, `ospec doctor` prueba la línea de orden instalada y el plazo de git cabe en el del hijo; a la cabeza del orden, detrás de E1.160) | bugfix |
+| `pending` | **E1.174** | `dialog-provenance-proof` (el CLI no acepta `user-dialog` sin una prueba del mod que pueda comprobar, y el guard deniega también fijar `OSPEC_AUTO_RUN`; detrás de E1.173) | bugfix |
+| `pending` | **E1.175** | `empty-check-not-evidence` (un check que no corre ningún test, o que los omite todos, no satisface `checks-pass` en los runners habituales; detrás de E1.174) | bugfix |
+| `pending` | **E1.176** | `pair-evidence-tree-bound` (la evidencia del par rojo-verde se ata a sus tests: editarlos tras el verde reabre la obligación, y un rojo que es un error de carga se avisa; detrás de E1.175 y por delante de E1.161) | bugfix |
+| `pending` | **E1.177** | `inspection-failure-deny` (en Cursor y Codex, una llamada que el guard no puede inspeccionar se deniega en vez de pasar con aviso; abre el bloque F, detrás de E1.165) | bugfix |
+| `pending` | **E1.178** | `redaction-fail-closed` (un Read que la censura de salida cubre solo se exime de la pregunta cuando `PostToolUse` responde; detrás de E1.177) | bugfix |
+| `pending` | **E1.179** | `hook-git-hardening` (los hooks lanzan git sin la configuración del repositorio que ejecuta órdenes: `core.fsmonitor`, filtros y `textconv`; detrás de E1.178) | bugfix |
+| `pending` | **E1.180** | `irreversible-command-rules` (el guard pregunta, y en `ospec auto` deniega, las familias irreversibles que hoy pasan: `git restore`, `git stash drop`, `gh pr merge`, las publicaciones y las demás, con exclusiones por proyecto; detrás de E1.179) | feature |
+| `pending` | **E1.181** | `project-destructive-commands` (el proyecto declara sus órdenes destructivas y las restricciones que dicta el usuario; el guard pregunta por ellas y abren `irreversible-operation`; detrás de E1.180) | feature |
+| `pending` | **E1.182** | `secret-guard-readers-names` (el guard de secretos reconoce los lectores y los nombres de fichero que hoy se le escapan; detrás de E1.181) | bugfix |
+| `pending` | **E1.183** | `hooks-observed-evidence` (`next` y `close` dicen y guardan si la sesión corrió con los hooks de ospec; detrás de E1.182) | feature |
+| `pending` | **E1.184** | `cloud-session-probe` (sonda en vivo de qué carga de ospec una sesión en la nube y un hilo de un Project de Claude Code; detrás de E1.183) | medición |
+| `pending` | **E1.185** | `cloud-session-readiness` (ospec funciona, o dice que no está, en una sesión en la nube: guía, router de proyecto y aviso bajo `CLAUDE_CODE_REMOTE`; detrás de E1.184, con el alcance que fije la sonda) | feature |
+| `pending` | **E1.186** | `auto-host-denials` (`ospec auto` ve las llamadas que denegó el clasificador del host y para como `blocked` con ellas, no como `no-progress`; detrás de E1.185) | bugfix |
+| `pending` | **E1.187** | `auto-brief-and-queue` (la cola muestra el «hecho» y el tamaño de cada ítem antes de arrancar, y el encargo pide preguntar antes de salir del repositorio y no rodear un bloqueo; detrás de E1.186) | feature |
+| `pending` | **E1.188** | `review-project-guidance` (el revisor recibe la guía de revisión del proyecto, leída de la base, y deja fuera lockfiles y ficheros generados; detrás de E1.187) | feature |
+| `pending` | **E1.189** | `check-duration-and-quality` (cada run guarda su duración, `ospec check` avisa de un check lento y `checks.md` dice qué se le pide a un check; detrás de E1.188) | feature |
+| `pending` | **E1.190** | `pr-body-from-state` (`ospec close` devuelve el riesgo y la reversión del cambio para el cuerpo de la PR; detrás de E1.189) | feature |
+| `pending` | **E1.191** | `plain-rules-outside-sdd` (las skills `stack-*`, las de utilidad y los agentes de revisión dicen sus reglas en frase llana, sin mayúsculas de énfasis; detrás de E1.190) | refactor |
+| `pending` | **E1.192** | `rule-reasons` (las reglas del router, de la regla de comportamiento y de la skill `idd` que no lo dan llevan su motivo, dentro del presupuesto; detrás de E1.191) | refactor |
+| `pending` | **E1.193** | `context-budget-listings` (el presupuesto de contexto mide también el listado de agentes y da un techo absoluto al de skills; detrás de E1.192) | feature |
+| `pending` | **E1.194** | `guard-small-fixes` (los defectos pequeños de la auditoría del 2026-12-19: una URI `file:///` se queda sin el examen de secretos por contenido, el guard no lee el `cwd` de la llamada, el CLI lanzado desde una subcarpeta la toma como raíz, la guía de tests no nombra propiedad ni diferencial, y la regla de codificación pasa a un aviso de `ospec check`; detrás de E1.193) | bugfix |
+| `pending` | **E1.195** | `repo-own-setup` (el setup del propio repositorio: el orden de entrega sale de `AGENTS.md`, el gate de Go deja evidencia, `check.js` exige `claude` en el CI y no para en el primer fallo, y el router de proyecto queda commiteado; cierra el bloque F) | refactor |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -348,8 +371,9 @@ E3.9 `delivery-release-changelog`, que el usuario pidió el 2026-10-25 por delan
 1. **A. Corrección del harness.** E1.42 `idd-catalog-single-source` → E1.43 `close-revalidates-state` → E1.44 `ceremony-only-rises` → E1.53 `config-only-rises` → E1.45 `cli-one-word-invocation` → E1.46 `state-durability` → E1.47 `memory-loop-visible` → E1.56 `bench-browser-keyring` → E1.55 `atomic-write-concurrent-rename` → E4.10 `greenfield-foundation-hint`.
 2. **B. Economía**, antes que C porque C añade una ejecución de la suite: E4.15 `cli-chaining` → E4.16 `cli-terse-output` → E4.3 `context-budget-ratchet`, que fija los techos por target después de B.
 3. **E4.17** `bench-knowledge-scenarios`: escribe y congela escenarios sin correrlos. Es una excepción acotada a «banco después», decidida por el usuario el 2026-10-25 para que C no se ajuste sobre ellos.
-4. **C. Superioridad en defectos.** E1.48 `base-counterproof` → E1.49 `gate-turn-fence` → E1.58 `contract-content-retract` → E1.61 `turn-fence-worktree` → E1.50 `content-security-signal` → E1.52 `review-frozen-tree` → E4.18 `review-detection-bench`, con el escenario de sink de E4.17 (adelantado el 2026-12-10, para medir la línea base antes de las capas de revisión) → E1.59 `idd-runtime-review` → E1.60 `review-refuter` → E1.82 `gate-dialog-provenance` → E1.157 `auto-turn-idle-cap` → E1.158 `gate-dialog-options` → E1.159 `gate-options-followups` → E1.160 `cli-owned-shell-guard` → E1.161 `auto-claude-guard-check` → E1.166 `idd-flow-small-fixes` → E1.167 `open-facts-free-questions` → E1.168 `explorer-full-brief` → E1.169 `plan-split-before-build` → la superficie de edición de R5, sacada de E4.13 como ítem propio el 2026-12-17 → E1.85 `claude-mod-edit-surface` → E1.87 `claude-mod-spawn-brief` → E1.83 `acceptance-verify` → E1.84 `preservation-test` → E3.7 `fact-ledger` → E3.10 `archive-retro`. Detrás de E1.54, E1.88 y E1.154, cierran el bloque C E1.162 `check-surface-gate` → E1.163 `auto-sandbox` → E1.164 `settings-deny-backstop` → E1.165 `smoke-check-proposal`. E1.57 `idd-change-abandon` quedó hecho por delante, en v2.178.0, y E1.51 `open-change-nudge` pasó el 2026-11-16 al grupo de la comparativa. Entre E1.50 y E1.52 van los lotes que quedan de la review general del 2026-10-29 (PR4c2, PR4d y PR5 a PR8; PR4c quedó hecho en v2.174.1, los lectores de `state.yaml` ante un CR y la paridad de blancos del escáner en v2.172.1, los huecos del guard de atribución en v2.171.1, PR3b en v2.171.2, PR4a en v2.171.3, PR4b en v2.171.4, los lectores de `state.yaml` en v2.171.5 y los de `config.yaml` en v2.171.6), porque PR4 y PR5 tocan la base de los recibos de E1.52. Por delante de esos lotes van, desde el 2026-11-11, los ítems de las fricciones de proyectos reales: E1.63 `review-advisory-correction` → E1.64 `idd-config-in-diff` → E1.65 `counterproof-declared-docs` → E1.66 `first-gate-turn-fence` → E1.67 `check-path-scope` → E1.68 `build-scripts-declared` → E1.69 `impact-raise` → E1.70 `fitness-baseline-failing`. Desde el 2026-11-16, por delante de 4c2, E1.70 y los lotes que quedan, van los ítems de la comparativa con gentle-ai: E1.75 `open-facts-by-risk` → E1.76 `counterproof-editable-install` → E1.51 `open-change-nudge` → E1.77 `change-request-log` → E1.78 `docs-figures-drift` → E1.98 `own-skills` → E1.79 `risk-level` → E1.80 `claude-mod-companion` → E1.81 `claude-mod-change-band`.
-5. **D. Banco, todo junto.** E4.14 `bench-validation-readiness` (con el doble conteo) → E4.20 `bench-token-remeasure` → corrida de validación de E4.6 en Claude y agy → medición de E4.10 en `todo-spa` y `receta-spa` → E4.4, recalculando antes su premisa → lo que queda de E4.13 `worker-delegation` (el worker que construye se adelantó el 2026-12-08, con el modelo de la sesión y sin depender de E4.4): la oferta de tiers, solo si E4.4 da evidencia (decisión del usuario del 2026-10-22); la superficie de edición de R5, E1.85 y E1.87 pasaron al bloque C el 2026-12-17 → E1.86 `claude-mod-context-brake`, aparcado hasta que E4.13 decida el umbral de contexto para delegar → E4.11 `workspace-root-resolution`, al final de la cola.
+4. **C. Superioridad en defectos.** E1.48 `base-counterproof` → E1.49 `gate-turn-fence` → E1.58 `contract-content-retract` → E1.61 `turn-fence-worktree` → E1.50 `content-security-signal` → E1.52 `review-frozen-tree` → E4.18 `review-detection-bench`, con el escenario de sink de E4.17 (adelantado el 2026-12-10, para medir la línea base antes de las capas de revisión) → E1.59 `idd-runtime-review` → E1.60 `review-refuter` → E1.82 `gate-dialog-provenance` → E1.157 `auto-turn-idle-cap` → E1.158 `gate-dialog-options` → E1.159 `gate-options-followups` → E1.160 `cli-owned-shell-guard` → E1.173 `hook-launch-fail-closed` → E1.174 `dialog-provenance-proof` → E1.175 `empty-check-not-evidence` → E1.176 `pair-evidence-tree-bound` (los cuatro que hoy fallan abiertos, de la auditoría del 2026-12-19) → E1.161 `auto-claude-guard-check` → E1.166 `idd-flow-small-fixes` → E1.167 `open-facts-free-questions` → E1.168 `explorer-full-brief` → E1.169 `plan-split-before-build` → la superficie de edición de R5, sacada de E4.13 como ítem propio el 2026-12-17 → E1.85 `claude-mod-edit-surface` → E1.87 `claude-mod-spawn-brief` → E1.83 `acceptance-verify` → E1.84 `preservation-test` → E3.7 `fact-ledger` → E3.10 `archive-retro`. Detrás de E1.54, E1.88 y E1.154, cierran el bloque C E1.162 `check-surface-gate` → E1.163 `auto-sandbox` → E1.164 `settings-deny-backstop` → E1.165 `smoke-check-proposal`. E1.57 `idd-change-abandon` quedó hecho por delante, en v2.178.0, y E1.51 `open-change-nudge` pasó el 2026-11-16 al grupo de la comparativa. Entre E1.50 y E1.52 van los lotes que quedan de la review general del 2026-10-29 (PR4c2, PR4d y PR5 a PR8; PR4c quedó hecho en v2.174.1, los lectores de `state.yaml` ante un CR y la paridad de blancos del escáner en v2.172.1, los huecos del guard de atribución en v2.171.1, PR3b en v2.171.2, PR4a en v2.171.3, PR4b en v2.171.4, los lectores de `state.yaml` en v2.171.5 y los de `config.yaml` en v2.171.6), porque PR4 y PR5 tocan la base de los recibos de E1.52. Por delante de esos lotes van, desde el 2026-11-11, los ítems de las fricciones de proyectos reales: E1.63 `review-advisory-correction` → E1.64 `idd-config-in-diff` → E1.65 `counterproof-declared-docs` → E1.66 `first-gate-turn-fence` → E1.67 `check-path-scope` → E1.68 `build-scripts-declared` → E1.69 `impact-raise` → E1.70 `fitness-baseline-failing`. Desde el 2026-11-16, por delante de 4c2, E1.70 y los lotes que quedan, van los ítems de la comparativa con gentle-ai: E1.75 `open-facts-by-risk` → E1.76 `counterproof-editable-install` → E1.51 `open-change-nudge` → E1.77 `change-request-log` → E1.78 `docs-figures-drift` → E1.98 `own-skills` → E1.79 `risk-level` → E1.80 `claude-mod-companion` → E1.81 `claude-mod-change-band`.
+5. **F. Setup sin supervisión**, detrás del bloque C y antes del banco, porque son defectos y huecos del harness: E1.177 `inspection-failure-deny` → E1.178 `redaction-fail-closed` → E1.179 `hook-git-hardening` → E1.180 `irreversible-command-rules` → E1.181 `project-destructive-commands` → E1.182 `secret-guard-readers-names` → E1.183 `hooks-observed-evidence` → E1.184 `cloud-session-probe` → E1.185 `cloud-session-readiness` → E1.186 `auto-host-denials` → E1.187 `auto-brief-and-queue` → E1.188 `review-project-guidance` → E1.189 `check-duration-and-quality` → E1.190 `pr-body-from-state` → E1.191 `plain-rules-outside-sdd` → E1.192 `rule-reasons` → E1.193 `context-budget-listings` → E1.194 `guard-small-fixes` → E1.195 `repo-own-setup`. Sus cuatro primeros ítems, E1.173 a E1.176, van en la cabeza del bloque C.
+6. **D. Banco, todo junto.** E4.14 `bench-validation-readiness` (con el doble conteo) → E4.20 `bench-token-remeasure` → corrida de validación de E4.6 en Claude y agy → medición de E4.10 en `todo-spa` y `receta-spa` → E4.4, recalculando antes su premisa → lo que queda de E4.13 `worker-delegation` (el worker que construye se adelantó el 2026-12-08, con el modelo de la sesión y sin depender de E4.4): la oferta de tiers, solo si E4.4 da evidencia (decisión del usuario del 2026-10-22); la superficie de edición de R5, E1.85 y E1.87 pasaron al bloque C el 2026-12-17 → E1.86 `claude-mod-context-brake`, aparcado hasta que E4.13 decida el umbral de contexto para delegar → E4.11 `workspace-root-resolution`, al final de la cola.
 
 E1.54 `lock-reclaim-rename`, residuo de E1.46 anotado el 2026-10-26, tiene prioridad baja y queda fuera del orden ▶ hasta que el usuario lo coloque. E1.55 `atomic-write-concurrent-rename`, otro residuo de E1.46 anotado el 2026-10-27, entró ese mismo día en el bloque A porque su flake ya había roto dos de las cuatro ejecuciones de Windows desde v2.158.0. E1.56 `bench-browser-keyring` entró también el 2026-10-27, por delante de E1.55, porque los checks de Chromium del banco fallaban en local tras cada reinicio y dejaban cientos de navegadores huérfanos.
 
@@ -472,6 +496,14 @@ E1.160 a E1.169, E3.10 y E5.17 entraron el 2026-12-19 con el [análisis del 2026
 E1.170 `session-picks-agent-profile` entró el 2026-12-19 a la cabeza del orden, como prioritario: el usuario pidió que la sesión principal elija el modelo y el effort de cada agente en todos los targets, nunca por encima de `xhigh`. Al responder sus hechos abiertos fijó la dirección: perfiles guardados desde la TUI con el modelo y el effort de cada agente, y un modo «inferido» por defecto, el que elige la sesión, que escala cuando hace falta. E1.170 construye el modo inferido y E1.171 `agent-profiles-tui`, los perfiles, va justo detrás, con su propio `open-facts`.
 
 E1.172 `inferred-subagent-model-enforcement` quedó anotado el 2026-12-19 durante E1.160, al verificar en vivo en Antigravity que `review-trust` (con `model: pro` en su frontmatter por `models.yaml`) ignoró `Model: "Gemini Neon (XHigh)"` de `invoke_subagent` y corrió en Gemini Helium, mientras `idd-worker` (sin `model:` fijo) sí respetó `gemini-4-neon-xhigh`. Cubre la auditoría y corrección en Antigravity, Claude Code y el resto de los 7 targets, y el criterio multifactorial de la sesión principal alineado con la filosofía del harness. Queda fuera del orden ▶ hasta que el usuario lo coloque.
+
+E1.173 a E1.195 entraron el 2026-12-19 con la [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), que recorre «Rethinking Claude Code best practices» práctica por práctica sobre lo que el análisis del 2026-12-18 dejó sin leer: quién hace cumplir cada regla dura, qué pasa cuando un hook no corre, la integridad de los tests, la revisión, `ospec auto` y las sesiones en la nube. Forman el bloque F, «Setup sin supervisión». El usuario eligió:
+
+- Entran todos los hallazgos: 23 ítems nuevos y notas en ocho fichas (E1.28, E1.52, E1.85, E1.161 a E1.164 y E4.19), con los de gravedad baja al final del bloque.
+- E1.173 `hook-launch-fail-closed`, E1.174 `dialog-provenance-proof`, E1.175 `empty-check-not-evidence` y E1.176 `pair-evidence-tree-bound` van a la cabeza del orden, detrás de E1.160 y por delante de E1.161: son los cuatro casos en que una garantía falla abierta hoy, y cada cambio se apoya en ellas.
+- El resto, E1.177 a E1.195, va detrás del bloque C y antes del bloque D, en el orden de su ficha: primero el guard, luego la nube, `ospec auto`, la comprobación y la revisión, las instrucciones y el propio repositorio.
+- La nube entra con una sonda: E1.184 `cloud-session-probe` mide qué carga de ospec una sesión en la nube, y E1.185 `cloud-session-readiness` toma de ella su alcance.
+- Lo del propio repositorio va en E1.195 `repo-own-setup`, que cierra el bloque; lo que depende de GitHub (la publicación, la rama `release` y los entornos) amplía E1.28, que sigue esperando a E1.30.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -619,8 +651,9 @@ B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
    ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.143 ─ E1.79 ─ E1.94 ─ E1.156 ─ E1.80 ─ E1.81
-   ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.157 ─ E1.158 ─ E1.159 ─ E1.160 ─ E1.161 ─ E1.166 ─ E1.167 ─ E1.168 ─ E1.169
+   ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.157 ─ E1.158 ─ E1.159 ─ E1.160 ─ E1.173 ─ E1.174 ─ E1.175 ─ E1.176 ─ E1.161 ─ E1.166 ─ E1.167 ─ E1.168 ─ E1.169
    ─ E1.83 ─ E1.84 ─ E3.7 ─ E3.10 ─ E1.54 ─ E1.88 ─ E1.154 ─ E1.162 ─ E1.163 ─ E1.164 ─ E1.165
+F: E1.177 ─ E1.178 ─ E1.179 ─ E1.180 ─ E1.181 ─ E1.182 ─ E1.183 ─ E1.184 (sonda) ─ E1.185 ─ E1.186 ─ E1.187 ─ E1.188 ─ E1.189 ─ E1.190 ─ E1.191 ─ E1.192 ─ E1.193 ─ E1.194 ─ E1.195
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
 E1.28 espera a que E1.30 cumpla su criterio de hecho: su plazo del 2026-10-29 quedó fallido el 2026-10-26.
@@ -965,6 +998,7 @@ E2.1 y E2.2 pueden empezar antes de E1.2 si E1 se retrasa, guardando su estado c
 - **Avance (`ci-coverage-gaps`, 2026-11-01):** `go.mod` declara 1.26, los tres workflows leen la versión con `go-version-file` y `build-hooks.yml` pasa `govulncheck`. `build-hooks.yml` corre ya en todas las PRs y en `main`, y la publicación espera también a Build ospec-hooks. Sigue pendiente lo demás del alcance.
 - **Decisión pendiente:** `bypass_actors` del ruleset (admin en `pull_request`, `always` o sin bypass), la decide el usuario; revertir a `evaluate` si bloquea la publicación legítima hasta ajustar el bypass.
 - **Desde el 2026-12-19** ([análisis](../analysis/2026-12-18-rethinking-claude-code-best-practices.md#47-el-propio-repositorio)): los checks requeridos suman «No Model Attribution», y el repositorio gana un `CODEOWNERS` sin exigir revisión del propietario, porque se trabaja en solitario.
+- **Desde la auditoría del 2026-12-19** ([auditoría](../analysis/2026-12-19-auditoria-harness-setup.md), 5.7): la publicación se puede lanzar a mano desde cualquier rama, porque `publish-marketplace.yml` admite `workflow_dispatch` sin restricción y con `contents: write`, y `scripts/ci/wait-for-ci.js` solo filtra por la rama del dispatch. El alcance suma un entorno de publicación limitado a `main` y a los tags, el rechazo en `wait-for-ci.js` cuando la rama no es la de por defecto, una regla para la rama `release` que solo deje escribir a Actions, y que la publicación espere también a «No Model Attribution». Los entornos `Preview` y `Production` existen sin reglas ni política de ramas: se les dan o se borran. `no-model-attribution.yml` usa `setup-node@v6` y el resto, `@v7`.
 - **Hecho cuando:** un push directo a `main` sin checks se rechaza; Dependabot abre su primera PR; CI verde con Go 1.26 en los tres SO; la publicación sigue esperando a Validate Harness y a Build ospec-hooks.
 
 ### E1.29 — `approval-provenance-limit` (OSP-010, #343)
@@ -1326,6 +1360,7 @@ Origen y evidencia: [auditoría del 2026-10-25](../analysis/2026-10-25-auditoria
   - Solo el hook Node de `SubagentStop` escribe recibos, y solo lo ejecutan Claude Code y Codex (REQ-hooks-027); Codex sin verificar en vivo. Un host con el binario nativo no escribe ninguno, y el agente principal puede escribir el mismo fichero por shell, así que un recibo sube el listón pero no es prueba.
   - Queda código de linaje sin uso en `scripts/lib/review-lineage.js`: `startK7ReviewLineage` y `createSuccessor` solo los usan fixtures, y `migrateReviewLineage` solo tests. `beginSliceCorrection` sí se usa: lo llama `beginCorrection` en la remediación v2.
 - **Garantía que protege:** review independiente con hallazgos congelados.
+- **Desde la auditoría del 2026-12-19** ([auditoría](../analysis/2026-12-19-auditoria-harness-setup.md), 5.5): E1.160 ya deniega escribir `.ospec/review-receipts/` por shell. El hueco que queda es el de los cinco hosts sin `SubagentStop`, donde el resultado entra siempre como `relayed`, y el de una revisión que no llegó a lanzarse.
 - **Depende de:** PR4 (`transcript_path` de `SubagentStop`) y PR5 (paridad de hooks) de la review general del 2026-10-29, que tocan la base de los recibos.
 - **Alcance** (recomendación del 2026-11-03, que el cambio confirmará con el usuario):
   - `review record` y `review validate` comprueban que las rutas candidatas del árbol vivo siguen teniendo los blobs congelados. Se descarta materializar el árbol en un directorio temporal: en Claude, leer fuera del repositorio pide permisos.
@@ -1741,6 +1776,7 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Depende de:** E4.13, que da la superficie, y E1.80.
 - **Alcance:** `agent.spawn` da el `agentId` de cada worker y el mod le asocia su superficie; `tool.call` deniega Edit y Write fuera de ella y falla en cerrado con `.catch`. Las escrituras por Bash lo esquivan, así que la comprobación del diff de E4.13 sigue siendo la autoridad. Sin mods, el PreToolUse en Go puede limitar por tipo de agente, porque recibe `agent_id` y `agent_type`.
 - **Targets:** solo Claude Code.
+- **Desde la auditoría del 2026-12-19** ([auditoría](../analysis/2026-12-19-auditoria-harness-setup.md), 5.6): los límites del worker que hoy son solo texto (`agents/idd-worker.agent.md:27-29`) entran en el alcance. Con `agent_type: idd-worker`, el hook deniega `ospec record gate --resolve`, `ospec close`, `ospec review`, `ospec abandon`, `git commit`, `git push` y `gh pr`, y los deja pasar en el hilo principal. Hecho abierto: si `PreToolUse` trae el tipo de agente dentro de un subagente en cada host.
 - **Hecho cuando:** un worker que edita fuera de su superficie recibe la denegación, y sin el mod la comprobación del diff lo rechaza igual.
 - **Probado en E1.80:** en `tool.call` el hilo principal trae `agentId` `undefined` (2.1.346), así que la superficie solo se asocia a los subagentes. Con uno y con dos agentes en segundo plano a la vez, cada llamada lleva el `agentId` que devolvió su `agent.spawn`.
 
@@ -2821,6 +2857,7 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Problema:** antes de lanzar, `scripts/lib/auto-conductor.js` pregunta al host si el guard de ospec está cargado. Cursor, OpenCode y Antigravity lo responden con `guardRefusal`; el host de Claude no lo define, así que una ejecución con el plugin desactivado corre con `--permission-mode auto` y sin el guard.
 - **Garantía que protege:** una ejecución automática no corre sin el guard que la limita (E1.111).
 - **Alcance:** `guardRefusal` para el host de Claude: el plugin de ospec activo en los ajustes que Claude Code va a leer, y los hooks presentes; si falta, la ejecución no arranca y dice cómo activarlo.
+- **Desde la auditoría del 2026-12-19** ([auditoría](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2 y 5.4): la comprobación cubre también `ospec auto resume`, y se comparte con `ospec doctor` y con SessionStart para avisar de unos ajustes que apagan ospec: `enabledPlugins` en `false`, `disableAllHooks` o un `env` con `DISABLE_AGENT_SHIELD` en cualquier `.claude/settings*.json`, también en `settings.local.json`, que no aparece en el diff. Codex y Copilot tampoco definen `guardRefusal` (`scripts/lib/auto-host-codex.js:77`, `scripts/lib/auto-host-copilot.js:71`): entra con sus tramos de E1.111.
 - **Hecho cuando:** con el plugin desactivado, `ospec auto start` con Claude se niega a arrancar con su motivo; con el plugin activo arranca como hoy.
 
 ### E1.162 — `check-surface-gate`
@@ -2830,6 +2867,7 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Garantía que protege:** la evidencia de `ospec check` sale de una superficie que el cambio no ha rebajado sin que el usuario lo vea.
 - **Alcance:** un gate como `checks-changed` cuando el diff toca esa superficie, con la lista de rutas configurable en `idd/config.yaml` y una por defecto. No escribe reglas `deny`: eso es E1.164.
 - **Hechos abiertos:** si un cambio que solo añade tests abre el gate; cómo se declara la superficie de un proyecto sin `checks:`.
+- **Desde la auditoría del 2026-12-19** ([auditoría](../analysis/2026-12-19-auditoria-harness-setup.md), 5.5): nada ve un test existente que se borra o se debilita, porque `addedTests` solo cuenta líneas añadidas (`scripts/lib/idd-signals.js:599-611`). El gate se abre cuando el diff borra un test, quita líneas de aserción o añade `skip` u `only`, y no cuando solo añade tests, lo que responde su primer hecho abierto.
 - **Hecho cuando:** un cambio que edita un hook o un workflow no cierra sin la respuesta del usuario, y uno que no toca la superficie no ve el gate.
 - **Depende de:** E1.154. Al final del bloque C, por decisión del usuario del 2026-12-19.
 
@@ -2839,6 +2877,7 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Problema:** `ospec auto` con Claude solo tiene el clasificador del modo `auto`; ningún sandbox acota lo que un turno puede tocar fuera del proyecto. Solo Codex trabaja en `workspace-write`.
 - **Alcance:** lanzar cada turno en el sandbox del host donde exista, con el proyecto y el CLI de ospec dentro; donde no exista, `ospec auto status` lo dice. Antigravity sigue avisando de que su sandbox de terminal bloquea el CLI.
 - **Hechos abiertos:** qué sandbox de Claude Code se usa y cómo deja pasar el CLI y los checks del proyecto; qué hacer en una sesión en la nube (`CLAUDE_CODE_REMOTE`).
+- **Desde la auditoría del 2026-12-19** ([auditoría](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2): dentro del sandbox, el ciclo IDD escribe solo en el proyecto y en el directorio temporal. Fallan `ospec router install`, guardar `models` y `profiles`, que escriben en el directorio del usuario, y `ospec auto`, que lanza el CLI del host: deben decir por qué. `ospec doctor` reconoce el sandbox de Claude Code y avisa si faltan `bubblewrap` o `socat` en Linux, como ya hace con el sandbox de terminal de Antigravity. El sandbox es además lo que para las escrituras que el guard no ve: un intérprete (`node -e`, `python -c`) o `git checkout <rev> -- idd/archive`. Hechos abiertos nuevos: si el directorio temporal del sandbox es el que usa el CLI; si la contraprueba funciona en un worktree enlazado; si el sandbox deja escribir `.git/config`, que decide si E1.179 va por delante; y si `ospec auto` declara su confianza en `autoMode`.
 - **Hecho cuando:** una ejecución con Claude que intenta escribir fuera del proyecto falla en el sandbox, y una ejecución normal cierra igual que hoy.
 - **Depende de:** E1.162.
 
@@ -2848,6 +2887,7 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Problema:** si el hook de PreToolUse falla con `bypassPermissions`, la llamada pasa con un aviso, y si el plugin no carga no hay guard. ospec no escribe reglas `deny`, aunque el router de equipo ya escribe en el `.claude/settings.json` del proyecto.
 - **Alcance:** ospec propone, y escribe con la aprobación del usuario, reglas `deny` en los ajustes del host para los ficheros del CLI y la superficie de E1.162, como respaldo que no depende del hook.
 - **Hechos abiertos:** en qué hosts hay reglas equivalentes; si van en los ajustes del proyecto o en los del usuario.
+- **Desde la auditoría del 2026-12-19** ([auditoría](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2): las reglas de respaldo cubren también lo que hoy vive solo en el hook y queda sin control cuando no carga: el force push, `git reset --hard`, la lectura de `.env`, que en `bypassPermissions` pasa de `ask` a `allow`, y fijar `OSPEC_GATE_DIALOG`. Hecho abierto nuevo: según la documentación del host, las reglas del repositorio se aplican en una sesión en la nube de un solo repositorio y no en un hilo de un Project, donde el respaldo es E1.183.
 - **Hecho cuando:** con el hook roto, una escritura en `idd/archive/` se deniega por la regla, y quitar la regla es un cambio visible en el diff.
 - **Depende de:** E1.163.
 
@@ -2921,6 +2961,311 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Hecho cuando:** en Antigravity, Claude Code y los demás hosts que aceptan modelo/effort al lanzar, lanzar `review-trust`, `review-correction`, `idd-worker` e `idd-explorer` en modo `inferido` ejecuta exactamente el modelo y effort elegidos por la sesión principal (verificado en transcripción en los hosts con acceso en vivo), la delegación define el criterio multifactorial, y `docs/target-capabilities.md` y los tests de generador/validador reflejan la matriz real de los 7 targets.
 - **Hecho:** `models.yaml` pasa `tiers.premium.antigravity` a `inherit` (liberando a los seis `review-*` y las fases SDD premium del `model: pro` estático que pisaba `invoke_subagent.Model` en Antigravity, conservando `cheap: flash` y bajando 11 B el baseline de cada revisor en Antigravity). Verificado en vivo en Antigravity `agy 1.6.1` (`review-trust` sin `model:` ejecutó `gemini-4-neon-xhigh` incluso desde sesión padre `gemini-helium-low`; `idd-explorer` ejecutó `gemini-helium-high` e `idd-worker` `gemini-4-neon-high`) y en Claude Code `2.1.346` (`Agent(model, effort)` prevalece sobre `model: opus`/`effort: high` en frontmatter: `claude-haiku-5-5`, 0 llamadas a `opus`). `scripts/lib/model-vocabulary.js` declara `agentEffortField: "reasoning-effort"` para `github-copilot` (verificado en `copilot help agents` 1.0.125, emitido por `github-copilot.js` y limpiado por `target-transform.js`) y `staticOverridesLaunch: true` para `antigravity` y `codex`; `reportModels` y `ospec doctor` (`subject: precedence`) avisan de que `--model` o `--profile` en esos dos hosts fijan techo además de suelo. `skills/idd/references/delegation.md` incorpora la matriz multifactorial del modo inferido dentro de ADR 0018 (suelo `tier`, tope `xhigh`, nunca `max`) prohibiendo `inherit` ciego o alias genéricos, y `docs/target-capabilities.md`, `docs/model-routing.md`, `handbook/agentes/modelos.md` y los specs reflejan la matriz real de los 7 targets.
 - **Depende de:** E1.171.
+
+### Bloque F: setup sin supervisión (E1.173 a E1.195)
+
+Estos ítems salen de la [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md) frente a «Rethinking Claude Code best practices». El artículo sostiene que cada paso que la persona deja de vigilar tiene que quedar en manos del modelo, del harness o del entorno. ospec ya pone sus garantías en el CLI y en los hooks; el bloque cierra los sitios donde esa garantía falla abierta, depende solo de un hook o solo del texto.
+
+| Lo que la persona deja de mirar | Quién lo asume | Ítems |
+| --- | --- | --- |
+| Aprobar cada orden | Un guard que no falla abierto y que dice cuándo falta | E1.173, E1.177 a E1.179, E1.182 y E1.183 |
+| Decir que no a lo que no se deshace | Reglas del guard y órdenes que declara el proyecto | E1.180 y E1.181 |
+| Comprobar el trabajo | Evidencia que no se vacía ni se falsea, y un revisor con la guía del proyecto | E1.174 a E1.176 y E1.188 a E1.190 |
+| Orquestar | `ospec auto` y las sesiones en la nube | E1.184 a E1.187 |
+| Guiar paso a paso | Instrucciones llanas, con su motivo y dentro del presupuesto | E1.191 a E1.193 |
+
+E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.194 recoge los defectos pequeños y E1.195, el propio repositorio. Las prácticas se citan como P1 a P125, en el orden del artículo.
+
+### E1.173 — `hook-launch-fail-closed`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.1 (P73 y P75 a P78).
+- **Problema:** `hooks/hooks.json` lanza `PreToolUse` con el `node` del `PATH` y `timeout: 5`, sin `onFailure`. El lanzador responde `ask`, o `deny` en `ospec auto`, cuando su hijo falla (`scripts/hooks/ospec-hooks-launch.js:151-155`), pero eso exige que el lanzador corra. Si falta `node`, si el plugin está roto o si falla el `require` de la línea 124, que está fuera del `try`, el proceso sale con 1; según la documentación de hooks de Claude Code, esa salida y un plazo agotado dejan pasar la llamada. `ospec doctor` no lo ve: prueba el lanzador con su propio `process.execPath` (`scripts/lib/ospec-doctor.js:217`). Además, el plazo de git del guard, de 5 s (`internal/hooks/pretooluse.go:1540`), supera los 4 s que el lanzador da a su hijo (`scripts/hooks/ospec-hooks-launch.js:107`).
+- **Garantía que protege:** una llamada que el guard no pudo inspeccionar no pasa como permitida, y la política de permisos de `ospec auto` (E1.111), cuyo `deny` por fallo hoy no llega a ejecutarse en ese caso.
+- **Alcance:**
+  - `onFailure: "block"` en el hook de `PreToolUse` de los hosts que lo admiten, empezando por Claude Code, para que un proceso que no arranca, sale con 1 o agota el plazo bloquee la llamada.
+  - El `require` de `post-tool-use.js` entra en el `try` del lanzador, para que un fallo de carga caiga en la retención de la salida.
+  - `ospec doctor` ejecuta la línea de orden tal como la instaló el host, con el `node` que resuelve el `PATH`, además de su prueba de hoy.
+  - El plazo de git del guard queda por debajo del que el lanzador da a su hijo, en Node y en Go.
+- **Targets:** Claude Code primero. Cada host con hooks de shell declara si tiene un equivalente de `onFailure`; donde no lo hay, `ospec doctor` lo dice.
+- **Hechos abiertos:** desde qué versión de Claude Code existe `onFailure` y qué hace una versión anterior con un campo que no conoce; si bloquear por fallo vale también en una sesión interactiva, donde un hook roto bloquea toda llamada hasta repararlo, o solo en `ospec auto`.
+- **Hecho cuando:** con un `PATH` sin `node`, `ospec doctor` da `hook-responds: error` con su remedio; con el hook colgado más allá del plazo, la llamada se bloquea en Claude Code en una prueba en vivo; un `git status` lento no convierte cada `git commit` en «could not inspect».
+- **Orden:** a la cabeza, detrás de E1.160, por decisión del usuario del 2026-12-19.
+
+### E1.174 — `dialog-provenance-proof`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.1 (P13 y P116).
+- **Problema:** el CLI acepta `--source user-dialog` con `OSPEC_GATE_DIALOG=1` en el entorno y un `shown` igual a lo que muestra `next` (`scripts/lib/idd-record.js:476-480` y `:610-612`), y el modelo puede reconstruir las dos cosas desde Bash. La valla de turnos deja esa procedencia como está (`scripts/lib/idd-contract.js:78-83`). La única barrera es la regla del hook que deniega fijar la variable (`scripts/hooks/pre-tool-use.js:199-203`): sin el hook, el modelo se aprueba un gate con la procedencia más fuerte y sin ninguna marca. Esa regla tampoco nombra `OSPEC_AUTO_RUN`, la marca de una respuesta `delegated` (`scripts/lib/idd-record.js:638-640`).
+- **Garantía que protege:** las aprobaciones salen solo de una respuesta explícita del usuario (principio 8, ADR 0013), y la procedencia que guarda el estado es cierta aunque el hook no esté cargado.
+- **Alcance:**
+  - El CLI comprueba algo que solo el mod puede aportar; sin esa prueba, la respuesta queda como `user-unverified` con su aviso, o se rechaza.
+  - La regla del guard que deniega fijar `OSPEC_GATE_DIALOG` nombra también `OSPEC_AUTO_RUN`, en Node y en Go.
+- **Targets:** los 7 en el CLI; el mod es de Claude Code.
+- **Hechos abiertos:** qué prueba puede dar el mod que el modelo no pueda fabricar, cuando los dos comparten usuario y sistema de ficheros; si sin prueba la respuesta se rechaza o se degrada; cómo se trata un mod de una versión anterior.
+- **Hecho cuando:** con el plugin desactivado, `OSPEC_GATE_DIALOG=1 ospec record gate … --source user-dialog --stdin` se rechaza o queda como `user-unverified`, con su aviso en `close`; con el mod, el diálogo sigue registrando `user-dialog`; un test de `PreToolUse` deniega fijar `OSPEC_AUTO_RUN`.
+- **Depende de:** E1.173.
+
+### E1.175 — `empty-check-not-evidence`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.1 (P65).
+- **Problema:** `countTests` solo reconoce `tests N`, «could not find … test» y «no tests ran» (`scripts/lib/idd-facts.js:391-401`). Con otro runner devuelve `null`, y `checks-pass` solo rechaza `run.tests === 0` (`scripts/lib/idd-check.js:113`). Pasan como evidencia `go test` con `[no test files]`, Jest y Vitest con «No tests found», `cargo` con `running 0 tests`, mocha con `0 passing` y una suite de Node con todos los tests omitidos, porque `tests_passed` se guarda y no decide nada (`scripts/lib/idd-facts.js:409-418`).
+- **Fila y garantía:** «Obligaciones comprobadas por código»: una ejecución que no comprobó nada no es evidencia de `checks-pass`.
+- **Alcance:** `countTests` reconoce el cero de los runners habituales, y un resumen con cero tests pasados y alguno omitido cuenta como cero; Node y Go leen el mismo corpus de salidas.
+- **Targets:** los 7, en el CLI.
+- **Hechos abiertos:** qué se hace con un runner que no se reconoce, que hoy pasa: seguir pasando con un aviso en `close`, o pedir que el proyecto lo declare. Un check que no es de tests, como un lint o un build, no lleva cuenta y sigue valiendo.
+- **Hecho cuando:** un check cuya salida es `[no test files]`, «No tests found» o `pass 0` con omitidos no satisface `checks-pass`, y `ospec check` dice por qué; un lint que sale con 0 sigue valiendo.
+- **Depende de:** E1.174.
+
+### E1.176 — `pair-evidence-tree-bound`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.1 (P70 y P72).
+- **Problema:** la evidencia de `repro-test` y de `tdd-red-green` guarda los ids del rojo, del verde y de la contraprueba, no el hash de los tests (`scripts/lib/idd-check.js:338-355`), y solo la evidencia de migración caduca con un árbol nuevo (`:410-419`). Después del verde se puede aflojar el test, o deshacer el arreglo y aflojar el test, y la obligación sigue satisfecha mientras los checks pasen. Si la contraprueba se saltó, el par cierra igual (`:297-299`). Un rojo que es un error de carga cuenta como rojo, por decisión de E1.48, aunque no reproduzca el defecto.
+- **Garantía que protege:** Strict TDD y el test de reproducción con evidencia (principio 8); completa la contraprueba de E1.48, que corre una sola vez.
+- **Alcance:**
+  - Al registrar el verde, la evidencia guarda el hash de los ficheros de test del par.
+  - `ospec check` reabre el par, o repite la contraprueba, cuando esos tests cambian después.
+  - `close` avisa de un `repro-test` cuyo rojo en la base es un error de carga y no un fallo de aserción.
+- **Targets:** los 7, en el CLI.
+- **Hechos abiertos:** reabrir el par o repetir la contraprueba, con el coste que mide E4.14; si un cambio que solo da formato al test lo reabre; qué cuenta como error de carga en cada lenguaje.
+- **Hecho cuando:** editar el test de reproducción después del verde reabre `repro-test` en el siguiente `ospec check`; un repro cuyo rojo en la base es solo un import fallido sale con su aviso en `close`.
+- **Depende de:** E1.175. Va por delante de E1.161.
+
+### E1.177 — `inspection-failure-deny`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2 (P18).
+- **Problema:** fuera de `ospec auto`, cuando el guard no puede inspeccionar una llamada, su `ask` sale en Cursor como `permission: "allow"` con aviso (`scripts/hooks/ospec-hooks-launch.js:676-683`) y en Codex como contexto, sin decisión (`:252-256`). E1.111 lo resolvió solo para las ejecuciones automáticas.
+- **Garantía que protege:** un fallo de inspección no es un permiso.
+- **Alcance:** en los hosts cuyo adaptador no puede preguntar, el fallo de inspección sale como denegación; las reglas `ask` siguen como aviso, como hoy.
+- **Targets:** Cursor y Codex.
+- **Hechos abiertos:** si el hook de Codex admite una denegación o solo contexto, en cuyo caso el ítem lo documenta y `ospec doctor` lo dice.
+- **Hecho cuando:** con la salida del hijo inválida, Cursor recibe `permission: "deny"`; con el guard sano no cambia nada.
+- **Depende de:** E1.165. Abre el bloque F.
+
+### E1.178 — `redaction-fail-closed`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2.
+- **Problema:** Claude Code se instala con la censura de salida (`scripts/lib/target-transform.js:408-409`), y con ella `PreToolUse` no pregunta por un Read cuyo contenido cubre la censura, `.env` incluido (`internal/hooks/pretooluse.go:1498-1522`). Si `PostToolUse` no corre, el secreto llega al modelo sin haber pasado por la pregunta.
+- **Garantía que protege:** un secreto no llega al modelo sin censura o sin pregunta (E1.27 y E1.92).
+- **Alcance:** la exención de `PreToolUse` solo vale cuando consta que `PostToolUse` responde en esa instalación. El `require` del lanzador entra con E1.173.
+- **Targets:** Claude Code, y los hosts que se instalen con la censura de salida.
+- **Hechos abiertos:** cómo sabe `PreToolUse` que `PostToolUse` responderá: una prueba de `ospec doctor` que queda guardada o una marca que `PostToolUse` deja en la sesión; qué pasa si el host corta `PostToolUse` por plazo.
+- **Hecho cuando:** un test en el que `post-tool-use.js` falla al cargarse da la salida retenida; sin constancia de que `PostToolUse` responde, un Read de `.env` pregunta.
+- **Depende de:** E1.177.
+
+### E1.179 — `hook-git-hardening`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2 (P52 y P79).
+- **Problema:** los hooks corren fuera del sandbox con el acceso del usuario, y lanzan `git diff`, `ls-files` y `status` (`scripts/hooks/lib/idd-nudge.js:62-67` y `:118-119`, `internal/hooks/gitstate.go:22,71`) sin anular `core.fsmonitor`, los `filter.*` ni los `diff.*.textconv` del repositorio. El guard deniega editar `.git/config` por nombre, pero no la orden `git config core.fsmonitor …`. Con el sandbox encendido, eso es un camino desde dentro hacia código que corre fuera.
+- **Garantía que protege:** un hook no ejecuta código que controla el repositorio.
+- **Alcance:** toda llamada a git desde los hooks, en Node y en Go, anula `core.fsmonitor`, los filtros y `textconv`; un test con un repositorio que define esas claves.
+- **Targets:** los 7, en el guard común.
+- **Hechos abiertos:** si el sandbox de Claude Code ya impide escribir `.git/config`, como apunta su documentación; si anular los filtros cambia la huella del árbol del aviso de Stop en un repositorio con LFS.
+- **Hecho cuando:** un repositorio de test con `core.fsmonitor`, un `filter` y un `textconv` que dejan una marca no deja ninguna tras SessionStart, PreToolUse y Stop.
+- **Depende de:** E1.178. Si el sandbox deja escribir `.git/config`, va por delante de E1.163.
+
+### E1.180 — `irreversible-command-rules`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2 (P29 y P30).
+- **Problema:** las 20 reglas de `internal/rules/rules.json` deniegan el force push y preguntan por `git reset --hard`, `git clean` y `rm -rf`, pero no tienen nada para `git checkout -- <ruta>`, `git restore`, `git stash drop` y `clear`, `git branch -D`, borrar una rama remota, `gh pr merge`, `gh api …/merge`, `gh release`, `gh repo delete`, `rm -r` con opciones largas ni `npm publish`. En `ospec auto` solo queda el clasificador del host.
+- **Garantía que protege:** lo que no se puede deshacer no depende del juicio del modelo (el criterio del artículo: «si se equivoca una vez, ¿se puede deshacer?»).
+- **Alcance:**
+  - Reglas `ask`, que en `ospec auto` pasan a `deny`, para tres familias: descartar trabajo sin commitear, borrar ramas, y fusionar o publicar; y para `rm` recursivo con opciones largas.
+  - Un caso por familia en el corpus que comparten Node y Go.
+  - Una lista de exclusiones en `idd/config.yaml`, para el proyecto que ya autorizó alguna: este repositorio fusiona y publica sin preguntar.
+- **Targets:** los 7, en el guard común.
+- **Hechos abiertos:** cuáles preguntan y cuáles se deniegan; si cambiar las exclusiones abre `checks-changed`, como los demás ajustes de ceremonia (E1.44); si `ospec auto` respeta una exclusión o deniega siempre.
+- **Hecho cuando:** cada familia tiene su caso y da lo mismo en Node y en Go; `rm --recursive --force x` pregunta como `rm -rf x`; con `gh pr merge` excluido, este repositorio fusiona sin pregunta.
+- **Depende de:** E1.179.
+
+### E1.181 — `project-destructive-commands`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2 (P28 y P34).
+- **Problema:** el gate `irreversible-operation` solo nace de `--operation`, que declara el propio agente, o de una sentencia destructiva en el diff de un fichero de datos persistentes (`scripts/lib/idd-signals.js:44-58` y `:802-816`). Un `DROP` por `psql`, `terraform destroy`, `kubectl delete` o el script de despliegue del proyecto no abren nada. Y una restricción que el usuario dicta en la conversación, como «no hagas push hasta que lo vea», solo vive en la conversación.
+- **Garantía que protege:** el cuarto gate de IDD, una operación destructiva o irreversible, sin depender de que el agente la declare.
+- **Alcance:**
+  - `idd/config.yaml` declara las órdenes destructivas del proyecto. El guard pregunta por ellas, o las deniega en `ospec auto`, y con un cambio abierto la orden abre `irreversible-operation`.
+  - ospec las propone leyendo los scripts del manifiesto, la configuración del CI y el README, como E1.21 propone los checks, y las escribe con la aprobación del usuario.
+  - Una restricción que el usuario dicta en la sesión se registra con una orden del CLI, y el guard la aplica hasta que el usuario la levanta.
+- **Targets:** los 7.
+- **Hechos abiertos:** dónde vive una restricción de sesión, en el cambio, en el proyecto o en la sesión, y quién la levanta; si la propuesta corre en la foundation, al configurar los checks o en los dos sitios; cómo se evita que un patrón amplio pregunte en cada orden.
+- **Hecho cuando:** con el patrón declarado, `psql -c "DROP TABLE x"` da `ask`, o `deny` en `ospec auto`, y abre el gate en el cambio abierto; en un proyecto del banco con un script de despliegue, la propuesta lo encuentra; tras registrar «no hagas push», un `git push` pregunta aunque la conversación se haya compactado.
+- **Depende de:** E1.180.
+
+### E1.182 — `secret-guard-readers-names`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2 (P27, P33, P37 y P38).
+- **Problema:** el guard de secretos no ve `grep -r` ni la herramienta de búsqueda sobre un directorio, `source .env`, `--env-file`, `curl -d @.env`, `wget --post-file` ni `git show HEAD:.env` (`internal/hooks/shellfileaccess.go:195-196`). Por nombre solo reconoce `.env*`, `secrets.json` y `credentials` (`internal/hooks/secretscan.go:298-303`), y su escáner exige el valor entre comillas (`:76`).
+- **Garantía que protege:** la del guard de secretos (E1.27, E1.92, E1.95 y E1.96).
+- **Alcance:**
+  - Lectores: los de la lista del problema.
+  - Nombres: `kubeconfig`, `.netrc`, `.pypirc`, `.git-credentials`, `.docker/config.json`, `*.tfvars` y las credenciales de `gcloud`.
+  - Valores sin comillas en JSON, INI y `.env`.
+  - Un caso por hueco en el corpus compartido.
+  - Fuera: los nombres ofuscados (`cat .e*`, una variable), que son del sandbox (E1.163), y `.env` en `bypassPermissions`, que es de las reglas `deny` (E1.164).
+- **Targets:** los 7, en el guard común.
+- **Hechos abiertos:** si los ficheros que git ignora se proponen como sensibles y dónde se declaran; si `source .env` pregunta, porque hoy el corpus lo fija como «nada» (`internal/testdata/secret-guards/cases.json:275`) y cambiarlo cambia un comportamiento fijado.
+- **Hecho cuando:** cada hueco tiene su caso y da lo mismo en Node y en Go.
+- **Depende de:** E1.181.
+
+### E1.183 — `hooks-observed-evidence`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2 (P73 y P81).
+- **Problema:** ninguna orden dice que la sesión corre sin los hooks de ospec. Las únicas pistas son `user-unverified` (`scripts/lib/turn-fence.js:113-123`) y `relayed` (`scripts/lib/idd-review.js:418-422`). `ospec doctor` mira la instalación, no si esta sesión cargó los hooks, y E1.161 solo mira antes de lanzar `ospec auto`. En un hilo de un Project, en una sesión en la nube sin el plugin o con el plugin desactivado, la lectura de secretos, las órdenes denegadas y la atribución quedan sin control y nada lo registra.
+- **Garantía que protege:** el cierre por evidencia (principio 3): la evidencia dice bajo qué controles se produjo.
+- **Alcance:** `ospec next` y `ospec close` devuelven `hooks_observed`, deducido de lo que los hooks dejan en el workspace; `close` lo guarda en la evidencia y en `change.md`; sin hooks, `next` lo dice una vez, con el remedio.
+- **Targets:** los 7, cada uno con lo que sus hooks dejan.
+- **Hechos abiertos:** qué rastro basta para decir «observados» sin que el modelo pueda fabricarlo; si un cambio que cerró sin hooks lleva una marca que E5.17 pueda leer en el CI.
+- **Hecho cuando:** en un clon sin el plugin, `ospec next` dice que no ve los hooks y `change.md` lo recoge al cerrar; con el plugin no aparece nada.
+- **Depende de:** E1.182.
+
+### E1.184 — `cloud-session-probe`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.3 y 7 (P53 a P64 y P116).
+- **Problema:** lo que ospec hace en una sesión en la nube de Claude Code solo se conoce por la documentación del host, y lo decisivo no está documentado: si los hooks de un plugin corren allí. Sin medir, E1.185 no puede cerrar su alcance.
+- **Alcance:** una sonda en vivo, guardada en `docs/analysis/probes/`, en dos contextos: una sesión en la nube de un solo repositorio y un hilo de un Project. En cada uno:
+  - si el plugin está, activado en la cuenta y declarado en los ajustes del repositorio;
+  - si corren sus hooks, es decir si `.ospec/turns` cuenta tras un turno;
+  - si carga el router de `.claude/rules/`;
+  - cómo se resuelve el CLI y qué versión de Node hay;
+  - si `gh` y SSH funcionan, que es de lo que depende la skill de entrega;
+  - el valor de `CLAUDE_CODE_REMOTE`;
+  - si un cambio IDD abre, comprueba y cierra.
+- **Hechos abiertos:** en qué repositorio se corre, este o uno del banco; si la sonda prueba también `onFailure` (E1.173) y a quién llega un `ask` de un hook en modo `auto`.
+- **Hecho cuando:** un informe fechado dice lo observado en cada contexto para cada pregunta, y fija el alcance de E1.185.
+- **Depende de:** E1.183. Entra en el orden por decisión del usuario del 2026-12-19: la sonda primero y el producto después.
+
+### E1.185 — `cloud-session-readiness`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.3 (P57 y P59).
+- **Problema:** el router de usuario vive en `~/.claude/rules/` (`scripts/lib/claude-router.js:3-6`), que no viaja a la nube. `ospec router install --scope project` lo deja en `.claude/rules/`, que sí carga allí, y declara el plugin en `.claude/settings.json` (`:324-350`), que allí no instala nada. Llega el router sin la skill, y el router dice entonces que se ignore (`rules/ospec-router.instructions.md:8`): el flujo se apaga sin aviso. Ningún fichero del producto lee `CLAUDE_CODE_REMOTE`, no hay guía, y `.ospec/` se ignora a sí mismo (`scripts/lib/ospec-gitignore.js:63-91`), así que un cambio abierto en local pierde en la nube sus recibos y su cuenta de turnos. La PR #385 de este repositorio ya salió de una sesión en la nube sin el flujo.
+- **Garantía que protege:** el principio 6, multi-target honesto: donde ospec no funciona, lo dice.
+- **Alcance**, que la sonda de E1.184 cierra:
+  - Una guía de la nube en la documentación de instalación: activar el plugin en la cuenta, el router de proyecto, y lo que no viaja (`.ospec/`, los perfiles y la memoria).
+  - El router de proyecto dice qué hacer cuando la skill falta en una sesión remota, en lugar de ignorarse.
+  - `ospec doctor` y `ospec next` avisan bajo `CLAUDE_CODE_REMOTE` de lo que no está cargado.
+  - `ospec router status` y `ospec doctor` avisan de un router de proyecto distinto del que publica el plugin instalado.
+- **Targets:** Claude Code. Los agentes remotos de los otros hosts quedan fuera hasta que haya demanda.
+- **Hechos abiertos:** si el router de proyecto puede decir algo útil sin la skill dentro de sus 4 KB; si el fichero de equipo fija la versión del marketplace, que hoy apunta a la rama `release` (`scripts/lib/claude-router.js:32`); si se ofrece un script de setup para el entorno de la nube.
+- **Hecho cuando:** en una sesión en la nube con el plugin activado en la cuenta, un cambio cierra con su cuenta de turnos; sin el plugin, la sesión dice que ospec no está cargado y cómo activarlo, en lugar de trabajar sin el flujo.
+- **Depende de:** E1.184.
+
+### E1.186 — `auto-host-denials`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.4 (P16).
+- **Problema:** con Claude Code, cada turno corre en modo `auto` y el clasificador del host puede denegar una llamada. El resumen del turno no lee esas denegaciones (`scripts/lib/headless-session.js:63-99`) y el bloqueo `permission` solo lee las peticiones del guard de ospec (`scripts/lib/auto-conductor.js:302-303`). La ejecución termina en `failed no-progress` tras dos turnos (`:529-534`), sin decir qué se denegó, y `--allow` no lo desbloquea, porque solo llega al guard propio.
+- **Garantía que protege:** una ejecución automática para con su causa (E1.108 y E1.111).
+- **Alcance:** el resumen del turno lee las denegaciones que informa el host; el conductor para como `blocked` con las llamadas denegadas y dice que piden una regla del host, no `--allow`.
+- **Targets:** Claude Code; los demás hosts de `ospec auto`, según lo que informe cada uno.
+- **Hechos abiertos:** cómo se llama el campo de denegaciones en la salida `stream-json`; si el turno se lanza de forma que termine al denegarse una llamada, con las opciones que la documentación del host da para ello; si `ospec auto` declara su confianza en `autoMode` para la ejecución o lo deja al usuario.
+- **Hecho cuando:** una transcripción con una denegación del clasificador para la ejecución como `blocked`, con la llamada y su motivo.
+- **Depende de:** E1.185.
+
+### E1.187 — `auto-brief-and-queue`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.4 (P120 y P121).
+- **Problema:** antes de arrancar, la persona aprueba una cola de líneas «Work roadmap item X: título» (`scripts/lib/auto-queue.js:44-58`), sin el «hecho cuando» de cada ítem ni su tamaño. El encargo de cada turno (`scripts/lib/auto-conductor.js:62-74`) dice el objetivo, qué es «hecho», que no se commitea ni se empuja, y que ante un problema que el agente no puede resolver se para con `ospec auto alert`. No pide preguntar antes de una acción que salga del repositorio, ni dice que una llamada denegada por el guard o por el host no se intenta por otra vía.
+- **Alcance:** la pregunta de `execution_mode` muestra, por ítem, su «hecho cuando» y su tamaño frente al presupuesto de revisión; el encargo añade esas dos líneas.
+- **Targets:** todos los hosts de `ospec auto`.
+- **Hechos abiertos:** de dónde sale el tamaño antes de construir; E1.169 parte un plan grande solo en una sesión interactiva.
+- **Hecho cuando:** un test fija las dos líneas del encargo, y la cola de una ejecución de dos ítems muestra el «hecho cuando» de cada uno.
+- **Depende de:** E1.186.
+
+### E1.188 — `review-project-guidance`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.5 (P99 y P110).
+- **Problema:** la petición del revisor lleva rutas, el pedido, el digest y el contrato (`scripts/lib/idd-review.js:258-274`). `skills/_shared/review-judgment.md:7` habla de unos «Project Standards» que IDD no inyecta, así que el revisor no sabe qué significa fallar en ese proyecto. Las rutas revisadas son todo el diff, lockfiles y ficheros generados incluidos (`scripts/ospec.js:1711-1717`).
+- **Garantía que protege:** el review independiente con hallazgos congelados (principio 8), y que un cambio no edite las reglas con las que se le revisa.
+- **Alcance:**
+  - `ospec review start` añade a la petición la guía de revisión del proyecto, leída de la base con git, con su digest dentro de `request_digest`.
+  - Las rutas excluidas, como lockfiles y generados, quedan fuera de `paths`.
+  - `review-judgment.md` nombra esa guía como los estándares del proyecto.
+- **Targets:** los 7.
+- **Hechos abiertos:** el nombre y la ruta por defecto de la guía (`REVIEW.md` es el que lee la revisión del host) y si se configura en `idd/config.yaml`; su tope de tamaño; de dónde salen las exclusiones; si la foundation propone una primera guía.
+- **Hecho cuando:** un cambio que edita la guía recibe la petición con el texto de la base; un lockfile del diff no entra en `paths`.
+- **Depende de:** E1.187.
+
+### E1.189 — `check-duration-and-quality`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.5 (P68, P71 y P82).
+- **Problema:** `skills/idd/references/checks.md` no dice qué se le pide a un check, y el código que los propone tampoco (`scripts/lib/idd-checks-config.js:32-43`). El run no guarda su duración (`scripts/ospec.js:773-775`) y los checks corren sin plazo (`:1089` y `:1211`). Un check lento se paga en cada `ospec check` sin que nadie lo vea, y el único remedio, `paths:`, hay que conocerlo.
+- **Fila y garantía:** «Obligaciones comprobadas por código»: el check es lo que decide el cierre, así que su calidad cuenta.
+- **Alcance:**
+  - Cada run guarda `duration_ms`.
+  - `ospec check` avisa cuando un check pasa de un umbral y propone `paths:` o dejarlo al CI.
+  - `checks.md` dice lo que se pide: salir con error al fallar, correr desde un clon limpio y sin pantalla, arrancar los servicios que necesita y ser rápido.
+  - Un plazo por check.
+- **Targets:** los 7, en el CLI.
+- **Hechos abiertos:** el umbral, que el artículo pone en unos dos minutos, y si se configura; si el plazo corta el check o solo avisa.
+- **Hecho cuando:** un check de 150 s deja su duración en el estado y el aviso con la propuesta.
+- **Depende de:** E1.188.
+
+### E1.190 — `pr-body-from-state`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.5 (P86).
+- **Problema:** la plantilla de `branch-pr` tiene Summary, Changes y Evidence (`skills/branch-pr/SKILL.md:88-99`). Le faltan el riesgo y los pasos de reversión, que el artículo pide en cada PR y que el estado del cambio ya guarda: el nivel de riesgo (E1.79), las señales, los avisos de `close` y el plan de reversión de una migración.
+- **Alcance:** `ospec close` devuelve un `pr_body` con Riesgo (el nivel, las señales y los avisos) y Reversión (el plan de la migración, la operación del gate `irreversible-operation`, o «revertir el merge»); `branch-pr` lo usa junto a sus tres secciones.
+- **Targets:** los 7.
+- **Hecho cuando:** la PR de un cambio con `persistent-data` lleva su plan de reversión sin que lo redacte el agente, y la de un typo dice «revertir el merge».
+- **Depende de:** E1.189.
+
+### E1.191 — `plain-rules-outside-sdd`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.6 (P6).
+- **Problema:** E4.19 limpió el énfasis en mayúsculas de lo que se carga siempre, de IDD y de los agentes `idd-*`, que hoy tienen cero. Fuera quedan 95 ocurrencias en las skills `stack-*`, 15 en las de utilidad (`gh-release-notes`, `branch-pr`, `foundation` y `handbook`) y, de las 24 de revisión, las que no son contrato de salida, como el `do NOT` que la lista `tools:` ya garantiza. Los modelos actuales aplican ese énfasis de más.
+- **Fila y garantía:** el principio 1: el texto que no sostiene una garantía se quita.
+- **Alcance:** esas reglas pasan a frase llana, y un test falla si el énfasis reaparece fuera de una lista de identificadores legítimos: severidades, niveles de escenario y contratos de salida. SDD queda fuera, por el principio 7. Los dos `MUST` de `AGENTS.md` van con E1.195.
+- **Targets:** los 7.
+- **Hechos abiertos:** si las skills `stack-*` se reescriben aquí o al hacerlas propias (E1.99).
+- **Hecho cuando:** el test da cero fuera de SDD y de la lista.
+- **Depende de:** E1.190.
+
+### E1.192 — `rule-reasons`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.6 (P8 y P12).
+- **Problema:** una regla con su motivo dice también dónde no aplica. No lo dan «never name this protocol» (`skills/idd/SKILL.md:121-122`), que choca con este mismo repositorio; «leave unrelated code as it is» (`:114-115`); «a question to the user ends the turn» (`rules/no-model-attribution.instructions.md:12`), ni las líneas 12, 21 y 25 del router. La frase «say "let me verify"» (`:13`) es un ritual que viene de un modelo anterior.
+- **Fila y garantía:** «Instrucciones cargadas siempre»: en Claude Code quedan 625 B de margen bajo el techo de 4 KB.
+- **Alcance:** cada una de esas reglas lleva su motivo; el ritual se sustituye por la regla sin él; los motivos caben en el presupuesto o van a una referencia que se carga bajo demanda.
+- **Targets:** los 7.
+- **Hechos abiertos:** qué motivos caben en el router y cuáles van a una referencia.
+- **Hecho cuando:** cada regla de la lista lleva su «porque» y los presupuestos de contexto siguen en verde.
+- **Depende de:** E1.191.
+
+### E1.193 — `context-budget-listings`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.6 (P11).
+- **Problema:** el presupuesto de contexto mide lo que se carga siempre, la skill `idd` y el flujo por defecto, pero no el listado de agentes que el host inyecta en cada sesión (2875 B, 25 agentes), y el listado de skills (7184 B, 53 skills) tiene techo por target y no un presupuesto absoluto. Los textos que inyectan los hooks tampoco se miden.
+- **Fila y garantía:** «Instrucciones cargadas siempre» y el principio 5: el presupuesto por target se comprueba en CI.
+- **Alcance:** la línea base mide `agent_listing_bytes` por target; `scripts/fixtures/context-budget.json` da un techo absoluto a `skill_listing_bytes`; se anota lo que inyectan los hooks al arrancar.
+- **Targets:** los 7.
+- **Hecho cuando:** `scripts/fixtures/context-baseline.json` trae la métrica por target y una subida sin `--allow-growth` falla.
+- **Depende de:** E1.192.
+
+### E1.194 — `guard-small-fixes`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2, 5.5 y 5.6: los defectos pequeños, juntos como en E1.166.
+- **Alcance:**
+  - Con una URI `file:///` absoluta, el guard no examina el contenido del fichero: `extractPaths` le quita la barra inicial y la ruta ya no resuelve (`internal/hooks/pretooluse.go:940-943`, `scripts/hooks/pre-tool-use.js:471`). Probado el 2026-12-19 con el hook de Node: un fichero con una clave en su contenido pregunta por la ruta llana y pasa por la URI; un `.env` sigue preguntando por su nombre. La barra solo se quita ante una letra de unidad.
+  - El guard toma el directorio de `tool_input.cwd`, que el Bash de Claude Code no trae, y si falta usa el de su proceso; no lee el `cwd` de la llamada (`internal/hooks/pretooluse.go:1068-1075`, `scripts/hooks/pre-tool-use.js:320-323`). Probado el mismo día: con ese `cwd` en `idd/` y el proceso en la raíz, `rm -rf archive/x` recibe la pregunta de borrado recursivo y no la denegación de fichero del CLI. El guard pasa a leerlo.
+  - Lanzado desde una subcarpeta, el CLI la toma como raíz (`scripts/ospec.js:2139`): `ospec status` desde `docs/` no ve el cambio abierto en la raíz, y un `record intent` abriría allí otro `idd/`. `ospec next` y `record intent` avisan cuando la raíz del repositorio ya tiene uno.
+  - «Tests by risk» (`skills/idd/SKILL.md:124-139`) nombra el test de propiedad para transformaciones y parsers, y el diferencial para migraciones y refactors con salida observable.
+  - La regla que prohíbe reescribir un fichero cambiando su codificación (`skills/idd/SKILL.md:103-105`) pasa a un aviso de `ospec check` cuando un fichero del plan cambia de finales de línea, y la línea sale del texto si el aviso basta.
+- **Targets:** los 7.
+- **Hechos abiertos:** si el directorio del proceso del hook sigue al de Bash en cada host, que decide si el segundo punto llega a ser un defecto real; qué hosts admiten una URI `file:///` en su herramienta de lectura.
+- **Hecho cuando:** cada punto tiene su test: la URI de un fichero con una clave pregunta en Node y en Go, `rm -rf archive/x` con el `cwd` de la llamada en `idd/` se deniega, el aviso de la subcarpeta aparece, la skill nombra los dos tipos de test, y una reescritura de CRLF a LF avisa.
+- **Depende de:** E1.193.
+
+### E1.195 — `repo-own-setup`
+
+- **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.7.
+- **Problema:** el propio repositorio no aplica varias de las prácticas que ospec pide a los demás. `AGENTS.md` pesa 12 764 B y el 87 % es procedimiento de entrega y de release, que el artículo manda a una skill o a un documento bajo demanda. `checks:` solo declara `node scripts/check.js`, así que un cambio en `internal/` cierra sin que su evidencia haya corrido Go. `check.js` anota la falta de `claude` y pasa (`scripts/check.js:376-379`), y el primer fallo de fase aborta las demás (`:401-406`). Y sus sesiones en la nube arrancan sin el flujo, porque no hay router de proyecto.
+- **Alcance:**
+  - El orden de entrega y de release sale de `AGENTS.md` a `docs/delivery.md`, con `delivery.order` apuntando allí. `AGENTS.md` conserva lo que el código no dice: una PR en vuelo, la aprobación permanente, la rama `release` y la regla de atribución, sin `MUST` en mayúsculas. La sección «Bounded Review Lifecycle» sale, porque la hace cumplir el CLI. Se ajustan `scripts/manifest-sync.test.js`, que lee los pasos de la versión, y el comentario de `scripts/check.js`.
+  - Un check de Go en `checks:`, con `paths:` para `cmd/**`, `internal/**`, `go.mod` y las entradas que leen sus tests.
+  - `check.js --require-claude` en el job de Linux, y la batería sigue con las fases que quedan y lista los fallos al final.
+  - El router de proyecto, commiteado, para las sesiones en la nube de este repositorio.
+- **Targets:** solo este repositorio.
+- **Hechos abiertos:** si los hosts distintos de Claude Code cargan `AGENTS.md` en cada sesión, que decide cuánto ahorra moverlo; si mover el orden abre `checks-changed`, porque toca `idd/config.yaml`.
+- **Hecho cuando:** `AGENTS.md` pesa unos 2 KB, `ospec team` imprime el orden desde `docs/delivery.md` y `manifest-sync` pasa; la evidencia de un cambio en `internal/` incluye un run de Go; el job de Linux falla si `claude` no está.
+- **Depende de:** E1.194, y de E1.185 para el router de proyecto. Lo que depende de GitHub está en E1.28. Cierra el bloque F.
 
 ### El algoritmo: ciclo de descubrimiento guiado por huecos de decisión
 
@@ -3437,6 +3782,7 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
   - El Post-Archive Flow de `AGENTS.md`, que contradecía a `scripts/check.js`, se corrige en el mismo cambio.
   - El router instalado en la máquina del usuario, desfasado desde v2.183.0, se reinstaló.
 - **Repetición (2026-12-19):** la auditoría se repite cada vez que cambia el modelo por defecto de un target, porque la guía que sobra depende del modelo ([análisis](../analysis/2026-12-18-rethinking-claude-code-best-practices.md#3-dónde-coincide-ospec)).
+- **Desde la auditoría del 2026-12-19** ([auditoría](../analysis/2026-12-19-auditoria-harness-setup.md), 4 y 5.6): nada dispara esa repetición. Cada informe anota el modelo y la versión del host con que se corrió, y la sesión siguiente los compara a mano; la repetición con el modelo de hoy está pendiente. Las reglas duras del texto quedan clasificadas por quién las hace cumplir en la sección 4 de la auditoría.
 
 ### E4.20 — `bench-token-remeasure`
 
