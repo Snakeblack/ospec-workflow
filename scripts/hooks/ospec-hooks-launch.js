@@ -818,6 +818,10 @@ function resolveInvocation(sub, scriptDir, suffix = hostBinarySuffix(), exists =
     return { command: process.execPath, args: [path.join(scriptDir, `${sub}.js`)] };
   }
   if (FEDERATION_AWARE_HOOKS.has(sub)) {
+    // The marketplace IDD session hooks use Node and skip OpenSpec entirely.
+    if (env.OSPEC_TARGET === "codex" && env.OSPEC_CODEX_IDD_ONLY === "1") {
+      return { command: process.execPath, args: [path.join(scriptDir, `${sub}.js`)] };
+    }
     const configPath = path.join(cwd, "openspec", "config.yaml");
     if (exists(configPath)) {
       const mode = readBackendModeSync(configPath, readFileSync);

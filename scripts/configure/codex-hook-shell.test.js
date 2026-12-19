@@ -159,11 +159,13 @@ test("global setup respects an isolated CODEX_HOME and leaves the default home h
   assert.equal(fs.readFileSync(path.join(f.codexRoot, "hooks.json"), "utf8"), previous);
 });
 
-test("managed home preserves an AGENTS.md link to the regular global user file", (t) => {
+for (const sharedDir of [".codex", ".agents"]) {
+test(`Codex preserves an AGENTS.md link to ${sharedDir}/AGENTS.md`, (t) => {
   const f = fixture(t);
-  const activeHome = path.join(f.root, "Orca", "runtime home");
+  const activeHome = sharedDir === ".agents" ? f.codexRoot : path.join(f.root, "Orca", "runtime home");
   fs.mkdirSync(activeHome, { recursive: true });
-  const sharedAgents = path.join(f.codexRoot, "AGENTS.md");
+  const sharedAgents = path.join(f.home, sharedDir, "AGENTS.md");
+  fs.mkdirSync(path.dirname(sharedAgents), { recursive: true });
   const linkedAgents = path.join(activeHome, "AGENTS.md");
   fs.writeFileSync(sharedAgents, "# User instructions\n");
   try {
@@ -209,6 +211,7 @@ test("managed home preserves an AGENTS.md link to the regular global user file",
   assert.equal(main(["--no-engram", "--no-validate"], deps), 1);
   assert.equal(fs.readFileSync(foreign, "utf8"), "foreign bytes\n");
 });
+}
 
 // E1.49: Codex loads <repo>/.codex/hooks.json and runs it from the session's
 // directory, which may be a subdirectory, so a repository install names its

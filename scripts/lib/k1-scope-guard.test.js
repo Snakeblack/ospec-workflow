@@ -158,6 +158,8 @@ const SUCCESSOR_K2_EXACT = new Set([
   "scripts/lib/federation-explore.test.js",
   // E1.121 OpenCode config directory, JSONC and V2 MCP helpers.
   "scripts/lib/opencode-config.js",
+  // Codex plugin tables shared by setup and Engram detection.
+  "scripts/lib/codex-config.js",
   // E4.6 feature category coverage (roadmap harness-evolution).
   "scripts/lib/idd-facts.js",
   "scripts/lib/idd-facts.test.js",

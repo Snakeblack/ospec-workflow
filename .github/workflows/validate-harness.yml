@@ -36,14 +36,17 @@ jobs:
         # keep the slowest job near 4-5 min.
         include:
           - os: ubuntu-latest
+            codex: true
           - os: macos-latest
             shard: 1/3
+            codex: true
           - os: macos-latest
             shard: 2/3
           - os: macos-latest
             shard: 3/3
           - os: windows-latest
             shard: 1/4
+            codex: true
           - os: windows-latest
             shard: 2/4
           - os: windows-latest
@@ -101,3 +104,11 @@ jobs:
 
       - name: Run validation harness
         run: node scripts/check.js ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
+
+      # Run once per OS, after the harness so Codex cannot affect its CLI detection.
+      - name: Codex marketplace smoke test
+        if: matrix.codex
+        shell: bash
+        run: |
+          npm install --global @openai/codex@0.179.0
+          node scripts/configure/codex-marketplace-smoke.js

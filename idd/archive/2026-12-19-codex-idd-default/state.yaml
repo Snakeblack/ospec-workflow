@@ -1,0 +1,991 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-idd-default",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "pero yo no queria que tenga sdd, seria un plugin aparte o algo asi, o como un extra, pero no quiero sdd por defecto, unicamente idd",
+    "requested_at": "2026-12-19T16:01:35.352Z",
+    "kind": "bug",
+    "summary": "Distribuir únicamente IDD de forma predeterminada en el marketplace de Codex",
+    "acceptance": "El paquete base y setup:codex predeterminado o con --no-sdd instalan únicamente el flujo IDD. Sin skills, comandos, agentes, guías, enrutamiento ni anuncio SDD. Repetir y actualizar no añade SDD ni duplica IDD. La opción nativa explícita de SDD sigue disponible. Ninguna selección explícita previa se pierde en silencio. Configuraciones y archivos del usuario se preservan."
+  },
+  "facts": {
+    "basis": "El usuario indica únicamente IDD y admite SDD como extra. El extra nativo --with-sdd ya existe. Se preserva la separación de catálogos y el no solapamiento de instalaciones."
+  },
+  "plan": {
+    "paths": [
+      "README.es.md",
+      "README.md",
+      "docs/codex/README.md",
+      "docs/plugin-installation.md",
+      "scripts/configure/codex-marketplace-install.js",
+      "scripts/configure/codex-marketplace-smoke.js",
+      "scripts/configure/codex-marketplace.js",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/codex-migration.js",
+      "scripts/configure/codex-plugin-runtime.js",
+      "scripts/configure/codex-plugin-runtime.test.js",
+      "scripts/configure/install-codex.js",
+      "scripts/configure/install-codex.test.js",
+      "scripts/configure/installer-adapter.js",
+      "scripts/hooks/lib/idd-session.js",
+      "scripts/hooks/ospec-hooks-launch.js",
+      "scripts/hooks/pre-compact.js",
+      "scripts/hooks/session-start.js",
+      "scripts/hooks/stop.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Generar con withSdd false y entregar un router y metadatos de Codex solo IDD. No registrar comandos, fases, guías, agentes ni orquestador SDD. Evitar cargar lanzadores específicos SDD innecesarios, conservar las librerías comunes que necesitan IDD y los hooks. Mantener el extra existente solo por petición expresa en instalación nativa, sin mezclarlo ni copiarlo con el plugin activo. No tocar Claude ni otros targets.",
+      "Corregir también la detección de paquetes antiguos mixtos y la ruta --no-sdd. No retirar automáticamente una instalación nativa que eligió SDD sin indicar antes la alternativa explícita de migración a IDD con --no-sdd. Respaldar y retirar solo componentes verificados, sin cambiar el contenido personal. Probar perfiles limpios y configurados, reinstalación, actualización y ausencia de SDD en SessionStart y skills.",
+      "Limitar en origen los hooks de sesión del marketplace IDD mediante una marca interna de su proceso. Usar el runtime Node del paquete para los tres eventos, conservar avisos de seguridad, Git e IDD y omitir registro, configuración, fases y resúmenes de OpenSpec. Mantener intactos los demás canales."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/codex-marketplace-smoke.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1455
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "Se reutiliza el generador nativo con withSdd=false y se proyecta el router de IDD al construir únicamente el catálogo Codex. Ningún árbol generado se edita manualmente."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se conservan el runtime, la CLI y las librerías comunes de IDD sin dependencias nuevas. No se incluyen los cuatro lanzadores exclusivos de SDD."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "El mapa de roles del paquete solo omite las fases no instaladas. Se conserva el vocabulario y la resolución por tier de los roles IDD."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "Los perfiles de usuario siguen resolviendo modelos y esfuerzo para los agentes presentes sin cambios en su persistencia."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "No se añade ninguna llamada de red al CLI ni a los hooks. El router, las guías y el runtime de IDD siguen siendo locales."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La proyección IDD solo se aplica al catálogo de Codex. Los siete generadores nativos conservan sus salidas y el modo opcional."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "La selección del runtime Node solo cambia para los hooks de sesión informativos del marketplace. Se mantienen los avisos de seguridad y Git y las denegaciones de los hooks de herramienta. El interruptor de deriva afecta exclusivamente al consejo SDD."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "No se modifica el tratamiento de fallos o denegaciones. Se verifica el aviso de archivo sensible en el proyecto con una fase previa de SDD."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-12"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-19T16:07:30.238Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T16:48:32.198Z",
+      "detail": {
+        "tree": "sha256:6aef9078fae0e8d54b0d42857e76f7890119a55037247136b2e10c5924b8889e",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T16:48:32.198Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6aef9078fae0e8d54b0d42857e76f7890119a55037247136b2e10c5924b8889e",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-19T16:52:00.903Z",
+      "detail": {
+        "run": "run-13",
+        "tree": "sha256:72645ae6eee85e89c84894183e7dde473a179dce96e5ae2cd648d92b58727156",
+        "plan": "Solo se migran componentes nativos verificados tras copiar sus bytes a ospec-backup-*. Si se detecta SDD se exige --no-sdd antes de la migración. El paquete se genera en un árbol nuevo y conserva la configuración y los cambios de OpenSpec. Para volver a SDD, desactivar el plugin, reinstalar con --native --with-sdd y revisar la copia antes de restaurar archivos."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "detail": {
+        "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0008 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-19T19:52:49.412Z",
+      "detail": {
+        "lineage_id": "sha256:e2379748b580310f4b2a7f0a5fa72e6c5f08fc0bb45d4ef2464bf353703c83a4",
+        "candidate_id": "sha256:5ffbeec2285c2ed6126772bb0f41eb531e1bbe6f3863be7008d50757dc38f005",
+        "candidate_tree": "2d5a43d9bea7df1da2ca3b4d70c604a13569d645",
+        "findings_digest": "sha256:d4b208c930de76de0442fd07baeb424efad24e3b406748bb9404ef2f98a97663",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-19T19:54:33.821Z",
+      "detail": {
+        "lineage_id": "sha256:e2379748b580310f4b2a7f0a5fa72e6c5f08fc0bb45d4ef2464bf353703c83a4",
+        "candidate_id": "sha256:5ffbeec2285c2ed6126772bb0f41eb531e1bbe6f3863be7008d50757dc38f005",
+        "candidate_tree": "df82e5476c37127c54097f42c434a7304c412550",
+        "findings_digest": "sha256:d4b208c930de76de0442fd07baeb424efad24e3b406748bb9404ef2f98a97663",
+        "correction": "advisory",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-19T19:55:49.524Z",
+      "detail": {
+        "run": "run-23",
+        "tree": "sha256:7f723b0f4938f008e08cc1a9e49f8d7a7ea15685162e249b8307ad51e6c9fd1a",
+        "plan": "Solo se migran componentes verificados con copia de seguridad previa. Si el usuario eligió SDD debe pedir --no-sdd. Sin CLI se bloquea la vía nativa si el plugin está habilitado o su caché no permite confirmar inactividad. Para volver al extra desactivar el plugin, usar la CLI con --native --with-sdd y revisar la copia de seguridad."
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "detail": {
+        "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+        "runs": [
+          "run-24"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0008 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+        "fitness": [
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32"
+        ]
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T19:58:07.662Z"
+    }
+  ],
+  "base": "4cccc2a6af17beb8b952b03df2a0f5aed2b17dc5",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js scripts/configure/install-codex.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:4d37bc0d507e2a2517a20ffe6c719aad313e9a5217e3f27fd3710337703d4d01",
+      "tree": "sha256:96cb4eca4808e6f39bbaee07bdaedbd23379116c7da19519c20b19cad8764bc4",
+      "recorded_at": "2026-12-19T16:05:10.778Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js scripts/configure/install-codex.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9f4b14a4d9fdb9b1cde48fffdc79507c4867eb9aa49233fea4a2910616671650",
+      "tree": "sha256:3819268474d7a1d1031f058bf0dead3a69abcb5fb8b8cb1d247dd6f8fb586fd9",
+      "recorded_at": "2026-12-19T16:07:30.238Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "4cccc2a6af17beb8b952b03df2a0f5aed2b17dc5",
+      "mount": "sha256:6bf7de7d48ef1d98cc0e728fb0a42f7e4222389f0f1fd9892bebbdcc28151681",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js scripts/configure/install-codex.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:2bef752884dac619c00ef350e18fe7c38c40c713903c49a2612f36707587930b",
+      "tree": "sha256:3819268474d7a1d1031f058bf0dead3a69abcb5fb8b8cb1d247dd6f8fb586fd9",
+      "recorded_at": "2026-12-19T16:07:30.238Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "4cccc2a6af17beb8b952b03df2a0f5aed2b17dc5",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js scripts/configure/install-codex.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:98de08dde7a73412378aff76224e65a535dd1218ad8af24bee0695e80d6d5d22",
+      "tree": "sha256:3819268474d7a1d1031f058bf0dead3a69abcb5fb8b8cb1d247dd6f8fb586fd9",
+      "recorded_at": "2026-12-19T16:07:30.238Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a36e2258cdebf6a4cfb268dec50837d7cbaeba5f7d28e6f7824b79c744db0d5b",
+      "tree": "sha256:6aef9078fae0e8d54b0d42857e76f7890119a55037247136b2e10c5924b8889e",
+      "recorded_at": "2026-12-19T16:48:32.198Z",
+      "tests": 5618,
+      "tests_passed": 5612,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ff4821dcae8c139d9097a5ef031df5374a9d4aef73014b6c03a18ca578ba4857",
+      "tree": "sha256:6aef9078fae0e8d54b0d42857e76f7890119a55037247136b2e10c5924b8889e",
+      "recorded_at": "2026-12-19T16:48:32.198Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6aef9078fae0e8d54b0d42857e76f7890119a55037247136b2e10c5924b8889e",
+      "recorded_at": "2026-12-19T16:48:32.198Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:72b102a0b16078b7b8d45884e8c024555990fd6ac132b3f6bcd173707881b904",
+      "tree": "sha256:6aef9078fae0e8d54b0d42857e76f7890119a55037247136b2e10c5924b8889e",
+      "recorded_at": "2026-12-19T16:48:32.198Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8810cc227dedecc47a8b5c8c8adaf6fe547a8140702175182e4d62c8158685fe",
+      "tree": "sha256:6aef9078fae0e8d54b0d42857e76f7890119a55037247136b2e10c5924b8889e",
+      "recorded_at": "2026-12-19T16:48:32.198Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:16fe030152b634a607eac4199f31e98eec99c22595064176756352ce1cd2056d",
+      "tree": "sha256:6aef9078fae0e8d54b0d42857e76f7890119a55037247136b2e10c5924b8889e",
+      "recorded_at": "2026-12-19T16:48:32.198Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:152eba601e830b2bbd9dbfe067e4a0a9ef2c86a4f91b4553a29c57c3aa1087e4",
+      "tree": "sha256:6aef9078fae0e8d54b0d42857e76f7890119a55037247136b2e10c5924b8889e",
+      "recorded_at": "2026-12-19T16:48:32.198Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-12",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js scripts/configure/install-codex.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7f2a7936914c8f17cff92dfa83e31c93101b46937170724869c469e22278c99f",
+      "tree": "sha256:6d8db38a2d4a473e7ccdd8dac5f87c8aab6c0edecc45fd834f557f7118f50b28",
+      "recorded_at": "2026-12-19T16:51:23.876Z"
+    },
+    {
+      "id": "run-13",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js scripts/configure/install-codex.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6e7d0c1429b6b3041c279ff084726e922dd1d001d7183bfb5803e7a28b6a2253",
+      "tree": "sha256:72645ae6eee85e89c84894183e7dde473a179dce96e5ae2cd648d92b58727156",
+      "recorded_at": "2026-12-19T16:52:00.903Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0ea9b30788929f494ef0a07bd71c2e61fecd9ebb939123ddd3525201f09a9763",
+      "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "tests": 5619,
+      "tests_passed": 5613,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:890ebdcdb34e2f12db898f041a521c428632ce18d6b0d2fb648b04983acd7fcf",
+      "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+      "recorded_at": "2026-12-19T19:37:13.373Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6ec82f19c7c1fcd433d954f91e6e5be568dd2435f84db4971954fb9e3618e315",
+      "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:67ff5730cde82747cebea388ca2d5ee13ebd10fb762bb7c35beea6923411e990",
+      "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:734315ead4da09214d52fba0ffd16bd78ecb5f79dfc57447b0932b9182eafdd1",
+      "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4b63f47e3807e3a53c6dd628ad6d10af7f7acdc64e4c05497aaf16a3976eae0",
+      "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:28a02e78c5867c0ff964274a6bc2204e0581c9a6688f3443602a4ef6685e21d9",
+      "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "tests": 105,
+      "tests_passed": 105,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:12574af1848447d8e274357cb312b234069dc2b5a9c214c3e9a3fa461fe4a87f",
+      "tree": "sha256:f35095c70acbd8a75cb8fa0f6e9eb33605ffd5b08e98de5a481a57e1fe496f45",
+      "recorded_at": "2026-12-19T19:37:13.373Z",
+      "tests": 105,
+      "tests_passed": 105,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js scripts/configure/install-codex.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3f3bc6250ecd5fe65589e9edd060d68ad3290f52ee3e5cfc672fa54b45479dce",
+      "tree": "sha256:7f723b0f4938f008e08cc1a9e49f8d7a7ea15685162e249b8307ad51e6c9fd1a",
+      "recorded_at": "2026-12-19T19:55:49.524Z",
+      "tests": 99,
+      "tests_passed": 99,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c93d14c3139ff934e9fed0307bb84c247be7797f40c4d7e1d1867a231f36e86c",
+      "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "tests": 5620,
+      "tests_passed": 5614,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5fcb362a5d6c9ae4b58983e161d0b8a5dc8db8ac1ab7561370669d83577967e3",
+      "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+      "recorded_at": "2026-12-19T19:57:58.248Z"
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:124cf326e41716c73c306b37b7ec82f5ef232cadd45479905b982debe8b8dfca",
+      "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:26ec3c1858f7afd7abaf49c982f85680dd5e45142bd8ddd17c19ad8593bd4f17",
+      "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8821ab5fb7da3b206ee548e134893f642804112de4902dc21096009abecc45a3",
+      "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9835f6281171994f4ed5fce56cfe1ebb8d1538c226fac35306757c910eb624ad",
+      "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d47e35c47fc7cf26934ce58842721a4acd70aa40ad593220b5d9926c3119ecc8",
+      "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "tests": 105,
+      "tests_passed": 105,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:878eb66b3008f0a43669501f5aa4e84fc89888607cae609453e08cd7ab79de47",
+      "tree": "sha256:fe477bedf2f684b115b7e0663d1e9d1b41d346123ab64f7e252854efbcd1b018",
+      "recorded_at": "2026-12-19T19:57:58.248Z",
+      "tests": 105,
+      "tests_passed": 105,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:e2379748b580310f4b2a7f0a5fa72e6c5f08fc0bb45d4ef2464bf353703c83a4",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "1b4e927e9b7fbd6c8cc67896a6a498bdb6b45c42",
+          "candidate_tree": "2d5a43d9bea7df1da2ca3b4d70c604a13569d645",
+          "paths": [
+            "README.es.md",
+            "README.md",
+            "docs/codex/README.md",
+            "docs/plugin-installation.md",
+            "scripts/configure/codex-marketplace-install.js",
+            "scripts/configure/codex-marketplace-smoke.js",
+            "scripts/configure/codex-marketplace.js",
+            "scripts/configure/codex-marketplace.test.js",
+            "scripts/configure/codex-migration.js",
+            "scripts/configure/codex-plugin-runtime.js",
+            "scripts/configure/codex-plugin-runtime.test.js",
+            "scripts/configure/install-codex.js",
+            "scripts/configure/install-codex.test.js",
+            "scripts/configure/installer-adapter.js",
+            "scripts/hooks/lib/idd-session.js",
+            "scripts/hooks/ospec-hooks-launch.js",
+            "scripts/hooks/pre-compact.js",
+            "scripts/hooks/session-start.js",
+            "scripts/hooks/stop.js"
+          ],
+          "diff_hash": "sha256:11dc2f61747226439497e8e8cf41d515e76849ac2bd8e75ea3ab070399e9ed4d",
+          "paths_digest": "sha256:829b45d7a8df3a2a5ab8b0be683b8783ffd140bd02e365cffe1d99bce375b096",
+          "authored_lines": 204,
+          "original_changed_lines": 290
+        },
+        "candidate_id": "sha256:5ffbeec2285c2ed6126772bb0f41eb531e1bbe6f3863be7008d50757dc38f005",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/codex/README.md",
+          "docs/plugin-installation.md",
+          "scripts/configure/codex-marketplace-install.js",
+          "scripts/configure/codex-marketplace-smoke.js",
+          "scripts/configure/codex-marketplace.js",
+          "scripts/configure/codex-marketplace.test.js",
+          "scripts/configure/codex-migration.js",
+          "scripts/configure/codex-plugin-runtime.js",
+          "scripts/configure/codex-plugin-runtime.test.js",
+          "scripts/configure/install-codex.js",
+          "scripts/configure/install-codex.test.js",
+          "scripts/configure/installer-adapter.js",
+          "scripts/hooks/lib/idd-session.js",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/pre-compact.js",
+          "scripts/hooks/session-start.js",
+          "scripts/hooks/stop.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "2d5a43d9bea7df1da2ca3b4d70c604a13569d645",
+        "original_changed_lines": 290,
+        "authored_lines": 204
+      },
+      "current_candidate_id": "sha256:5ffbeec2285c2ed6126772bb0f41eb531e1bbe6f3863be7008d50757dc38f005",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "1b4e927e9b7fbd6c8cc67896a6a498bdb6b45c42",
+        "candidate_tree": "2d5a43d9bea7df1da2ca3b4d70c604a13569d645",
+        "paths": [
+          "README.es.md",
+          "README.md",
+          "docs/codex/README.md",
+          "docs/plugin-installation.md",
+          "scripts/configure/codex-marketplace-install.js",
+          "scripts/configure/codex-marketplace-smoke.js",
+          "scripts/configure/codex-marketplace.js",
+          "scripts/configure/codex-marketplace.test.js",
+          "scripts/configure/codex-migration.js",
+          "scripts/configure/codex-plugin-runtime.js",
+          "scripts/configure/codex-plugin-runtime.test.js",
+          "scripts/configure/install-codex.js",
+          "scripts/configure/install-codex.test.js",
+          "scripts/configure/installer-adapter.js",
+          "scripts/hooks/lib/idd-session.js",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/pre-compact.js",
+          "scripts/hooks/session-start.js",
+          "scripts/hooks/stop.js"
+        ],
+        "diff_hash": "sha256:11dc2f61747226439497e8e8cf41d515e76849ac2bd8e75ea3ab070399e9ed4d",
+        "paths_digest": "sha256:829b45d7a8df3a2a5ab8b0be683b8783ffd140bd02e365cffe1d99bce375b096",
+        "authored_lines": 204,
+        "original_changed_lines": 290
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "codex-idd-default:lens-start:1:0",
+          "result_digest": "sha256:a82faef2e52e49bb5137a38f813b4100eeedce690ef1b94903008c2853c7ef62",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "En scripts/configure/install-codex.js:1247, --with-sdd selecciona ahora la vía nativa. Si el perfil ya tiene el plugin activo y la CLI no se encuentra en PATH, las líneas 1321-1333 solo avisan de los MCP y omiten comprobar el plugin. La instalación continúa y escribe agentes, router y hooks nativos en un perfil que ya ejecuta los del marketplace, pese a la condición de exclusión documentada.",
+                "acceptance_criteria": "Con un perfil temporal que tenga ospec-workflow@ospec-tools habilitado y la CLI inaccesible, setup:codex:sdd debe detenerse antes de escribir agentes, hooks, skills o el router nativo. Verificar también que la instalación explícita sigue funcionando cuando pueda confirmarse que el plugin está inactivo o ausente."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "codex-idd-default:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-4bdcac4fbb7eaea8",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "En scripts/configure/install-codex.js:1247, --with-sdd selecciona ahora la vía nativa. Si el perfil ya tiene el plugin activo y la CLI no se encuentra en PATH, las líneas 1321-1333 solo avisan de los MCP y omiten comprobar el plugin. La instalación continúa y escribe agentes, router y hooks nativos en un perfil que ya ejecuta los del marketplace, pese a la condición de exclusión documentada.",
+          "acceptance_criteria": "Con un perfil temporal que tenga ospec-workflow@ospec-tools habilitado y la CLI inaccesible, setup:codex:sdd debe detenerse antes de escribir agentes, hooks, skills o el router nativo. Verificar también que la instalación explícita sigue funcionando cuando pueda confirmarse que el plugin está inactivo o ausente.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:d4b208c930de76de0442fd07baeb424efad24e3b406748bb9404ef2f98a97663",
+      "correction_budget": {
+        "limit_lines": 145,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:e2379748b580310f4b2a7f0a5fa72e6c5f08fc0bb45d4ef2464bf353703c83a4",
+      "status": "passed",
+      "finding_ids": [
+        "F-4bdcac4fbb7eaea8"
+      ],
+      "paths": [
+        "scripts/configure/codex-marketplace.test.js",
+        "scripts/configure/install-codex.js"
+      ],
+      "changed_lines": 37,
+      "candidate_tree": "df82e5476c37127c54097f42c434a7304c412550",
+      "diff_hash": "sha256:7b99723558653a8dbfd267ff9006b8d9d2eb622cd08d6291ff2e469de6bd6f97",
+      "recorded_at": "2026-12-19T19:53:54.750Z",
+      "validation": {
+        "recorded_at": "2026-12-19T19:54:33.821Z",
+        "outcomes": [
+          {
+            "id": "F-4bdcac4fbb7eaea8",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "La prueba dirigida de scripts/configure/codex-marketplace.test.js:238 falló antes de la corrección con código 0 en lugar de 1 y pasó después, según advisory-red.log y advisory-green.log.",
+            "Sin CLI, el instalador se detiene antes de escribir agentes, router, skills y hooks si el plugin figura habilitado o existe una copia en caché sin verificar. La prueba comprueba que el perfil queda intacto y que --with-sdd instala el extra cuando el plugin está desactivado y no existe la caché."
+          ]
+        },
+        "follow_ups": []
+      }
+    }
+  ],
+  "completes": "codex-setup-warnings",
+  "closed_at": "2026-12-19T19:58:07.662Z"
+}

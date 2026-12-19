@@ -1,0 +1,346 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const test = require("node:test");
+const { buildCodexMarketplace } = require("./codex-marketplace.js");
+const { ensurePlugin } = require("./codex-marketplace-install.js");
+const { nativePlan, migrate } = require("./codex-migration.js");
+const { packNode } = require("./codex-node.js");
+const api = require("./install-codex.js");
+
+const source = path.resolve(__dirname, "../..");
+const read = file => fs.readFileSync(file, "utf8");
+const json = file => JSON.parse(read(file));
+const pluginId = "ospec-workflow@ospec-tools";
+
+function folder(t) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-codex ñ "));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  return temp;
+}
+
+test("the release catalogs coexist and Codex gets just the Codex protocol and public skills", t => {
+  const out = folder(t);
+  const claude = path.join(out, ".claude-plugin/marketplace.json");
+  fs.mkdirSync(path.dirname(claude));
+  fs.writeFileSync(claude, "Claude");
+  const root = buildCodexMarketplace({ out, validate: false });
+  assert.equal(read(claude), "Claude");
+  const market = json(path.join(out, ".agents/plugins/marketplace.json"));
+  assert.equal(market.name, "ospec-tools");
+  assert.deepEqual(market.plugins.map(p => p.name), ["ospec-workflow"]);
+  assert.equal(path.resolve(out, market.plugins[0].source.path), root);
+  const manifest = json(path.join(root, ".codex-plugin/plugin.json"));
+  assert.equal(manifest.version, require("../../package.json").version);
+  const config = json(path.join(root, manifest.hooks));
+  assert.deepEqual(Object.keys(config), ["hooks"]);
+  assert.equal(Object.keys(config.hooks).length, 6);
+  for (const [group] of Object.values(config.hooks)) {
+    assert.match(group.hooks[0].command, /"\$\{PLUGIN_ROOT\}\/bin\/node"/);
+    assert.match(group.hooks[0].commandWindows, /node\.exe"/);
+  }
+  assert.ok(fs.existsSync(path.join(root, "skills/idd/SKILL.md")));
+  assert.doesNotMatch(manifest.description, /sdd|openspec/i);
+  assert.doesNotMatch(read(path.join(root, "AGENTS.md")), /sdd/i);
+  for (const file of fs.readdirSync(path.join(root, "skills"), { recursive: true })) {
+    assert.doesNotMatch(file, /sdd-/i);
+    if (path.basename(file) === "SKILL.md") {
+      assert.doesNotMatch(read(path.join(root, "skills", file)), /^description:.*sdd/im);
+    }
+  }
+  for (const file of [".codex", "skills/commands", "phase-guides", "hooks.json", ".mcp.json",
+    "scripts/phase-completion-run.js", "scripts/route-dispatch-run.js", "scripts/archive-transaction-run.js", "scripts/validate-phase.js"]) {
+    assert.ok(!fs.existsSync(path.join(root, file)), file);
+  }
+  const roles = json(path.join(root, "roles.json"));
+  assert.ok(roles["idd-explorer"] && roles["idd-worker"] && roles["review-trust"]);
+  assert.deepEqual(Object.keys(roles).filter(name => name.startsWith("sdd-")), []);
+  assert.doesNotMatch(JSON.stringify(roles), /__OSPEC_RUNTIME_DIR__/);
+  assert.doesNotMatch(read(path.join(root, "model-policy.json")), /sdd-/);
+  const { roleProfile, roleCommand } = require(path.join(root, "codex-plugin-agent.js"));
+  const options = { homedir: () => out, env: {} };
+  require("../lib/user-models.js").writeUserModels("codex", { premium: "test-model" }, options);
+  const role = "review-trust";
+  assert.equal(roleProfile(role, options).model, "test-model");
+  require("../lib/user-profiles.js").saveUserProfile("test", { reviewers: { model: "test-profile", effort: "medium" } },
+    { ...options, activate: true });
+  const args = roleCommand(role, roles, roleProfile(role, options), root);
+  assert.equal(args[args.indexOf("--model") + 1], "test-profile");
+  assert.ok(args.includes('model_reasoning_effort="medium"'));
+  assert.throws(() => buildCodexMarketplace({ out, validate: false }), /fresh/);
+});
+
+test("a CRLF checkout produces an IDD-only router and model policy and a Unix launcher with LF", t => {
+  const original = fs.readFileSync;
+  const inputs = new Set(["rules/ospec-router.instructions.md", "models.yaml", "scripts/configure/codex-plugin-runtime.sh"]
+    .map(file => path.join(source, file)));
+  const files = t.mock.method(fs, "readFileSync", (file, ...args) => {
+    const data = original(file, ...args);
+    return typeof data === "string" && inputs.has(file) ? data.replace(/\r?\n/g, "\r\n") : data;
+  });
+  const root = buildCodexMarketplace({ out: folder(t), validate: false });
+  files.mock.restore();
+  const router = read(path.join(root, "AGENTS.md"));
+  assert.match(router, /## IDD by default/);
+  assert.doesNotMatch(router, /\bsdd\b/i);
+  assert.doesNotMatch(read(path.join(root, "models.yaml")), /^  sdd-/m);
+  assert.doesNotMatch(read(path.join(root, "model-policy.json")), /sdd-/);
+  const launcher = path.join(root, "bin/node");
+  assert.match(read(launcher), /^#!\/bin\/sh\n/);
+  assert.doesNotMatch(read(launcher), /\r/);
+  if (process.platform !== "win32") fs.accessSync(launcher, fs.constants.X_OK);
+});
+
+test("the packaged explorer can read files using commands without running the project", t => {
+  const root = buildCodexMarketplace({ out: folder(t), validate: false });
+  const explorer = json(path.join(root, "roles.json"))["idd-explorer"];
+  assert.equal(explorer.sandbox, "read-only");
+  assert.doesNotMatch(explorer.instructions, /never edit a file, run a command/);
+  assert.match(explorer.instructions, /read-only commands/);
+  assert.match(explorer.instructions, /Never edit files, run project code or tests/);
+});
+
+test("Linux checks sandbox readiness without passing the task or starting the model", {
+  skip: process.platform !== "linux",
+}, t => {
+  const out = folder(t);
+  const root = buildCodexMarketplace({ out, validate: false });
+  const cli = path.join(out, "codex");
+  const calls = path.join(out, "calls");
+  fs.writeFileSync(cli, '#!/bin/sh\necho "$*" >> "$CALLS"\n/bin/cat >> "$CALLS.$1"\nif [ "$1" = sandbox ]; then exit "$PROBE_STATUS"; fi\n', { mode: 0o700 });
+  const launch = status => require("node:child_process").spawnSync(process.execPath,
+    [path.join(root, "codex-plugin-agent.js"), "idd-explorer"], {
+      cwd: out, encoding: "utf8", input: "read the project", env: {
+        PATH: out, HOME: out, CALLS: calls, PROBE_STATUS: String(status),
+      },
+    });
+  const denied = launch(1);
+  assert.notEqual(denied.status, 0);
+  assert.match(denied.stderr, /host-approved execution/);
+  assert.equal(read(calls), 'sandbox -c sandbox_mode="read-only" -- /bin/true\n');
+  const ready = launch(0);
+  assert.equal(ready.status, 0, ready.stderr);
+  assert.match(read(calls), /\nexec .*--sandbox read-only .*approval_policy="never"/);
+  assert.equal(read(calls + ".sandbox"), "");
+  assert.match(read(calls + ".exec"), /\n## Assigned task\nread the project$/);
+});
+
+test("Node packaging keeps license and verifies the uncompressed runtime", t => {
+  const dir = folder(t);
+  const license = path.join(source, "LICENSE");
+  packNode(dir, "linux-x64", __filename, license);
+  const archive = path.join(dir, "node-linux-x64.gz");
+  const binary = require("node:zlib").gunzipSync(fs.readFileSync(archive));
+  assert.deepEqual(binary, fs.readFileSync(__filename));
+  assert.equal(read(archive + ".sha256").trim(), require("node:crypto").createHash("sha256").update(binary).digest("hex"));
+  assert.equal(read(path.join(dir, "NODE-LICENSE")), read(license));
+  assert.throws(() => packNode(dir, "../linux-x64", __filename, license), /Unsupported/);
+});
+
+function packageFixture(dir, version) {
+  const archive = "bin/node-" + process.platform + "-" + process.arch + ".gz";
+  for (const file of [".codex-plugin/plugin.json", "codex-plugin-runtime.js", "codex-plugin-agent.js", "roles.json",
+    "skills/idd/SKILL.md", "hooks/hooks.json", "scripts/ospec.js",
+    "bin/ospec", "bin/ospec-agent", "bin/node", "bin/node.exe", "bin/ospec.cmd", "bin/ospec-agent.cmd",
+    archive, archive + ".sha256"]) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    const data = file === ".codex-plugin/plugin.json"
+      ? { name: "ospec-workflow", version, hooks: "./hooks/hooks.json" } : {};
+    fs.writeFileSync(path.join(dir, file), JSON.stringify(data), { mode: 0o755 });
+  }
+}
+
+test("setup leaves disabled or compatible plugins alone and rejects an unknown Git source", t => {
+  const root = folder(t);
+  const version = "2.219.0";
+  packageFixture(path.join(root, "plugins/cache/ospec-tools/ospec-workflow", version), version);
+  for (const enabled of [true, false]) {
+    const run = args => {
+      assert.deepEqual(args, ["list", "--marketplace", "ospec-tools", "--json"]);
+      return JSON.stringify({ installed: [{ pluginId, enabled, version }] });
+    };
+    const installerVersion = enabled ? version : "3.0.0";
+    assert.equal(ensurePlugin({ run, root, installerVersion }), enabled ? "active" : "disabled");
+  }
+  const mixed = path.join(root, "plugins/cache/ospec-tools/ospec-workflow", version, "skills/sdd-orchestrator");
+  fs.mkdirSync(mixed);
+  fs.writeFileSync(path.join(mixed, "SKILL.md"), "legacy");
+  const mixedPlugin = args => args[0] === "list" ? JSON.stringify({ installed: [{ pluginId, enabled: true, version }] }) :
+    JSON.stringify({ marketplaces: [{ name: "ospec-tools", root, marketplaceSource: { sourceType: "local" } }] });
+  assert.throws(() => ensurePlugin({ run: mixedPlugin, root, installerVersion: version }), /--marketplace/);
+  const run = args => args[0] === "list" ? '{"installed":[]}' :
+    JSON.stringify({ marketplaces: [{ name: "ospec-tools", root, marketplaceSource: { sourceType: "git", source: "other" } }] });
+  assert.throws(() => ensurePlugin({ run, root }), /origen/);
+});
+
+for (const git of [false, true]) {
+  test("setup upgrades " + (git ? "an old official Git release" : "the explicit local catalog") + " without downgrading", t => {
+    const root = folder(t);
+    const market = path.join(root, "catalog");
+    const dir = path.join(market, "plugins/ospec-workflow-codex");
+    const cache = v => path.join(root, "plugins/cache/ospec-tools/ospec-workflow", v);
+    const meta = path.join(market, ".agents/plugins/marketplace.json");
+    fs.mkdirSync(path.dirname(meta), { recursive: true });
+    fs.writeFileSync(meta, JSON.stringify({ name: "ospec-tools", plugins: [{ name: "ospec-workflow",
+      source: { source: "local", path: "./plugins/ospec-workflow-codex" } }] }));
+    const marketplaceSource = git ? { sourceType: "git", source: "https://github.com/Snakeblack/ospec-workflow.git", ref: "release" }
+      : { sourceType: "local", source: market };
+    let version = "2.219.9";
+    packageFixture(cache(version), version);
+    packageFixture(dir, "2.219.10");
+    const writes = [];
+    function run(args) {
+      if (args[0] === "list") return JSON.stringify({ installed: [{ pluginId, enabled: true, version }] });
+      if (args[1] === "list") return JSON.stringify({ marketplaces: [{ name: "ospec-tools", root: market, marketplaceSource }] });
+      writes.push(args);
+      if (args[0] === "add") {
+        version = json(path.join(dir, ".codex-plugin/plugin.json")).version;
+        packageFixture(cache(version), version);
+      }
+    }
+    const options = { run, root, local: git ? null : market, installerVersion: git ? "2.219.10" : "2.219.9" };
+    if (!git) {
+      const noPlugin = args => args[0] === "list" ? '{"installed":[]}' : run(args);
+      assert.throws(() => ensurePlugin({ ...options, run: noPlugin, local: null }), /--marketplace/);
+      assert.deepEqual(writes, []);
+      assert.equal(ensurePlugin({ ...options, local: null }), "active");
+    }
+    assert.equal(ensurePlugin(options), "installed");
+    assert.equal(version, "2.219.10");
+    assert.deepEqual(writes, [...(git ? [["marketplace", "upgrade", "ospec-tools"]] : []), ["add", pluginId]]);
+    writes.length = 0;
+    packageFixture(dir, "2.219.8");
+    assert.equal(ensurePlugin(options), "active");
+    assert.deepEqual(writes, []);
+    if (git) {
+      delete marketplaceSource.ref;
+      options.installerVersion = "2.219.11";
+      assert.throws(() => ensurePlugin(options), /anterior al instalador/);
+      assert.deepEqual(writes, [
+        ["marketplace", "add", marketplaceSource.source, "--ref", "release"],
+        ["marketplace", "upgrade", "ospec-tools"],
+      ]);
+    }
+    if (!git) {
+      fs.unlinkSync(path.join(cache(version), "hooks/hooks.json"));
+      assert.throws(() => ensurePlugin(options), /degradar/);
+      packageFixture(dir, "2.219.11");
+      fs.unlinkSync(path.join(dir, process.platform === "win32" ? "bin/node.exe" : "bin/node"));
+      assert.throws(() => ensurePlugin(options), /runtime/);
+      assert.deepEqual(writes, []);
+    }
+  });
+}
+
+test("shared skills stay inside the home both before activation and during migration", t => {
+  const dir = folder(t);
+  const home = path.join(dir, "home");
+  const root = path.join(home, ".codex");
+  const agents = path.join(home, ".agents");
+  const external = path.join(dir, "external");
+  const sink = { write() {} };
+  fs.mkdirSync(home);
+  const deps = { cwd: source, outDir: path.join(dir, "dist"), env: { CODEX_HOME: root }, homedir: () => home,
+    findCodexBin: () => null, stdout: sink, stderr: sink };
+  assert.equal(api.main(["--native", "--no-validate"], deps), 0);
+  const plan = () => nativePlan({ root, home, source, api });
+  const pending = plan();
+  const changes = pending.changes.filter(item => item.backup.startsWith("skills" + path.sep));
+  assert.ok(changes.some(item => item.file.endsWith("SKILL.md")));
+  assert.ok(changes.some(item => item.file.endsWith(".ospec-workflow-install.json")));
+  fs.renameSync(agents, external);
+  fs.symlinkSync(external, agents, process.platform === "win32" ? "junction" : "dir");
+  assert.throws(plan, /escapes target root|symlinked/);
+  assert.throws(() => migrate(root, { changes }, api), /escapes target root|symlinked/);
+  for (const item of changes) assert.deepEqual(fs.readFileSync(item.file), item.original);
+});
+
+test("native setup without the CLI cannot overlay an active or unverified marketplace plugin", t => {
+  const home = folder(t);
+  const root = path.join(home, "profile");
+  fs.mkdirSync(root);
+  const config = path.join(root, "config.toml");
+  const entry = '[plugins."' + pluginId + '"]\nenabled = ';
+  let output = "";
+  const sink = { write: msg => { output += msg; } };
+  const deps = { cwd: source, outDir: path.join(home, "dist"), env: { CODEX_HOME: root }, homedir: () => home,
+    findCodexBin: () => null, stdout: sink, stderr: sink, marketplaceDefault: true };
+  const install = option => api.main(["--no-validate", option], deps);
+  fs.writeFileSync(config, entry + "true\n");
+  assert.equal(install("--with-sdd"), 1, output);
+  assert.match(output, /plugin ospec-workflow/);
+  assert.deepEqual(fs.readdirSync(root), ["config.toml"]);
+  assert.equal(read(config), entry + "true\n");
+  fs.writeFileSync(config, "# personal\n");
+  const cache = path.join(root, "plugins/cache/ospec-tools/ospec-workflow");
+  fs.mkdirSync(cache, { recursive: true });
+  assert.equal(install("--native"), 1, output);
+  assert.deepEqual(fs.readdirSync(root).sort(), ["config.toml", "plugins"]);
+  assert.equal(fs.existsSync(path.join(home, ".agents/skills")), false);
+  fs.rmdirSync(cache);
+  fs.writeFileSync(config, entry + "false\n");
+  assert.equal(install("--with-sdd"), 0, output);
+  assert.ok(fs.existsSync(path.join(home, ".agents/skills/sdd-orchestrator/SKILL.md")));
+});
+
+test("native migration compares real generated bytes, keeps foreign hooks and backs up only owned changes", t => {
+  const home = folder(t);
+  const root = path.join(home, "custom home");
+  const router = path.join(root, "AGENTS.md");
+  const hooks = path.join(root, "hooks.json");
+  const skills = path.join(home, ".agents/skills");
+  fs.mkdirSync(root);
+  fs.mkdirSync(skills, { recursive: true });
+  const shared = path.join(home, ".agents/AGENTS.md");
+  if (process.platform !== "win32") {
+    fs.writeFileSync(shared, "user");
+    fs.symlinkSync(shared, router);
+  } else fs.writeFileSync(router, "user");
+  const unrelated = { hooks: { SessionStart: [{ matcher: ".*", hooks: [{ type: "command", command: "echo user" }] }] } };
+  fs.writeFileSync(hooks, JSON.stringify(unrelated));
+  let output = "";
+  const sink = { write: msg => { output += msg; } };
+  const deps = { cwd: source, outDir: path.join(home, "dist"), env: { CODEX_HOME: root }, homedir: () => home,
+    findCodexBin: () => null, stdout: sink, stderr: sink };
+  assert.equal(api.main(["--no-validate", "--with-sdd"], { ...deps, marketplaceDefault: true }), 0, output);
+  const phase = path.join(skills, "sdd-orchestrator/SKILL.md");
+  assert.ok(fs.existsSync(phase));
+  const pluginDeps = { ...deps, marketplaceDefault: true, findCodexBin: () => "codex",
+    spawnSync: () => ({ status: 0, stdout: '{"installed":[]}' }) };
+  assert.equal(api.main([], pluginDeps), 1);
+  assert.match(output, /--no-sdd/);
+  assert.ok(fs.existsSync(phase));
+  const skill = path.join(skills, "idd/SKILL.md");
+  const initial = read(skill);
+  const oldRouter = read(router);
+  fs.appendFileSync(skill, "edit");
+  const plan = () => nativePlan({ root, home, source, api });
+  assert.deepEqual(plan().blocking, [skill]);
+  const spawnSync = (command, args) => {
+    assert.deepEqual(args, ["plugin", "list", "--marketplace", "ospec-tools", "--json"]);
+    return { status: 0, stdout: '{"installed":[]}' };
+  };
+  assert.equal(api.main(["--no-sdd"], { ...pluginDeps, spawnSync }), 1);
+  assert.match(output, /Conflicto/);
+  assert.equal(read(skill), initial + "edit");
+  fs.writeFileSync(skill, initial);
+  const runtime = path.join(root, "ospec-workflow/bin/ospec");
+  fs.appendFileSync(runtime, "edit");
+  const pending = plan();
+  assert.deepEqual(pending.blocking, []);
+  assert.deepEqual(pending.conflicts, [runtime]);
+  const backup = migrate(root, pending, api);
+  assert.equal(read(path.join(backup, "skills/idd/SKILL.md")), initial);
+  assert.ok(fs.existsSync(path.join(backup, "skills/sdd-orchestrator/SKILL.md")));
+  assert.ok(!fs.existsSync(phase));
+  assert.equal(read(path.join(backup, "codex/AGENTS.md")), oldRouter);
+  assert.equal(read(router).trim(), "user");
+  if (process.platform !== "win32") assert.ok(fs.lstatSync(router).isSymbolicLink());
+  assert.deepEqual(json(hooks), unrelated);
+  assert.ok(!fs.existsSync(skill));
+  assert.match(read(runtime), /edit$/);
+  assert.equal(migrate(root, plan(), api), null);
+});

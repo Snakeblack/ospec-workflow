@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const { scanTomlLine, enabledPluginLine } = require("../lib/codex-config.js");
 const { runConfigure } = require("./cli.js");
 const { runEngramStep, withEngramStep } = require("./engram-setup.js");
 const { assertSafeDest } = require("./install-target.js");
@@ -29,7 +30,7 @@ const PHASE_MCP = "Registrar servidores MCP";
 
 function usage() {
   return (
-    "uso: install-codex [<destRepo>] [--dry-run] [--repair-config] [--no-validate] [--with-extras] [--with-sdd|--no-sdd] [--no-router] [--source <sourceRepo>] [--model <tier>=<modelo>] [--verbose]\n" +
+    "uso: install-codex [<destRepo>] [--native|--marketplace <directorio>] [--dry-run] [--repair-config] [--no-validate] [--with-extras] [--with-sdd|--no-sdd] [--no-router] [--source <sourceRepo>] [--model <tier>=<modelo>] [--verbose]\n" +
     "  --no-router      no escribe el router en AGENTS.md y quita el que escribió una instalación anterior\n" +
     "  --repair-config  solo instalación global: quita la asignación heredada exacta service_tier = \"default\" del nivel superior, con copia de seguridad y vuelta atrás\n" +
     "  --verbose        muestra el detalle (ficheros, salida de los validadores y de la CLI)\n" +
@@ -43,6 +44,12 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--dry-run") args.dryRun = true;
+    else if (arg === "--native") args.native = true;
+    else if (arg === "--marketplace") {
+      const dir = argv[++i];
+      if (!dir || dir.startsWith("-")) return { error: "missing value for --marketplace" };
+      args.marketplace = dir;
+    }
     else if (arg === "--repair-config") args.repairConfig = true;
     else if (arg === "--no-validate") args.validate = false;
     else if (arg === "--with-extras") args.withExtras = true;
@@ -70,6 +77,8 @@ function parseArgs(argv) {
     return args;
   }
   [args.destRepo] = positional;
+  if (args.marketplace && args.withSdd) args.error = "--marketplace cannot be combined with --with-sdd. Usa --native --with-sdd.";
+  if (args.marketplace && (args.native || args.destRepo)) args.error = "--marketplace cannot be combined with --native or a repository";
   return args;
 }
 
@@ -562,66 +571,6 @@ function defaultRunCodexCommand(bin, args, deps = {}) {
   return result;
 }
 
-function scanTomlLine(line, initialState) {
-  const content = line.replace(/(?:\r\n|\n)$/, "");
-  let state = initialState;
-  let index = 0;
-  while (index < content.length) {
-    if (state === "multiline-basic") {
-      if (content.startsWith('"""', index)) {
-        state = "normal";
-        index += 3;
-      } else if (content[index] === "\\") {
-        index += 2;
-      } else {
-        index += 1;
-      }
-      continue;
-    }
-    if (state === "multiline-literal") {
-      if (content.startsWith("'''", index)) {
-        state = "normal";
-        index += 3;
-      } else {
-        index += 1;
-      }
-      continue;
-    }
-
-    const character = content[index];
-    if (character === "#") break;
-    if (content.startsWith('"""', index)) {
-      state = "multiline-basic";
-      index += 3;
-      continue;
-    }
-    if (content.startsWith("'''", index)) {
-      state = "multiline-literal";
-      index += 3;
-      continue;
-    }
-    if (character === '"') {
-      index += 1;
-      let closed = false;
-      while (index < content.length) {
-        if (content[index] === "\\") index += 2;
-        else if (content[index] === '"') { index += 1; closed = true; break; }
-        else index += 1;
-      }
-      if (!closed) return { state, valid: false };
-      continue;
-    }
-    if (character === "'") {
-      const closing = content.indexOf("'", index + 1);
-      if (closing < 0) return { state, valid: false };
-      index = closing + 1;
-      continue;
-    }
-    index += 1;
-  }
-  return { state, valid: true };
-}
-
 function transformLegacyServiceTier(input) {
   const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input);
   const text = bytes.toString("utf8");
@@ -763,7 +712,16 @@ function validationFailureMessage(validation) {
   return `Codex config validation failed after repair${suffix}; the original configuration will be restored`;
 }
 
-function repairCodexConfig(configPath, codexBin, deps = {}) {
+function disableClaudeMod(bytes) {
+  const text = bytes.toString("utf8");
+  const index = enabledPluginLine(text, "ospec-workflow-mod@ospec-tools");
+  if (index < 0 || !Buffer.from(text).equals(bytes)) return { matched: false };
+  const lines = text.split("\n");
+  lines[index] = lines[index].replace("true", "false");
+  return { matched: true, bytes: Buffer.from(lines.join("\n")) };
+}
+
+function repairCodexConfig(configPath, codexBin, deps = {}, transform = transformLegacyServiceTier) {
   const fsImpl = deps.fs || fs;
   const dryRun = deps.dryRun || false;
   const runCodexCommand = deps.runCodexCommand || defaultRunCodexCommand;
@@ -775,7 +733,7 @@ function repairCodexConfig(configPath, codexBin, deps = {}) {
   assertManagedPathSafe(path.dirname(configPath), configPath, "Codex config repair target", fsImpl);
 
   const originalBytes = fsImpl.readFileSync(configPath);
-  const transformed = transformLegacyServiceTier(originalBytes);
+  const transformed = transform(originalBytes);
   if (!transformed.matched) return { status: "no-match" };
   if (dryRun) return { status: "would-repair" };
   if (!codexBin) throw new Error("Codex CLI is required to validate --repair-config");
@@ -1285,6 +1243,14 @@ function install(argv, deps = {}) {
       return 0;
     }
 
+    // Programmatic consumers of the native adapter keep their original API.
+    const nativeOptions = args.native || args.withSdd || args.noRouter || args.withExtras;
+    if (!isRepoInstall && (args.marketplace || (!nativeOptions && deps.marketplaceDefault))) {
+      return require("./codex-marketplace-install.js").installMarketplace({
+        args, deps, root: codexRoot, home: path.resolve(homedir()), source: sourceDir,
+        api: module.exports, reporter, repairMod: disableClaudeMod,
+      });
+    }
     const registersMcp = !args.dryRun && !isRepoInstall;
     reporter.plan([PHASE_BUILD, ...(!isRepoInstall && args.repairConfig ? [PHASE_REPAIR] : []), ...(registersMcp ? [PHASE_MCP] : []), PHASE_FILES]);
     reporter.begin(PHASE_BUILD);
@@ -1311,11 +1277,16 @@ function install(argv, deps = {}) {
     // Managed homes may share the user's regular global instructions file.
     // Resolve only that exact destination; never write through an arbitrary link.
     if (!isRepoInstall && lstatIfExists(agentDestFile, fsImpl)?.isSymbolicLink()) {
-      const sharedRoot = path.join(path.resolve(homedir()), ".codex");
+      const home = path.resolve(homedir());
+      const target = fsImpl.realpathSync(agentDestFile);
+      const agentsRoot = path.join(home, ".agents");
+      const sharedRoot = realpathIfExists(agentsRoot, fsImpl) === path.dirname(target)
+        ? agentsRoot
+        : path.join(home, ".codex");
       const sharedAgents = path.join(sharedRoot, "AGENTS.md");
       assertManagedPathSafe(sharedRoot, sharedAgents, "Codex shared agent file destination", fsImpl);
       if (!lstatIfExists(sharedAgents, fsImpl)?.isFile() ||
-          path.relative(fsImpl.realpathSync(sharedAgents), fsImpl.realpathSync(agentDestFile)) !== "") {
+          path.relative(fsImpl.realpathSync(sharedAgents), target) !== "") {
         throw new Error("Codex AGENTS.md link must target the regular global user file");
       }
       agentDestFile = fsImpl.realpathSync(sharedAgents);
@@ -1333,11 +1304,30 @@ function install(argv, deps = {}) {
       reportConfigRepair(repair, reporter);
     }
 
+    if (!isRepoInstall) {
+      const config = path.join(codexRoot, "config.toml");
+      if (lstatIfExists(config, fsImpl)?.isFile()) {
+        if (!args.dryRun) codexBin = codexBin || findCodexBinImpl();
+        const mod = repairCodexConfig(config, codexBin, { ...deps, dryRun: args.dryRun }, disableClaudeMod);
+        if (mod.status === "repaired") reporter.set("ospec-workflow-mod", `desactivado en Codex (solo Claude Code), copia en ${mod.backupPath}`);
+        if (mod.status === "would-repair") reporter.set("ospec-workflow-mod", "se desactivaría en Codex");
+      }
+    }
+
     if (registersMcp) {
       reporter.begin(PHASE_MCP);
       codexBin = codexBin || findCodexBinImpl();
       const mcpDefinitions = readCodexMcpDefinitions(sourceDir, fsImpl);
       if (!codexBin) {
+        if (deps.marketplaceDefault) {
+          const config = path.join(codexRoot, "config.toml");
+          const cache = path.join(codexRoot, "plugins/cache/ospec-tools/ospec-workflow");
+          // A cached copy alone cannot tell us whether Codex still loads it.
+          if (lstatIfExists(cache, fsImpl) || (lstatIfExists(config, fsImpl)?.isFile() &&
+              enabledPluginLine(fsImpl.readFileSync(config, "utf8"), "ospec-workflow@ospec-tools") >= 0)) {
+            throw new Error("No se puede confirmar que el plugin ospec-workflow esté inactivo. Añade la CLI de Codex al PATH antes de instalar los componentes nativos.");
+          }
+        }
         stdout.write(
           "aviso: no se encontró la CLI codex en el PATH; registra los MCP a mano:\n" +
             mcpDefinitions.map((server) =>
@@ -1345,6 +1335,11 @@ function install(argv, deps = {}) {
             ).join(""),
         );
       } else {
+        if (deps.marketplaceDefault) {
+          const { pluginRunner, installed } = require("./codex-marketplace-install.js");
+          const entry = installed(pluginRunner(codexBin, codexRoot, deps, module.exports));
+          if (entry?.enabled) throw new Error("Desactiva el plugin ospec-workflow antes de instalar los componentes nativos.");
+        }
         mcpMutationJournal = createMcpMutationJournal(codexBin, deps, stderr);
         const mcpExitCode = ensureCodexMcps(codexBin, mcpDefinitions, { ...deps, stdout, stderr, mcpMutationJournal });
         if (mcpExitCode !== 0) {
@@ -1504,15 +1499,6 @@ const main = withEngramStep("codex", install, {
   },
 });
 
-if (require.main === module) {
-  try {
-    process.exitCode = main(process.argv.slice(2), { engramStep: runEngramStep });
-  } catch (error) {
-    process.stderr.write(`${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
-
 module.exports = {
   usage,
   parseArgs,
@@ -1532,3 +1518,12 @@ module.exports = {
   createFilesystemTransaction,
   main,
 };
+
+if (require.main === module) {
+  try {
+    process.exitCode = main(process.argv.slice(2), { engramStep: runEngramStep, marketplaceDefault: true });
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = 1;
+  }
+}

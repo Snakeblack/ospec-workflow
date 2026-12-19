@@ -561,7 +561,12 @@ function publishTransaction({ outDir, output, profile, validate, runValidator, o
   let retainBackup = false;
   try {
     stage = fs.mkdtempSync(path.join(lock.parent, `.${path.basename(lock.destination)}.configure-stage-`));
-    if (fs.existsSync(lock.destination)) fs.cpSync(lock.destination, stage, { recursive: true });
+    if (fs.existsSync(lock.destination)) {
+      // Node 22 on Windows can abort in the native recursive copy for Unicode
+      // paths. A filter selects the JS traversal and keeps every entry.
+      const filter = process.platform === "win32" ? () => true : undefined;
+      fs.cpSync(lock.destination, stage, { recursive: true, filter });
+    }
     writeTree(stage, output, profile.managedRoots || [], operationObserver);
     validateStagedTree(stage, output, profile.managedRoots || [], operationObserver, requireK3Closure);
     let validation = null;

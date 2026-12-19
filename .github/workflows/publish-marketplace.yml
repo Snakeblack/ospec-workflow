@@ -51,6 +51,8 @@ jobs:
       - name: Build marketplaces
         run: |
           node scripts/configure/claude-marketplace.js --no-validate
+          node scripts/configure/codex-marketplace.js --out dist/claude-marketplace
+          bash scripts/ci/bundle-codex-node.sh dist/claude-marketplace/plugins/ospec-workflow-codex/bin
 
       # The hooks invoke scripts/hooks/ospec-hooks-launch.js, which prefers the
       # compiled Go binary and falls back to the Node hooks. Bundle every

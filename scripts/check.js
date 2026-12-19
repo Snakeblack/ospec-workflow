@@ -89,6 +89,7 @@ const SERIAL_TESTS = Object.freeze([
   "scripts/lib/team-profile.test.js",
   "scripts/lib/yaml-lite.test.js",
   "scripts/route-dispatch-run.test.js",
+  "scripts/hooks/pre-tool-use-auto.test.js",
 ]);
 
 // The paths the release commit writes (AGENTS.md, Post-Archive Flow): the four
@@ -111,6 +112,7 @@ const RELEASE_TESTS = Object.freeze([
   "scripts/check.test.js",
   "scripts/compact-lite-contract.test.js",
   "scripts/configure/cli.test.js",
+  "scripts/configure/codex-marketplace.test.js",
   "scripts/configure/install-codex.test.js",
   "scripts/configure/install-cursor.test.js",
   "scripts/configure/install-global-copilot.test.js",
