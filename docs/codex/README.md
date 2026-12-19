@@ -5,6 +5,31 @@ evolucionar el target Codex. `analisis-fino/roadmap-codex-target.md` conserva la
 planificación y las oportunidades; aquí viven los hechos confirmados y el orden
 de trabajo reproducible.
 
+## Marketplace de Codex
+
+Con la CLI de Codex y un perfil limpio puedes instalar directamente desde la rama `release` cuando incluya el catálogo de Codex.
+
+```sh
+codex plugin marketplace add https://github.com/Snakeblack/ospec-workflow.git --ref release
+codex plugin add ospec-workflow@ospec-tools
+```
+
+El paquete incluye IDD y Node para Linux y macOS x64 y arm64 y Windows x64. En Unix requiere gzip y sha256sum o shasum. Codex carga los hooks del plugin. Reinicia Codex y revisa `/hooks` para otorgar confianza y habilitar `SessionStart` si lo tenías desactivado. El router llega como contexto de sesión y respeta las instrucciones personales y del proyecto, incluidos los overrides. Sin ese hook puedes invocar las skills manualmente. El plugin conserva tu configuración MCP. Las integraciones externas, incluido Engram, son opcionales.
+
+Usa `npm run setup:codex` para migrar desde una instalación anterior. El instalador usa el `CODEX_HOME` activo, reutiliza un plugin compatible y respeta un plugin desactivado. Comprueba los manifiestos nativos y el contenido generado. Copia los archivos verificados en `ospec-backup-*` dentro del perfil antes de retirarlos. Conserva los hooks ajenos y solo quita el bloque propio idéntico de `AGENTS.md`. Si detecta una skill, agente o hook activo modificado, detiene la migración. Conserva tus ediciones y resuelve las rutas indicadas antes de repetir. Revisa las copias antes de restaurar archivos para conservar cambios posteriores.
+
+El plugin solo ofrece IDD. Aunque el proyecto tenga una carpeta `openspec/`, los hooks de sesión no actualizan el registro de skills de OpenSpec ni incluyen cambios SDD en los resúmenes. Si tu instalación nativa incluye SDD, el instalador se detiene antes de migrar. Para pasar al plugin de IDD con copia de seguridad, ejecuta `npm run setup:codex:no-sdd`. Si quieres usar SDD, desactiva el plugin y ejecuta `npm run setup:codex:sdd` para instalarlo por la vía nativa. No actives ambos a la vez.
+
+Para actualizar el catálogo ejecuta `codex plugin marketplace upgrade ospec-tools` y vuelve a instalar el plugin desde Codex. Para retirarlo ejecuta `codex plugin remove ospec-workflow@ospec-tools`. Los roles se lanzan con `bin/ospec-agent ROLE` del plugin (`.cmd` en Windows) y reciben la tarea por entrada estándar. Necesitan una CLI que admita `codex exec --no-subagents`. Los revisores se ejecutan sin aprobaciones y en un sandbox de solo lectura.
+
+Los roles necesitan acceso al proveedor del modelo. Si la sesión restringe la red, pide al host permiso para esa ejecución antes de iniciar el rol y respeta su decisión. No eludas la política de red. El proceso termina al alcanzar diez minutos. Una denegación, un fallo o un tiempo agotado dejan el rol bloqueado y no cuentan como evidencia de revisión.
+
+En Linux, si la sesión ya está aislada, solicita al host la ejecución autorizada de `bin/ospec-agent` antes de lanzar el primer rol. El lanzador prueba el sandbox de solo lectura con `codex sandbox` y `/bin/true`, sin enviar la tarea al modelo. Si la prueba falla, el rol no arranca. Conserva siempre el aislamiento propio del rol. El explorador puede consultar archivos mediante comandos de lectura, sin editar ni ejecutar el código del proyecto o sus pruebas.
+
+Para probar sin publicar usa `node scripts/configure/codex-marketplace-smoke.js`. Genera un catálogo local con el Node actual y prueba perfiles temporales. Para generar tu propio catálogo usa `node scripts/configure/codex-marketplace.js --out <directorio-nuevo> --local-runtime <ruta-al-binario-node>` y `npm run setup:codex -- --marketplace <directorio-nuevo>`.
+
+[Validate Harness](../../.github/workflows/validate-harness.yml) ejecuta esta prueba una vez en cada sistema (Linux, macOS y Windows) con Codex CLI 0.179.0 y sin iniciar sesión. Comprueba la instalación, la reinstalación, la salida de `SessionStart` y la retirada del plugin en un perfil vacío y en otro con `AGENTS.md`, configuración propia y una línea base de OpenSpec pendiente. En ambos comprueba que `SessionStart` ofrece únicamente IDD. Un fallo impide aprobar la validación.
+
 ## Próxima sesión: leer en este orden
 
 1. Este documento completo.
@@ -118,7 +143,7 @@ aceptación del informe en proposal/spec/design/tasks y aplicar las correcciones
 mediante el orquestador SDD. La sesión debe dejar evidencia de una instalación
 limpia, no otra reparación manual de la máquina de desarrollo.
 
-## Instalación y actualización
+## Instalación y actualización nativas
 
 `install-codex.js` publica el payload generado a través de **canales nativos separados e idempotentes** (REQ-install-001): MCP global (`codex mcp`), agentes TOML y hooks locales en `hooks.json`. El canal MCP consulta `codex mcp list --json`, compara `command` + `args`, reutiliza identidades equivalentes aunque tengan otro nombre y no sobrescribe colisiones de nombre. La instalación por repositorio no ejecuta este canal y preserva `<repo>/.codex/config.toml` byte a byte.
 
@@ -126,10 +151,10 @@ limpia, no otra reparación manual de la máquina de desarrollo.
 
 ```powershell
 npm run build:codex        # genera dist/codex/ (payload publicado)
-npm run setup:codex        # === npm run install:codex
+npm run setup:codex -- --native
 ```
 
-`setup:codex`/`install:codex` sin argumentos:
+Con `--native` el instalador realiza los siguientes pasos.
 
 1. Construye y valida `dist/codex/` (usa `--no-validate` para saltar la
    validación durante una iteración local).
@@ -139,7 +164,7 @@ npm run setup:codex        # === npm run install:codex
    nombres compatibles (`context7`, `markitdown`).
 5. Sincroniza los archivos `.codex/agents/*.toml` generados a `~/.codex/agents/` y el archivo `AGENTS.md` principal. Si `~/.codex/AGENTS.md` enlaza al archivo regular `~/.agents/AGENTS.md`, conserva el enlace y actualiza solo el bloque del router. También admite que un `CODEX_HOME` alternativo enlace a cualquiera de esos dos archivos regulares. Rechaza otros destinos.
 
-Re-ejecutar `npm run setup:codex` en cualquier momento es seguro: todos los canales convergen al mismo estado final (mismos archivos TOML, hooks registrados y una sola instancia por identidad MCP).
+Re-ejecutar `npm run setup:codex -- --native` en cualquier momento es seguro: todos los canales convergen al mismo estado final (mismos archivos TOML, hooks registrados y una sola instancia por identidad MCP).
 
 #### Compatibilidad de plugins
 
@@ -165,7 +190,7 @@ En Windows PowerShell, usa el script dedicado para evitar que npm interprete el 
 npm run install:codex -- ../mi-proyecto
 ```
 
-Copia `.codex/agents/*.toml` a `<repo-destino>/.codex/agents/`, escribe el router como bloque con marcadores en `<repo-destino>/AGENTS.md` e instala la skill `sdd-orchestrator` junto a sus ficheros `_shared` en `<repo-destino>/.agents/skills/`. La skill nombra esos ficheros con rutas relativas al repositorio, así que se pueden versionar. Preserva cualquier `.codex/config.toml` existente sin modificarlo. Re-ejecutar el mismo comando es idempotente.
+Copia `.codex/agents/*.toml` a `<repo-destino>/.codex/agents/`, escribe el router como bloque con marcadores en `<repo-destino>/AGENTS.md` e instala la skill `idd` junto a los revisores y sus ficheros `_shared` en `<repo-destino>/.agents/skills/`. Añade `--with-sdd` para incluir `sdd-orchestrator`. La skill nombra esos ficheros con rutas relativas al repositorio, así que se pueden versionar. Preserva cualquier `.codex/config.toml` existente sin modificarlo. Re-ejecutar el mismo comando es idempotente.
 
 ## Revisar y confiar en los hooks desde `/hooks`
 
@@ -228,7 +253,7 @@ automáticamente ante cualquier fallo de escritura, rename o validación:
 
 1. Recuperar (o reconstruir con `git checkout <commit-anterior> -- .` seguido
    de `npm run build:codex`) la versión anterior válida del payload publicado.
-2. Volver a ejecutar `npm run setup:codex` (instalación global) o
+2. Volver a ejecutar `npm run setup:codex -- --native` (instalación global) o
    `npm run install:codex -- <repo-destino>` (instalación local) apuntando al
    payload anterior. Ambos canales son idempotentes: la reinstalación
    sobrescribe `~/.codex/agents/*.toml` (o `<repo-destino>/.codex/agents/`), `AGENTS.md` y el runtime, sin dejar residuos de la versión más nueva.

@@ -3,6 +3,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { assertPathSafe } = require("./install-engine.js");
+const { nativePlan, migrate } = require("./codex-migration.js");
 
 const MARKET = "ospec-tools";
 const PLUGIN = "ospec-workflow";
@@ -113,4 +115,49 @@ function ensurePlugin({ run, root, local, preflight, installerVersion = require(
   return "installed";
 }
 
-module.exports = { ensurePlugin, installed, pluginRunner };
+function installMarketplace({ args, deps, api, root, home, source, reporter, repairMod }) {
+  if (args.noRouter || args.withSdd || args.withExtras) {
+    throw new Error("El plugin incluye el router y el flujo IDD. Para elegir paquetes individuales usa --native.");
+  }
+  const config = path.join(root, "config.toml");
+  assertPathSafe(root, config);
+  reporter.plan(["Comprobar catálogo", "Instalar plugin"]);
+  reporter.begin("Comprobar catálogo");
+  reporter.set("Destino", root);
+  if (args.dryRun) {
+    reporter.set("Modo", "simulación, sin cambios");
+    reporter.set("Marketplace", args.marketplace || GIT + " (release)");
+    return 0;
+  }
+  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  const bin = (deps.findCodexBin || api.findCodexBin)();
+  if (!bin) throw new Error("Instala la CLI de Codex antes de instalar el plugin.");
+  const run = pluginRunner(bin, root, deps, api);
+  if (args.repairConfig) api.repairCodexConfig(config, bin, deps);
+  const mod = api.repairCodexConfig(config, bin, deps, repairMod);
+  if (mod.status === "repaired") reporter.set("ospec-workflow-mod", `desactivado en Codex, copia en ${mod.backupPath}`);
+  let plan;
+  function preflight() {
+    plan = nativePlan({ root, home, source, models: deps.models, api });
+    if (plan.hasSdd && !args.noSdd) {
+      throw new Error("La instalación nativa contiene SDD. Usa --native para conservarlo o --no-sdd para migrar al plugin de IDD con copia de seguridad.");
+    }
+    if (plan.blocking.length) {
+      throw new Error("Conflicto con componentes nativos activos. Conserva tus cambios y resuelve estos archivos antes de migrar:\n" +
+        plan.blocking.join("\n"));
+    }
+  }
+  reporter.begin("Instalar plugin");
+  const status = ensurePlugin({ run, root, preflight, local: args.marketplace && path.resolve(args.marketplace) });
+  if (status === "disabled") {
+    reporter.set("Plugin", "desactivado por el usuario, se conserva su elección");
+    return 0;
+  }
+  const backup = migrate(root, plan, api);
+  if (backup) reporter.set("Copia nativa", backup);
+  if (plan.conflicts.length) reporter.err.write(`Se conservan los archivos modificados o no verificables. Revisa posibles duplicados:\n${plan.conflicts.join("\n")}\n`);
+  reporter.set("Plugin", status === "active" ? "ya activo" : ID);
+  reporter.set("Siguiente", "Reinicia Codex y revisa /hooks. Se conservan los hooks desactivados, incluido SessionStart. Solo tú puedes reactivarlos y otorgar confianza.");
+  return 0;
+}
+module.exports = { ensurePlugin, installMarketplace, installed, pluginRunner };

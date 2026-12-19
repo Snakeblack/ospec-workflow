@@ -2454,3 +2454,21 @@ test("global setup disables only the Claude mod in the active Codex home once", 
   assert.equal(fs.readFileSync(config + ".ospec-backup", "utf8"), original);
   assert.equal(fs.existsSync(config + ".ospec-backup.1"), false);
 });
+
+test("Codex global marketplace is dry-run safe and incompatible mode choices are rejected", t => {
+  const home = makeTempDir(t, "ospec-codex-dry-");
+  const output = [];
+  const sink = { write: msg => output.push(msg) };
+  assert.match(parseArgs(["--native", "--marketplace", "."]).error, /cannot/);
+  assert.match(parseArgs(["repo", "--marketplace", "."]).error, /cannot/);
+  assert.match(parseArgs(["--marketplace"]).error, /missing/);
+  assert.equal(main(["--dry-run"], { marketplaceDefault: true, homedir: () => home, stdout: sink, stderr: sink }), 0);
+  assert.match(output.join(""), /ospec-workflow\.git.*release/);
+  const deps = { marketplaceDefault: true, homedir: () => home, stdout: sink, stderr: sink };
+  output.length = 0;
+  assert.equal(main(["--dry-run", "--no-sdd"], deps), 0);
+  assert.match(output.join(""), /ospec-workflow\.git.*release/);
+  assert.equal(main(["--dry-run", "--marketplace", ".", "--no-sdd"], deps), 0);
+  assert.notEqual(main(["--dry-run", "--marketplace", ".", "--with-sdd"], deps), 0);
+  assert.deepEqual(fs.readdirSync(home), []);
+});

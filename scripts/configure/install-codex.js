@@ -30,7 +30,7 @@ const PHASE_MCP = "Registrar servidores MCP";
 
 function usage() {
   return (
-    "uso: install-codex [<destRepo>] [--dry-run] [--repair-config] [--no-validate] [--with-extras] [--with-sdd|--no-sdd] [--no-router] [--source <sourceRepo>] [--model <tier>=<modelo>] [--verbose]\n" +
+    "uso: install-codex [<destRepo>] [--native|--marketplace <directorio>] [--dry-run] [--repair-config] [--no-validate] [--with-extras] [--with-sdd|--no-sdd] [--no-router] [--source <sourceRepo>] [--model <tier>=<modelo>] [--verbose]\n" +
     "  --no-router      no escribe el router en AGENTS.md y quita el que escribió una instalación anterior\n" +
     "  --repair-config  solo instalación global: quita la asignación heredada exacta service_tier = \"default\" del nivel superior, con copia de seguridad y vuelta atrás\n" +
     "  --verbose        muestra el detalle (ficheros, salida de los validadores y de la CLI)\n" +
@@ -45,6 +45,11 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--dry-run") args.dryRun = true;
     else if (arg === "--native") args.native = true;
+    else if (arg === "--marketplace") {
+      const dir = argv[++i];
+      if (!dir || dir.startsWith("-")) return { error: "missing value for --marketplace" };
+      args.marketplace = dir;
+    }
     else if (arg === "--repair-config") args.repairConfig = true;
     else if (arg === "--no-validate") args.validate = false;
     else if (arg === "--with-extras") args.withExtras = true;
@@ -72,6 +77,8 @@ function parseArgs(argv) {
     return args;
   }
   [args.destRepo] = positional;
+  if (args.marketplace && args.withSdd) args.error = "--marketplace cannot be combined with --with-sdd. Usa --native --with-sdd.";
+  if (args.marketplace && (args.native || args.destRepo)) args.error = "--marketplace cannot be combined with --native or a repository";
   return args;
 }
 
@@ -1236,6 +1243,14 @@ function install(argv, deps = {}) {
       return 0;
     }
 
+    // Programmatic consumers of the native adapter keep their original API.
+    const nativeOptions = args.native || args.withSdd || args.noRouter || args.withExtras;
+    if (!isRepoInstall && (args.marketplace || (!nativeOptions && deps.marketplaceDefault))) {
+      return require("./codex-marketplace-install.js").installMarketplace({
+        args, deps, root: codexRoot, home: path.resolve(homedir()), source: sourceDir,
+        api: module.exports, reporter, repairMod: disableClaudeMod,
+      });
+    }
     const registersMcp = !args.dryRun && !isRepoInstall;
     reporter.plan([PHASE_BUILD, ...(!isRepoInstall && args.repairConfig ? [PHASE_REPAIR] : []), ...(registersMcp ? [PHASE_MCP] : []), PHASE_FILES]);
     reporter.begin(PHASE_BUILD);
@@ -1304,6 +1319,15 @@ function install(argv, deps = {}) {
       codexBin = codexBin || findCodexBinImpl();
       const mcpDefinitions = readCodexMcpDefinitions(sourceDir, fsImpl);
       if (!codexBin) {
+        if (deps.marketplaceDefault) {
+          const config = path.join(codexRoot, "config.toml");
+          const cache = path.join(codexRoot, "plugins/cache/ospec-tools/ospec-workflow");
+          // A cached copy alone cannot tell us whether Codex still loads it.
+          if (lstatIfExists(cache, fsImpl) || (lstatIfExists(config, fsImpl)?.isFile() &&
+              enabledPluginLine(fsImpl.readFileSync(config, "utf8"), "ospec-workflow@ospec-tools") >= 0)) {
+            throw new Error("No se puede confirmar que el plugin ospec-workflow esté inactivo. Añade la CLI de Codex al PATH antes de instalar los componentes nativos.");
+          }
+        }
         stdout.write(
           "aviso: no se encontró la CLI codex en el PATH; registra los MCP a mano:\n" +
             mcpDefinitions.map((server) =>
@@ -1311,6 +1335,11 @@ function install(argv, deps = {}) {
             ).join(""),
         );
       } else {
+        if (deps.marketplaceDefault) {
+          const { pluginRunner, installed } = require("./codex-marketplace-install.js");
+          const entry = installed(pluginRunner(codexBin, codexRoot, deps, module.exports));
+          if (entry?.enabled) throw new Error("Desactiva el plugin ospec-workflow antes de instalar los componentes nativos.");
+        }
         mcpMutationJournal = createMcpMutationJournal(codexBin, deps, stderr);
         const mcpExitCode = ensureCodexMcps(codexBin, mcpDefinitions, { ...deps, stdout, stderr, mcpMutationJournal });
         if (mcpExitCode !== 0) {
@@ -1470,15 +1499,6 @@ const main = withEngramStep("codex", install, {
   },
 });
 
-if (require.main === module) {
-  try {
-    process.exitCode = main(process.argv.slice(2), { engramStep: runEngramStep });
-  } catch (error) {
-    process.stderr.write(`${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
-
 module.exports = {
   usage,
   parseArgs,
@@ -1498,3 +1518,12 @@ module.exports = {
   createFilesystemTransaction,
   main,
 };
+
+if (require.main === module) {
+  try {
+    process.exitCode = main(process.argv.slice(2), { engramStep: runEngramStep, marketplaceDefault: true });
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = 1;
+  }
+}
