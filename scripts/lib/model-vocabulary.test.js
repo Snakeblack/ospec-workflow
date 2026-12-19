@@ -34,6 +34,11 @@ test("every host has one entry, and the tiers are the policy's", () => {
   assert.equal(SESSION_TIER, "session");
   // Only OpenCode lists its models from its CLI.
   assert.deepEqual(HOSTS.filter((host) => modelVocabulary(host).list), ["opencode"]);
+  // Only Claude, Codex and OpenCode carry an effort field in agent definitions (E1.171).
+  assert.deepEqual(
+    Object.fromEntries(HOSTS.filter((host) => modelVocabulary(host).agentEffortField).map((host) => [host, modelVocabulary(host).agentEffortField])),
+    { claude: "effort", codex: "model_reasoning_effort", opencode: "variant" },
+  );
   assert.ok(Object.isFrozen(modelVocabulary("antigravity").aliases));
 });
 

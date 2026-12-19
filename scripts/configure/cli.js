@@ -10,7 +10,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const { transform } = require("../lib/target-transform.js");
-const { validateSddModelPolicy, validateUserModels } = require("../lib/model-resolver.js");
+const { validateAgentProfile, validateSddModelPolicy, validateUserModels } = require("../lib/model-resolver.js");
 const { isWindowsInteropPath, resolveBinFromPath, resolveClaudeBin } = require("../lib/claude-bin.js");
 const { withTransientFsRetries, TRANSIENT_FS_CODES } = require("./install-engine.js");
 
@@ -620,7 +620,7 @@ function publishTransaction({ outDir, output, profile, validate, runValidator, o
   }
 }
 
-function runConfigure({ sourceDir, target, outDir, validate = true, withExtras = false, withSdd = false, runValidator = defaultRunValidator, operationObserver = () => {}, retryOptions = {}, userModels, prepareTree }) {
+function runConfigure({ sourceDir, target, outDir, validate = true, withExtras = false, withSdd = false, runValidator = defaultRunValidator, operationObserver = () => {}, retryOptions = {}, userModels, agentProfile, prepareTree }) {
   const profile = PROFILES[target];
   if (!profile) {
     throw new Error(`unknown target: ${target}`);
@@ -633,12 +633,20 @@ function runConfigure({ sourceDir, target, outDir, validate = true, withExtras =
   const policy = validateSddModelPolicy(models);
   if (!policy.valid) return { files: [], summary: [], exitCode: 1, validation: { status: 1, stdout: "", stderr: `invalid SDD model policy: ${JSON.stringify(policy.errors)}\n` } };
 
-  // Only an installer passes the user's assignment for this target: a plain
-  // build (dist/, CI, the published marketplace) never reads user config.
+  // Only an installer passes the user's assignment and active profile for this
+  // target: a plain build (dist/, CI, the published marketplace) never reads user config.
   const userPolicy = validateUserModels(userModels, target);
   if (!userPolicy.valid) return { files: [], summary: [], exitCode: 1, validation: { status: 1, stdout: "", stderr: `invalid user models: ${JSON.stringify(userPolicy.errors)}\n` } };
+  const profilePolicy = validateAgentProfile(agentProfile);
+  if (!profilePolicy.valid) return { files: [], summary: [], exitCode: 1, validation: { status: 1, stdout: "", stderr: `invalid agent profile: ${JSON.stringify(profilePolicy.errors)}\n` } };
 
-  const resolvedModels = userModels === undefined ? models : { ...models, userModels: { ...userModels } };
+  const resolvedModels = userModels === undefined && agentProfile === undefined
+    ? models
+    : {
+      ...models,
+      ...(userModels === undefined ? {} : { userModels: { ...userModels } }),
+      ...(agentProfile === undefined ? {} : { agentProfile: structuredClone(agentProfile) }),
+    };
 
   const output = transform({ files, profile, models: resolvedModels, withExtras, withSdd });
   const summary = output.files.map((file) => file.path);

@@ -1057,3 +1057,30 @@ test("the check step closes in the same call only while the rest is check eviden
   const conforming = recordImpact(impact, { kind: "adr", id: "0002", impact: "conforms", reason: "r" }).state;
   assert.strictEqual(command(conforming), "ospec check --change fix-it --close");
 });
+
+test("[REQ-idd-036] next forwards a saved user profile to worker and explorer delegation blocks (E1.171)", () => {
+  const bug = planned({ change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  const workerRes = nextForChange(bug, {
+    delegation: "auto",
+    workerFloor: "session",
+    workerProfile: { name: "rapido", model: "sonnet", effort: "medium" },
+  });
+  assert.strictEqual(workerRes.delegation.profile.saved_profile, "rapido");
+  assert.strictEqual(workerRes.delegation.profile.model, "sonnet");
+  assert.strictEqual(workerRes.delegation.profile.effort_floor, "medium");
+  assert.strictEqual(workerRes.delegation.profile.effort_cap, "xhigh");
+
+  const explorerRes = nextForProject([], {
+    projectFiles: ["src/cli.js"],
+    delegation: "auto",
+    explorerProfile: { name: "rapido", model: "haiku", effort: "low" },
+  });
+  assert.deepStrictEqual(explorerRes.delegation.profile, {
+    tier: "session",
+    effort_cap: "xhigh",
+    saved_profile: "rapido",
+    model: "haiku",
+    effort_floor: "low",
+    reason: "explorer: profile rapido (model haiku, effort floor low)",
+  });
+});

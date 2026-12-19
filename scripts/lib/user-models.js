@@ -13,6 +13,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { KNOWN_TIERS, SESSION_TIER, listHostModels, modelVocabulary, normalizeModel, unlistedModels } = require("./model-vocabulary.js");
+const { parseProfileFlag, prepareUserProfile } = require("./user-profiles.js");
 
 const ASSIGNABLE_HOSTS = ["claude", "codex", "opencode", "cursor", "vscode", "github-copilot", "antigravity"];
 // A model name is free text, as the host spells it, but one line of at most
@@ -175,11 +176,29 @@ function parseModelFlags(argv) {
 // name when the host cannot list them, is kept as written.
 function prepareUserModels(argv, host, { persist = true, ...options } = {}) {
   const flags = parseModelFlags(argv);
-  const result = { argv: flags.argv, userModels: {}, saved: null, warning: null, unassigned: [], unlisted: [], file: userModelsPath(options), error: flags.error };
-  if (flags.error) return result;
+  const profileFlag = parseProfileFlag(flags.argv);
+  const result = {
+    argv: profileFlag.argv,
+    userModels: {},
+    saved: null,
+    warning: null,
+    unassigned: [],
+    unlisted: [],
+    file: userModelsPath(options),
+    error: flags.error || profileFlag.error,
+  };
+  if (result.error) return result;
   const updates = Object.keys(flags.updates).length > 0;
   if (updates && !ASSIGNABLE_HOSTS.includes(host)) {
     result.error = `${host} hereda el modelo de la sesión: no admite modelos por tier`;
+    return result;
+  }
+  if (!ASSIGNABLE_HOSTS.includes(host)) return result;
+  // Validate `--profile` before writing models.yaml so an unknown profile
+  // never leaves a partial write behind.
+  const precheckProfile = prepareUserProfile(flags.argv, host, { ...options, persist: false, listing: null });
+  if (precheckProfile.error) {
+    result.error = precheckProfile.error;
     return result;
   }
   if (updates && persist) {
@@ -190,7 +209,7 @@ function prepareUserModels(argv, host, { persist = true, ...options } = {}) {
       return result;
     }
   }
-  if (!ASSIGNABLE_HOSTS.includes(host)) return result;
+  let listing;
   const { models, warning } = readUserModels(options);
   result.warning = warning;
   result.userModels = { ...(models[host] || {}) };
@@ -210,12 +229,20 @@ function prepareUserModels(argv, host, { persist = true, ...options } = {}) {
   // Claude and Antigravity fall back to the stable aliases in models.yaml.
   result.unassigned = host === "claude" || host === "antigravity" ? [] : KNOWN_TIERS.filter(tier => tier !== SESSION_TIER && !result.userModels[tier]);
   if (Object.keys(result.userModels).length) {
-    const listing = listHostModels(host, options);
+    listing = listHostModels(host, options);
     if (listing.models) {
       result.unlisted = unlistedModels(host, result.userModels, listing.models);
       for (const { tier } of result.unlisted) delete result.userModels[tier];
     }
   }
+  const profile = prepareUserProfile(flags.argv, host, { ...options, persist, ...(listing !== undefined ? { listing } : {}) });
+  if (profile.error) {
+    result.error = profile.error;
+    return result;
+  }
+  result.argv = profile.argv;
+  result.profile = profile;
+  if (profile.agentProfile) result.agentProfile = profile.agentProfile;
   return result;
 }
 

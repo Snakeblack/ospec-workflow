@@ -20,7 +20,7 @@
       "summary": "Deriva señales y obligaciones de un cambio, registra la evidencia observada y lo cierra.",
       "evidence": ["scripts/lib/idd-signals.js:4", "scripts/lib/idd-close.js:4"],
       "paths": ["scripts/lib/idd-*.js"],
-      "knowledge": { "adrs": ["0003", "0004", "0005", "0011", "0013", "0014", "0015", "0016", "0018"], "scenarios": ["deterministic-resume"] }
+      "knowledge": { "adrs": ["0003", "0004", "0005", "0011", "0013", "0014", "0015", "0016", "0018", "0019"], "scenarios": ["deterministic-resume"] }
     },
     {
       "id": "change-state",
@@ -48,7 +48,7 @@
       "summary": "Genera cada target desde la fuente canónica con una transformación pura.",
       "evidence": ["scripts/configure/cli.js:3", "scripts/lib/target-transform.js:9"],
       "paths": ["scripts/configure/**", "scripts/lib/target-*.js"],
-      "knowledge": { "adrs": ["0001", "0010", "0017"], "scenarios": ["offline-operation", "target-parity"], "constraints": ["architecture.deployment"] }
+      "knowledge": { "adrs": ["0001", "0010", "0017", "0019"], "scenarios": ["offline-operation", "target-parity"], "constraints": ["architecture.deployment"] }
     },
     {
       "id": "hooks",

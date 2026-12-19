@@ -121,3 +121,68 @@ test("the summary shows each tier's model and says how to assign the rest", () =
   assert.match(text, /Asigna un modelo a premium, default con --model <tier>=<modelo> o con npm run setup:tui; se guarda en \/h\/\.config\/ospec\/models\.yaml/);
   assert.match(text, /aviso: se ignora x/);
 });
+
+test("E1.171: a saved profile writes per-role model and supported effort fields across all 7 targets and --profile switches active", (t) => {
+  const { saveUserProfile, readUserProfiles } = require("../lib/user-profiles.js");
+  const agentProfile = {
+    explorer: { model: "role-exp", effort: "low" },
+    worker: { model: "role-work", effort: "medium" },
+    reviewers: { model: "role-rev", effort: "xhigh" },
+  };
+  for (const target of Object.keys(AGENT_DIRS)) {
+    const out = tempDir(t, `ospec-e1171-${target}-`);
+    const profileForTarget = target === "antigravity"
+      ? { explorer: { model: "flash", effort: "low" }, worker: { model: "gemini-4-concrete", effort: "medium" }, reviewers: { model: "pro", effort: "xhigh" } }
+      : agentProfile;
+    const result = runConfigure({ sourceDir: ROOT, target, outDir: out, validate: target !== "claude", withSdd: false, agentProfile: profileForTarget });
+    assert.equal(result.exitCode, 0, `${target}: ${result.validation?.stderr}`);
+    const dir = path.join(out, AGENT_DIRS[target]);
+    const ext = target === "codex" ? ".toml" : target === "claude" || target === "opencode" || target === "cursor" ? ".md" : ".agent.md";
+    const workerText = fs.readFileSync(path.join(dir, `idd-worker${ext}`), "utf8");
+    const reviewText = fs.readFileSync(path.join(dir, `review-trust${ext}`), "utf8");
+    if (target === "claude") {
+      assert.match(workerText, /^model: role-work$/m);
+      assert.match(workerText, /^effort: medium$/m);
+      assert.match(reviewText, /^model: role-rev$/m);
+      assert.match(reviewText, /^effort: xhigh$/m);
+    } else if (target === "codex") {
+      assert.match(workerText, /^model = "role-work"$/m);
+      assert.match(workerText, /^model_reasoning_effort = "medium"$/m);
+      assert.match(reviewText, /^model = "role-rev"$/m);
+      assert.match(reviewText, /^model_reasoning_effort = "xhigh"$/m);
+    } else if (target === "opencode") {
+      assert.match(workerText, /^model: role-work$/m);
+      assert.match(workerText, /^variant: medium$/m);
+      assert.match(reviewText, /^model: role-rev$/m);
+      assert.match(reviewText, /^variant: xhigh$/m);
+    } else if (target === "antigravity") {
+      assert.doesNotMatch(workerText, /^model:/m, "concrete model ID omitted in Antigravity");
+      assert.match(reviewText, /^model: pro$/m);
+      assert.doesNotMatch(reviewText, /^effort:/m);
+    } else {
+      assert.match(workerText, /^model:\s*"?role-work"?$/m, target);
+      assert.doesNotMatch(workerText, /^effort:/m, target);
+    }
+  }
+
+  // Installer accepts --profile <name>, persists active, and reports the Perfil row.
+  const home = tempDir(t, "ospec-e1171-home-");
+  saveUserProfile("rapido", { worker: { model: "sonnet", effort: "low" } }, { homedir: () => home, env: {} });
+  const out = [];
+  const stream = { write: (text) => out.push(String(text)) };
+  let seen;
+  const { reportModels } = require("./install-output.js");
+  const main = withEngramStep("cursor", (argv, deps) => {
+    seen = { argv, models: deps.models };
+    reportModels(deps.reporter, deps.models, "cursor");
+    return 0;
+  });
+  const code = main(["--profile", "rapido"], { homedir: () => home, stdout: stream, stderr: stream });
+  assert.equal(code, 0, out.join(""));
+  assert.deepEqual(seen.argv, []);
+  assert.equal(readUserProfiles({ homedir: () => home, env: {} }).active, "rapido");
+  assert.deepEqual(seen.models.agentProfile, { worker: { model: "sonnet" } });
+  const rendered = out.join("");
+  assert.match(rendered, /Perfil\s+rapido \(worker sonnet\)/);
+  assert.match(rendered, /no tiene campo de effort/);
+});

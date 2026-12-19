@@ -14,7 +14,8 @@
 // What each host takes as a model lives in model-vocabulary.js (E1.156): a
 // user's model the host cannot take is left out, never rejected.
 
-const { KNOWN_TIERS, SESSION_TIER, writableModel } = require("./model-vocabulary.js");
+const { KNOWN_TIERS, SESSION_TIER, modelVocabulary, writableModel } = require("./model-vocabulary.js");
+const { PROFILE_EFFORTS, PROFILE_ROLES, roleForAgent } = require("./user-profiles.js");
 
 const OMIT = Symbol("model-omit");
 const INHERIT = "inherit";
@@ -55,22 +56,7 @@ function sddAgentsByTier(agents) {
   return partition;
 }
 
-function resolveModel(agentName, target, models) {
-  if (!models || typeof models !== "object") {
-    return OMIT;
-  }
-
-  const agents = models.agents || {};
-  const tier = agents[agentName] || agents._default;
-
-  if (!tier) {
-    return OMIT;
-  }
-
-  const tierEntry = models.tiers && models.tiers[tier];
-  const base = tierEntry && typeof tierEntry === "object" ? tierEntry[target] : undefined;
-  const assigned = models.userModels && typeof models.userModels === "object" ? models.userModels[tier] : undefined;
-
+function resolveTierModel(base, assigned, target) {
   if (typeof assigned === "string" && assigned.trim()) {
     const model = writableModel(target, assigned);
     if (model === null) return OMIT;
@@ -89,6 +75,89 @@ function resolveModel(agentName, target, models) {
   }
 
   return base;
+}
+
+function resolveModel(agentName, target, models) {
+  if (!models || typeof models !== "object") {
+    return OMIT;
+  }
+
+  const agents = models.agents || {};
+  const tier = agents[agentName] || agents._default;
+
+  if (!tier) {
+    return OMIT;
+  }
+
+  const tierEntry = models.tiers && models.tiers[tier];
+  const base = tierEntry && typeof tierEntry === "object" ? tierEntry[target] : undefined;
+  const assigned = models.userModels && typeof models.userModels === "object" ? models.userModels[tier] : undefined;
+  const tierResult = resolveTierModel(base, assigned, target);
+
+  const role = roleForAgent(agentName);
+  const override = role && models.agentProfile && typeof models.agentProfile === "object" ? models.agentProfile[role] : undefined;
+  if (!override || (override.model === undefined && override.effort === undefined)) {
+    return tierResult;
+  }
+
+  const hasOverrideModel = typeof override.model === "string" && override.model.trim().length > 0;
+  let modelValue;
+  if (hasOverrideModel) {
+    modelValue = writableModel(target, override.model);
+  } else if (tierResult !== OMIT) {
+    modelValue = typeof tierResult === "object" && !Array.isArray(tierResult) ? tierResult.model : tierResult;
+  }
+
+  const extra = {};
+  if (tierResult !== OMIT && typeof tierResult === "object" && !Array.isArray(tierResult)) {
+    for (const [key, value] of Object.entries(tierResult)) {
+      if (key !== "model") extra[key] = value;
+    }
+  } else if (hasOverrideModel && modelValue !== null && base && typeof base === "object" && !Array.isArray(base)) {
+    for (const [key, value] of Object.entries(base)) {
+      if (key !== "model") extra[key] = value;
+    }
+  }
+
+  if (typeof override.effort === "string" && override.effort.trim()) {
+    const effortField = modelVocabulary(target).agentEffortField;
+    if (effortField) extra[effortField] = override.effort.trim();
+  }
+
+  if (Object.keys(extra).length > 0) {
+    return modelValue !== undefined && modelValue !== null ? { ...extra, model: modelValue } : extra;
+  }
+  return modelValue !== undefined && modelValue !== null ? modelValue : OMIT;
+}
+
+// Structural validation for an active saved profile's per-role overrides
+// passed into the generator by an installer (E1.171).
+function validateAgentProfile(agentProfile) {
+  if (agentProfile === undefined) return { valid: true, errors: [] };
+  if (!agentProfile || typeof agentProfile !== "object" || Array.isArray(agentProfile)) {
+    return { valid: false, errors: [{ code: "invalid-agent-profile" }] };
+  }
+  const errors = [];
+  for (const [role, entry] of Object.entries(agentProfile)) {
+    if (!PROFILE_ROLES.includes(role)) {
+      errors.push({ code: "unknown-role", role });
+      continue;
+    }
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      errors.push({ code: "invalid-role-entry", role });
+      continue;
+    }
+    for (const key of Object.keys(entry)) {
+      if (key !== "model" && key !== "effort") errors.push({ code: "unknown-field", role, field: key });
+    }
+    if (entry.model !== undefined && (typeof entry.model !== "string" || !entry.model.trim())) {
+      errors.push({ code: "invalid-model", role });
+    }
+    if (entry.effort !== undefined && (typeof entry.effort !== "string" || !PROFILE_EFFORTS.includes(entry.effort))) {
+      errors.push({ code: "invalid-effort", role, effort: entry.effort });
+    }
+  }
+  return { valid: errors.length === 0, errors };
 }
 
 // The shape of the user's assignment, the same on every host: a model name the
@@ -120,6 +189,7 @@ function validateSddModelPolicy(models) {
 
 module.exports = {
   resolveModel,
+  validateAgentProfile,
   validateSddModelPolicy,
   validateUserModels,
   sddAgentsByTier,

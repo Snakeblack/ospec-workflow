@@ -5,6 +5,7 @@ const test = require("node:test");
 
 const {
   resolveModel,
+  validateAgentProfile,
   validateSddModelPolicy,
   validateUserModels,
   REQUIRED_SDD_AGENTS,
@@ -163,4 +164,48 @@ test("canonical validator reports structural errors without pinning configurable
   assert.ok(!mapped.errors.some(error => error.agent === "idd-worker" || error.tier === "session"));
   assert.ok(mapped.errors.some(error => error.code === "unknown-tier" && error.agent === "other"));
   assert.ok(mapped.errors.some(error => error.code === "unknown-tier" && error.tier === "inherit"));
+});
+
+test("agentProfile overrides per role across hosts, preserving effort fields where supported (E1.171)", () => {
+  const models = {
+    agents: { "idd-explorer": "session", "idd-worker": "session", "review-trust": "premium", "sdd-apply": "default", _default: "default" },
+    tiers: {
+      premium: { claude: "opus", antigravity: "pro", codex: { model_reasoning_effort: "high", model_verbosity: "medium" } },
+      default: { claude: "sonnet" },
+      session: { claude: "inherit", antigravity: "inherit" },
+    },
+    agentProfile: {
+      explorer: { model: "haiku", effort: "low" },
+      worker: { effort: "medium" },
+      reviewers: { model: "sonnet", effort: "xhigh" },
+    },
+  };
+  assert.deepEqual(resolveModel("idd-explorer", "claude", models), { effort: "low", model: "haiku" });
+  assert.deepEqual(resolveModel("idd-worker", "claude", models), { effort: "medium" });
+  assert.deepEqual(resolveModel("review-trust", "claude", models), { effort: "xhigh", model: "sonnet" });
+  assert.equal(resolveModel("sdd-apply", "claude", models), "sonnet", "non-role agents keep their tier");
+
+  const effortOnly = { ...models, agentProfile: { reviewers: { effort: "high" } } };
+  assert.deepEqual(resolveModel("review-trust", "claude", effortOnly), { effort: "high", model: "opus" });
+
+  assert.deepEqual(resolveModel("idd-worker", "codex", models), { model_reasoning_effort: "medium" });
+  assert.deepEqual(resolveModel("review-trust", "codex", models), { model_reasoning_effort: "xhigh", model_verbosity: "medium", model: "sonnet" });
+  assert.deepEqual(resolveModel("idd-explorer", "opencode", models), { variant: "low", model: "haiku" });
+  assert.deepEqual(resolveModel("idd-worker", "opencode", models), { variant: "medium" });
+
+  assert.equal(resolveModel("idd-explorer", "cursor", models), "haiku");
+  assert.equal(resolveModel("idd-worker", "cursor", models), OMIT);
+
+  const agy = { ...models, agentProfile: { reviewers: { model: "gemini-4-neon", effort: "high" }, explorer: { model: "FLASH_LITE", effort: "low" } } };
+  assert.equal(resolveModel("review-trust", "antigravity", agy), OMIT);
+  assert.equal(resolveModel("idd-explorer", "antigravity", agy), "flash_lite");
+});
+
+test("validateAgentProfile accepts valid per-role overrides and rejects max or unknown roles", () => {
+  assert.deepEqual(validateAgentProfile(undefined), { valid: true, errors: [] });
+  assert.deepEqual(validateAgentProfile({ worker: { model: "sonnet", effort: "xhigh" }, reviewers: { effort: "high" } }), { valid: true, errors: [] });
+  assert.equal(validateAgentProfile({ worker: { effort: "max" } }).valid, false);
+  assert.equal(validateAgentProfile({ unknown: { effort: "low" } }).valid, false);
+  assert.equal(validateAgentProfile({ worker: { extra: "x" } }).valid, false);
+  assert.equal(validateAgentProfile([]).valid, false);
 });

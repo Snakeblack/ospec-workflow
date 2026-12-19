@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.0] - 2026-12-19
+
+### Added
+- Perfiles de configuración guardados por usuario desde la TUI con el modelo y el effort de cada agente; «inferido», la elección de la sesión de E1.170, es el valor por defecto (agent-profiles-tui)
+  - **Almacenamiento**: los perfiles viven en `~/.config/ospec/profiles.yaml` (`scripts/lib/user-profiles.js`), sin tocar `models.yaml`. Los nombres son `kebab-case` (1–32 caracteres), `inferido` es reservado y cada perfil fija modelo y effort (`low`, `medium`, `high` o `xhigh`, nunca `max`) o `inferido` por rol (`explorer`, `worker`, `reviewers`) como suelo escalable hasta `xhigh`.
+  - **En ejecución**: `ospec next` y `ospec review` devuelven `saved_profile`, `model` y `effort_floor` junto a `tier` y `effort_cap: xhigh` (fuera de `request_digest`) cuando el perfil activo fija ese rol; con `inferido` o sin perfil rige ADR 0018 sin cambios.
+  - **TUI e instaladores**: la TUI (`npm run setup:tui`, `internal/installer/` y el adaptador `scripts/configure/installer-adapter.js` con el subcomando `profile`) permite crear, editar, activar y borrar perfiles por teclado, y los siete instaladores aceptan `--profile <nombre>`. El generador escribe el modelo y el campo nativo de effort según `model-vocabulary.js` (`effort` en Claude, `model_reasoning_effort` en Codex, `variant` en OpenCode) y omite con aviso modelos no listados o hosts sin campo de effort.
+  - **Diagnóstico y arquitectura**: `ospec doctor` muestra el perfil activo y avisa en inglés ante ficheros inválidos, modelos no listados o hosts sin campo de effort. ADR 0019 enmienda el ADR 0018 y actualiza REQ-idd-036.
+
+**Verificación directa**: `node scripts/check.js` (5592 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release 7e8bfe418d4988aff889f2426249cdda2af49d47` y gate de Go (`gofmt -l cmd internal`, `go test ./... && go vet ./...`).
+
 ## [2.217.0] - 2026-12-19
 
 ### Added

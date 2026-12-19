@@ -38,6 +38,42 @@ type Plan struct {
 	// why an existing one was ignored.
 	ModelsFile string `json:"modelsFile"`
 	Warning    string `json:"warning"`
+	// Saved agent profiles (E1.171): stored in profiles.yaml beside models.yaml.
+	ProfilesFile    string        `json:"profilesFile,omitempty"`
+	ProfilesWarning string        `json:"profilesWarning,omitempty"`
+	ActiveProfile   string        `json:"activeProfile,omitempty"`
+	ProfileRoles    []ProfileRole `json:"profileRoles,omitempty"`
+	ProfileEfforts  []string      `json:"profileEfforts,omitempty"`
+	Profiles        []Profile     `json:"profiles,omitempty"`
+}
+
+// ProfileRole describes one configurable role in an agent profile.
+type ProfileRole struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Description string `json:"description"`
+}
+
+// RoleConfig holds the floor model and effort for a role; empty means inferido.
+type RoleConfig struct {
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+}
+
+// Profile is one saved agent profile (or the reserved builtin "inferido").
+type Profile struct {
+	Name    string                `json:"name"`
+	Builtin bool                  `json:"builtin,omitempty"`
+	Roles   map[string]RoleConfig `json:"roles,omitempty"`
+}
+
+// ProfileRequest mutates profiles.yaml via `installer-adapter.js profile`.
+type ProfileRequest struct {
+	Version  int                   `json:"version,omitempty"`
+	Action   string                `json:"action"`
+	Name     string                `json:"name"`
+	Roles    map[string]RoleConfig `json:"roles,omitempty"`
+	Activate bool                  `json:"activate,omitempty"`
 }
 
 // Package is an optional install package (SDD mode, extras); the adapter maps
@@ -71,6 +107,7 @@ type InstallRequest struct {
 	Target   string            `json:"target"`
 	Models   map[string]string `json:"models,omitempty"`
 	Packages []string          `json:"packages,omitempty"`
+	Profile  string            `json:"profile,omitempty"`
 }
 
 // Plan requests a read-only adapter plan and validates its protocol version.
@@ -86,6 +123,29 @@ func (c *Client) Plan(ctx context.Context) (Plan, error) {
 	}
 	if plan.Version != protocolVersion {
 		return Plan{}, fmt.Errorf("installer plan: unsupported protocol version %d", plan.Version)
+	}
+	return plan, nil
+}
+
+// Profile applies a save, activate or delete operation on profiles.yaml and
+// returns the refreshed plan from the adapter.
+func (c *Client) Profile(ctx context.Context, request ProfileRequest) (Plan, error) {
+	request.Version = protocolVersion
+	payload, err := json.Marshal(request)
+	if err != nil {
+		return Plan{}, fmt.Errorf("installer profile: encode request: %w", err)
+	}
+	var stdout, stderr bytes.Buffer
+	code, runErr := c.run(ctx, []string{"profile"}, payload, &stdout, &stderr)
+	if runErr != nil || code != 0 {
+		return Plan{}, processError("profile", code, runErr, stderr.String())
+	}
+	var plan Plan
+	if err := json.Unmarshal(stdout.Bytes(), &plan); err != nil {
+		return Plan{}, fmt.Errorf("installer profile: decode response: %w", err)
+	}
+	if plan.Version != protocolVersion {
+		return Plan{}, fmt.Errorf("installer profile: unsupported protocol version %d", plan.Version)
 	}
 	return plan, nil
 }

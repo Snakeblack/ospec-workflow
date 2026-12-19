@@ -1297,7 +1297,7 @@ function install(argv, deps = {}) {
     const withSdd = resolveWithSdd(args, () => previousInstallHasSdd(isRepoInstall
       ? { agentDirs: [path.join(codexRoot, "agents")], fs: fsImpl }
       : { manifestRoots: [codexRoot], fs: fsImpl }));
-    const result = runConfigureImpl({ sourceDir, target: "codex", outDir, validate: args.validate, withExtras: Boolean(args.withExtras), withSdd, userModels: deps.models?.userModels });
+    const result = runConfigureImpl({ sourceDir, target: "codex", outDir, validate: args.validate, withExtras: Boolean(args.withExtras), withSdd, userModels: deps.models?.userModels, ...(deps.models?.agentProfile ? { agentProfile: deps.models.agentProfile } : {}) });
     if (reportBuildFailure(reporter, result)) return result.exitCode;
     if (deps.models) reportModels(reporter, deps.models, "codex");
     reporter.set("Destino", isRepoInstall ? path.dirname(codexRoot) : codexRoot);

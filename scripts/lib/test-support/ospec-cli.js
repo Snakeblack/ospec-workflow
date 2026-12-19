@@ -35,8 +35,11 @@ function ospecWith(env, root, ...args) {
   return { code: result.status, stdout: result.stdout, stderr: result.stderr, json };
 }
 
+const EMPTY_PROFILES_FILE = path.join(os.tmpdir(), "ospec-cli-no-user-profiles.yaml");
+
 function ospec(root, ...args) {
-  return ospecWith(process.env, root, ...args);
+  // Isolate user profiles without changing XDG_CONFIG_HOME (which git reads).
+  return ospecWith({ ...process.env, OSPEC_PROFILES_FILE: EMPTY_PROFILES_FILE }, root, ...args);
 }
 
 // A gate step: its action and gate; the literal command it carries (E1.45) is
@@ -246,7 +249,10 @@ const PAGES_TEST = [
 // A project whose only check runs its tests, as a bench project has. Its
 // `node --test` runs outside this runner: NODE_TEST_CONTEXT would make it report
 // to the parent and exit 0 on a failing test.
-const OWN_TEST_ENV = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT"));
+const OWN_TEST_ENV = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT")),
+  OSPEC_PROFILES_FILE: EMPTY_PROFILES_FILE,
+};
 
 function chain(root, ...args) {
   return ospecWith(OWN_TEST_ENV, root, ...args);

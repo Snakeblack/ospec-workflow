@@ -650,3 +650,28 @@ test("Antigravity: a model outside the aliases ospec knows is a warning with the
   assert.equal(find(result, "antigravity", "models", "cheap"), undefined);
   assert.equal(result.exit_code, 0);
 });
+
+test("active profile warns on hosts without an effort field and on unlisted or non-alias models (E1.171)", async (t) => {
+  const env = setup(t);
+  for (const target of ["antigravity", "cursor", "codex"]) install(env.home, target);
+  write(
+    path.join(env.home, ".config", "ospec", "profiles.yaml"),
+    "active: custom\nprofiles:\n  custom:\n    worker:\n      model: gemini-4-neon\n      effort: high\n",
+  );
+  const result = await doctor(env);
+  assert.equal(find(result, "runtime", "profile").detail, "active: custom");
+
+  const agyRole = find(result, "antigravity", "profile", "worker");
+  assert.equal(agyRole.status, "warn");
+  assertActionable(agyRole, "antigravity profile model");
+  assert.match(agyRole.cause, /not an alias either/);
+
+  for (const target of ["antigravity", "cursor"]) {
+    const effortWarn = find(result, target, "profile", "effort");
+    assert.equal(effortWarn.status, "warn", target);
+    assertActionable(effortWarn, `${target} profile effort`);
+    assert.match(effortWarn.cause, /does not support an effort field/);
+  }
+  assert.equal(find(result, "codex", "profile", "effort"), undefined, "Codex supports model_reasoning_effort");
+  assert.equal(find(result, "codex", "profile").status, "info");
+});

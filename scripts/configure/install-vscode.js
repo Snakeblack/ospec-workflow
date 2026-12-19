@@ -185,7 +185,7 @@ function install(argv = process.argv.slice(2), deps = {}) {
   let result;
   try {
     const outDir = dryRunRoot ? path.join(dryRunRoot, "vscode") : pluginDir;
-    result = runConfigureImpl({ sourceDir, target: "vscode", outDir, validate: args.validate, withExtras: Boolean(args.withExtras), withSdd, prepareTree, userModels: deps.models?.userModels });
+    result = runConfigureImpl({ sourceDir, target: "vscode", outDir, validate: args.validate, withExtras: Boolean(args.withExtras), withSdd, prepareTree, userModels: deps.models?.userModels, ...(deps.models?.agentProfile ? { agentProfile: deps.models.agentProfile } : {}) });
   } finally {
     if (dryRunRoot) fsImpl.rmSync(dryRunRoot, { recursive: true, force: true });
   }

@@ -42,19 +42,29 @@ risk `high` raises to `premium`. Its `effort_cap` is the highest effort,
 always `xhigh`. Raising the risk with `ospec record risk` raises the tier
 for every agent of the change.
 
+When the user activates a saved profile (`saved_profile`, from
+`~/.config/ospec/profiles.yaml` instead of the default `inferido`), `profile`
+may also carry `model` and `effort_floor` for that role (`explorer`, `worker`
+or reviewers). Both are floors: launch with at least that model (still never
+below `tier`) and at least `effort_floor`, scaling up to `effort_cap` when
+the task needs it.
+
 Within those bounds you pick the model and the effort, since you know the
 task and the CLI only knows its size: a short mechanical build or one file
 to read needs less than a subtle algorithm or a security boundary.
 
-- Model: the host's model for `tier` (in Claude `opus` for `premium`, unless
-  the user assigned it another), or a higher tier the task needs. With tier
-  `session` any model fits, even one below yours: name the one the task
+- Model: `profile.model` when set (or a higher tier if risk or the task needs
+  it), otherwise the host's model for `tier` (in Claude `opus` for `premium`,
+  unless the user assigned it another), or a higher tier the task needs. With
+  tier `session` any model fits, even one below yours: name the one the task
   needs, since giving none runs the agent on yours.
 - Effort: what the task needs, up to `effort_cap`, even below your own;
-  never `max`.
+  never `max`; when `effort_floor` is set, never below it.
 - Tell the user in one line, as you launch it, the agent, its model, its
   effort and why.
-- A host that sets neither at launch launches the agent as defined.
+- A host that sets neither at launch launches the agent as defined (the
+  installer writes what the active profile fixes and the host supports;
+  switching profiles requires reinstalling on those hosts).
 
 ## What stays with you
 

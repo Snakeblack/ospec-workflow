@@ -15,7 +15,12 @@ var (
 	stepStyle  = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#946000", Dark: "#E8B86D"})
 )
 
-const modelHelp = "↑/↓ tier · Escribir modelo · Retroceso borrar · Ctrl+U vaciar · Enter revisar · Esc atrás · Ctrl+C salir"
+const (
+	modelHelp       = "↑/↓ tier · Escribir modelo · Retroceso borrar · Ctrl+U vaciar · Enter revisar · Esc atrás · Ctrl+C salir"
+	profilesHelp    = "↑/↓ mover · Enter activar · n nuevo · e editar · d borrar · Esc atrás · q salir"
+	profileNameHelp = "Escribir nombre (kebab-case) · Retroceso borrar · Enter editar roles · Esc atrás · Ctrl+C salir"
+	profileEditHelp = "↑/↓ campo · Escribir modelo · ←/→ effort · Ctrl+U inferido · Enter guardar · Esc cancelar · Ctrl+C salir"
+)
 
 func wrappedHelpLines(hint string, width int) []string {
 	lines := []string{}
@@ -43,12 +48,22 @@ func (m Model) View() string {
 		return m.reviewView()
 	case installingScreen:
 		return m.frame("Instalando…", "Tu configuración está en camino.", []string{focusStyle.Render("◌ Instalación en curso")}, "", 3)
+	case profilesScreen:
+		return m.profilesView()
+	case profileNameScreen:
+		return m.profileNameView()
+	case profileEditScreen:
+		return m.profileEditView()
 	default:
-		body := []string{m.option("Configurar un destino", "", true)}
-		hint := "Enter continuar · q salir"
+		body := []string{}
+		hint := "↑/↓ mover · Enter continuar · q salir"
 		if len(m.plan.Targets) == 0 {
-			body = []string{"No hay destinos disponibles."}
-			hint = "q salir"
+			body = append(body, "No hay destinos disponibles.")
+			body = append(body, m.option("Perfiles de agentes", "Activo: "+m.activeProfileName(), m.menuIndex == 1))
+			hint = "↑/↓ mover · Enter continuar · q salir"
+		} else {
+			body = append(body, m.option("Configurar un destino", "", m.menuIndex == 0))
+			body = append(body, m.option("Perfiles de agentes", "Activo: "+m.activeProfileName(), m.menuIndex == 1))
 		}
 		return m.frame("Tu flujo, a tu manera.", "Configura el entorno de tus agentes.", body, hint, 0)
 	}
@@ -68,10 +83,10 @@ func (m Model) frame(title, subtitle string, body []string, hint string, step in
 	}
 	available := max(1, width-2*inset)
 	brand := focusStyle.Render("╰┬╯ ospec") + mutedStyle.Render(" / setup")
-	progress := []string{"Inicio", "01 Destino", "02 Configuración", "03 Instalación"}[step]
+	progress := []string{"Inicio", "01 Destino", "02 Configuración", "03 Instalación", "Perfiles"}[step]
 	if width < 40 {
 		brand = focusStyle.Render("╰┬╯ ospec")
-		progress = []string{"Inicio", "01 Destino", "02 Config.", "03 Instalar"}[step]
+		progress = []string{"Inicio", "01 Destino", "02 Config.", "03 Instalar", "Perfiles"}[step]
 	}
 	lines := []string{brand + "  " + stepStyle.Render(progress), mutedStyle.Render(strings.Repeat("─", available)), titleStyle.Render(title)}
 	if subtitle != "" {
@@ -107,16 +122,30 @@ func (m Model) option(label, detail string, selected bool) string {
 	return text
 }
 
+func (m Model) availableWidth() int {
+	width := m.width
+	if width <= 0 {
+		width = 80
+	}
+	width = min(width, 88)
+	if width < 40 {
+		return max(1, width-2)
+	}
+	return max(1, width-4)
+}
+
 // Derive the visible window from focus rather than maintaining a second cursor.
 func (m Model) window(total, focus int) (int, int) {
 	rows := max(1, m.height-12)
-	if m.screen == modelsScreen {
+	avail := m.availableWidth()
+	switch m.screen {
+	case modelsScreen:
 		// Reserve the wrapped help, the file note and an optional warning.
-		width := max(1, min(m.width, 88)-4)
-		if m.width < 40 {
-			width = max(1, m.width-2)
-		}
-		rows = max(1, m.height-10-len(wrappedHelpLines(modelHelp, width)))
+		rows = max(1, (m.height-10-len(wrappedHelpLines(modelHelp, avail)))/2)
+	case profilesScreen:
+		rows = max(1, m.height-11-len(wrappedHelpLines(profilesHelp, avail)))
+	case profileEditScreen:
+		rows = max(1, m.height-10-len(wrappedHelpLines(profileEditHelp, avail)))
 	}
 	if m.height <= 0 {
 		rows = 12
@@ -193,6 +222,13 @@ func (m Model) reviewView() string {
 			lines = append(lines, "  "+line)
 		}
 	}
+	if m.plan.ActiveProfile != "" {
+		profileDesc := m.activeProfileName()
+		if profileDesc == inferredProfile {
+			profileDesc += " (la sesión elige)"
+		}
+		lines = append(lines, "  "+fmt.Sprintf("%-8s %s", "perfil", profileDesc))
+	}
 	hint := "←/→ elegir · Enter confirmar · Esc atrás · q salir"
 	if len(m.plan.Packages) > 0 {
 		lines = append(lines, "", mutedStyle.Render("Paquetes opcionales"))
@@ -210,6 +246,123 @@ func (m Model) reviewView() string {
 	}
 	lines = append(lines, "", m.option("Volver", "", m.reviewBackFocused)+"    "+m.option("Instalar", "", !m.reviewBackFocused))
 	return m.frame("Revisar instalación", target.Label, lines, hint, 3)
+}
+
+func (m Model) profilesView() string {
+	lines := []string{}
+	active := m.activeProfileName()
+	start, end := m.window(len(m.plan.Profiles), m.profileIndex)
+	for i := start; i < end; i++ {
+		item := m.plan.Profiles[i]
+		label := item.Name
+		if item.Name == active {
+			label += " [activo]"
+		}
+		detail := profileSummaryText(item, m.plan.ProfileRoles)
+		lines = append(lines, m.option(label, detail, i == m.profileIndex))
+	}
+	if end-start < len(m.plan.Profiles) {
+		lines = append(lines, windowNote(start, end, len(m.plan.Profiles)))
+	}
+	if m.profileError != "" {
+		lines = append(lines, "", stepStyle.Render("error: "+m.profileError))
+	} else if m.profileStatus != "" {
+		lines = append(lines, "", focusStyle.Render(m.profileStatus))
+	}
+	if m.plan.ProfilesWarning != "" {
+		lines = append(lines, "", stepStyle.Render("aviso: "+m.plan.ProfilesWarning))
+	}
+	if m.plan.ProfilesFile != "" {
+		lines = append(lines, "", mutedStyle.Render("Se guarda en "+m.plan.ProfilesFile))
+	}
+	return m.frame("Perfiles de agentes", "Por defecto «inferido»: la sesión elige dentro del tier mínimo y tope xhigh.", lines, profilesHelp, 4)
+}
+
+func (m Model) profileNameView() string {
+	lines := []string{
+		m.option("Nombre", m.profileNameInput+"▏", true),
+		"    " + mutedStyle.Render("minúsculas, números y guiones (1–32); «inferido» es reservado"),
+	}
+	if m.profileError != "" {
+		lines = append(lines, "", stepStyle.Render("error: "+m.profileError))
+	}
+	return m.frame("Nuevo perfil", "Elige un identificador corto en kebab-case.", lines, profileNameHelp, 4)
+}
+
+func (m Model) profileEditView() string {
+	type fieldRow struct {
+		label  string
+		value  string
+		active bool
+	}
+	rows := []fieldRow{}
+	for idx, role := range m.plan.ProfileRoles {
+		cfg := m.profileDraft[role.ID]
+		modelIdx := idx * 2
+		effortIdx := modelIdx + 1
+
+		modelVal := cfg.Model
+		if modelIdx == m.profileFieldIndex {
+			modelVal += "▏"
+		}
+		if strings.TrimSpace(cfg.Model) == "" {
+			modelVal += mutedStyle.Render(" " + inferredProfile)
+		}
+		rows = append(rows, fieldRow{
+			label:  fmt.Sprintf("%-10s modelo", role.ID),
+			value:  modelVal,
+			active: modelIdx == m.profileFieldIndex,
+		})
+
+		effortVal := cfg.Effort
+		if effortVal == "" {
+			effortVal = inferredProfile
+		}
+		rows = append(rows, fieldRow{
+			label:  fmt.Sprintf("%-10s effort", role.ID),
+			value:  "< " + effortVal + " >",
+			active: effortIdx == m.profileFieldIndex,
+		})
+	}
+
+	lines := []string{}
+	start, end := m.window(len(rows), m.profileFieldIndex)
+	for i := start; i < end; i++ {
+		lines = append(lines, m.option(rows[i].label, rows[i].value, rows[i].active))
+	}
+	if end-start < len(rows) {
+		lines = append(lines, windowNote(start, end, len(rows)))
+	}
+	if m.profileError != "" {
+		lines = append(lines, "", stepStyle.Render("error: "+m.profileError))
+	}
+	return m.frame("Perfil: "+m.profileEditingName, "Fija modelo y effort como suelo (nunca max) o deja «inferido».", lines, profileEditHelp, 4)
+}
+
+func profileSummaryText(item Profile, roles []ProfileRole) string {
+	if item.Builtin || item.Name == inferredProfile {
+		return "por defecto · la sesión elige"
+	}
+	parts := []string{}
+	for _, role := range roles {
+		cfg := item.Roles[role.ID]
+		if cfg.Model == "" && cfg.Effort == "" {
+			continue
+		}
+		m := cfg.Model
+		if m == "" {
+			m = inferredProfile
+		}
+		e := cfg.Effort
+		if e == "" {
+			e = inferredProfile
+		}
+		parts = append(parts, fmt.Sprintf("%s:%s/%s", role.ID, m, e))
+	}
+	if len(parts) == 0 {
+		return "todo inferido"
+	}
+	return strings.Join(parts, " · ")
 }
 
 // emptyLabel says what an unassigned tier does: Claude's alias, or inherit.

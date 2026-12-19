@@ -43,3 +43,47 @@ func TestClientRejectsAnotherProtocolVersion(t *testing.T) {
 		t.Fatal("a v2 plan must be rejected")
 	}
 }
+
+func TestClientProfileRoundTripAndInstallForwardsProfile(t *testing.T) {
+	c := NewClient("C:/repo")
+	c.Run = func(_ context.Context, _ string, args []string, _ string, input []byte, out, _ io.Writer) (int, error) {
+		switch args[1] {
+		case "profile":
+			var req ProfileRequest
+			if err := json.Unmarshal(input, &req); err != nil {
+				t.Fatal(err)
+			}
+			if req.Version != 3 || req.Action != "save" || req.Name != "rapido" || !req.Activate || req.Roles["worker"].Effort != "low" {
+				t.Fatalf("profile req=%#v", req)
+			}
+			_, _ = out.Write([]byte(`{"version":3,"activeProfile":"rapido","profiles":[{"name":"inferido","builtin":true},{"name":"rapido","roles":{"worker":{"model":"sonnet","effort":"low"}}}],"targets":[]}`))
+			return 0, nil
+		case "install":
+			var req InstallRequest
+			if err := json.Unmarshal(input, &req); err != nil {
+				t.Fatal(err)
+			}
+			if req.Profile != "rapido" {
+				t.Fatalf("expected profile rapido, got %#v", req)
+			}
+			return 0, nil
+		}
+		t.Fatalf("unexpected args=%v", args)
+		return 1, nil
+	}
+	plan, err := c.Profile(context.Background(), ProfileRequest{
+		Action:   "save",
+		Name:     "rapido",
+		Activate: true,
+		Roles:    map[string]RoleConfig{"worker": {Model: "sonnet", Effort: "low"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.ActiveProfile != "rapido" || len(plan.Profiles) != 2 {
+		t.Fatalf("plan=%#v", plan)
+	}
+	if _, err := c.Install(context.Background(), InstallRequest{Target: "claude", Profile: "rapido"}, &bytes.Buffer{}, nil); err != nil {
+		t.Fatal(err)
+	}
+}

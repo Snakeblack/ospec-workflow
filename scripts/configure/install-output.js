@@ -21,6 +21,7 @@ const { TARGET_APPS } = require("./install-engine.js");
 const { KNOWN_TIERS, SESSION_TIER } = require("../lib/model-resolver.js");
 const { knownAlias, modelVocabulary, writableModel } = require("../lib/model-vocabulary.js");
 const { unlistedNotice } = require("../lib/user-models.js");
+const { INFERRED_PROFILE, PROFILE_ROLES, unlistedProfileNotice, unsupportedEffortNotice } = require("../lib/user-profiles.js");
 
 const VERBOSE_FLAG = "--verbose";
 
@@ -29,7 +30,7 @@ const PHASE_BUILD = "Generar y validar";
 const PHASE_FILES = "Instalar ficheros";
 const DRY_RUN_ROW = "simulación (--dry-run): no se ha escrito nada en el destino";
 // Summary rows print in this order whatever order the installer sets them in.
-const ROW_ORDER = ["Modo", "Destino", "Plugin", "Publicación", "Ficheros", "Paquetes", "Modelos"];
+const ROW_ORDER = ["Modo", "Destino", "Plugin", "Publicación", "Ficheros", "Paquetes", "Modelos", "Perfil"];
 
 function formatSeconds(milliseconds) {
   return `${(Math.max(0, milliseconds) / 1000).toFixed(1).replace(".", ",")} s`;
@@ -209,9 +210,32 @@ function aliasNotice(host, tier, model) {
     : `${model} (tier ${tier}) no está entre los alias de ${app} que conoce ospec (${aliases.join(", ")}): se escribe, pero ${app} puede no resolverlo. Si no lo resuelve, asigna otro con --model ${tier}=<alias>.`;
 }
 
-// The models of each tier (E4.12) as the generator writes them: the user's
-// assignment, or what an unassigned tier, or one whose model the host cannot
-// take, does on this host.
+function profileAliasNotice(host, profileName, role, model) {
+  const { aliases } = modelVocabulary(host);
+  if (!aliases || knownAlias(host, model)) return null;
+  const app = TARGET_APPS[host] || host;
+  return writableModel(host, model) === null
+    ? `${model} (perfil ${profileName}, rol ${role}) no tiene forma de alias de ${app}, así que no se escribe: los agentes de ese rol usan el modelo de la sesión. Cámbialo en npm run setup:tui o usa --profile ${INFERRED_PROFILE}.`
+    : `${model} (perfil ${profileName}, rol ${role}) no está entre los alias de ${app} que conoce ospec (${aliases.join(", ")}): se escribe, pero ${app} puede no resolverlo. Cámbialo en npm run setup:tui si falla.`;
+}
+
+function formatProfileSummary(profile, host) {
+  if (!profile || profile.name === INFERRED_PROFILE) return `${INFERRED_PROFILE} (la sesión elige)`;
+  const parts = [];
+  for (const role of PROFILE_ROLES) {
+    const entry = profile.agentProfile?.[role];
+    if (!entry) continue;
+    const fields = [];
+    if (entry.model) fields.push(writableModel(host, entry.model) || "heredado");
+    if (entry.effort) fields.push(`effort ${entry.effort}`);
+    if (fields.length) parts.push(`${role} ${fields.join("/")}`);
+  }
+  return parts.length ? `${profile.name} (${parts.join(" · ")})` : `${profile.name} (todo inferido)`;
+}
+
+// The models of each tier (E4.12) and the active saved profile (E1.171) as the
+// generator writes them: the user's assignment, or what an unassigned tier, or
+// one whose model the host cannot take, does on this host.
 function reportModels(reporter, prepared, host) {
   if (prepared.warning) reporter.err.write(`aviso: ${prepared.warning}\n`);
   for (const entry of prepared.unlisted || []) reporter.err.write(`aviso: ${unlistedNotice(host, entry)}\n`);
@@ -226,6 +250,19 @@ function reportModels(reporter, prepared, host) {
     return tier === SESSION_TIER ? "heredado" : fallback;
   };
   reporter.set("Modelos", KNOWN_TIERS.map((tier) => `${tier} ${shown(tier)}`).join(" · "));
+  if (prepared.profile) {
+    if (prepared.profile.warning) reporter.err.write(`aviso: ${prepared.profile.warning}\n`);
+    for (const entry of prepared.profile.unlisted || []) reporter.err.write(`aviso: ${unlistedProfileNotice(host, entry)}\n`);
+    for (const role of PROFILE_ROLES) {
+      const roleModel = prepared.profile.agentProfile?.[role]?.model;
+      const notice = roleModel ? profileAliasNotice(host, prepared.profile.name, role, roleModel) : null;
+      if (notice) reporter.err.write(`aviso: ${notice}\n`);
+    }
+    if (prepared.profile.unsupportedEffort?.length) {
+      reporter.err.write(`aviso: ${unsupportedEffortNotice(host, TARGET_APPS[host] || host, { profile: prepared.profile.name, roles: prepared.profile.unsupportedEffort })}\n`);
+    }
+    reporter.set("Perfil", formatProfileSummary(prepared.profile, host));
+  }
   if (prepared.unassigned.length) {
     reporter.next(`Asigna un modelo a ${prepared.unassigned.join(", ")} con --model <tier>=<modelo> o con npm run setup:tui; se guarda en ${prepared.file}.`);
   }

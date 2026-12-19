@@ -31,6 +31,7 @@ const { binaryCandidates, hostBinarySuffix } = require("../hooks/ospec-hooks-lau
 const { claudeConfigDir, status: routerStatus } = require("./claude-router.js");
 const hosts = require("./ospec-doctor-hosts.js");
 const { readUserModels } = require("./user-models.js");
+const { INFERRED_PROFILE, readUserProfiles } = require("./user-profiles.js");
 
 const DOCTOR_TARGETS = ["claude", ...hosts.HOST_TARGETS];
 const ROUTER_BEGIN = "<!-- ospec-workflow:router:begin -->";
@@ -952,6 +953,16 @@ async function runDoctor({
     adder("runtime")({ id: "models", status: "warn", cause: map.warning, action: `Fix or delete ${map.file}, or set the tiers again with \`--model <tier>=<model>\` once it is gone.` });
   }
   const userModels = map.models;
+  const userProfiles = readUserProfiles({ env, platform, homedir: () => home });
+  if (userProfiles.warning) {
+    adder("runtime")({ id: "profile", status: "warn", cause: userProfiles.doctorWarning, action: `Fix or delete ${userProfiles.file}, or switch back with \`--profile ${INFERRED_PROFILE}\` once it is gone.` });
+  } else {
+    adder("runtime")({
+      id: "profile",
+      status: "ok",
+      detail: userProfiles.active === INFERRED_PROFILE ? `active: ${INFERRED_PROFILE} (session chooses within bounds)` : `active: ${userProfiles.active}`,
+    });
+  }
   if (target ? target === "claude" : claude) {
     const add = adder("claude");
     if (!claude) {
@@ -970,6 +981,7 @@ async function runDoctor({
         claudeEngramCheck({ spawn: engramSpawn, home, env, platform, cli, claudeDir }, add);
       }
       hosts.modelsCheck("claude", { userModels }, add);
+      hosts.profileCheck("claude", { userProfiles }, add);
     }
     claudeModCheck({ claudeDir, env }, add);
   }
@@ -986,6 +998,7 @@ async function runDoctor({
     budgetBytes: ALWAYS_ON_BUDGET_BYTES,
     memoryCheck: (host, add) => hostEngramCheck(host, engramContext, add),
     userModels,
+    userProfiles,
   };
   for (const host of hosts.HOST_TARGETS) {
     if (target ? target === host : others[host]) hosts.hostChecks(host, others[host], context, adder(host));

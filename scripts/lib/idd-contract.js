@@ -1091,14 +1091,28 @@ function changeSize(state, { paths = [], lines = 0 } = {}) {
 
 const plural = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
+function profileFloors(userProfile) {
+  if (!userProfile || typeof userProfile !== "object") return null;
+  const name = typeof userProfile.name === "string" ? userProfile.name.trim() : "";
+  if (!name) return null;
+  const model = typeof userProfile.model === "string" && userProfile.model.trim() ? userProfile.model.trim() : undefined;
+  const effort_floor = typeof userProfile.effort === "string" && EFFORT_LEVELS.includes(userProfile.effort) ? userProfile.effort : undefined;
+  if (!model && !effort_floor) return null;
+  const parts = [];
+  if (model) parts.push(`model ${model}`);
+  if (effort_floor) parts.push(`effort floor ${effort_floor}`);
+  return { saved_profile: name, ...(model ? { model } : {}), ...(effort_floor ? { effort_floor } : {}), summary: parts.join(", ") };
+}
+
 /**
- * The execution profile of an agent (E1.94, REQ-idd-036): its `tier`, the
- * lowest the session may launch it with, never below `floor`, the agent's
- * tier in models.yaml (one outside PROFILE_TIERS counts as `session`); its
- * `effort_cap`, the highest effort; and the `reason`. `files` and `lines` are
- * the size of the change, which the reason names. Null without a risk level.
+ * The execution profile of an agent (E1.94, E1.170, E1.171, REQ-idd-036): its
+ * `tier`, the lowest the session may launch it with, never below `floor`, the
+ * agent's tier in models.yaml (one outside PROFILE_TIERS counts as `session`);
+ * its `effort_cap`, the highest effort; and when a saved user profile fixes
+ * this role, `saved_profile`, `model` and/or `effort_floor` as floors the
+ * session scales up if the task requires it. Null without a risk level.
  */
-function executionProfile({ level, floor, files = 0, lines = 0 }) {
+function executionProfile({ level, floor, files = 0, lines = 0, userProfile } = {}) {
   if (!Object.hasOwn(EXECUTION_PROFILE.levels, level ?? "")) return null;
   const own = PROFILE_TIERS.includes(floor) ? floor : "session";
   const large = files > EXECUTION_PROFILE.large.files || lines > EXECUTION_PROFILE.large.lines;
@@ -1106,7 +1120,35 @@ function executionProfile({ level, floor, files = 0, lines = 0 }) {
   const tier = raise.tier && PROFILE_TIERS.indexOf(raise.tier) > PROFILE_TIERS.indexOf(own) ? raise.tier : own;
   const size = `${plural(files, "file")} and ${plural(lines, "line")}${large ? ", large" : ""}`;
   const choice = tier === own ? `the floor ${own}` : `${tier} above the floor ${own}`;
-  return { tier, effort_cap: EXECUTION_PROFILE.effort_cap, reason: `risk ${level}, ${size}: ${choice}` };
+  const saved = profileFloors(userProfile);
+  if (!saved) {
+    return { tier, effort_cap: EXECUTION_PROFILE.effort_cap, reason: `risk ${level}, ${size}: ${choice}` };
+  }
+  const { summary, ...fields } = saved;
+  return {
+    tier,
+    effort_cap: EXECUTION_PROFILE.effort_cap,
+    ...fields,
+    reason: `risk ${level}, ${size}: ${choice}; profile ${saved.saved_profile} (${summary})`,
+  };
+}
+
+/**
+ * The execution profile of the pre-change explorer (E1.171): returned only
+ * when the active saved profile fixes the `explorer` role, so `inferido` keeps
+ * the explorer's delegation block unchanged.
+ */
+function explorerProfile({ floor = "session", userProfile } = {}) {
+  const saved = profileFloors(userProfile);
+  if (!saved) return null;
+  const own = PROFILE_TIERS.includes(floor) ? floor : "session";
+  const { summary, ...fields } = saved;
+  return {
+    tier: own,
+    effort_cap: EXECUTION_PROFILE.effort_cap,
+    ...fields,
+    reason: `explorer: profile ${saved.saved_profile} (${summary})`,
+  };
 }
 
 // The features that ask at least one category (E1.75, REQ-idd-018).
@@ -1239,6 +1281,7 @@ module.exports = {
   delegatedAnswers,
   deriveObligations,
   executionProfile,
+  explorerProfile,
   gateQuestions,
   isAutoRunId,
   isIntentAmbiguous,

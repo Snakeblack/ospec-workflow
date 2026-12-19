@@ -51,6 +51,10 @@ En IDD, cada vez que ospec entrega trabajo al worker o a un revisor, le da unos 
 
 Dentro de esos límites, tu asistente principal elige el modelo y el esfuerzo de cada agente según la tarea, también por debajo de los suyos, y te dice en una línea cuáles y por qué: un cambio de documentación no necesita el modelo más caro, y uno sutil sí. Donde tu herramienta deja fijar el modelo y el esfuerzo al lanzar un agente, como Claude Code, los aplica; donde no, el agente se lanza como está definido ([qué fija cada herramienta](https://github.com/snakeblack/ospec-workflow/blob/main/docs/target-capabilities.md)).
 
+### Perfiles guardados por rol
+
+Si prefieres fijar un suelo propio de modelo o esfuerzo para el explorador, el worker o los revisores, puedes guardar perfiles desde `npm run setup:tui` (**Perfiles de agentes**) o elegir uno al instalar con `--profile <nombre>`. El perfil `inferido` es el valor por defecto, existe siempre y deja que la sesión elija como arriba. Los perfiles se guardan en `~/.config/ospec/profiles.yaml` (`%APPDATA%\ospec\profiles.yaml` en Windows) sin tocar `models.yaml`; cada valor fijado actúa como suelo (hasta `xhigh`, nunca `max`), el instalador escribe en la definición del agente lo que tu herramienta admite (modelo, y esfuerzo en Claude, Codex y OpenCode), y `ospec doctor` muestra el perfil activo y avisa de cualquier límite del host.
+
 ---
 
 ## Asignar modelos
