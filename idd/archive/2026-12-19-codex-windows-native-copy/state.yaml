@@ -1,0 +1,387 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-windows-native-copy",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "antes de subir nada debe probarse la idea es que funcione todo correctamente y que funcione a cualquiera, tanto si un usuario tenga un AGENTS.md y tenga otras configuraciones ya, como un usuario que no tenga nada y acaba de descargar codex",
+    "requested_at": "2026-12-19T21:20:21.484Z",
+    "kind": "bug",
+    "summary": "Evitar el cierre de Node al regenerar Codex sobre un destino de Windows con caracteres no ASCII",
+    "acceptance": "La segunda generación conserva archivos ajenos, publica el destino y limpia los temporales en rutas con ñ. Reproducir el fallo real en Windows con Node 22.24.0 bajo Wine y verificar con el mismo binario. Mantener el bloqueo, la publicación atómica, los errores de copia y la compatibilidad con los demás sistemas."
+  },
+  "facts": {
+    "basis": "La prueba de reinstalación de la PR 666 termina sin veredicto en Windows. Reproducido en Node 22.24.0 y 22.23.4 de Windows con una carpeta que contiene ñ. La copia debe conservar la semántica y todos los ficheros."
+  },
+  "plan": {
+    "paths": [
+      "openspec/specs/install/spec.md",
+      "scripts/configure/cli.js",
+      "scripts/configure/cli.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener fs.cpSync recursivo con filtro que admite todos los archivos en Windows para evitar la ruta nativa defectuosa de Node 22. Reproducción mínima y binario en /var/tmp/ospec-chain.eh2EUVh9, ejecutar bash /var/tmp/ospec-chain.eh2EUVh9/wine224.sh . --test --test-name-pattern=... scripts/configure/cli.test.js en el worktree para la regresión."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1459
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1459
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1459
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/configure/cli.js (matches scripts/configure/cli.js)",
+      "source": "declaration",
+      "recorded_turn": 1459
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1459
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El generador sigue transformando una única fuente y solo cambia cómo se copia el destino anterior al directorio temporal."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El filtro de fs.cpSync usa únicamente la biblioteca estándar de Node y conserva cada entrada sin dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "La copia no interviene en la selección, enumeración ni validación del vocabulario de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "La publicación no modifica las rutas ni la resolución de perfiles guardados."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La copia recursiva de archivos en Windows sigue siendo local y no necesita red ni memoria entre sesiones."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Se conserva la generación común y la nueva prueba compara el árbol completo al generar dos veces en una ruta Unicode."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Con unshare -Urn, HOME temporal vacío y entorno aislado pasaron la regeneración de Codex y la comprobación de next, check y close de scripts/ospec.test.js. La copia solo usa fs.cpSync, sin cambios de red, memoria, hooks ni skills.",
+      "recorded_at": "2026-12-19T21:22:07.853Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-19T21:21:26.339Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T21:24:13.070Z",
+      "detail": {
+        "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-19T21:24:13.070Z",
+      "detail": {
+        "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+        "check": "ev-2",
+        "documents": [
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/cli.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T21:24:13.070Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T21:24:27.135Z"
+    }
+  ],
+  "base": "39aec826cf46af930bda0d6688e14c8a532e5031",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "bash /var/tmp/ospec-chain.eh2EUVh9/wine224.sh . --test --test-name-pattern=regeneration scripts/configure/cli.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:8d0cd21f98dfb2e0ca65893aa29ebfc85ab667e2273838665384a7e154b91c28",
+      "tree": "sha256:30c22b8cf24b0892df42b9d602c425cc9755b9e2884bee3756a2401d14bf338f",
+      "recorded_at": "2026-12-19T21:20:56.680Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "bash -c 'log=$(mktemp); bash /var/tmp/ospec-chain.eh2EUVh9/wine224.sh . --test --test-name-pattern=regeneration scripts/configure/cli.test.js >\"$log\" 2>&1; result=$?; cat \"$log\"; rm \"$log\"; exit \"$result\"'",
+      "exit_code": 1,
+      "output_sha256": "sha256:e9c2202e1a5a3525963fd26ce554c568c97bb90946f7f8abb348f60d78498391",
+      "tree": "sha256:30c22b8cf24b0892df42b9d602c425cc9755b9e2884bee3756a2401d14bf338f",
+      "recorded_at": "2026-12-19T21:21:17.998Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -c 'log=$(mktemp); bash /var/tmp/ospec-chain.eh2EUVh9/wine224.sh . --test --test-name-pattern=regeneration scripts/configure/cli.test.js >\"$log\" 2>&1; result=$?; cat \"$log\"; rm \"$log\"; exit \"$result\"'",
+      "exit_code": 0,
+      "output_sha256": "sha256:02239fcc107e9f0781d231555be1fddf2f80b975d16146ef55778b0dfbcdd691",
+      "tree": "sha256:55f437d6ba0bec6ba026e8eb9230dc520c2c0d11f986a2ad70a425d70aae6b70",
+      "recorded_at": "2026-12-19T21:21:26.339Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "39aec826cf46af930bda0d6688e14c8a532e5031",
+      "mount": "sha256:ab08bae665acc229abce61d57bbcde9ed4e3d9471400375ec03a2514e1fcfc0b",
+      "command": "bash -c 'log=$(mktemp); bash /var/tmp/ospec-chain.eh2EUVh9/wine224.sh . --test --test-name-pattern=regeneration scripts/configure/cli.test.js >\"$log\" 2>&1; result=$?; cat \"$log\"; rm \"$log\"; exit \"$result\"'",
+      "exit_code": 1,
+      "output_sha256": "sha256:d0bb5fecfee0092e6537066f2aa615cb17d9c4a721468af29cc9b3d84a33fbf4",
+      "tree": "sha256:55f437d6ba0bec6ba026e8eb9230dc520c2c0d11f986a2ad70a425d70aae6b70",
+      "recorded_at": "2026-12-19T21:21:26.339Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "39aec826cf46af930bda0d6688e14c8a532e5031",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -c 'log=$(mktemp); bash /var/tmp/ospec-chain.eh2EUVh9/wine224.sh . --test --test-name-pattern=regeneration scripts/configure/cli.test.js >\"$log\" 2>&1; result=$?; cat \"$log\"; rm \"$log\"; exit \"$result\"'",
+      "exit_code": 0,
+      "output_sha256": "sha256:157f09723eeb89d1a1a22c9f0d23d7a960360e16f00e22d5017974d0f39939c8",
+      "tree": "sha256:55f437d6ba0bec6ba026e8eb9230dc520c2c0d11f986a2ad70a425d70aae6b70",
+      "recorded_at": "2026-12-19T21:21:26.339Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:76e17f6662c18b6dfd37d03a2109af6cba3a2d92fcc7c851d05fda81d6e45d2d",
+      "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+      "recorded_at": "2026-12-19T21:24:13.070Z",
+      "tests": 5623,
+      "tests_passed": 5617,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:52dba4c59d7931863dc5ad40e2ada8ab4fbd678d02bc5f52f99786d1b48b99f1",
+      "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+      "recorded_at": "2026-12-19T21:24:13.070Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+      "recorded_at": "2026-12-19T21:24:13.070Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f9d4dd3334c7ffed60a7dd292df812bbd34413eb7ecc1494b8cf91857f424747",
+      "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+      "recorded_at": "2026-12-19T21:24:13.070Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:733e88d8679cb320648e388533c0bafae2a5c44cded1ddf0b42bc4c0b528d4ed",
+      "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+      "recorded_at": "2026-12-19T21:24:13.070Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a0516f36b3c30b5724ca22c5f0c4d6abf3886659630f667d48a79a950b15c595",
+      "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+      "recorded_at": "2026-12-19T21:24:13.070Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:74b38d56898a8707db60a104e54fb45461a9502fd69679414e63bf5b2c373506",
+      "tree": "sha256:44d578c75112a8532dda9cac89b17e1d927f4b5f7fa802a2b2ba59c265218190",
+      "recorded_at": "2026-12-19T21:24:13.070Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "completes": "codex-setup-warnings",
+  "closed_at": "2026-12-19T21:24:27.135Z"
+}

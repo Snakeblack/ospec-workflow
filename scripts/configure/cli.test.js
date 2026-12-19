@@ -693,6 +693,21 @@ function configureSiblings(parent, name) {
   return fs.readdirSync(parent).filter(entry => entry.startsWith(`.${name}.configure`));
 }
 
+test("Codex regeneration preserves user files in a Unicode destination", t => {
+  const parent = path.join(tmpOut(t), "perfil ñ");
+  const outDir = path.join(parent, "codex");
+  const generate = () => runConfigure({ sourceDir: SOURCE, target: "codex", outDir, validate: false });
+  assert.equal(generate().exitCode, 0);
+  fs.writeFileSync(path.join(outDir, "notas personales.md"), "mañana\n");
+  const expected = readTree(outDir);
+
+  const result = generate();
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.publication, "atomic");
+  assert.deepEqual(readTree(outDir), expected);
+  assert.deepEqual(configureSiblings(parent, "codex"), []);
+});
+
 test("E1.9 repro: vscode publishes in place when the live destination cannot be renamed", t => {
   const parent = tmpOut(t);
   const out = path.join(parent, "vscode");

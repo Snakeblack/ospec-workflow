@@ -1426,6 +1426,12 @@ Every target installer (`setup:claude`, `setup:vscode`, `setup:copilot`, `setup:
 
 A filesystem mutation that still fails with `EPERM`, `EACCES` or `EBUSY` after its retries MUST raise an error that keeps the code and names the operation, the path and the action, naming the host to close (`Cierra VS Code (o el proceso que use esa ruta) y reintenta la instalación.`). The build publication of `scripts/configure/cli.js` stays an atomic rename, except for the tree a host loads live (`dist/vscode` for `vscode`): when renaming that destination meets one of those codes, it MUST write the already validated tree in place (overwrite and prune within the managed roots, then validate the result), report `publication: "in-place"`, and leave no staging, backup or lock behind. If the in-place write also fails, the error MUST say that the destination is half updated and to run the installation again. Any other target fails with the actionable error and keeps its destination intact.
 
+#### Scenario: Regenerate Codex under a Unicode path
+
+- GIVEN a Codex build under a path containing `ñ` and an unmanaged file in that build
+- WHEN the generator publishes the same target again, including on Windows
+- THEN publication MUST finish atomically, preserve the unmanaged file and leave no staging, backup or lock behind
+
 #### Scenario: VS Code holds dist/vscode open
 
 - GIVEN `dist/vscode` cannot be renamed because VS Code or a shell has it open
