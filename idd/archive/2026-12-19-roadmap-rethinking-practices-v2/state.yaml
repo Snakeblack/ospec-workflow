@@ -1,0 +1,201 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-rethinking-practices-v2",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "https://claude.dev/blog/rethinking-claude-code-best-practices/ debemos aprender de esto y aplicarlo al harness (rehecho tras abandonar roadmap-rethinking-practices; continua)",
+    "requested_at": "2026-12-18T23:58:40.904Z",
+    "kind": "docs",
+    "summary": "Llevar al roadmap los puntos del artículo «Rethinking Claude Code best practices», las fricciones del flujo IDD del 2026-12-18 y los pendientes de E1.158/E1.159, con un análisis fechado",
+    "acceptance": "docs/roadmaps/harness-evolution.md tiene E1.160 a E1.165 y E3.10 con su sitio en el orden ▶, las notas en E4.18, E1.28, E4.19, E5.17 y E1.30, y las fricciones colocadas; docs/analysis/2026-12-18-rethinking-claude-code-best-practices.md recoge el contraste con su evidencia"
+  },
+  "facts": {
+    "open": [
+      "¿Cómo entran al roadmap las fricciones del flujo IDD del 2026-12-18 (una pregunta por categoría, carpeta vacía tras un record intent rechazado, idd-explorer con una URL, partir planes grandes antes de construir, effort max solo por tamaño, tests del mod fuera de check.js) y los pendientes de E1.159 (una vez por carga del mod, ospec next extra, el guard bloquea el texto --source user-dialog)?",
+      "¿Dónde van esas fricciones en el orden ▶?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/analysis/2026-12-18-rethinking-claude-code-best-practices.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Numeración desde E1.160: E1.158 y E1.159 ya son gate-dialog-options y gate-options-followups"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1347
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1347
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo entran al roadmap las fricciones del flujo IDD del 2026-12-18 (una pregunta por categoría, carpeta vacía tras un record intent rechazado, idd-explorer con una URL, partir planes grandes antes de construir, effort max solo por tamaño, tests del mod fuera de check.js) y los pendientes de E1.159 (una vez por carga del mod, ospec next extra, el guard bloquea el texto --source user-dialog)?",
+          "options": [
+            {
+              "label": "Por tamaño",
+              "why": "los defectos pequeños en un ítem agrupado y el resto un ítem cada uno: como idd-friction-fixes, cada sesión queda acotada y lo grande no se mezcla"
+            },
+            {
+              "label": "Un ítem por fricción",
+              "why": "cada uno se entrega y revierte solo, pero son unas 9 sesiones"
+            },
+            {
+              "label": "Un solo ítem agrupado",
+              "why": "una sesión, pero mezcla cambios de contrato con arreglos y sale grande"
+            }
+          ]
+        },
+        {
+          "question": "¿Dónde van esas fricciones en el orden ▶?",
+          "options": [
+            {
+              "label": "Detrás de a y b (cli-owned-shell-guard y auto-claude-guard-check), antes del resto del bloque C",
+              "why": "las paga cada cambio"
+            },
+            {
+              "label": "Delante de a y b",
+              "why": "son fricción diaria, pero a y b cierran huecos de seguridad"
+            },
+            {
+              "label": "Al final del bloque C junto a c, d, f y g",
+              "why": "no retrasan nada, pero se siguen pagando"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1347,
+      "answer": "¿Cómo entran al roadmap las fricciones del flujo IDD del 2026-12-18 (una pregunta por categoría, carpeta vacía tras un record intent rechazado, idd-explorer con una URL, partir planes grandes antes de construir, effort max solo por tamaño, tests del mod fuera de check.js) y los pendientes de E1.159 (una vez por carga del mod, ospec next extra, el guard bloquea el texto --source user-dialog)? → Por tamaño: los defectos pequeños en un ítem agrupado y el resto un ítem cada uno: como idd-friction-fixes, cada sesión queda acotada y lo grande no se mezcla\n¿Dónde van esas fricciones en el orden ▶? → Detrás de a y b (cli-owned-shell-guard y auto-claude-guard-check), antes del resto del bloque C: las paga cada cambio",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-19T00:00:14.129Z",
+      "resolved_turn": 1347
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Qué hacemos con E1.170, la fricción «effort max solo por tamaño»? El código ya da max solo a un cambio high y large (idd-contract.js:174); el worker la escribió al revés, como effort-max-by-risk",
+      "options": [
+        {
+          "question": "¿Qué hacemos con E1.170, la fricción «effort max solo por tamaño»? El código ya da max solo a un cambio high y large (idd-contract.js:174); el worker la escribió al revés, como effort-max-by-risk",
+          "options": [
+            {
+              "label": "1=Quitar E1.170",
+              "why": "el código ya hace max solo por tamaño y E1.169 parte los planes grandes antes de construir, así que un cambio partido no llega a max"
+            },
+            {
+              "label": "1=Bajar max",
+              "why": "un cambio large da xhigh y max solo a petición; más rápido, algo menos de profundidad"
+            },
+            {
+              "label": "1=Mantener effort-max-by-risk como lo escribió el worker",
+              "why": "más profundidad, pero cada cambio high más lento"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1348,
+      "answer": "¿Qué hacemos con E1.170, la fricción «effort max solo por tamaño»? El código ya da max solo a un cambio high y large (idd-contract.js:174); el worker la escribió al revés, como effort-max-by-risk → 1=Quitar E1.170: el código ya hace max solo por tamaño y E1.169 parte los planes grandes antes de construir, así que un cambio partido no llega a max",
+      "source": "user-dialog",
+      "resolved_at": "2026-12-19T00:10:10.468Z",
+      "resolved_turn": 1348
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T00:08:04.050Z",
+      "detail": {
+        "tree": "sha256:6a51635aca01c49c20b5f10a7a10834cb672ced1915e16eb5d22cd98d304d32c",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T00:12:28.090Z",
+      "detail": {
+        "tree": "sha256:f9caffd0710f0e41e517329c58025ce5538be337f9e2bfe3a47350e7e338174b",
+        "runs": [
+          "run-2"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T00:12:28.183Z"
+    }
+  ],
+  "base": "12c92cbf31719061f9ea78619da8f31cefb0108e",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:43a44f6d49cac498f0abcf3dc49239bbaf096245c577ac758ed753aa1b23a7f5",
+      "tree": "sha256:6a51635aca01c49c20b5f10a7a10834cb672ced1915e16eb5d22cd98d304d32c",
+      "recorded_at": "2026-12-19T00:08:04.050Z",
+      "tests": 5581,
+      "tests_passed": 5575,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8d2fac36423f0002ae51418eb054f09b68466b96d6868264e48cf73e2160c5b4",
+      "tree": "sha256:f9caffd0710f0e41e517329c58025ce5538be337f9e2bfe3a47350e7e338174b",
+      "recorded_at": "2026-12-19T00:12:28.090Z",
+      "tests": 5581,
+      "tests_passed": 5575,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-19T00:12:28.183Z"
+}
