@@ -98,6 +98,7 @@ const {
   validateTrustCorrection,
 } = require("./lib/idd-review.js");
 const { resolveModelTier } = require("./hooks/lib/model-tier.js");
+const { activeRoleOverride, readUserProfiles } = require("./lib/user-profiles.js");
 const { IddImpactError, matchImpact } = require("./lib/idd-impact.js");
 const { readReceipt } = require("./lib/review-receipt.js");
 const { unverifiedGateWarnings, unverifiedRetractWarnings, workspaceTurn } = require("./lib/turn-fence.js");
@@ -1765,12 +1766,19 @@ function agentFloor(agent) {
   return resolveModelTier(agent, path.resolve(__dirname, ".."));
 }
 
+// The active saved user profile's floor for one agent (E1.171), or null when
+// `inferido` is active or the role is left inferred.
+function activeAgentProfile(agent) {
+  return activeRoleOverride(agent, readUserProfiles());
+}
+
 // A review or validation request with the profile its agent is launched with
-// (E1.94, REQ-idd-036): computed from the current state and the candidate
-// tree's diff on every start and correct, outside the request digest.
+// (E1.94, E1.170, E1.171, REQ-idd-036): computed from the current state, the
+// candidate tree's diff and the active saved profile on every start and
+// correct, outside the request digest.
 function profiled(state, request, agent, numstat) {
   const diffSize = { paths: numstat.map((entry) => entry.path), lines: numstat.reduce((sum, entry) => sum + entry.added + entry.deleted, 0) };
-  return { ...request, profile: executionProfile({ level: riskOf(state)?.level, floor: agentFloor(agent), ...changeSize(state, diffSize) }) };
+  return { ...request, profile: executionProfile({ level: riskOf(state)?.level, floor: agentFloor(agent), ...changeSize(state, diffSize), userProfile: activeAgentProfile(agent) }) };
 }
 
 // The knowledge references of an open change (E3.2, REQ-idd-021): those of the
@@ -1893,9 +1901,14 @@ function nextDelegation(root) {
   }
 }
 
-// The bounds an agent is launched within, as the end of its line (E1.94).
+// The bounds an agent is launched within, as the end of its line (E1.94, E1.171).
 function describeProfile(profile) {
-  return profile ? `; profile ${profile.tier}, effort up to ${profile.effort_cap}` : "";
+  if (!profile) return "";
+  if (!profile.saved_profile) return `; profile ${profile.tier}, effort up to ${profile.effort_cap}`;
+  const floors = [];
+  if (profile.model) floors.push(`model ${profile.model}`);
+  if (profile.effort_floor) floors.push(`effort from ${profile.effort_floor}`);
+  return `; profile ${profile.saved_profile} (${floors.join(", ")}; floor ${profile.tier}, effort up to ${profile.effort_cap})`;
 }
 
 // Who works the step, when ospec next delegates it.
@@ -1903,8 +1916,9 @@ function describeDelegation(next) {
   return next.delegation ? [`delegate: ${next.delegation.agent}: ${next.delegation.how}${describeProfile(next.delegation.profile)}`] : [];
 }
 
-// What the worker's profile reads (E1.94): its floor and the size of the
-// working diff; a diff git cannot read leaves the plan alone.
+// What the worker's profile reads (E1.94, E1.171): its floor, the active saved
+// profile and the size of the working diff; a diff git cannot read leaves the
+// plan alone.
 function workerContext(root, state, agent) {
   let diffSize = { paths: [], lines: 0 };
   try {
@@ -1914,7 +1928,7 @@ function workerContext(root, state, agent) {
   } catch (error) {
     if (!(error instanceof IddWorkspaceError)) throw error;
   }
-  return { workerFloor: agentFloor(agent), diffSize };
+  return { workerFloor: agentFloor(agent), diffSize, workerProfile: activeAgentProfile(agent) };
 }
 
 // The next step of one change with everything `ospec next` adds to it: the
@@ -2138,7 +2152,12 @@ async function run(command, positionals, values) {
       throw error;
     }
     if (next.change) return changeNext(root, states.find((state) => state.change === next.change));
-    const project = nextForProject(states, { projectFiles: FOUNDATION_STEPS.includes(next.next_step.action) ? readProjectFiles(root) : undefined, ...nextDelegation(root) });
+    const project = nextForProject(states, {
+      projectFiles: FOUNDATION_STEPS.includes(next.next_step.action) ? readProjectFiles(root) : undefined,
+      ...nextDelegation(root),
+      explorerFloor: agentFloor("idd-explorer"),
+      explorerProfile: activeAgentProfile("idd-explorer"),
+    });
     return project.next_step.action === "open-change" ? withExecutionMode(root, project) : project;
   }
   if (command === "signals") return signals(root, values);

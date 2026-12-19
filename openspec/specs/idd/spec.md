@@ -5398,3 +5398,54 @@ session, the user's explicit choice, which the cap does not bound.
 - WHEN the diff grows past 400 lines and `ospec review start` runs again
 - THEN the request MUST carry the same `request_digest`
 - AND its profile MUST hold tier `premium` and effort `max`
+
+#### Saved User Profiles (E1.171, ADR 0019)
+
+Saved user agent profiles MUST live in a dedicated user file beside
+`models.yaml` (`$XDG_CONFIG_HOME/ospec/profiles.yaml` or
+`~/.config/ospec/profiles.yaml`, and `%APPDATA%\ospec\profiles.yaml` on
+Windows), leaving `models.yaml` untouched so older versions keep reading it.
+The reserved profile `inferido` MUST always exist, MUST be the default when no
+file exists or no profile is active, and MUST NOT be edited or deleted. Every
+other profile name MUST be lowercase `kebab-case` of 1 to 32 characters
+(`[a-z0-9]+(?:-[a-z0-9]+)*`) and unique. Each saved profile configures per-role
+floors (`explorer`, `worker` and `reviewers`) for `model` (1 to 200 characters,
+no closed list) and `effort` (`low`, `medium`, `high` or `xhigh`, never `max`),
+or leaves either field inferred (`inferido` / omitted).
+
+When a saved profile is active and sets `model` or `effort` for an agent's role,
+`executionProfile` (and the explorer's `delegation.profile` before a change
+opens) MUST include `saved_profile`, `model` when set, and `effort_floor` when
+set, while keeping `tier` (raised to `premium` on risk `high`) and `effort_cap`
+`xhigh` so the main session launches with at least those floors and scales up
+when the task requires it. With `inferido`, or when the role has neither floor
+set, `delegation` and review requests MUST stay unchanged.
+
+Every installer MUST accept `--profile <name>` (switching the active profile, or
+applying it to the current run only under `--dry-run`) and the guided TUI MUST
+create, edit, activate and delete profiles keyboard-only with text indicators
+(`inferido`, `[activo]`). During installation, the generator MUST write what the
+active profile fixes and the host supports according to `model-vocabulary.js`
+(`model`, plus the host's `agentEffortField`: `effort` on Claude,
+`model_reasoning_effort` on Codex, `variant` on OpenCode); unlisted or
+non-alias models MUST never block installation and inherit the session model
+with a warning. `ospec doctor` MUST report the active profile in English and
+warn on corrupt `profiles.yaml`, unlisted/non-alias profile models and hosts
+without an agent effort field.
+
+#### Scenario: An active saved profile adds role floors without changing review digest
+
+- GIVEN an active profile `profundo` in `~/.config/ospec/profiles.yaml` with
+  `worker: { model: sonnet, effort: medium }` and
+  `reviewers: { model: opus, effort: high }`
+- WHEN `ospec next` and `ospec review start` run
+- THEN `delegation.profile` and `review.request.profile` MUST carry
+  `saved_profile: "profundo"`, their role's `model` and `effort_floor`, and
+  `effort_cap: "xhigh"`
+- AND `review.request.request_digest` MUST equal the digest under `inferido`
+
+#### Scenario: Saved profile rejects max and reserved inferido
+
+- GIVEN a user attempting to save a profile named `inferido` or with `effort: max`
+- WHEN the profile store or TUI adapter validates the request
+- THEN it MUST reject the request without modifying `profiles.yaml` or `models.yaml`

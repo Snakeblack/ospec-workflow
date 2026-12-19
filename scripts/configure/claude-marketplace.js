@@ -159,6 +159,7 @@ function buildClaudeMarketplace(options, deps = {}) {
     withExtras: Boolean(options.withExtras),
     withSdd: Boolean(options.withSdd),
     userModels: options.userModels,
+    ...(options.agentProfile ? { agentProfile: options.agentProfile } : {}),
   });
 
   fs.mkdirSync(pluginDir, { recursive: true });

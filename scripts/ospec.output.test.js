@@ -398,6 +398,34 @@ test("[REQ-idd-034] with delegation: auto next and the commands that write name 
   assert.strictEqual(next.delegation.agent, "idd-worker");
   assert.match(ospec(root, "next", "--change", "fix-pagination").stdout, /\ndelegate: idd-worker: in the main session, /);
 
+  // E1.171: an active saved profile in profiles.yaml gives explorer and worker
+  // their configured model and effort floors while keeping effort_cap xhigh.
+  const { saveUserProfile } = require("./lib/user-profiles.js");
+  const os = require("node:os");
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-next-profile-"));
+  t.after(() => fs.rmSync(cfg, { recursive: true, force: true }));
+  const profileEnv = { ...process.env, XDG_CONFIG_HOME: cfg, APPDATA: cfg };
+  saveUserProfile("rapido", { explorer: { model: "haiku", effort: "low" }, worker: { model: "sonnet", effort: "medium" } }, { activate: true, env: profileEnv, platform: process.platform });
+  const workerWithProfile = ospecWith(profileEnv, root, "next", "--change", "fix-pagination", "--json").json;
+  assert.strictEqual(workerWithProfile.delegation.profile.saved_profile, "rapido");
+  assert.strictEqual(workerWithProfile.delegation.profile.model, "sonnet");
+  assert.strictEqual(workerWithProfile.delegation.profile.effort_floor, "medium");
+  assert.strictEqual(workerWithProfile.delegation.profile.effort_cap, "xhigh");
+  assert.match(
+    ospecWith(profileEnv, root, "next", "--change", "fix-pagination").stdout,
+    /; profile rapido \(model sonnet, effort from medium; floor session, effort up to xhigh\)\n/,
+  );
+  const fresh = project(t, { checks: `delegation: auto\n${CHECKS}` }).root;
+  const explorerWithProfile = ospecWith(profileEnv, fresh, "next", "--json").json;
+  assert.strictEqual(explorerWithProfile.delegation.agent, "idd-explorer");
+  assert.strictEqual(explorerWithProfile.delegation.profile.saved_profile, "rapido");
+  assert.strictEqual(explorerWithProfile.delegation.profile.model, "haiku");
+  assert.strictEqual(explorerWithProfile.delegation.profile.effort_floor, "low");
+  assert.match(
+    ospecWith(profileEnv, fresh, "next").stdout,
+    /; profile rapido \(model haiku, effort from low; floor session, effort up to xhigh\)\n/,
+  );
+
   // E1.94 (REQ-idd-036): the worker's profile, its lowest tier from its floor
   // in models.yaml and the risk level, and the effort cap, ends its line; the
   // size of the plan and the diff only shows in its reason.

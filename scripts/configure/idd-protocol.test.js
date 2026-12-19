@@ -305,6 +305,8 @@ for (const target of Object.keys(ROUTERS)) {
       /Effort: what the task needs, up to `effort_cap`, even below your own; never `max`/,
       /Tell the user in one line, as you launch it, the agent, its model, its effort and why/,
       /A host that sets neither at launch launches the agent as defined/,
+      /saved_profile/,
+      /effort_floor/,
     ]) {
       assert.match(delegation, rule, `${target}: the delegation reference must keep ${rule}`);
     }

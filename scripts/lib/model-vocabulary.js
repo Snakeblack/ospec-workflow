@@ -31,16 +31,19 @@ const MODEL_LINE = /^[^/\s]+\/\S+$/;
 //   line, changing no host configuration and leaving no process behind, and
 //   the command that adds a provider to it (login); variant is what separates
 //   a model from its variant there.
+// - agentEffortField: the frontmatter/TOML field the host uses for an agent's
+//   reasoning effort, when it has one (E1.171); absent where the host only
+//   inherits or takes effort outside the agent definition.
 const VOCABULARY = Object.freeze({
   // The levels `claude --help` lists for --effort.
-  claude: Object.freeze({ efforts: Object.freeze(["low", "medium", "high", "xhigh", "max"]) }),
+  claude: Object.freeze({ efforts: Object.freeze(["low", "medium", "high", "xhigh", "max"]), agentEffortField: "effort" }),
   // The model_reasoning_effort levels of Codex's configuration reference,
   // which depend on the model and the client.
-  codex: Object.freeze({ efforts: Object.freeze(["minimal", "low", "medium", "high", "xhigh", "max", "ultra"]) }),
+  codex: Object.freeze({ efforts: Object.freeze(["minimal", "low", "medium", "high", "xhigh", "max", "ultra"]), agentEffortField: "model_reasoning_effort" }),
   // `--standalone` serves the command from a private server that ends with
   // it; plain `opencode models` starts OpenCode's background service, which
   // outlives it. Like any OpenCode command it writes OpenCode's own data.
-  opencode: Object.freeze({ list: Object.freeze({ bin: "opencode", args: Object.freeze(["models", "--standalone"]), login: "opencode auth login" }), variant: "#" }),
+  opencode: Object.freeze({ list: Object.freeze({ bin: "opencode", args: Object.freeze(["models", "--standalone"]), login: "opencode auth login" }), variant: "#", agentEffortField: "variant" }),
   cursor: Object.freeze({}),
   vscode: Object.freeze({}),
   // The levels `copilot --help` lists for --reasoning-effort.
@@ -137,16 +140,20 @@ function listHostModels(host, { env = process.env, platform = process.platform, 
 // `opencode auth login`, only the free ones), so a model is judged only when
 // its provider, the part before its first `/` or the whole name without one,
 // has a model in the list.
-function compareWithList(host, assigned, models) {
+function compareEntriesWithList(host, entries, models) {
   const { variant } = modelVocabulary(host);
   const listed = new Set(models);
   const providers = new Set(models.map(providerOf));
-  return KNOWN_TIERS.filter((tier) => typeof assigned?.[tier] === "string").map((tier) => {
-    const model = assigned[tier];
+  return entries.filter(([, model]) => typeof model === "string" && model).map(([key, model]) => {
     const base = variant ? model.split(variant)[0] : model;
     const provider = providerOf(base);
-    return { tier, model, provider, judged: providers.has(provider), listed: listed.has(base) };
+    return { key, model, provider, judged: providers.has(provider), listed: listed.has(base) };
   });
+}
+
+function compareWithList(host, assigned, models) {
+  return compareEntriesWithList(host, KNOWN_TIERS.map((tier) => [tier, assigned?.[tier]]), models)
+    .map(({ key: tier, ...rest }) => ({ tier, ...rest }));
 }
 
 function providerOf(model) {
@@ -166,6 +173,7 @@ function unlistedProviders(host, assigned, models) {
 module.exports = {
   KNOWN_TIERS,
   SESSION_TIER,
+  compareEntriesWithList,
   knownAlias,
   listHostModels,
   modelVocabulary,

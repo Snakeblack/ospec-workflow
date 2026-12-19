@@ -146,3 +146,121 @@ func TestRequestWithoutPackagesKeepsTheInstallerDefault(t *testing.T) {
 		t.Fatalf("payload=%s", payload)
 	}
 }
+
+func TestProfilesFlowCreateEditActivateDeleteAndNeverMax(t *testing.T) {
+	plan := Plan{
+		Version:       3,
+		ActiveProfile: "inferido",
+		ProfilesFile:  "/home/u/.config/ospec/profiles.yaml",
+		Targets:       []Target{{ID: "claude", Label: "Claude", Tiers: tiers(nil, nil)}},
+	}
+	m := NewModel(plan)
+
+	// Open Perfiles de agentes from menuScreen.
+	m.handleKey("down")
+	m.handleKey("enter")
+	if m.screen != profilesScreen {
+		t.Fatalf("screen=%v, want profiles", m.screen)
+	}
+
+	// Reserved inferido cannot be edited or deleted.
+	m.handleKey("e")
+	if m.screen != profilesScreen || !strings.Contains(m.profileError, "reservado") {
+		t.Fatalf("editing inferido must fail inline, screen=%v err=%q", m.screen, m.profileError)
+	}
+	m.handleKey("d")
+	if !strings.Contains(m.profileError, "reservado") {
+		t.Fatalf("deleting inferido must fail inline, err=%q", m.profileError)
+	}
+
+	// Create new profile: reject reserved and invalid names, accept kebab-case.
+	m.handleKey("n")
+	if m.screen != profileNameScreen {
+		t.Fatalf("screen=%v, want profileName", m.screen)
+	}
+	for _, r := range "inferido" {
+		m.handleKey(string(r))
+	}
+	m.handleKey("enter")
+	if m.screen != profileNameScreen || !strings.Contains(m.profileError, "reservado") {
+		t.Fatalf("reserved name must be rejected, err=%q", m.profileError)
+	}
+	m.handleKey("ctrl+u")
+	for _, r := range "Bad Name" {
+		m.handleKey(string(r))
+	}
+	m.handleKey("enter")
+	if m.screen != profileNameScreen || !strings.Contains(m.profileError, "kebab-case") {
+		t.Fatalf("non-kebab name must be rejected, err=%q", m.profileError)
+	}
+	m.handleKey("ctrl+u")
+	for _, r := range "rapido" {
+		m.handleKey(string(r))
+	}
+	m.handleKey("enter")
+	if m.screen != profileEditScreen {
+		t.Fatalf("screen=%v, want profileEdit", m.screen)
+	}
+
+	// Set explorer model "haiku" and effort "low", worker effort "xhigh" (verify cycling never produces "max").
+	for _, r := range "haiku" {
+		m.handleKey(string(r))
+	}
+	m.handleKey("down") // explorer effort
+	m.handleKey("right") // low
+	m.handleKey("down") // worker model
+	m.handleKey("down") // worker effort
+	seen := map[string]bool{}
+	for i := 0; i < 6; i++ {
+		m.handleKey("right")
+		val := m.profileDraft["worker"].Effort
+		if val == "max" {
+			t.Fatal("effort cycling must never offer max")
+		}
+		seen[val] = true
+	}
+	if !seen["low"] || !seen["medium"] || !seen["high"] || !seen["xhigh"] || !seen[""] {
+		t.Fatalf("expected inferido..xhigh cycle, saw %#v", seen)
+	}
+	// Cycle to xhigh (left from current "low" -> "" -> "xhigh").
+	m.handleKey("left")
+	m.handleKey("left")
+	if got := m.profileDraft["worker"].Effort; got != "xhigh" {
+		t.Fatalf("worker effort=%q, want xhigh", got)
+	}
+
+	// Save & activate returns to profilesScreen.
+	m.handleKey("enter")
+	if m.screen != profilesScreen || m.activeProfileName() != "rapido" {
+		t.Fatalf("after save: screen=%v active=%q", m.screen, m.activeProfileName())
+	}
+
+	// Going back to menu and installing carries the active profile.
+	m.handleKey("esc")
+	m.handleKey("up")
+	for _, key := range []string{"enter", "enter", "enter", "right", "enter"} {
+		m.handleKey(key)
+	}
+	req, ok := m.InstallRequest()
+	if !ok || req.Profile != "rapido" {
+		t.Fatalf("install request=%#v ok=%v", req, ok)
+	}
+
+	// Deleting active profile resets active back to inferido.
+	m = NewModel(plan)
+	m.handleKey("down")
+	m.handleKey("enter")
+	m.handleKey("n")
+	for _, r := range "temp" {
+		m.handleKey(string(r))
+	}
+	m.handleKey("enter")
+	m.handleKey("enter")
+	if m.activeProfileName() != "temp" {
+		t.Fatalf("expected temp active, got %q", m.activeProfileName())
+	}
+	m.handleKey("d")
+	if m.activeProfileName() != "inferido" {
+		t.Fatalf("deleting active profile must reset to inferido, got %q", m.activeProfileName())
+	}
+}

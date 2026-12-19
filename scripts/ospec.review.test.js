@@ -9,6 +9,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const {
   ospec,
+  ospecWith,
   assertGateStep,
   writeFile,
   stateOf,
@@ -19,7 +20,9 @@ const {
   recordAnswer,
 } = require("./lib/test-support/ospec-cli.js");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
+const { saveUserProfile } = require("./lib/user-profiles.js");
 
 // E1.4 (b2): the trust review on the bounded review lineage (REQ-idd-016).
 
@@ -206,4 +209,22 @@ test("[REQ-idd-036] review start and review correct return the profile of their 
   const again = ospec(root, "review", "start", "--change", "rotate-tokens").stdout;
   assert.match(again, /\ndispatch review-correction for \S+ on: src\/auth\/tokens\.js; profile premium, effort up to xhigh\n/);
   assert.strictEqual(review(root, "start").json.review.validate.request_digest, corrected.request_digest);
+});
+
+test("[REQ-idd-036] an active saved profile sets reviewer floors outside the digest and appears in dispatch text (E1.171)", (t) => {
+  const root = openRotation(t);
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-review-profile-"));
+  t.after(() => fs.rmSync(cfg, { recursive: true, force: true }));
+  const env = { ...process.env, XDG_CONFIG_HOME: cfg, APPDATA: cfg };
+  saveUserProfile("profundo", { reviewers: { model: "opus", effort: "high" } }, { activate: true, env, platform: process.platform });
+
+  const baseline = review(root, "start").json.review.request;
+  const started = ospecWith(env, root, "review", "start", "--change", "rotate-tokens", "--json").json.review.request;
+  assert.strictEqual(started.request_digest, baseline.request_digest, "saved profile stays outside request_digest");
+  assert.strictEqual(started.profile.saved_profile, "profundo");
+  assert.strictEqual(started.profile.model, "opus");
+  assert.strictEqual(started.profile.effort_floor, "high");
+  assert.strictEqual(started.profile.effort_cap, "xhigh");
+  const text = ospecWith(env, root, "review", "start", "--change", "rotate-tokens").stdout;
+  assert.match(text, /; profile profundo \(model opus, effort from high; floor premium, effort up to xhigh\)\n/);
 });

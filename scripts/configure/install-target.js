@@ -21,7 +21,8 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { runConfigure } = require("./cli.js");
 const { prepareUserModels, unlistedNotice } = require("../lib/user-models.js");
-const { mutateFs, mergeJsonFile, mergeJsoncFile } = require("./install-engine.js");
+const { unlistedProfileNotice, unsupportedEffortNotice } = require("../lib/user-profiles.js");
+const { TARGET_APPS, mutateFs, mergeJsonFile, mergeJsoncFile } = require("./install-engine.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd, sddKeptNote } = require("./sdd-package.js");
 const { renderRuntimeDir, renderSharedDir, sharedDirValue } = require("./shared-dir.js");
 const { mergeOpencodeConfigDoc, opencodeConfigDir, opencodeConfigFile } = require("../lib/opencode-config.js");
@@ -380,6 +381,11 @@ function main(argv, deps = {}) {
   }
   if (models.warning) stderr.write(`aviso: ${models.warning}\n`);
   for (const entry of models.unlisted) stderr.write(`aviso: ${unlistedNotice(argv[0], entry)}\n`);
+  if (models.profile?.warning) stderr.write(`aviso: ${models.profile.warning}\n`);
+  for (const entry of models.profile?.unlisted || []) stderr.write(`aviso: ${unlistedProfileNotice(argv[0], entry)}\n`);
+  if (models.profile?.unsupportedEffort?.length) {
+    stderr.write(`aviso: ${unsupportedEffortNotice(argv[0], TARGET_APPS[argv[0]] || argv[0], { profile: models.profile.name, roles: models.profile.unsupportedEffort })}\n`);
+  }
 
   let args;
   try {
@@ -393,7 +399,7 @@ function main(argv, deps = {}) {
 
   if (!TARGETS.has(args.target) || !args.dest) {
     stderr.write(
-      "usage: install-target <opencode|github-copilot> <destRepo> [--dry-run] [--no-validate] [--with-extras] [--with-sdd|--no-sdd] [--model <tier>=<model>]\n" +
+      "usage: install-target <opencode|github-copilot> <destRepo> [--dry-run] [--no-validate] [--with-extras] [--with-sdd|--no-sdd] [--model <tier>=<model>] [--profile <name>]\n" +
         "  e.g. npm run install:opencode -- ../my-project\n",
     );
     exitCodeTarget.exitCode = 2;
@@ -415,7 +421,7 @@ function main(argv, deps = {}) {
   const agentsDir = path.join(destDir, args.target === "opencode" ? ".opencode" : ".github", "agents");
   const withSdd = resolveWithSdd(args, () => previousInstallHasSdd({ agentDirs: [agentsDir], fs: fsImpl }));
   stdout.write(sddKeptNote(args, withSdd));
-  const result = runConfigureImpl({ sourceDir, target: args.target, outDir, validate: args.validate, withExtras: Boolean(args.withExtras), withSdd, userModels: models.userModels });
+  const result = runConfigureImpl({ sourceDir, target: args.target, outDir, validate: args.validate, withExtras: Boolean(args.withExtras), withSdd, userModels: models.userModels, ...(models.agentProfile ? { agentProfile: models.agentProfile } : {}) });
 
   if (result.validation?.stdout) stdout.write(result.validation.stdout);
   if (result.validation?.stderr) stderr.write(result.validation.stderr);

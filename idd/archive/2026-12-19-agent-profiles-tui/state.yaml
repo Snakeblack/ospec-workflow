@@ -1,0 +1,1005 @@
+{
+  "schema": "idd-state/v1",
+  "change": "agent-profiles-tui",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "todo lo recomendado, pero la dirección u objetivo sera tener perfiles, que pueda guardarse perfiles de configuración desde la TUI, en el que puedes elegir el modelo y effort de los agentes, y tener la opción de inferido, es decir que la opción por defecto sea la que el modelo principal eliga segun multiples factores, y que la idea en caso de que se necesite escale el effort o modelo si se requiere, probando que no haya fricciones o contraproducencias, de esta forma funcionaria bien con el default, pero tambien tengamos la opción de personalizar, esto pensando tanto en claude, antigravity, vscode, copilot, opencode, cursor...",
+    "requested_at": "2026-12-19T02:03:25.618Z",
+    "kind": "feature",
+    "summary": "Perfiles de configuración guardados desde la TUI con el modelo y el effort de cada agente; «inferido», la elección de la sesión de E1.170, es el valor por defecto",
+    "acceptance": "Un perfil guardado desde la TUI lanza cada agente con su modelo y su effort donde el host los fija; sin perfil, o con «inferido», la sesión elige como en E1.170, dentro del tier mínimo y del tope xhigh"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué fija un perfil para cada agente, y con qué valores?"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Cómo se nombran los perfiles?"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Dónde se guardan los perfiles y el perfil activo?"
+      },
+      {
+        "category": "copy",
+        "question": "¿En qué idioma salen los textos nuevos?"
+      },
+      {
+        "category": "url-state",
+        "question": "¿Se puede elegir el perfil sin la TUI?"
+      },
+      {
+        "category": "accessibility",
+        "question": "¿Qué cumple la pantalla de perfiles de la TUI?"
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué pasa en un host que no fija modelo o effort al lanzar (OpenCode, Copilot CLI, Antigravity, Cursor) y con un modelo que el host no lista?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "cmd/ospec-install/main.go",
+      "docs/architecture/README.md",
+      "docs/architecture/component-map.yaml",
+      "docs/architecture/decisions/0019-perfiles-de-agentes-guardados.md",
+      "docs/model-routing.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/agentes/modelos.md",
+      "internal/installer/client.go",
+      "internal/installer/client_test.go",
+      "internal/installer/model.go",
+      "internal/installer/model_test.go",
+      "internal/installer/view.go",
+      "internal/installer/view_test.go",
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/claude-marketplace.js",
+      "scripts/configure/cli.js",
+      "scripts/configure/idd-protocol.test.js",
+      "scripts/configure/install-antigravity.js",
+      "scripts/configure/install-claude.js",
+      "scripts/configure/install-codex.js",
+      "scripts/configure/install-cursor.js",
+      "scripts/configure/install-global-copilot.js",
+      "scripts/configure/install-global-opencode.js",
+      "scripts/configure/install-output.js",
+      "scripts/configure/install-target.js",
+      "scripts/configure/install-vscode.js",
+      "scripts/configure/installer-adapter.js",
+      "scripts/configure/installer-adapter.test.js",
+      "scripts/configure/user-model-map.test.js",
+      "scripts/lib/idd-contract.js",
+      "scripts/lib/idd-contract.test.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/lib/k1-scope-guard.test.js",
+      "scripts/lib/model-resolver.js",
+      "scripts/lib/model-resolver.test.js",
+      "scripts/lib/model-vocabulary.js",
+      "scripts/lib/model-vocabulary.test.js",
+      "scripts/lib/ospec-doctor-hosts.js",
+      "scripts/lib/ospec-doctor-hosts.test.js",
+      "scripts/lib/ospec-doctor.js",
+      "scripts/lib/ospec-doctor.test.js",
+      "scripts/lib/test-support/ospec-cli.js",
+      "scripts/lib/user-models.js",
+      "scripts/lib/user-models.test.js",
+      "scripts/lib/user-profiles.js",
+      "scripts/lib/user-profiles.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.output.test.js",
+      "scripts/ospec.review.test.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Los perfiles guardados viven en ~/.config/ospec/profiles.yaml en un módulo propio (scripts/lib/user-profiles.js) sin tocar models.yaml; el perfil reservado «inferido» es el valor por defecto, los nombres guardados son kebab-case de 1 a 32 caracteres y cada perfil fija modelo y effort (low, medium, high o xhigh, nunca max) por rol (explorer, worker, reviewers) como suelo",
+      "En tiempo de ejecución, executionProfile devuelve saved_profile, model y effort_floor cuando el perfil activo fija ese rol, conservando tier y effort_cap xhigh para que la sesión escale si hace falta; con «inferido» la salida de next y review no cambia",
+      "En la instalación, el campo de effort de cada host vive como dato en model-vocabulary.js (agentEffortField: effort en Claude, model_reasoning_effort en Codex, variant en OpenCode); los demás targets omiten el effort en la definición y ospec doctor y el instalador avisan",
+      "El adaptador de la TUI mantiene protocolo v3 con campos aditivos y suma el subcomando profile (save, activate, delete) para gestionar ~/.config/ospec/profiles.yaml desde el menú principal de la TUI y --profile <nombre> en los siete instaladores"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1365
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components generator, idd-engine, skills: ADR 0001, 0003, 0004, 0005, 0006, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 and quality scenario deterministic-resume, offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1365
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1371
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/configure/cli.js and 1 more (matches scripts/configure/cli.js)",
+      "source": "declaration",
+      "recorded_turn": 1371
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/user-profiles.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1371
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La fuente canónica sigue generando los 7 targets con una transformación pura; solo los instaladores pasan el perfil activo del usuario y los builds y fixtures golden no lo leen"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La lectura, validación y resolución de perfiles guardados y el cálculo del perfil de ejecución viven en el CLI con tests; delegation.md cita lo que devuelven next y review"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia las señales ni las obligaciones derivadas del impacto"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "No cambia el cierre ligado a evidencia; el perfil activo no es evidencia ni se guarda en el estado del cambio"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No toca la memoria entre sesiones ni su frontera"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas en el runtime JS ni en Go; el lector y escritor de profiles.yaml usa solo la biblioteca estándar de Node y la TUI usa los módulos ya declarados"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No toca la separación en disco entre SDD e IDD; los perfiles guardados viven en la configuración del usuario (~/.config/ospec/profiles.yaml)"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas ni la procedencia de los gates"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "conforms",
+      "reason": "La delegación en el worker la sigue decidiendo el CLI; el modelo y el effort del worker los rige el ADR 0018 enmendado por el ADR 0019"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "conforms",
+      "reason": "La lectura previa la sigue decidiendo el CLI en el explorador; un perfil guardado es la asignación explícita del usuario que el ADR 0015 ya admite"
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "conforms",
+      "reason": "El CLI sigue calculando el perfil de ejecución en cada lectura sin guardarlo en el estado del cambio, fuera del digest de revisión, y el suelo fijado solo sube"
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "Los perfiles guardados reutilizan el vocabulario de modelos por host sin listas cerradas ni bloqueos al instalar, mantienen models.yaml intacto y ospec doctor avisa de modelos no listados o sin soporte del host"
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "amends",
+      "reason": "Amplía el perfil de ejecución con perfiles guardados por usuario en ~/.config/ospec/profiles.yaml (kebab-case 1-32, «inferido» reservado por defecto) editables desde la TUI y --profile: cada perfil fija modelo y effort (low, medium, high o xhigh, nunca max) o «inferido» por rol (explorer, worker y revisores) como suelo que la sesión escala hasta xhigh si la tarea lo pide, y que el instalador escribe en la definición del agente donde el host lo admite; con «inferido» o sin perfil rige el ADR 0018 tal cual. Un ADR 0019 nuevo enmienda el 0018",
+      "record": "docs/architecture/decisions/0019-perfiles-de-agentes-guardados.md"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El perfil de ejecución se calcula en cada lectura a partir del estado del cambio, el diff y profiles.yaml sin guardarse en state.yaml; reanudar devuelve las mismas obligaciones y siguiente paso"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Sin llamadas de red nuevas en el CLI, los instaladores ni las skills; profiles.yaml es un fichero local del usuario"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Los 7 targets consumen el mismo perfil activo desde el generador único, degradan de forma explícita donde el host no fija modelo o effort y target-capabilities.md declara el soporte real de cada host"
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "Es el ADR que este cambio escribe: perfiles guardados por usuario en ~/.config/ospec/profiles.yaml sin tocar models.yaml, con «inferido» reservado por defecto y suelos de modelo y effort por rol"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El lector, validador y resolución de perfiles guardados (scripts/lib/user-profiles.js, model-resolver.js), el cálculo de executionProfile y explorerProfile (scripts/lib/idd-contract.js) y el adaptador de la TUI (scripts/configure/installer-adapter.js) viven en código ejecutable con tests; delegation.md solo cita el bloque profile que devuelven ospec next y ospec review",
+      "recorded_at": "2026-12-19T03:31:21.731Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El cambio solo lee y escribe ~/.config/ospec/profiles.yaml en disco local; no añade ninguna llamada de red (http, https, fetch) al CLI, los hooks, los instaladores ni las skills del flujo IDD",
+      "recorded_at": "2026-12-19T03:31:22.257Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué fija un perfil para cada agente, y con qué valores?",
+          "options": [
+            {
+              "label": "Por rol, como suelo",
+              "why": "explorer, worker y revisores, cada uno con modelo y effort (low, medium, high o xhigh, nunca max) o «inferido»; un valor fijo es el mínimo y la sesión lo escala hasta xhigh si la tarea lo pide, que es lo que pide «escale si se requiere»"
+            },
+            {
+              "label": "Por rol, valor exacto",
+              "why": "la sesión no puede subirlo ni bajarlo; más predecible, pero no escala"
+            },
+            {
+              "label": "Por tier, como el mapa de E4.12",
+              "why": "menos piezas, pero no distingue el worker de un revisor del mismo tier"
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo se nombran los perfiles?",
+          "options": [
+            {
+              "label": "kebab-case acotado",
+              "why": "minúsculas, de 1 a 32 caracteres, único; «inferido» es reservado, siempre existe y no se borra ni se edita; vale en ficheros y órdenes sin comillas"
+            },
+            {
+              "label": "Nombre libre con espacios y acentos",
+              "why": "más cómodo en la TUI, pero obliga a comillas en la línea de órdenes"
+            }
+          ]
+        },
+        {
+          "question": "¿Dónde se guardan los perfiles y el perfil activo?",
+          "options": [
+            {
+              "label": "Fichero nuevo por usuario",
+              "why": "~/.config/ospec/profiles.yaml con los perfiles y el activo; models.yaml (E4.12) queda igual y una ospec anterior no se rompe, porque su parser rechaza el fichero entero ante una clave desconocida"
+            },
+            {
+              "label": "Ampliar ~/.config/ospec/models.yaml",
+              "why": "un solo fichero, pero una ospec anterior descarta entero el mapa de tiers"
+            },
+            {
+              "label": "Por proyecto, en idd/config.yaml",
+              "why": "cada repo con el suyo, pero hay que repetirlo en cada proyecto y lo verían en git"
+            }
+          ]
+        },
+        {
+          "question": "¿En qué idioma salen los textos nuevos?",
+          "options": [
+            {
+              "label": "Cada superficie en su idioma",
+              "why": "la TUI en español como el resto de sus pantallas (view.go) y los avisos de ospec doctor y del CLI en inglés como el resto del CLI"
+            },
+            {
+              "label": "Todo en inglés",
+              "why": "una sola lengua, pero la TUI quedaría mezclada"
+            }
+          ]
+        },
+        {
+          "question": "¿Se puede elegir el perfil sin la TUI?",
+          "options": [
+            {
+              "label": "Sí, con --profile",
+              "why": "--profile <nombre> en los instaladores y ospec doctor muestra el activo; sirve en CI y en ospec auto sin abrir la TUI"
+            },
+            {
+              "label": "Solo desde la TUI",
+              "why": "menos superficie, pero no se puede automatizar"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué cumple la pantalla de perfiles de la TUI?",
+          "options": [
+            {
+              "label": "Lo mismo que las pantallas actuales",
+              "why": "solo teclado, línea de ayuda visible y ajustada al ancho, «inferido» y el perfil activo escritos como texto, nunca solo con color (NO_COLOR)"
+            },
+            {
+              "label": "Además, atajos numéricos para elegir perfil",
+              "why": "más rápido, pero más ayuda que mantener"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué pasa en un host que no fija modelo o effort al lanzar (OpenCode, Copilot CLI, Antigravity, Cursor) y con un modelo que el host no lista?",
+          "options": [
+            {
+              "label": "Escribirlo en la definición del agente",
+              "why": "el instalador pone lo que el perfil fija y el host admite (modelo; effort donde hay campo, como Codex y OpenCode); cambiar de perfil pide reinstalar; lo demás hereda y ospec doctor lo avisa, como E1.156 con un modelo no listado"
+            },
+            {
+              "label": "Solo al lanzar",
+              "why": "en esos hosts el perfil no tiene efecto y el agente hereda siempre; más simple, pero el perfil no sirve en cuatro hosts"
+            },
+            {
+              "label": "Rechazar al guardar lo que un host no puede fijar",
+              "why": "sin sorpresas, pero un perfil deja de valer para todos los hosts"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1365,
+      "answer": "¿Qué fija un perfil para cada agente, y con qué valores? → Por rol, como suelo\n¿Cómo se nombran los perfiles? → kebab-case acotado\n¿Dónde se guardan los perfiles y el perfil activo? → Fichero nuevo por usuario\n¿En qué idioma salen los textos nuevos? → Cada superficie en su idioma\n¿Se puede elegir el perfil sin la TUI? → Sí, con --profile\n¿Qué cumple la pantalla de perfiles de la TUI? → Lo mismo que las pantallas actuales\n¿Qué pasa en un host que no fija modelo o effort al lanzar (OpenCode, Copilot CLI, Antigravity, Cursor) y con un modelo que el host no lista? → Escribirlo en la definición del agente\n(El usuario: «te responderé con todas las recomendadas»)",
+      "source": "user",
+      "resolved_at": "2026-12-19T02:13:36.540Z",
+      "resolved_turn": 1366
+    },
+    {
+      "id": "adr-amend-or-contradict",
+      "status": "resolved",
+      "reason": "ADR 0018 amends: Amplía el perfil de ejecución con perfiles guardados por usuario en ~/.config/ospec/profiles.yaml (kebab-case 1-32, «inferido» reservado por defecto) editables desde la TUI y --profile: cada perfil fija modelo y effort (low, medium, high o xhigh, nunca max) o «inferido» por rol (explorer, worker y revisores) como suelo que la sesión escala hasta xhigh si la tarea lo pide, y que el instalador escribe en la definición del agente donde el host lo admite; con «inferido» o sin perfil rige el ADR 0018 tal cual. Un ADR 0019 nuevo enmienda el 0018",
+      "opened_turn": 1368,
+      "answer": "apruebo",
+      "source": "user",
+      "resolved_at": "2026-12-19T03:16:50.259Z",
+      "resolved_turn": 1370
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-19T03:31:37.221Z",
+      "detail": {
+        "run": "run-1",
+        "tree": "sha256:0852cac8f18f8406ae091b5f31cfcfeaf23c5c2df9b33529d32176253ec7cc6e",
+        "plan": "Fichero nuevo ~/.config/ospec/profiles.yaml separado de models.yaml: sin profiles.yaml se usa inferido, models.yaml queda intacto para versiones anteriores y revertir consiste en borrar profiles.yaml o activar --profile inferido"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 conforms",
+          "adr:0015 conforms",
+          "adr:0016 conforms",
+          "adr:0017 conforms",
+          "adr:0018 amends",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0019 conforms"
+        ],
+        "records": [
+          "docs/architecture/decisions/0019-perfiles-de-agentes-guardados.md"
+        ],
+        "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+        "fitness": [
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-19T03:33:52.836Z",
+      "detail": {
+        "run": "run-17",
+        "tree": "sha256:8e8b65d9d2b835b8ed049ec8580e26f874bddb232075ecbe976afcf1b176fde0",
+        "plan": "Fichero nuevo ~/.config/ospec/profiles.yaml separado de models.yaml: sin profiles.yaml se usa inferido, models.yaml queda intacto para versiones anteriores y revertir consiste en borrar profiles.yaml o activar --profile inferido"
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "detail": {
+        "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+        "runs": [
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "detail": {
+        "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+        "check": "ev-4",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "internal/installer/client_test.go",
+          "internal/installer/model_test.go",
+          "internal/installer/view_test.go",
+          "scripts/configure/idd-protocol.test.js",
+          "scripts/configure/installer-adapter.test.js",
+          "scripts/configure/user-model-map.test.js",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/model-resolver.test.js",
+          "scripts/lib/model-vocabulary.test.js",
+          "scripts/lib/ospec-doctor-hosts.test.js",
+          "scripts/lib/ospec-doctor.test.js",
+          "scripts/lib/user-profiles.test.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.review.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 conforms",
+          "adr:0015 conforms",
+          "adr:0016 conforms",
+          "adr:0017 conforms",
+          "adr:0018 amends",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0019 conforms"
+        ],
+        "records": [
+          "docs/architecture/decisions/0019-perfiles-de-agentes-guardados.md"
+        ],
+        "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+        "fitness": [
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T03:36:50.086Z"
+    }
+  ],
+  "base": "821e30211958792999fdbcd875c1055b844489ac",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/user-models.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:09a24a50c540986adbaecfa2609aaf9b043940cbee24b286e7badd1451848cbd",
+      "tree": "sha256:0852cac8f18f8406ae091b5f31cfcfeaf23c5c2df9b33529d32176253ec7cc6e",
+      "recorded_at": "2026-12-19T03:31:37.221Z",
+      "tests": 22,
+      "tests_passed": 22,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:fb36b7ae37faf51e86c9e0bf159e9aa3a5c47004762fb4425c31c4e3c337efdb",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:428c631b79defc474877814c737e6691654dee696a97cfad5b837a238d19b47e",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2590b809ddd5b5a1bc4ff07aac6c8ac2efc4a4637b2a10d0a3bacf561c77ea5",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:71386d7f73af2a59743fbcc942e9d940db8e2a8dbfc2854fb59d594f4e93ea04",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:26abbbd48ac372d2a13fc6d2a3021894a916993c4b9eb0095c85bd199a53075c",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:88353b001fb36d519cd56bd494619a079b74172169e9208587108c796b653b2b",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d5bc8992a18c63e0587ee05fd40be42f0162d1b9334416e6c0d2a9a4914a086d",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:35e6a5f565c99ff09990e37cf2bb2acad87fc749dc60307fba5ea7bf0de55a31",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7238f2dff5c72ec5bbb1fc430ed923472e33129ad49d522dd1ccfc58d08aa5ed",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:afc8b449ac50918eb435f618f9c3c6980645311e6c94d015f7670f429f4d7aa0",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9752a9fa0c9321134bb622d4cdec2a044a252579bdcaeb8c2e77bdfe1e01da2d",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 127,
+      "tests_passed": 127,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b1ef797d9c3aa0e705e275627621048499b21001422cfb8eb1d2f677d1274d2d",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:30ba0f87131ba397e27543e4d5ee644ca4be8568fca18c2198fbad6bfc0459ba",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bbd05b1bd4924a9688d46ad6fb19c3e535e6577586c8cae12179094f0a397735",
+      "tree": "sha256:b1ed4d68cb9b875b22f8aefea5ee53559f5967e60f50dc49a4d6fd534849ac55",
+      "recorded_at": "2026-12-19T03:32:30.029Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-17",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/user-models.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c058fcc567609744f761e3874f9dafc0d1597fa29e98b34d26bdf4cd11b7453a",
+      "tree": "sha256:8e8b65d9d2b835b8ed049ec8580e26f874bddb232075ecbe976afcf1b176fde0",
+      "recorded_at": "2026-12-19T03:33:52.836Z",
+      "tests": 22,
+      "tests_passed": 22,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:38bc13aaf6ce9f4cf83bae63e2b5c9246a5eb2d11681faff7443dd096b2d0123",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 5598,
+      "tests_passed": 5592,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b12bfd8f36e0cf4abc98bc58b52ca626f63a5edf8da759f4c355ef8c57fbd43c",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0b5779c8ee639fe407d355f891219039a1a41215d17c71c340069328e7bf238f",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0976162d0e16be5a9caa85f85d9aae2f9e4a2d6baf713b1e66fde02da6659d89",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b795cef245ea2ce6aaa858a473fbf85381a87d91b69ef8cedd0cf671cb8e25f4",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z"
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:527b3e9302ca5f1194cbbef3777401708bcac9d9055ea6a84733c8318a480883",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c11048d3d0eb9fe557549300627980198e034d9de3377cf6bd5ae81f267cdc68",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b01460005d32e7589e5ffc11c428d80a9b06e596a9d5c1438293552e1f72eba8",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:238469ca55192509222a4bff01095020735a57269d18a90a7b5ae4a92145ba39",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f50b48a466d6dcfd22d72259fa843b39bfb38264895d8641f93065b434106e1a",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b8f89ee5f2e67cba3f0ea1957b291aa50ab918366cf611bdaa4c8f28dd2f2694",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 127,
+      "tests_passed": 127,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:76682ff0834aea1fb472ad7555e8c71f2e8e7f83f405112f0e267de6c0e37c72",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ba0188b26d5654599b61a62136ecb9d32cbec79f78998cb8adb6e28f65c00d06",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:afb0fabf2e707bbee4925b16f7d05267afd66d856f9ab03e1070d9f6b39f7e64",
+      "tree": "sha256:310606809608328736552ed8585e8750f78dae6fb5250e424d563764106ec67a",
+      "recorded_at": "2026-12-19T03:35:57.485Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-19T03:36:50.086Z"
+}

@@ -239,6 +239,9 @@ const SUCCESSOR_K2_EXACT = new Set([
   // E1.156 the model vocabulary of each host (roadmap harness-evolution).
   "scripts/lib/model-vocabulary.js",
   "scripts/lib/model-vocabulary.test.js",
+  // E1.171 saved user agent profiles per role (roadmap harness-evolution).
+  "scripts/lib/user-profiles.js",
+  "scripts/lib/user-profiles.test.js",
   // E1.4 (d) runner the SDD skills cite, now distributed: its comments no
   // longer spell a Windows drive path, which the Copilot validator rejects.
   "scripts/lib/lifecycle-hooks.js",

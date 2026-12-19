@@ -5,7 +5,7 @@
 // same inputs yield the same output, whatever order the state's signals were
 // recorded in.
 
-const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, OPTIONS_MAX, OPTIONS_MIN, OPTION_GATES, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, USER_DECISION_GATE, changeSize, currentOptions, delegatedAnswers, executionProfile, gateQuestions, owedQuestion, riskOf } = require("./idd-contract.js");
+const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, OPTIONS_MAX, OPTIONS_MIN, OPTION_GATES, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, USER_DECISION_GATE, changeSize, currentOptions, delegatedAnswers, executionProfile, explorerProfile, gateQuestions, owedQuestion, riskOf } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, featureCommand, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
@@ -379,14 +379,14 @@ function languageSuggestion() {
 const WORKER_AGENT = "idd-worker";
 const MAIN_SESSION_OBLIGATIONS = Object.freeze(["trust-review", "living-doc"]);
 
-function delegationOf(state, nextStep, { delegation, workerFloor, diffSize }) {
+function delegationOf(state, nextStep, { delegation, workerFloor, diffSize, workerProfile }) {
   if (delegation !== "auto" || nextStep.action !== "satisfy-obligation" || MAIN_SESSION_OBLIGATIONS.includes(nextStep.obligation)) return null;
   const { level } = riskOf(state);
   if (state.intent.kind === "docs" || level === "passive") return null;
   return {
     agent: WORKER_AGENT,
     how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill and hand the build to the ${WORKER_AGENT} agent with only the change id (${state.change}); if you are that worker, build here`,
-    profile: executionProfile({ level, floor: workerFloor, ...changeSize(state, diffSize) }),
+    profile: executionProfile({ level, floor: workerFloor, ...changeSize(state, diffSize), userProfile: workerProfile }),
   };
 }
 
@@ -397,15 +397,17 @@ function delegationOf(state, nextStep, { delegation, workerFloor, diffSize }) {
 // yet, so the reading is handed over on every open-change step.
 const EXPLORER_AGENT = "idd-explorer";
 
-function explorationOf(delegation) {
+function explorationOf(delegation, { explorerFloor, explorerProfile: userProfile } = {}) {
   if (delegation !== "auto") return null;
+  const profile = explorerProfile({ floor: explorerFloor, userProfile });
   return {
     agent: EXPLORER_AGENT,
     how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill and hand the reading of rule 1 to the ${EXPLORER_AGENT} agent with only the user's request, word for word; open the change from its return, without rereading what it cites`,
+    ...(profile ? { profile } : {}),
   };
 }
 
-function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize } = {}) {
+function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize, workerProfile } = {}) {
   const pending = state.obligations
     .filter((obligation) => obligation.status === "pending")
     .sort(byWorkOrder)
@@ -463,7 +465,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   // The ids of the knowledge of the touched components, with their currency,
   // and a warning for each stale or absent one (E3.2, REQ-idd-021). The caller
   // resolves them from disk; knowledge_refs keeps its meaning.
-  const handOff = delegationOf(state, nextStep, { delegation, workerFloor, diffSize });
+  const handOff = delegationOf(state, nextStep, { delegation, workerFloor, diffSize, workerProfile });
   if (handOff) result.delegation = handOff;
   if (knowledge) {
     result.references = knowledge.references;
@@ -507,7 +509,7 @@ function nextForProject(states, { change, ...context } = {}) {
     const feature = { command: featureCommand(categories), how: COVERAGE_RULES, categories };
     if (omitted.length > 0) Object.assign(feature, { omitted, reason });
     const result = { change: null, next_step: { action: "open-change", command: `ospec record intent --change <id> ${INTENT_FIELDS}`, feature } };
-    const exploration = explorationOf(context.delegation);
+    const exploration = explorationOf(context.delegation, { explorerFloor: context.explorerFloor, explorerProfile: context.explorerProfile });
     if (exploration) result.delegation = exploration;
     const foundation = foundationSuggestion(context.projectFiles);
     if (foundation) result.suggestions = [foundation];

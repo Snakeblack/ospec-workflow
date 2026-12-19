@@ -12,7 +12,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { BROKEN_GLOBAL_INSTRUCTIONS_GLOB, opencodeConfigDir } = require("./opencode-config.js");
-const { knownAlias, listHostModels, modelVocabulary, unlistedModels, unlistedProviders, writableModel } = require("./model-vocabulary.js");
+const { compareEntriesWithList, knownAlias, listHostModels, modelVocabulary, unlistedModels, unlistedProviders, writableModel } = require("./model-vocabulary.js");
+const { INFERRED_PROFILE, PROFILE_ROLES } = require("./user-profiles.js");
 const HOOK_PROBE_TIMEOUT_MS = 5000;
 
 // The label and the setup script of each host, as the installers name them.
@@ -573,6 +574,7 @@ function hostChecks(target, host, context, add) {
   }
   if (context.memoryCheck) context.memoryCheck(target, add);
   modelsCheck(target, context, add);
+  profileCheck(target, context, add);
 }
 
 // E1.156: the models of the user's map for a host (`context.userModels`),
@@ -633,6 +635,85 @@ function modelsCheck(target, context, add) {
     });
   }
   if (!missing.length && !unjudged.length) add({ id: "models", status: "ok", detail: `listed by ${command}` });
+}
+
+// E1.171: checks the active saved profile against each host's vocabulary and
+// agent definition support. All diagnostics stay in English, matching the CLI.
+function profileCheck(target, context, add) {
+  const data = context.userProfiles;
+  if (!data || !data.active || data.active === INFERRED_PROFILE) return;
+  const active = data.active;
+  const roles = data.profiles?.[active] || {};
+  const modelEntries = PROFILE_ROLES.filter((role) => roles[role]?.model).map((role) => [role, roles[role].model]);
+  const effortRoles = PROFILE_ROLES.filter((role) => roles[role]?.effort);
+  if (!modelEntries.length && !effortRoles.length) return;
+
+  const vocabulary = modelVocabulary(target);
+  const switchFix = `Edit profile ${active} in \`npm run setup:tui\` or run \`npm run ${HOST_SETUP[target].script} -- --profile ${INFERRED_PROFILE}\`.`;
+  let emitted = false;
+
+  if (modelEntries.length) {
+    if (vocabulary.aliases) {
+      for (const [role, model] of modelEntries) {
+        if (knownAlias(target, model)) continue;
+        emitted = true;
+        add({
+          id: "profile",
+          subject: role,
+          status: "warn",
+          cause: `${model}, the ${role} model of profile ${active}, is not one of the ${label(target)} aliases ospec knows (${vocabulary.aliases.join(", ")})${writableModel(target, model) === null ? "; it is not an alias either, so those agents carry no model and use the session model" : `; ${label(target)} may not resolve it`}`,
+          action: switchFix,
+        });
+      }
+    } else if (vocabulary.list) {
+      const listing = listHostModels(target, { env: context.env, platform: context.platform, spawn: context.spawn });
+      if (listing.unavailable) {
+        emitted = true;
+        add({ id: "profile", status: "info", detail: `${listing.unavailable}; the models of profile ${active} are not checked` });
+      } else {
+        const command = `\`${[vocabulary.list.bin, ...vocabulary.list.args].join(" ")}\``;
+        const compared = compareEntriesWithList(target, modelEntries, listing.models);
+        for (const entry of compared.filter((item) => !item.judged)) {
+          emitted = true;
+          add({
+            id: "profile",
+            subject: entry.key,
+            status: "info",
+            detail: `${command} lists no model of ${entry.provider}, the provider of ${entry.model} (${entry.key} in profile ${active}), so it is not checked`,
+            action: `Configure ${entry.provider} in ${label(target)} or log in to it (\`${vocabulary.list.login}\`), then run \`ospec doctor\` again.`,
+          });
+        }
+        for (const entry of compared.filter((item) => item.judged && !item.listed)) {
+          emitted = true;
+          add({
+            id: "profile",
+            subject: entry.key,
+            status: "warn",
+            cause: `${command} does not list ${entry.model}, the ${entry.key} model of profile ${active}, so those agents inherit the session model`,
+            action: switchFix,
+          });
+        }
+      }
+    } else {
+      emitted = true;
+      add({ id: "profile", status: "info", detail: `${label(target)} does not list its models from its CLI, so the models of profile ${active} are not checked` });
+    }
+  }
+
+  if (effortRoles.length && !vocabulary.agentEffortField) {
+    emitted = true;
+    add({
+      id: "profile",
+      subject: "effort",
+      status: "warn",
+      cause: `${label(target)} does not support an effort field in agent definitions, so the effort floor of profile ${active} (${effortRoles.join(", ")}) is not written to installed agents and inherits the host effort`,
+      action: `Use a host with an agent effort field (Claude Code, Codex, OpenCode) or ${switchFix}`,
+    });
+  }
+
+  if (!emitted) {
+    add({ id: "profile", status: "ok", detail: `active: ${active}` });
+  }
 }
 
 // --- project and checkout -----------------------------------------------------
@@ -740,4 +821,5 @@ module.exports = {
   hostsWithoutSdd,
   installDriftChecks,
   modelsCheck,
+  profileCheck,
 };

@@ -30,5 +30,6 @@ El modelo de los registros es `ospec-decision-record/v1` ([E2.4](../roadmaps/har
 | [0016](decisions/0016-perfil-de-ejecucion-calculado-por-el-cli.md) | El perfil de ejecución de cada agente lo calcula el CLI y solo sube (enmienda 0014) |
 | [0017](decisions/0017-vocabulario-de-modelos-como-dato.md) | El vocabulario de modelos de cada host es un dato y un nombre desconocido nunca bloquea (amplía E4.12) |
 | [0018](decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md) | La sesión elige el modelo y el esfuerzo de cada agente dentro de los límites que da el CLI (enmienda 0016) |
+| [0019](decisions/0019-perfiles-de-agentes-guardados.md) | Perfiles de agentes guardados por usuario sobre el modo inferido por defecto (enmienda 0018) |
 
 La referencia técnica de detalle sigue en [`../harness-runtime.md`](../harness-runtime.md), [`../target-capabilities.md`](../target-capabilities.md), [`../sdd-routing.md`](../sdd-routing.md), [`../sdd-fases.md`](../sdd-fases.md) y `openspec/specs/`. La arquitectura objetivo del programa K1–K12 está [archivada](../roadmaps/archive/2026-10-03-arquitectura/README.md): es historia, no la arquitectura vigente.

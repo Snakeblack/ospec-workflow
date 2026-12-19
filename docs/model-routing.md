@@ -178,6 +178,47 @@ Lo reciben el worker, en el bloque `delegation` de `ospec next`, y
   headless y el tope no la limita.
 - Las fases de SDD siguen con su tier de `models.yaml`.
 
+## Perfiles guardados por rol (`profiles.yaml`, E1.171)
+
+Además del mapa de tiers (`models.yaml`), puedes guardar perfiles propios por
+rol desde la TUI (`npm run setup:tui` → **Perfiles de agentes**) o activarlos al
+instalar con `--profile <nombre>` ([ADR 0019](architecture/decisions/0019-perfiles-de-agentes-guardados.md),
+que enmienda el
+[ADR 0018](architecture/decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md)):
+
+```bash
+npm run setup:claude -- --profile rapido
+npm run setup:codex -- --profile inferido
+```
+
+- **Fichero:** `$XDG_CONFIG_HOME/ospec/profiles.yaml` o
+  `~/.config/ospec/profiles.yaml` en Linux/macOS y
+  `%APPDATA%\ospec\profiles.yaml` en Windows. No toca `models.yaml`, así que una
+  versión anterior de ospec sigue leyendo el mapa de tiers sin error.
+- **Perfil reservado `inferido`:** existe siempre, es el valor por defecto y no
+  se edita ni se borra. Con él, o sin fichero, rige el modo inferido de E1.170.
+- **Nombres:** `kebab-case` en minúsculas de 1 a 32 caracteres (`a-z`, `0-9`,
+  `-`), únicos.
+- **Roles y suelos:** cada perfil configura `explorer` (`idd-explorer`),
+  `worker` (`idd-worker`) y `reviewers` (los seis revisores), cada uno con
+  `model` (texto libre de 1 a 200 caracteres, sin lista cerrada) y `effort`
+  (`low`, `medium`, `high` o `xhigh`, nunca `max`), o los deja inferidos. Todo
+  valor fijado actúa como **suelo**: en tiempo de ejecución `ospec next` y
+  `ospec review` devuelven `saved_profile`, `model` y `effort_floor` junto al
+  `tier` mínimo por riesgo y al tope `effort_cap: xhigh`, para que la sesión
+  escale si la tarea lo pide.
+- **Definición del agente por host:** al instalar, el generador escribe el
+  modelo del perfil (salvo un modelo no listado en OpenCode o sin forma de alias
+  en Antigravity, que se omite con aviso y hereda) y el campo nativo de effort
+  que declara `scripts/lib/model-vocabulary.js` (`effort` en Claude,
+  `model_reasoning_effort` en Codex, `variant` en OpenCode). En VS Code, GitHub
+  Copilot CLI, Cursor y Antigravity no hay campo de effort en la definición del
+  agente: el effort hereda el del host y tanto el instalador como `ospec doctor`
+  lo avisan. Cambiar de perfil en hosts que no fijan parámetros al lanzar pide
+  reinstalar.
+- **Diagnóstico:** `ospec doctor` muestra el perfil activo en `runtime/profile`
+  y revisa sus modelos y soporte de effort por host.
+
 ## Perfiles locales heredados
 
 Para usar el repositorio directamente en VS Code, sin generar, siguen disponibles

@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { buildPlan, installPlan, validateRequest, PROTOCOL_VERSION } = require("./installer-adapter.js");
+const { PROTOCOL_VERSION, applyProfileAction, buildPlan, installPlan, main, validateRequest } = require("./installer-adapter.js");
 const { userModelsPath, writeUserModels } = require("../lib/user-models.js");
 
 function tempDir(t, prefix) {
@@ -95,4 +95,55 @@ test("the plan offers the SDD and extras packages, and the request forwards them
   assert.equal(run(undefined), 0);
   assert.deepEqual(seen, [["--with-sdd", "--with-extras"], []], "no package keeps the installer default, which keeps a previous SDD install");
   for (const packages of [["forged"], ["sdd", "sdd"], "sdd"]) assert.throws(() => validateRequest({ version: PROTOCOL_VERSION, target: "vscode", packages }, plan), /packages/);
+});
+
+test("v3 plan and profile subcommand manage saved profiles and install forwards --profile (E1.171)", (t) => {
+  const root = fixture(t), userModelsOptions = userOptions(t);
+  const initial = buildPlan({ sourceDir: root, userModelsOptions });
+  assert.equal(initial.activeProfile, "inferido");
+  assert.deepEqual(initial.profileEfforts, ["inferido", "low", "medium", "high", "xhigh"]);
+  assert.deepEqual(initial.profiles.map((p) => p.name), ["inferido"]);
+  assert.equal(initial.profiles[0].builtin, true);
+
+  // Save and activate a profile via applyProfileAction and CLI `profile`.
+  const saved = applyProfileAction(
+    { version: PROTOCOL_VERSION, action: "save", name: "rapido", activate: true, roles: { worker: { model: "sonnet", effort: "low" } } },
+    { sourceDir: root, userModelsOptions },
+  );
+  assert.equal(saved.activeProfile, "rapido");
+  assert.deepEqual(saved.profiles.map((p) => p.name), ["inferido", "rapido"]);
+  assert.equal(saved.profiles[1].roles.worker.model, "sonnet");
+  assert.equal(saved.profiles[1].roles.worker.effort, "low");
+
+  // Reject reserved inferido and max effort.
+  assert.throws(() => applyProfileAction({ version: PROTOCOL_VERSION, action: "save", name: "inferido", roles: {} }, { sourceDir: root, userModelsOptions }), /reservado/);
+  assert.throws(() => applyProfileAction({ version: PROTOCOL_VERSION, action: "save", name: "malo", roles: { worker: { effort: "max" } } }, { sourceDir: root, userModelsOptions }), /max/);
+  assert.throws(() => applyProfileAction({ version: PROTOCOL_VERSION, action: "delete", name: "inferido" }, { sourceDir: root, userModelsOptions }), /reservado/);
+
+  // Install request forwards --profile to the target installer.
+  const seen = [];
+  assert.equal(
+    installPlan(
+      { version: PROTOCOL_VERSION, target: "claude", profile: "rapido" },
+      { sourceDir: root, userModelsOptions, mains: { claude: (argv) => { seen.push(argv); return 0; } } },
+    ),
+    0,
+  );
+  assert.deepEqual(seen, [["--profile", "rapido"]]);
+  assert.throws(() => validateRequest({ version: PROTOCOL_VERSION, target: "claude", profile: "ghost" }, saved), /unknown profile/);
+
+  // CLI `profile` subcommand handles delete and resets active to inferido.
+  let out = "";
+  let err = "";
+  const code = main(["profile"], {
+    sourceDir: root,
+    userModelsOptions,
+    stdin: JSON.stringify({ version: PROTOCOL_VERSION, action: "delete", name: "rapido" }),
+    stdout: { write(chunk) { out += chunk; } },
+    stderr: { write(chunk) { err += chunk; } },
+  });
+  assert.equal(code, 0, err);
+  const afterDelete = JSON.parse(out);
+  assert.equal(afterDelete.activeProfile, "inferido");
+  assert.deepEqual(afterDelete.profiles.map((p) => p.name), ["inferido"]);
 });

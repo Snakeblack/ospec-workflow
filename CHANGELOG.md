@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Perfiles de configuración guardados desde la TUI con el modelo y el effort de cada agente; «inferido», la elección de la sesión de E1.170, es el valor por defecto (agent-profiles-tui)
+
 ## [2.217.0] - 2026-12-19
 
 ### Added

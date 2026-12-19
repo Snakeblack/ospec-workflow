@@ -164,6 +164,28 @@ test("a map of models that cannot be read warns once, with the fix, and leaves t
   assert.equal(find(result, "claude", "models"), undefined, "an ignored map assigns no model to check");
 });
 
+test("doctor reports the active agent profile and warns in English when profiles.yaml is corrupt (E1.171)", async (t) => {
+  const env = setup(t);
+  installClaude(env.home);
+  const initial = await doctor(env);
+  const inferred = find(initial, "runtime", "profile");
+  assert.equal(inferred.status, "ok");
+  assert.match(inferred.detail, /active: inferido/);
+
+  write(path.join(env.home, ".config", "ospec", "profiles.yaml"), "active: rapido\nprofiles:\n  rapido:\n    worker:\n      model: sonnet\n      effort: medium\n");
+  const active = await doctor(env);
+  assert.equal(find(active, "runtime", "profile").detail, "active: rapido");
+  assert.equal(find(active, "claude", "profile").status, "info");
+
+  write(path.join(env.home, ".config", "ospec", "profiles.yaml"), "active: missing\n");
+  const broken = await doctor(env);
+  const warn = find(broken, "runtime", "profile");
+  assert.equal(warn.status, "warn");
+  assertActionable(warn);
+  assert.match(warn.cause, /ignoring .*profiles\.yaml/);
+  assert.match(warn.action, /--profile inferido/);
+});
+
 test("an interrupted write is reported for recovery and the doctor writes nothing", async (t) => {
   const env = setup(t);
   write(path.join(env.root, "idd", "add-export", "state.yaml.bak"), OPEN_STATE);

@@ -23,7 +23,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "no se pudo cargar el plan de instalación:", err)
 		os.Exit(1)
 	}
-	final, err := tea.NewProgram(installer.NewModel(plan)).Run()
+	final, err := tea.NewProgram(installer.NewModelWithClient(plan, client)).Run()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

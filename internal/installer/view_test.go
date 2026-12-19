@@ -106,3 +106,57 @@ func TestReviewListsOptionalPackagesWithTheirKeys(t *testing.T) {
 		t.Fatalf("review=%s", view)
 	}
 }
+
+func TestProfilesViewsRenderTextStateAndFitNarrowTerminals(t *testing.T) {
+	plan := Plan{
+		Version:       3,
+		ActiveProfile: "rapido",
+		ProfilesFile:  "/home/u/.config/ospec/profiles.yaml",
+		Profiles: []Profile{
+			{Name: "inferido", Builtin: true},
+			{Name: "rapido", Roles: map[string]RoleConfig{"worker": {Model: "sonnet", Effort: "low"}}},
+		},
+		Targets: []Target{{ID: "claude", Label: "Claude", Tiers: tiers(nil, nil)}},
+	}
+	m := NewModel(plan)
+	// Menu writes the active profile as text (NO_COLOR safe).
+	if view := m.View(); !strings.Contains(view, "Perfiles de agentes") || !strings.Contains(view, "Activo: rapido") {
+		t.Fatalf("menu missing active profile text:\n%s", view)
+	}
+
+	// Profiles screen marks [activo] and inferido as text and fits narrow terminals.
+	m.handleKey("down")
+	m.handleKey("enter")
+	m.width, m.height = 36, 18
+	view := m.View()
+	for _, want := range []string{"inferido", "rapido [activo]", "q salir"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("profiles view missing %q:\n%s", want, view)
+		}
+	}
+	for _, line := range strings.Split(view, "\n") {
+		if lipgloss.Width(line) > m.width {
+			t.Fatalf("profiles line exceeds %d columns: %s", m.width, line)
+		}
+	}
+	if len(strings.Split(strings.TrimSuffix(view, "\n"), "\n")) > m.height {
+		t.Fatalf("profiles view exceeds height:\n%s", view)
+	}
+
+	// Profile edit screen shows role fields, inferido text, and fits narrow terminals.
+	m.handleKey("e")
+	editView := m.View()
+	for _, want := range []string{"Perfil: rapido", "explorer", "Ctrl+C salir"} {
+		if !strings.Contains(editView, want) {
+			t.Fatalf("profile edit view missing %q:\n%s", want, editView)
+		}
+	}
+	for _, line := range strings.Split(editView, "\n") {
+		if lipgloss.Width(line) > m.width {
+			t.Fatalf("profile edit line exceeds %d columns: %s", m.width, line)
+		}
+	}
+	if len(strings.Split(strings.TrimSuffix(editView, "\n"), "\n")) > m.height {
+		t.Fatalf("profile edit view exceeds height:\n%s", editView)
+	}
+}

@@ -184,6 +184,7 @@ function main(rawArgv = process.argv.slice(2), deps = {}) {
         withExtras: argv.includes("--with-extras"),
         withSdd,
         userModels: models.userModels,
+        ...(models.agentProfile ? { agentProfile: models.agentProfile } : {}),
       }, { runConfigure: deps.runConfigure });
     } finally {
       if (dryRunRoot) fs.rmSync(dryRunRoot, { recursive: true, force: true });

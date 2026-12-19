@@ -145,6 +145,7 @@ function install(argv = process.argv.slice(2), deps = {}) {
     withExtras: Boolean(args.withExtras),
     withSdd,
     userModels: deps.models?.userModels,
+    ...(deps.models?.agentProfile ? { agentProfile: deps.models.agentProfile } : {}),
   });
   if (reportBuildFailure(reporter, result)) return result.exitCode || 1;
   if (deps.models) reportModels(reporter, deps.models, "github-copilot");

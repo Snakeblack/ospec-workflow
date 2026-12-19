@@ -1055,3 +1055,45 @@ test("[REQ-idd-036] the size of a change counts a file once in any spelling of i
   assert.deepStrictEqual(contract.changeSize(kept, { paths: ["src/util.js"] }), { files: 4, lines: 0 });
   assert.deepStrictEqual(kept.plan.paths, ["src/../src/util.js", "/abs/src/util.js", "SRC/util.js"]);
 });
+
+test("[REQ-idd-036] a saved user profile adds model and effort_floor as floors while keeping tier and effort_cap xhigh (E1.171)", () => {
+  const custom = contract.executionProfile({
+    level: "standard",
+    floor: "session",
+    files: 2,
+    lines: 10,
+    userProfile: { name: "rapido", model: "sonnet", effort: "low" },
+  });
+  assert.deepStrictEqual(custom, {
+    tier: "session",
+    effort_cap: "xhigh",
+    saved_profile: "rapido",
+    model: "sonnet",
+    effort_floor: "low",
+    reason: "risk standard, 2 files and 10 lines: the floor session; profile rapido (model sonnet, effort floor low)",
+  });
+
+  // High risk still enforces tier premium, and max effort is ignored.
+  const highWithMax = contract.executionProfile({
+    level: "high",
+    floor: "session",
+    files: 1,
+    lines: 1,
+    userProfile: { name: "bad", model: "sonnet", effort: "max" },
+  });
+  assert.strictEqual(highWithMax.tier, "premium");
+  assert.strictEqual(highWithMax.effort_cap, "xhigh");
+  assert.strictEqual(highWithMax.effort_floor, undefined);
+  assert.strictEqual(highWithMax.model, "sonnet");
+
+  // Explorer profile returns null when inferred and floors when configured.
+  assert.strictEqual(contract.explorerProfile({ floor: "session" }), null);
+  assert.deepStrictEqual(contract.explorerProfile({ floor: "session", userProfile: { name: "rapido", model: "haiku", effort: "low" } }), {
+    tier: "session",
+    effort_cap: "xhigh",
+    saved_profile: "rapido",
+    model: "haiku",
+    effort_floor: "low",
+    reason: "explorer: profile rapido (model haiku, effort floor low)",
+  });
+});
