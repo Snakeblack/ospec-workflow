@@ -9,4 +9,6 @@ so that a Go implementation reads the same ones.
 Each case gives the `agent` it hands work to, when it names one, its `floor`
 (the agent's tier in `models.yaml`, which the test checks), the risk `level`
 of the change, its size as `files` and `lines`, and the `profile` it MUST
-compute: its `tier` and, only when the table raises it, its `effort`.
+compute: its `tier`, the lowest the agent is launched with, and its
+`effort_cap`, always `xhigh`. The size only shows in the `reason`, so a large
+change gets the same bounds as a small one.

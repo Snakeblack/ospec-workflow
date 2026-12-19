@@ -140,31 +140,42 @@ Antigravity. Solo los instaladores la pasan al generador.
 
 ## Perfil de ejecución en IDD
 
-En IDD, `models.yaml` es el suelo: el CLI calcula en cada encargo el perfil con
-el que se lanza el agente, y solo lo sube (REQ-idd-036,
+En IDD, `models.yaml` es el suelo: el CLI calcula en cada encargo los límites
+con los que se lanza el agente, y la sesión principal elige dentro de ellos el
+modelo y el effort según la tarea (REQ-idd-036,
+[ADR 0018](architecture/decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md),
+que enmienda el
 [ADR 0016](architecture/decisions/0016-perfil-de-ejecucion-calculado-por-el-cli.md)).
 Lo reciben el worker, en el bloque `delegation` de `ospec next`, y
 `review-trust` y `review-correction`, en la petición de `ospec review start` y
 `ospec review correct`. La tabla vive en `internal/iddsession/catalog.json`
 (`execution_profile`):
 
-| Riesgo | Cambio normal | Cambio grande |
+| Riesgo | Tier mínimo (`tier`) | Effort máximo (`effort_cap`) |
 | --- | --- | --- |
-| `passive` | el suelo | el suelo |
-| `standard` | el suelo | el suelo, effort `xhigh` |
-| `high` | `premium`, effort `xhigh` | `premium`, effort `max` |
+| `passive` | el suelo | `xhigh` |
+| `standard` | el suelo | `xhigh` |
+| `high` | `premium` | `xhigh` |
 
-- Un cambio es grande con más de 10 ficheros, entre los del plan y los del
-  diff, o más de 400 líneas añadidas y borradas en el diff.
 - Los tiers se ordenan `session`, `cheap`, `default` y `premium`, de menor a
   mayor, y el perfil nunca queda por debajo del suelo: el worker (`session`)
-  pasa a `premium` con riesgo `high`, y los revisores, que ya están en
-  `premium`, solo cambian de effort.
-- El effort usa la escala neutra `low`, `medium`, `high`, `xhigh` y `max`, y
-  falta cuando el perfil no lo sube.
-- Donde el host fija el modelo y el effort al lanzar un agente, la sesión
-  principal le pasa el modelo de ese tier y ese effort, nunca uno por debajo del
-  de la sesión. Donde no, el agente se lanza como está definido.
+  pasa a `premium` con riesgo `high`, y los revisores ya están en `premium`.
+- El effort usa la escala neutra `low`, `medium`, `high` y `xhigh`, que es
+  también el tope de todo perfil: ningún perfil llega a `max`, el nivel más
+  caro y lento de cada host.
+- El tamaño del cambio no cambia los límites: un cambio grande, con más de 10
+  ficheros entre los del plan y los del diff o más de 400 líneas añadidas y
+  borradas en el diff, solo lo dice en `reason`. La sesión conoce la tarea y
+  el CLI solo su tamaño, y un cambio grande y mecánico pide menos que uno
+  pequeño y sutil.
+- La sesión elige el modelo del tier mínimo o uno mayor, y el effort que pide
+  la tarea hasta `xhigh`, también por debajo del suyo. Al lanzar el agente
+  dice al usuario en una línea el modelo, el effort y por qué.
+- Donde el host fija el modelo y el effort al lanzar un agente, la sesión los
+  pasa; donde no, el agente se lanza como está definido. La
+  [matriz de capacidades](target-capabilities.md) dice qué fija cada target.
+- `ospec auto start --effort` es la elección del usuario para la sesión
+  headless y el tope no la limita.
 - Las fases de SDD siguen con su tier de `models.yaml`.
 
 ## Perfiles locales heredados

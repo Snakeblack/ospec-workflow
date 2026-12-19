@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.217.0] - 2026-12-19
+
+### Added
+- La sesión principal elige el modelo y el effort de cada agente que delega (el worker, `review-trust` y `review-correction`) según la tarea, dentro de unos límites que calcula `ospec`: el `profile` del bloque `delegation` y de las peticiones de `ospec review start` y `ospec review correct` lleva `tier`, el tier mínimo, `effort_cap`, siempre `xhigh`, y `reason`, y ya no lleva `effort`. Ningún perfil llega a `max`. (session-picks-agent-profile)
+  - **Por qué**: un worker que solo editaba Markdown heredó el modelo y el effort de la sesión sin que nadie los eligiera, y el perfil daba `max` a todo cambio de riesgo alto y grande, aunque fuera mecánico. El tamaño es lo único que el CLI ve de la tarea; la sesión la conoce.
+  - **Los límites**: el tier mínimo es el del agente en `models.yaml`, y el riesgo `high` lo sube a `premium`; los revisores siguen en `premium`. El tamaño del cambio ya no cambia el perfil y solo aparece en `reason`. Las líneas `dispatch` y `delegate:` acaban en `; profile <tier>, effort up to xhigh`, y la escala de effort del catálogo queda en `low`, `medium`, `high` y `xhigh`.
+  - **La sesión**: elige modelo y effort dentro de esos límites, también por debajo de los suyos (con tier `session` nombra el modelo que pide la tarea, porque no dar ninguno lanza el agente con el suyo), y dice al usuario en una línea el agente, el modelo, el effort y el porqué. `ospec auto start --effort` sigue siendo la elección explícita del usuario para la sesión sin interfaz.
+  - **Por host**: `docs/target-capabilities.md` dice qué fija cada uno al lanzar un subagente: Claude Code fija modelo y effort; Codex los dos, aunque el TOML del agente manda; VS Code solo el modelo; OpenCode, GitHub Copilot CLI, Antigravity y Cursor solo en la definición del agente, que se lanza como está definido.
+  - ADR 0018 enmienda el ADR 0016. Los perfiles guardados desde la TUI, con el modelo y el effort de cada agente y el modo inferido por defecto, quedan como E1.171 `agent-profiles-tui`.
+
 ### Changed
 - Llevar al roadmap los puntos del artículo «Rethinking Claude Code best practices», las fricciones del flujo IDD del 2026-12-18 y los pendientes de E1.158/E1.159, con un análisis fechado (roadmap-rethinking-practices-v2)
+
+**Verificación directa**: `node scripts/check.js` (5576 tests pasando, 0 fallos y 6 omitidos) y una revisión independiente del diff, cuyos tres avisos y dos hallazgos menores se corrigieron antes de cerrar.
 
 ## [2.216.0] - 2026-12-19
 

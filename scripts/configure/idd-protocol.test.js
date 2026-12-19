@@ -292,13 +292,18 @@ for (const target of Object.keys(ROUTERS)) {
       /Do not reread the files it cites: `record intent` checks that each cited file and line exist, and when it refuses one, read only that range/,
       /the explorer decides none/,
       /On a host without subagents, when the agent cannot be launched, or when its return is not usable, do the reading of rule 1 yourself/,
-      // The profile each agent is launched with (REQ-idd-036): the CLI
-      // computes it, and the main session gives it where the host can.
-      /Launch it with the block's `profile`/,
+      // The profile each agent is launched within (REQ-idd-036): the CLI
+      // computes the bounds, and the main session picks the model and the
+      // effort inside them, never max, and says which and why.
+      /Launch it within the block's `profile`/,
       /The step of `trust-review` sends you here too, for a reviewer's `profile`/,
-      /Never pick one yourself: the model raises it only by raising the risk with `ospec record risk`/,
-      /give the model the host gives that tier[^.]*; otherwise give none, since the agent's definition sets it/,
-      /give the profile's `effort`, or the session's when that is higher; without `effort`, give none/,
+      /Its `tier` is the lowest tier the agent may run on/,
+      /Its `effort_cap` is the highest effort, always `xhigh`/,
+      /Raising the risk with `ospec record risk` raises the tier for every agent of the change/,
+      /Within those bounds you pick the model and the effort, since you know the task and the CLI only knows its size/,
+      /With tier `session` any model fits, even one below yours: name the one the task needs, since giving none runs the agent on yours/,
+      /Effort: what the task needs, up to `effort_cap`, even below your own; never `max`/,
+      /Tell the user in one line, as you launch it, the agent, its model, its effort and why/,
       /A host that sets neither at launch launches the agent as defined/,
     ]) {
       assert.match(delegation, rule, `${target}: the delegation reference must keep ${rule}`);

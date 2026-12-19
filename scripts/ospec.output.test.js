@@ -398,16 +398,18 @@ test("[REQ-idd-034] with delegation: auto next and the commands that write name 
   assert.strictEqual(next.delegation.agent, "idd-worker");
   assert.match(ospec(root, "next", "--change", "fix-pagination").stdout, /\ndelegate: idd-worker: in the main session, /);
 
-  // E1.94 (REQ-idd-036): the worker's profile, from its floor in models.yaml,
-  // the risk level and the size of the plan and the diff, ends its line.
-  assert.deepStrictEqual(next.delegation.profile, { tier: "session", reason: "risk standard, 1 file and 0 lines: the floor session" });
-  assert.match(planned.stdout, /; if you are that worker, build here; profile session\n/);
+  // E1.94 (REQ-idd-036): the worker's profile, its lowest tier from its floor
+  // in models.yaml and the risk level, and the effort cap, ends its line; the
+  // size of the plan and the diff only shows in its reason.
+  assert.deepStrictEqual(next.delegation.profile, { tier: "session", effort_cap: "xhigh", reason: "risk standard, 1 file and 0 lines: the floor session" });
+  assert.match(planned.stdout, /; if you are that worker, build here; profile session, effort up to xhigh\n/);
   writeFile(root, "src/pages.txt", "page\n".repeat(401));
   const raised = ospec(root, "record", "risk", "--change", "fix-pagination", "--level", "high", "--reason", "Billing reads the pages.");
-  assert.match(raised.stdout, /\ndelegate: idd-worker: [^\n]*; profile premium\/max\n/);
+  assert.match(raised.stdout, /\ndelegate: idd-worker: [^\n]*; profile premium, effort up to xhigh\n/);
   const large = ospec(root, "next", "--change", "fix-pagination", "--json").json.delegation.profile;
-  assert.deepStrictEqual({ tier: large.tier, effort: large.effort }, { tier: "premium", effort: "max" });
-  assert.match(large.reason, /^risk high, 1 file and \d+ lines, large: premium above the floor session, effort max$/);
+  assert.deepStrictEqual({ tier: large.tier, effort_cap: large.effort_cap }, { tier: "premium", effort_cap: "xhigh" });
+  assert.ok(!("effort" in large));
+  assert.match(large.reason, /^risk high, 1 file and \d+ lines, large: premium above the floor session$/);
 
   ospec(root, "record", "gate", "--change", "fix-pagination", "--gate", "user-decision", "--open", "--reason", "Which page size?");
   const gated = ospec(root, "next", "--change", "fix-pagination");
