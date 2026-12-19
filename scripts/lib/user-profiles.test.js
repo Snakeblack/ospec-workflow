@@ -174,4 +174,10 @@ test("parseProfileFlag and prepareUserProfile handle --profile, dry-run, unliste
   assert.deepEqual(oc.unlisted, [{ role: "worker", model: "zai/glm-gone", profile: "rapido" }]);
   assert.deepEqual(oc.unsupportedEffort, [], "OpenCode writes variant");
   assert.deepEqual(oc.agentProfile, { explorer: { model: "zai/glm-5", effort: "low" }, worker: { effort: "high" } });
+
+  // GitHub Copilot supports reasoning-effort in agent frontmatter (E1.172).
+  const copilot = prepareUserProfile([], "github-copilot", { ...options, persist: false });
+  assert.equal(copilot.error, null);
+  assert.deepEqual(copilot.unsupportedEffort, [], "GitHub Copilot writes reasoning-effort");
+  assert.deepEqual(copilot.agentProfile, { explorer: { model: "zai/glm-5", effort: "low" }, worker: { model: "zai/glm-gone", effort: "high" } });
 });

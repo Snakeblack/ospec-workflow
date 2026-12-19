@@ -233,6 +233,19 @@ function formatProfileSummary(profile, host) {
   return parts.length ? `${profile.name} (${parts.join(" · ")})` : `${profile.name} (todo inferido)`;
 }
 
+function staticPrecedenceNotice(host, { hasStaticTierModel, hasStaticProfile, profileName }) {
+  const app = TARGET_APPS[host] || host;
+  const sources = [
+    hasStaticTierModel ? "--model" : null,
+    hasStaticProfile ? `--profile ${profileName}` : null,
+  ].filter(Boolean).join(" y ");
+  const fixes = [
+    hasStaticTierModel ? "--model <tier>=" : null,
+    hasStaticProfile ? `--profile ${INFERRED_PROFILE}` : null,
+  ].filter(Boolean).join(" y ");
+  return `en ${app}, los campos estáticos escritos por ${sources} pisan los parámetros de modelo y effort al lanzar subagentes: fijan techo además de suelo. Para volver al modo inferido sin ese techo, reinstala con ${fixes}.`;
+}
+
 // The models of each tier (E4.12) and the active saved profile (E1.171) as the
 // generator writes them: the user's assignment, or what an unassigned tier, or
 // one whose model the host cannot take, does on this host.
@@ -262,6 +275,22 @@ function reportModels(reporter, prepared, host) {
       reporter.err.write(`aviso: ${unsupportedEffortNotice(host, TARGET_APPS[host] || host, { profile: prepared.profile.name, roles: prepared.profile.unsupportedEffort })}\n`);
     }
     reporter.set("Perfil", formatProfileSummary(prepared.profile, host));
+  }
+  const vocabulary = modelVocabulary(host);
+  if (vocabulary.staticOverridesLaunch) {
+    const hasStaticTierModel = Object.values(prepared.userModels || {}).some((model) => Boolean(model) && writableModel(host, model) !== null);
+    const hasStaticProfile = Boolean(
+      prepared.profile &&
+      prepared.profile.name !== INFERRED_PROFILE &&
+      PROFILE_ROLES.some((role) => {
+        const entry = prepared.profile.agentProfile?.[role];
+        if (!entry) return false;
+        return (Boolean(entry.model) && writableModel(host, entry.model) !== null) || Boolean(entry.effort && vocabulary.agentEffortField);
+      }),
+    );
+    if (hasStaticTierModel || hasStaticProfile) {
+      reporter.err.write(`aviso: ${staticPrecedenceNotice(host, { hasStaticTierModel, hasStaticProfile, profileName: prepared.profile?.name })}\n`);
+    }
   }
   if (prepared.unassigned.length) {
     reporter.next(`Asigna un modelo a ${prepared.unassigned.join(", ")} con --model <tier>=<modelo> o con npm run setup:tui; se guarda en ${prepared.file}.`);

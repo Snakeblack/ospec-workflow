@@ -133,12 +133,12 @@
       "agent_read_bytes": {
         "idd-explorer": 2711,
         "idd-worker": 14036,
-        "review-change": 4801,
-        "review-correction": 5417,
-        "review-efficiency": 14600,
-        "review-evolution": 14806,
-        "review-runtime": 14668,
-        "review-trust": 14573
+        "review-change": 4790,
+        "review-correction": 5406,
+        "review-efficiency": 14589,
+        "review-evolution": 14795,
+        "review-runtime": 14657,
+        "review-trust": 14562
       }
     }
   },

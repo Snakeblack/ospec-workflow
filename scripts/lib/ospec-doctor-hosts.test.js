@@ -675,3 +675,45 @@ test("active profile warns on hosts without an effort field and on unlisted or n
   assert.equal(find(result, "codex", "profile", "effort"), undefined, "Codex supports model_reasoning_effort");
   assert.equal(find(result, "codex", "profile").status, "info");
 });
+
+test("E1.172: doctor warns with subject precedence on staticOverridesLaunch hosts and recognizes GitHub Copilot reasoning-effort", async (t) => {
+  const env = setup(t);
+  for (const target of ["antigravity", "codex", "github-copilot", "cursor"]) install(env.home, target);
+
+  // Inferred mode with no userModels produces no precedence warning.
+  const clean = await doctor(env);
+  for (const target of ["antigravity", "codex", "github-copilot", "cursor"]) {
+    assert.equal(find(clean, target, "models", "precedence"), undefined, `${target} clean models`);
+    assert.equal(find(clean, target, "profile", "precedence"), undefined, `${target} clean profile`);
+  }
+
+  // Static --model assignments warn on Antigravity (writable alias) and Codex, not on Cursor.
+  userModels(env.home, "antigravity:\n  premium: pro\ncodex:\n  premium: gpt-sol\ncursor:\n  premium: composer\n");
+  // Saved profile with model + effort warns precedence on Antigravity (writable alias) and Codex,
+  // and GitHub Copilot emits no unsupported-effort warning because it supports reasoning-effort.
+  write(
+    path.join(env.home, ".config", "ospec", "profiles.yaml"),
+    "active: custom\nprofiles:\n  custom:\n    worker:\n      effort: high\n    reviewers:\n      model: pro\n      effort: xhigh\n",
+  );
+  const result = await doctor(env);
+
+  for (const target of ["antigravity", "codex"]) {
+    const mPrec = find(result, target, "models", "precedence");
+    assert.equal(mPrec?.status, "warn", `${target} models precedence`);
+    assertActionable(mPrec, `${target} models precedence`);
+    assert.match(mPrec.cause, /ceiling as well as a floor/);
+
+    const pPrec = find(result, target, "profile", "precedence");
+    assert.equal(pPrec?.status, "warn", `${target} profile precedence`);
+    assertActionable(pPrec, `${target} profile precedence`);
+    assert.match(pPrec.cause, /ceiling as well as a floor/);
+  }
+
+  assert.equal(find(result, "cursor", "models", "precedence"), undefined);
+  assert.equal(find(result, "cursor", "profile", "precedence"), undefined);
+  assert.equal(find(result, "github-copilot", "profile", "precedence"), undefined);
+  assert.equal(find(result, "github-copilot", "profile", "effort"), undefined, "Copilot CLI supports reasoning-effort");
+  const cursorEffort = find(result, "cursor", "profile", "effort");
+  assert.equal(cursorEffort?.status, "warn");
+  assert.match(cursorEffort.action, /Copilot CLI/);
+});

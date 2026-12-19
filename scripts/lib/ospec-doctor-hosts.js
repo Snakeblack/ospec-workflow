@@ -602,39 +602,49 @@ function modelsCheck(target, context, add) {
       });
     }
     if (!unknown.length) add({ id: "models", status: "ok", detail: "known aliases" });
-    return;
-  }
-  if (!vocabulary.list) {
+  } else if (!vocabulary.list) {
     add({ id: "models", status: "info", detail: `${label(target)} does not list its models from its CLI, so the models of the map are not checked` });
-    return;
+  } else {
+    const listing = listHostModels(target, { env: context.env, platform: context.platform, spawn: context.spawn });
+    if (listing.unavailable) {
+      add({ id: "models", status: "info", detail: `${listing.unavailable}; the models of the map are not checked` });
+    } else {
+      const command = `\`${[vocabulary.list.bin, ...vocabulary.list.args].join(" ")}\``;
+      const unjudged = unlistedProviders(target, assigned, listing.models);
+      for (const { tier, model, provider } of unjudged) {
+        add({
+          id: "models",
+          subject: tier,
+          status: "info",
+          detail: `${command} lists no model of ${provider}, the provider of ${model}, the ${label(target)} model of tier ${tier}, so it is not checked`,
+          action: `Configure ${provider} in ${label(target)} or log in to it (\`${vocabulary.list.login}\`), then run \`ospec doctor\` again.`,
+        });
+      }
+      const missing = unlistedModels(target, assigned, listing.models);
+      for (const { tier, model } of missing) {
+        add({
+          id: "models",
+          subject: tier,
+          status: "warn",
+          cause: `${command} no longer lists ${model}, the ${label(target)} model of tier ${tier}, so the agents of that tier name a model ${label(target)} does not have`,
+          action: fix(tier, `${command} lists`),
+        });
+      }
+      if (!missing.length && !unjudged.length) add({ id: "models", status: "ok", detail: `listed by ${command}` });
+    }
   }
-  const listing = listHostModels(target, { env: context.env, platform: context.platform, spawn: context.spawn });
-  if (listing.unavailable) {
-    add({ id: "models", status: "info", detail: `${listing.unavailable}; the models of the map are not checked` });
-    return;
+  if (vocabulary.staticOverridesLaunch) {
+    const staticTiers = Object.entries(assigned).filter(([, model]) => writableModel(target, model) !== null).map(([tier]) => tier);
+    if (staticTiers.length) {
+      add({
+        id: "models",
+        subject: "precedence",
+        status: "warn",
+        cause: `${label(target)} static agent fields written for tier${staticTiers.length > 1 ? "s" : ""} ${staticTiers.join(", ")} override launch parameters, so they fix a ceiling as well as a floor`,
+        action: `Clear the static assignment with \`npm run ${HOST_SETUP[target].script} -- ${staticTiers.map((tier) => `--model ${tier}=`).join(" ")}\` to let the main session pick model and effort at launch.`,
+      });
+    }
   }
-  const command = `\`${[vocabulary.list.bin, ...vocabulary.list.args].join(" ")}\``;
-  const unjudged = unlistedProviders(target, assigned, listing.models);
-  for (const { tier, model, provider } of unjudged) {
-    add({
-      id: "models",
-      subject: tier,
-      status: "info",
-      detail: `${command} lists no model of ${provider}, the provider of ${model}, the ${label(target)} model of tier ${tier}, so it is not checked`,
-      action: `Configure ${provider} in ${label(target)} or log in to it (\`${vocabulary.list.login}\`), then run \`ospec doctor\` again.`,
-    });
-  }
-  const missing = unlistedModels(target, assigned, listing.models);
-  for (const { tier, model } of missing) {
-    add({
-      id: "models",
-      subject: tier,
-      status: "warn",
-      cause: `${command} no longer lists ${model}, the ${label(target)} model of tier ${tier}, so the agents of that tier name a model ${label(target)} does not have`,
-      action: fix(tier, `${command} lists`),
-    });
-  }
-  if (!missing.length && !unjudged.length) add({ id: "models", status: "ok", detail: `listed by ${command}` });
 }
 
 // E1.171: checks the active saved profile against each host's vocabulary and
@@ -707,8 +717,26 @@ function profileCheck(target, context, add) {
       subject: "effort",
       status: "warn",
       cause: `${label(target)} does not support an effort field in agent definitions, so the effort floor of profile ${active} (${effortRoles.join(", ")}) is not written to installed agents and inherits the host effort`,
-      action: `Use a host with an agent effort field (Claude Code, Codex, OpenCode) or ${switchFix}`,
+      action: `Use a host with an agent effort field (Claude Code, Codex, OpenCode, Copilot CLI) or ${switchFix}`,
     });
+  }
+
+  if (vocabulary.staticOverridesLaunch) {
+    const staticRoles = PROFILE_ROLES.filter((role) => {
+      const entry = roles[role];
+      if (!entry) return false;
+      return (Boolean(entry.model) && writableModel(target, entry.model) !== null) || Boolean(entry.effort && vocabulary.agentEffortField);
+    });
+    if (staticRoles.length) {
+      emitted = true;
+      add({
+        id: "profile",
+        subject: "precedence",
+        status: "warn",
+        cause: `${label(target)} static agent fields written by profile ${active} (${staticRoles.join(", ")}) override launch parameters, so they fix a ceiling as well as a floor`,
+        action: `Reinstall with \`npm run ${HOST_SETUP[target].script} -- --profile ${INFERRED_PROFILE}\` to let the main session pick model and effort at launch.`,
+      });
+    }
   }
 
   if (!emitted) {

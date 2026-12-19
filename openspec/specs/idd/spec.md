@@ -5351,14 +5351,18 @@ read only when the `delegation` block is returned, and the paths of the plan,
 since the build is handed over before the diff exists.
 
 The main session MUST pick the model and the effort of each agent from the
-task it hands over, never a tier below the profile's `tier` nor an effort
-above its `effort_cap`, and MAY pick an effort below its own; it MUST tell the
-user, in one line as it launches the agent, the model, the effort and why. It
-MUST launch the agent with them where the host sets them at launch; a host
-that sets neither launches the agent as defined, with no warning, and
-`docs/target-capabilities.md` MUST say for each target which one it sets.
-The `--effort` of `ospec auto start` stays the effort of the headless
-session, the user's explicit choice, which the cap does not bound.
+multifactor criteria in `skills/idd/references/delegation.md` (task kind, risk,
+security/contract/data boundary, algorithmic complexity, multi-language parity
+and scope), never a tier below the profile's `tier` nor an effort above its
+`effort_cap`, and MAY pick an effort below its own; whenever the host accepts
+model and effort at launch, it MUST pass them explicitly (never blind `inherit`
+or a generic static alias) and MUST tell the user, in one line as it launches
+the agent, the model, the effort and why. It MUST launch the agent with them
+where the host sets them at launch; a host that sets neither launches the agent
+as defined, with no warning, and `docs/target-capabilities.md` MUST say for
+each target which one it sets. The `--effort` of `ospec auto start` stays the
+effort of the headless session, the user's explicit choice, which the cap does
+not bound.
 
 #### Scenario: The corpus fixes the profile of each agent
 
@@ -5427,11 +5431,16 @@ create, edit, activate and delete profiles keyboard-only with text indicators
 (`inferido`, `[activo]`). During installation, the generator MUST write what the
 active profile fixes and the host supports according to `model-vocabulary.js`
 (`model`, plus the host's `agentEffortField`: `effort` on Claude,
-`model_reasoning_effort` on Codex, `variant` on OpenCode); unlisted or
-non-alias models MUST never block installation and inherit the session model
-with a warning. `ospec doctor` MUST report the active profile in English and
-warn on corrupt `profiles.yaml`, unlisted/non-alias profile models and hosts
-without an agent effort field.
+`model_reasoning_effort` on Codex, `variant` on OpenCode, `reasoning-effort` on
+GitHub Copilot CLI); unlisted or non-alias models MUST never block installation
+and inherit the session model with a warning. On hosts with
+`staticOverridesLaunch: true` (`antigravity` and `codex`), the installer
+(`reportModels`) and `ospec doctor` (`subject: "precedence"`) MUST warn when
+`--model` or `--profile` writes static agent fields, because those fields
+override launch parameters and fix a ceiling as well as a floor. `ospec doctor`
+MUST report the active profile in English and warn on corrupt `profiles.yaml`,
+unlisted/non-alias profile models, hosts without an agent effort field, and
+static launch-precedence overrides.
 
 #### Scenario: An active saved profile adds role floors without changing review digest
 

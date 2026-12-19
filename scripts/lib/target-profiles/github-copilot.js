@@ -74,10 +74,11 @@ module.exports = {
   // and skills/ ships so agent "Skills to load before work" references resolve.
   drop: [".claude-plugin/"],
 
-  // Copilot uses the same curated selector surface as VS Code.  The adapter
+  // Copilot uses the same curated selector surface as VS Code. The adapter
   // keeps choice IDs opaque, while the generator receives the native value.
+  // `copilot help agents` (1.0.125) documents `reasoning-effort` in agent frontmatter.
   model: true,
-  nativeModelFields: [],
+  nativeModelFields: ["reasoning-effort"],
   // argv form (not a shell string): the runner spawns it with shell:false so the
   // {out} path can never be reinterpreted by a shell. "node" resolves to the
   // running interpreter (process.execPath) in the runner.

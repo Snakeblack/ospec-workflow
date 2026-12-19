@@ -32,29 +32,42 @@ const MODEL_LINE = /^[^/\s]+\/\S+$/;
 //   the command that adds a provider to it (login); variant is what separates
 //   a model from its variant there.
 // - agentEffortField: the frontmatter/TOML field the host uses for an agent's
-//   reasoning effort, when it has one (E1.171); absent where the host only
-//   inherits or takes effort outside the agent definition.
+//   reasoning effort, when it has one (E1.171, E1.172); absent where the host
+//   only inherits or takes effort outside the agent definition.
+// - staticOverridesLaunch: true when a static model/effort field in the agent
+//   definition overrides parameters passed at subagent launch (antigravity,
+//   codex), so explicit --model / --profile fix a ceiling as well as a floor.
 const VOCABULARY = Object.freeze({
   // The levels `claude --help` lists for --effort.
   claude: Object.freeze({ efforts: Object.freeze(["low", "medium", "high", "xhigh", "max"]), agentEffortField: "effort" }),
   // The model_reasoning_effort levels of Codex's configuration reference,
   // which depend on the model and the client.
-  codex: Object.freeze({ efforts: Object.freeze(["minimal", "low", "medium", "high", "xhigh", "max", "ultra"]), agentEffortField: "model_reasoning_effort" }),
+  codex: Object.freeze({
+    efforts: Object.freeze(["minimal", "low", "medium", "high", "xhigh", "max", "ultra"]),
+    agentEffortField: "model_reasoning_effort",
+    staticOverridesLaunch: true,
+  }),
   // `--standalone` serves the command from a private server that ends with
   // it; plain `opencode models` starts OpenCode's background service, which
   // outlives it. Like any OpenCode command it writes OpenCode's own data.
   opencode: Object.freeze({ list: Object.freeze({ bin: "opencode", args: Object.freeze(["models", "--standalone"]), login: "opencode auth login" }), variant: "#", agentEffortField: "variant" }),
   cursor: Object.freeze({}),
   vscode: Object.freeze({}),
-  // The levels `copilot --help` lists for --reasoning-effort.
-  "github-copilot": Object.freeze({ efforts: Object.freeze(["none", "minimal", "low", "medium", "high", "xhigh", "max"]) }),
+  // The levels `copilot --help` lists for --reasoning-effort; `copilot help
+  // agents` (1.0.125) documents `reasoning-effort` in agent frontmatter.
+  "github-copilot": Object.freeze({
+    efforts: Object.freeze(["none", "minimal", "low", "medium", "high", "xhigh", "max"]),
+    agentEffortField: "reasoning-effort",
+  }),
   // Its loader skips an agent with a concrete model ID, so only an alias is
-  // written; the levels are those `agy --help` lists for --effort.
+  // written; the levels are those `agy --help` lists for --effort. Static
+  // `model:` in frontmatter overrides `invoke_subagent.Model`.
   antigravity: Object.freeze({
     efforts: Object.freeze(["none", "low", "medium", "high", "xhigh", "max"]),
     aliases: Object.freeze(["pro", "inherit", "flash", "flash_lite"]),
     aliasShape: /^[a-z]+(?:_[a-z]+)*$/,
     sessionAlias: "inherit",
+    staticOverridesLaunch: true,
   }),
 });
 const NONE = Object.freeze({});

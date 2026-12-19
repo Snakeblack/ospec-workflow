@@ -34,10 +34,15 @@ test("every host has one entry, and the tiers are the policy's", () => {
   assert.equal(SESSION_TIER, "session");
   // Only OpenCode lists its models from its CLI.
   assert.deepEqual(HOSTS.filter((host) => modelVocabulary(host).list), ["opencode"]);
-  // Only Claude, Codex and OpenCode carry an effort field in agent definitions (E1.171).
+  // Claude, Codex, OpenCode and GitHub Copilot carry an effort field in agent definitions (E1.171, E1.172).
   assert.deepEqual(
     Object.fromEntries(HOSTS.filter((host) => modelVocabulary(host).agentEffortField).map((host) => [host, modelVocabulary(host).agentEffortField])),
-    { claude: "effort", codex: "model_reasoning_effort", opencode: "variant" },
+    { claude: "effort", codex: "model_reasoning_effort", opencode: "variant", "github-copilot": "reasoning-effort" },
+  );
+  // Antigravity and Codex static agent fields override launch parameters (E1.172).
+  assert.deepEqual(
+    HOSTS.filter((host) => modelVocabulary(host).staticOverridesLaunch),
+    ["codex", "antigravity"],
   );
   assert.ok(Object.isFrozen(modelVocabulary("antigravity").aliases));
 });

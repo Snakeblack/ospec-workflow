@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.2] - 2026-12-19
+
+### Fixed
+- Hacer efectivo el modo inferido de modelo y effort al lanzar subagentes en los 7 targets (inferred-subagent-model-enforcement)
+  - **Antigravity en modo inferido**: `models.yaml` pasa `tiers.premium.antigravity` a `inherit` para que los seis revisores (`review-*`) y las fases SDD `premium` omitan `model:` por defecto y respeten el parámetro `Model` de `invoke_subagent` (conservando `cheap: flash` y bajando 11 B el baseline de cada revisor en Antigravity). Verificado en vivo en `agy 1.6.1`: `review-trust` sin `model:` ejecutó `gemini-4-neon-xhigh` desde una sesión padre `gemini-helium-low`.
+  - **Precedencia y vocabulario en los 7 targets**: verificado en vivo en Claude Code `2.1.346` que `Agent(model, effort)` manda sobre el frontmatter `model: opus`/`effort: high`. `scripts/lib/model-vocabulary.js` añade `agentEffortField: "reasoning-effort"` a `github-copilot` (verificado en `copilot help agents` `1.0.125`, emitido por `target-profiles/github-copilot.js` y limpiado por `target-transform.js`) y `staticOverridesLaunch: true` a `antigravity` y `codex`; `reportModels` (`install-output.js`) y `ospec doctor` (`subject: precedence`) avisan cuando `--model` o `--profile` escriben campos estáticos que fijan techo además de suelo.
+  - **Criterio multifactorial y documentación**: `skills/idd/references/delegation.md` fija la matriz multifactorial dentro de los límites de ADR 0018 (suelo `tier` y tope `xhigh`, nunca `max`) prohibiendo `inherit` ciego o alias genéricos cuando el host admite modelo y effort al lanzar; actualizados `docs/target-capabilities.md`, `docs/model-routing.md`, `handbook/agentes/modelos.md`, `REQ-generator-029`, `REQ-idd-036` y el roadmap (E1.172).
+
+**Verificación directa**: `node scripts/check.js` (5597 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release 0dac89e236c51e86e858420f7eacb59bc6fdfc8c` y verificación en vivo de precedencia en Antigravity (`agy 1.6.1`) y Claude Code (`2.1.346`).
+
 ## [2.218.1] - 2026-12-19
 
 ### Fixed

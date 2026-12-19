@@ -17,7 +17,7 @@ test("the live plan offers every model tier on each assignable host, with no mod
   const plan = buildPlan({ sourceDir: process.cwd(), userModelsOptions: cleanHome(t) });
   const expectedFallbacks = {
     claude: ["opus", "sonnet", "haiku", "inherit"],
-    antigravity: ["pro", "inherit", "flash", "inherit"],
+    antigravity: ["inherit", "inherit", "flash", "inherit"],
   };
   for (const id of ["claude", "codex", "opencode", "cursor", "vscode", "github-copilot", "antigravity"]) {
     const target = plan.targets.find(item => item.id === id);

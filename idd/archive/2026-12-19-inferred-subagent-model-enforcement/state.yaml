@@ -1,0 +1,681 @@
+{
+  "schema": "idd-state/v1",
+  "change": "inferred-subagent-model-enforcement",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "E1.172 inferred-subagent-model-enforcement: auditar y corregir en Antigravity, Claude Code y el resto de los 7 targets la precedencia entre definición estática del agente y parámetros de lanzamiento en modo inferido, y definir los factores de selección alineados con la filosofía del harness",
+    "requested_at": "2026-12-19T09:20:15.287Z",
+    "kind": "bug",
+    "summary": "Hacer efectivo el modo inferido de modelo y effort al lanzar subagentes en los 7 targets",
+    "acceptance": "En modo inferido, ningún campo estático del agente pisa los parámetros de modelo y effort al lanzar en los hosts que los admiten (verificado en vivo en Antigravity y según el alcance acordado en el resto), delegation.md define el criterio multifactorial alineado con el harness, docs/target-capabilities.md y los specs reflejan la matriz real de los 7 targets y node scripts/check.js pasa"
+  },
+  "facts": {
+    "open": [
+      "¿Qué alcance debe tener la omisión de model: estático en Antigravity cuando el perfil activo es inferido?",
+      "¿Cómo deben convivir --model (~/.config/ospec/models.yaml) y un perfil guardado (--profile) en hosts donde el campo estático del agente pisa el lanzamiento (Antigravity y Codex)?",
+      "Al auditar copilot 1.0.125 (copilot help agents) se verificó que GitHub Copilot CLI sí admite reasoning-effort en el frontmatter de agentes; ¿lo incorporamos en este cambio?",
+      "¿Qué nivel de verificación en vivo quieres ejecutar en los hosts instalados (teniendo en cuenta tu cuota semanal de Claude al 84 %)?",
+      "¿Cómo debemos estructurar el criterio multifactorial de modo inferido en skills/idd/references/delegation.md?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/model-routing.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/agentes/modelos.md",
+      "models.yaml",
+      "openspec/specs/generator/spec.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/idd-protocol.test.js",
+      "scripts/configure/install-antigravity.test.js",
+      "scripts/configure/install-output.js",
+      "scripts/configure/install-output.test.js",
+      "scripts/configure/installer-protocol.test.js",
+      "scripts/configure/user-model-map.test.js",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/model-resolver.js",
+      "scripts/lib/model-resolver.test.js",
+      "scripts/lib/model-vocabulary.js",
+      "scripts/lib/model-vocabulary.test.js",
+      "scripts/lib/ospec-doctor-hosts.js",
+      "scripts/lib/ospec-doctor-hosts.test.js",
+      "scripts/lib/target-profiles/github-copilot.js",
+      "scripts/lib/target-transform.js",
+      "scripts/lib/target-transform.test.js",
+      "scripts/lib/user-profiles.js",
+      "scripts/lib/user-profiles.test.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Prior decision (memory): amends ADR 0018 -> docs/architecture/decisions/0019-perfiles-de-agentes-guardados.md: current",
+      "models.yaml pasa tiers.premium.antigravity a inherit para que los agentes premium (review-* y fases SDD) omitan model: en modo inferido y respeten invoke_subagent.Model en Antigravity, manteniendo cheap: flash y la escritura explícita con --model/--profile",
+      "model-vocabulary.js añade agentEffortField: reasoning-effort a github-copilot (verificado en copilot help agents 1.0.125) y staticOverridesLaunch: true a antigravity y codex como dato por host (ADR 0017); github-copilot.js declara nativeModelFields: [reasoning-effort] y target-transform.js limpia también reasoning-effort",
+      "En hosts con staticOverridesLaunch (antigravity y codex), --model y --profile siguen escribiendo en la definición del agente como en E4.12/E1.171, y reportModels (install-output.js), ospec doctor (subject: precedence) y docs/target-capabilities.md avisan de que ese campo fija techo además de suelo porque pisa los parámetros al lanzar",
+      "Verificación en vivo de Claude Code 2.1.346 (sonda con probe-opus model=opus effort=high invocada con Agent model=haiku effort=low): Agent(model, effort) manda sobre el frontmatter y resolvió claude-haiku-5-5 con 0 llamadas a opus; Claude Code conserva model: opus como respaldo sin bloquear el modo inferido",
+      "skills/idd/references/delegation.md añade la matriz compacta de factores del modo inferido (tipo de tarea, riesgo, fronteras de seguridad/contrato/datos, complejidad algorítmica, paridad multi-lenguaje y alcance) dentro de los límites de ADR 0018 (suelo tier y tope xhigh, nunca max), indicando cuándo bajar/subir y prohibiendo inherit ciego o alias genéricos cuando el host admite modelo y effort al lanzar",
+      "Verificación en vivo en Antigravity agy 1.6.1: con dist/antigravity en .agents/plugins/ospec-workflow (review-trust.agent.md sin model:), invocar review-trust con Model='Gemini Neon (XHigh)' desde sesión padre gemini-helium-low ejecutó gemini-4-neon-xhigh en transcripción; idd-explorer ejecutó gemini-helium-high e idd-worker gemini-4-neon-high"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1419
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1419
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components generator, skills: ADR 0001, 0003, 0006, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1419
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1419
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "Solo se edita la fuente canónica (models.yaml, model-vocabulary.js, target-profiles/github-copilot.js, target-transform.js y skills/idd/references/delegation.md) y el generador produce los 7 targets"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "Los límites de perfil (tier, effort_cap, saved_profile, model y effort_floor) siguen calculándose en el CLI; delegation.md solo documenta el criterio multifactorial de juicio de la sesión dentro de esos límites"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "El cambio no añade lecturas ni escrituras de memoria al CLI, generador ni hooks"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas; solo biblioteca estándar de Node y módulos locales"
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "agentEffortField (reasoning-effort en github-copilot) y staticOverridesLaunch (antigravity y codex) viven como datos por host en scripts/lib/model-vocabulary.js sin listas cerradas de modelos"
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "Conserva ~/.config/ospec/profiles.yaml e inferido por defecto, añade reasoning-effort en GitHub Copilot CLI desde el vocabulario de datos y avisa en instalador y doctor cuando un campo estático fija techo además de suelo en Antigravity y Codex"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El cambio no introduce llamadas de red ni dependencias externas en CLI, generador o skills"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Alinea la generación y docs/target-capabilities.md con las capacidades verificadas en los 7 targets, declarando degradaciones y verificaciones en vivo con honestidad"
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "conforms",
+      "reason": "Hace efectiva la elección de modelo y effort de la sesión en Antigravity al quitar el alias pro por defecto de premium, añade el criterio multifactorial dentro de tier y effort_cap xhigh y refleja la matriz verificada en docs/target-capabilities.md"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Verificado skills/idd/references/delegation.md: cita los límites calculados por ospec next y ospec review sin reimplementar algoritmos del CLI.",
+      "recorded_at": "2026-12-19T09:33:01.218Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Verificado el diff completo: cero llamadas de red y cero cambios en la frontera de memoria en CLI, hooks, generador, instalador y skills.",
+      "recorded_at": "2026-12-19T09:33:01.489Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué alcance debe tener la omisión de model: estático en Antigravity cuando el perfil activo es inferido?",
+          "options": [
+            {
+              "label": "Pasar tiers.premium.antigravity a inherit en models.yaml",
+              "why": "libera todos los agentes premium (review-* y fases SDD como sdd-propose/design/verify/foundation) del alias pro que hoy degrada a Gemini Helium y pisa invoke_subagent.Model, conservando cheap=flash para tareas ligeras de SDD y respetando --model/--profile"
+            },
+            {
+              "label": "Omitir model solo en roles IDD (explorer, worker, reviewers) donde el estático pisa el lanzamiento",
+              "why": "mantiene tiers.premium.antigravity=pro en fases SDD y añade lógica por rol/host en model-resolver.js usando un dato en model-vocabulary.js"
+            },
+            {
+              "label": "Omitir todo model por defecto en Antigravity (premium y cheap a inherit)",
+              "why": "ningún agente lleva model estático en modo inferido salvo asignación explícita con --model o --profile"
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo deben convivir --model (~/.config/ospec/models.yaml) y un perfil guardado (--profile) en hosts donde el campo estático del agente pisa el lanzamiento (Antigravity y Codex)?",
+          "options": [
+            {
+              "label": "Mantener escritura estática con --model/--profile y avisar del límite",
+              "why": "en inferido sin --model no se escribe nada que bloquee el lanzamiento; si el usuario fija --model o --profile se escribe en el agente como en E4.12/E1.171 y el instalador, ospec doctor y docs/target-capabilities.md avisan de que ese campo fija techo además de suelo en Antigravity y Codex"
+            },
+            {
+              "label": "No escribir model/effort estático para roles IDD en Antigravity y Codex ni con --profile",
+              "why": "aplicar el suelo del perfil solo en tiempo de ejecución desde ospec next/review para no bloquear el escalado al lanzar, perdiendo el respaldo fuera de IDD"
+            },
+            {
+              "label": "Ignorar ~/.config/ospec/models.yaml para roles IDD en modo inferido en Antigravity y Codex, pero seguir escribiendo --profile",
+              "why": "evita que un mapa heredado de tiers sabotee el modo inferido sin cambiar los perfiles guardados"
+            }
+          ]
+        },
+        {
+          "question": "Al auditar copilot 1.0.125 (copilot help agents) se verificó que GitHub Copilot CLI sí admite reasoning-effort en el frontmatter de agentes; ¿lo incorporamos en este cambio?",
+          "options": [
+            {
+              "label": "Sí, añadir reasoning-effort en este cambio",
+              "why": "declarar agentEffortField=reasoning-effort en model-vocabulary.js, emitirlo y limpiarlo en github-copilot.js y target-transform.js, y actualizar doctor y docs/target-capabilities.md"
+            },
+            {
+              "label": "Solo documentarlo en docs/target-capabilities.md y abrir seguimiento aparte",
+              "why": "mantiene E1.172 acotado a la precedencia del modo inferido y a delegation.md"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué nivel de verificación en vivo quieres ejecutar en los hosts instalados (teniendo en cuenta tu cuota semanal de Claude al 84 %)?",
+          "options": [
+            {
+              "label": "Antigravity en vivo + sonda mínima en Claude (Haiku/Sonnet) y docs oficiales/CLI --help en el resto",
+              "why": "verifica en transcripción de Antigravity que review-trust sin model ejecuta Neon XHigh y en Claude 2.1.346 con mínimo gasto si frontmatter model=opus pisa o no Agent(model, effort); el resto queda con evidencia de docs oficiales y CLI"
+            },
+            {
+              "label": "Solo Antigravity en vivo (cero consumo de cuota en Claude y demás hosts)",
+              "why": "verifica Antigravity tras el cambio y documenta los otros 6 targets con sus docs oficiales y ayuda de CLI marcándolos como sin verificar en vivo"
+            },
+            {
+              "label": "Verificar en vivo todos los CLIs autenticados (Antigravity, Claude, Codex, OpenCode y Copilot)",
+              "why": "máxima certeza empírica en todos los hosts instalados, consumiendo tokens o créditos en cada cuenta"
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo debemos estructurar el criterio multifactorial de modo inferido en skills/idd/references/delegation.md?",
+          "options": [
+            {
+              "label": "Matriz compacta de factores dentro de los límites de ADR 0018 (suelo tier y tope xhigh)",
+              "why": "evalúa tipo de tarea, riesgo, frontera de seguridad/contrato, complejidad algorítmica, paridad multi-lenguaje y alcance; indica cuándo bajar respecto a la sesión y cuándo escalar hasta xhigh, y prohíbe inherit ciego o alias genéricos cuando el host permite modelo y effort al lanzar"
+            },
+            {
+              "label": "Permitir también bajar el modelo de un revisor por debajo de premium en cambios simples",
+              "why": "amplía flexibilidad en review-*, pero exige enmendar ADR 0018 y REQ-idd-036"
+            },
+            {
+              "label": "Lista breve de factores sin regla explícita contra inherit ni alias genéricos",
+              "why": "mínimo texto añadido en delegation.md, pero menor garantía de que la sesión infiera activamente"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1419,
+      "answer": "¿Qué alcance debe tener la omisión de model: estático en Antigravity cuando el perfil activo es inferido? → Pasar tiers.premium.antigravity a inherit en models.yaml: libera todos los agentes premium (review-* y fases SDD como sdd-propose/design/verify/foundation) del alias pro que hoy degrada a Gemini Helium y pisa invoke_subagent.Model, conservando cheap=flash para tareas ligeras de SDD y respetando --model/--profile\n¿Cómo deben convivir --model (~/.config/ospec/models.yaml) y un perfil guardado (--profile) en hosts donde el campo estático del agente pisa el lanzamiento (Antigravity y Codex)? → Mantener escritura estática con --model/--profile y avisar del límite: en inferido sin --model no se escribe nada que bloquee el lanzamiento; si el usuario fija --model o --profile se escribe en el agente como en E4.12/E1.171 y el instalador, ospec doctor y docs/target-capabilities.md avisan de que ese campo fija techo además de suelo en Antigravity y Codex\nAl auditar copilot 1.0.125 (copilot help agents) se verificó que GitHub Copilot CLI sí admite reasoning-effort en el frontmatter de agentes; ¿lo incorporamos en este cambio? → Sí, añadir reasoning-effort en este cambio: declarar agentEffortField=reasoning-effort en model-vocabulary.js, emitirlo y limpiarlo en github-copilot.js y target-transform.js, y actualizar doctor y docs/target-capabilities.md\n¿Qué nivel de verificación en vivo quieres ejecutar en los hosts instalados (teniendo en cuenta tu cuota semanal de Claude al 84 %)? → Antigravity en vivo + sonda mínima en Claude (Haiku/Sonnet) y docs oficiales/CLI --help en el resto: verifica en transcripción de Antigravity que review-trust sin model ejecuta Neon XHigh y en Claude 2.1.346 con mínimo gasto si frontmatter model=opus pisa o no Agent(model, effort); el resto queda con evidencia de docs oficiales y CLI\n¿Cómo debemos estructurar el criterio multifactorial de modo inferido en skills/idd/references/delegation.md? → Matriz compacta de factores dentro de los límites de ADR 0018 (suelo tier y tope xhigh): evalúa tipo de tarea, riesgo, frontera de seguridad/contrato, complejidad algorítmica, paridad multi-lenguaje y alcance; indica cuándo bajar respecto a la sesión y cuándo escalar hasta xhigh, y prohíbe inherit ciego o alias genéricos cuando el host permite modelo y effort al lanzar\n(El usuario: «todas las recomendadas»)",
+      "source": "user",
+      "resolved_at": "2026-12-19T09:23:27.531Z",
+      "resolved_turn": 1420
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-19T09:30:10.412Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "detail": {
+        "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0018 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "detail": {
+        "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0018 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T09:39:32.803Z"
+    }
+  ],
+  "base": "91321466e4d2b9ba70fa6f66b557e7009a1dde46",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/user-model-map.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e49a02e8274666c5f1dadfd69734e4f987d6c1faa9f087f42162f451aaadf567",
+      "tree": "sha256:ead879e2e6af8ae2e85c2b38cd546906da38f5d66c88185c16bc483146c01a1b",
+      "recorded_at": "2026-12-19T09:28:38.230Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dd2f7e7dadad56f356a6c496e6c0b979a15f60072853a7e0343b16f8c8319ca2",
+      "tree": "sha256:4bc8263b76f0378788211dd3a813be8af38cc46ab262b5e87273c13597859558",
+      "recorded_at": "2026-12-19T09:30:10.412Z",
+      "tests": 12,
+      "tests_passed": 12,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "91321466e4d2b9ba70fa6f66b557e7009a1dde46",
+      "mount": "sha256:b757e48296ce391707fef607eb4afab6fc5b74f93bfc661cf2ef4e69c8e24d92",
+      "command": "node --test scripts/configure/user-model-map.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:a5032b6c15e863496e1b5cc17f705d72147aad66831df6f3ef33ac796c8e8dea",
+      "tree": "sha256:4bc8263b76f0378788211dd3a813be8af38cc46ab262b5e87273c13597859558",
+      "recorded_at": "2026-12-19T09:30:10.412Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "91321466e4d2b9ba70fa6f66b557e7009a1dde46",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4fa2184629e82222b9823a23251b30c3056ac67e75d6b4e6dd4e1185026159df",
+      "tree": "sha256:4bc8263b76f0378788211dd3a813be8af38cc46ab262b5e87273c13597859558",
+      "recorded_at": "2026-12-19T09:30:10.412Z",
+      "tests": 11,
+      "tests_passed": 11,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0b8b3f8c4428bbea540b6d3ee71151b36e1b0d76920e2d14d3502cae30308653",
+      "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "tests": 5603,
+      "tests_passed": 5597,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b33cd938a44dccd67b0cf0071e5e61ae9413fba3c3398cea8033330f55d0321b",
+      "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9c81f07022654bf890e273ec90bfa835515736f2e3ea5d37a5522327e9375342",
+      "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+      "recorded_at": "2026-12-19T09:35:12.365Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c4764947c6951343295e483bf835e06ba57cfb756d76f244733699997ce0b7fe",
+      "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d52e0b641483947ba127266d3adb696316f28e9135b9931e8b356b42099ffb09",
+      "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b0d28d97de9bfdae1209098a67add794088408841403ffe6830b2805707daea7",
+      "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e08ff65fa5955c56011db8b4fae7c80e81c7924923196c79ebc2ae9b65319eed",
+      "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:89f809bb2cd714fb0bc45e7a4c08380284a94a5e0ec08f8c93a53af8d569908f",
+      "tree": "sha256:513f81e64a64896a09f0ec11443fb0e6f02dba98c1c74e18c8481f3a4fb5a916",
+      "recorded_at": "2026-12-19T09:35:12.365Z",
+      "tests": 135,
+      "tests_passed": 135,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:55a2e7bebc6629b90b49b477d05e2fc11177def4e8380fff2e3aedc4961aea61",
+      "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "tests": 5603,
+      "tests_passed": 5597,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:89328f2fc793b7483710b68ba8ec23fc17d13a2bbd60a0203025636ab08f83db",
+      "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6b24af489c0f3efce0b4b44794df8f204008706d8a733b28d9414df21f110822",
+      "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+      "recorded_at": "2026-12-19T09:39:18.555Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3cbb92d3420b5b371eb98ff6e37674a51eea9061ad824f4b92c65093d7624891",
+      "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b23b756baeadebed497ba1a4adf991c2953e29ead9b0a63b235c8133a9994081",
+      "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:667817c8e03b38d012c0fb10524157a91d843e0e1df5dca0b6df70c4b3f65a9b",
+      "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:470bb1d52d1281458b529c385c328f0843dc56ade546e8571d038bf3758cccec",
+      "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1c2e0185e2c35d9b3fcf9556713a0cb281bce3c7be959e71a0cbbf7a56bd675e",
+      "tree": "sha256:48f34e657e097bebdc6993a1e7f09f9baa75bfc9fafe49e9083535dfb550fb11",
+      "recorded_at": "2026-12-19T09:39:18.555Z",
+      "tests": 135,
+      "tests_passed": 135,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-19T09:39:32.803Z"
+}

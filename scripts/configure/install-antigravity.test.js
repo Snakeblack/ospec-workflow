@@ -250,7 +250,8 @@ test("main forwards --model in lowercase, prints Modelos, and never refuses a mo
   assert.equal(ok, 0, err.join(""));
   assert.deepEqual(seen, [{ cheap: "flash_lite" }]);
   assert.match(out.join(""), /Modelos\s+premium alias por defecto · default alias por defecto · cheap flash_lite · session heredado/);
-  assert.doesNotMatch(err.join(""), /aviso/, "a known alias needs no notice");
+  assert.doesNotMatch(err.join(""), /no está entre los alias|no tiene forma de alias/, "a known alias needs no alias notice");
+  assert.match(err.join(""), /fijan techo además de suelo/, "static --model on Antigravity warns about launch precedence");
   // E1.156: the generator, not the installer, leaves out a value it cannot
   // write; the summary shows what is written and the installer names the fix.
   out.length = 0;
