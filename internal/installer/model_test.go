@@ -206,10 +206,10 @@ func TestProfilesFlowCreateEditActivateDeleteAndNeverMax(t *testing.T) {
 	for _, r := range "haiku" {
 		m.handleKey(string(r))
 	}
-	m.handleKey("down") // explorer effort
+	m.handleKey("down")  // explorer effort
 	m.handleKey("right") // low
-	m.handleKey("down") // worker model
-	m.handleKey("down") // worker effort
+	m.handleKey("down")  // worker model
+	m.handleKey("down")  // worker effort
 	seen := map[string]bool{}
 	for i := 0; i < 6; i++ {
 		m.handleKey("right")

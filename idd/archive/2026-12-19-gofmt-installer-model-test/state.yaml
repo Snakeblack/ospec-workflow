@@ -1,0 +1,118 @@
+{
+  "schema": "idd-state/v1",
+  "change": "gofmt-installer-model-test",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Corregir fallo de gofmt en internal/installer/model_test.go de la PR #653 para reemplazarla",
+    "requested_at": "2026-12-19T03:49:37.319Z",
+    "kind": "bug",
+    "summary": "Formatear internal/installer/model_test.go con gofmt para pasar el check Go test (ubuntu-latest)",
+    "acceptance": "gofmt -l cmd internal devuelve vacío y go test ./... && go vet ./... pasan"
+  },
+  "facts": {
+    "basis": "El formato canónico lo fija gofmt (check de CI Build ospec-hooks / Go test (ubuntu-latest)) sin ninguna decisión abierta"
+  },
+  "plan": {
+    "paths": [
+      "internal/installer/model_test.go"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1381
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1381
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-19T03:50:54.076Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data, documentation or CI configuration, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T03:52:45.672Z",
+      "detail": {
+        "tree": "sha256:b3936bc08d360aef2923c5751f48e7b36af548226f2dbbdc5816a1294c8fcd64",
+        "runs": [
+          "run-3"
+        ]
+      }
+    }
+  ],
+  "base": "d6586c7b725789cb63913a4b2d825586b0d68233",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "test -z \"$(gofmt -l cmd internal)\" && go test ./... && go vet ./...",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e1b2e92ef2d1308f59caa2a8b0bb1abb36972ae32cf3bdd12af8c065dd953d28",
+      "recorded_at": "2026-12-19T03:50:35.185Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "test -z \"$(gofmt -l cmd internal)\" && go test ./... && go vet ./...",
+      "exit_code": 0,
+      "output_sha256": "sha256:a55d2228e70266e0dd6252fe0944a6bc6b51f5054745534725442bc6d78299ff",
+      "tree": "sha256:69b0631e6dae54e47d361d09398070c577c32c957f04b647226861422ee3aafe",
+      "recorded_at": "2026-12-19T03:50:54.076Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:abf98b416af3acfa4650ac589c11cd40cc8268035f916194c6f605ce7e2b804c",
+      "tree": "sha256:b3936bc08d360aef2923c5751f48e7b36af548226f2dbbdc5816a1294c8fcd64",
+      "recorded_at": "2026-12-19T03:52:45.672Z",
+      "tests": 5598,
+      "tests_passed": 5592,
+      "tests_skipped": 6
+    }
+  ],
+  "completes": "agent-profiles-tui",
+  "closed_at": "2026-12-19T03:53:11.880Z"
+}
