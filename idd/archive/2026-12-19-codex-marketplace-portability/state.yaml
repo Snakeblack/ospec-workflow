@@ -1,0 +1,390 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-marketplace-portability",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "antes de subir nada debe probarse la idea es que funcione todo correctamente y que funcione a cualquiera, tanto si un usuario tenga un AGENTS.md y tenga otras configuraciones ya, como un usuario que no tenga nada y acaba de descargar codex\n\nsi",
+    "requested_at": "2026-12-19T21:15:40.884Z",
+    "kind": "bug",
+    "summary": "Corregir la generación del plugin IDD con finales de línea de Windows y la prueba de delegación de Linux",
+    "acceptance": "El empaquetado con LF y CRLF excluye SDD tanto del router como de la política de modelos y conserva un lanzador Unix ejecutable con LF. La CLI de prueba consume y comprueba la tarea en exec sin entregarla a sandbox. Se mantienen los errores del ejecutor real. Añadir regresiones deterministas."
+  },
+  "facts": {
+    "basis": "Confirmado corregir los fallos de Windows y Linux de las PR 663 a 666 y repetir las pruebas. Mismo contrato de paquete IDD y aislamiento de roles en todos los entornos."
+  },
+  "plan": {
+    "paths": [
+      "scripts/configure/codex-marketplace.js",
+      "scripts/configure/codex-marketplace.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Normalizar los finales de línea solo al empaquetar los recursos afectados. En Linux el doble de la CLI lee la tarea en exec y la sonda no recibe la tarea. Los errores reales de ejecución siguen bloqueando el rol."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1459
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1459
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1459
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1459
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/codex-marketplace.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1459
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La misma fuente canónica genera el catálogo de Codex en ambos formatos de fin de línea."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La lectura de los recursos solo emplea la biblioteca estándar y conserva el lanzador incluido."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "La política generada conserva los niveles y nombres de modelo de IDD al excluir SDD también con CRLF."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "El filtrado de la política empaquetada no altera los perfiles del usuario ni su precedencia."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La transformación actualiza recursos de texto locales y la prueba de delegación se ejecuta con una CLI simulada sin red."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "El cambio se limita al empaquetado del catálogo de Codex y se mantienen las transformaciones comunes de los siete destinos."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Las 11 pruebas de codex-marketplace.test.js pasaron con unshare --user --map-root-user --net. El diff de producto solo lee y normaliza texto local. Los comandos de IDD, los hooks y las skills no cambian.",
+      "recorded_at": "2026-12-19T21:17:21.296Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-19T21:16:56.365Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T21:19:23.790Z",
+      "detail": {
+        "tree": "sha256:6d0198bad3f273f0412566d646b5ee1d2f0d03ddfc92a614bce90ec249dbe5e3",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T21:19:23.790Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6d0198bad3f273f0412566d646b5ee1d2f0d03ddfc92a614bce90ec249dbe5e3",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-19T21:19:32.141Z",
+      "detail": {
+        "run": "run-13",
+        "tree": "sha256:8e92d5cd1e48e48a8fbe01fc68790d1b9c5875a32bb4a8b8dcefddd4d30c1fe1",
+        "plan": "Se conserva el formato, la versión y los ajustes de perfil de la instalación previa. El generador solo publica en un destino nuevo, preserva el catálogo de Claude y rechaza sobrescribir un destino anterior. La migración nativa sigue verificando la propiedad de los archivos, preserva los editados y crea copias de los retirados."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T21:19:41.827Z"
+    }
+  ],
+  "base": "adc9207c4d64e1fb1ce1ea452f10db47b7723c61",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:0b16458e91aa1882dbb8ef58d6d4fdc8ba3c916781c76443a55bfc410e0ac616",
+      "tree": "sha256:26ffc511914b03f9711ce8dbf819c3eaaaa1a12091cce3f6328fe25cf0db7e7b",
+      "recorded_at": "2026-12-19T21:16:32.739Z",
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:fad6d1ce1cbc7981cd435af7dbd58918c2aef2425d67881b77aa4a3cae1b6a27",
+      "tree": "sha256:70445b7d2e4a879a9cc3187e195b444c1707254dfa0312fba1ec7592d41b2a2a",
+      "recorded_at": "2026-12-19T21:16:45.460Z",
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:653b7c099e504b361375bc6c4dbabc6eb6882563d830d329f01e1a07d5051b47",
+      "tree": "sha256:8e92d5cd1e48e48a8fbe01fc68790d1b9c5875a32bb4a8b8dcefddd4d30c1fe1",
+      "recorded_at": "2026-12-19T21:16:56.365Z",
+      "tests": 11,
+      "tests_passed": 11,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "adc9207c4d64e1fb1ce1ea452f10db47b7723c61",
+      "mount": "sha256:f72f2bad17e15791b2472fc583711ad910724aae1bf6300f5f834d0517fa7bb8",
+      "command": "node --test scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e37eadd11ba6b425bf9423e18f9b722b4e44e9ac20fe9a34a3eb3a6fb3f461f4",
+      "tree": "sha256:8e92d5cd1e48e48a8fbe01fc68790d1b9c5875a32bb4a8b8dcefddd4d30c1fe1",
+      "recorded_at": "2026-12-19T21:16:56.365Z",
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "adc9207c4d64e1fb1ce1ea452f10db47b7723c61",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:280fe3b6837acf3782cce2ca24470a49078ad384f8250a0103cdbbdd3423be9f",
+      "tree": "sha256:8e92d5cd1e48e48a8fbe01fc68790d1b9c5875a32bb4a8b8dcefddd4d30c1fe1",
+      "recorded_at": "2026-12-19T21:16:56.365Z",
+      "tests": 10,
+      "tests_passed": 10,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d243b9a501fc557fe12a9ebfa31c3c036917374ac1fcbb026672363489d42777",
+      "tree": "sha256:6d0198bad3f273f0412566d646b5ee1d2f0d03ddfc92a614bce90ec249dbe5e3",
+      "recorded_at": "2026-12-19T21:19:23.790Z",
+      "tests": 5622,
+      "tests_passed": 5616,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bf234677ed119a97f715230e44ff2829ee41f6af2f3aa6e29336b765975ab1ea",
+      "tree": "sha256:6d0198bad3f273f0412566d646b5ee1d2f0d03ddfc92a614bce90ec249dbe5e3",
+      "recorded_at": "2026-12-19T21:19:23.790Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6d0198bad3f273f0412566d646b5ee1d2f0d03ddfc92a614bce90ec249dbe5e3",
+      "recorded_at": "2026-12-19T21:19:23.790Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:49fabd400026f6418d22b2e586d7a374887382493c220cafb1a1ed0ad83fafc2",
+      "tree": "sha256:6d0198bad3f273f0412566d646b5ee1d2f0d03ddfc92a614bce90ec249dbe5e3",
+      "recorded_at": "2026-12-19T21:19:23.790Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:be142bd0cb9e6d83cc32b2d00a51b05a4a6e81aaa704a736d9014e7551807784",
+      "tree": "sha256:6d0198bad3f273f0412566d646b5ee1d2f0d03ddfc92a614bce90ec249dbe5e3",
+      "recorded_at": "2026-12-19T21:19:23.790Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b868ef8b664b9f112e2769727b44b87e00742e98661c68b50b62a4cac1b2803b",
+      "tree": "sha256:6d0198bad3f273f0412566d646b5ee1d2f0d03ddfc92a614bce90ec249dbe5e3",
+      "recorded_at": "2026-12-19T21:19:23.790Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4853cd8c529c6ccabcacc8fb59b3a39601ffed7c06ba6e2d481ab5db84825bf7",
+      "tree": "sha256:6d0198bad3f273f0412566d646b5ee1d2f0d03ddfc92a614bce90ec249dbe5e3",
+      "recorded_at": "2026-12-19T21:19:23.790Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-13",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3b1e9e643e3c65c0994b58f0c342b461f9a6135520b80b6cfbdb71d19bb6a347",
+      "tree": "sha256:8e92d5cd1e48e48a8fbe01fc68790d1b9c5875a32bb4a8b8dcefddd4d30c1fe1",
+      "recorded_at": "2026-12-19T21:19:32.141Z",
+      "tests": 11,
+      "tests_passed": 11,
+      "tests_skipped": 0
+    }
+  ],
+  "completes": "codex-setup-warnings",
+  "closed_at": "2026-12-19T21:19:41.827Z"
+}
