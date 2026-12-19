@@ -137,7 +137,7 @@ npm run setup:codex        # === npm run install:codex
 3. Fusiona los cinco eventos de OSpec en `~/.codex/hooks.json`, conservando hooks ajenos.
 4. Consulta los MCP globales y registra solo Context7/MarkItDown ausentes con
    nombres compatibles (`context7`, `markitdown`).
-5. Sincroniza los archivos `.codex/agents/*.toml` generados a `~/.codex/agents/` y el archivo `AGENTS.md` principal.
+5. Sincroniza los archivos `.codex/agents/*.toml` generados a `~/.codex/agents/` y el archivo `AGENTS.md` principal. Si `~/.codex/AGENTS.md` enlaza al archivo regular `~/.agents/AGENTS.md`, conserva el enlace y actualiza solo el bloque del router. También admite que un `CODEX_HOME` alternativo enlace a cualquiera de esos dos archivos regulares. Rechaza otros destinos.
 
 Re-ejecutar `npm run setup:codex` en cualquier momento es seguro: todos los canales convergen al mismo estado final (mismos archivos TOML, hooks registrados y una sola instancia por identidad MCP).
 

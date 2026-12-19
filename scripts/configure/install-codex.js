@@ -1311,11 +1311,16 @@ function install(argv, deps = {}) {
     // Managed homes may share the user's regular global instructions file.
     // Resolve only that exact destination; never write through an arbitrary link.
     if (!isRepoInstall && lstatIfExists(agentDestFile, fsImpl)?.isSymbolicLink()) {
-      const sharedRoot = path.join(path.resolve(homedir()), ".codex");
+      const home = path.resolve(homedir());
+      const target = fsImpl.realpathSync(agentDestFile);
+      const agentsRoot = path.join(home, ".agents");
+      const sharedRoot = realpathIfExists(agentsRoot, fsImpl) === path.dirname(target)
+        ? agentsRoot
+        : path.join(home, ".codex");
       const sharedAgents = path.join(sharedRoot, "AGENTS.md");
       assertManagedPathSafe(sharedRoot, sharedAgents, "Codex shared agent file destination", fsImpl);
       if (!lstatIfExists(sharedAgents, fsImpl)?.isFile() ||
-          path.relative(fsImpl.realpathSync(sharedAgents), fsImpl.realpathSync(agentDestFile)) !== "") {
+          path.relative(fsImpl.realpathSync(sharedAgents), target) !== "") {
         throw new Error("Codex AGENTS.md link must target the regular global user file");
       }
       agentDestFile = fsImpl.realpathSync(sharedAgents);
