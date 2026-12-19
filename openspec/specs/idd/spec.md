@@ -5140,7 +5140,7 @@ confirms, the kind of the change is not `docs` and its risk level is not
 has subagents, reads `references/delegation.md` of the `idd` skill and hands
 the build to that agent with only the change id, and that a session that
 already is that worker builds where it is, and `profile`, the execution
-profile the worker is launched with (REQ-idd-036). The text output MUST print
+profile the worker is launched within (REQ-idd-036). The text output MUST print
 it as a `delegate:` line that ends with that profile.
 
 The reading of the code before a change opens (rule 1 of the protocol) is
@@ -5311,25 +5311,27 @@ diff.
 Every agent ospec hands work to on a change, the trust reviewer and the
 correction validator of REQ-idd-016 and the worker of REQ-idd-034, MUST
 receive an execution profile, which the CLI computes on every read from the
-state and the diff and the agent MUST NOT be asked to judge. The profile MUST
-hold `tier`, `effort` only when it raises it, and `reason`, which names the
-risk level, the size and the floor. Its `tier` MUST be the agent's tier in the
-`models.yaml` beside the CLI, its floor, unless the table raises it above:
-tiers rank `session`, `cheap`, `default` and `premium` from the lowest, and a
-floor `models.yaml` does not give counts as `session`. No profile MUST be
-below its floor. The effort uses the neutral scale `low`, `medium`, `high`,
-`xhigh` and `max`.
+state and the diff and the agent MUST NOT be asked to judge. The profile
+gives the bounds the main session picks the agent's model and effort within.
+It MUST hold `tier`, the lowest tier the agent is launched with,
+`effort_cap`, the highest effort, and `reason`, which names the risk level,
+the size and the floor; it MUST NOT hold an effort to launch with. Its `tier`
+MUST be the agent's tier in the `models.yaml` beside the CLI, its floor,
+unless the table raises it above: tiers rank `session`, `cheap`, `default`
+and `premium` from the lowest, and a floor `models.yaml` does not give counts
+as `session`. No profile MUST be below its floor. The effort uses the neutral
+scale `low`, `medium`, `high` and `xhigh`, without `max`, and `effort_cap`
+MUST be `xhigh` for every agent, level and size.
 
 A change is large with more than 10 files, the union of the paths of its plan
 and of its diff, or more than 400 lines its diff adds and deletes. A file MUST
 count once in the spellings a cite reads as one file (REQ-idd-018): `./a`,
 `a/./b`, `a//b` and a trailing slash; a path with `..` or an absolute one counts
 as written, the case MUST NOT be folded, and the plan in the state keeps its
-paths as recorded. For risk
-`passive` (REQ-idd-035), and `standard` when the change is not large, the
-profile MUST be the floor with no effort; for `standard` and large, the floor
-with effort `xhigh`; for `high`, tier `premium` with effort `xhigh`, or `max`
-when the change is large. The table MUST be the one of the catalog in
+paths as recorded. The size MUST only show in the `reason`, as `, large`
+after it when the change is large: it MUST NOT change the tier or the cap.
+For risk `passive` (REQ-idd-035) and `standard` the tier MUST be the floor;
+for `high`, `premium`. The table MUST be the one of the catalog in
 `internal/iddsession/catalog.json` (`execution_profile`), and a corpus in
 `internal/testdata/execution-profile/` MUST fix the profile of each agent at
 each level and size. The model raises a profile only through the risk level,
@@ -5341,24 +5343,28 @@ their agent as `profile` of the review request and of the validation request,
 computed from the candidate tree's diff against the base. It MUST stay outside
 `request_digest`, so a review start that resumes a review in progress returns
 the profile of the current state with the same digest. The text output MUST
-end each `dispatch` line with `; profile <tier>/<effort>`, or `; profile
-<tier>` without an effort, and the `how` of `trust-review` MUST say to
+end each `dispatch` line with `; profile <tier>, effort up to <effort_cap>`,
+and the `how` of `trust-review` MUST say to
 dispatch the reviewer with the returned profile as `references/delegation.md`
 of the `idd` skill says. The worker's profile counts the working diff,
 read only when the `delegation` block is returned, and the paths of the plan,
 since the build is handed over before the diff exists.
 
-The main session MUST launch the agent with the model of the profile's tier
-and its effort where the host sets them at launch, never with an effort below
-the session's; a host that sets neither launches the agent as defined, with no
-warning. The `--effort` of `ospec auto start` stays the effort of the headless
-session, and the profile only decides the one of the agents it launches.
+The main session MUST pick the model and the effort of each agent from the
+task it hands over, never a tier below the profile's `tier` nor an effort
+above its `effort_cap`, and MAY pick an effort below its own; it MUST tell the
+user, in one line as it launches the agent, the model, the effort and why. It
+MUST launch the agent with them where the host sets them at launch; a host
+that sets neither launches the agent as defined, with no warning, and
+`docs/target-capabilities.md` MUST say for each target which one it sets.
+The `--effort` of `ospec auto start` stays the effort of the headless
+session, the user's explicit choice, which the cap does not bound.
 
 #### Scenario: The corpus fixes the profile of each agent
 
 - GIVEN the cases of `internal/testdata/execution-profile/cases.json`
 - WHEN the CLI computes the profile of each one
-- THEN it MUST give its tier and effort
+- THEN it MUST give its tier and the effort cap `xhigh`
 - AND the floor of each case that names an agent MUST be that agent's tier in
   `models.yaml`, and no tier MUST rank below it
 
@@ -5367,8 +5373,16 @@ session, and the profile only decides the one of the agents it launches.
 - GIVEN `delegation: auto` and a bug of risk `high` whose diff is not large
 - WHEN `ospec next` runs
 - THEN `delegation.profile` MUST hold tier `premium` above the floor
-  `session` and effort `xhigh`
-- AND the `delegate:` line MUST end with `; profile premium/xhigh`
+  `session` and `effort_cap` `xhigh`
+- AND the `delegate:` line MUST end with `; profile premium, effort up to xhigh`
+
+#### Scenario: A large change keeps the cap
+
+- GIVEN `delegation: auto` and a bug of risk `high` whose diff adds 900 lines
+- WHEN `ospec next` runs
+- THEN `delegation.profile` MUST hold tier `premium` and `effort_cap` `xhigh`,
+  and no effort
+- AND its `reason` MUST name the change as large
 
 #### Scenario: A file counts once in any spelling
 

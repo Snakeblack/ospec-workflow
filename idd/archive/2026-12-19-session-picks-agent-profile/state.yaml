@@ -1,0 +1,1152 @@
+{
+  "schema": "idd-state/v1",
+  "change": "session-picks-agent-profile",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "lo que quiero es que el modelo principal, es decir el de sesion determine que modelo y effort es adecuado, en todos los targets, no solo en claude, eso si, si algo es demasiado complejo como maximo usar xhigh, nunca max, esto debemos dejarlo como prioritario, para resolverlo en la siguiente sesion",
+    "requested_at": "2026-12-19T00:31:15.578Z",
+    "kind": "feature",
+    "summary": "La sesión principal elige el modelo y el effort de cada agente que delega, en todos los targets, con xhigh como tope y nunca max",
+    "acceptance": "Ningún perfil de ospec da effort max; la skill y la documentación dicen que la sesión elige modelo y effort de cada agente según la tarea, dice por qué, y nunca pasa de xhigh; el corpus de execution-profile y check.js pasan"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué sigue dando el CLI en el perfil del worker y de los revisores (hoy calcula tier y effort, y da max a un cambio high grande)?"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Los revisores (review-trust, review-correction) mantienen premium (Opus) como mínimo o también los elige la sesión?"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Cómo llega la elección a los hosts que no fijan modelo ni effort al lanzar un subagente (verificar cuáles: Codex, OpenCode, Cursor, Copilot, Antigravity)?"
+      },
+      {
+        "category": "copy",
+        "question": "¿Cómo dice la sesión qué modelo y effort eligió y por qué?"
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué pasa si la sesión pide max o un tier bajo el suelo?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/README.md",
+      "docs/architecture/README.md",
+      "docs/architecture/component-map.yaml",
+      "docs/architecture/decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md",
+      "docs/model-routing.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/agentes/modelos.md",
+      "internal/iddsession/catalog.json",
+      "internal/testdata/execution-profile/README.md",
+      "internal/testdata/execution-profile/cases.json",
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/idd-protocol.test.js",
+      "scripts/lib/idd-catalog.js",
+      "scripts/lib/idd-contract.js",
+      "scripts/lib/idd-contract.test.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.output.test.js",
+      "scripts/ospec.review.test.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El perfil del CLI solo da límites: el tier mínimo por riesgo (el del agente en models.yaml, premium con riesgo high) y el tope de effort xhigh; ya no sugiere effort y ninguna fila de execution_profile da max (high grande queda en xhigh)",
+      "Los revisores review-trust y review-correction mantienen premium como suelo; la sesión elige su effort hasta xhigh",
+      "La skill (delegation.md) dice que la sesión elige modelo y effort de cada agente según la tarea, nunca por debajo del tier mínimo ni por encima de xhigh, puede quedar por debajo de su propio effort, y dice al usuario en una línea modelo, effort y porqué al lanzarlo",
+      "max se evita por regla de la skill y porque ningún perfil ni documento de ospec lo propone; ospec auto --effort sigue aceptando los niveles del host porque es elección explícita del usuario",
+      "Los perfiles guardados desde la TUI (modelo y effort por agente, con inferido por defecto y escalado) entran al roadmap como ítem propio justo detrás de este, con su open-facts; este cambio construye el modo inferido",
+      "Un ADR nuevo enmienda el ADR 0016 (perfil calculado por el CLI) con los límites en lugar del perfil fijo",
+      "Hosts (docs oficiales, 2026-12-19): Claude Code fija modelo (alias) y effort al lanzar con los parámetros model y effort de Agent (code.claude.com/docs/en/sub-agents); Codex acepta modelo y effort como valor explícito del spawn, pero el model y model_reasoning_effort del TOML del agente mandan sobre él (learn.chatgpt.com/docs/agent-configuration/subagents, precedencia ambigua); VS Code Local acepta model en runSubagent por encima del del agente, sin effort (code.visualstudio.com/docs/copilot/agents/subagents); OpenCode, Copilot CLI y Antigravity solo por definición (opencode.ai/docs/agents, docs.github.com create-custom-agents-for-cli, antigravity.google/docs/subagents.md); Cursor solo admite fast al lanzar según su foro, sin doc oficial. Donde el host no lo fija al lanzar, el agente corre como está definido y docs/target-capabilities.md lo dice por target",
+      "El profile quita effort y lleva effort_cap xhigh fijo; solo el riesgo high sube el tier mínimo a premium; el tamaño ya no cambia el perfil y queda en reason; las líneas dispatch y delegate: acaban en '; profile <tier>, effort up to xhigh'",
+      "La escala neutra de effort del catálogo conserva max como su nivel más alto, para que el tope xhigh se lea contra ella; el catálogo suma effort_cap y la tabla levels pasa a dar solo el tier de cada nivel",
+      "La escala neutra de effort del catálogo y de la spec queda en low, medium, high y xhigh, sin max; corrige la decisión anterior de conservar max en effort_levels"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1352
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1352
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, idd-engine, skills: ADR 0003, 0004, 0005, 0006, 0010, 0011, 0013, 0014, 0015, 0016 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1352
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1354
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI sigue calculando el perfil (tier mínimo y tope de effort) en executionProfile; la skill cita el bloque delegation y la petición de review que lo devuelven, y la elección del modelo y el effort dentro de esos límites es juicio de la sesión, no una regla de cálculo"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia qué ceremonia ni qué obligaciones deriva el nivel de riesgo; solo cambia el perfil que se devuelve"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre sigue ligado a la evidencia que registra el CLI; el perfil no es evidencia ni se guarda"
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No toca la memoria entre sesiones ni su frontera"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "Sin dependencias nuevas: solo cambia la tabla del catálogo y su cálculo en JS"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No toca la separación en disco de SDD e IDD"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No toca las respuestas delegadas ni la procedencia de los gates"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "conforms",
+      "reason": "La delegación la sigue decidiendo el CLI; el modelo del worker lo rige el ADR 0016, que este cambio enmienda, y queda en el tier mínimo o por encima"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No toca la lectura previa del explorador"
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "amends",
+      "reason": "El perfil del CLI deja de fijar el esfuerzo y pasa a dar límites: el tier mínimo por agente y riesgo, y el tope de esfuerzo xhigh; la sesión principal elige el modelo y el esfuerzo de cada agente según la tarea dentro de esos límites, puede quedar por debajo de su propio esfuerzo, y ninguna fila da max. Un ADR nuevo enmienda el 0016",
+      "record": "docs/architecture/decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Los límites del perfil se calculan en cada lectura del estado y del diff y no se guardan: la misma entrada da el mismo perfil al reanudar"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "Sin llamadas de red nuevas en el CLI, los hooks ni las skills"
+    },
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "delegation.md sigue siendo una sola fuente que se genera para todos los targets; el cambio solo cambia su texto y su test de protocolo lo comprueba en cada target"
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "ospec sigue nombrando tiers y niveles de esfuerzo, nunca modelos: el perfil da un tier mínimo y el tope xhigh de la escala neutra, y el modelo de cada tier lo da el host o el mapa del usuario"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La misma regla vale en todos los targets: la sesión elige dentro de los límites, y la matriz de capacidades dice qué fija cada host al lanzar; donde no fija nada, el agente corre como está definido"
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "conforms",
+      "reason": "Es el ADR que este cambio escribe: el perfil da el tier mínimo y el tope xhigh, y la sesión elige dentro"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El cálculo de los límites (tier mínimo y effort_cap) sigue solo en executionProfile de scripts/lib/idd-contract.js, con tests en idd-contract.test.js y el corpus execution-profile; delegation.md cita el profile que devuelven ospec next y ospec review start/correct y no describe ninguna regla de cálculo propia",
+      "recorded_at": "2026-12-19T01:01:57.624Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff solo cambia una tabla, un campo del profile, tests y documentación; no añade llamadas de red al CLI, a los hooks ni a las skills (git diff sin require de http/https/fetch nuevos)",
+      "recorded_at": "2026-12-19T01:01:57.851Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué sigue dando el CLI en el perfil del worker y de los revisores (hoy calcula tier y effort, y da max a un cambio high grande)?",
+          "options": [
+            {
+              "label": "Solo límites",
+              "why": "el CLI da un suelo de tier por riesgo y el tope xhigh; la sesión elige dentro y nunca max. Conserva la garantía mínima de E1.94 y deja la elección a la sesión"
+            },
+            {
+              "label": "Sugerencia más tope",
+              "why": "el CLI sigue calculando tier y effort como sugerencia que la sesión puede bajar o subir hasta xhigh. Menos cambio de código, pero la sesión puede ignorar todo"
+            },
+            {
+              "label": "Nada",
+              "why": "se retira el perfil del CLI (y ADR 0016); solo la regla de la skill con el tope xhigh. Lo más simple, pero sin ninguna garantía en código"
+            }
+          ]
+        },
+        {
+          "question": "¿Los revisores (review-trust, review-correction) mantienen premium (Opus) como mínimo o también los elige la sesión?",
+          "options": [
+            {
+              "label": "Premium como suelo de los revisores",
+              "why": "la review es la última barrera y la independiente con Opus encuentra defectos reales; la sesión elige solo el effort"
+            },
+            {
+              "label": "También los elige la sesión",
+              "why": "un cambio passive de docs podría revisarse con Sonnet o Haiku y gastar menos, a cambio de reviews más débiles"
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo llega la elección a los hosts que no fijan modelo ni effort al lanzar un subagente (verificar cuáles: Codex, OpenCode, Cursor, Copilot, Antigravity)?",
+          "options": [
+            {
+              "label": "Verificar host por host y documentar",
+              "why": "donde el host lo fija al lanzar, la sesión lo pasa; donde no, el agente corre como está definido y la sección del target lo dice. Sin superficie nueva"
+            },
+            {
+              "label": "Variantes por tier",
+              "why": "generar idd-worker-cheap, -premium… en los hosts sin parámetro al lanzar, para que la sesión elija el modelo eligiendo el agente. Cubre todos los targets, pero más agentes instalados y más contexto en cada sesión"
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo dice la sesión qué modelo y effort eligió y por qué?",
+          "options": [
+            {
+              "label": "Una línea al usuario",
+              "why": "al lanzar cada agente dice modelo, effort y porqué; visible y barata, sin estado nuevo"
+            },
+            {
+              "label": "Registrarlo además en el cambio",
+              "why": "ospec record profile, para verlo en change.md y auditarlo. Más trazabilidad, más orden y más código"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué pasa si la sesión pide max o un tier bajo el suelo?",
+          "options": [
+            {
+              "label": "Solo regla de la skill",
+              "why": "el CLI no ve el lanzamiento en la mayoría de hosts, así que no puede rechazarlo; ningún perfil ni documento del CLI menciona max"
+            },
+            {
+              "label": "Rechazo en el CLI además",
+              "why": "ospec rechaza max allí donde lo recibe (ospec auto --effort max y el perfil) con un error claro. Cierra también la vía headless"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1352,
+      "answer": "todo lo recomendado, pero la dirección u objetivo sera tener perfiles, que pueda guardarse perfiles de configuración desde la TUI, en el que puedes elegir el modelo y effort de los agentes, y tener la opción de inferido, es decir que la opción por defecto sea la que el modelo principal eliga segun multiples factores, y que la idea en caso de que se necesite escale el effort o modelo si se requiere, probando que no haya fricciones o contraproducencias, de esta forma funcionaria bien con el default, pero tambien tengamos la opción de personalizar, esto pensando tanto en claude, antigravity, vscode, copilot, opencode, cursor...",
+      "source": "user",
+      "resolved_at": "2026-12-19T00:37:08.557Z",
+      "resolved_turn": 1353
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Cómo se reparte la dirección de perfiles guardados desde la TUI (modelo y effort por agente, con «inferido» por defecto y escalado) respecto a este cambio?",
+      "options": [
+        {
+          "question": "¿Cómo se reparte la dirección de perfiles guardados desde la TUI (modelo y effort por agente, con «inferido» por defecto y escalado) respecto a este cambio?",
+          "options": [
+            {
+              "label": "1=Este cambio construye «inferido» y los perfiles van detrás",
+              "why": "este cambio deja el modo por defecto (la sesión elige, suelo por riesgo, tope xhigh) y comprueba host por host qué fija cada uno al lanzar; los perfiles de la TUI entran al roadmap como ítem siguiente, con su propio open-facts. Cada PR queda revisable y la TUI se diseña sobre lo verificado"
+            },
+            {
+              "label": "2=Todo en este cambio, en cadena de PR",
+              "why": "inferido, escalado y perfiles de la TUI en un solo cambio partido en varias PR. Lo entrega todo junto, pero el plan es grande y arriesga pasar de 400 líneas y alargar la sesión"
+            },
+            {
+              "label": "3=Primero diseñar los perfiles",
+              "why": "abandonar este cambio y hacer antes un análisis de diseño de los perfiles en los 7 targets. Coherencia máxima, pero retrasa lo prioritario (quitar max y dejar elegir a la sesión)"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1353,
+      "answer": "¿Cómo se reparte la dirección de perfiles guardados desde la TUI respecto a este cambio? → Este cambio construye «inferido» y los perfiles van detrás: los perfiles de la TUI entran al roadmap como ítem siguiente, con su propio open-facts",
+      "source": "user",
+      "resolved_at": "2026-12-19T00:46:50.379Z",
+      "resolved_turn": 1354
+    },
+    {
+      "id": "adr-amend-or-contradict",
+      "status": "resolved",
+      "reason": "ADR 0016 amends: El perfil del CLI deja de fijar el esfuerzo y pasa a dar límites: el tier mínimo por agente y riesgo, y el tope de esfuerzo xhigh; la sesión principal elige el modelo y el esfuerzo de cada agente según la tarea dentro de esos límites, puede quedar por debajo de su propio esfuerzo, y ninguna fila da max. Un ADR nuevo enmienda el 0016",
+      "opened_turn": 1356,
+      "answer": "lo recomendado: apruebo la enmienda del ADR 0016 con un ADR 0018 nuevo; el profile quita effort y lleva effort_cap xhigh fijo, solo high sube el tier mínimo a premium, el tamaño queda en reason",
+      "source": "user",
+      "resolved_at": "2026-12-19T00:51:16.553Z",
+      "resolved_turn": 1357
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "detail": {
+        "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "detail": {
+        "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/idd-protocol.test.js",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.review.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 conforms",
+          "adr:0015 none",
+          "adr:0016 amends",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation none",
+          "adr:0001 conforms",
+          "adr:0017 conforms",
+          "scenario:target-parity conforms",
+          "adr:0018 conforms"
+        ],
+        "records": [
+          "docs/architecture/decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md"
+        ],
+        "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "detail": {
+        "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+        "runs": [
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "detail": {
+        "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+        "check": "ev-4",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/idd-protocol.test.js",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.review.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 conforms",
+          "adr:0015 none",
+          "adr:0016 amends",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation none",
+          "adr:0001 conforms",
+          "adr:0017 conforms",
+          "scenario:target-parity conforms",
+          "adr:0018 conforms"
+        ],
+        "records": [
+          "docs/architecture/decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md"
+        ],
+        "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+        "fitness": [
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "detail": {
+        "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+        "runs": [
+          "run-29"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "detail": {
+        "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+        "check": "ev-7",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/idd-protocol.test.js",
+          "scripts/lib/idd-contract.test.js",
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.output.test.js",
+          "scripts/ospec.review.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 none",
+          "adr:0006 none",
+          "adr:0010 none",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 conforms",
+          "adr:0015 none",
+          "adr:0016 amends",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation none",
+          "adr:0001 conforms",
+          "adr:0017 conforms",
+          "scenario:target-parity conforms",
+          "adr:0018 conforms"
+        ],
+        "records": [
+          "docs/architecture/decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md"
+        ],
+        "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+        "fitness": [
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34",
+          "run-35",
+          "run-36",
+          "run-37",
+          "run-38",
+          "run-39",
+          "run-40",
+          "run-41",
+          "run-42"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T01:06:29.199Z"
+    }
+  ],
+  "base": "08e228798c6d4400e9c07ec29bb791fe6f3a2efb",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a498b4005304bd81995628dd857493e04cb5cb910eadf1c0ac9e786c323f4955",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 5582,
+      "tests_passed": 5576,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dc33b1b51f8395298c2af9743f5f25276c7fa2ca192f1c653ce9d469eaa2558a",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dea2ed18f2f9ce194b232a1855afd52846562fb9c2f61b6c86279f9979d8cc0d",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e6c71ce8ae39f37a006d847454141088966307055a82b3d7ffeb81dd115e1a50",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:792f71228b2e3b8fbb7f986b555ab95e33b65d5bf6f2f5b99af0d9f37b5d88fe",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3372196e39d199c3a4cc2149d721067984851dfad54b37fbadf7fa60f6f2d183",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:37643431f3b04be9632f66315aa72a7843d5154b38d11ff13223fce1a51fce33",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2d89ef3a2c8633349e5f88641ebbe5074a6bec0dc9be9686066b19b8a4d16613",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:37e4046e161193775904a80ee2112042213bd94bd0d17fc7245d28a2396a8147",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0e7841698232c52d1a98a2715ec2f1d3476b28b0f7aed2d9e8d0b9d2794c653a",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8b0b0dba18aaff0e563bd877d72c90283e8c80ad221ab9b3d8a4adbf52736b1e",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a12679053e6866d19ccc963fef53b33c45f62dbd00a5f5aca9beee149184b397",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:66597b2cbc2e86947eb8342bab5297c8f58c5ee8cabadc96ac412e707236329b",
+      "tree": "sha256:d5bdc4120b31d9b1f8ca513a2120514e80180142dde9aa09c865aa73c92371c0",
+      "recorded_at": "2026-12-19T00:58:53.546Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-15",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:68ea939d8e13600833130a3a85470f33d4602f65254f622432675307fd90225a",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 5582,
+      "tests_passed": 5576,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7100ebaaa4efc8d1b5a4b3815264a7d6cd0ed043e223420413d3075481c357a3",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ff3dd706162ca79282471290d0f8af10bce4b15857915409d2d1e1ed4204d251",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a1912711bfdfbefa9caf6a7308ec2952ee6629f236b3a93a8338aaf6f1654ef8",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z"
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4ebe47b12ba5513d2d16def4bfc66eb226e4d61b4ffee4e59d2a94e1b9cf079c",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3459dd8f4e104b9204dd4ed031d14bf5adbc1f1fea1f9178b85014a5a69a0d6d",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7e9d766c613932657c3e4e104ccfe301f9c057cd271dc00fe4795a3755f8e3de",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f42987f1a701ad91f637fe31a72575389757d004d239539c22acd5d3f487bfd8",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c854a7b1524403990ca2a70608a22c5e495fcb575e5ea6f953d06c82dd91ee07",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:813a571eb6be2dd616ac24828b5c304bb56b1d027f7ecb54370c5eee2d67ce7f",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b8e88a743953a822239ea98017d50a116fd0c9c8edeeba100bf4a0a3cb6735d2",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:227cec59e2804b4bfc2d59453867d2ab87f7cf17d7665a04424895f337486938",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:40788c893c73f5ae11a3febf48e0f2d1d5cc959af61bb382c9ef9f60eb7ad622",
+      "tree": "sha256:894f22aac5b21c75681b449bb96adec73a2b4b6e9ab9a2a977eaf2eb37668548",
+      "recorded_at": "2026-12-19T01:01:50.718Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-29",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fbf075581458b4ae0663d842659b0bd7840628d9c1f409cde0f67eccea4b8ecb",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 5582,
+      "tests_passed": 5576,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3028c18af219a9c058bc1a58be03de87c2e9c8ed07ece55db7f949927f508cf8",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9bc87c893e31f479928e6cb68f222f9cf9060c09eba2ae3cc1a4e4c3c6f8fc83",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9b6579f4b9e869efe970ab176194ab79cade9102ea92329e60172aef5fce88cb",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z"
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1a2dfccf908a764e3de4a993bf8737541f62b3ca0b9dbe60f28473bdc497dd79",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a6018659e58a83d9092716da0f6441499bd1d021972ca11ebe1ae19e6af2aeac",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4235ad0ed8bd7571cb9d94947032fb892acbbe98bd25328a3c4737b41e9f30c8",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:35e0a4199f7b207184552b326b139d5832429e1188e02cf235ec378aa977cfd6",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-38",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ae283d3b14cd5aa15a873f0d0b3d2569acc87367ba358193c77cad05dbe437ba",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 56,
+      "tests_passed": 56,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-39",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:633f42cfd9a65a9347e2146a431904f05471a6c6ec0af8f7f2f68e9c9060bdbd",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-40",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:773c2b22b82f46c361bc4cc81498f687dfe277edd2054873e02929c427e07b1c",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-41",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c97b37ab034b8b14ff2a49141fe6ec0af97e8d07ab3359226d17d208df0e89da",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 61,
+      "tests_passed": 61,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-42",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:98d6914e40c3a506d1562f891a3304095e8dbb6716bf787250a29cd6c02c6048",
+      "tree": "sha256:33bc86672361040aa136781f58d7b99dff20e9b2676b32821cebdbf5d190b6c1",
+      "recorded_at": "2026-12-19T01:06:25.306Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-19T01:06:29.199Z"
+}

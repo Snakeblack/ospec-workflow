@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- La sesión principal elige el modelo y el effort de cada agente que delega, en todos los targets, con xhigh como tope y nunca max (session-picks-agent-profile)
+
 ### Changed
 - Llevar al roadmap los puntos del artículo «Rethinking Claude Code best practices», las fricciones del flujo IDD del 2026-12-18 y los pendientes de E1.158/E1.159, con un análisis fechado (roadmap-rethinking-practices-v2)
 

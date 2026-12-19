@@ -37,13 +37,15 @@ function iddCatalog() {
     risk_levels: [...RISK_LEVELS],
     risk_table: { kinds: { ...RISK_TABLE.kinds }, signals: { ...RISK_TABLE.signals } },
     // The execution profile of an agent ospec hands work to (E1.94): the
-    // tiers and the effort levels from the lowest, the size above which a
-    // change is large and what each level raises.
+    // tiers and the effort levels from the lowest, the highest effort an
+    // agent is launched with, the size above which a change is large and the
+    // tier each level raises the floor to.
     execution_profile: {
       tiers: [...PROFILE_TIERS],
       effort_levels: [...EFFORT_LEVELS],
+      effort_cap: EXECUTION_PROFILE.effort_cap,
       large: { ...EXECUTION_PROFILE.large },
-      levels: Object.fromEntries(Object.entries(EXECUTION_PROFILE.levels).map(([level, sizes]) => [level, { normal: { ...sizes.normal }, large: { ...sizes.large } }])),
+      levels: Object.fromEntries(Object.entries(EXECUTION_PROFILE.levels).map(([level, raise]) => [level, { ...raise }])),
     },
     // The signals the user's answer may retract (#416, E1.58, E1.50): the
     // step line of the obligation one derives names that way out.

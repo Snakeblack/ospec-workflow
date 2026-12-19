@@ -29,24 +29,31 @@ Launch the agent `delegation.agent` names, which the host may list with the
 plugin's prefix, with the change id as the whole task: `Build the IDD change
 <id>`. Add nothing the state already holds: the worker runs `ospec next` and
 reads `idd/<id>/change.md`, where the request, the user's answers, the plan
-and the decisions are. Launch it with the block's `profile`, as the next
+and the decisions are. Launch it within the block's `profile`, as the next
 section says. On a host without subagents, or when the agent cannot be
 launched, build in the main session as rule 5 says.
 
 ## The profile of an agent
 
 The `delegation` block and the requests of `ospec review start` and `ospec
-review correct` carry a `profile`: the `tier` and, when the CLI raises it,
-the `effort` to launch the agent with. The CLI computes it from the risk level
-and the size of the change; the agent's own tier is its floor, and the
-profile only raises it. Never pick one yourself: the model raises it only by
-raising the risk with `ospec record risk`.
+review correct` carry a `profile`: the bounds you launch the agent within.
+Its `tier` is the lowest tier the agent may run on: the agent's own, which
+risk `high` raises to `premium`. Its `effort_cap` is the highest effort,
+always `xhigh`. Raising the risk with `ospec record risk` raises the tier
+for every agent of the change.
 
-- Model: when `reason` puts the tier above the floor, give the model the host
-  gives that tier (in Claude `opus` for `premium`, unless the user assigned it
-  another); otherwise give none, since the agent's definition sets it.
-- Effort: give the profile's `effort`, or the session's when that is higher;
-  without `effort`, give none.
+Within those bounds you pick the model and the effort, since you know the
+task and the CLI only knows its size: a short mechanical build or one file
+to read needs less than a subtle algorithm or a security boundary.
+
+- Model: the host's model for `tier` (in Claude `opus` for `premium`, unless
+  the user assigned it another), or a higher tier the task needs. With tier
+  `session` any model fits, even one below yours: name the one the task
+  needs, since giving none runs the agent on yours.
+- Effort: what the task needs, up to `effort_cap`, even below your own;
+  never `max`.
+- Tell the user in one line, as you launch it, the agent, its model, its
+  effort and why.
 - A host that sets neither at launch launches the agent as defined.
 
 ## What stays with you

@@ -36,9 +36,9 @@ test("a trust review without blockers satisfies trust-review until the reviewed 
     paths: ["src/auth/tokens.js", "src/auth/tokens.test.js", "src/pages.txt"],
   });
   assert.match(digest, /^sha256:[0-9a-f]{64}$/);
-  // The reviewer runs on its floor, premium, with the effort of a change of risk high (E1.94).
+  // The reviewer runs on its floor, premium, with the effort capped at xhigh (E1.94).
   assert.strictEqual(profile.tier, "premium");
-  assert.strictEqual(profile.effort, "xhigh");
+  assert.strictEqual(profile.effort_cap, "xhigh");
   assert.match(contract, /reviewed/);
 
   const recorded = recordAnswer(root);
@@ -186,15 +186,15 @@ test("a blocker gets one bounded correction validated against its frozen id", (t
 test("[REQ-idd-036] review start and review correct return the profile of their agent, recomputed on resume and outside the digest", (t) => {
   const root = openRotation(t);
   const started = review(root, "start").json.review.request;
-  assert.deepStrictEqual(started.profile, { tier: "premium", effort: "xhigh", reason: "risk high, 3 files and 4 lines: the floor premium, effort xhigh" });
+  assert.deepStrictEqual(started.profile, { tier: "premium", effort_cap: "xhigh", reason: "risk high, 3 files and 4 lines: the floor premium" });
   const text = ospec(root, "review", "start", "--change", "rotate-tokens").stdout;
-  assert.match(text, /\ndispatch review-trust \(lens trust\) on: src\/auth\/tokens\.js, src\/auth\/tokens\.test\.js, src\/pages\.txt; profile premium\/xhigh\n/);
+  assert.match(text, /\ndispatch review-trust \(lens trust\) on: src\/auth\/tokens\.js, src\/auth\/tokens\.test\.js, src\/pages\.txt; profile premium, effort up to xhigh\n/);
 
-  // A resumed review returns the profile the change has now, with the same digest.
+  // A resumed review returns the profile the change has now, with the same digest; a large change keeps the cap.
   writeFile(root, "docs/notes.md", "note\n".repeat(500));
   const resumed = review(root, "start").json.review.request;
   assert.strictEqual(resumed.request_digest, started.request_digest);
-  assert.deepStrictEqual({ tier: resumed.profile.tier, effort: resumed.profile.effort }, { tier: "premium", effort: "max" });
+  assert.deepStrictEqual({ tier: resumed.profile.tier, effort_cap: resumed.profile.effort_cap }, { tier: "premium", effort_cap: "xhigh" });
   assert.match(resumed.profile.reason, /^risk high, 4 files and 504 lines, large: /);
   fs.rmSync(path.join(root, "docs"), { recursive: true });
 
@@ -202,8 +202,8 @@ test("[REQ-idd-036] review start and review correct return the profile of their 
   writeFile(root, "src/auth/tokens.js", "module.exports = { ttl: 3600, rejectExpired: true };\n");
   const corrected = review(root, "correct").json.review.validate;
   assert.strictEqual(corrected.validator, "review-correction");
-  assert.deepStrictEqual({ tier: corrected.profile.tier, effort: corrected.profile.effort }, { tier: "premium", effort: "xhigh" });
+  assert.deepStrictEqual({ tier: corrected.profile.tier, effort_cap: corrected.profile.effort_cap }, { tier: "premium", effort_cap: "xhigh" });
   const again = ospec(root, "review", "start", "--change", "rotate-tokens").stdout;
-  assert.match(again, /\ndispatch review-correction for \S+ on: src\/auth\/tokens\.js; profile premium\/xhigh\n/);
+  assert.match(again, /\ndispatch review-correction for \S+ on: src\/auth\/tokens\.js; profile premium, effort up to xhigh\n/);
   assert.strictEqual(review(root, "start").json.review.validate.request_digest, corrected.request_digest);
 });

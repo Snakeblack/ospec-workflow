@@ -978,19 +978,19 @@ test("[REQ-idd-034] a docs change, a gate, the plan, missing checks, the trust r
 test("[REQ-idd-036] the delegation block carries the worker's profile, from its floor, the risk level and the size of the plan and the diff", () => {
   const auto = (state, context = {}) => nextForChange(state, { delegation: "auto", workerFloor: "session", ...context }).delegation.profile;
   const bug = planned({ change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
-  assert.deepStrictEqual(auto(bug), { tier: "session", reason: "risk standard, 1 file and 0 lines: the floor session" });
-  // The plan's paths and the diff's count once; above 10 files or 400 lines the change is large.
+  assert.deepStrictEqual(auto(bug), { tier: "session", effort_cap: "xhigh", reason: "risk standard, 1 file and 0 lines: the floor session" });
+  // The plan's paths and the diff's count once; above 10 files or 400 lines the change is large, which only the reason says.
   const many = Array.from({ length: 11 }, (_, index) => `src/f${index}.js`);
-  assert.deepStrictEqual(auto(bug, { diffSize: { paths: ["src/a.js", ...many.slice(2)], lines: 400 } }), { tier: "session", reason: "risk standard, 10 files and 400 lines: the floor session" });
-  assert.strictEqual(auto(bug, { diffSize: { paths: many, lines: 40 } }).effort, "xhigh");
-  assert.strictEqual(auto(bug, { diffSize: { paths: [], lines: 401 } }).effort, "xhigh");
-  // A raise of the model to high raises the tier to premium, and a large change the effort to max.
+  assert.deepStrictEqual(auto(bug, { diffSize: { paths: ["src/a.js", ...many.slice(2)], lines: 400 } }), { tier: "session", effort_cap: "xhigh", reason: "risk standard, 10 files and 400 lines: the floor session" });
+  assert.deepStrictEqual(auto(bug, { diffSize: { paths: many, lines: 40 } }), { tier: "session", effort_cap: "xhigh", reason: "risk standard, 12 files and 40 lines, large: the floor session" });
+  assert.match(auto(bug, { diffSize: { paths: [], lines: 401 } }).reason, /, large: the floor session$/);
+  // A raise of the model to high raises the tier to premium; a large change keeps the effort capped at xhigh.
   const high = recordRisk(bug, { level: "high", reason: "billing" }).state;
-  assert.deepStrictEqual(auto(high), { tier: "premium", effort: "xhigh", reason: "risk high, 1 file and 0 lines: premium above the floor session, effort xhigh" });
+  assert.deepStrictEqual(auto(high), { tier: "premium", effort_cap: "xhigh", reason: "risk high, 1 file and 0 lines: premium above the floor session" });
   assert.deepStrictEqual(auto(high, { diffSize: { paths: many, lines: 900 } }), {
     tier: "premium",
-    effort: "max",
-    reason: "risk high, 12 files and 900 lines, large: premium above the floor session, effort max",
+    effort_cap: "xhigh",
+    reason: "risk high, 12 files and 900 lines, large: premium above the floor session",
   });
   // A floor above the table stays, and a floor models.yaml does not give counts as session.
   assert.strictEqual(auto(bug, { workerFloor: "premium" }).tier, "premium");

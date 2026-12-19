@@ -1003,13 +1003,28 @@ test("[REQ-idd-036] the shared corpus fixes the profile of each agent ospec hand
   for (const level of contract.RISK_LEVELS) {
     for (const size of [false, true]) assert.ok(cases.some((entry) => entry.level === level && isLarge(entry) === size), `${level}${size ? ", large" : ""}`);
   }
-  // The table ranks the tiers of models.yaml, names only known tiers and effort levels, and only raises.
+  // The table ranks the tiers of models.yaml, names only known tiers, only raises the tier and caps the effort at xhigh, never max.
   assert.deepStrictEqual([...contract.PROFILE_TIERS].sort(), [...KNOWN_TIERS].sort());
   assert.deepStrictEqual(Object.keys(contract.EXECUTION_PROFILE.levels), [...contract.RISK_LEVELS]);
-  for (const sizes of Object.values(contract.EXECUTION_PROFILE.levels)) {
-    for (const raise of Object.values(sizes)) {
-      if (raise.tier) assert.ok(contract.PROFILE_TIERS.includes(raise.tier), raise.tier);
-      if (raise.effort) assert.ok(contract.EFFORT_LEVELS.includes(raise.effort), raise.effort);
+  for (const raise of Object.values(contract.EXECUTION_PROFILE.levels)) {
+    assert.deepStrictEqual(Object.keys(raise).filter((key) => key !== "tier"), []);
+    if (raise.tier) assert.ok(contract.PROFILE_TIERS.includes(raise.tier), raise.tier);
+  }
+  assert.strictEqual(contract.EXECUTION_PROFILE.effort_cap, "xhigh");
+  assert.strictEqual(contract.EFFORT_LEVELS.at(-1), contract.EXECUTION_PROFILE.effort_cap);
+  assert.ok(!contract.EFFORT_LEVELS.includes("max"));
+  for (const entry of cases) assert.notStrictEqual(entry.profile?.effort_cap, "max", entry.name);
+});
+
+test("[REQ-idd-036] a large change keeps the bounds of a small one and only names its size in the reason", () => {
+  for (const level of ["passive", "standard", "high"]) {
+    for (const floor of ["session", "premium"]) {
+      const small = contract.executionProfile({ level, floor, files: 1, lines: 1 });
+      const large = contract.executionProfile({ level, floor, files: 40, lines: 5000 });
+      assert.deepStrictEqual({ ...large, reason: "" }, { ...small, reason: "" }, `${level} on ${floor}`);
+      assert.strictEqual(large.effort_cap, "xhigh");
+      assert.ok(!("effort" in large), `${level} on ${floor} suggests no effort`);
+      assert.match(large.reason, /, large: /);
     }
   }
 });
@@ -1017,11 +1032,12 @@ test("[REQ-idd-036] the shared corpus fixes the profile of each agent ospec hand
 test("[REQ-idd-036] the profile names its reason, and the size of a change counts its plan and its diff once", () => {
   assert.deepStrictEqual(contract.executionProfile({ level: "high", floor: "session", files: 22, lines: 900 }), {
     tier: "premium",
-    effort: "max",
-    reason: "risk high, 22 files and 900 lines, large: premium above the floor session, effort max",
+    effort_cap: "xhigh",
+    reason: "risk high, 22 files and 900 lines, large: premium above the floor session",
   });
   assert.deepStrictEqual(contract.executionProfile({ level: "standard", floor: "premium", files: 1, lines: 1 }), {
     tier: "premium",
+    effort_cap: "xhigh",
     reason: "risk standard, 1 file and 1 line: the floor premium",
   });
   const state = validState({ plan: { paths: ["src/a.js", "src/b.js"], work_units: 1, decision: false, operations: [] } });

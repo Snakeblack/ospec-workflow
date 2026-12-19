@@ -155,23 +155,26 @@ function riskRank(level) {
 }
 
 // The execution profile of an agent ospec hands work to (E1.94, REQ-idd-036):
-// the tier and the effort it is launched with, from the risk level of the
-// change and its size. The agent's tier in models.yaml is the floor, which the
-// profile only raises. The tiers rank from `session`, the main session's
-// model, which gives the agent no tier of its own, to `premium`; the effort
-// scale is neutral, and each host reads it as its own. catalog.json carries
-// the same table; only this module computes the profile.
+// the bounds the main session picks its model and effort within, from the
+// risk level of the change. The agent's tier in models.yaml is the floor,
+// which the profile only raises, and the effort never goes above the cap. The
+// tiers rank from `session`, the main session's model, which gives the agent
+// no tier of its own, to `premium`; the effort scale is neutral, and each host
+// reads it as its own. catalog.json carries the same table; only this module
+// computes the profile.
 const PROFILE_TIERS = Object.freeze(["session", "cheap", "default", "premium"]);
-const EFFORT_LEVELS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
+const EFFORT_LEVELS = Object.freeze(["low", "medium", "high", "xhigh"]);
 const EXECUTION_PROFILE = Object.freeze({
   // A change is large above either: the files of its plan and its diff, and
-  // the lines its diff adds and deletes.
+  // the lines its diff adds and deletes. The size only shows in the reason.
   large: Object.freeze({ files: 10, lines: 400 }),
-  // What each level raises for a change of normal size and for a large one.
+  // The highest effort an agent is launched with, whatever the change.
+  effort_cap: "xhigh",
+  // The tier each level raises the floor to.
   levels: Object.freeze({
-    passive: Object.freeze({ normal: Object.freeze({}), large: Object.freeze({}) }),
-    standard: Object.freeze({ normal: Object.freeze({}), large: Object.freeze({ effort: "xhigh" }) }),
-    high: Object.freeze({ normal: Object.freeze({ tier: "premium", effort: "xhigh" }), large: Object.freeze({ tier: "premium", effort: "max" }) }),
+    passive: Object.freeze({}),
+    standard: Object.freeze({}),
+    high: Object.freeze({ tier: "premium" }),
   }),
 });
 
@@ -1089,25 +1092,21 @@ function changeSize(state, { paths = [], lines = 0 } = {}) {
 const plural = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /**
- * The execution profile of an agent (E1.94, REQ-idd-036): its `tier`, never
- * below `floor`, the agent's tier in models.yaml (one outside PROFILE_TIERS
- * counts as `session`); its `effort`, only where the table raises it; and the
- * `reason`. `files` and `lines` are the size of the change. Null without a
- * risk level.
+ * The execution profile of an agent (E1.94, REQ-idd-036): its `tier`, the
+ * lowest the session may launch it with, never below `floor`, the agent's
+ * tier in models.yaml (one outside PROFILE_TIERS counts as `session`); its
+ * `effort_cap`, the highest effort; and the `reason`. `files` and `lines` are
+ * the size of the change, which the reason names. Null without a risk level.
  */
 function executionProfile({ level, floor, files = 0, lines = 0 }) {
   if (!Object.hasOwn(EXECUTION_PROFILE.levels, level ?? "")) return null;
   const own = PROFILE_TIERS.includes(floor) ? floor : "session";
   const large = files > EXECUTION_PROFILE.large.files || lines > EXECUTION_PROFILE.large.lines;
-  const raise = EXECUTION_PROFILE.levels[level][large ? "large" : "normal"];
+  const raise = EXECUTION_PROFILE.levels[level];
   const tier = raise.tier && PROFILE_TIERS.indexOf(raise.tier) > PROFILE_TIERS.indexOf(own) ? raise.tier : own;
   const size = `${plural(files, "file")} and ${plural(lines, "line")}${large ? ", large" : ""}`;
   const choice = tier === own ? `the floor ${own}` : `${tier} above the floor ${own}`;
-  return {
-    tier,
-    ...(raise.effort ? { effort: raise.effort } : {}),
-    reason: `risk ${level}, ${size}: ${choice}${raise.effort ? `, effort ${raise.effort}` : ""}`,
-  };
+  return { tier, effort_cap: EXECUTION_PROFILE.effort_cap, reason: `risk ${level}, ${size}: ${choice}` };
 }
 
 // The features that ask at least one category (E1.75, REQ-idd-018).

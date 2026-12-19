@@ -1893,9 +1893,9 @@ function nextDelegation(root) {
   }
 }
 
-// The profile an agent is launched with, as the end of its line (E1.94).
+// The bounds an agent is launched within, as the end of its line (E1.94).
 function describeProfile(profile) {
-  return profile ? `; profile ${profile.tier}${profile.effort ? `/${profile.effort}` : ""}` : "";
+  return profile ? `; profile ${profile.tier}, effort up to ${profile.effort_cap}` : "";
 }
 
 // Who works the step, when ospec next delegates it.

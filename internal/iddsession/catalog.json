@@ -161,33 +161,18 @@
       "low",
       "medium",
       "high",
-      "xhigh",
-      "max"
+      "xhigh"
     ],
+    "effort_cap": "xhigh",
     "large": {
       "files": 10,
       "lines": 400
     },
     "levels": {
-      "passive": {
-        "normal": {},
-        "large": {}
-      },
-      "standard": {
-        "normal": {},
-        "large": {
-          "effort": "xhigh"
-        }
-      },
+      "passive": {},
+      "standard": {},
       "high": {
-        "normal": {
-          "tier": "premium",
-          "effort": "xhigh"
-        },
-        "large": {
-          "tier": "premium",
-          "effort": "max"
-        }
+        "tier": "premium"
       }
     }
   },

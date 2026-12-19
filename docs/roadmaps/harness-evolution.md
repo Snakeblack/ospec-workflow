@@ -291,6 +291,8 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.167** | `open-facts-free-questions` (en una feature, una categoría de `open-facts` admite más de una pregunta, y una pregunta de alcance cabe sin categoría; detrás de E1.166) | feature |
 | `pending` | **E1.168** | `explorer-full-brief` (`idd-explorer` recibe, además de la petición literal, lo que la conversación ya fijó y las URL que cita, para que una petición que remite a la conversación o a una página no le llegue vacía; detrás de E1.167) | feature |
 | `pending` | **E1.169** | `plan-split-before-build` (un plan que supera el presupuesto de revisión se parte en cambios antes de construir, no después; detrás de E1.168) | feature |
+| `done` | **E1.170** | `session-picks-agent-profile` (el perfil de ejecución de E1.94 da límites en lugar de un effort: `tier`, el tier mínimo del agente, que solo el riesgo `high` sube a `premium`, y `effort_cap`, siempre `xhigh`; el tamaño del cambio solo queda en `reason`; la sesión principal elige el modelo y el effort de cada agente según la tarea dentro de esos límites, también por debajo del suyo, y dice al usuario en una línea cuáles y por qué; ningún perfil da `max`; las líneas `dispatch` y `delegate:` acaban en `; profile <tier>, effort up to xhigh`; la matriz de capacidades dice qué fija cada target al lanzar; ADR 0018 enmienda el 0016; REQ-idd-036) | feature |
+| `pending` | **E1.171** | `agent-profiles-tui` (perfiles de configuración guardados desde la TUI con el modelo y el effort de cada agente, con «inferido», la elección de la sesión de E1.170, por defecto y escalado cuando la tarea lo pide, en todos los targets; con su propio `open-facts`; justo detrás de E1.170) | feature |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -460,11 +462,13 @@ E1.159 `gate-options-followups` entró el 2026-12-18, al entregar E1.158: la rev
 E1.160 a E1.169, E3.10 y E5.17 entraron el 2026-12-19 con el [análisis del 2026-12-18](../analysis/2026-12-18-rethinking-claude-code-best-practices.md) frente a «Rethinking Claude Code best practices», que pasa las buenas prácticas del prompt al setup, y con las fricciones del flujo del 2026-12-18. El primer intento se abandonó el 2026-12-18 porque el diálogo respondía «Yes» a preguntas con opciones. El usuario eligió:
 
 - E1.160 `cli-owned-shell-guard` y E1.161 `auto-claude-guard-check` van a la cabeza del orden, detrás de E1.159.
-- Las fricciones se reparten por tamaño: los defectos pequeños van juntos en E1.166 `idd-flow-small-fixes`, como en `idd-friction-fixes`, y el resto lleva un ítem cada uno, E1.167 a E1.169. Van detrás de E1.161 y antes del resto del bloque C, porque las paga cada cambio. Los tests del mod no entran: `scripts/configure/e2e.test.js` ya corre `claude plugin test` en `check.js` y en el CI de Linux. El effort `max` tampoco: ya solo sale del tamaño (`scripts/lib/idd-contract.js:174`), y con E1.169 un plan partido no llega a él.
+- Las fricciones se reparten por tamaño: los defectos pequeños van juntos en E1.166 `idd-flow-small-fixes`, como en `idd-friction-fixes`, y el resto lleva un ítem cada uno, E1.167 a E1.169. Van detrás de E1.161 y antes del resto del bloque C, porque las paga cada cambio. Los tests del mod no entran: `scripts/configure/e2e.test.js` ya corre `claude plugin test` en `check.js` y en el CI de Linux. El effort `max` tampoco: entonces solo salía del tamaño, y E1.170 lo quitó de todo perfil.
 - E1.162 `check-surface-gate`, E1.163 `auto-sandbox`, E1.164 `settings-deny-backstop` y E1.165 `smoke-check-proposal` cierran el bloque C, detrás de E1.154. E1.162 es un gate, no reglas `deny`; las reglas quedan como respaldo en E1.164.
 - E3.10 `archive-retro` va detrás de E3.7. E5.17 `ci-evidence-verify` queda fuera del orden ▶, por demanda.
 - E4.18 mide también los cambios `standard` que cierran sin revisor; E1.28 suma «No Model Attribution» a los checks requeridos y un `CODEOWNERS` sin revisión obligatoria del propietario; E4.19 se repite cuando cambia el modelo por defecto de un target, y E1.30 anota dos flakes nuevos.
 - No hay gate humano para leer los tests en rojo: basta E1.83.
+
+E1.170 `session-picks-agent-profile` entró el 2026-12-19 a la cabeza del orden, como prioritario: el usuario pidió que la sesión principal elija el modelo y el effort de cada agente en todos los targets, nunca por encima de `xhigh`. Al responder sus hechos abiertos fijó la dirección: perfiles guardados desde la TUI con el modelo y el effort de cada agente, y un modo «inferido» por defecto, el que elige la sesión, que escala cuando hace falta. E1.170 construye el modo inferido y E1.171 `agent-profiles-tui`, los perfiles, va justo detrás, con su propio `open-facts`.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -2886,6 +2890,22 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Hechos abiertos:** cómo se estima el tamaño antes de escribir código; si la propuesta abre un gate o solo avisa.
 - **Hecho cuando:** un plan como el de E1.158 recibe la propuesta de partirse antes del primer fichero, y uno dentro del presupuesto no la recibe.
 - **Depende de:** E1.168.
+
+### E1.170 — `session-picks-agent-profile`
+
+- **Origen:** petición del usuario del 2026-12-19: que la sesión principal decida el modelo y el effort de cada agente, en todos los targets, con `xhigh` como máximo y nunca `max`.
+- **Problema:** el perfil de E1.94 fijaba el effort solo por el riesgo y el tamaño, y un cambio de riesgo `high` y grande lanzaba el worker y los revisores con `max`. El tamaño es lo único que el CLI ve de la tarea.
+- **Alcance:** el perfil da el tier mínimo y el tope `xhigh`; la skill dice que la sesión elige dentro de esos límites según la tarea y por qué; la matriz de capacidades dice qué fija cada target al lanzar ([ADR 0018](../architecture/decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md)).
+- **Hecho cuando:** ningún perfil da `max`, la skill y la documentación dicen que la sesión elige modelo y effort según la tarea, y el corpus de `execution-profile` y `check.js` pasan.
+
+### E1.171 — `agent-profiles-tui`
+
+- **Origen:** respuesta del usuario a los hechos abiertos de E1.170, el 2026-12-19.
+- **Problema:** el usuario no puede fijar el modelo y el effort de cada agente: hoy solo asigna un modelo a cada tier por host (E4.12), y el effort lo elige la sesión (E1.170).
+- **Alcance:** perfiles de configuración que se guardan desde la TUI, con el modelo y el effort de cada agente; «inferido», la elección de la sesión, es la opción por defecto y escala el modelo o el effort cuando la tarea lo pide, sin fricciones ni efectos contrarios; vale para Claude, Antigravity, VS Code, GitHub Copilot, OpenCode, Cursor y Codex, cada uno con lo que su host fija al lanzar.
+- **Hechos abiertos:** su propio `open-facts`: dónde se guardan los perfiles, cómo se elige el activo, cómo convive con el mapa de modelos de E4.12 y con el tope `xhigh`, y qué hace un host que no fija el modelo ni el effort al lanzar.
+- **Hecho cuando:** un perfil guardado desde la TUI lanza cada agente con su modelo y su effort donde el host los fija, y sin perfil la sesión elige como en E1.170.
+- **Depende de:** E1.170.
 
 ### El algoritmo: ciclo de descubrimiento guiado por huecos de decisión
 
