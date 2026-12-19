@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.4] - 2026-12-19
+
 ### Fixed
-- Actualizar el marketplace de Codex conservando la grafía del origen oficial registrado (codex-marketplace-source-case)
+- El instalador de Codex conserva las mayúsculas y minúsculas de la URL registrada al actualizar el catálogo oficial. Codex ya puede actualizar también un origen registrado como `snakeblack/ospec-workflow` sin eliminar el catálogo ni cambiar las preferencias del usuario (codex-marketplace-source-case).
+- La guía de Codex explica cómo recuperar la copia local del catálogo si se conserva la configuración y se pierde la caché.
+
+**Verificación directa**: `node scripts/check.js` (5617 tests pasando, 0 fallos y 6 omitidos), instalación y reinstalación desde `release` con Codex CLI 0.179.0 y un catálogo oficial registrado en minúsculas.
 
 ## [2.218.3] - 2026-12-19
 
