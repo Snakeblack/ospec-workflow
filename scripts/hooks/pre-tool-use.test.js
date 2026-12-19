@@ -82,11 +82,62 @@ test("a tool that writes a file the ospec CLI owns is denied in every permission
     ["Write", { file_path: "notes.txt", content: "*** Update File: idd/fix-pagination/state.yaml" }],
     ["Bash", { command: "cat idd/fix-pagination/state.yaml" }],
     ["apply_patch", { input: "*** Begin Patch\n*** Update File: src/a.js\n*** End Patch" }],
+    ["apply_patch", { command: "*** Begin Patch\n*** Update File: docs/notes.md\n@@\n+echo > .ospec/turns\n*** End Patch" }],
     ["Write", { file_path: ".ospec/turns.md", content: "notes" }],
     ["Write", { file_path: ".ospec/turns/notes.md", content: "notes" }],
     ["Write", { file_path: "docs/turns", content: "notes" }],
   ];
   for (const [tool, input] of passing) assert.equal(decide(tool, input, "default").permissionDecision, null, `${tool} ${JSON.stringify(input)}`);
+});
+
+// E1.160: shell commands that write, move or delete CLI-owned paths or their
+// ancestor directories are denied with the CLI reason, while reads pass.
+// Shared with internal/hooks/pretooluse_test.go via internal/testdata/cli-owned-shell/cases.json.
+test("shell commands mutating CLI-owned files follow the shared corpus in every mode and bypass", () => {
+  const corpusPath = path.join(__dirname, "..", "..", "internal", "testdata", "cli-owned-shell", "cases.json");
+  const corpus = JSON.parse(fs.readFileSync(corpusPath, "utf8"));
+  assert.ok(corpus.cases.length > 0, "shared corpus must not be empty");
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-cli-owned-shell-"));
+  try {
+    withEnvVars({
+      DISABLE_AGENT_SHIELD: undefined,
+      DISABLE_GIT_COLLABORATION_GUARD: "true",
+      DISABLE_SPEC_DRIFT_GUARD: "true",
+      OSPEC_TARGET: undefined,
+      OSPEC_CODEX_WRAPPER: undefined,
+    }, () => {
+      for (const entry of corpus.cases) {
+        const expected = entry.deny ? "deny" : (entry.decision ?? null);
+        for (const permission_mode of ["default", "bypassPermissions"]) {
+          const output = evaluateToolUse(
+            { tool_name: "Bash", tool_input: { command: entry.command }, permission_mode },
+            { workspace },
+          )?.hookSpecificOutput ?? NO_DECISION;
+          assert.equal(output.permissionDecision, expected, `${entry.name} (${entry.command}) in ${permission_mode}`);
+          if (entry.deny) assert.match(output.permissionDecisionReason, /CLI de ospec/, entry.name);
+        }
+      }
+      // CLI-owned shell denials ignore DISABLE_AGENT_SHIELD and honor tool_input.cwd / Cwd.
+      withEnvVars({ DISABLE_AGENT_SHIELD: "true" }, () => {
+        for (const tool_input of [
+          { command: "rm -r idd/archive/x" },
+          { command: "echo > .ospec/turns" },
+          { command: "mv .ospec/review-receipts/a b" },
+          { command: "rm -r x", cwd: "idd/archive" },
+          { command: "rm state.yaml", Cwd: path.join(workspace, "idd", "fix-pagination") },
+        ]) {
+          const output = evaluateToolUse(
+            { tool_name: "Bash", tool_input, permission_mode: "bypassPermissions" },
+            { workspace },
+          )?.hookSpecificOutput ?? NO_DECISION;
+          assert.equal(output.permissionDecision, "deny", JSON.stringify(tool_input));
+          assert.match(output.permissionDecisionReason, /CLI de ospec/, JSON.stringify(tool_input));
+        }
+      });
+    });
+  } finally {
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
 });
 
 test("shell literal reads use AgentShield and preserve bypass policy", () => {
