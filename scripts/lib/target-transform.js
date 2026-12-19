@@ -813,9 +813,9 @@ function handleAgent(file, profile, models) {
       // These fields are target-owned. Remove stale source metadata before
       // emitting the profile's explicit allowlist.
       const staleNativeFields = new Set(
-        ["effort", "model_reasoning_effort", "model_verbosity", "variant"].filter(field => getField(frontmatter, field) !== null)
+        ["effort", "model_reasoning_effort", "model_verbosity", "variant", "reasoning-effort"].filter(field => getField(frontmatter, field) !== null)
       );
-      frontmatter = stripKeys(frontmatter, ["effort", "model_reasoning_effort", "model_verbosity", "variant"]);
+      frontmatter = stripKeys(frontmatter, ["effort", "model_reasoning_effort", "model_verbosity", "variant", "reasoning-effort"]);
       const model = resolved && typeof resolved === "object" && !Array.isArray(resolved) ? resolved.model : resolved;
       if (model !== undefined && model !== null) {
         frontmatter = Array.isArray(model)

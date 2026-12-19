@@ -185,3 +185,27 @@ test("REQ-install-038: the installers print the common header, phases and summar
   assert.match(stdout.text(), /^ospec-workflow · instalación para Claude Code\n  ✓ \[1\/1\] Generar y validar/);
   assert.match(stdout.text(), /\nListo · Claude Code\n/);
 });
+
+test("E1.172: reportModels warns on staticOverridesLaunch hosts when --model or --profile writes static fields, and stays silent in inferred mode", () => {
+  const { reportModels } = require("./install-output.js");
+  for (const [host, prepared, shouldWarn] of [
+    ["antigravity", { userModels: {}, unassigned: [], profile: { name: "inferido" } }, false],
+    ["antigravity", { userModels: { premium: "pro" }, unassigned: [], profile: { name: "inferido" } }, true],
+    ["antigravity", { userModels: { premium: "gemini-4-neon-high" }, unassigned: [], profile: { name: "inferido" } }, false],
+    ["antigravity", { userModels: {}, unassigned: [], profile: { name: "fijo", agentProfile: { reviewers: { model: "pro" } } } }, true],
+    ["codex", { userModels: {}, unassigned: ["premium", "default", "cheap"], file: "/m", profile: { name: "inferido" } }, false],
+    ["codex", { userModels: { premium: "gpt-sol" }, unassigned: ["default", "cheap"], file: "/m", profile: { name: "inferido" } }, true],
+    ["codex", { userModels: {}, unassigned: ["premium", "default", "cheap"], file: "/m", profile: { name: "fijo", agentProfile: { worker: { effort: "high" } } } }, true],
+    ["claude", { userModels: { premium: "opus" }, unassigned: [], profile: { name: "fijo", agentProfile: { worker: { model: "sonnet", effort: "high" } } } }, false],
+  ]) {
+    const stdout = sink();
+    const stderr = sink();
+    const reporter = createReporter({ target: host, stdout, stderr, interactive: false });
+    reportModels(reporter, prepared, host);
+    if (shouldWarn) {
+      assert.match(stderr.text(), /fijan techo además de suelo/, `${host} must warn about static precedence`);
+    } else {
+      assert.doesNotMatch(stderr.text(), /fijan techo además de suelo/, `${host} must not warn without static override`);
+    }
+  }
+});

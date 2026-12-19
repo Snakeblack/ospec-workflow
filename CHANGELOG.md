@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Hacer efectivo el modo inferido de modelo y effort al lanzar subagentes en los 7 targets (inferred-subagent-model-enforcement)
+
 ## [2.218.1] - 2026-12-19
 
 ### Fixed

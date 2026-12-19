@@ -192,6 +192,9 @@ test("agentProfile overrides per role across hosts, preserving effort fields whe
   assert.deepEqual(resolveModel("review-trust", "codex", models), { model_reasoning_effort: "xhigh", model_verbosity: "medium", model: "sonnet" });
   assert.deepEqual(resolveModel("idd-explorer", "opencode", models), { variant: "low", model: "haiku" });
   assert.deepEqual(resolveModel("idd-worker", "opencode", models), { variant: "medium" });
+  assert.deepEqual(resolveModel("idd-explorer", "github-copilot", models), { "reasoning-effort": "low", model: "haiku" });
+  assert.deepEqual(resolveModel("idd-worker", "github-copilot", models), { "reasoning-effort": "medium" });
+  assert.deepEqual(resolveModel("review-trust", "github-copilot", models), { "reasoning-effort": "xhigh", model: "sonnet" });
 
   assert.equal(resolveModel("idd-explorer", "cursor", models), "haiku");
   assert.equal(resolveModel("idd-worker", "cursor", models), OMIT);

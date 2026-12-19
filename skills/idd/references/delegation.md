@@ -60,11 +60,36 @@ to read needs less than a subtle algorithm or a security boundary.
   needs, since giving none runs the agent on yours.
 - Effort: what the task needs, up to `effort_cap`, even below your own;
   never `max`; when `effort_floor` is set, never below it.
+- Explicit launch parameters: whenever the host accepts model and effort at
+  launch (such as Claude Code `Agent(model, effort)` or Antigravity
+  `invoke_subagent(Model)`), pass the explicit model and effort chosen from
+  the factors below — never rely on blind `inherit` or a generic tier alias.
 - Tell the user in one line, as you launch it, the agent, its model, its
   effort and why.
 - A host that sets neither at launch launches the agent as defined (the
   installer writes what the active profile fixes and the host supports;
   switching profiles requires reinstalling on those hosts).
+
+### Inferred selection factors
+
+Within the ADR 0018 bounds (`profile.tier` floor — plus `profile.model` and
+`effort_floor` when `saved_profile` is active — and `effort_cap: xhigh`, never
+`max`), evaluate these factors together before launching an agent:
+
+| Factor | Step down (below session / `low`–`medium`) | Hold (`default`–`session` / `medium`–`high`) | Scale up (`premium` / `high`–`xhigh`, never `max`) |
+| --- | --- | --- | --- |
+| Task kind | Mechanical edit, copy/docs update, bounded lookup (`idd-explorer` on a narrow surface) | Standard bug fix, feature build, refactor with tests | Architecture/design decision, `review-trust` or `review-correction` on subtle logic |
+| Risk (`ospec next`) | `passive` | `standard` | `high` (CLI raises floor to `premium`) |
+| Security, contract or data boundary | None (internal helper, docs, test-only) | Internal module interface or non-breaking config | Auth/permissions, hooks/guards, public contract, schema, migration or persistent state |
+| Algorithmic complexity | Straightforward wiring, CRUD, lookup | Multi-step state or validation logic | Concurrency, parsers, reducers, state machines, subtle invariants |
+| Multi-language parity | Single language and single target | Mirrored update across two files | Cross-runtime parity (e.g. Node + Go) or 7-target generator/validator matrix |
+| Scope | Narrow, well-localized files | Moderate multi-file change | Cross-cutting change with coupled invariants (large mechanical diffs still step down) |
+
+Step down whenever every factor sits in the left column, even if the diff is
+large and mechanical. Scale up toward `premium` and `xhigh` when any factor
+sits in the right column (especially security/contract boundaries, parity
+invariants, or trust reviews on high-risk diffs), keeping `effort_cap: xhigh`
+as a hard ceiling.
 
 ## What stays with you
 

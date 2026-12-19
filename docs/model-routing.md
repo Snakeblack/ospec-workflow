@@ -11,8 +11,10 @@ host, y un tier sin modelo hereda el de la sesión.
 1. `agents`: a qué tier pertenece cada agente. Es la única decisión por agente, y
    un agente sin entrada cae en el tier de `_default`.
 2. `tiers`: por tier, los alias estables que resuelve cada host —Claude
-   (`opus`, `sonnet`, `haiku`) y Antigravity (`pro`, `inherit`, `flash`)— junto
-   al `model_reasoning_effort` y el `model_verbosity` de Codex.
+   (`opus`, `sonnet`, `haiku`) y Antigravity (`inherit` en `premium` y
+   `default` para no pisar `invoke_subagent.Model` en modo inferido, y `flash`
+   en `cheap`)— junto al `model_reasoning_effort` y el `model_verbosity` de
+   Codex.
 
 El tier `session` es para el trabajo que la sesión principal entrega a un agente
 (hoy, `idd-worker`, que construye un cambio de IDD, e `idd-explorer`, que lee
@@ -64,8 +66,12 @@ npm run setup:tui    # un campo por tier en el instalador guiado
   escribe, porque el cargador de Antigravity descarta el agente que lo lleva:
   el agente usa el modelo de la sesión, el resumen muestra ese tier como
   `heredado` y el instalador lo avisa con el arreglo. Sin asignación, usa los
-  alias de `models.yaml` (`pro` / `inherit` / `flash`), y `inherit` omite
-  `model:` en el frontmatter.
+  alias de `models.yaml` (`inherit` en `premium`/`default` y `flash` en
+  `cheap`), y `inherit` omite `model:` en el frontmatter para que la sesión
+  pueda fijar `Model` al lanzar. En Antigravity y Codex (`staticOverridesLaunch`),
+  fijar `--model` o `--profile` escribe campos estáticos que pisan los
+  parámetros de lanzamiento y fijan techo además de suelo; el instalador y
+  `ospec doctor` (`subject: precedence`) avisan de ello.
 
 La asignación se guarda fuera de cualquier proyecto, porque los agentes se
 instalan por usuario:
@@ -133,10 +139,12 @@ Antigravity. Solo los instaladores la pasan al generador.
 - **`cursor`**: el modelo como escalar. Sin él, Cursor aplica su `inherit` por
   defecto.
 - **`vscode`** y **`github-copilot`**: el nombre tal como lo muestra el selector de
-  modelos (`"gpt-6 Sol (copilot)"`).
+  modelos (`"gpt-6 Sol (copilot)"`); en `github-copilot`, los perfiles con
+  effort escriben además `reasoning-effort` en el frontmatter del agente.
 - **`antigravity`**: alias de tier como escalar (`pro`, `flash`, `flash_lite` u
-  otro con forma de alias); `inherit` o un ID concreto omiten `model` para
-  heredar el de la sesión.
+  otro con forma de alias); por defecto `premium` y `default` son `inherit`
+  (omiten `model:` para respetar `invoke_subagent.Model`) y `cheap` es `flash`.
+  Un ID concreto también omite `model` para heredar el de la sesión.
 
 ## Perfil de ejecución en IDD
 
@@ -211,10 +219,14 @@ npm run setup:codex -- --profile inferido
   modelo del perfil (salvo un modelo no listado en OpenCode o sin forma de alias
   en Antigravity, que se omite con aviso y hereda) y el campo nativo de effort
   que declara `scripts/lib/model-vocabulary.js` (`effort` en Claude,
-  `model_reasoning_effort` en Codex, `variant` en OpenCode). En VS Code, GitHub
-  Copilot CLI, Cursor y Antigravity no hay campo de effort en la definición del
-  agente: el effort hereda el del host y tanto el instalador como `ospec doctor`
-  lo avisan. Cambiar de perfil en hosts que no fijan parámetros al lanzar pide
+  `model_reasoning_effort` en Codex, `variant` en OpenCode, `reasoning-effort`
+  en GitHub Copilot CLI). En VS Code, Cursor y Antigravity no hay campo de
+  effort en la definición del agente: el effort hereda el del host y tanto el
+  instalador como `ospec doctor` lo avisan. En Antigravity y Codex
+  (`staticOverridesLaunch`), los campos estáticos escritos por `--model` o
+  `--profile` pisan los parámetros de lanzamiento y fijan techo además de
+  suelo; el instalador y `ospec doctor` (`subject: precedence`) avisan de ese
+  límite. Cambiar de perfil en hosts que no fijan parámetros al lanzar pide
   reinstalar.
 - **Diagnóstico:** `ospec doctor` muestra el perfil activo en `runtime/profile`
   y revisa sus modelos y soporte de effort por host.

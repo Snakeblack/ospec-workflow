@@ -307,6 +307,11 @@ for (const target of Object.keys(ROUTERS)) {
       /A host that sets neither at launch launches the agent as defined/,
       /saved_profile/,
       /effort_floor/,
+      /Inferred selection factors/,
+      /never rely on blind `inherit` or a generic tier alias/,
+      /Security, contract or data boundary/,
+      /Algorithmic complexity/,
+      /Multi-language parity/,
     ]) {
       assert.match(delegation, rule, `${target}: the delegation reference must keep ${rule}`);
     }

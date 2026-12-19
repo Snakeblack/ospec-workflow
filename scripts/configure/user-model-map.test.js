@@ -159,6 +159,11 @@ test("E1.171: a saved profile writes per-role model and supported effort fields 
       assert.doesNotMatch(workerText, /^model:/m, "concrete model ID omitted in Antigravity");
       assert.match(reviewText, /^model: pro$/m);
       assert.doesNotMatch(reviewText, /^effort:/m);
+    } else if (target === "github-copilot") {
+      assert.match(workerText, /^model:\s*"?role-work"?$/m);
+      assert.match(workerText, /^reasoning-effort: medium$/m);
+      assert.match(reviewText, /^model:\s*"?role-rev"?$/m);
+      assert.match(reviewText, /^reasoning-effort: xhigh$/m);
     } else {
       assert.match(workerText, /^model:\s*"?role-work"?$/m, target);
       assert.doesNotMatch(workerText, /^effort:/m, target);
@@ -185,4 +190,21 @@ test("E1.171: a saved profile writes per-role model and supported effort fields 
   const rendered = out.join("");
   assert.match(rendered, /Perfil\s+rapido \(worker sonnet\)/);
   assert.match(rendered, /no tiene campo de effort/);
+});
+
+test("E1.172: in inferred mode antigravity omits static model on premium agents so invoke_subagent.Model is never overridden", (t) => {
+  const fresh = tempDir(t, "ospec-e1172-agy-");
+  const result = runConfigure({ sourceDir: ROOT, target: "antigravity", outDir: fresh, validate: true, withSdd: true });
+  assert.equal(result.exitCode, 0, result.validation?.stderr);
+  for (const agent of ["review-trust", "review-correction", "review-change", "idd-worker", "idd-explorer", "sdd-propose", "sdd-design", "sdd-verify", "foundation"]) {
+    const content = fs.readFileSync(path.join(fresh, "agents", `${agent}.agent.md`), "utf8");
+    assert.doesNotMatch(content, /^model:/m, `${agent} must omit model: in inferred mode`);
+  }
+  assert.match(fs.readFileSync(path.join(fresh, "agents", "sdd-init.agent.md"), "utf8"), /^model: flash$/m, "cheap keeps flash");
+
+  // Explicit --model still writes statically when requested by the user.
+  const overridden = tempDir(t, "ospec-e1172-agy-override-");
+  const over = runConfigure({ sourceDir: ROOT, target: "antigravity", outDir: overridden, validate: true, withSdd: false, userModels: { premium: "pro" } });
+  assert.equal(over.exitCode, 0, over.validation?.stderr);
+  assert.match(fs.readFileSync(path.join(overridden, "agents", "review-trust.agent.md"), "utf8"), /^model: pro$/m);
 });

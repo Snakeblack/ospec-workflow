@@ -3,8 +3,9 @@
 # Two tables:
 #   agents: which tier each agent needs. THIS is the only agent→tier policy.
 #   tiers:  what each tier carries per target that does not age: Claude's
-#           aliases, Antigravity's tier aliases (pro, inherit, flash,
-#           flash_lite — host-resolved) and Codex's reasoning effort.
+#           aliases, Antigravity's tier aliases (inherit on premium/default so
+#           invoke_subagent.Model is not overridden in inferred mode, flash on
+#           cheap — host-resolved) and Codex's reasoning effort.
 #
 # ospec ships no model names (E4.12). On Codex, OpenCode, Cursor, VS Code and
 # GitHub Copilot the user assigns a model to each tier with an installer's
@@ -66,7 +67,7 @@ tiers:
   # Infrequent, high-blast-radius decisions.
   premium:
     claude: opus
-    antigravity: pro
+    antigravity: inherit
     codex:
       model_reasoning_effort: high
       model_verbosity: medium

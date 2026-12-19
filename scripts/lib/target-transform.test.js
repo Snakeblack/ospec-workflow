@@ -1812,3 +1812,32 @@ test("antigravity emits native .antigravity-plugin/plugin.json, assets/logo.svg,
   assert.equal(find(transform({ files, profile: claude, models: MODELS }), ".antigravity-plugin/plugin.json"), undefined);
 });
 
+test("github-copilot emits reasoning-effort from agentProfile and strips stale reasoning-effort when absent (E1.172)", () => {
+  const files = [
+    ...makeSource(),
+    { path: "agents/idd-worker.agent.md", content: "---\nname: idd-worker\ndescription: Worker.\nreasoning-effort: low\n---\nBody.\n" },
+    { path: "agents/review-trust.agent.md", content: "---\nname: review-trust\ndescription: Trust.\n---\nBody.\n" },
+  ];
+  const models = {
+    agents: { ...MODELS.agents, "idd-worker": "session", "review-trust": "premium" },
+    tiers: { ...MODELS.tiers, session: {} },
+    agentProfile: {
+      worker: { effort: "medium" },
+      reviewers: { model: "gpt-6 Sol (copilot)", effort: "xhigh" },
+    },
+  };
+  const out = transform({ files, profile: githubCopilot, models });
+  const workerFm = parse(find(out, ".github/agents/idd-worker.agent.md").content).frontmatter;
+  const reviewFm = parse(find(out, ".github/agents/review-trust.agent.md").content).frontmatter;
+  assert.equal(getField(workerFm, "model"), null);
+  assert.equal(getField(workerFm, "reasoning-effort")?.value, "medium");
+  assert.equal(getField(reviewFm, "model")?.value, "gpt-6 Sol (copilot)");
+  assert.equal(getField(reviewFm, "reasoning-effort")?.value, "xhigh");
+
+  // When a model is resolved without effort, stale reasoning-effort is stripped.
+  const withoutEffort = transform({ files, profile: githubCopilot, models: { ...models, agentProfile: undefined, userModels: { session: "gpt-6" } } });
+  const cleanedFm = parse(find(withoutEffort, ".github/agents/idd-worker.agent.md").content).frontmatter;
+  assert.equal(getField(cleanedFm, "model")?.value, "gpt-6");
+  assert.equal(getField(cleanedFm, "reasoning-effort"), null);
+});
+
