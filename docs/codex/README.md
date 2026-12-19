@@ -7,7 +7,7 @@ de trabajo reproducible.
 
 ## Marketplace de Codex
 
-Con la CLI de Codex y un perfil limpio puedes instalar directamente desde la rama `release` cuando incluya el catálogo de Codex.
+Con la CLI de Codex y un perfil limpio puedes instalar directamente desde el catálogo de la rama `release`.
 
 ```sh
 codex plugin marketplace add https://github.com/Snakeblack/ospec-workflow.git --ref release
@@ -17,6 +17,8 @@ codex plugin add ospec-workflow@ospec-tools
 El paquete incluye IDD y Node para Linux y macOS x64 y arm64 y Windows x64. En Unix requiere gzip y sha256sum o shasum. Codex carga los hooks del plugin. Reinicia Codex y revisa `/hooks` para otorgar confianza y habilitar `SessionStart` si lo tenías desactivado. El router llega como contexto de sesión y respeta las instrucciones personales y del proyecto, incluidos los overrides. Sin ese hook puedes invocar las skills manualmente. El plugin conserva tu configuración MCP. Las integraciones externas, incluido Engram, son opcionales.
 
 Usa `npm run setup:codex` para migrar desde una instalación anterior. El instalador usa el `CODEX_HOME` activo, reutiliza un plugin compatible y respeta un plugin desactivado. Comprueba los manifiestos nativos y el contenido generado. Copia los archivos verificados en `ospec-backup-*` dentro del perfil antes de retirarlos. Conserva los hooks ajenos y solo quita el bloque propio idéntico de `AGENTS.md`. Si detecta una skill, agente o hook activo modificado, detiene la migración. Conserva tus ediciones y resuelve las rutas indicadas antes de repetir. Revisa las copias antes de restaurar archivos para conservar cambios posteriores.
+
+Al actualizar el catálogo oficial, el instalador conserva las mayúsculas y minúsculas de la URL registrada. Si falta la copia local del catálogo y Codex informa de `failed to load configured marketplace snapshot(s)`, comprueba primero la entrada `[marketplaces.ospec-tools]` del `config.toml` del perfil activo. Solo si `source` corresponde a `https://github.com/Snakeblack/ospec-workflow.git` y `ref` es `release`, ejecuta `codex plugin marketplace upgrade ospec-tools` para recuperar el catálogo. Cuando termine correctamente, repite `npm run setup:codex`.
 
 El plugin solo ofrece IDD. Aunque el proyecto tenga una carpeta `openspec/`, los hooks de sesión no actualizan el registro de skills de OpenSpec ni incluyen cambios SDD en los resúmenes. Si tu instalación nativa incluye SDD, el instalador se detiene antes de migrar. Para pasar al plugin de IDD con copia de seguridad, ejecuta `npm run setup:codex:no-sdd`. Si quieres usar SDD, desactiva el plugin y ejecuta `npm run setup:codex:sdd` para instalarlo por la vía nativa. No actives ambos a la vez.
 
