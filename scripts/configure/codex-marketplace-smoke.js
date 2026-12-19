@@ -1,0 +1,76 @@
+"use strict";
+
+// Opt-in acceptance test with a real Codex CLI, a local catalog and no login.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const { execFileSync } = require("node:child_process");
+const { buildCodexMarketplace } = require("./codex-marketplace.js");
+const { findCodexBin, resolveCodexInvocation } = require("./install-codex.js");
+
+function smoke() {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec codex ñ "));
+  const out = path.join(temp, "marketplace");
+  const source = path.resolve(__dirname, "../..");
+  try {
+    buildCodexMarketplace({ out, localRuntime: process.execPath });
+    const bin = findCodexBin();
+    assert.ok(bin, "Missing Codex CLI");
+    for (const existing of [false, true]) {
+      const home = path.join(temp, existing ? "managed home" : "clean");
+      const root = path.join(home, "profile");
+      fs.mkdirSync(root, { recursive: true });
+      const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: root };
+      const opts = { cwd: home, env, encoding: "utf8", timeout: 60000 };
+      const router = path.join(root, "AGENTS.md");
+      const config = path.join(root, "config.toml");
+      const openspec = path.join(home, "openspec/config.yaml");
+      const baseline = "baseline:\n  status: pending\n  domains_pending: []\n  domains_done: []\n  stale_domains: []\n";
+      if (existing) {
+        fs.mkdirSync(path.dirname(openspec));
+        fs.writeFileSync(openspec, baseline);
+        fs.writeFileSync(router, "My own instructions\n");
+        fs.writeFileSync(config, '# user\n[plugins."other@other"]\nenabled=false\n');
+      }
+      const plugin = (...args) => {
+        const cmd = resolveCodexInvocation(bin, ["plugin", ...args]);
+        return execFileSync(cmd.command, cmd.args, opts);
+      };
+      const installed = () => JSON.parse(plugin("list", "--marketplace", "ospec-tools", "--json"))
+        .installed.filter(p => p.pluginId === "ospec-workflow@ospec-tools");
+      for (const options of [["--marketplace", out], [], ["--no-sdd"]]) {
+        execFileSync(process.execPath, [path.join(__dirname, "install-codex.js"), "--no-engram", "--source", source,
+          ...options], opts);
+        const entries = installed();
+        assert.equal(entries.length, 1);
+        assert.equal(entries[0].enabled, true);
+        assert.equal(fs.existsSync(path.join(home, ".agents/skills/idd/SKILL.md")), false);
+        const dir = path.join(root, "plugins/cache/ospec-tools/ospec-workflow", entries[0].version);
+        assert.equal(fs.readdirSync(path.join(dir, "skills")).some(name => name.startsWith("sdd-") || name === "commands"), false);
+        const launcher = path.join(dir, "bin", process.platform === "win32" ? "node.exe" : "node");
+        const response = execFileSync(launcher, [path.join(dir, "codex-plugin-runtime.js"), "session-start"], {
+          ...opts, input: JSON.stringify({ hook_event_name: "SessionStart", source: "startup", cwd: home }),
+          env: { ...env, PLUGIN_DATA: path.join(root, "plugins/data/ospec-workflow-ospec-tools") },
+        });
+        const output = JSON.parse(response).hookSpecificOutput;
+        assert.equal(output.hookEventName, "SessionStart");
+        assert.match(output.additionalContext, /bin\/ospec-agent/);
+        assert.match(output.additionalContext, /## IDD by default/);
+        assert.doesNotMatch(output.additionalContext, /\bsdd\b/i);
+        assert.doesNotMatch(output.additionalContext, /\[ospec error\]/i);
+      }
+      plugin("remove", "ospec-workflow@ospec-tools");
+      assert.deepEqual(installed(), []);
+      assert.equal(fs.existsSync(router), existing);
+      if (existing) {
+        assert.equal(fs.readFileSync(openspec, "utf8"), baseline);
+        assert.equal(fs.readFileSync(router, "utf8"), "My own instructions\n");
+        assert.match(fs.readFileSync(config, "utf8"), /other@other/);
+      }
+    }
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+if (require.main === module) smoke();
