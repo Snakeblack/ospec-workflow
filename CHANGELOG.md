@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.3] - 2026-12-19
+
 ### Changed
 - Auditar el harness práctica por práctica frente a «Rethinking Claude Code best practices» y llevar el resultado al roadmap como bloque F, con una ficha detallada por ítem y un análisis fechado con la evidencia (roadmap-setup-audit)
 
 ### Fixed
-- Corregir la instalación global de Codex con AGENTS.md compartido y los avisos de inicio atribuibles a ospec (codex-setup-warnings)
+- El instalador global de Codex admite que `~/.codex/AGENTS.md` enlace al archivo regular `~/.agents/AGENTS.md`. Conserva el enlace y las instrucciones ajenas al bloque de ospec, incluso al reinstalar, y rechaza destinos arbitrarios (codex-setup-warnings).
+
+**Verificación directa**: `node scripts/check.js` (5598 tests pasando, 0 fallos y 6 omitidos).
 
 ## [2.218.2] - 2026-12-19
 
