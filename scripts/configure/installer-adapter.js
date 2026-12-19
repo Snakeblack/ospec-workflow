@@ -29,7 +29,7 @@ const TARGET_INFO = { claude: ["Claude", "Install the Claude marketplace plugin"
 // Optional packages (E1.6 d2): each becomes its installer flag. Leaving SDD out
 // keeps the installer default, which keeps a previous SDD install.
 const PACKAGES = [
-  { id: "sdd", flag: "--with-sdd", label: "Modo SDD", description: "Fases SDD (/sdd-*), orquestador y agentes de fase. IDD no lo necesita; una instalación anterior con SDD lo conserva." },
+  { id: "sdd", flag: "--with-sdd", label: "Modo SDD", description: "Fases SDD (/sdd-*), orquestador y agentes de fase. IDD no lo necesita. En Codex, SDD usa la instalación nativa y requiere desactivar el plugin." },
   { id: "extras", flag: "--with-extras", label: "Extras", description: "Skills opcionales de colaboración y de nicho (issue-creation, judgment-day, stack-webmcp…)." },
 ];
 
@@ -119,7 +119,7 @@ function installPlan(request, { sourceDir = process.cwd(), mains = {}, engramSte
   const { target, models, packages, profile } = validateRequest(request, buildPlan({ sourceDir, userModelsOptions }));
   const installer = mains[target] || defaultMain(target);
   const flags = [...PACKAGES.filter(item => packages.includes(item.id)).map(item => item.flag), ...modelFlags(models), ...(profile ? ["--profile", profile] : [])];
-  const result = installer(flags, { cwd: sourceDir, engramStep, ...(userModelsOptions ? { userModelsOptions } : {}) });
+  const result = installer(flags, { cwd: sourceDir, engramStep, ...(target === "codex" ? { marketplaceDefault: true } : {}), ...(userModelsOptions ? { userModelsOptions } : {}) });
   if (result && typeof result.then === "function") throw requestError("installer must complete synchronously");
   if (!Number.isInteger(result) || result < 0) throw requestError("installer must return a non-negative integer exit code");
   return result;

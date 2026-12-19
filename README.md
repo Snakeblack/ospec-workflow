@@ -74,7 +74,7 @@ Full tables, models, personas, who wins and why: [docs/benchs/bench-idd-vs-gentl
 ## Quick Start in 3 Steps
 
 ### 1. Nothing to copy: the installer adds a small router
-Every installer adds a small router to the instructions your host loads on every request ([`rules/ospec-router.instructions.md`](rules/ospec-router.instructions.md)). It sends code changes through IDD by default, keeps questions and read-only work direct, keeps IDD inside a project (a git work tree whose top level is neither `$HOME` nor `/`, so a system fix elsewhere is done directly and a new project first gets `git init -b main`), and enters SDD **only** when you run a `/sdd-*` command or ask for spec-driven work. Claude Code gets it as a file of its own, `~/.claude/rules/ospec-workflow.md`, and Codex as a marked block in `AGENTS.md`, next to your own text; pass `--no-router` to leave it out or remove it. The Claude Code marketplace runs no installer, so there `! ospec router install` writes it ([Claude Code](#-claude-code-persistent-plugin-and-marketplace)).
+Every installer adds a small router to the instructions your host loads on every request ([`rules/ospec-router.instructions.md`](rules/ospec-router.instructions.md)). It sends code changes through IDD by default, keeps questions and read-only work direct, keeps IDD inside a project (a git work tree whose top level is neither `$HOME` nor `/`, so a system fix elsewhere is done directly and a new project first gets `git init -b main`), and enters SDD **only** when you run a `/sdd-*` command or ask for spec-driven work. Claude Code gets it as a file of its own, `~/.claude/rules/ospec-workflow.md`, and native Codex as a marked block in `AGENTS.md`, next to your own text; pass `--no-router` to leave it out or remove it. The Claude Code marketplace runs no installer, so there `! ospec router install` writes it ([Claude Code](#-claude-code-persistent-plugin-and-marketplace)).
 
 ### 2. Install the Plugin in Your Tool
 Choose your target and run its automatic configurator:
@@ -85,7 +85,7 @@ Choose your target and run its automatic configurator:
 | **Claude Code** | `npm run setup:claude` | Builds, validates strictly, and installs as a persistent plugin. |
 | **Copilot CLI** | `npm run setup:copilot` | Builds and installs globally on your machine (`~/.copilot/`). |
 | **opencode** | `npm run setup:opencode` | Builds and installs into the OpenCode folder (`~/.config/opencode/`). |
-| **Codex CLI** | `npm run setup:codex` | Builds `dist/codex`, registers the marketplace, adds only missing global MCPs and copies `.codex/agents/*.toml`. |
+| **Codex CLI** | `npm run setup:codex` | Installs the plugin from the `release` branch or reuses the active plugin. |
 | **Cursor** | `npm run setup:cursor` | Builds `dist/cursor`, syncs to `~/.cursor/`, configures MCPs and preserves hooks. |
 | **Antigravity** | `npm run setup:antigravity` | Builds `dist/antigravity` and installs into `~/.gemini/config/` with a transactional manifest. |
 | **Guided TUI** | `npm run setup:tui` | Opens the guided installer from this repository checkout. |
@@ -171,14 +171,15 @@ It builds `dist/vscode` and adds it to `chat.pluginLocations`. To update after p
   ```powershell
   npm run setup:codex
   ```
-  *(Builds `dist/codex`, writes the router as a block in `~/.codex/AGENTS.md`, syncs agents, skills and runtime into `~/.codex/`, merges native hooks into `~/.codex/hooks.json` and registers missing global MCPs.)*
+  Installs `ospec-workflow@ospec-tools` from the `release` branch with IDD and Node. Restart Codex and review `/hooks` to enable the `SessionStart` router. Setup respects your `AGENTS.md` and disabled plugins. It backs up verified native components before removing them and reports local edits. See [direct marketplace installation](docs/plugin-installation.md#codex-marketplace) to install without npm.
+- **Optional native install**. Use `npm run setup:codex -- --native` without an active plugin to install TOML agents, register MCP servers and merge `hooks.json`.
 - **Per-repository Local Install**:
   ```powershell
   npm run install:codex -- ../my-project
   ```
   *(Copies `.codex/agents/*.toml`, writes the router block into the repo's `AGENTS.md` and the orchestrator skill into `.agents/skills/`, and does not modify `.codex/config.toml`.)*
 
-  By default the installer does not alter `.codex/config.toml`. If Codex rejects the exact legacy key `service_tier = "default"`, the repair is an explicit opt-in:
+  The per-repository installer does not alter `.codex/config.toml`. If Codex rejects the exact legacy key `service_tier = "default"`, the repair is an explicit opt-in:
   ```powershell
   npm run setup:codex:repair
   ```
@@ -207,10 +208,10 @@ It builds `dist/vscode` and adds it to `chat.pluginLocations`. To update after p
 See the [installation guide](docs/plugin-installation.md) for more details on native global installation and the hooks runtime.
 
 ### 🧭 Optional SDD package (every target)
-The SDD mode (the `sdd-*` skills and agents with the orchestrator, the `/sdd-*` commands and the `sdd-*` rules) is not installed by default. Add `--with-sdd` to any installer to include it (`npm run setup:claude -- --with-sdd`, `node scripts/configure/install-codex.js --with-sdd`; in PowerShell use `npm run setup:<target>:sdd` or `:no-sdd`, see the installation guide); the guided TUI offers it as the «SDD mode» package. A reinstall without the flag keeps SDD when the previous install held it and says so; `--no-sdd` removes it. The `review-*` agents, `skills/_shared/` and the runtime stay in every install because IDD uses them.
+The Codex plugin supports IDD only. For SDD, disable the plugin and run `npm run setup:codex:sdd`. To migrate a native SDD install to the IDD plugin with a backup, run `npm run setup:codex:no-sdd`. In native installs, the SDD mode (the `sdd-*` skills and agents with the orchestrator, the `/sdd-*` commands and the `sdd-*` rules) is not installed by default. Add `--with-sdd` to any installer to include it (`npm run setup:claude -- --with-sdd`, `node scripts/configure/install-codex.js --native --with-sdd`; in PowerShell use `npm run setup:<target>:sdd` or `:no-sdd`, see the installation guide); the guided TUI offers it as the «SDD mode» package. A native reinstall without the flag keeps SDD when the previous install held it and says so; `--no-sdd` removes it. The `review-*` agents, `skills/_shared/` and the runtime stay in every install because IDD uses them.
 
 ### 🧩 Optional extras package (every target)
-`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day` and `stack-webmcp` are not installed by default. Add `--with-extras` to any installer to include them (`npm run setup:claude -- --with-extras`, `node scripts/configure/install-codex.js --with-extras`). Installs remove what the new build no longer has, so re-running an installer without the flag uninstalls them.
+`issue-creation`, `comment-writer`, `gh-release-notes`, `judgment-day` and `stack-webmcp` are not installed by default. Add `--with-extras` to any installer to include them (`npm run setup:claude -- --with-extras`, `node scripts/configure/install-codex.js --native --with-extras`). Installs remove what the new build no longer has, so re-running an installer without the flag uninstalls them.
 
 ### 🧠 Engram session memory (every target)
 Every `npm run setup:<target>` (Claude, Codex, Antigravity, opencode, Cursor, VS Code, Copilot CLI) configures [Engram](https://github.com/Gentleman-Programming/engram) automatically when the `engram` binary is on PATH. It runs the upstream `engram setup <agent>` (`claude-code`, `codex`, `antigravity-cli`, `opencode`, `cursor`, `vscode-copilot`). Copilot CLI has no upstream setup, so the installer adds an `engram mcp` entry to `~/.copilot/mcp-config.json` instead. The step is idempotent and fail-open, and it never changes the install exit code. Pass `--no-engram` to skip it (`npm run setup:codex -- --no-engram`). Without the binary, the installer only prints install guidance.
@@ -241,7 +242,7 @@ Every `npm run setup:<target>` (Claude, Codex, Antigravity, opencode, Cursor, VS
 | `models.yaml` | Agent→tier policy, Claude's aliases and Codex's effort per tier; no other model names. |
 | `profiles/models/` | Optional model-routing profiles (direct use in VS Code). |
 | `docs/` | Detailed architecture and usage documentation. |
-| `.mcp.json` | Canonical MCP source. Codex does not bundle it: `setup:codex` translates its entries to the native CLI and avoids duplicates. |
+| `.mcp.json` | Canonical MCP source. Codex does not bundle it: `setup:codex -- --native` translates its entries to the native CLI and avoids duplicates. |
 | `openspec/` | Versionable source of truth for every SDD change (optional SDD mode). |
 
 ## Optional SDD Mode
@@ -376,7 +377,7 @@ in `dist/<target>/` without touching the origin:
 | `claude` | `.claude-plugin` tree: renames files, restructures manifest and hooks, substitutes tools (context-aware), rewrites command variables, incorporates `rules/` and emits the orchestrator as a **skill**. Gate: golden fixtures in CI; `claude plugin validate --strict` in Validate Harness and locally when the Claude CLI is installed, with the warning about `bin/` as the only issue accepted (Claude Code puts `bin/` on the session PATH; claude.ai refuses a plugin that has it). |
 | `github-copilot` | `.github/` layout: agents to `.github/agents/*.agent.md` (`target: github-copilot`, `vscode/askQuestions`→`ask_user`), commands to `.github/prompts/*.prompt.md`, rules to `.github/instructions/*.instructions.md` (keeping the source `applyTo`; `agents/**` rules go into the orchestrator agent), hooks to `.github/hooks/hooks.json` (Copilot schema) and `.mcp.json` as-is. Validated by `scripts/configure/validate-github-copilot.js` inside the profile flow. |
 | `opencode` | `.opencode/` layout + `opencode.json`: agents to `.opencode/agents/*.md` (`mode: primary\|subagent`, `tools:` as a **map**, model `provider/model`), commands to `.opencode/commands/*.md` (keeps `agent:`, args `$1`/`$ARGUMENTS`), rules to `.opencode/instructions/*.md` referenced via `instructions` in `opencode.json`, MCP folded into `opencode.json` (`mcp` with `type: local\|remote`) and, since opencode has no shell hooks, the runtime is bridged with a JS plugin in `.opencode/plugins/ospec.js`. Validated by `scripts/configure/validate-opencode.js`. |
-| `codex` | `.codex-plugin/` layout + `.codex/agents/*.toml`, without `.mcp.json` in the bundle: the plugin and agents are installed separately; `setup:codex` registers missing global MCPs with valid IDs and deduplication by identity. The generator rejects `.codex/config.toml`, `.mcp.json` and `mcpServers` inside the payload. Validated by `scripts/configure/validate-codex.js`. |
+| `codex` | `.codex-plugin/` layout + `.codex/agents/*.toml`, without `.mcp.json` in the bundle: the plugin and agents are installed separately; `setup:codex -- --native` registers missing global MCPs with valid IDs and deduplication by identity. The generator rejects `.codex/config.toml`, `.mcp.json` and `mcpServers` inside the payload. Validated by `scripts/configure/validate-codex.js`. |
 
 ```powershell
 node scripts/configure/cli.js --target claude          --out dist/claude

@@ -103,7 +103,7 @@ node scripts/configure/cli.js --target claude --out dist/claude --no-validate
 | `vscode` | Generates `dist/vscode/` with the source agent/command formats, resolved models, and runtime. `setup:vscode` registers that generated tree in `chat.pluginLocations`. | `scripts/configure/validate-vscode.js`, executed by profile validation and by `node scripts/check.js`. |
 | `claude` | Renames `*.agent.md`/`*.prompt.md` to `*.md`, restructures the manifest and the hooks, substitutes tool names, and bundles `rules/`. `${input}` and a single distinct `${input:name}` receive the full `$ARGUMENTS` string; several named inputs use `$name` with `arguments:`. With `--with-sdd`, emits the orchestrator as a **skill** (`skills/sdd-orchestrator/SKILL.md`). Generates `dist/claude/`, meant for temporary loading with `claude --plugin-dir`. | `claude plugin validate dist/claude` |
 | `claude-marketplace` | Wraps the Claude tree into an installable local marketplace. Generates `dist/claude-marketplace/.claude-plugin/marketplace.json` and places the plugin in `dist/claude-marketplace/plugins/ospec-workflow/`. | `claude plugin validate dist/claude-marketplace` and `claude plugin validate dist/claude-marketplace/plugins/ospec-workflow` |
-| `codex` | Generates `AGENTS.md`, `.codex/agents/*.toml`, `skills/`, runtime `scripts/`, and a native `hooks.json`. The default build includes the review agents and IDD skill; with `--with-sdd`, adds the phase agents, command skills, and `sdd-orchestrator` skill. `setup:codex` installs them globally without using plugins or marketplace. | `scripts/configure/validate-codex.js`, executed by profile validation and by `node scripts/check.js`. |
+| `codex` | Generates `AGENTS.md`, `.codex/agents/*.toml`, `skills/`, runtime `scripts/`, and a native `hooks.json`. The default build includes the review agents and IDD skill; with `--with-sdd`, adds the phase agents, command skills, and `sdd-orchestrator` skill. `setup:codex -- --native` installs them globally without using plugins or marketplace. | `scripts/configure/validate-codex.js`, executed by profile validation and by `node scripts/check.js`. |
 | `github-copilot` | Generates a `.github/` layout with agents, instructions, MCP, and hook runtime for GitHub Copilot CLI / coding agent; with `--with-sdd`, also emits the SDD prompts. | `scripts/configure/validate-github-copilot.js`, executed by profile validation and by `node scripts/check.js`. |
 | `opencode` | Generates a `.opencode/` layout (`agents/`, `instructions/`, `plugins/ospec.js`) plus `opencode.json` (schema + `mcp` + `instructions`) for opencode. With `--with-sdd`, adds `commands/` and renames the main agent `sdd-orchestrator` to `ospec-workflow` for native display. No shell hooks: the runtime is bridged with a JS plugin. | `scripts/configure/validate-opencode.js`, executed by profile validation and by `node scripts/check.js`. |
 | `cursor` | Generates `agents/*.md`, `rules/*.mdc` (global rules `alwaysApply`, path rules by `globs`), camelCase `hooks.json`, and runtime. With `--with-sdd`, also emits `commands/*.md` and embeds the `agents/**` rules in the orchestrator. `build:cursor` / `setup:cursor` are the supported flow: generates `dist/cursor/` and syncs it into `~/.cursor` expanding `__OSPEC_CURSOR_ROOT__`. | `scripts/configure/validate-cursor.js`, executed by profile validation and by `node scripts/check.js`. |
@@ -128,7 +128,7 @@ In Claude Code there are two different outputs:
 - **Claude Code persistent**: generate `dist/claude-marketplace/`, register that local marketplace and then install `ospec-workflow@ospec-tools`.
 - **GitHub Copilot CLI (Local/Project)**: generate `dist/github-copilot/` and copy its contents (`.github/`, `.mcp.json`, and `scripts/`) into the destination repo root.
 - **GitHub Copilot CLI (Global)**: builds, copies, and registers all agents, prompts, instructions, hooks, and skills in the user's global directory (`~/.copilot/`), merging the MCP configuration into `mcp-config.json` automatically and permanently for any project. Copilot CLI runs these personal hooks from the repository you work in, so the installed `hooks/hooks.json` names the runtime by its absolute path.
-- **Codex CLI (Global)**: builds `dist/codex/`, writes the router as a marked block in `~/.codex/AGENTS.md`, installs review agents, the IDD skill and runtime into `~/.codex/` and `~/.agents/skills/`, merges its native hooks into `~/.codex/hooks.json` and reuses equivalent MCPs or adds only the missing ones via `codex mcp`. With `--with-sdd`, also installs the phase agents and SDD skills, including `sdd-orchestrator`.
+- **Codex CLI (native global install with `--native`)**: builds `dist/codex/`, writes the router as a marked block in `~/.codex/AGENTS.md`, installs review agents, the IDD skill and runtime into `~/.codex/` and `~/.agents/skills/`, merges its native hooks into `~/.codex/hooks.json` and reuses equivalent MCPs or adds only the missing ones via `codex mcp`. With `--with-sdd`, also installs the phase agents and SDD skills, including `sdd-orchestrator`.
 - **Codex CLI (Local/Project)**: `npm run install:codex -- ../my-project` copies the generated TOML agents to `<repo>/.codex/agents/` and writes the router as a marked block into `<repo>/AGENTS.md`. It also installs the IDD protocol (`idd`) and the reviewers it dispatches (`review-trust`, `review-correction`) with their `_shared` files under `<repo>/.agents/skills/`, plus the orchestrator skill with `--with-sdd`, and its own `ospec` runtime in `<repo>/.codex/ospec-workflow/`, so the repository follows IDD without a global install. It also adds ospec's hooks to `<repo>/.codex/hooks.json`, keeping the repository's own: each command finds the runtime from the git root, so the end of a turn is counted in the repository. Codex loads them only once the project is trusted and you trust them in `/hooks`; with the global install as well, both sets run. That approval covers the command, not the runtime under `<repo>/.codex/ospec-workflow/` it runs: review changes to that directory after pulling from a repository you do not control. It preserves any existing `config.toml` and does not copy `.codex-plugin/plugin.json` into the destination repo.
 - **opencode (Local/Project)**: generate `dist/opencode/` and copy its contents (`.opencode/`, `opencode.json`, `skills/`, and `scripts/`) into the destination repo root. opencode discovers agents/commands/instructions under `.opencode/` and reads `opencode.json` (MCP + instructions); the `.opencode/plugins/ospec.js` plugin bridges the hooks runtime.
 - **opencode (Global)**: builds, copies, and registers the generated agents, instructions, and plugins in the user's global directory (`~/.config/opencode/`), merging the MCP configuration into `opencode.json` automatically and permanently for any project. With `--with-sdd`, both installation modes also include commands and the main agent renamed to `ospec-workflow`.
@@ -143,10 +143,25 @@ In Claude Code there are two different outputs:
 > manifest/hooks/MCP contract, the separate agent installation, and the smoke test
 > that `codex-target-phase-2` must pass.
 
+#### Codex marketplace
+
+Run `npm run setup:codex` for automatic detection and assisted migration. For a fresh install with a recent Codex CLI, install directly without npm.
+
+```sh
+codex plugin marketplace add https://github.com/Snakeblack/ospec-workflow.git --ref release
+codex plugin add ospec-workflow@ospec-tools
+```
+
+Restart Codex and review the commands in `/hooks`. The plugin provides IDD, role guides and Node. It includes no SDD phases or commands. Session hooks skip the OpenSpec registry and leave SDD changes out of session summaries. The router runs only when you trust and enable SessionStart. Your global and project instructions stay in place. Existing MCP settings are preserved. Optional external services require separate setup. To remove the plugin run `codex plugin remove ospec-workflow@ospec-tools`.
+
+If a native installation exists, start with `npm run setup:codex`. It reuses a compatible plugin, leaves a disabled plugin disabled, and backs up verified native files before migration. Resolve reported conflicts with edited agents, skills or hooks before retrying.
+
+If the native installation includes SDD, setup pauses before migration. Run `npm run setup:codex:no-sdd` to back up verified files and switch to the IDD plugin. To retain SDD, keep the plugin disabled and run `npm run setup:codex:sdd` for the native installation. See the [maintenance guide](codex/README.md#marketplace-de-codex).
+
 #### Native global installation
 
 ```powershell
-npm run setup:codex
+npm run setup:codex -- --native
 ```
 
 This installer:
@@ -366,7 +381,7 @@ This idempotent installer performs the following steps:
 
 ### Codex CLI
 
-The `codex` target allows two installation modes: local (per project) and global (for the user's whole machine).
+Use the [Codex marketplace](#codex-marketplace) by default. The native installer also supports local and global installs.
 
 #### Local installation (per project)
 
@@ -380,13 +395,13 @@ This will copy the TOML agents into `.codex/agents/` and does not modify the pro
 
 #### Global installation (for any project)
 
-Install the native Codex configuration permanently at user level:
+For the optional native configuration without an active plugin, run
 
 ```powershell
-npm run setup:codex
+npm run setup:codex -- --native
 ```
 
-*(To update it, run `npm run setup:codex` again.)*
+Repeat the same command to update the native configuration.
 
 This idempotent installer performs the following steps:
 1. Builds the `codex` target into `dist/codex/`.
@@ -397,7 +412,7 @@ This idempotent installer performs the following steps:
 4. Registers Context7 and MarkItDown only once via the native Codex CLI, without overwriting pre-existing entries.
 5. Does not install or register Codex plugins or marketplaces.
 
-When the host sets `CODEX_HOME`, `setup:codex` installs agents, the router, and hooks in that absolute directory; global skills remain in `~/.agents/skills/`. This supports managed homes such as Orca's without changes to Orca. Run setup with the same `CODEX_HOME` as the session.
+When the host sets `CODEX_HOME`, `setup:codex -- --native` installs agents, the router, and hooks in that absolute directory; global skills remain in `~/.agents/skills/`. This supports managed homes such as Orca's without changes to Orca. Run setup with the same `CODEX_HOME` as the session.
 
 A managed home may link `AGENTS.md` to the regular `~/.codex/AGENTS.md` file. Setup preserves that link and updates the router at the validated global destination. Links to other destinations remain rejected.
 
@@ -472,7 +487,9 @@ node scripts/configure/install-antigravity.js --workspace /path/to/repo
 This idempotent installer builds and validates `dist/antigravity/` (`.antigravity-plugin/plugin.json`, `assets/logo.svg`, relative `./scripts/hooks/ospec-antigravity-hook.js` hooks, AGY 1.5+ tool names, `review-*` subagent isolation, `**/` rule globs, flat SDD meta-command skills when `--with-sdd` is set, and native `pro`/`inherit`/`flash`/`flash_lite` tier aliases), syncs the plugin with a rollback journal, and renders runtime/shared paths. When upgrading from a legacy loose `~/.gemini/config` install, global setup atomically migrates and removes only legacy owned files and `ospec-*` hook groups (preserving unrelated user files, `mcp_config.json`, foreign hooks, and `--with-sdd`). Pass `--model <tier>=<alias>` to override a tier with a tier alias (`pro`, `inherit`, `flash`, `flash_lite`, or a newer one), or `--dry-run` to validate without writing.
 
 ## Optional SDD package (every target)
-The SDD mode (the `sdd-*` skills and agents with the orchestrator, the `/sdd-*` commands and the `sdd-*` rules) is not installed by default. Add `--with-sdd` to any installer or build to include it (`npm run setup:claude -- --with-sdd`, `node scripts/configure/install-codex.js --with-sdd`, `node scripts/configure/cli.js --target claude --with-sdd`), or run the fixed scripts `npm run setup:<target>:sdd` / `npm run setup:<target>:no-sdd`; the guided TUI offers it as the «SDD mode» package. A reinstall without the flag keeps SDD when the previous install held it (read from its ownership manifest or its agents directory) and says so; `--no-sdd` removes it, and both flags together are a usage error. The `review-*` agents, `skills/_shared/` and the runtime stay in every install because IDD uses them. If you ask for SDD without the package, the router asks you to reinstall with `--with-sdd`.
+The SDD mode (the `sdd-*` skills and agents with the orchestrator, the `/sdd-*` commands and the `sdd-*` rules) is not installed by default. Add `--with-sdd` to any installer or build to include it (`npm run setup:claude -- --with-sdd`, `node scripts/configure/install-codex.js --with-sdd`, `node scripts/configure/cli.js --target claude --with-sdd`), or run the fixed scripts `npm run setup:<target>:sdd` / `npm run setup:<target>:no-sdd`; the guided TUI offers it as the «SDD mode» package. A native reinstall without the flag keeps SDD when the previous install held it (read from its ownership manifest or its agents directory) and says so; `--no-sdd` removes it, and both flags together are a usage error. The `review-*` agents, `skills/_shared/` and the runtime stay in every install because IDD uses them. If you ask for SDD without the package, the router asks you to reinstall with `--with-sdd`.
+
+For Codex, `--with-sdd` selects native installation and requires an inactive plugin. See [Codex marketplace](#codex-marketplace) for migration.
 
 The Claude marketplace published on the `release` branch is the default build, without SDD. To use SDD in Claude Code, install from a checkout with `npm run setup:claude -- --with-sdd`.
 
