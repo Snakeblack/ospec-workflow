@@ -1,0 +1,485 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-role-readiness",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "antes de subir nada debe probarse la idea es que funcione todo correctamente y que funcione a cualquiera, tanto si un usuario tenga un AGENTS.md y tenga otras configuraciones ya, como un usuario que no tenga nada y acaba de descargar codex. ok entonces hazlo y continuamos con lo siguiente",
+    "requested_at": "2026-12-19T15:50:53.493Z",
+    "kind": "bug",
+    "summary": "Permitir lectura al explorador del plugin de Codex y detectar antes del despacho los sandboxes anidados que no funcionan",
+    "acceptance": "En el plugin, idd-explorer puede leer y citar con comandos de solo lectura, sin editar ni ejecutar el proyecto. El iniciador reconoce la imposibilidad de abrir el sandbox de Codex anidado en Linux antes de gastar una llamada de modelo, indica la ejecución autorizada desde el host y nunca rebaja permisos. Pruebas reales de lectura y escritura aislada y pruebas de regresión."
+  },
+  "facts": {
+    "basis": "La aceptación real mostró que el explorador se prohíbe toda lectura mediante comandos y que codex sandbox anidado falla incluso con pwd. Ya se acordó el aislamiento obligatorio sin concesión automática."
+  },
+  "plan": {
+    "paths": [
+      "docs/codex/README.md",
+      "scripts/configure/codex-marketplace.js",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/codex-plugin-agent.js",
+      "scripts/configure/codex-plugin-runtime.js",
+      "scripts/configure/codex-plugin-runtime.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Limitar el ajuste del explorador al paquete Codex. Comprobar antes del lanzamiento si se puede arrancar el sandbox anidado con una operación de solo lectura sin modelo ni acceso a red. Si no se puede, pedir al host ejecución autorizada del lanzador del rol con su propio sandbox intacto. No cambiar permisos ni reintentar revisiones fallidas."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1455
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La adaptación del explorador solo se aplica al generar el plugin de Codex desde la fuente canónica. Se comprueba su texto y su modo de acceso sobre el paquete generado."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Sin dependencias nuevas. El lanzador reutiliza la CLI del host y en Linux comprueba el sandbox local con /bin/true antes de usar el modelo."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "La sonda local no solicita modelo ni modifica el vocabulario de la CLI. El rol conserva el mismo resolvedor, modelo y nivel de esfuerzo."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "La comprobación Linux se realiza sin editar perfiles y no cambia la resolución de roles o de preferencias de usuario."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "No cambia la persistencia ni el CLI de IDD. La sonda no llama al proveedor y el acceso a la red sigue reservado a la ejecución autorizada de cada rol."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "El ajuste del explorador forma parte exclusiva de la transformación del marketplace de Codex. Las salidas nativas de los siete hosts conservan las instrucciones canónicas."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Paquete corregido en Linux x64 con codex 0.179.0. En bwrap --unshare-net, sin memoria ni Node en PATH, pasaron los cuatro orígenes de SessionStart y el ciclo local next, rojo/verde, contraprueba, check y close. Con modelo real en el host, idd-explorer citó sum.js:1 y sum.test.js:4, idd-worker reprodujo y corrigió. El host completó la contraprueba en Git y el archivo. La sonda local sin modelo detectó la imposibilidad de anidar el sandbox.",
+      "recorded_at": "2026-12-19T15:59:53.163Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-19T15:54:19.060Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T15:56:55.018Z",
+      "detail": {
+        "tree": "sha256:df032df3b9238e9caeb18e97471ca3c784062a1a7b0d4862d33bbef9a6679d34",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-19T15:56:55.018Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:df032df3b9238e9caeb18e97471ca3c784062a1a7b0d4862d33bbef9a6679d34",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-19T15:59:53.359Z",
+      "detail": {
+        "lineage_id": "sha256:9bc99eb9c64cd01868dc913e5e2514dd48a496d42b4882625d3af66e661f105a",
+        "candidate_id": "sha256:e14f226c2f45136687578180e53fe2508070807e013a4c4c8d3bf6930a8ebf18",
+        "candidate_tree": "4f707dcc1f8868814e34afe23470f4844b813367",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T16:00:27.399Z"
+    }
+  ],
+  "base": "8a763d4c36495436baf71c8f03b80bf871808754",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:767d17536a4a2583b1ad408b933a5f224bb2973d3d841a8022f8ecb644689430",
+      "tree": "sha256:90e5f502ec0b4e0f267159a4fd3f732008cfb43654856484cff16a351cda5788",
+      "recorded_at": "2026-12-19T15:53:28.396Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:90161d575bae92c53563532a54fca57d5f8a0ba5757702a7a253a17a26666a94",
+      "tree": "sha256:542626147141ced944c2b79fa19183578054c898b8098508cbd73c5a2951a9f7",
+      "recorded_at": "2026-12-19T15:54:19.060Z",
+      "tests": 11,
+      "tests_passed": 11,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "8a763d4c36495436baf71c8f03b80bf871808754",
+      "mount": "sha256:2acbd9ed56be67be5f58e2610aeb11b7965f8adbedba50ce04220b87a8cc79f8",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:6662c845ef55e06f4fbebc97dd77659e286c0ee56371d4e0e6fbffa7a303fb5d",
+      "tree": "sha256:542626147141ced944c2b79fa19183578054c898b8098508cbd73c5a2951a9f7",
+      "recorded_at": "2026-12-19T15:54:19.060Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "8a763d4c36495436baf71c8f03b80bf871808754",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2aa2681f8cb8fd711a18548a4913b9abc6571ecf5ad1f2c18e93446d0b6cadb1",
+      "tree": "sha256:542626147141ced944c2b79fa19183578054c898b8098508cbd73c5a2951a9f7",
+      "recorded_at": "2026-12-19T15:54:19.060Z",
+      "tests": 9,
+      "tests_passed": 9,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:01165f045e618cb3f738795364aabe1d61c7025e80a6893850e094ff5fd7a83d",
+      "tree": "sha256:df032df3b9238e9caeb18e97471ca3c784062a1a7b0d4862d33bbef9a6679d34",
+      "recorded_at": "2026-12-19T15:56:55.018Z",
+      "tests": 5618,
+      "tests_passed": 5612,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f6fcf284ed2f05042baea8d81c52168cf5322b30c33a6a2e28e029530eec570e",
+      "tree": "sha256:df032df3b9238e9caeb18e97471ca3c784062a1a7b0d4862d33bbef9a6679d34",
+      "recorded_at": "2026-12-19T15:56:55.018Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:df032df3b9238e9caeb18e97471ca3c784062a1a7b0d4862d33bbef9a6679d34",
+      "recorded_at": "2026-12-19T15:56:55.018Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:04a63011241cc485f808559e691bed6d79b10d1852995c1e6d08549cc2135493",
+      "tree": "sha256:df032df3b9238e9caeb18e97471ca3c784062a1a7b0d4862d33bbef9a6679d34",
+      "recorded_at": "2026-12-19T15:56:55.018Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cd81783cae02178584c85e399aef265619ecaf5e3a8f070cbc90c36a88003d98",
+      "tree": "sha256:df032df3b9238e9caeb18e97471ca3c784062a1a7b0d4862d33bbef9a6679d34",
+      "recorded_at": "2026-12-19T15:56:55.018Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a327646dcaaa03d578ed60c47ce2edc79ea558f96c81c99c060cac02ff96fc8a",
+      "tree": "sha256:df032df3b9238e9caeb18e97471ca3c784062a1a7b0d4862d33bbef9a6679d34",
+      "recorded_at": "2026-12-19T15:56:55.018Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:39ff5efd118931229f8580ce8d290272296f3057020f68fdaa2478820ff40063",
+      "tree": "sha256:df032df3b9238e9caeb18e97471ca3c784062a1a7b0d4862d33bbef9a6679d34",
+      "recorded_at": "2026-12-19T15:56:55.018Z",
+      "tests": 48,
+      "tests_passed": 47,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:9bc99eb9c64cd01868dc913e5e2514dd48a496d42b4882625d3af66e661f105a",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "df1f5c10daf94769c926848890f4df8620a44082",
+          "candidate_tree": "4f707dcc1f8868814e34afe23470f4844b813367",
+          "paths": [
+            "docs/codex/README.md",
+            "scripts/configure/codex-marketplace.js",
+            "scripts/configure/codex-marketplace.test.js",
+            "scripts/configure/codex-plugin-agent.js",
+            "scripts/configure/codex-plugin-runtime.js"
+          ],
+          "diff_hash": "sha256:21c1b9c9b56e36db38d564692efc55962cfeb9a97987f02486744b7e620daa9f",
+          "paths_digest": "sha256:7524a13c76ce2f38074ee3e8e0543c243da6613d8a889ab7cea8081f56fbdb28",
+          "authored_lines": 54,
+          "original_changed_lines": 54
+        },
+        "candidate_id": "sha256:e14f226c2f45136687578180e53fe2508070807e013a4c4c8d3bf6930a8ebf18",
+        "paths": [
+          "docs/codex/README.md",
+          "scripts/configure/codex-marketplace.js",
+          "scripts/configure/codex-marketplace.test.js",
+          "scripts/configure/codex-plugin-agent.js",
+          "scripts/configure/codex-plugin-runtime.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "4f707dcc1f8868814e34afe23470f4844b813367",
+        "original_changed_lines": 54,
+        "authored_lines": 54
+      },
+      "current_candidate_id": "sha256:e14f226c2f45136687578180e53fe2508070807e013a4c4c8d3bf6930a8ebf18",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "df1f5c10daf94769c926848890f4df8620a44082",
+        "candidate_tree": "4f707dcc1f8868814e34afe23470f4844b813367",
+        "paths": [
+          "docs/codex/README.md",
+          "scripts/configure/codex-marketplace.js",
+          "scripts/configure/codex-marketplace.test.js",
+          "scripts/configure/codex-plugin-agent.js",
+          "scripts/configure/codex-plugin-runtime.js"
+        ],
+        "diff_hash": "sha256:21c1b9c9b56e36db38d564692efc55962cfeb9a97987f02486744b7e620daa9f",
+        "paths_digest": "sha256:7524a13c76ce2f38074ee3e8e0543c243da6613d8a889ab7cea8081f56fbdb28",
+        "authored_lines": 54,
+        "original_changed_lines": 54
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "codex-role-readiness:lens-start:1:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "codex-role-readiness:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 27,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "completes": "codex-setup-warnings",
+  "closed_at": "2026-12-19T16:00:27.399Z"
+}

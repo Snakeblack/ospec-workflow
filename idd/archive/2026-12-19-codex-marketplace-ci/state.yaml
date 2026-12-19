@@ -1,0 +1,145 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-marketplace-ci",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ok entonces hazlo y continuamos con lo siguiente",
+    "requested_at": "2026-12-19T15:45:19.384Z",
+    "kind": "feature",
+    "summary": "Probar la instalación del marketplace de Codex en Linux, macOS y Windows en CI",
+    "acceptance": "Validate Harness ejecuta una vez por sistema la prueba existente con la CLI de Codex 0.179.0, perfiles temporales y sin iniciar sesión. Un fallo detiene la validación. Se mantienen los checks existentes."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "path",
+          "path": "docs/codex/README.md",
+          "line": 25,
+          "sha256": "801073687b90d447b2aedd83ba92f5c15d5b6b152dc18129a47daa2403e63923"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": ".github/workflows/validate-harness.yml",
+          "line": 39,
+          "sha256": "272621c2f38355bf9521b4013eb9255aaff639126c74840cec214f2bad0d4a98"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "path",
+          "path": ".github/workflows/validate-harness.yml",
+          "line": 15,
+          "sha256": "b97adc33989bec141b8ad253c974f223f1525c06ff7635abc9ac34640c6dd988"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": ".github/workflows/validate-harness.yml",
+          "line": 25,
+          "sha256": "05c31fe921fa36bfd9378d3671e23a401f2701481d170f42fb9cdcd320068757"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "path",
+          "path": ".github/workflows/validate-harness.yml",
+          "line": 29,
+          "sha256": "14239f5b261f731d6b4a8da39aa077f58d0acabd2f3cb355f4f4a6fe984773cd"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      ".github/workflows/validate-harness.yml",
+      "docs/codex/README.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Ejecutar la prueba de aceptación ya existente una vez por sistema en Validate Harness con la CLI probada 0.179.0. No requiere login, usa un catálogo temporal y conserva el flujo de CI previo."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1455
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1455
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-19T15:49:18.311Z",
+      "detail": {
+        "tree": "sha256:c74b9c56fa597390870ae032eeccf060225c0c6280b0d6eb0c47353c7e4cf549",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-19T15:49:42.593Z"
+    }
+  ],
+  "base": "57e36c58854f1ef268e097e6442b7807bd869b5a",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d6d2abeaf559b1dc40389d8110b9105dea69d2449d45ca890d070eacedbb5796",
+      "tree": "sha256:c74b9c56fa597390870ae032eeccf060225c0c6280b0d6eb0c47353c7e4cf549",
+      "recorded_at": "2026-12-19T15:49:18.311Z",
+      "tests": 5616,
+      "tests_passed": 5610,
+      "tests_skipped": 6
+    }
+  ],
+  "completes": "codex-setup-warnings",
+  "closed_at": "2026-12-19T15:49:42.593Z"
+}
