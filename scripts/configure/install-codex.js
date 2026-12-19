@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const { scanTomlLine, enabledPluginLine } = require("../lib/codex-config.js");
 const { runConfigure } = require("./cli.js");
 const { runEngramStep, withEngramStep } = require("./engram-setup.js");
 const { assertSafeDest } = require("./install-target.js");
@@ -562,66 +563,6 @@ function defaultRunCodexCommand(bin, args, deps = {}) {
   return result;
 }
 
-function scanTomlLine(line, initialState) {
-  const content = line.replace(/(?:\r\n|\n)$/, "");
-  let state = initialState;
-  let index = 0;
-  while (index < content.length) {
-    if (state === "multiline-basic") {
-      if (content.startsWith('"""', index)) {
-        state = "normal";
-        index += 3;
-      } else if (content[index] === "\\") {
-        index += 2;
-      } else {
-        index += 1;
-      }
-      continue;
-    }
-    if (state === "multiline-literal") {
-      if (content.startsWith("'''", index)) {
-        state = "normal";
-        index += 3;
-      } else {
-        index += 1;
-      }
-      continue;
-    }
-
-    const character = content[index];
-    if (character === "#") break;
-    if (content.startsWith('"""', index)) {
-      state = "multiline-basic";
-      index += 3;
-      continue;
-    }
-    if (content.startsWith("'''", index)) {
-      state = "multiline-literal";
-      index += 3;
-      continue;
-    }
-    if (character === '"') {
-      index += 1;
-      let closed = false;
-      while (index < content.length) {
-        if (content[index] === "\\") index += 2;
-        else if (content[index] === '"') { index += 1; closed = true; break; }
-        else index += 1;
-      }
-      if (!closed) return { state, valid: false };
-      continue;
-    }
-    if (character === "'") {
-      const closing = content.indexOf("'", index + 1);
-      if (closing < 0) return { state, valid: false };
-      index = closing + 1;
-      continue;
-    }
-    index += 1;
-  }
-  return { state, valid: true };
-}
-
 function transformLegacyServiceTier(input) {
   const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input);
   const text = bytes.toString("utf8");
@@ -763,7 +704,16 @@ function validationFailureMessage(validation) {
   return `Codex config validation failed after repair${suffix}; the original configuration will be restored`;
 }
 
-function repairCodexConfig(configPath, codexBin, deps = {}) {
+function disableClaudeMod(bytes) {
+  const text = bytes.toString("utf8");
+  const index = enabledPluginLine(text, "ospec-workflow-mod@ospec-tools");
+  if (index < 0 || !Buffer.from(text).equals(bytes)) return { matched: false };
+  const lines = text.split("\n");
+  lines[index] = lines[index].replace("true", "false");
+  return { matched: true, bytes: Buffer.from(lines.join("\n")) };
+}
+
+function repairCodexConfig(configPath, codexBin, deps = {}, transform = transformLegacyServiceTier) {
   const fsImpl = deps.fs || fs;
   const dryRun = deps.dryRun || false;
   const runCodexCommand = deps.runCodexCommand || defaultRunCodexCommand;
@@ -775,7 +725,7 @@ function repairCodexConfig(configPath, codexBin, deps = {}) {
   assertManagedPathSafe(path.dirname(configPath), configPath, "Codex config repair target", fsImpl);
 
   const originalBytes = fsImpl.readFileSync(configPath);
-  const transformed = transformLegacyServiceTier(originalBytes);
+  const transformed = transform(originalBytes);
   if (!transformed.matched) return { status: "no-match" };
   if (dryRun) return { status: "would-repair" };
   if (!codexBin) throw new Error("Codex CLI is required to validate --repair-config");
@@ -1336,6 +1286,16 @@ function install(argv, deps = {}) {
         fs: fsImpl,
       });
       reportConfigRepair(repair, reporter);
+    }
+
+    if (!isRepoInstall) {
+      const config = path.join(codexRoot, "config.toml");
+      if (lstatIfExists(config, fsImpl)?.isFile()) {
+        if (!args.dryRun) codexBin = codexBin || findCodexBinImpl();
+        const mod = repairCodexConfig(config, codexBin, { ...deps, dryRun: args.dryRun }, disableClaudeMod);
+        if (mod.status === "repaired") reporter.set("ospec-workflow-mod", `desactivado en Codex (solo Claude Code), copia en ${mod.backupPath}`);
+        if (mod.status === "would-repair") reporter.set("ospec-workflow-mod", "se desactivaría en Codex");
+      }
     }
 
     if (registersMcp) {

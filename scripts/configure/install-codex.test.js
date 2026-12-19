@@ -2421,3 +2421,36 @@ test("a global install made without models.yaml gains it, and a build without it
   assert.equal(fs.existsSync(path.join(runtime, "models.yaml")), false);
   assert.ok(!JSON.parse(fs.readFileSync(manifestPath, "utf8")).files.includes("ospec-workflow/models.yaml"));
 });
+
+test("global setup disables only the Claude mod in the active Codex home once", (t) => {
+  const homeDir = makeTempDir(t, "codex-mod-home-");
+  const active = path.join(homeDir, "active");
+  fs.mkdirSync(active);
+  const config = path.join(active, "config.toml");
+  const mod = '[plugins."ospec-workflow-mod@ospec-tools"]';
+  const original = [
+    'notes = """', mod, "enabled = true", '"""',
+    '[plugins."ospec-workflow@ospec-tools"]', "enabled = true",
+    mod, "enabled = true # Claude only", "[other]", "enabled = true", "",
+  ].join("\r\n");
+  fs.writeFileSync(config, original);
+  const deps = {
+    cwd: makeTempDir(t, "codex-mod-source-"),
+    homedir: () => homeDir, env: { CODEX_HOME: active },
+    stdout: { write() {} }, stderr: { write() {} },
+    runConfigure({ outDir }) {
+      writeGeneratedCodexTree(outDir);
+      return { exitCode: 0 };
+    },
+    findCodexBin: () => "codex",
+    runCodexCommand: () => ({ status: 0, stdout: "[]" }),
+  };
+  assert.equal(main(["--dry-run"], deps), 0);
+  assert.equal(fs.readFileSync(config, "utf8"), original);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(main([], deps), 0);
+    assert.equal(fs.readFileSync(config, "utf8"), original.replace("true # Claude", "false # Claude"));
+  }
+  assert.equal(fs.readFileSync(config + ".ospec-backup", "utf8"), original);
+  assert.equal(fs.existsSync(config + ".ospec-backup.1"), false);
+});
