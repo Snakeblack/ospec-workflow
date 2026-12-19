@@ -177,7 +177,18 @@ async function readIddSession(workspace) {
   }));
 }
 
+// Codex's IDD plugin only needs the local paths for its own session files.
+// Never resolve the project's OpenSpec backend or enumerate its SDD changes.
+async function sessionStore(options) {
+  const { createArtifactStore, createArtifactStoreFromConfig } = require("../../lib/artifact-store.js");
+  if (process.env.OSPEC_TARGET === "codex" && process.env.OSPEC_CODEX_IDD_ONLY === "1") {
+    return { ...createArtifactStore(options), iddOnly: true, findActiveChanges: async () => [] };
+  }
+  return createArtifactStoreFromConfig(options);
+}
+
 module.exports = {
+  sessionStore,
   countDeclaredChecks,
   describeStep,
   openIddChanges,
