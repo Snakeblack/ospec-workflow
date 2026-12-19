@@ -1,0 +1,124 @@
+# Delegated Reading and Build
+
+Read on demand from `skills/idd/SKILL.md` when `next` returns `delegation`.
+The CLI decides it from `delegation` in `idd/config.yaml` and the state of
+the change: never delegate without the block, and never ask the user whether
+to. If you are the worker it names, build where you are and hand nothing on.
+The step of `trust-review` sends you here too, for a reviewer's `profile`.
+
+## Before the change: the explorer
+
+Without an open change, `delegation` names the explorer, which does the
+reading of rule 1 in its own context window. Launch it, which the host may
+list with the plugin's prefix, with the user's request word for word as the
+whole task, and nothing else. It returns, in at most 80 lines, the candidate
+`kind`, an `ambiguity` if any, the `paths` for `--path`, the `cites` as
+`<category>=<path>:<line>`, the candidate `open facts` and what stays `out of
+scope`. Its return is kept nowhere: what counts is what you record.
+
+Open the change from it as rules 2 to 4 say. Do not reread the files it
+cites: `record intent` checks that each cited file and line exist, and when
+it refuses one, read only that range. The open facts are candidates: you
+choose which to record and the user answers them; the explorer decides none.
+On a host without subagents, when the agent cannot be launched, or when its
+return is not usable, do the reading of rule 1 yourself.
+
+## During the change: hand over the build
+
+Launch the agent `delegation.agent` names, which the host may list with the
+plugin's prefix, with the change id as the whole task: `Build the IDD change
+<id>`. Add nothing the state already holds: the worker runs `ospec next` and
+reads `idd/<id>/change.md`, where the request, the user's answers, the plan
+and the decisions are. Launch it within the block's `profile`, as the next
+section says. On a host without subagents, or when the agent cannot be
+launched, build in the main session as rule 5 says.
+
+## The profile of an agent
+
+The `delegation` block and the requests of `ospec review start` and `ospec
+review correct` carry a `profile`: the bounds you launch the agent within.
+Its `tier` is the lowest tier the agent may run on: the agent's own, which
+risk `high` raises to `premium`. Its `effort_cap` is the highest effort,
+always `xhigh`. Raising the risk with `ospec record risk` raises the tier
+for every agent of the change.
+
+When the user activates a saved profile (`saved_profile`, from
+`~/.config/ospec/profiles.yaml` instead of the default `inferido`), `profile`
+may also carry `model` and `effort_floor` for that role (`explorer`, `worker`
+or reviewers). Both are floors: launch with at least that model (still never
+below `tier`) and at least `effort_floor`, scaling up to `effort_cap` when
+the task needs it.
+
+Within those bounds you pick the model and the effort, since you know the
+task and the CLI only knows its size: a short mechanical build or one file
+to read needs less than a subtle algorithm or a security boundary.
+
+- Model: `profile.model` when set (or a higher tier if risk or the task needs
+  it), otherwise the host's model for `tier` (in Claude `opus` for `premium`,
+  unless the user assigned it another), or a higher tier the task needs. With
+  tier `session` any model fits, even one below yours: name the one the task
+  needs, since giving none runs the agent on yours.
+- Effort: what the task needs, up to `effort_cap`, even below your own;
+  never `max`; when `effort_floor` is set, never below it.
+- Explicit launch parameters: whenever the host accepts model and effort at
+  launch (such as Claude Code `Agent(model, effort)` or Antigravity
+  `invoke_subagent(Model)`), pass the explicit model and effort chosen from
+  the factors below — never rely on blind `inherit` or a generic tier alias.
+- Tell the user in one line, as you launch it, the agent, its model, its
+  effort and why.
+- A host that sets neither at launch launches the agent as defined (the
+  installer writes what the active profile fixes and the host supports;
+  switching profiles requires reinstalling on those hosts).
+
+### Inferred selection factors
+
+Within the ADR 0018 bounds (`profile.tier` floor — plus `profile.model` and
+`effort_floor` when `saved_profile` is active — and `effort_cap: xhigh`, never
+`max`), evaluate these factors together before launching an agent:
+
+| Factor | Step down (below session / `low`–`medium`) | Hold (`default`–`session` / `medium`–`high`) | Scale up (`premium` / `high`–`xhigh`, never `max`) |
+| --- | --- | --- | --- |
+| Task kind | Mechanical edit, copy/docs update, bounded lookup (`idd-explorer` on a narrow surface) | Standard bug fix, feature build, refactor with tests | Architecture/design decision, `review-trust` or `review-correction` on subtle logic |
+| Risk (`ospec next`) | `passive` | `standard` | `high` (CLI raises floor to `premium`) |
+| Security, contract or data boundary | None (internal helper, docs, test-only) | Internal module interface or non-breaking config | Auth/permissions, hooks/guards, public contract, schema, migration or persistent state |
+| Algorithmic complexity | Straightforward wiring, CRUD, lookup | Multi-step state or validation logic | Concurrency, parsers, reducers, state machines, subtle invariants |
+| Multi-language parity | Single language and single target | Mirrored update across two files | Cross-runtime parity (e.g. Node + Go) or 7-target generator/validator matrix |
+| Scope | Narrow, well-localized files | Moderate multi-file change | Cross-cutting change with coupled invariants (large mechanical diffs still step down) |
+
+Step down whenever every factor sits in the left column, even if the diff is
+large and mechanical. Scale up toward `premium` and `xhigh` when any factor
+sits in the right column (especially security/contract boundaries, parity
+invariants, or trust reviews on high-risk diffs), keeping `effort_cap: xhigh`
+as a hard ceiling.
+
+## What stays with you
+
+The intent and its open facts (rules 1 to 4), every gate and the user's
+answers, the `trust-review` obligation, `ospec close`, the delivery and the
+memory hand-off. The worker never asks the user, resolves a gate, reviews,
+closes, commits or pushes. Do not edit the files of the change while it runs.
+
+## Read the return
+
+The worker returns `status` (`built`, `gate`, `review` or `stuck`), its last
+`next_step`, the files it touched and the risks. Trust none of it as
+evidence: run `ospec next --change <id>` and act on what it says. The
+evidence, the pending obligations and the question of an open gate come from
+the state, never from the worker's summary. Tell the user the risks it names.
+
+- `resolve-gate`: ask the user as Gates says and resolve it.
+- `trust-review`: run the review yourself, as rule 5 says.
+- `close`, or `living-doc` with `ospec close` as its command: rule 8.
+
+Hand the build back only when `next` returns `delegation` again. Resume the
+same worker where the host can continue a subagent, so it keeps what it read;
+elsewhere launch a new one with the change id, since the state on disk is all
+it needs.
+
+## A worker that does not finish
+
+A return of `stuck`, or one that leaves a buildable obligation pending with
+no gate open, gets one more hand-over, with the failing check and what the
+worker tried, as its return names them, added to the task. If that one does
+not finish either, build the rest in the main session and tell the user the
+worker stopped twice and on what.
