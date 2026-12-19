@@ -72,9 +72,9 @@ function ensurePlugin({ run, root, local, preflight, installerVersion = require(
 
   const marketplace = () => JSON.parse(run(["marketplace", "list", "--json"])).marketplaces.find(item => item.name === MARKET);
   const prior = marketplace();
-  const official = ["marketplace", "add", GIT, "--ref", "release"];
+  const releaseArgs = source => ["marketplace", "add", source, "--ref", "release"];
   if (!prior) {
-    run(local ? ["marketplace", "add", local] : official);
+    run(local ? ["marketplace", "add", local] : releaseArgs(GIT));
   } else if (local && path.resolve(prior.root) !== local) {
     throw new Error("El catálogo ospec-tools existente apunta a otro origen");
   } else if (!local && prior.marketplaceSource?.sourceType === "git") {
@@ -82,7 +82,8 @@ function ensurePlugin({ run, root, local, preflight, installerVersion = require(
       throw new Error("El origen configurado de ospec-tools no es el repositorio oficial");
     }
     // CLI 0.179 omits ref in JSON and re-adding a source leaves its snapshot stale.
-    if (prior.marketplaceSource.ref !== "release") run(official);
+    // Codex compares the registered URL case-sensitively, even for GitHub.
+    if (prior.marketplaceSource.ref !== "release") run(releaseArgs(prior.marketplaceSource.source));
     run(["marketplace", "upgrade", MARKET]);
   } else if (!local) {
     throw new Error(`El catálogo ospec-tools de ${prior.root} no es la release oficial. Para elegirlo explícitamente usa --marketplace <directorio>.`);

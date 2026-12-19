@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Actualizar el marketplace de Codex conservando la grafía del origen oficial registrado (codex-marketplace-source-case)
+
 ## [2.218.3] - 2026-12-19
 
 ### Changed

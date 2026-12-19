@@ -223,6 +223,16 @@ for (const git of [false, true]) {
         ["marketplace", "add", marketplaceSource.source, "--ref", "release"],
         ["marketplace", "upgrade", "ospec-tools"],
       ]);
+
+      writes.length = 0;
+      marketplaceSource.source = "https://github.com/snakeblack/ospec-workflow.git";
+      packageFixture(dir, "2.219.11");
+      assert.equal(ensurePlugin(options), "installed");
+      assert.deepEqual(writes, [
+        ["marketplace", "add", marketplaceSource.source, "--ref", "release"],
+        ["marketplace", "upgrade", "ospec-tools"],
+        ["add", pluginId],
+      ]);
     }
     if (!git) {
       fs.unlinkSync(path.join(cache(version), "hooks/hooks.json"));
