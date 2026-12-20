@@ -282,7 +282,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.158** | `gate-dialog-options` (cada pregunta de `open-facts` y `user-decision` nace con sus opciones, de 2 a 4, la recomendada primero y cada una con su porqué; el chat, el diálogo de `ospec-workflow-mod` y `ospec auto` leen las mismas; el diálogo pregunta sin la frase fija en inglés del CLI, con los botones en el idioma de la sesión, y un sí o un no sueltos no resuelven una pregunta con opciones; sustituye a `ospec record recommendation`; detrás de E1.157) | feature |
 | `done` | **E1.159** | `gate-options-followups` (los cuatro hallazgos menores de la revisión de E1.158 y uno más: `bare-yes-no` rechaza también «claro», «de acuerdo» o «sí, claro»; `next` da la orden literal que da opciones a un `open-facts` abierto sin ellas; `ospec auto` da a la sesión un turno para darlas antes de pararse; el diálogo del mod pregunta una vez por el gate que `next` pone primero en el cambio que nombra la llamada, también el abierto al empezar la sesión o detrás de otro) | feature |
 | `done` | **E1.160** | `cli-owned-shell-guard` (el guard de los ficheros del CLI en `PreToolUse`, Node y Go, deniega también redirecciones y órdenes POSIX/cmd/PowerShell que escriben, mueven o borran `idd/<id>/state.yaml`, `idd/archive/**`, `.ospec/review-receipts/**`, `.ospec/turns` o sus directorios ancestro `idd`, `idd/<id>` y `.ospec`, con `cp`/`copy`/`Copy-Item` solo en destino, shells anidados, sustituciones y `cd`/`Push-Location` hasta profundidad 2; lecturas siguen libres; corpus compartido `internal/testdata/cli-owned-shell/cases.json`; REQ-hooks-029) | bugfix |
-| `pending` | **E1.161** | `auto-claude-guard-check` (`ospec auto` con Claude comprueba antes de lanzar que el guard de ospec está cargado, como ya hace con Cursor, OpenCode y Antigravity; detrás de E1.160) | bugfix |
+| `pending` | **E1.161** | `auto-claude-guard-check` (`ospec auto` con Claude comprueba antes de lanzar que el guard de ospec está cargado, como ya hace con Cursor, OpenCode y Antigravity, tras E4.21) | bugfix |
 | `pending` | **E1.162** | `check-surface-gate` (un gate como `checks-changed` cuando el cambio toca la superficie que comprueba: hooks, ajustes del host, `scripts/check.js`, workflows y tests; sin reglas `deny`; al final del bloque C, detrás de E1.154) | feature |
 | `pending` | **E1.163** | `auto-sandbox` (`ospec auto` corre en el sandbox del host donde lo hay; detrás de E1.162) | feature |
 | `pending` | **E1.164** | `settings-deny-backstop` (reglas `deny` en los ajustes del host como respaldo del guard, para cuando el hook falla o no carga; detrás de E1.163) | feature |
@@ -296,8 +296,8 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.172** | `inferred-subagent-model-enforcement` (en modo «inferido» por defecto, `tiers.premium.antigravity` pasa a `inherit` en `models.yaml` para que `review-*` y fases premium omitan `model:` y respeten `invoke_subagent.Model` conservando `cheap: flash`; verificado en vivo en Claude Code 2.1.346 que `Agent(model, effort)` manda sobre el frontmatter `model: opus`; `model-vocabulary.js` añade `agentEffortField: "reasoning-effort"` a `github-copilot` —verificado en `copilot help agents` 1.0.125— y `staticOverridesLaunch: true` a `antigravity` y `codex` con avisos de techo-además-de-suelo en `reportModels` y `ospec doctor` (`subject: precedence`); `skills/idd/references/delegation.md` fija la matriz multifactorial dentro de ADR 0018 y prohíbe `inherit` ciego; `docs/target-capabilities.md` y specs actualizados) | bugfix |
 | `done` | **E1.173** | `hook-launch-fail-closed` (Claude Code 2.1.295+ y Cursor bloquean por fallo de arranque o de plazo, también en interactivo. Doctor comprueba Node en PATH y el guard de Git dispone de 3 s en Node y Go) | bugfix |
 | `done` | **E1.174** | `dialog-provenance-proof` (el CLI no acepta `user-dialog` sin una prueba del mod que pueda comprobar, y el guard deniega también fijar `OSPEC_AUTO_RUN`; detrás de E1.173) | bugfix |
-| `pending` | **E1.175** | `empty-check-not-evidence` (un check que no corre ningún test, o que los omite todos, no satisface `checks-pass` en los runners habituales; detrás de E1.174) | bugfix |
-| `pending` | **E1.176** | `pair-evidence-tree-bound` (la evidencia del par rojo-verde se ata a sus tests: editarlos tras el verde reabre la obligación, y un rojo que es un error de carga se avisa; detrás de E1.175 y por delante de E1.161) | bugfix |
+| `pending` | **E1.175** | `empty-check-not-evidence` (un check que no corre ningún test, o que los omite todos, no satisface `checks-pass` en los runners habituales; tras E1.203) | bugfix |
+| `pending` | **E1.176** | `pair-evidence-tree-bound` (la evidencia del par rojo-verde se ata a sus tests: editarlos tras el verde reabre la obligación, y un rojo que es un error de carga se avisa; detrás de E1.175 y antes del bloque G) | bugfix |
 | `pending` | **E1.177** | `inspection-failure-deny` (en Cursor y Codex, una llamada que el guard no puede inspeccionar se deniega en vez de pasar con aviso; abre el bloque F, detrás de E1.165) | bugfix |
 | `pending` | **E1.178** | `redaction-fail-closed` (un Read que la censura de salida cubre solo se exime de la pregunta cuando `PostToolUse` responde; detrás de E1.177) | bugfix |
 | `pending` | **E1.179** | `hook-git-hardening` (los hooks lanzan git sin la configuración del repositorio que ejecuta órdenes: `core.fsmonitor`, filtros y `textconv`; detrás de E1.178) | bugfix |
@@ -317,6 +317,14 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.193** | `context-budget-listings` (el presupuesto de contexto mide también el listado de agentes y da un techo absoluto al de skills; detrás de E1.192) | feature |
 | `pending` | **E1.194** | `guard-small-fixes` (los defectos pequeños de la auditoría del 2026-12-19: una URI `file:///` se queda sin el examen de secretos por contenido, el guard no lee el `cwd` de la llamada, el CLI lanzado desde una subcarpeta la toma como raíz, la guía de tests no nombra propiedad ni diferencial, y la regla de codificación pasa a un aviso de `ospec check`; detrás de E1.193) | bugfix |
 | `pending` | **E1.195** | `repo-own-setup` (el setup del propio repositorio: el orden de entrega sale de `AGENTS.md`, el gate de Go deja evidencia, `check.js` exige `claude` en el CI y no para en el primer fallo, y el router de proyecto queda commiteado; cierra el bloque F) | refactor |
+| `pending` | **E1.196** | `delegation-outcomes` (bloque G, separar ejecución, resultado y evidencia en los siete targets, tras E1.176) | contrato |
+| `pending` | **E1.197** | `host-capability-report` (distinguir capacidad declarada, observada y comprobada para la operación) | feature |
+| `pending` | **E1.198** | `delegation-recovery` (reconciliar el trabajo al reanudar sin duplicar operaciones) | feature |
+| `pending` | **E1.199** | `incomplete-review-lifecycle` (representar la cobertura pendiente sin aprobar ni reiniciar el linaje) | feature |
+| `pending` | **E1.200** | `execution-diagnostics` (explicar en `next` y `status` qué se conserva y cómo continuar) | feature |
+| `pending` | **E1.201** | `codex-role-result-validation` (C1, distinguir un proceso terminado de un resultado utilizable) | bugfix |
+| `pending` | **E1.202** | `codex-review-capability-contract` (C2, explicitar qué cubrió el revisor y qué sigue pendiente) | contrato |
+| `pending` | **E1.203** | `codex-delegation-diagnostics` (C3, identificar etapa, causa y condición de reanudación antes de E1.175) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -345,6 +353,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E4.18** | `review-detection-bench` (corpus de defectos sembrados y controles limpios que mide la detección del revisor de ospec frente al de gentle-ai, con Haiku, junto con el escenario de sink de E4.17; en el bloque D) | medición |
 | `done` | **E4.19** | `harness-audit` (las auditorías de prompt y de harness que propone el artículo «Unhobbling agent harnesses», contrastadas con el código en el [análisis del 2026-12-10](../analysis/2026-12-10-harness-audit.md): salen E1.132 a E1.136, se amplían E1.131, E1.94, E1.99 y E4.13, y se corrige el Post-Archive Flow de `AGENTS.md`; sin versión) | medición |
 | `pending` | **E4.20** | `bench-token-remeasure` (vuelve a medir los tokens del banco frente a gentle-ai, cuya última cifra es la de v2.151.0, con el conteo que corrige E4.14; en el bloque D, detrás de E4.14) | medición |
+| `pending` | **E4.21** | `harness-resilience-bench` (medir interrupciones y recuperación con un corpus determinista tras E1.200) | medición |
 | `pending` | **E4.6** | `open-facts-robustness` (las mejoras de IDD que salen de E4.5: que el gate `open-facts`, los tests y las señales no dependan de lo bueno que sea el modelo; validado también en un escenario reservado) | feature |
 | `pending` | **E4.10** | `greenfield-foundation-hint` (`ospec next` sugiere `foundation`, sin bloquear, en un proyecto sin código ni documentación de producto o arquitectura; el CLI y la skill en v2.160.0, falta medirlo en el banco) | feature |
 | `done` | **E4.3** | `context-budget-ratchet` (absorbe el techo de router más protocolo IDD del checkpoint de la Etapa 3; OSP-009 / #338 y OSP-028 / #405; `--update` no sube un techo sin `--allow-growth` y su motivo, que queda en `growth`, un techo con holgura falla, y un presupuesto absoluto en bytes LF fija router más protocolo IDD ≤ 16 000; la skill `idd` queda a 1 444 B de sus 12 KiB, en v2.164.0) | medición |
@@ -364,14 +373,21 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE:** el orden que sale de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
+**▶ SIGUIENTE** · [E1.201 `codex-role-result-validation`](#codex-c1) (C1). La [opción C del análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) adelanta tres cambios exclusivos de Codex y sitúa el [bloque G](#resiliencia-de-las-delegaciones) entre E1.176 y E1.161. Los números identifican las fichas. La prioridad la fija esta secuencia.
+
+1. **Codex** · E1.201 (C1) → E1.202 (C2) → E1.203 (C3).
+2. **Integridad de las pruebas** · E1.175 → E1.176.
+3. **Bloque G, núcleo común** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
+4. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
+
+El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
 
 E3.9 `delivery-release-changelog`, que el usuario pidió el 2026-10-25 por delante del bloque A, quedó hecho en v2.153.0. Del bloque A, E1.42 `idd-catalog-single-source` quedó hecho en v2.153.1, E1.43 `close-revalidates-state` en v2.153.2 y E1.44 `ceremony-only-rises` en v2.153.3. E5.10 `progress-snapshot`, que el usuario pidió el 2026-10-26 por delante de E1.53, quedó hecho en v2.154.0, E1.53 `config-only-rises` en v2.154.1, E1.45 `cli-one-word-invocation` en v2.155.0, E1.46 `state-durability` en v2.156.0 y E1.47 `memory-loop-visible` en v2.157.0. E5.11 `progress-snapshot-v2`, que el usuario aceptó el 2026-10-26 por delante de E4.10, quedó hecho en v2.158.0. El 2026-10-27 el usuario colocó E1.55 `atomic-write-concurrent-rename` en el bloque A, por delante de E4.10, y aceptó detrás E5.12 `progress-snapshot-v3`. Ese mismo día pidió E1.56 `bench-browser-keyring` por delante de E1.55, y quedó hecho en v2.158.1, y E1.55 en v2.158.2. E5.12 `progress-snapshot-v3` quedó hecho en v2.159.0, y la parte del CLI y la skill de E4.10 `greenfield-foundation-hint`, el último del bloque A, en v2.160.0. Su medición pasa al bloque D, detrás de la corrida de validación de E4.6: sigue el bloque B con E4.15 `cli-chaining`, que quedó hecho en v2.161.0, y E4.16 `cli-terse-output` en v2.162.0. Ese mismo día el usuario aceptó E5.13 `progress-snapshot-v4`, un encargo de otra sesión, por delante de E4.3, y quedó hecho en v2.163.0. E4.3 `context-budget-ratchet`, el último del bloque B, quedó hecho en v2.164.0, y E4.17 `bench-knowledge-scenarios` en v2.165.0. El 2026-10-28 el usuario pidió por delante del bloque C el arreglo `cli-dropped-arguments`, hecho en v2.165.1. Del bloque C, la parte del CLI de E1.48 `base-counterproof` quedó hecha en v2.166.0, y su medición pasa a E4.14. La parte del CLI y los hooks de E1.49 `gate-turn-fence` quedó hecha en v2.167.0, y su medición pasa a E4.6. El 2026-10-30 el usuario aceptó E5.14 `delivery-integration-branch` (#458), un encargo de otra sesión, por delante de E1.50, y quedó hecho en v2.168.0. Después empezaron los arreglos de la review general del 2026-10-29, un lote por PR: `turn-fence-hosts` (PR1a) quedó hecho en v2.168.1, `turn-fence-robustness` (PR1b) en v2.168.2, `hooks-binary-fallback` (PR1c) en v2.168.3, el arreglo del test de la contraprueba, `safe-dest-test-tmpdir`, en v2.168.4 la carrera EPIPE del lanzador, `launcher-epipe-retry` y `launcher-epipe-reason`, en v2.168.5, los gates IDD que se podían saltar, `idd-gate-bypasses` (PR2a), en v2.168.6 la fricción del CLI, `idd-cli-friction` (PR2b), en v2.168.7, los huecos del CI, `ci-coverage-gaps` (PR3a), en v2.168.8 y el pendiente (j), `copilot-stop-deadline`, en v2.168.9. El 2026-11-03 el usuario pidió por delante `handbook`, que sustituye a `sdd-document`, y quedó hecho en v2.169.0, y después `claude-router`, el router de Claude para quien instala desde el marketplace, en v2.170.0. El encargo de otra sesión fue `pure-rename-signals`, el falso positivo de un renombre puro que paraba el foundation de app-restaurante, y quedó hecho en v2.170.1. Ese día el usuario colocó detrás E1.58 `contract-content-retract` y E1.61 `turn-fence-worktree`, dos observaciones de esa sesión, por delante de E1.50 `content-security-signal`. E1.58 quedó hecho en v2.170.2. Fuera del roadmap, la issue #475 de un usuario, la memoria de Engram bloqueada en el modo auto de Claude, quedó arreglada como `engram-auto-mode-allow` en v2.170.3, y E1.61 en v2.170.4. E1.50 `content-security-signal` quedó hecho en v2.171.0, con las filas nuevas E1.59, E1.60, E1.62 y E4.18 del plan del 2026-11-03 para cerrar la brecha del revisor frente a gentle-ai. Los huecos del guard de atribución quedaron hechos como `attribution-guard-gaps` y `attribution-stdin-feeders` en v2.171.1, con el hallazgo 4 de PR3b. PR3b, los gates locales de git, quedó hecho como `local-git-gates` en v2.171.2. PR4 se partió en cuatro PRs (4a archivado, 4b proyección del envelope, 4c runtime y prosa SDD, 4d linajes), 4a quedó hecho como `sdd-archive-chain` en v2.171.3 y 4b como `sdd-envelope-projection` en v2.171.4. El 2026-11-10 el usuario colocó detrás de 4b, en una PR propia, el arreglo de los lectores línea a línea de `state.yaml` que leen dentro de un escalar de bloque (el gate de archivado se abre con un `verdict: PASS` escrito dentro de un bloque), y quedó hecho como `state-yaml-opaque-scalars` en v2.171.5. Detrás, también en una PR propia (decisión del usuario), los lectores línea a línea de `config.yaml` quedaron hechos como `config-yaml-opaque-scalars` en v2.171.6. El 2026-11-11 el usuario colocó detrás, en otra PR propia, los lectores de `state.yaml` con el mismo patrón cuadrático ante un CR suelto y la paridad de blancos del escáner entre Node y Go. Ese mismo día pidió por delante dos arreglos de IDD que salieron de usarlo en un proyecto real, y el primero, los tests SQL que no contaban como tests (#488), quedó hecho como `idd-sql-tests` en v2.171.7, y el segundo, el cambio de `kind` entre `bug` y `feature` (#491), como `idd-kind-change` en v2.171.8. Detrás, también por delante del roadmap, la issue #485, que foundation pregunte la entrega y ofrezca el commit al terminar, quedó hecha como `foundation-delivery-handoff` en v2.172.0. La PR de los lectores de `state.yaml` ante un CR quedó hecha como `yaml-readers-linear-blank-parity` en v2.172.1, con el arreglo de un bucle de la CLI que salió al cerrarla (`review-limit-oversized-correction`). Ese mismo día el usuario pidió por delante del roadmap la issue #496, otro arreglo de IDD que salió de usarlo en un proyecto real: `public-contract` derivada por una ruta no se podía retirar con la respuesta del usuario, y quedó hecho como `retract-contract-by-impact-path` en v2.172.2. El 2026-11-12 el usuario pidió 4c por delante de E1.70, y quedó hecho como `sdd-runtime-prose` en v2.174.1; el CLI fino `ospec sdd <op>` que pedía su hallazgo 4 va en una PR propia justo detrás (4c2), por decisión del usuario. El 2026-11-16 el usuario fijó el orden de la comparativa con gentle-ai (E1.75 a E1.91, más abajo), y E1.75 `open-facts-by-risk` quedó hecho en v2.179.0, E1.76 `counterproof-editable-install` en v2.179.1 y E1.51 `open-change-nudge` en v2.180.0. E1.77 `change-request-log` quedó hecho en v2.182.0, detrás de E1.92, E1.93 y E1.95, y E1.78 `docs-figures-drift` en v2.182.1. Siguen E1.98 `own-skills`, E1.79 `risk-level`, E1.80 `claude-mod-companion` y E1.81 `claude-mod-change-band`; después 4c2, E1.70, 4d, la PR de los tres avisos que quedan del guard de atribución y PR5 a PR8; y después E1.52, E1.59, E1.60, E1.82 `gate-dialog-provenance`, E1.83 `acceptance-verify`, E1.84 `preservation-test` y E3.7.
 
 1. **A. Corrección del harness.** E1.42 `idd-catalog-single-source` → E1.43 `close-revalidates-state` → E1.44 `ceremony-only-rises` → E1.53 `config-only-rises` → E1.45 `cli-one-word-invocation` → E1.46 `state-durability` → E1.47 `memory-loop-visible` → E1.56 `bench-browser-keyring` → E1.55 `atomic-write-concurrent-rename` → E4.10 `greenfield-foundation-hint`.
 2. **B. Economía**, antes que C porque C añade una ejecución de la suite: E4.15 `cli-chaining` → E4.16 `cli-terse-output` → E4.3 `context-budget-ratchet`, que fija los techos por target después de B.
 3. **E4.17** `bench-knowledge-scenarios`: escribe y congela escenarios sin correrlos. Es una excepción acotada a «banco después», decidida por el usuario el 2026-10-25 para que C no se ajuste sobre ellos.
-4. **C. Superioridad en defectos.** E1.48 `base-counterproof` → E1.49 `gate-turn-fence` → E1.58 `contract-content-retract` → E1.61 `turn-fence-worktree` → E1.50 `content-security-signal` → E1.52 `review-frozen-tree` → E4.18 `review-detection-bench`, con el escenario de sink de E4.17 (adelantado el 2026-12-10, para medir la línea base antes de las capas de revisión) → E1.59 `idd-runtime-review` → E1.60 `review-refuter` → E1.82 `gate-dialog-provenance` → E1.157 `auto-turn-idle-cap` → E1.158 `gate-dialog-options` → E1.159 `gate-options-followups` → E1.160 `cli-owned-shell-guard` → E1.173 `hook-launch-fail-closed` → E1.174 `dialog-provenance-proof` → E1.175 `empty-check-not-evidence` → E1.176 `pair-evidence-tree-bound` (los cuatro que hoy fallan abiertos, de la auditoría del 2026-12-19) → E1.161 `auto-claude-guard-check` → E1.166 `idd-flow-small-fixes` → E1.167 `open-facts-free-questions` → E1.168 `explorer-full-brief` → E1.169 `plan-split-before-build` → la superficie de edición de R5, sacada de E4.13 como ítem propio el 2026-12-17 → E1.85 `claude-mod-edit-surface` → E1.87 `claude-mod-spawn-brief` → E1.83 `acceptance-verify` → E1.84 `preservation-test` → E3.7 `fact-ledger` → E3.10 `archive-retro`. Detrás de E1.54, E1.88 y E1.154, cierran el bloque C E1.162 `check-surface-gate` → E1.163 `auto-sandbox` → E1.164 `settings-deny-backstop` → E1.165 `smoke-check-proposal`. E1.57 `idd-change-abandon` quedó hecho por delante, en v2.178.0, y E1.51 `open-change-nudge` pasó el 2026-11-16 al grupo de la comparativa. Entre E1.50 y E1.52 van los lotes que quedan de la review general del 2026-10-29 (PR4c2, PR4d y PR5 a PR8; PR4c quedó hecho en v2.174.1, los lectores de `state.yaml` ante un CR y la paridad de blancos del escáner en v2.172.1, los huecos del guard de atribución en v2.171.1, PR3b en v2.171.2, PR4a en v2.171.3, PR4b en v2.171.4, los lectores de `state.yaml` en v2.171.5 y los de `config.yaml` en v2.171.6), porque PR4 y PR5 tocan la base de los recibos de E1.52. Por delante de esos lotes van, desde el 2026-11-11, los ítems de las fricciones de proyectos reales: E1.63 `review-advisory-correction` → E1.64 `idd-config-in-diff` → E1.65 `counterproof-declared-docs` → E1.66 `first-gate-turn-fence` → E1.67 `check-path-scope` → E1.68 `build-scripts-declared` → E1.69 `impact-raise` → E1.70 `fitness-baseline-failing`. Desde el 2026-11-16, por delante de 4c2, E1.70 y los lotes que quedan, van los ítems de la comparativa con gentle-ai: E1.75 `open-facts-by-risk` → E1.76 `counterproof-editable-install` → E1.51 `open-change-nudge` → E1.77 `change-request-log` → E1.78 `docs-figures-drift` → E1.98 `own-skills` → E1.79 `risk-level` → E1.80 `claude-mod-companion` → E1.81 `claude-mod-change-band`.
+4. **C. Superioridad en defectos.** E1.48 `base-counterproof` → E1.49 `gate-turn-fence` → E1.58 `contract-content-retract` → E1.61 `turn-fence-worktree` → E1.50 `content-security-signal` → E1.52 `review-frozen-tree` → E4.18 `review-detection-bench`, con el escenario de sink de E4.17 (adelantado el 2026-12-10, para medir la línea base antes de las capas de revisión) → E1.59 `idd-runtime-review` → E1.60 `review-refuter` → E1.82 `gate-dialog-provenance` → E1.157 `auto-turn-idle-cap` → E1.158 `gate-dialog-options` → E1.159 `gate-options-followups` → E1.160 `cli-owned-shell-guard` → E1.173 `hook-launch-fail-closed` → E1.174 `dialog-provenance-proof` → [C1–C3 de Codex](#codex-c1) → E1.175 `empty-check-not-evidence` → E1.176 `pair-evidence-tree-bound` → [bloque G y E4.21](#resiliencia-de-las-delegaciones) → E1.161 `auto-claude-guard-check` → E1.166 `idd-flow-small-fixes` → E1.167 `open-facts-free-questions` → E1.168 `explorer-full-brief` → E1.169 `plan-split-before-build` → la superficie de edición de R5, sacada de E4.13 como ítem propio el 2026-12-17 → E1.85 `claude-mod-edit-surface` → E1.87 `claude-mod-spawn-brief` → E1.83 `acceptance-verify` → E1.84 `preservation-test` → E3.7 `fact-ledger` → E3.10 `archive-retro`. Detrás de E1.54, E1.88 y E1.154, cierran el bloque C E1.162 `check-surface-gate` → E1.163 `auto-sandbox` → E1.164 `settings-deny-backstop` → E1.165 `smoke-check-proposal`. E1.57 `idd-change-abandon` quedó hecho por delante, en v2.178.0, y E1.51 `open-change-nudge` pasó el 2026-11-16 al grupo de la comparativa. Entre E1.50 y E1.52 van los lotes que quedan de la review general del 2026-10-29 (PR4c2, PR4d y PR5 a PR8; PR4c quedó hecho en v2.174.1, los lectores de `state.yaml` ante un CR y la paridad de blancos del escáner en v2.172.1, los huecos del guard de atribución en v2.171.1, PR3b en v2.171.2, PR4a en v2.171.3, PR4b en v2.171.4, los lectores de `state.yaml` en v2.171.5 y los de `config.yaml` en v2.171.6), porque PR4 y PR5 tocan la base de los recibos de E1.52. Por delante de esos lotes van, desde el 2026-11-11, los ítems de las fricciones de proyectos reales: E1.63 `review-advisory-correction` → E1.64 `idd-config-in-diff` → E1.65 `counterproof-declared-docs` → E1.66 `first-gate-turn-fence` → E1.67 `check-path-scope` → E1.68 `build-scripts-declared` → E1.69 `impact-raise` → E1.70 `fitness-baseline-failing`. Desde el 2026-11-16, por delante de 4c2, E1.70 y los lotes que quedan, van los ítems de la comparativa con gentle-ai: E1.75 `open-facts-by-risk` → E1.76 `counterproof-editable-install` → E1.51 `open-change-nudge` → E1.77 `change-request-log` → E1.78 `docs-figures-drift` → E1.98 `own-skills` → E1.79 `risk-level` → E1.80 `claude-mod-companion` → E1.81 `claude-mod-change-band`.
 5. **F. Setup sin supervisión**, detrás del bloque C y antes del banco, porque son defectos y huecos del harness: E1.177 `inspection-failure-deny` → E1.178 `redaction-fail-closed` → E1.179 `hook-git-hardening` → E1.180 `irreversible-command-rules` → E1.181 `project-destructive-commands` → E1.182 `secret-guard-readers-names` → E1.183 `hooks-observed-evidence` → E1.184 `cloud-session-probe` → E1.185 `cloud-session-readiness` → E1.186 `auto-host-denials` → E1.187 `auto-brief-and-queue` → E1.188 `review-project-guidance` → E1.189 `check-duration-and-quality` → E1.190 `pr-body-from-state` → E1.191 `plain-rules-outside-sdd` → E1.192 `rule-reasons` → E1.193 `context-budget-listings` → E1.194 `guard-small-fixes` → E1.195 `repo-own-setup`. Sus cuatro primeros ítems, E1.173 a E1.176, van en la cabeza del bloque C.
 6. **D. Banco, todo junto.** E4.14 `bench-validation-readiness` (con el doble conteo) → E4.20 `bench-token-remeasure` → corrida de validación de E4.6 en Claude y agy → medición de E4.10 en `todo-spa` y `receta-spa` → E4.4, recalculando antes su premisa → lo que queda de E4.13 `worker-delegation` (el worker que construye se adelantó el 2026-12-08, con el modelo de la sesión y sin depender de E4.4): la oferta de tiers, solo si E4.4 da evidencia (decisión del usuario del 2026-10-22); la superficie de edición de R5, E1.85 y E1.87 pasaron al bloque C el 2026-12-17 → E1.86 `claude-mod-context-brake`, aparcado hasta que E4.13 decida el umbral de contexto para delegar → E4.11 `workspace-root-resolution`, al final de la cola.
 
@@ -504,6 +520,8 @@ E1.173 a E1.195 entraron el 2026-12-19 con la [auditoría del 2026-12-19](../ana
 - El resto, E1.177 a E1.195, va detrás del bloque C y antes del bloque D, en el orden de su ficha: primero el guard, luego la nube, `ospec auto`, la comprobación y la revisión, las instrucciones y el propio repositorio.
 - La nube entra con una sonda: E1.184 `cloud-session-probe` mide qué carga de ospec una sesión en la nube, y E1.185 `cloud-session-readiness` toma de ella su alcance.
 - Lo del propio repositorio va en E1.195 `repo-own-setup`, que cierra el bloque; lo que depende de GitHub (la publicación, la rama `release` y los entornos) amplía E1.28, que sigue esperando a E1.30.
+
+El 2026-12-20, tras E1.174, se eligió la [opción C de resiliencia de las delegaciones](../analysis/2026-12-20-resiliencia-del-harness.md#el-caso-de-e1174). E1.201–E1.203 se adelantan por las incidencias de Codex. E1.196–E1.200 y E4.21 cubren los problemas compartidos tras E1.176. Se mantienen los tramos aparcados el 17 de diciembre, incluidos los de E1.111. La excepción documentada en E1.174 no se incorpora al protocolo.
 
 El 2026-11-24, al entregar ese cambio del roadmap, el usuario pidió revisar antes de E1.108 cuándo se hacen varios commits, cuántas PR entran en una versión y qué PR publica. Lo hace el cambio `release-shipped-changes`: `delivery.release` pasa a `batched`, y solo la PR que cambia lo que el plugin entrega lleva el commit de release, con todo lo fusionado desde la versión anterior. E1.108 lo necesita para que una ejecución de varios cambios no publique una versión por cambio.
 
@@ -651,7 +669,10 @@ B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
    ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.143 ─ E1.79 ─ E1.94 ─ E1.156 ─ E1.80 ─ E1.81
-   ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.157 ─ E1.158 ─ E1.159 ─ E1.160 ─ E1.173 ─ E1.174 ─ E1.175 ─ E1.176 ─ E1.161 ─ E1.166 ─ E1.167 ─ E1.168 ─ E1.169
+   ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.157 ─ E1.158 ─ E1.159 ─ E1.160 ─ E1.173 ─ E1.174
+   ─ E1.201 (C1) ─ E1.202 (C2) ─ E1.203 (C3) ─ E1.175 ─ E1.176
+G: E1.196 ─ E1.197 ─ E1.198 ─ E1.199 ─ E1.200 ─ E4.21
+C: E1.161 ─ E1.166 ─ E1.167 ─ E1.168 ─ E1.169
    ─ E1.83 ─ E1.84 ─ E3.7 ─ E3.10 ─ E1.54 ─ E1.88 ─ E1.154 ─ E1.162 ─ E1.163 ─ E1.164 ─ E1.165
 F: E1.177 ─ E1.178 ─ E1.179 ─ E1.180 ─ E1.181 ─ E1.182 ─ E1.183 ─ E1.184 (sonda) ─ E1.185 ─ E1.186 ─ E1.187 ─ E1.188 ─ E1.189 ─ E1.190 ─ E1.191 ─ E1.192 ─ E1.193 ─ E1.194 ─ E1.195
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
@@ -1355,6 +1376,7 @@ Origen y evidencia: [auditoría del 2026-10-25](../analysis/2026-10-25-auditoria
 
 ### E1.52 — `review-frozen-tree`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Comprobar la identidad del árbol y la procedencia del recibo. E1.199 trata la falta de cobertura. La ausencia de recibo por sí sola no prueba que el rol nunca arrancara.
 - **Problema:**
   - El revisor de confianza lee el árbol vivo aunque la petición esté congelada.
   - Una review sin recibo se acepta como `relayed` con un aviso (`scripts/lib/idd-review.js`): en la auditoría, un JSON inventado con el `request_digest` copiado quedó `approved`.
@@ -2100,6 +2122,7 @@ E1.107 a E1.110 salen del [análisis del 2026-11-24](../analysis/2026-11-24-modo
 
 ### E1.111 — `auto-run-permission-policy`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Cuando se reabra cada tramo, distinguir qué denegó el guard y qué denegó el host. Reutilizar la matriz de E1.197. C3 no reactiva los tramos aparcados.
 - **Problema:** lo que hace cada host de `ospec auto` con las reglas de ospec cambia. En Antigravity sin `--mode auto`, una orden de `ASK_RULES` se ejecuta sin preguntar; en Codex los hooks de ospec no corren hasta aprobarlos en `/hooks`, y en Claude Code, Cursor y OpenCode está sin verificar. El usuario pidió el 2026-11-27 que la ejecución no pregunte cada orden, que lo denegado nunca corra y que lo crítico pregunte.
 - **Depende de:** E1.110.
 - **Alcance:** la misma política en todos los hosts de `ospec auto`. Una orden de `DENY_RULES` nunca corre. Una de `ASK_RULES`, o la lectura de un secreto, nunca corre sola: la ejecución para como `blocked` con la orden y su motivo, y `ospec auto resume --answer` lleva la respuesta del usuario. El resto corre sin preguntar. Cada host se verifica en vivo, Codex con los hooks aprobados y sin aprobar.
@@ -2854,6 +2877,7 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.161 — `auto-claude-guard-check`
 
+- **Orden.** El bloque C se retoma aquí después de E4.21.
 - **Origen:** [análisis del 2026-12-18](../analysis/2026-12-18-rethinking-claude-code-best-practices.md), 4.2.
 - **Problema:** antes de lanzar, `scripts/lib/auto-conductor.js` pregunta al host si el guard de ospec está cargado. Cursor, OpenCode y Antigravity lo responden con `guardRefusal`; el host de Claude no lo define, así que una ejecución con el plugin desactivado corre con `--permission-mode auto` y sin el guard.
 - **Garantía que protege:** una ejecución automática no corre sin el guard que la limita (E1.111).
@@ -2874,6 +2898,7 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.163 — `auto-sandbox`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Comunicar a E1.197 las operaciones incompatibles que se hayan comprobado en el aislamiento del host, con el alcance de la sonda.
 - **Origen:** [análisis del 2026-12-18](../analysis/2026-12-18-rethinking-claude-code-best-practices.md), 4.2.
 - **Problema:** `ospec auto` con Claude solo tiene el clasificador del modo `auto`; ningún sandbox acota lo que un turno puede tocar fuera del proyecto. Solo Codex trabaja en `workspace-write`.
 - **Alcance:** lanzar cada turno en el sandbox del host donde exista, con el proyecto y el CLI de ospec dentro; donde no exista, `ospec auto status` lo dice. Antigravity sigue avisando de que su sandbox de terminal bloquea el CLI.
@@ -2921,6 +2946,7 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.168 — `explorer-full-brief`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** La v2.219.5 ya conserva las peticiones dependientes del contexto en la sesión principal (ADR 0020). Probar por separado las URL y acotar el trabajo a lo que siga sin cubrir.
 - **Origen:** fricción del 2026-12-18, ya vista el 2026-12-10 ([análisis del 2026-12-18](../analysis/2026-12-18-rethinking-claude-code-best-practices.md), 5).
 - **Problema:** `idd-explorer` recibe solo la petición literal y herramientas de lectura. Con una URL o con una petición que remite a la conversación («convierte estos puntos») no sabe qué leer, y la lectura vuelve al hilo principal.
 - **Alcance:** el encargo del explorador lleva lo que la conversación ya fijó y el contenido de las URL que cita la petición, o el CLI deja de mandar explorar cuando la petición no se basta sola.
@@ -2976,7 +3002,7 @@ Estos ítems salen de la [auditoría del 2026-12-19](../analysis/2026-12-19-audi
 | Orquestar | `ospec auto` y las sesiones en la nube | E1.184 a E1.187 |
 | Guiar paso a paso | Instrucciones llanas, con su motivo y dentro del presupuesto | E1.191 a E1.193 |
 
-E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.194 recoge los defectos pequeños y E1.195, el propio repositorio. Las prácticas se citan como P1 a P125, en el orden del artículo.
+E1.173 y E1.174 ya se entregaron. Tras [C1–C3](#codex-c1) van E1.175 y E1.176, antes del bloque G. El resto del bloque F sigue detrás del bloque C. E1.194 recoge los defectos pequeños y E1.195, el propio repositorio. Las prácticas se citan como P1 a P125, en el orden del artículo.
 
 ### E1.173 — `hook-launch-fail-closed`
 
@@ -3016,7 +3042,7 @@ E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.19
 - **Targets:** los 7, en el CLI.
 - **Hechos abiertos:** qué se hace con un runner que no se reconoce, que hoy pasa: seguir pasando con un aviso en `close`, o pedir que el proyecto lo declare. Un check que no es de tests, como un lint o un build, no lleva cuenta y sigue valiendo.
 - **Hecho cuando:** un check cuya salida es `[no test files]`, «No tests found» o `pass 0` con omitidos no satisface `checks-pass`, y `ospec check` dice por qué; un lint que sale con 0 sigue valiendo.
-- **Depende de:** E1.174.
+- **Depende de:** E1.174. Se ejecuta tras E1.203, que cierra los cambios exclusivos de Codex.
 
 ### E1.176 — `pair-evidence-tree-bound`
 
@@ -3030,7 +3056,7 @@ E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.19
 - **Targets:** los 7, en el CLI.
 - **Hechos abiertos:** reabrir el par o repetir la contraprueba, con el coste que mide E4.14; si un cambio que solo da formato al test lo reabre; qué cuenta como error de carga en cada lenguaje.
 - **Hecho cuando:** editar el test de reproducción después del verde reabre `repro-test` en el siguiente `ospec check`; un repro cuyo rojo en la base es solo un import fallido sale con su aviso en `close`.
-- **Depende de:** E1.175. Va por delante de E1.161.
+- **Depende de:** E1.175. Le sigue el [bloque G](#resiliencia-de-las-delegaciones).
 
 ### E1.177 — `inspection-failure-deny`
 
@@ -3111,6 +3137,7 @@ E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.19
 
 ### E1.183 — `hooks-observed-evidence`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Aportar a E1.197 la observación de hooks en la sesión. Mantener separada la comprobación de instalación de `doctor`.
 - **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2 (P73 y P81).
 - **Problema:** ninguna orden dice que la sesión corre sin los hooks de ospec. Las únicas pistas son `user-unverified` (`scripts/lib/turn-fence.js:113-123`) y `relayed` (`scripts/lib/idd-review.js:418-422`). `ospec doctor` mira la instalación, no si esta sesión cargó los hooks, y E1.161 solo mira antes de lanzar `ospec auto`. En un hilo de un Project, en una sesión en la nube sin el plugin o con el plugin desactivado, la lectura de secretos, las órdenes denegadas y la atribución quedan sin control y nada lo registra.
 - **Garantía que protege:** el cierre por evidencia (principio 3): la evidencia dice bajo qué controles se produjo.
@@ -3153,6 +3180,7 @@ E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.19
 
 ### E1.186 — `auto-host-denials`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Usar la etapa y la causa de E1.196 en los hosts que las comuniquen. Conservar como desconocido lo que la transcripción no permita atribuir.
 - **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.4 (P16).
 - **Problema:** con Claude Code, cada turno corre en modo `auto` y el clasificador del host puede denegar una llamada. El resumen del turno no lee esas denegaciones (`scripts/lib/headless-session.js:63-99`) y el bloqueo `permission` solo lee las peticiones del guard de ospec (`scripts/lib/auto-conductor.js:302-303`). La ejecución termina en `failed no-progress` tras dos turnos (`:529-534`), sin decir qué se denegó, y `--allow` no lo desbloquea, porque solo llega al guard propio.
 - **Garantía que protege:** una ejecución automática para con su causa (E1.108 y E1.111).
@@ -3174,6 +3202,7 @@ E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.19
 
 ### E1.188 — `review-project-guidance`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Incluir en la guía de la base los requisitos defensivos del proyecto cuando existan. La cobertura de C2 seguirá limitada a lo comprobado, sin rebajar el contrato común.
 - **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.5 (P99 y P110).
 - **Problema:** la petición del revisor lleva rutas, el pedido, el digest y el contrato (`scripts/lib/idd-review.js:258-274`). `skills/_shared/review-judgment.md:7` habla de unos «Project Standards» que IDD no inyecta, así que el revisor no sabe qué significa fallar en ese proyecto. Las rutas revisadas son todo el diff, lockfiles y ficheros generados incluidos (`scripts/ospec.js:1711-1717`).
 - **Garantía que protege:** el review independiente con hallazgos congelados (principio 8), y que un cambio no edite las reglas con las que se le revisa.
@@ -3188,6 +3217,7 @@ E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.19
 
 ### E1.189 — `check-duration-and-quality`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Reutilizar las duraciones en el diagnóstico de E1.200. Una espera larga por sí sola no identifica el motivo de un bloqueo.
 - **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.5 (P68, P71 y P82).
 - **Problema:** `skills/idd/references/checks.md` no dice qué se le pide a un check, y el código que los propone tampoco (`scripts/lib/idd-checks-config.js:32-43`). El run no guarda su duración (`scripts/ospec.js:773-775`) y los checks corren sin plazo (`:1089` y `:1211`). Un check lento se paga en cada `ospec check` sin que nadie lo vea, y el único remedio, `paths:`, hay que conocerlo.
 - **Fila y garantía:** «Obligaciones comprobadas por código»: el check es lo que decide el cierre, así que su calidad cuenta.
@@ -3258,6 +3288,7 @@ E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.19
 
 ### E1.195 — `repo-own-setup`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Revisar con el mantenedor qué fallos locales de este repositorio exigen una decisión y cuáles admiten corrección directa. Hasta entonces rige `AGENTS.md`.
 - **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.7.
 - **Problema:** el propio repositorio no aplica varias de las prácticas que ospec pide a los demás. `AGENTS.md` pesa 12 764 B y el 87 % es procedimiento de entrega y de release, que el artículo manda a una skill o a un documento bajo demanda. `checks:` solo declara `node scripts/check.js`, así que un cambio en `internal/` cierra sin que su evidencia haya corrido Go. `check.js` anota la falta de `claude` y pasa (`scripts/check.js:376-379`), y el primer fallo de fase aborta las demás (`:401-406`). Y sus sesiones en la nube arrancan sin el flujo, porque no hay router de proyecto.
 - **Alcance:**
@@ -3269,6 +3300,71 @@ E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.19
 - **Hechos abiertos:** si los hosts distintos de Claude Code cargan `AGENTS.md` en cada sesión, que decide cuánto ahorra moverlo; si mover el orden abre `checks-changed`, porque toca `idd/config.yaml`.
 - **Hecho cuando:** `AGENTS.md` pesa unos 2 KB, `ospec team` imprime el orden desde `docs/delivery.md` y `manifest-sync` pasa; la evidencia de un cambio en `internal/` incluye un run de Go; el job de Linux falla si `claude` no está.
 - **Depende de:** E1.194, y de E1.185 para el router de proyecto. Lo que depende de GitHub está en E1.28. Cierra el bloque F.
+
+<a id="codex-c1"></a>
+
+### Delegaciones en Codex (C1–C3)
+
+El [análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#cambios-exclusivos-de-codex) identifica tres mejoras locales tras E1.174. Se entregan en este orden, antes de E1.175. Cada una debe probar el comportamiento de Marketplace y de la instalación nativa según las señales que ofrece cada vía. Comprobar los siete destinos generados, con los otros seis intactos, sin ampliar el contexto permanente ni cambiar el esquema de IDD o añadir dependencias externas.
+
+### E1.201 — `codex-role-result-validation` (C1)
+
+- **Problema.** En el [caso de E1.174](../analysis/2026-12-20-resiliencia-del-harness.md#el-caso-de-e1174), el proceso salió con `0` y la revisión quedó incompleta.
+- **Garantía.** El adaptador solo entrega resultados utilizables al CLI. La aprobación sigue en IDD.
+- **Alcance.** Clasificar la salida según el contrato del rol. Separar diagnósticos de resultados y conservar la distinción entre fallo previo y posterior al lanzamiento. En la vía nativa, declarar qué puede observar la sesión sin el lanzador.
+- **Hecho cuando** una salida vacía, un resultado malformado y un informe parcial con salida `0` se distinguen y ninguno se ofrece como evidencia. Una revisión completa sin hallazgos llega intacta al CLI. No se repite el rol.
+
+### E1.202 — `codex-review-capability-contract` (C2)
+
+- **Orden.** Tras E1.201. Ampliar la pauta de v2.219.3 en `review-trust` y en las correcciones de confianza de `review-correction`.
+- **Garantía.** Leer todas las rutas no acredita por sí solo la cobertura de las obligaciones.
+- **Alcance.** Distinguir los requisitos defensivos explícitos, las referencias comprobadas y las obligaciones pendientes. Conservar el alcance exigible, la independencia del revisor y los identificadores y criterios congelados en una corrección.
+- **Hecho cuando** las pruebas de ambos roles distinguen cobertura completa y parcial. Con cobertura parcial se comunica el límite y lo pendiente fuera del contrato de aprobación. Con cobertura completa se conserva el contrato vigente. Los otros roles no reciben estas instrucciones.
+
+### E1.203 — `codex-delegation-diagnostics` (C3)
+
+- **Orden.** Tras E1.202. A continuación se retoma E1.175.
+- **Garantía.** Solo un bloqueo confirmado antes de arrancar deja pendiente el primer lanzamiento. Un fallo posterior no autoriza a repetir la revisión.
+- **Alcance.** Reutilizar catálogo, perfil, sonda del aislamiento y de entrada estándar, plazo y comprobación de la instalación. Agrupar diagnósticos afines y conservar la consulta obligatoria del catálogo al lanzar. Un rechazo anterior al lanzador solo lo puede comunicar la sesión que lo observó.
+- **Hecho cuando** las pruebas distinguen denegación previa, fallo de sonda, plazo vencido y retirada de la instalación. Distinguir autenticación y conectividad solo con datos suficientes. Cada caso informa de la etapa, de si arrancó el rol y de la condición para avanzar o la incertidumbre que lo impide.
+
+<a id="resiliencia-de-las-delegaciones"></a>
+
+### Bloque G. Resiliencia de ejecución y recuperación
+
+El [análisis de las delegaciones](../analysis/2026-12-20-resiliencia-del-harness.md#contrato-compartido-y-recuperación) separa las observaciones del host de las decisiones del CLI. El bloque sigue a E1.176 y se mide en E4.21. Cubre los siete targets con las capacidades reales de cada uno. Los casos de C1–C3 sirven como primeras pruebas del contrato común. El [encaje con las fichas anteriores](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente) delimita qué se reutiliza sin adelantar los tramos aparcados.
+
+### E1.196 — `delegation-outcomes`
+
+- **Orden y garantía.** Abre G tras E1.176. Solo el CLI decide si un resultado satisface una obligación.
+- **Alcance.** Acordar un vocabulario común que distinga etapa y desenlace del proceso, integridad del resultado y estado de la evidencia. Registrar la causa observable y admitir que se desconozca. Definir la compatibilidad con los registros anteriores.
+- **Hecho cuando** el mismo corpus distingue un rol que no arrancó, un proceso en curso, un proceso terminado con cobertura parcial, un resultado válido pendiente de registro y una operación de desenlace desconocido. Ninguno equivale por sí mismo a una aprobación.
+
+### E1.197 — `host-capability-report`
+
+- **Orden y garantía.** Tras E1.196. Hacer visible lo que realmente puede acreditar cada host (principio 6).
+- **Alcance.** Separar lo declarado por el adaptador, lo observado en la sesión y lo comprobado para la operación. Reutilizar `ospec doctor` y coordinar la matriz con E1.111, E1.163 y E1.183. Consultar solo lo necesario para la tarea.
+- **Hecho cuando** la matriz de los siete targets indica fuente y alcance de cada dato. Una instalación detectada sin rastro de ejecución y una capacidad que el host no permite observar no se presentan como verificadas.
+
+### E1.198 — `delegation-recovery`
+
+- **Orden y garantía.** Tras E1.197. Reanudar desde el estado de IDD sin duplicar operaciones, perder trabajo ni crear un segundo registro autoritativo.
+- **Alcance.** Aplicar las [decisiones al reanudar](../analysis/2026-12-20-resiliencia-del-harness.md#decisiones-al-reanudar) según rol, etapa e identidad de la petición. Conservar las reglas de pausa, las decisiones vigentes y los límites del linaje.
+- **Hecho cuando** las pruebas cubren la interrupción de un trabajador con cambios locales, la denegación anterior al primer lanzamiento, un resultado íntegro antes y después del registro y dos sesiones concurrentes. Si el desenlace es desconocido, se exige reconciliación antes de actuar.
+
+### E1.199 — `incomplete-review-lifecycle`
+
+- **Orden y garantía.** Tras E1.198, en coordinación con E1.52. Mantener la revisión independiente y la corrección acotada del principio 8.
+- **Problema.** Una petición en `reviewing` puede volver a aparecer tras un informe parcial. El estado debe distinguir este caso de una petición aún sin ejecutar.
+- **Alcance.** Conservar candidato, generación, revisor, cobertura verificada y pendiente, causa, historial y presupuesto consumido. Distinguir la integridad del informe de la procedencia que acredita el recibo de E1.52.
+- **Hechos abiertos.** Qué transición admite el linaje antes de congelar hallazgos, cómo tratar una validación parcial y qué condición comprobable permite salir del bloqueo. Resolverlo como decisión arquitectónica antes de implementar.
+- **Hecho cuando** una revisión o validación parcial sigue identificada al cambiar de sesión. No aprueba, no restituye intentos y no habilita por sí misma la repetición, la sustitución del revisor ni el cierre. Los casos completos conservan su veredicto.
+
+### E1.200 — `execution-diagnostics`
+
+- **Orden y garantía.** Cierra G tras E1.199. El usuario puede retomar el trabajo sin reconstruir la conversación.
+- **Alcance.** Mostrar en `ospec next` y `ospec status` la operación, si empezó, la causa conocida o desconocida, qué se conserva y qué condición permitiría continuar. Reutilizar `user-decision` y `ospec auto alert` cuando correspondan. Coordinar con E1.186 y E1.189.
+- **Hecho cuando** ambas órdenes coinciden al reanudar desde otra sesión, sin proponer un despacho ya consumido ni pedir de nuevo una decisión vigente. El diagnóstico no incluye credenciales, conversaciones ni copias del código.
 
 ### El algoritmo: ciclo de descubrimiento guiado por huecos de decisión
 
@@ -3439,6 +3535,7 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
 
 ### E3.10 — `archive-retro`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Contar por separado las interrupciones de delegación, las denegaciones, las revisiones incompletas y las preguntas repetidas que consten en el archivo. Usar las categorías de E4.21 y señalar los datos ausentes.
 - **Origen:** [análisis del 2026-12-18](../analysis/2026-12-18-rethinking-claude-code-best-practices.md), 4.6.
 - **Problema:** las fricciones que se repiten solo salen cuando el usuario las nota o un proyecto audita su `idd/archive/` a mano, como en la auditoría de sinergia del 2026-11-11.
 - **Alcance:** una orden que mina `idd/archive/` y las PR del proyecto (gates abiertos varias veces, checks que fallan igual, retracciones, revisiones que bloquean) y propone una retro con lo que se repite, cada cierto número de cambios.
@@ -3757,6 +3854,7 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
 
 ### E4.18 — `review-detection-bench`
 
+- **[Resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#encaje-con-el-roadmap-existente).** Compartir con E4.21 los casos de control y las herramientas que sirvan a ambos bancos. Separar las cifras de detección de las de recuperación.
 - **Problema:** nadie ha medido la calidad de detección del revisor, ni la del de ospec ni la del de gentle-ai. La comparación del 2026-11-03 es de diseño, no de resultados.
 - **Garantía que protege:** que las mejoras del revisor (E1.50, E1.52, E1.59 y E1.60) se midan en vez de suponerse.
 - **Orden (2026-12-10):** en el bloque C, justo detrás de E1.52 y delante de E1.59, para que su corrida sea la línea base de las capas de revisión que vienen detrás; antes iba en el bloque D, después de ellas ([contraste del 2026-12-10](../analysis/2026-12-10-unhobbling-harnesses.md#42-capas-de-revisión-antes-de-su-medida)).
@@ -3795,6 +3893,15 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
 - **Depende de:** E4.14, que corrige el doble conteo de Claude; va justo detrás, en el bloque D.
 - **Alcance:** los seis escenarios de E4.2 frente a gentle-ai, con Haiku y la configuración por defecto de ospec, en Claude y en agy.
 - **Hecho cuando:** la fila tiene una cifra nueva por host, con el conteo corregido, la versión, las repeticiones y los defectos escapados de cada brazo.
+
+<a id="banco-de-resiliencia"></a>
+
+### E4.21 — `harness-resilience-bench`
+
+- **Orden.** Tras E1.200 y antes de retomar E1.161. E3.10 aprovechará sus categorías tras E3.7.
+- **Garantía.** Una interrupción no debe perder trabajo, duplicar una operación ni producir evidencia indebida. La calidad de detección se sigue midiendo en E4.18.
+- **Alcance.** Fijar el [corpus y los indicadores de resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#cómo-medir-el-resultado). Simular localmente el arranque, la terminación, la identidad y la reanudación. Reutilizar las herramientas de E4.18 donde proceda. Distinguir por host y versión los casos simulados, los observados en vivo y los pendientes.
+- **Hecho cuando** se publican entradas, resultados esperados y cifras reproducibles para el 100 % del corpus. Los contadores de evidencia parcial aceptada, revisiones duplicadas, reintentos indebidos, pérdida de trabajo, preguntas redundantes y bloqueos sin explicación deben estar a cero. Publicar por separado las causas desconocidas y las limitaciones de cada target.
 
 ## Etapa 5 — Plataforma por demanda
 

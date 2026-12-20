@@ -1,0 +1,75 @@
+{
+  "schema": "idd-state/v1",
+  "change": "harness-resilience-roadmap",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ok hagamos la C, persiste este analisis en docs y actualiza el roadmap, ademas haciendo referencias al documento de analisis en el roadmap",
+    "requested_at": "2026-12-20T22:56:27.529Z",
+    "kind": "docs",
+    "summary": "Documentar la resiliencia de las delegaciones y ordenar los cambios de Codex y el bloque G en el roadmap único",
+    "acceptance": "El análisis fechado recoge el caso E1.174, las entregas, los solapamientos, las garantías y las métricas de la opción C. El roadmap enlaza sus secciones y deja pendientes C1–C3 de Codex (E1.201–203), después E1.175 y E1.176, el bloque G común (E1.196–200) y el banco E4.21. Conserva E3.10 tras E3.7 y los tramos aparcados. Solo documentación."
+  },
+  "facts": {
+    "basis": "La opción C y el mensaje acotan la entrega a documentación en español. docs/roadmaps/README.md fija el roadmap único y docs/analysis para evidencia fechada. Las decisiones de implementación se reservan para las fichas futuras."
+  },
+  "plan": {
+    "paths": [
+      "docs/analysis/2026-12-20-resiliencia-del-harness.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1583
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T23:03:55.812Z",
+      "detail": {
+        "tree": "sha256:c9062118b9cd65d68e3f0d0444e1db81838b2467e9395c133374033320fa9f27",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "021bdeb2994ed4df5931e0a632bde2b393bf00f6",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b6ef24577e65e2c82aa726d2cfc3d8912042d3124060bae787731dfe205ee3ec",
+      "tree": "sha256:c9062118b9cd65d68e3f0d0444e1db81838b2467e9395c133374033320fa9f27",
+      "recorded_at": "2026-12-20T23:03:55.812Z",
+      "tests": 5649,
+      "tests_passed": 5643,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-20T23:03:55.907Z"
+}
