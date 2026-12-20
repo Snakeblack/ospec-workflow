@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.7] - 2026-12-20
+
 ### Fixed
-- Detectar la pérdida de la versión de Marketplace durante una delegación de Codex (F33) (codex-role-version-drift)
+- **Delegación en Codex Marketplace** (codex-role-version-drift). Si al terminar un rol falta el archivo `roles.json` de la versión que lo inició, el lanzador rechaza el resultado aunque el proceso indique éxito. Conserva los errores previos del proceso.
+- El aviso indica que se abra una sesión nueva y se comprueben `ospec status` y `git status` antes de continuar. El lanzador no repite el rol.
+
+**Verificación directa**: `node scripts/check.js` (5641 tests pasando, 0 fallos y 6 omitidos), contraprueba sobre la base y comprobaciones de arquitectura.
 
 ## [2.219.6] - 2026-12-20
 
