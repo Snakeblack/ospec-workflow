@@ -113,6 +113,8 @@ stop dispatch, check the CLI version, login and connection, then verify
 `--models` before proceeding. Never substitute a cached or bundled list.
 
 If the host denies launch or preflight fails, the role never started.
+On Linux the worker probe also checks stdin reaches EOF in its sandbox.
+If it fails, build in the main session and run all required checks there.
 Fix missing arguments locally. Respect host policy and keep the sandbox.
 Use the explorer and worker fallbacks above where allowed. After an execution
 failure or timeout, reconcile any partial work with `ospec next` and the tree.

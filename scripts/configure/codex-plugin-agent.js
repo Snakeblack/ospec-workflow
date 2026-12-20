@@ -135,10 +135,21 @@ function main(role, argv) {
   if (process.platform === "linux") {
     // A nested sandbox can fail before the role's first tool call. Probe it
     // locally without the task or a model request, keeping the role policy intact.
-    const probe = spawnSync(invocation.command, ["sandbox", "-c", 'sandbox_mode="read-only"', "--", "/bin/true"], {
+    // A worker can start processes yet hang on Git's --stdin when the
+    // sandbox denies shutdown(SHUT_WR). Exercise Node's actual input pipe.
+    const worker = role === "idd-worker";
+    const command = worker ? [process.execPath, "-e", `
+      const child = require("node:child_process").spawnSync(process.execPath,
+        ["-e", "process.stdout.write(require('node:fs').readFileSync(0))"],
+        { input: "probe", encoding: "utf8", timeout: 3000, killSignal: "SIGKILL" });
+      if (child.error || child.status !== 0 || child.stdout !== "probe") process.exit(1);
+    `] : ["/bin/true"];
+    const mode = worker ? roles[role].sandbox : "read-only";
+    const probe = spawnSync(invocation.command, ["sandbox", "-c", "sandbox_mode=" + JSON.stringify(mode), "--", ...command], {
       shell: false, stdio: "ignore", timeout: 10000, killSignal: "SIGKILL",
     });
     if (probe.error || probe.status !== 0) {
+      if (worker) throw new Error("Linux worker sandbox stdin preflight failed. Build in the main session");
       throw new Error("Linux sandbox preflight failed. Request host-approved execution " +
         "of bin/ospec-agent with its own sandbox intact.");
     }
