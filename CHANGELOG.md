@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.7] - 2026-12-20
+
 ### Fixed
-- Corregir la selección y el bloqueo de roles del plugin IDD de Codex (idd-external-block)
+- La sesión principal de Codex elige el modelo y el esfuerzo de cada tarea para el explorador, el trabajador y los seis revisores del marketplace. El lanzador exige ambos valores, comprueba los mínimos del perfil guardado y limita el esfuerzo a `xhigh` (idd-external-block).
+- El lanzador distingue un rol que no arrancó de uno que falló o agotó el plazo. Cuando se necesita una decisión para continuar, la sesión registra el motivo y la condición de reanudación. La revisión sigue pendiente.
+
+**Verificación directa**: `node scripts/check.js` (5622 tests pasando, 0 fallos y 6 omitidos), ocho comprobaciones de arquitectura, prueba del lanzamiento de ocho roles con CLI simulada e instalación y retirada en dos perfiles temporales con Codex CLI 0.179.0.
 
 ## [2.218.6] - 2026-12-20
 
