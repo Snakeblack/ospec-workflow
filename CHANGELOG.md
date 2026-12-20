@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Reducir interrupciones redundantes en Codex (F14) (codex-interruptions)
+
 ## [2.219.7] - 2026-12-20
 
 ### Fixed

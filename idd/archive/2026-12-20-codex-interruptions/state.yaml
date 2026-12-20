@@ -1,0 +1,379 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-interruptions",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-20T18:05:16.601Z",
+    "kind": "bug",
+    "summary": "Reducir interrupciones redundantes en Codex (F14)",
+    "acceptance": "La guía agrupa diagnósticos afines, distingue autorización técnica de decisión funcional y evita volver a preguntar lo ya resuelto. Conserva los permisos y las decisiones obligatorias ante bloqueos."
+  },
+  "facts": {
+    "open": [
+      "¿Dónde aplicar la pauta de F14?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/codex/README.md",
+      "scripts/configure/idd-protocol.test.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Aplicar la pauta al delegar en Codex, sin ampliar el contexto de arranque. Agrupar diagnósticos afines, reutilizar respuestas vigentes y separar permisos del host de decisiones funcionales y bloqueos obligatorios."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1556
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1557
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1557
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components generator, skills: ADR 0001, 0003, 0006, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1557
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "Se genera la guía desde su fuente canónica y se comprueba en todos los destinos."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI sigue decidiendo los gates y las obligaciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "Solo se reutilizan respuestas explícitas vigentes. La memoria no resuelve gates."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se conserva el runtime sin dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "No cambia el catálogo ni el vocabulario de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "Los perfiles y sus límites se mantienen."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La guía y su prueba funcionan sin conexión."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La prueba verifica la pauta en los siete destinos generados."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff solo orienta la comunicación. No introduce órdenes ni reglas de cálculo, y mantiene ospec next como fuente de gates.",
+      "recorded_at": "2026-12-20T18:09:54.060Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff no añade llamadas de red ni memoria. No modifica next, check ni close. Pasó el control automático del ADR 0006.",
+      "recorded_at": "2026-12-20T18:09:54.348Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Dónde aplicar la pauta de F14?",
+          "options": [
+            {
+              "label": "En la guía de delegación y documentación de Codex",
+              "why": "se consulta al delegar sin ampliar el contexto permanente."
+            },
+            {
+              "label": "En el arranque de Codex Marketplace y su documentación",
+              "why": "se aplica también fuera de la delegación a costa de contexto en cada sesión."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1556,
+      "answer": "¿Dónde aplicar la pauta de F14? → En la guía de delegación y documentación de Codex: se consulta al delegar sin ampliar el contexto permanente.",
+      "source": "user",
+      "resolved_at": "2026-12-20T18:05:53.881Z",
+      "resolved_turn": 1557
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T18:07:14.990Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "counterproof_skipped": "the diff changes no product code, only tests, test data, documentation or CI configuration, so the base runs the same product and its red would prove nothing"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T18:09:47.185Z",
+      "detail": {
+        "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+        "runs": [
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T18:09:47.185Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+        "fitness": [
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-20T18:09:54.617Z"
+    }
+  ],
+  "base": "8a28cacaafb424122c6547595c56de0a2f237d33",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/idd-protocol.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:18faf562693944b9b29ca1ff0d77cc5a052ef3bcfc5d20fcfcf2a84cc28a780f",
+      "recorded_at": "2026-12-20T18:06:30.490Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/idd-protocol.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:187f2fa976ca496e29e6faa38342a1953fcc4bbda7c400e3bd4d0d214a5b78ba",
+      "tree": "sha256:18faf562693944b9b29ca1ff0d77cc5a052ef3bcfc5d20fcfcf2a84cc28a780f",
+      "recorded_at": "2026-12-20T18:06:52.582Z",
+      "tests": 72,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/idd-protocol.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b877d5aa7eb751a9cc042d0874fafbb29b600478f6b24d930b134750486bc9c4",
+      "tree": "sha256:545819d092651781424f1d78bd9bd7a2c81b07b34717ddf33f09fccee5f04c4e",
+      "recorded_at": "2026-12-20T18:07:14.990Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9e44f1ea449e2bae0e7e067a465b7a1b48d84465cce6412928038dfe7fc878a8",
+      "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+      "recorded_at": "2026-12-20T18:09:47.185Z",
+      "tests": 5647,
+      "tests_passed": 5641,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a3539829d9d2a3b085324031becfe295d20a72a87aa910ab71ce38d05acfa145",
+      "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+      "recorded_at": "2026-12-20T18:09:47.185Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ae454a09a197ef23524e0082dd08e64d4cca626e520a79920923d1f4cfbdefb6",
+      "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+      "recorded_at": "2026-12-20T18:09:47.185Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+      "recorded_at": "2026-12-20T18:09:47.185Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0c5892494da18b1cfaa299fb307a16607b3549391aaab258acc426286c738d15",
+      "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+      "recorded_at": "2026-12-20T18:09:47.185Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6df6d108434fcd4282f856473d7cbb54b16e8f19cdb7826eacd801c3c29ba33f",
+      "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+      "recorded_at": "2026-12-20T18:09:47.185Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1b16f0bc9ad6a0ac07540f647bc364f5dac03997fc96a913552170cd66025ff8",
+      "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+      "recorded_at": "2026-12-20T18:09:47.185Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b78cdedd80b452d091a14f5c03012a7262c3b589dd59daacb773d569d003a5e8",
+      "tree": "sha256:ac1c25d28fce9da6e9fe3b797a67b27ae320ed6e7d5f610d1cfca2e4d79d640d",
+      "recorded_at": "2026-12-20T18:09:47.185Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-20T18:09:54.617Z"
+}
