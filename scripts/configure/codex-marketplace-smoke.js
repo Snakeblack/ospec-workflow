@@ -9,12 +9,17 @@ const { execFileSync } = require("node:child_process");
 const { buildCodexMarketplace } = require("./codex-marketplace.js");
 const { findCodexBin, resolveCodexInvocation } = require("./install-codex.js");
 
-function removeInstalled(plugin, installed, version, platform = process.platform) {
+function waitSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function removeInstalled(plugin, installed, version, platform = process.platform, wait = waitSync) {
   const remove = () => plugin("remove", "ospec-workflow@ospec-tools");
   try {
     remove();
   } catch (error) {
     if (platform !== "win32" || !/failed to detach plugin cache entry\b.*\(os error 5\)/.test(error.stderr)) throw error;
+    wait(1000);
     const entries = installed();
     if (entries.length !== 1 || entries[0].enabled !== true || entries[0].version !== version) throw error;
     remove();

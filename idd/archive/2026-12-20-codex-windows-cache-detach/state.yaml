@@ -1,0 +1,407 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-windows-cache-detach",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "corregir",
+    "requested_at": "2026-12-20T08:50:10.857Z",
+    "kind": "bug",
+    "summary": "Dar margen al liberar la caché del plugin temporal de Codex en Windows antes del único segundo intento de retirada.",
+    "acceptance": "En la prueba de marketplace de Windows, ante failed to detach plugin cache entry con os error 5, esperar 1000 ms, releer el inventario y repetir remove una sola vez si la misma versión sigue activa y es la única. Sin espera en éxito ni otros errores o plataformas. Conservar el fallo persistente y los controles finales del perfil. Sin cambios del instalador. Reproducir con reloj y bloqueo temporal simulados sin dormir en pruebas unitarias. Limitar a dos archivos y menos de 70 líneas de diff. Para la reproducción en entorno aislado se puede usar node --test --experimental-test-isolation=none --test-name-pattern=removal scripts/configure/codex-plugin-runtime.test.js. Si el host impide lanzar procesos o registrar comprobaciones, devolver el bloqueo y las ediciones."
+  },
+  "facts": {
+    "basis": "El registro de #675, job 156136863274, confirma dos errores de detach en scripts/configure/codex-marketplace-smoke.js:20 con 177 ms de separación. idd/archive/2026-12-20-codex-windows-session-checks/change.md:26 ya fija un único segundo intento y exige inventario y fallo persistente. El ajuste es interno de la prueba."
+  },
+  "plan": {
+    "paths": [
+      "scripts/configure/codex-marketplace-smoke.js",
+      "scripts/configure/codex-plugin-runtime.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener dos intentos como máximo. Solo ante el error transitorio específico de Windows se da un segundo de margen antes de volver a comprobar la misma versión activa. Inyectar la espera en el test para simular una caché ocupada y un cambio de inventario durante la espera."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1483
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1483
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1483
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1483
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "none",
+      "reason": "La prueba no modifica la generación de destinos."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La espera síncrona usa Atomics y SharedArrayBuffer sin dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "La retirada del plugin no consulta modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "No cambia los perfiles de agentes."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La espera es local y la prueba simula el reloj sin red."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "none",
+      "reason": "No cambia los artefactos generados para ningún destino."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisión estática del diff de los dos archivos. La espera usa Atomics.wait en memoria local y el test sustituye el reloj y el inventario. No se añaden llamadas de red ni consultas a memoria entre sesiones. El CLI, los hooks y las skills IDD conservan la lógica y los datos de decisión de next, check y close sin red ni memoria. No se ejecutaron check ni close para esta revisión.",
+      "recorded_at": "2026-12-20T08:55:05.996Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2",
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T08:51:28.865Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "counterproof_skipped": "the base 5a46a0b3896d cannot be mounted: Preparing worktree (detached HEAD 5a46a0b3)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T08:51:33.061Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-4",
+        "counterproof_skipped": "the base 5a46a0b3896d cannot be mounted: Preparing worktree (detached HEAD 5a46a0b3)"
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T08:55:36.259Z",
+      "detail": {
+        "red": "run-5",
+        "green": "run-6",
+        "counterproof": [
+          "run-7",
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T08:57:45.835Z",
+      "detail": {
+        "tree": "sha256:81c97c0076e316a1968796b29b3cb56f3ad4da8dac130aa4f62d351bcd2e0a45",
+        "runs": [
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T08:57:45.835Z",
+      "detail": {
+        "refs": [
+          "adr:0001 none",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity none"
+        ],
+        "records": [],
+        "tree": "sha256:81c97c0076e316a1968796b29b3cb56f3ad4da8dac130aa4f62d351bcd2e0a45",
+        "fitness": [
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-20T08:58:10.094Z"
+    }
+  ],
+  "base": "5a46a0b3896d01650ff7a780470fd3ac7dbe3e1a",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "/home/sn4ke/.codex/plugins/cache/ospec-tools/ospec-workflow/2.218.6/bin/node --test --experimental-test-isolation=none --test-name-pattern=removal scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:90d7ea5193729d188486eaa4602faee84100a168bc5374d59e03be3ed68fd92e",
+      "recorded_at": "2026-12-20T08:51:05.617Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern=removal scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:90d7ea5193729d188486eaa4602faee84100a168bc5374d59e03be3ed68fd92e",
+      "recorded_at": "2026-12-20T08:51:17.184Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern=removal scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:af2698389f4540ad86a22344467a4a9b9db60c88e96a5099c626de44e7a33519",
+      "recorded_at": "2026-12-20T08:51:28.865Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern=removal scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e8312f9b674910180732b69ff91ad87cb93beafabe2c6ab6db9fcb228d89807f",
+      "recorded_at": "2026-12-20T08:51:33.061Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=removal scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:c4d9ec7ab4cf60f11e4e1274129c9e00ad62113d87ba77a7f4c6c129b3a3b82e",
+      "tree": "sha256:2249dbe4903402efe663a057f81d7e1091a60f9e785a8b3431cfe8da9883a548",
+      "recorded_at": "2026-12-20T08:55:27.065Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=removal scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5249f7bfeb490f51c9bcf263737d83347f8636a4314b2e7fedad44a83bdc61a6",
+      "tree": "sha256:f4a4d859afd96b06a349226c88a54af13fd953981335bb812b77c0e08150fb89",
+      "recorded_at": "2026-12-20T08:55:36.259Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-7",
+        "run-8"
+      ]
+    },
+    {
+      "id": "run-7",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "5a46a0b3896d01650ff7a780470fd3ac7dbe3e1a",
+      "mount": "sha256:6770193ba63c0fb4b6de5489790605f21b67866a27da354e16d6d4758e486538",
+      "command": "node --test --test-name-pattern=removal scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f0408a720f02347c25e44ca18434230b6ed25c2ed620f27978d5352debba8af2",
+      "tree": "sha256:f4a4d859afd96b06a349226c88a54af13fd953981335bb812b77c0e08150fb89",
+      "recorded_at": "2026-12-20T08:55:36.259Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "5a46a0b3896d01650ff7a780470fd3ac7dbe3e1a",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=removal scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5480d07baae559d2216cc745f0f86df6ca41f89e7f426dfaf8a700fed6d833b5",
+      "tree": "sha256:f4a4d859afd96b06a349226c88a54af13fd953981335bb812b77c0e08150fb89",
+      "recorded_at": "2026-12-20T08:55:36.259Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:acdc9eedebd67764a53ac4b16f02f0566ad285ea3279f7b376d59339ea804317",
+      "tree": "sha256:81c97c0076e316a1968796b29b3cb56f3ad4da8dac130aa4f62d351bcd2e0a45",
+      "recorded_at": "2026-12-20T08:57:45.835Z",
+      "tests": 5628,
+      "tests_passed": 5622,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9cd89f08a48af51df90e8a45ec2aab10a17811ac8c01710984f9c18ba3307f22",
+      "tree": "sha256:81c97c0076e316a1968796b29b3cb56f3ad4da8dac130aa4f62d351bcd2e0a45",
+      "recorded_at": "2026-12-20T08:57:45.835Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:81c97c0076e316a1968796b29b3cb56f3ad4da8dac130aa4f62d351bcd2e0a45",
+      "recorded_at": "2026-12-20T08:57:45.835Z"
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:df7230c09c2cc9a0ad863eb8fe6ecd531876608686c56e8801140c135ee86af7",
+      "tree": "sha256:81c97c0076e316a1968796b29b3cb56f3ad4da8dac130aa4f62d351bcd2e0a45",
+      "recorded_at": "2026-12-20T08:57:45.835Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ce896c2e6580c4c6c774c4d90aa29ccf0ca6ea8d75025b256de856755253bf06",
+      "tree": "sha256:81c97c0076e316a1968796b29b3cb56f3ad4da8dac130aa4f62d351bcd2e0a45",
+      "recorded_at": "2026-12-20T08:57:45.835Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:38b437c1372421e7f720aff06398b8a558a93e75816941a835643c485a793e7c",
+      "tree": "sha256:81c97c0076e316a1968796b29b3cb56f3ad4da8dac130aa4f62d351bcd2e0a45",
+      "recorded_at": "2026-12-20T08:57:45.835Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:51c807a6eb3d47e5ac451bc46a303e903735c7d8710eae708680390228a10f33",
+      "tree": "sha256:81c97c0076e316a1968796b29b3cb56f3ad4da8dac130aa4f62d351bcd2e0a45",
+      "recorded_at": "2026-12-20T08:57:45.835Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "completes": "idd-external-block",
+  "closed_at": "2026-12-20T08:58:10.094Z"
+}
