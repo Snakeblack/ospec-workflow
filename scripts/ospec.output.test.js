@@ -468,7 +468,7 @@ test("[REQ-idd-034] with delegation: auto next without an open change names the 
   assert.strictEqual(next.next_step.action, "open-change");
   assert.strictEqual(next.delegation.agent, "idd-explorer");
   const text = ospec(root, "next").stdout;
-  assert.match(text, /^next: open a change with ospec record intent\nrun: ospec record intent [^\n]*\n(?:[^\n]*\n)*delegate: idd-explorer: in the main session, .*references\/delegation\.md.*only the user's request, word for word/);
+  assert.match(text, /^next: open a change with ospec record intent\nrun: ospec record intent [^\n]*\n(?:[^\n]*\n)*delegate: idd-explorer: in the main session, .*references\/delegation\.md.*skip the explorer and read in the main session.*only the user's request, word for word/);
 
   for (const config of [CHECKS, `delegation: off\n${CHECKS}`, `delegation: [auto\n${CHECKS}`]) {
     const plain = project(t, { checks: config }).root;

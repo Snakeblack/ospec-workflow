@@ -286,6 +286,8 @@ for (const target of Object.keys(ROUTERS)) {
       /build the rest in the main session and tell the user the worker stopped twice/,
       // The reading before a change (REQ-idd-034): the explorer reads, the
       // main session records and asks.
+      /If the request depends on prior context, skip the explorer and read in the main session/,
+      /a selected proposal or a previous CI failure/,
       /with the user's request word for word as the whole task, and nothing else/,
       /in at most 80 lines/,
       /Its return is kept nowhere: what counts is what you record/,

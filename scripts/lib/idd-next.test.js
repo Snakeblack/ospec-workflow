@@ -1015,7 +1015,7 @@ test("[REQ-idd-034] next hands the reading before a change to the explorer only 
   const result = nextForProject([], { projectFiles, delegation: "auto" });
   assert.deepStrictEqual(Object.keys(result.delegation), ["agent", "how"]);
   assert.strictEqual(result.delegation.agent, "idd-explorer");
-  for (const text of ["main session", "subagents", "references/delegation.md of the idd skill", "reading of rule 1", "only the user's request, word for word", "without rereading what it cites"]) {
+  for (const text of ["main session", "subagents", "references/delegation.md of the idd skill", "reading of rule 1", "if the request depends on prior context", "skip the explorer and read in the main session", "only the user's request, word for word", "without rereading what it cites"]) {
     assert.ok(result.delegation.how.includes(text), `how must say: ${text}`);
   }
   const { delegation, ...rest } = result;

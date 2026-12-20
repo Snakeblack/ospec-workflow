@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Evitar que el explorador pierda la propuesta elegida o el fallo de CI al recibir una respuesta breve (F16 y F30) (idd-explorer-context)
+
 ## [2.219.4] - 2026-12-20
 
 ### Fixed
