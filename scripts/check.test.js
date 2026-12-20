@@ -185,7 +185,11 @@ test("the deadline-bound tests leave the parallel phase and run after it, one fi
   ]);
 });
 
-for (const file of ["scripts/hooks/pre-tool-use-auto.test.js", "scripts/configure/codex-marketplace.test.js"]) {
+for (const file of [
+  "scripts/hooks/pre-tool-use-auto.test.js",
+  "scripts/configure/codex-marketplace.test.js",
+  "scripts/configure/codex-plugin-runtime.test.js",
+]) {
   test(`${file} runs once in the serial phase across four Windows shards`, () => {
     const files = listTestFiles();
     let count = 0;

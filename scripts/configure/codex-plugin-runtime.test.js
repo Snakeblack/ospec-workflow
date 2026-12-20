@@ -68,3 +68,41 @@ test("roles fail closed and prohibit nested reviews", () => {
   const worker = roleCommand("idd-worker", roles, null, root);
   assert.equal(worker[worker.indexOf("--sandbox") + 1], "workspace-write");
 });
+
+const { removeInstalled } = require("./codex-marketplace-smoke.js");
+
+test("Windows smoke removal retries once after confirming the same active version", () => {
+  const entry = { version: "1.0", enabled: true };
+  const denied = "failed to detach plugin cache entry: Access is denied. (os error 5)";
+  function attempt({ platform = "win32", stderr = denied, entries = [entry], persistent = false } = {}) {
+    const events = [];
+    const failure = Object.assign(new Error(denied), { stderr });
+    const plugin = (...args) => {
+      assert.deepEqual(args, ["remove", "ospec-workflow@ospec-tools"]);
+      events.push("remove");
+      if (persistent || events.length === 1) throw failure;
+    };
+    const installed = () => {
+      events.push("list");
+      return entries;
+    };
+    const run = () => removeInstalled(plugin, installed, entry.version, platform);
+    return { events, failure, run };
+  }
+  const retry = attempt();
+  retry.run();
+  assert.deepEqual(retry.events, ["remove", "list", "remove"]);
+  const persistent = attempt({ persistent: true });
+  assert.throws(persistent.run, error => error === persistent.failure);
+  assert.deepEqual(persistent.events, retry.events);
+  for (const options of [{ platform: "linux" }, { stderr: "other (os error 5)" }, { stderr: denied.replace("5", "50") }]) {
+    const result = attempt(options);
+    assert.throws(result.run, error => error === result.failure);
+    assert.deepEqual(result.events, ["remove"]);
+  }
+  for (const entries of [[], [entry, entry], [{ ...entry, enabled: false }], [{ ...entry, version: "2.0" }]]) {
+    const result = attempt({ entries });
+    assert.throws(result.run, error => error === result.failure);
+    assert.deepEqual(result.events, ["remove", "list"]);
+  }
+});
