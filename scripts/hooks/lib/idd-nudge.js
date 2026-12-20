@@ -183,6 +183,7 @@ function renderSteps(entries) {
 }
 
 function renderContext(entries) {
+  if (entries.every(({ action }) => action === "paused")) return `ospec: paused IDD changes:\n${renderSteps(entries)}`;
   return [
     "ospec: these IDD changes are open; their state is on disk and `ospec next --change <id>` gives each one's full next step:",
     renderSteps(entries),
@@ -218,9 +219,10 @@ async function sessionStartNudge({ workspace, input, entries, target, env = proc
     }
   }
   if (entries.length === 0 || (target === "cursor" && known)) return null;
+  const names = entries.map(({ change, action }) => `\`${change}\`${action === "paused" ? " (paused)" : ""}`);
   return {
     additionalContext: renderContext(entries),
-    systemMessage: `ospec: open IDD changes: ${entries.map(({ change }) => `\`${change}\``).join(", ")}.`,
+    systemMessage: `ospec: open IDD changes: ${names.join(", ")}.`,
   };
 }
 
@@ -230,7 +232,7 @@ async function sessionStartNudge({ workspace, input, entries, target, env = proc
  */
 async function stopNudge({ workspace, input, entries, env = process.env, run = runGit }) {
   if (disabled(env) || entries.length === 0 || continuationActive(input) || awaitingWake(input)) return null;
-  if (entries.some(({ gateOpen }) => gateOpen)) return null;
+  if (entries.some(({ gateOpen, action }) => gateOpen && action !== "paused")) return null;
   const pending = entries.filter(({ action }) => NUDGE_ACTIONS.has(action));
   if (pending.length === 0) return null;
   let fingerprint;

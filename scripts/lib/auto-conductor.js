@@ -487,6 +487,9 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     if (item.change) {
       const next = deps.ospec(["next", "--change", item.change]).json;
       const step = next?.next_step;
+      if (step?.action === "paused") {
+        return stopWith(root, run, "stopped", "change-paused", emit, `${item.change} is paused; resume it with ospec resume --change ${item.change}`);
+      }
       if (step?.action === "resolve-gate") {
         const decision = next.pending_decision;
         let cause = null;

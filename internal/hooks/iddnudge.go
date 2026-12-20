@@ -295,7 +295,10 @@ func renderNudgeSteps(entries []iddsession.Entry) string {
 	return strings.Join(lines, "\n")
 }
 
-func renderNudgeContext(entries []iddsession.Entry) string {
+func renderNudgeContext(entries []iddsession.Entry, allPaused bool) string {
+	if allPaused {
+		return "ospec: paused IDD changes:\n" + renderNudgeSteps(entries)
+	}
 	return strings.Join([]string{
 		"ospec: these IDD changes are open; their state is on disk and `ospec next --change <id>` gives each one's full next step:",
 		renderNudgeSteps(entries),
@@ -345,11 +348,18 @@ func sessionStartNudge(workspace string, input map[string]any, entries []iddsess
 		return nil
 	}
 	names := make([]string, 0, len(entries))
+	allPaused := true
 	for _, entry := range entries {
-		names = append(names, "`"+entry.Change+"`")
+		name := "`" + entry.Change + "`"
+		if entry.Action == "paused" {
+			name += " (paused)"
+		} else {
+			allPaused = false
+		}
+		names = append(names, name)
 	}
 	return &nudgeStart{
-		additionalContext: renderNudgeContext(entries),
+		additionalContext: renderNudgeContext(entries, allPaused),
 		systemMessage:     "ospec: open IDD changes: " + strings.Join(names, ", ") + ".",
 	}
 }
@@ -362,6 +372,9 @@ func stopNudge(workspace string, input map[string]any, entries []iddsession.Entr
 	}
 	var pending []iddsession.Entry
 	for _, entry := range entries {
+		if entry.Action == "paused" {
+			continue
+		}
 		if entry.GateOpen {
 			return "", ""
 		}

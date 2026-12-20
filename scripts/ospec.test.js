@@ -61,6 +61,126 @@ test("record intent opens the change, reports the next step and is idempotent", 
   assert.strictEqual(fs.readFileSync(file, "utf8"), before);
 });
 
+test("pause persists across sessions and manual checks until explicit resume", (t) => {
+  const { root } = project(t, { checks: "delegation: auto\nchecks:\n  test: node verify.js\n" });
+  const change = "fix-pagination";
+  const call = (command, ...args) => ospec(root, command, "--change", change, ...args, "--json").json;
+  assert.strictEqual(call("pause", "--reason", "later").error.code, "unknown-change");
+  ospec(root, ...OPEN_BUG);
+  call("signals", "--path", "src/pages.txt");
+  assert.strictEqual(call("pause", "--reason", " ").error.code, "reason-required");
+  const pause = { reason: "Wait for Friday", resume: "ospec resume --change fix-pagination" };
+  const step = { action: "paused", ...pause };
+  assert.deepStrictEqual(call("pause", "--reason", pause.reason).next.next_step, step);
+  assert.strictEqual(call("pause", "--reason", pause.reason).changed, false);
+  const next = ospec(root, "next", "--json").json;
+  assert.deepStrictEqual(next.next_step, step);
+  assert.strictEqual(next.delegation, undefined);
+  assert.deepStrictEqual(call("status").changes[0].pause, pause);
+  for (const command of ["status", "next"]) {
+    const text = ospec(root, command).stdout;
+    assert.match(text, /paused .*Wait for Friday.*ospec resume --change fix-pagination/);
+    assert.doesNotMatch(text, /^run:|delegate:/m);
+  }
+  writeFile(root, "src/pages.txt", "2");
+  const checked = call("check");
+  assert.strictEqual(checked.checks[0].exit_code, 0);
+  assert.deepStrictEqual(checked.next.next_step, step);
+  const { pause_reason, ...afterCheck } = stateOf(root, change);
+  assert.strictEqual(pause_reason, pause.reason);
+  assert.ok(afterCheck.evidence.length);
+  assert.strictEqual(call("resume").next.next_step.obligation, "repro-test");
+  assert.deepStrictEqual(stateOf(root, change), afterCheck);
+  assert.strictEqual(call("resume").changed, false);
+});
+
+test("interactive pause and resume leave the current auto item alone", (t) => {
+  const root = tempRoot(t);
+  ospec(root, ...OPEN_BUG);
+  const change = "fix-pagination";
+  const run = { schema: "ospec-auto-run/v1", id: "batch", status: "blocked", current: 0,
+    items: [{ text: "Fix pagination", change, status: "running" }] };
+  writeFile(root, ".ospec/auto/batch/run.json", JSON.stringify(run));
+  const before = stateOf(root, change);
+  for (const args of [["pause", "--reason", "later"], ["resume"]]) {
+    const result = ospec(root, ...args, "--change", change, "--json");
+    assert.strictEqual(result.code, 1);
+    assert.strictEqual(result.json.error?.code, "run-active");
+    assert.deepStrictEqual(stateOf(root, change), before);
+  }
+  const runningUnassigned = { schema: "ospec-auto-run/v1", id: "batch", status: "running", pid: process.pid, current: 0,
+    items: [{ text: "Fix pagination", change: null, status: "running" }] };
+  writeFile(root, ".ospec/auto/batch/run.json", JSON.stringify(runningUnassigned));
+  for (const args of [["pause", "--reason", "later"], ["resume"]]) {
+    const result = ospec(root, ...args, "--change", change, "--json");
+    assert.strictEqual(result.code, 1);
+    assert.strictEqual(result.json.error?.code, "run-active");
+    assert.deepStrictEqual(stateOf(root, change), before);
+  }
+  fs.rmSync(path.join(root, ".ospec", "auto"), { recursive: true, force: true });
+  const autoEnv = { ...process.env, OSPEC_AUTO_SESSION: path.join(root, ".ospec", "auto", "batch") };
+  for (const args of [["pause", "--reason", "later"], ["resume"]]) {
+    const result = ospecWith(autoEnv, root, ...args, "--change", change, "--json");
+    assert.strictEqual(result.code, 1);
+    assert.strictEqual(result.json.error?.code, "run-active");
+    assert.deepStrictEqual(stateOf(root, change), before);
+  }
+});
+
+test("ospec auto resume refuses a paused change and text output escapes C1 and BiDi controls", (t) => {
+  const root = tempRoot(t);
+  ospec(root, ...OPEN_BUG);
+  const change = "fix-pagination";
+  ospec(root, "record", "gate", "--change", change, "--gate", "irreversible-operation", "--open", "--reason", "Drops table");
+  const tricky = "wait\u009b31m\u009dtitle\u007f\u202espoof\u2066end";
+  ospec(root, "pause", "--change", change, "--reason", tricky);
+  for (const command of ["status", "next"]) {
+    const text = ospec(root, command).stdout;
+    assert.doesNotMatch(text, /[\u007f-\u009f\u202e\u2066]/);
+    assert.match(text, /\\u009b31m\\u009dtitle\\u007f\\u202espoof\\u2066end/);
+  }
+  assert.strictEqual(ospec(root, "status", "--json").json.changes[0].pause.reason, tricky);
+  for (const run of [
+    { schema: "ospec-auto-run/v1", id: "batch-stopped", host: "claude", status: "stopped", current: 0,
+      items: [{ text: "Fix pagination", change, status: "running" }] },
+    { schema: "ospec-auto-run/v1", id: "batch-failed", host: "claude", status: "failed", current: 0,
+      items: [{ text: "Fix pagination", change: null, status: "running" }] },
+  ]) {
+    const runFile = `.ospec/auto/${run.id}/run.json`;
+    const serialized = JSON.stringify(run);
+    writeFile(root, runFile, serialized);
+    const resumed = ospec(root, "auto", "resume", "--run", run.id, "--json");
+    assert.strictEqual(resumed.code, 1);
+    assert.strictEqual(resumed.json.error?.code, "change-paused");
+    assert.match(resumed.json.error.how, /ospec resume --change fix-pagination/);
+    const resumedText = ospec(root, "auto", "resume", "--run", run.id);
+    assert.strictEqual(resumedText.code, 1);
+    assert.match(resumedText.stderr, /\(change-paused\)[\s\S]*ospec resume --change fix-pagination/);
+    assert.strictEqual(fs.readFileSync(path.join(root, runFile), "utf8"), serialized);
+  }
+  const resumedChange = ospec(root, "resume", "--change", change, "--json");
+  assert.strictEqual(resumedChange.code, 0);
+  assertGateStep(resumedChange.json.next.next_step, "irreversible-operation");
+});
+
+test("project next lists pauses separately and resume restores the same gate", (t) => {
+  const root = tempRoot(t);
+  ospec(root, ...OPEN_BUG);
+  ospec(root, ...OPEN_DOCS);
+  const id = "fix-pagination";
+  const gate = ospec(root, "record", "gate", "--change", id, "--gate", "user-decision", "--open", "--reason", "Which date?", "--json").json.next;
+  ospec(root, "pause", "--change", id, "--reason", "later");
+  const mixed = ospec(root, "next", "--json").json;
+  assert.deepStrictEqual(mixed.next_step.changes, ["fix-readme"]);
+  assert.strictEqual(mixed.paused[0].change, id);
+  assert.strictEqual(ospec(root, "next", "--change", id, "--json").json.pending_decision, undefined);
+  ospec(root, "pause", "--change", "fix-readme", "--reason", "tomorrow");
+  const all = ospec(root, "next", "--json").json;
+  assert.deepStrictEqual(all.next_step, { action: "paused" });
+  assert.strictEqual(all.paused.length, 2);
+  assert.deepStrictEqual(ospec(root, "resume", "--change", id, "--json").json.next, gate);
+});
+
 test("signals, gates and refused withdrawals flow through record", (t) => {
   const root = tempRoot(t);
   ospec(root, ...OPEN_BUG);
@@ -202,7 +322,7 @@ test("a usage error prints only the usage lines of its subcommand", (t) => {
   assert.strictEqual(unknown.code, 2);
   assert.strictEqual(
     unknown.stderr,
-    "ospec: unknown command: frobnicate (usage)\ncommands: status, next, record, signals, check, run, review, close, abandon, auto, doctor, registry, router, team, snapshot, content, foundation\n",
+    "ospec: unknown command: frobnicate (usage)\ncommands: status, next, pause, resume, record, signals, check, run, review, close, abandon, auto, doctor, registry, router, team, snapshot, content, foundation\n",
   );
 
   const intent = ospec(root, "record", "intent", "--json");

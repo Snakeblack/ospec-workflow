@@ -146,8 +146,9 @@ type State struct {
 	Facts *struct {
 		Coverage json.RawMessage `json:"coverage"`
 	} `json:"facts"`
-	Plan    json.RawMessage `json:"plan"`
-	Signals []*struct {
+	PauseReason json.RawMessage `json:"pause_reason"`
+	Plan        json.RawMessage `json:"plan"`
+	Signals     []*struct {
 		ID     string `json:"id"`
 		Reason string `json:"reason"`
 		Source string `json:"source"`
@@ -288,6 +289,12 @@ func validPlan(raw json.RawMessage) bool {
 func (s *State) valid(id string) bool {
 	if s.Schema != stateSchema || s.Mode != "idd" || s.Change != id || s.Status != "open" || s.Intent == nil || !validPlan(s.Plan) {
 		return false
+	}
+	if len(s.PauseReason) > 0 {
+		var reason string
+		if json.Unmarshal(s.PauseReason, &reason) != nil || strings.TrimSpace(reason) == "" {
+			return false
+		}
 	}
 	for _, signal := range s.Signals {
 		if signal == nil || !signalIDs[signal.ID] || !signalSources[signal.Source] || signal.Reason == "" {
@@ -475,6 +482,9 @@ func (s *State) owesQuestion() bool {
 // StepAction is the action of nextForChange of idd-next.js for an open
 // change (E1.51).
 func StepAction(s *State, hasChecks bool) string {
+	if len(s.PauseReason) > 0 {
+		return "paused"
+	}
 	if s.owesQuestion() {
 		return "ask-open-facts"
 	}
@@ -520,6 +530,8 @@ func (s *State) answerWayOut(obligation string) string {
 func DescribeStep(s *State, hasChecks bool) string {
 	change := s.Change
 	switch StepAction(s, hasChecks) {
+	case "paused":
+		return "Paused. Wait for the user's explicit request before running `ospec resume --change " + change + "`."
 	case "resolve-gate":
 		return "Resolve the `" + s.OpenGates()[0] + "` gate with the user: `ospec next --change " + change + "` shows what to ask."
 	case "declare-plan":

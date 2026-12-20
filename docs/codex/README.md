@@ -24,6 +24,14 @@ El plugin solo ofrece IDD. Aunque el proyecto tenga una carpeta `openspec/`, los
 
 Para actualizar el catálogo ejecuta `codex plugin marketplace upgrade ospec-tools` y vuelve a instalar el plugin desde Codex. Para retirarlo ejecuta `codex plugin remove ospec-workflow@ospec-tools`.
 
+### Pausar un cambio entre sesiones
+
+Usa `ospec pause --change <id> --reason "<motivo>"` para dejar un cambio interactivo abierto sin que `Stop` pida continuarlo. `SessionStart` identifica la pausa. Puedes ver el motivo con `ospec status` o `ospec next --change <id>` y ejecutar `ospec check --change <id>` sin reactivar los avisos.
+
+`ospec resume --change <id>` muestra el paso actual y conserva las decisiones, las evidencias y los intentos de revisión. La pausa se limita a ese cambio y árbol de trabajo. Las ejecuciones automáticas se reanudan con `ospec auto resume`.
+
+Si vas a volver a una versión anterior, reanuda primero los cambios pausados. La versión 2.218.7 no reconoce `pause_reason` mientras la pausa está activa. Los cambios sin pausa conservan el formato anterior.
+
 ### Elección y ejecución de roles
 
 La sesión principal elige modelo y esfuerzo en cada tarea del explorador, el worker y los seis revisores. Antes de lanzarlos comunica en una línea el rol, el modelo, el esfuerzo y el motivo. El perfil predeterminado `inferido` deja la elección a la sesión según la tarea, el riesgo, los límites de seguridad, contratos y datos, la complejidad, la paridad y el alcance.

@@ -136,6 +136,8 @@ evidence: run `ospec next --change <id>` and act on what it says. The
 evidence, the pending obligations and the question of an open gate come from
 the state, never from the worker's summary. Tell the user the risks it names.
 
+- `paused`: wait for the user's explicit request to resume the change. Do
+  not retry a worker or dispatch a reviewer while paused.
 - `resolve-gate`: ask the user as Gates says and resolve it.
 - `trust-review`: run the review yourself, as rule 5 says.
 - `close`, or `living-doc` with `ospec close` as its command: rule 8.

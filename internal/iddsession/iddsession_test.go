@@ -48,6 +48,7 @@ func TestDescribeStepAsksOpenGatesFirst(t *testing.T) {
 		state State
 		want  string
 	}{
+		{"pause before the gate", State{Change: "c", PauseReason: json.RawMessage(`"later"`), Gates: gates("user-decision", "open")}, "Paused. Wait for the user's explicit request before running `ospec resume --change c`."},
 		{"ADR gate before the plan", State{Change: "c", Obligations: pending("checks-pass"), Gates: gates("adr-amend-or-contradict", "open")}, resolve("adr-amend-or-contradict")},
 		{"irreversible gate before a pending obligation", State{Change: "c", Plan: plan, Obligations: pending("migration-compat-and-test"), Gates: gates("irreversible-operation", "open")}, resolve("irreversible-operation")},
 		{"gates in gate order", State{Change: "c", Plan: plan, Obligations: pending("checks-pass"), Gates: gates("irreversible-operation", "open", "adr-amend-or-contradict", "open")}, resolve("adr-amend-or-contradict")},

@@ -964,6 +964,14 @@ test("[REQ-idd-035] the level names what sustains it, and the table wins a tie w
   assert.strictEqual(contract.riskOf(riskState({ kind: "feature", signals: ["public-contract"], raise: "high" })).source, "signal");
 });
 
+test("pause_reason is optional and must be nonblank text", () => {
+  assert.ok(contract.validateState(validState()).ok);
+  assert.ok(contract.validateState(validState({ pause_reason: "Until Friday" })).ok);
+  for (const pause_reason of [null, true, {}, "  "]) {
+    assert.ok(contract.validateState(validState({ pause_reason })).errors.includes("pause_reason must be non-empty text"));
+  }
+});
+
 test("[REQ-idd-035] risk_raise holds a level above passive and its reason, and a state without it stays valid", () => {
   assert.deepStrictEqual(contract.validateState(validState()).errors, []);
   assert.deepStrictEqual(contract.validateState(validState({ risk_raise: { level: "high", reason: "touches billing" } })).errors, []);

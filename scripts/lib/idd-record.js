@@ -98,6 +98,19 @@ function requireText(value, code, message) {
   if (typeof value !== "string" || value.trim() === "") refuse(code, message);
 }
 
+// Pause affects continuation only. The next step is derived again on resume.
+function recordPause(state, { reason, resume = false } = {}) {
+  requireOpen(state);
+  if (resume) {
+    if (!state.pause_reason) return unchanged(state);
+    const { pause_reason, ...next } = state;
+    return { state: next, changed: true };
+  }
+  requireText(reason, "reason-required", "pause needs a reason");
+  if (reason.trim() === state.pause_reason) return unchanged(state);
+  return { state: { ...state, pause_reason: reason.trim() }, changed: true };
+}
+
 function sameJson(left, right) {
   return JSON.stringify(left) === JSON.stringify(right);
 }
@@ -1247,6 +1260,7 @@ module.exports = {
   recordGate,
   recordImpact,
   recordIntent,
+  recordPause,
   recordPlan,
   recordReferences,
   recordRetract,

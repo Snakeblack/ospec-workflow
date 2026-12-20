@@ -165,6 +165,42 @@
         "reason": "ospec: these open IDD changes have a next step to take:\n- `fix-a`: Satisfy `repro-test` with repro-run-pair evidence: ospec run --change fix-a --obligation repro-test --command \"<test>\": once failing before the fix, again passing after it, with the test in a test file of the diff; it must also fail against the base product.\n- `s-close`: Close it: `ospec close --change s-close`.\nContinue with them; a change is done only after `ospec close`. If you stopped to ask the user something no gate asks, record the question with `ospec record gate --change <id> --gate user-decision --open --reason \"<question>\"` and end your turn again. If a change was superseded or discarded, ask the user whether to abandon it with `ospec abandon --change <id> --reason \"<why>\"`."
       },
       "turns": "6"
+    },
+    {
+      "write": {
+        "idd/fix-a/state.yaml": "{\"schema\":\"idd-state/v1\",\"change\":\"fix-a\",\"mode\":\"idd\",\"status\":\"open\",\"intent\":{\"kind\":\"docs\",\"summary\":\"Docs\",\"acceptance\":\"Done\"},\"facts\":{\"basis\":\"Known\"},\"signals\":[],\"obligations\":[],\"gates\":[],\"evidence\":[],\"pause_reason\":\"Private reason\"}\n",
+        "idd/s-close/state.yaml": "{\"schema\":\"idd-state/v1\",\"change\":\"s-close\",\"mode\":\"idd\",\"status\":\"open\",\"intent\":{\"kind\":\"docs\",\"summary\":\"Docs\",\"acceptance\":\"Done\"},\"facts\":{\"basis\":\"Known\"},\"signals\":[],\"obligations\":[],\"gates\":[],\"evidence\":[],\"pause_reason\":\"Private reason\"}\n"
+      }
+    },
+    {
+      "hook": "session-start",
+      "input": {
+        "session_id": "s2",
+        "source": "resume"
+      },
+      "expect": {
+        "status": "ok",
+        "ospecDetected": false,
+        "registry": {
+          "status": "skipped",
+          "path": ".ospec/cache/skill-registry.cache.json"
+        },
+        "hookSpecificOutput": {
+          "hookEventName": "SessionStart",
+          "additionalContext": "ospec: paused IDD changes:\n- `fix-a`: Paused. Wait for the user's explicit request before running `ospec resume --change fix-a`.\n- `s-close`: Paused. Wait for the user's explicit request before running `ospec resume --change s-close`."
+        },
+        "systemMessage": "ospec: open IDD changes: `fix-a` (paused), `s-close` (paused)."
+      }
+    },
+    {
+      "hook": "stop",
+      "input": {
+        "session_id": "s2"
+      },
+      "expect": {
+        "continue": true
+      },
+      "turns": "7"
     }
   ],
   "record": "{\n  \"sessions\": [\n    {\n      \"id\": \"s1\",\n      \"base\": \"sha256:2e275704c4fc11e8be6f4a1a2ad29b5e1b600ca73523f6e47707af010849495a\"\n    },\n    {\n      \"id\": \"s2\",\n      \"base\": \"sha256:14b71071f1cac9ffce312f80ebb847fceaca49c3b5ef486a02f4c114ff9fd6fa\"\n    }\n  ],\n  \"asked\": [\n    {\n      \"change\": \"fix-a\",\n      \"fingerprint\": \"sha256:8b4eea2f43c7b47e88bea5e8506b07aa9f18492b0b964b25f039aacea1a0eb5c\"\n    },\n    {\n      \"change\": \"s-close\",\n      \"fingerprint\": \"sha256:8b4eea2f43c7b47e88bea5e8506b07aa9f18492b0b964b25f039aacea1a0eb5c\"\n    },\n    {\n      \"change\": \"fix-a\",\n      \"fingerprint\": \"sha256:14b71071f1cac9ffce312f80ebb847fceaca49c3b5ef486a02f4c114ff9fd6fa\"\n    },\n    {\n      \"change\": \"s-close\",\n      \"fingerprint\": \"sha256:14b71071f1cac9ffce312f80ebb847fceaca49c3b5ef486a02f4c114ff9fd6fa\"\n    },\n    {\n      \"change\": \"fix-a\",\n      \"fingerprint\": \"sha256:0098c6e0eab285dbb8228aef2f56c7fabe00efca8aed5b9548038ee107d33093\"\n    },\n    {\n      \"change\": \"s-close\",\n      \"fingerprint\": \"sha256:0098c6e0eab285dbb8228aef2f56c7fabe00efca8aed5b9548038ee107d33093\"\n    }\n  ]\n}\n"

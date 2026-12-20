@@ -18,21 +18,22 @@ says. It also covers a change across several services or repositories.
 
 ## The CLI decides
 
-`ospec` below means `{{ospec-cli}}`, run from the project root. Add
-`--json` to read its answer; every change command takes `--change <id>`. The
-CLI owns `idd/<change>/state.yaml`: never write that file, and never move or
-delete anything under `idd/` by hand.
+`ospec` below means `{{ospec-cli}}`, run from the project root. Use
+`--json` for JSON and `--change <id>` for a change. Only the CLI writes
+`idd/<change>/state.yaml`. Never move or delete files under `idd/` by hand.
 
-- Every command that writes a change prints its next step; `ospec next
-  --change <id>` gives it in full when you resume. Its `next_step.how` tells
-  how to proceed: run the command that records the evidence or, for
-  `configure-checks`, propose a check command as `references/checks.md` says;
-  without one no IDD change can close. Follow it; `delegation.how` comes first.
-- An obligation is satisfied only by evidence the CLI records from a run it
-  observes (`ospec run`, `ospec check`, `ospec review`). Saying that tests
-  pass satisfies nothing.
-- The change is done when `ospec close` succeeds, and only then. Never report
-  it done, verified or archived before that.
+- Writes show the next step. Use `ospec next --change <id>`.
+  Read `next_step.how`.
+  For example, for `configure-checks`, propose a check command as `references/checks.md`
+  says; without one no IDD change can close. Follow it; `delegation.how` comes first.
+- Only evidence recorded by `ospec run`, `ospec check` or `ospec review`
+  satisfies obligations. Never report completion, verification or archive
+  before `ospec close` succeeds.
+- Only on explicit user request, pause with
+  `ospec pause --change <id> --reason "<why>"` or resume with
+  `ospec resume --change <id>`. When `paused`, wait across sessions.
+  Manual checks preserve the pause. Follow `next` on resume.
+  Automatic runs use `ospec auto resume`.
 
 ## Rules
 

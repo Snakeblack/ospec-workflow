@@ -56,6 +56,7 @@ const STATE_FIELDS = Object.freeze([
   "commit_message",
   "completes",
   "risk_raise",
+  "pause_reason",
   "closed_at",
   "abandoned",
 ]);
@@ -392,6 +393,7 @@ function validateState(state) {
   }
   if ("completes" in state && !(isText(state.completes) && state.completes !== state.change)) fail("completes must name another change");
   // The level the model raised the change to, with its reason (E1.79).
+  if ("pause_reason" in state && !isText(state.pause_reason)) fail("pause_reason must be non-empty text");
   if ("risk_raise" in state) {
     const raise = state.risk_raise;
     const shaped = isPlainObject(raise) && Object.keys(raise).every((key) => key === "level" || key === "reason");

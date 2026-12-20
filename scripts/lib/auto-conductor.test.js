@@ -1003,3 +1003,23 @@ test("[REQ-idd-031] start and resume refuse a host whose ospec guard does not st
   fs.writeFileSync(path.join(root, ".ospec", "auto", failed.id, "run.json"), JSON.stringify({ ...readRun(root, failed.id), status: "paused", host: "cursor" }));
   await assert.rejects(resumeRun({ root, deps: deps(unguarded) }), refused);
 });
+
+test("[REQ-idd-031] the conductor stops fail-closed if the active change becomes paused on disk", async (t) => {
+  const { root } = runProject(t);
+  const host = scriptedHost([
+    ({ root: cwd }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      session(cwd, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop old pages");
+      const file = path.join(cwd, "idd", "fix-readme", "state.yaml");
+      const state = JSON.parse(fs.readFileSync(file, "utf8"));
+      state.pause_reason = "paused externally";
+      fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
+    },
+    () => {
+      throw new Error("should not run a second turn while paused");
+    },
+  ]);
+  const stopped = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host) });
+  assert.deepEqual([stopped.status, stopped.reason], ["stopped", "change-paused"]);
+  assert.equal(stopped.items[0].turns, 1);
+});

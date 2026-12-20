@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- F25. Pausar y reanudar explícitamente un cambio IDD entre sesiones sin perder su siguiente paso. (idd-change-pause)
+
 ## [2.218.7] - 2026-12-20
 
 ### Fixed

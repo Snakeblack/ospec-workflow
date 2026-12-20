@@ -96,6 +96,32 @@ test("the fingerprint covers untracked content and leaves out .ospec/ and the fi
   assert.notEqual(nudgeFingerprint(root, []), one, "the content of an untracked file counts");
 });
 
+test("a paused gate leaves other changes and the same id in another tree active", async (t) => {
+  const root = repo(t);
+  const other = repo(t);
+  const active = recordIntent(null, { change: "fix-a", kind: "bug", summary: "Fix it.", acceptance: "It works.", noOpenFacts: true, basis: "Known." }).state;
+  const waiting = recordGate(active, { id: "user-decision", action: "open", reason: "When?" }).state;
+  const write = (tree, state) => {
+    fs.mkdirSync(path.dirname(statePath(tree, state.change)), { recursive: true });
+    fs.writeFileSync(statePath(tree, state.change), serializeState(state));
+  };
+  write(root, { ...waiting, pause_reason: "private reason" });
+  write(root, { ...active, change: "fix-b" });
+  write(other, active);
+  const entries = await readIddSession(root);
+  const context = await start(root, entries);
+  assert.match(context.additionalContext, /fix-a.*Paused.*ospec resume --change fix-a/);
+  assert.doesNotMatch(context.additionalContext, /private reason|Resolve/);
+  await start(other, await readIddSession(other));
+  for (const tree of [root, other]) fs.writeFileSync(path.join(tree, "a.txt"), "edit");
+  const { reason } = await stop(root, entries);
+  assert.match(reason, /fix-b/);
+  assert.doesNotMatch(reason, /fix-a/);
+  assert.match((await stop(other, await readIddSession(other))).reason, /fix-a/);
+  write(root, waiting);
+  assert.equal(await stop(root, await readIddSession(root)), null);
+});
+
 test("an open gate anywhere is a legitimate stop", async (t) => {
   const root = repo(t);
   const entries = [entry("a-docs"), entry("b-fix", "resolve-gate", true)];

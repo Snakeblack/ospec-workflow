@@ -22,6 +22,7 @@ const {
   recordGate,
   recordImpact,
   recordIntent,
+  recordPause,
   recordReferences,
   recordRetract,
   recordRisk,
@@ -44,6 +45,24 @@ const BUG_INTENT = Object.freeze({
 function opened(input = BUG_INTENT) {
   return recordIntent(null, input).state;
 }
+
+test("pause and resume preserve review attempts, decisions and pending work", () => {
+  const state = recordGate(opened(), { id: "user-decision", action: "open", reason: "Which date?" }).state;
+  state.reviews = [{ schema_version: 2, lineage_id: "r1", status: "reviewing", generation: 2, correction_history: [{ attempt: 1 }] }];
+  const before = structuredClone(state);
+  const paused = recordPause(state, { reason: " Wait for Friday " }).state;
+  assertValid(paused);
+  assert.deepStrictEqual(paused, { ...before, pause_reason: "Wait for Friday" });
+  assert.deepStrictEqual(state, before);
+  assert.strictEqual(recordPause(paused, { reason: "Wait for Friday" }).changed, false);
+  assert.deepStrictEqual(recordPause(paused, { resume: true }).state, before);
+  assert.strictEqual(recordPause(state, { resume: true }).changed, false);
+  assertCode(() => recordPause(paused, { reason: " " }), "reason-required");
+  for (const status of ["abandoned", "closed"]) {
+    assertCode(() => recordPause({ ...state, status }, { reason: "later" }), `change-${status}`);
+    assertCode(() => recordPause({ ...paused, status }, { resume: true }), `change-${status}`);
+  }
+});
 
 function assertCode(fn, code) {
   assert.throws(fn, (error) => error instanceof IddRecordError && error.code === code);
