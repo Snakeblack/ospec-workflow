@@ -3037,7 +3037,14 @@ The checks MUST cover at least:
   launcher: it runs the installed launcher's `pre-tool-use` on a harmless
   `Read` from the system temporary directory, with a 5 s timeout, and is
   `error` when it times out, exits non-zero or reports `[ospec error]`, since
-  a failed child still exits 0 with a fail-closed `ask`), `output-redaction`
+  a failed child still exits 0 with a fail-closed `ask`. After the absolute
+  Node probe succeeds, it MUST also probe the installed command with
+  `node` from PATH, preserving `--output-redaction` when present. An
+  unrecognized command MUST fail without shell evaluation. Missing Node
+  MUST report how to repair PATH), `hook-failure` (warn when Claude Code
+  support for `onFailure: "block"` is unknown, older than 2.1.295 or the
+  setting is missing, inform on adapters without launch protection),
+  `output-redaction`
   (only when the `PreToolUse` command passes `--output-redaction`: `warn` when
   `claude --version` is older than 2.1.121, the first version that applies
   `updatedToolOutput` to every tool, or cannot be read), `router` (`ok` for

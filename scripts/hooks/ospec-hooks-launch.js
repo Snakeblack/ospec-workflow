@@ -111,6 +111,27 @@ const AUTO_SESSION_ENV = "OSPEC_AUTO_SESSION";
 // and autoApprovedReason in internal/hooks/pretooluse.go.
 const AUTO_APPROVED_REASON = "ospec auto: the user approved this exact call for this turn.";
 
+// Fail closed (ADR 0008): when the redaction cannot run, the model receives
+// the response with every string withheld instead of the original.
+function withheldOutput(input, detail) {
+  const notice = `[ospec] Salida retenida: la censura de secretos falló (${detail}).`;
+  const withhold = (value) => {
+    if (typeof value === "string") return notice;
+    if (Array.isArray(value)) return value.map(withhold);
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withhold(item)]));
+    }
+    return value;
+  };
+  return {
+    hookSpecificOutput: {
+      hookEventName: "PostToolUse",
+      updatedToolOutput: withhold(input.tool_response),
+      additionalContext: notice,
+    },
+  };
+}
+
 // A failed PostToolUse child must not let the original output through (ADR
 // 0008): redact in process, or withhold every string when that fails too.
 // Without a readable payload there is no shape to rewrite, so nothing is sent.
@@ -121,8 +142,8 @@ function postToolUseFallback(rawInput, detail) {
   } catch {
     return null;
   }
-  const { evaluatePostToolUse, withheldOutput } = require("./post-tool-use.js");
   try {
+    const { evaluatePostToolUse } = require("./post-tool-use.js");
     return evaluatePostToolUse(input);
   } catch {
     return withheldOutput(input, detail);
@@ -962,6 +983,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  withheldOutput,
   CONTINUATION,
   SUBCOMMANDS,
   hostFlag,

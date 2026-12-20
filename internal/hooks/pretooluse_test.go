@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/snakeblack/ospec-workflow/internal/hooks"
 )
@@ -1677,5 +1678,23 @@ func TestPreToolUse_ConfigFileRedactionMode(t *testing.T) {
 	}
 	if got := decision(map[string]interface{}{"tool_name": "Write", "tool_input": map[string]interface{}{"file_path": config, "content": "pass" + "word: " + marker + "\n"}}); got != "deny" {
 		t.Errorf("marker over the configuration file: got %q, want deny", got)
+	}
+}
+
+func TestPreToolUse_GitDeadline(t *testing.T) {
+	var seen bool
+	restore := hooks.SetGitRunnerForTest(func(ctx context.Context, args []string) (string, error) {
+		if args[0] == "status" {
+			seen = true
+			if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) >= 4*time.Second {
+				t.Error("git status exceeds launcher budget")
+			}
+		}
+		return "", nil
+	})
+	defer restore()
+	runPreToolUse(t, preToolUseInput("runTerminalCommand", "git commit -m test"))
+	if !seen {
+		t.Fatal("git status was not checked")
 	}
 }

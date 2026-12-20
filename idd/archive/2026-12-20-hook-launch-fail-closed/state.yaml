@@ -1,0 +1,1386 @@
+{
+  "schema": "idd-state/v1",
+  "change": "hook-launch-fail-closed",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ok, continua con lo tarea pendiente sihuiente",
+    "requested_at": "2026-12-20T06:56:00.680Z",
+    "kind": "bug",
+    "summary": "E1.173 Bloquear llamadas cuando no arranca el hook de protección y detectar el fallo instalado",
+    "acceptance": "En Claude Code compatible un PreToolUse colgado bloquea la llamada según el modo acordado. Sin node en PATH doctor da hook-responds error con remedio. Fallos de carga retienen la salida y el plazo de Git cabe en el del hijo en Node y Go."
+  },
+  "facts": {
+    "open": [
+      "¿Cuándo debe Claude Code bloquear una llamada si el hook PreToolUse no arranca o agota su plazo?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "hooks/hooks.json",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/pretooluse_test.go",
+      "openspec/specs/hooks/spec.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/__fixtures__/golden/claude/hooks/hooks.json",
+      "scripts/configure/__fixtures__/golden/cursor/hooks.json",
+      "scripts/hooks/lib/git-state.js",
+      "scripts/hooks/ospec-hooks-launch.js",
+      "scripts/hooks/ospec-hooks-launch.test.js",
+      "scripts/hooks/post-tool-use.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/pre-tool-use.test.js",
+      "scripts/lib/ospec-doctor.js",
+      "scripts/lib/ospec-doctor.test.js",
+      "scripts/lib/target-transform.js",
+      "scripts/lib/target-transform.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Aplicar la política por adaptador y limitar la sonda al comando de Node reconocido, sin intérprete de órdenes."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1470
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1470
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches hooks/hooks.json (matches hooks/hooks.json)",
+      "source": "declaration",
+      "recorded_turn": 1470
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/ospec-hooks-launch.js and 1 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1470
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1470
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1471
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Bloqueo de arranque y plazo en los clientes compatibles y retención aunque no cargue el módulo de censura."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se mantiene el respaldo de Node y solo se usan módulos estándar."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Los clientes compatibles bloquean llamadas si el lanzador no corre. El plazo de Git deja margen para responder."
+    },
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La fuente plana sigue siendo común y cada adaptador genera su opción."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No cambia el vocabulario de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "No cambia los perfiles ni la selección de agentes."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Las dos sondas locales de Node no necesitan red ni memoria."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Los siete paquetes pasan la validación. La matriz declara los límites de cada adaptador."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff de scripts. Solo se añade spawn sin shell del Node local. Las rutas next, check y close no cambian ni consultan red o memoria.",
+      "recorded_at": "2026-12-20T07:05:50.117Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-12"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cuándo debe Claude Code bloquear una llamada si el hook PreToolUse no arranca o agota su plazo?",
+          "options": [
+            {
+              "label": "Siempre",
+              "why": "protege también las sesiones interactivas, aunque hay que reparar el hook para seguir."
+            },
+            {
+              "label": "Solo en ospec auto",
+              "why": "mantiene utilizable la sesión interactiva, pero podría ejecutar llamadas sin inspeccionar."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1470,
+      "answer": "¿Cuándo debe Claude Code bloquear una llamada si el hook PreToolUse no arranca o agota su plazo? → Siempre: protege también las sesiones interactivas, aunque hay que reparar el hook para seguir.",
+      "source": "user",
+      "resolved_at": "2026-12-20T06:57:55.214Z",
+      "resolved_turn": 1471
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "E1.173 espera una revisión que no llegó a ejecutarse. ¿Cómo priorizamos la corrección del manejo de bloqueos externos en IDD?",
+      "options": [
+        {
+          "question": "E1.173 espera una revisión que no llegó a ejecutarse. ¿Cómo priorizamos la corrección del manejo de bloqueos externos en IDD?",
+          "options": [
+            {
+              "label": "Pausar E1.173 y autorizar una excepción puntual al orden serial",
+              "why": "conservar intactos la rama y el candidato de E1.173 y desarrollar la corrección en un árbol de trabajo separado desde main, con una sola PR abierta y sin eximir ninguna revisión."
+            },
+            {
+              "label": "Mantener el orden serial",
+              "why": "conservar E1.173 como único cambio abierto y aplazar el desarrollo de la corrección hasta que termine."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1475,
+      "answer": "E1.173 espera una revisión que no llegó a ejecutarse. ¿Cómo priorizamos la corrección del manejo de bloqueos externos en IDD? → Pausar E1.173 y autorizar una excepción puntual al orden serial: conservar intactos la rama y el candidato de E1.173 y desarrollar la corrección en un árbol de trabajo separado desde main, con una sola PR abierta y sin eximir ninguna revisión.",
+      "source": "user",
+      "resolved_at": "2026-12-20T07:48:23.487Z",
+      "resolved_turn": 1476
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La revisión de E1.173 sigue sin iniciarse y la PR #674 falló en Windows. ¿Mantenemos E1.173 en pausa mientras corregimos la prueba de Go y preparamos la PR de sustitución?",
+      "options": [
+        {
+          "question": "La revisión de E1.173 sigue sin iniciarse y la PR #674 falló en Windows. ¿Mantenemos E1.173 en pausa mientras corregimos la prueba de Go y preparamos la PR de sustitución?",
+          "options": [
+            {
+              "label": "Corregir Windows primero",
+              "why": "mantener E1.173 en pausa y continuar la entrega en el árbol independiente, sin reintentar la CI ni reescribir la rama."
+            },
+            {
+              "label": "Detener ambas tareas",
+              "why": "conservar la PR y la revisión pendientes hasta que decidas cómo continuar."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1476,
+      "answer": "La revisión de E1.173 sigue sin iniciarse y la PR #674 falló en Windows. ¿Mantenemos E1.173 en pausa mientras corregimos la prueba de Go y preparamos la PR de sustitución? → Corregir Windows primero: mantener E1.173 en pausa y continuar la entrega en el árbol independiente, sin reintentar la CI ni reescribir la rama.",
+      "source": "user",
+      "resolved_at": "2026-12-20T08:11:46.018Z",
+      "resolved_turn": 1477
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La PR #675 falló al retirar el plugin temporal en Windows. ¿Mantenemos E1.173 en pausa mientras investigamos y corregimos la retirada y preparamos la sustitución de la #675?",
+      "options": [
+        {
+          "question": "La PR #675 falló al retirar el plugin temporal en Windows. ¿Mantenemos E1.173 en pausa mientras investigamos y corregimos la retirada y preparamos la sustitución de la #675?",
+          "options": [
+            {
+              "label": "Corregir la retirada en Windows",
+              "why": "investigar el error de acceso y preparar otra PR desde la última unidad de trabajo, sin reintentar la CI ni reescribir la rama."
+            },
+            {
+              "label": "Pausar ambas tareas",
+              "why": "mantener la PR abierta y conservar la revisión pendiente hasta nueva indicación."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1477,
+      "answer": "La PR #675 falló al retirar el plugin temporal en Windows. ¿Mantenemos E1.173 en pausa mientras investigamos y corregimos la retirada y preparamos la sustitución de la #675? → Corregir la retirada en Windows: investigar el error de acceso y preparar otra PR desde la última unidad de trabajo, sin reintentar la CI ni reescribir la rama.",
+      "source": "user",
+      "resolved_at": "2026-12-20T08:48:35.221Z",
+      "resolved_turn": 1478
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "E1.173 está bloqueada porque la revisión obligatoria de búsqueda de vulnerabilidades no puede ejecutarse en esta sesión. ¿Qué hacemos mientras sigue pendiente?",
+      "options": [
+        {
+          "question": "E1.173 está bloqueada porque la revisión obligatoria de búsqueda de vulnerabilidades no puede ejecutarse en esta sesión. ¿Qué hacemos mientras sigue pendiente?",
+          "options": [
+            {
+              "label": "Corregir la gestión de pausas de IDD (F25)",
+              "why": "autorizar otra excepción puntual al orden serial para trabajar en un árbol independiente y comprobar que Stop respeta una pausa explícita hasta su reanudación, sin eximir la revisión de E1.173."
+            },
+            {
+              "label": "Dejar el trabajo en pausa",
+              "why": "conservar E1.173 abierta y su revisión pendiente sin iniciar otro cambio hasta nueva indicación."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1478,
+      "answer": "E1.173 está bloqueada porque la revisión obligatoria de búsqueda de vulnerabilidades no puede ejecutarse en esta sesión. ¿Qué hacemos mientras sigue pendiente? → Corregir la gestión de pausas de IDD (F25): autorizar otra excepción puntual al orden serial para trabajar en un árbol independiente y comprobar que Stop respeta una pausa explícita hasta su reanudación, sin eximir la revisión de E1.173.",
+      "source": "user",
+      "resolved_at": "2026-12-20T09:27:18.557Z",
+      "resolved_turn": 1479
+    },
+    {
+      "id": "base-moved",
+      "status": "resolved",
+      "reason": "Integrar los cambios ya fusionados en main (v2.218.7 y v2.219.0, incluyendo F25 idd-change-pause) antes de comprobar y cerrar E1.173",
+      "from": "47fc06664d3ef981833a91d0368eb26416b9522f",
+      "to": "807ae025eb8189b0bf25be3c30ad4df7af89836d",
+      "commits": 8,
+      "paths": [
+        ".claude-plugin/plugin.json",
+        ".plugin.json",
+        "CHANGELOG.md",
+        "docs/codex/README.md",
+        "docs/roadmaps/harness-evolution.md",
+        "docs/target-capabilities.md",
+        "internal/hooks/iddnudge.go",
+        "internal/hooks/iddnudge_test.go",
+        "internal/iddsession/iddsession.go",
+        "internal/iddsession/iddsession_test.go",
+        "internal/store/lock_test.go",
+        "internal/testdata/idd-nudge/case.json",
+        "openspec/config.yaml",
+        "openspec/specs/hooks/spec.md",
+        "openspec/specs/idd/spec.md",
+        "package.json",
+        "scripts/configure/codex-marketplace-smoke.js",
+        "scripts/configure/codex-marketplace.test.js",
+        "scripts/configure/codex-plugin-agent.js",
+        "scripts/configure/codex-plugin-runtime.js",
+        "scripts/configure/codex-plugin-runtime.test.js",
+        "scripts/hooks/lib/idd-nudge.js",
+        "scripts/hooks/lib/idd-nudge.test.js",
+        "scripts/hooks/lib/idd-session.js",
+        "scripts/lib/auto-conductor.js",
+        "scripts/lib/auto-conductor.test.js",
+        "scripts/lib/idd-contract.js",
+        "scripts/lib/idd-contract.test.js",
+        "scripts/lib/idd-next.js",
+        "scripts/lib/idd-record.js",
+        "scripts/lib/idd-record.test.js",
+        "scripts/lib/idd-refusals.js",
+        "scripts/lib/idd-refusals.test.js",
+        "scripts/ospec.js",
+        "scripts/ospec.test.js",
+        "skills/idd/SKILL.md",
+        "skills/idd/references/delegation.md"
+      ],
+      "archived": [
+        "2026-12-20-codex-windows-cache-detach",
+        "2026-12-20-idd-change-pause",
+        "2026-12-20-idd-external-block",
+        "2026-12-20-lock-heartbeat-start-order"
+      ],
+      "opened_turn": 1506,
+      "answer": "confirmo",
+      "source": "user",
+      "resolved_at": "2026-12-20T11:34:31.433Z",
+      "resolved_turn": 1508
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T07:02:09.121Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "detail": {
+        "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "detail": {
+        "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+        "check": "ev-2",
+        "documents": [
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "internal/hooks/pretooluse_test.go",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/ospec-doctor.test.js",
+          "scripts/lib/target-transform.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0001 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-20T11:27:28.962Z",
+      "detail": {
+        "lineage_id": "sha256:2bee8d9d5494d608a6b595b6e58c766e2cea5a275a5b2617f0736cb7bf0901d5",
+        "candidate_id": "sha256:595f6bd27f794652267fc9cc1aec6b3d6c1b55e4137a829b97b5923d9704b9be",
+        "candidate_tree": "73a7bc02d051c07bfa09b87bb81663abb7aad394",
+        "findings_digest": "sha256:7d1dbe68a28c6e8f680cf15aaaba6969feac10a5616c2a9b810109c8fdf66bdf",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-20T11:30:56.922Z",
+      "detail": {
+        "lineage_id": "sha256:2bee8d9d5494d608a6b595b6e58c766e2cea5a275a5b2617f0736cb7bf0901d5",
+        "candidate_id": "sha256:595f6bd27f794652267fc9cc1aec6b3d6c1b55e4137a829b97b5923d9704b9be",
+        "candidate_tree": "2fd44e522a4f55237ee7c780bf966b4a30097b0a",
+        "findings_digest": "sha256:7d1dbe68a28c6e8f680cf15aaaba6969feac10a5616c2a9b810109c8fdf66bdf",
+        "correction": "advisory",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T11:31:53.906Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0001 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+        "fitness": [
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "detail": {
+        "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+        "runs": [
+          "run-24"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "detail": {
+        "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+        "check": "ev-8",
+        "documents": [
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "internal/hooks/pretooluse_test.go",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/ospec-doctor.test.js",
+          "scripts/lib/target-transform.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0001 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+        "fitness": [
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-20T11:44:53.301Z",
+      "detail": {
+        "lineage_id": "sha256:03f31d65aabbc05d44da968010f85ee91c8c0d5c9b78711ad6bf86e766aa586e",
+        "candidate_id": "sha256:b42802d2f76696d3a779f6ca52ac292b4a4fa5aa050b302bec2dcf8eb7e0639b",
+        "candidate_tree": "178d6b423dfa4ed84b2bc837ea6406db7436eb17",
+        "findings_digest": "sha256:cae73a74899c6c42380c7ff10d37f8fb06b5f1f9be186c96163d13f698609290",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-20T11:44:53.640Z"
+    }
+  ],
+  "base": "807ae025eb8189b0bf25be3c30ad4df7af89836d",
+  "base_moves": [
+    {
+      "from": "47fc06664d3ef981833a91d0368eb26416b9522f",
+      "to": "807ae025eb8189b0bf25be3c30ad4df7af89836d",
+      "reason": "Integrar los cambios ya fusionados en main (v2.218.7 y v2.219.0, incluyendo F25 idd-change-pause) antes de comprobar y cerrar E1.173",
+      "moved_at": "2026-12-20T11:34:31.433Z"
+    }
+  ],
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.173 scripts/lib/ospec-doctor.test.js scripts/hooks/ospec-hooks-launch.test.js scripts/hooks/pre-tool-use.test.js scripts/lib/target-transform.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:cb10ba689e302e7ba250be89bada5320148333ee91aa6e1a561ba8907eb70916",
+      "recorded_at": "2026-12-20T07:00:44.252Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.173 scripts/lib/ospec-doctor.test.js scripts/hooks/ospec-hooks-launch.test.js scripts/hooks/pre-tool-use.test.js scripts/lib/target-transform.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ea3b67c626e58db55a0f29bd956896dfe08f255278477946caaabe34936a25bb",
+      "tree": "sha256:54f1593a58f994dd9353f4125910da539280f98ccd9383f42b19d3d75619b585",
+      "recorded_at": "2026-12-20T07:00:59.232Z",
+      "tests": 5,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.173 scripts/lib/ospec-doctor.test.js scripts/hooks/ospec-hooks-launch.test.js scripts/hooks/pre-tool-use.test.js scripts/lib/target-transform.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:de8538040c5d53849f821012eda8a9e7da079fa05eee907f75013113eb1bb7e3",
+      "tree": "sha256:b648c9fac2056156246e83125831cc9c501072f8fa1565959d8246bbeceeb7d1",
+      "recorded_at": "2026-12-20T07:02:09.121Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "47fc06664d3ef981833a91d0368eb26416b9522f",
+      "mount": "sha256:5b50f718a236ec1c1ecca72031104d34c7141eaf859331740fb4637d992dc0ef",
+      "command": "node --test --test-name-pattern=E1.173 scripts/lib/ospec-doctor.test.js scripts/hooks/ospec-hooks-launch.test.js scripts/hooks/pre-tool-use.test.js scripts/lib/target-transform.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:a0d92b55285f80a377298b53176d848825730d4375b906c27be6ccb73983f5cc",
+      "tree": "sha256:b648c9fac2056156246e83125831cc9c501072f8fa1565959d8246bbeceeb7d1",
+      "recorded_at": "2026-12-20T07:02:09.121Z",
+      "tests": 5,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "47fc06664d3ef981833a91d0368eb26416b9522f",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=E1.173 scripts/lib/ospec-doctor.test.js scripts/hooks/ospec-hooks-launch.test.js scripts/hooks/pre-tool-use.test.js scripts/lib/target-transform.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9d0a9bae0c45e9ab47d1c4c3d024bda3ef95c1d91f1591e4b70d2b50132b76ad",
+      "tree": "sha256:b648c9fac2056156246e83125831cc9c501072f8fa1565959d8246bbeceeb7d1",
+      "recorded_at": "2026-12-20T07:02:09.121Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9a74ca78c3cbe5eb120125df05dcec6c58d1c65561490cfaf6d72eb75f53602e",
+      "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "tests": 5631,
+      "tests_passed": 5625,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f08eee12b571c90a637271a07b425c225202da3c1f67fead87c29b910bbc1f0c",
+      "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "tests": 106,
+      "tests_passed": 106,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+      "recorded_at": "2026-12-20T07:08:06.548Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:890c1fc5db622bff72e5c0716400e2f7d6b199978c7ef62495748ba5d6b8574c",
+      "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e0b12c453e2bb71260f96a91bca046feb9e2703f441b8ee28987190cf314f698",
+      "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "tests": 106,
+      "tests_passed": 106,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a45b61df5318234d1bef52dfdc9dfe5c82f3cf58c534bf59992cbeacf4c65277",
+      "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:df88350f9252323cfc591fe999f8e0f75b2fe558f1b983d05e58bbf8806de675",
+      "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:babcc0edf52d77da7d59c961cb5a41585ee8dd43068f097e4bdac528a3e0ba0f",
+      "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7b75c39f32080eb612a732f24d430e7018d091f5758425e420a71e6dd20c0563",
+      "tree": "sha256:6394a2f5195e667377be3cec0d6ee959dc191531008cff1b56a3fad9cf626097",
+      "recorded_at": "2026-12-20T07:08:06.548Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-15",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:9ce84049276c4bbf23a58001718d99d3fc37327cfeef77edc7da69ce303964e8",
+      "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+      "recorded_at": "2026-12-20T11:31:53.906Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:02330b941dc582d2610e2167c7357def0fc1991c028b8031704b8ed0f4e3e8a0",
+      "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+      "recorded_at": "2026-12-20T11:31:53.906Z",
+      "tests": 106,
+      "tests_passed": 106,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+      "recorded_at": "2026-12-20T11:31:53.906Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9ff4eee3f58312cd4c9d7d72e12d901307d6356fa193bc7019f549a9c91b1ebc",
+      "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+      "recorded_at": "2026-12-20T11:31:53.906Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4e25550a636086a113ab90a3a45e7a016ae2ebbcc6e05a762eef2c308588f2ed",
+      "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+      "recorded_at": "2026-12-20T11:31:53.906Z",
+      "tests": 106,
+      "tests_passed": 106,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1781e9e212c831c39e185d16519622c8bff92648b5a522ca6b0ba4d849efbeac",
+      "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+      "recorded_at": "2026-12-20T11:31:53.906Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5a305f9fb0cca8278b78d8d9447cdff031a58546242da65d9fba72f14d04c00a",
+      "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+      "recorded_at": "2026-12-20T11:31:53.906Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a5f13639b37aec865ac7156e80bbaf59ac11238d4c8d213934f7f9fbf7e7b3a0",
+      "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+      "recorded_at": "2026-12-20T11:31:53.906Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:72fd3893dcd97951b5add4c86de614e52698b1c051aeed062599a4e85ce1fa91",
+      "tree": "sha256:1f5ec2e481984febd4152e63be895350955d33dc6b9a4ba1f71a8a9d148f1dea",
+      "recorded_at": "2026-12-20T11:31:53.906Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-24",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1422238a42a887875a9008889a823b453c3ec85a7abedf6ca7f448118706db93",
+      "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "tests": 5642,
+      "tests_passed": 5636,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aa822004c8e03682154c65168ad4876c1850dc854f96fceab75eb0c72fa22c6c",
+      "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "tests": 106,
+      "tests_passed": 106,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+      "recorded_at": "2026-12-20T11:37:05.537Z"
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:52ac0664b5948018fc25682eea82bee7dd9927b6f4594d7e0ab809740e25bd17",
+      "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:78c0c39d6bf002176b562eb97076f896b472d8dbbe34b77f7f3ef6ecbffe68d3",
+      "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "tests": 106,
+      "tests_passed": 106,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2c3520a5e4b2519eca5f92e11e798e24f5caddeac7000d25343475cc0a2718b0",
+      "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e554cea3987cbfa10c14316767bceeeb5282def1ff23b0944c9436041d63a935",
+      "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ed94c860d9c64c984eb47af2fd3f278b2d3bcf5acf0ea9f23a3d63dbfe369fe9",
+      "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e433bb02a928a76415f3777f63588c30440bab9096405f0812ab5acde318fa1d",
+      "tree": "sha256:a59e22e28f68e8fd9cfa829b9753688f54d89eade88623f417542ef12d94ba2e",
+      "recorded_at": "2026-12-20T11:37:05.537Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:2bee8d9d5494d608a6b595b6e58c766e2cea5a275a5b2617f0736cb7bf0901d5",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "aabb950343c2488bd67fe2383cd644b38f97f47d",
+          "candidate_tree": "73a7bc02d051c07bfa09b87bb81663abb7aad394",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_test.go",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/idd/spec.md",
+            "scripts/configure/__fixtures__/golden/claude/hooks/hooks.json",
+            "scripts/configure/__fixtures__/golden/cursor/hooks.json",
+            "scripts/hooks/lib/git-state.js",
+            "scripts/hooks/ospec-hooks-launch.js",
+            "scripts/hooks/ospec-hooks-launch.test.js",
+            "scripts/hooks/post-tool-use.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/lib/ospec-doctor.js",
+            "scripts/lib/ospec-doctor.test.js",
+            "scripts/lib/target-transform.js",
+            "scripts/lib/target-transform.test.js"
+          ],
+          "diff_hash": "sha256:9a9a445c1e3b573fe0f0c2ca94bd4619024e609c02b84f5fe2cfee12b73d1fa2",
+          "paths_digest": "sha256:b5c0245d47763b083916617e119a61e5b7995a2ab776ba4effaaae18756a4a2f",
+          "authored_lines": 182,
+          "original_changed_lines": 233
+        },
+        "candidate_id": "sha256:595f6bd27f794652267fc9cc1aec6b3d6c1b55e4137a829b97b5923d9704b9be",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/configure/__fixtures__/golden/claude/hooks/hooks.json",
+          "scripts/configure/__fixtures__/golden/cursor/hooks.json",
+          "scripts/hooks/lib/git-state.js",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/post-tool-use.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/ospec-doctor.test.js",
+          "scripts/lib/target-transform.js",
+          "scripts/lib/target-transform.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "73a7bc02d051c07bfa09b87bb81663abb7aad394",
+        "original_changed_lines": 233,
+        "authored_lines": 182
+      },
+      "current_candidate_id": "sha256:595f6bd27f794652267fc9cc1aec6b3d6c1b55e4137a829b97b5923d9704b9be",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "aabb950343c2488bd67fe2383cd644b38f97f47d",
+        "candidate_tree": "73a7bc02d051c07bfa09b87bb81663abb7aad394",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/configure/__fixtures__/golden/claude/hooks/hooks.json",
+          "scripts/configure/__fixtures__/golden/cursor/hooks.json",
+          "scripts/hooks/lib/git-state.js",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/post-tool-use.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/ospec-doctor.test.js",
+          "scripts/lib/target-transform.js",
+          "scripts/lib/target-transform.test.js"
+        ],
+        "diff_hash": "sha256:9a9a445c1e3b573fe0f0c2ca94bd4619024e609c02b84f5fe2cfee12b73d1fa2",
+        "paths_digest": "sha256:b5c0245d47763b083916617e119a61e5b7995a2ab776ba4effaaae18756a4a2f",
+        "authored_lines": 182,
+        "original_changed_lines": 233
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "hook-launch-fail-closed:lens-start:1:0",
+          "result_digest": "sha256:42e7bd5f0611ac01a8220d38e4909703afe1b127b9ec7bea9b19355fd08edbeb",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "En scripts/lib/ospec-doctor.js:1024-1031, el bucle de hosts omite incondicionalmente el diagnóstico hook-failure para cursor (host !== \"cursor\") sin leer ~/.cursor/hooks.json. Como hooksCheck en scripts/lib/ospec-doctor-hosts.js:343-353 solo comprueba fs.existsSync(hooks.json), cualquier instalación de Cursor previa a E1.173 o editada sin failClosed: true en los hooks derivados de PreToolUse (beforeShellExecution, beforeReadFile, preToolUse, subagentStart) pasa ospec doctor sin aviso alguno, manteniendo en silencio un guard que falla abierto ante errores de arranque o plazo agotado.",
+                "acceptance_criteria": "Al ejecutar ospec doctor con una instalación de Cursor cuyo hooks.json no puede leerse o carece de failClosed: true en alguna entrada ospec de PreToolUse (beforeShellExecution, beforeReadFile, preToolUse o subagentStart), se emite cursor/hook-failure con status \"warn\", causa concreta y acción de reinstalación (npm run setup:cursor); cuando todas las entradas ospec presentes fijan failClosed: true, no se emite aviso.",
+                "location": "scripts/lib/ospec-doctor.js:1028"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "hook-launch-fail-closed:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-19eae763fcda58f7",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "En scripts/lib/ospec-doctor.js:1024-1031, el bucle de hosts omite incondicionalmente el diagnóstico hook-failure para cursor (host !== \"cursor\") sin leer ~/.cursor/hooks.json. Como hooksCheck en scripts/lib/ospec-doctor-hosts.js:343-353 solo comprueba fs.existsSync(hooks.json), cualquier instalación de Cursor previa a E1.173 o editada sin failClosed: true en los hooks derivados de PreToolUse (beforeShellExecution, beforeReadFile, preToolUse, subagentStart) pasa ospec doctor sin aviso alguno, manteniendo en silencio un guard que falla abierto ante errores de arranque o plazo agotado.",
+          "acceptance_criteria": "Al ejecutar ospec doctor con una instalación de Cursor cuyo hooks.json no puede leerse o carece de failClosed: true en alguna entrada ospec de PreToolUse (beforeShellExecution, beforeReadFile, preToolUse o subagentStart), se emite cursor/hook-failure con status \"warn\", causa concreta y acción de reinstalación (npm run setup:cursor); cuando todas las entradas ospec presentes fijan failClosed: true, no se emite aviso.",
+          "location": "scripts/lib/ospec-doctor.js:1028",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:7d1dbe68a28c6e8f680cf15aaaba6969feac10a5616c2a9b810109c8fdf66bdf",
+      "correction_budget": {
+        "limit_lines": 117,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:03f31d65aabbc05d44da968010f85ee91c8c0d5c9b78711ad6bf86e766aa586e",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:2bee8d9d5494d608a6b595b6e58c766e2cea5a275a5b2617f0736cb7bf0901d5",
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "1a4eaed6093cd0c242db4ca580990af4572b03a4",
+          "candidate_tree": "178d6b423dfa4ed84b2bc837ea6406db7436eb17",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_test.go",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/idd/spec.md",
+            "scripts/configure/__fixtures__/golden/claude/hooks/hooks.json",
+            "scripts/configure/__fixtures__/golden/cursor/hooks.json",
+            "scripts/hooks/lib/git-state.js",
+            "scripts/hooks/ospec-hooks-launch.js",
+            "scripts/hooks/ospec-hooks-launch.test.js",
+            "scripts/hooks/post-tool-use.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/lib/ospec-doctor.js",
+            "scripts/lib/ospec-doctor.test.js",
+            "scripts/lib/target-transform.js",
+            "scripts/lib/target-transform.test.js"
+          ],
+          "diff_hash": "sha256:8a68d5580f972e1151f2428e4e72e41bb1edaf2c3dbe39da66e62efb1682c733",
+          "paths_digest": "sha256:b5c0245d47763b083916617e119a61e5b7995a2ab776ba4effaaae18756a4a2f",
+          "authored_lines": 257,
+          "original_changed_lines": 308
+        },
+        "candidate_id": "sha256:b42802d2f76696d3a779f6ca52ac292b4a4fa5aa050b302bec2dcf8eb7e0639b",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/configure/__fixtures__/golden/claude/hooks/hooks.json",
+          "scripts/configure/__fixtures__/golden/cursor/hooks.json",
+          "scripts/hooks/lib/git-state.js",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/post-tool-use.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/ospec-doctor.test.js",
+          "scripts/lib/target-transform.js",
+          "scripts/lib/target-transform.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "178d6b423dfa4ed84b2bc837ea6406db7436eb17",
+        "original_changed_lines": 308,
+        "authored_lines": 257
+      },
+      "current_candidate_id": "sha256:b42802d2f76696d3a779f6ca52ac292b4a4fa5aa050b302bec2dcf8eb7e0639b",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "1a4eaed6093cd0c242db4ca580990af4572b03a4",
+        "candidate_tree": "178d6b423dfa4ed84b2bc837ea6406db7436eb17",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/configure/__fixtures__/golden/claude/hooks/hooks.json",
+          "scripts/configure/__fixtures__/golden/cursor/hooks.json",
+          "scripts/hooks/lib/git-state.js",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/hooks/post-tool-use.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/ospec-doctor.test.js",
+          "scripts/lib/target-transform.js",
+          "scripts/lib/target-transform.test.js"
+        ],
+        "diff_hash": "sha256:8a68d5580f972e1151f2428e4e72e41bb1edaf2c3dbe39da66e62efb1682c733",
+        "paths_digest": "sha256:b5c0245d47763b083916617e119a61e5b7995a2ab776ba4effaaae18756a4a2f",
+        "authored_lines": 257,
+        "original_changed_lines": 308
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "hook-launch-fail-closed:lens-start:2:0",
+          "result_digest": "sha256:cfff9f20961a7079788e24b9644621ba91286069240bf8a41c570a0424b64bad",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "En scripts/lib/ospec-doctor.js:270-297, cursorHookFailureCheck falla abierto cuando ~/.cursor/hooks.json es JSON válido pero carece de entradas PreToolUse de ospec (p. ej. {} o sobreescrito por otra herramienta), contiene entradas de cadena (formato contemplado por mergeHooksDoc en scripts/configure/install-engine.js:488) o declara un evento de CURSOR_GUARD_EVENTS como no-array. Como hooksCheck en scripts/lib/ospec-doctor-hosts.js:409-418 solo verifica fs.existsSync(file), ospec doctor devuelve cursor/hooks ok sin ningún aviso hook-failure pese a no existir protección failClosed: true. Corrección: avisar con cursor/hook-failure cuando no haya ninguna entrada del guard de ospec en CURSOR_GUARD_EVENTS, cuando alguno de esos eventos tenga un valor no-array o cuando una entrada string de ospec no pueda fijar failClosed: true.",
+                "acceptance_criteria": "Dada una instalación de Cursor cuyo hooks.json es JSON válido sin ninguna entrada del guard de ospec en beforeShellExecution/beforeReadFile/preToolUse/subagentStart (como {}), con un valor no-array en uno de esos eventos o con una entrada string que invoque el hook de ospec, runDoctor emite un aviso cursor/hook-failure indicando que falta o no puede verificarse failClosed: true y recomendando npm run setup:cursor; una instalación sana con entradas objeto y failClosed: true sigue sin emitir aviso.",
+                "location": "scripts/lib/ospec-doctor.js:285"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "hook-launch-fail-closed:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-9ee9f52ad5bb55d0",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "En scripts/lib/ospec-doctor.js:270-297, cursorHookFailureCheck falla abierto cuando ~/.cursor/hooks.json es JSON válido pero carece de entradas PreToolUse de ospec (p. ej. {} o sobreescrito por otra herramienta), contiene entradas de cadena (formato contemplado por mergeHooksDoc en scripts/configure/install-engine.js:488) o declara un evento de CURSOR_GUARD_EVENTS como no-array. Como hooksCheck en scripts/lib/ospec-doctor-hosts.js:409-418 solo verifica fs.existsSync(file), ospec doctor devuelve cursor/hooks ok sin ningún aviso hook-failure pese a no existir protección failClosed: true. Corrección: avisar con cursor/hook-failure cuando no haya ninguna entrada del guard de ospec en CURSOR_GUARD_EVENTS, cuando alguno de esos eventos tenga un valor no-array o cuando una entrada string de ospec no pueda fijar failClosed: true.",
+          "acceptance_criteria": "Dada una instalación de Cursor cuyo hooks.json es JSON válido sin ninguna entrada del guard de ospec en beforeShellExecution/beforeReadFile/preToolUse/subagentStart (como {}), con un valor no-array en uno de esos eventos o con una entrada string que invoque el hook de ospec, runDoctor emite un aviso cursor/hook-failure indicando que falta o no puede verificarse failClosed: true y recomendando npm run setup:cursor; una instalación sana con entradas objeto y failClosed: true sigue sin emitir aviso.",
+          "location": "scripts/lib/ospec-doctor.js:285",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:cae73a74899c6c42380c7ff10d37f8fb06b5f1f9be186c96163d13f698609290",
+      "correction_budget": {
+        "limit_lines": 154,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:2bee8d9d5494d608a6b595b6e58c766e2cea5a275a5b2617f0736cb7bf0901d5",
+      "status": "passed",
+      "finding_ids": [
+        "F-19eae763fcda58f7"
+      ],
+      "paths": [
+        "scripts/lib/ospec-doctor.js",
+        "scripts/lib/ospec-doctor.test.js"
+      ],
+      "changed_lines": 79,
+      "candidate_tree": "2fd44e522a4f55237ee7c780bf966b4a30097b0a",
+      "diff_hash": "sha256:a67d00e5221d7709bc29b7b8667379109c48d3a4f1cd1b1e450a3aa56df403ea",
+      "recorded_at": "2026-12-20T11:29:17.854Z",
+      "validation": {
+        "recorded_at": "2026-12-20T11:30:56.922Z",
+        "outcomes": [
+          {
+            "id": "F-19eae763fcda58f7",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "Orchestrator test run: node --test scripts/lib/ospec-doctor.test.js scripts/lib/ospec-doctor-hosts.test.js passed (79 tests, 79 pass, 0 fail, 0 skipped), including healthy host checks and the Cursor failClosed launch policy test.",
+            "Inspected scripts/lib/ospec-doctor.js:267-297 and 1056-1064: cursorHookFailureCheck is read-only, skips missing hooks.json (handled by hooksCheck), warns on unreadable JSON or missing failClosed: true on ospec PreToolUse entries, and preserves non-cursor hosts' hook-failure info check."
+          ]
+        },
+        "follow_ups": []
+      }
+    }
+  ],
+  "closed_at": "2026-12-20T11:44:53.640Z"
+}

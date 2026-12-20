@@ -416,7 +416,7 @@ function withClaudeFlags(event, entry) {
   if (!flag || !entry || typeof entry.command !== "string") {
     return entry;
   }
-  return { ...entry, command: entry.command.replace(flag[0], flag[1]) };
+  return { ...entry, command: entry.command.replace(flag[0], flag[1]), ...(event === "PreToolUse" ? { onFailure: "block" } : {}) };
 }
 
 function nestHooks(file) {
@@ -592,6 +592,7 @@ function cursorHooks(file, profile) {
       }
       return {
         command: entry.command.split("${CLAUDE_PLUGIN_ROOT}").join(placeholder),
+        ...(event === "PreToolUse" ? { failClosed: true } : {}),
       };
     });
     for (const target of targets) {

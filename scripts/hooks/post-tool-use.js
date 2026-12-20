@@ -9,6 +9,7 @@
 //
 // PARIDAD: internal/hooks/posttooluse.go.
 
+const { withheldOutput } = require("./ospec-hooks-launch.js");
 const { REDACTION_PATH_KEYS: PATH_KEYS, redactDeep, redactionOptionsFor } = require("./lib/secret-redact.js");
 const { directoryExistsIn, fileExistsIn, shellReadFiles } = require("./lib/shell-file-access.js");
 
@@ -46,27 +47,6 @@ function evaluatePostToolUse(input) {
       hookEventName: "PostToolUse",
       updatedToolOutput: value,
       additionalContext: redactionNote(kinds),
-    },
-  };
-}
-
-// Fail closed (ADR 0008): when the redaction cannot run, the model receives
-// the response with every string withheld instead of the original.
-function withheldOutput(input, detail) {
-  const notice = `[ospec] Salida retenida: la censura de secretos falló (${detail}).`;
-  const withhold = (value) => {
-    if (typeof value === "string") return notice;
-    if (Array.isArray(value)) return value.map(withhold);
-    if (value && typeof value === "object") {
-      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withhold(item)]));
-    }
-    return value;
-  };
-  return {
-    hookSpecificOutput: {
-      hookEventName: "PostToolUse",
-      updatedToolOutput: withhold(input.tool_response),
-      additionalContext: notice,
     },
   };
 }

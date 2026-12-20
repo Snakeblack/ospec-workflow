@@ -459,7 +459,9 @@ test("the hook probe runs the installed PreToolUse launcher outside the project"
   const spawn = makeSpawn();
   const check = find(await doctor(env, { spawn, execPath: "/node" }), "claude", "hook-responds");
   assert.equal(check.status, "ok");
-  assert.equal(spawn.probes.length, 1);
+  assert.equal(spawn.probes.length, 2);
+  assert.equal(spawn.probes[1].bin, "node");
+  assert.deepEqual(spawn.probes[1].args, spawn.probes[0].args);
   const [{ bin, args, options }] = spawn.probes;
   assert.equal(bin, "/node");
   assert.deepEqual(args, [path.join(installPath, "scripts", "hooks", "ospec-hooks-launch.js"), "pre-tool-use"]);
@@ -892,4 +894,86 @@ test("Engram allow rules are read from CLAUDE_CONFIG_DIR, and an unreadable sett
   assert.equal(engram.status, "warn");
   assert.match(engram.cause, new RegExp(`${path.join(configDir, "settings.json").replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")} cannot be read`));
   assert.match(engram.cause, /\(invalid JSON\)/);
+});
+
+test("E1.173: a working absolute Node cannot mask a missing node on PATH", async (t) => {
+  const env = setup(t);
+  installClaude(env.home);
+  const stub = makeSpawn();
+  const spawn = (bin, args, options) => bin === "node"
+    ? { error: Object.assign(new Error("not found"), { code: "ENOENT" }) }
+    : stub(bin, args, options);
+  const check = find(await doctor(env, { spawn, execPath: "/node" }), "claude", "hook-responds");
+  assert.equal(check.status, "error");
+  assert.match(check.cause, /ENOENT/);
+  assert.match(check.action, /PATH/);
+});
+
+test("Claude launch policy requires a compatible CLI and a blocking command", async (t) => {
+  for (const [version, policy, warn] of [["2.1.294", "block", true], ["2.1.295", "block", false], ["2.1.353", "continue", true]]) {
+    const env = setup(t);
+    const file = path.join(installClaude(env.home, { redaction: true }), "hooks", "hooks.json");
+    const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+    manifest.hooks.PreToolUse[0].hooks[0].onFailure = policy;
+    write(file, manifest);
+    const spawn = makeSpawn({ commands: { "claude --version": { stdout: version } } });
+    const check = find(await doctor(env, { spawn }), "claude", "hook-failure");
+    assert.equal(check?.status, warn ? "warn" : undefined);
+    assert.equal(spawn.probes[1].args.at(-1), "--output-redaction");
+  }
+});
+
+test("doctor reports an unknown hook command without running it", async (t) => {
+  const env = setup(t);
+  const file = path.join(installClaude(env.home), "hooks", "hooks.json");
+  const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+  manifest.hooks.PreToolUse[0].hooks[0].command += " && echo extra";
+  write(file, manifest);
+  const spawn = makeSpawn();
+  const check = find(await doctor(env, { spawn }), "claude", "hook-responds");
+  assert.equal(check.status, "error");
+  assert.equal(spawn.probes.length, 1);
+  assert.ok(spawn.calls.every((call) => !call.includes("echo extra")));
+});
+
+test("Cursor launch policy warns when hooks.json is unreadable or omits failClosed on ospec PreToolUse entries", async (t) => {
+  const setupCursor = (hooksDoc) => {
+    const env = setup(t);
+    const root = path.join(env.home, ".cursor");
+    write(path.join(root, ".ospec-workflow-install.json"), { version: "2.0.0", target: "cursor", installedAt: "2026-12-20T00:00:00.000Z", files: [] });
+    write(path.join(root, "scripts", "ospec.js"), "// cli\n");
+    write(path.join(root, "rules", "ospec-router.mdc"), ROUTER);
+    write(path.join(root, "agents", "review-trust.md"), "reviewer\n");
+    write(path.join(root, "hooks.json"), hooksDoc);
+    return env;
+  };
+  const cmd = "node ~/.cursor/scripts/hooks/ospec-hooks-launch.js pre-tool-use";
+  const good = await doctor(setupCursor({
+    version: 1,
+    hooks: {
+      beforeShellExecution: [{ command: cmd, failClosed: true }, { command: "/usr/local/bin/custom-hook" }],
+      beforeReadFile: [{ command: cmd, failClosed: true }],
+      preToolUse: [{ command: cmd, failClosed: true }],
+      subagentStart: [{ command: cmd, failClosed: true }],
+    },
+  }));
+  assert.equal(find(good, "cursor", "hook-failure"), undefined);
+
+  const missing = await doctor(setupCursor({
+    version: 1,
+    hooks: {
+      beforeShellExecution: [{ command: cmd, failClosed: true }],
+      preToolUse: [{ command: cmd }],
+    },
+  }));
+  const missingCheck = find(missing, "cursor", "hook-failure");
+  assert.equal(missingCheck?.status, "warn");
+  assert.match(missingCheck.cause, /preToolUse/);
+  assert.match(missingCheck.action, /npm run setup:cursor/);
+
+  const broken = await doctor(setupCursor("{ not json\n"));
+  const brokenCheck = find(broken, "cursor", "hook-failure");
+  assert.equal(brokenCheck?.status, "warn");
+  assert.match(brokenCheck.cause, /cannot be read as JSON/);
+  assert.match(brokenCheck.action, /npm run setup:cursor/);
 });
