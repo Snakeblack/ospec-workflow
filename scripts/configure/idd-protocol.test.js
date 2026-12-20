@@ -274,6 +274,10 @@ for (const target of Object.keys(ROUTERS)) {
     assert.match(protocol, /without one no IDD change can close\. Follow it; `delegation\.how` comes first\./, `${target}: the protocol follows the delegation of next`);
     const delegation = (byPath.get(DELEGATION(target)) || "").replace(/\s+/g, " ");
     assert.ok(delegation, `${target}: ${DELEGATION(target)} is not shipped`);
+    assert.match(delegation, /Group related read-only checks.*same permissions/);
+    assert.match(delegation, /Host permission authorizes execution only/);
+    assert.match(delegation, /Reuse explicit answers while their scope and conditions still apply/);
+    assert.match(delegation, /Never skip a required gate/);
     for (const rule of [
       /never delegate without the block, and never ask the user whether to/,
       /with the change id as the whole task/,

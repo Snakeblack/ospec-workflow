@@ -99,6 +99,13 @@ as a hard ceiling.
 
 ### Codex marketplace plugin
 
+Group related read-only checks that need the same permissions. For example,
+check the CLI version and login status together if the catalog fails.
+Request execution through the host's permission prompt. Host permission
+authorizes execution only. Reuse explicit answers while their scope and
+conditions still apply. Ask the user only for unresolved decisions.
+Never skip a required gate or treat permission as an answer to one.
+
 Before choosing for each `idd-explorer`, `idd-worker` or `review-*`, including
 correction, run `<plugin-root>/bin/ospec-agent --models` (`ospec-agent.cmd`
 on Windows). It reads `codex debug models`. Use the visible `slug` values

@@ -44,6 +44,8 @@ Respeta el nivel mínimo de IDD y el esfuerzo mínimo del rol. Para sustituir el
 
 Si falla la consulta, supera los 30 segundos o el catálogo carece de opciones utilizables, el rol no arranca. Comprueba la versión de la CLI, la sesión y la conexión. Verifica que `codex debug models` devuelve JSON y repite `bin/ospec-agent --models`. El plugin no recurre a una copia anterior ni a `--bundled`.
 
+Agrupa las comprobaciones de lectura que requieran los mismos permisos. Por ejemplo, si falla el catálogo, consulta juntas la versión de la CLI y el estado de la sesión. Pide permiso para ejecutar la orden a través del host. Ese permiso solo autoriza la ejecución. Si el usuario ya tomó una decisión y siguen vigentes su alcance y sus condiciones, evita preguntársela otra vez. Mantén todos los controles obligatorios y nunca uses un permiso como respuesta a un gate.
+
 Los roles necesitan acceso al proveedor del modelo. Si la sesión restringe la red, pide al host permiso para esa ejecución antes de iniciar el rol y respeta su decisión. No eludas la política de red. El proceso termina al alcanzar diez minutos. Una denegación, un fallo o un tiempo agotado dejan el rol bloqueado y no cuentan como evidencia de revisión.
 
 En Linux, si la sesión ya está aislada, solicita al host la ejecución autorizada de `bin/ospec-agent` antes de lanzar el primer rol. El lanzador prueba el sandbox de solo lectura con `codex sandbox` y `/bin/true`, sin enviar la tarea al modelo. Si la prueba falla, el rol no arranca. Conserva siempre el aislamiento propio del rol. El explorador puede consultar archivos mediante comandos de lectura, sin editar ni ejecutar el código del proyecto o sus pruebas.

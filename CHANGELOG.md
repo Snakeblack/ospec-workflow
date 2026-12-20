@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.8] - 2026-12-20
+
+### Fixed
+- **Delegación en Codex** (codex-interruptions). La guía agrupa comprobaciones de lectura con los mismos permisos y evita repetir preguntas cuando la respuesta sigue vigente.
+- El permiso del host solo autoriza la ejecución. Las decisiones funcionales y los controles obligatorios se mantienen.
+
+**Verificación directa**: `node scripts/check.js` (5641 tests pasando, 0 fallos y 6 omitidos) y siete comprobaciones automáticas de arquitectura.
+
 ## [2.219.7] - 2026-12-20
 
 ### Fixed
