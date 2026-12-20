@@ -407,6 +407,10 @@ function explorationOf(delegation, { explorerFloor, explorerProfile: userProfile
   };
 }
 
+function pauseOf(state) {
+  return { reason: state.pause_reason, resume: `ospec resume --change ${state.change}` };
+}
+
 function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize, workerProfile } = {}) {
   const pending = state.obligations
     .filter((obligation) => obligation.status === "pending")
@@ -422,6 +426,8 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   } else if (state.status === "abandoned") {
     // Abandoned and still under idd/: the archive was interrupted.
     nextStep = { action: "abandon", command: `ospec abandon --change ${state.change}` };
+  } else if (state.pause_reason) {
+    nextStep = { action: "paused", command: null, ...pauseOf(state) };
   } else if (owed) {
     nextStep = askOpenFactsStep(state, owed);
   } else if (openGates.length > 0) {
@@ -458,7 +464,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     // The level and what sustains it, computed on every read (E1.79).
     risk: riskOf(state),
     pending_obligations: pending,
-    pending_decision: state.status === "open" && openGates.length > 0 ? pendingDecision(state, openGates[0]) : null,
+    pending_decision: state.status === "open" && !state.pause_reason && openGates.length > 0 ? pendingDecision(state, openGates[0]) : null,
     next_step: nextStep,
     knowledge_refs: livingDoc ? [`${CHANGE_ROOT}/${state.change}/${LIVING_DOC_FILE}`] : [],
   };
@@ -473,7 +479,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     // The fitness functions of the change's references (E3.3, REQ-idd-022).
     if (knowledge.fitness) result.fitness = knowledge.fitness;
   }
-  const suggestions = [adrSuggestion(state), FOUNDATION_STEPS.includes(nextStep.action) && foundationSuggestion(projectFiles)].filter(Boolean);
+  const suggestions = [!state.pause_reason && adrSuggestion(state), FOUNDATION_STEPS.includes(nextStep.action) && foundationSuggestion(projectFiles)].filter(Boolean);
   // How the change reaches the default branch, with its reasons and rules,
   // where it decides something (REQ-idd-023). A written delivery order
   // decides what an undeclared key would ask, so it suggests none.
@@ -516,10 +522,14 @@ function nextForProject(states, { change, ...context } = {}) {
     return result;
   }
   if (open.length === 1) return nextForChange(open[0], context);
-  const changes = open.map((state) => state.change).sort();
+  const changes = open.filter((state) => !state.pause_reason).map((state) => state.change).sort();
+  const paused = open.filter((state) => state.pause_reason).map((state) => ({ change: state.change, ...pauseOf(state) }));
   return {
     change: null,
-    next_step: { action: "choose-change", changes, commands: changes.map((change) => `ospec next --change ${change} --json`) },
+    ...(paused.length ? { paused } : {}),
+    next_step: changes.length
+      ? { action: "choose-change", changes, commands: changes.map((change) => `ospec next --change ${change} --json`) }
+      : { action: "paused", command: null },
   };
 }
 
@@ -554,6 +564,7 @@ function statusOf(states) {
     .map((state) => ({
       change: state.change,
       status: state.status,
+      ...(state.status === "open" && state.pause_reason ? { pause: pauseOf(state) } : {}),
       kind: state.intent.kind,
       risk: riskOf(state),
       summary: state.intent.summary,

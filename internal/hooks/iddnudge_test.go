@@ -169,6 +169,32 @@ func dispatchNudge(t *testing.T, hook string, input map[string]any) map[string]a
 	return got
 }
 
+func TestIddNudgePauseIsLocalToChangeAndTree(t *testing.T) {
+	c := readNudgeCase(t)
+	root, other := nudgeProject(t, c), nudgeProject(t, c)
+	raw, err := os.ReadFile(filepath.Join(root, "idd", "fix-a", "state.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state map[string]any
+	if err := json.Unmarshal(raw, &state); err != nil {
+		t.Fatal(err)
+	}
+	state["pause_reason"] = "private reason"
+	state["gates"] = []any{map[string]any{"id": "user-decision", "status": "open", "reason": "When?"}}
+	paused, _ := json.Marshal(state)
+	writeNudgeFiles(t, root, map[string]string{"idd/fix-a/state.yaml": string(paused)})
+	for _, tree := range []string{root, other} {
+		input := map[string]any{"cwd": tree, "session_id": "s1"}
+		dispatchNudge(t, "session-start", input)
+		writeNudgeFiles(t, tree, map[string]string{"app.js": "edited"})
+		reason, _ := dispatchNudge(t, "stop", input)["reason"].(string)
+		if !strings.Contains(reason, "s-close") || strings.Contains(reason, "fix-a") != (tree == other) {
+			t.Fatalf("unexpected continuation in %s: %s", tree, reason)
+		}
+	}
+}
+
 func TestIddNudgeOpenGateAsksNothing(t *testing.T) {
 	c := readNudgeCase(t)
 	root := nudgeProject(t, c)

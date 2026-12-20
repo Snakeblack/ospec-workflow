@@ -13,7 +13,7 @@ const path = require("node:path");
 const { REFUSALS, refusalHow } = require("./idd-refusals.js");
 
 const SCRIPTS = path.join(__dirname, "..");
-const COMMANDS = ["status", "next", "record", "signals", "check", "run", "review", "close", "abandon", "auto", "doctor", "registry", "router", "team", "snapshot", "content", "foundation"];
+const COMMANDS = ["status", "next", "pause", "resume", "record", "signals", "check", "run", "review", "close", "abandon", "auto", "doctor", "registry", "router", "team", "snapshot", "content", "foundation"];
 
 // The CLI and every module it requires, as the build gathers its runtime.
 function cliModules() {

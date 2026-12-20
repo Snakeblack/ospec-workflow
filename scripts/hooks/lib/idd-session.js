@@ -100,6 +100,8 @@ function describeStep(state, { hasChecks }) {
   const { change } = state;
   const step = nextStep(state, { hasChecks });
   switch (step.action) {
+    case "paused":
+      return `Paused. Wait for the user's explicit request before running \`${step.resume}\`.`;
     case "resolve-gate":
       return `Resolve the \`${step.gate}\` gate with the user: \`ospec next --change ${change}\` shows what to ask.`;
     case "declare-plan":

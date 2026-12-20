@@ -78,6 +78,7 @@ const {
   recordGate,
   recordImpact,
   recordIntent,
+  recordPause,
   recordRetract,
   recordRisk,
   recordSignal,
@@ -116,9 +117,9 @@ const { CHANGELOG_NONE, TeamProfileError, resolveTeam } = require("./lib/team-pr
 const { writeFileAtomic } = require("./lib/atomic-write.js");
 const { blockHints, blockQuestions, resumeRun, spent, startRun, stopRun } = require("./lib/auto-conductor.js");
 const { createHost } = require("./lib/auto-hosts.js");
-const { SESSION_ENV } = require("./lib/auto-permission.js");
+const { SESSION_ENV, visible } = require("./lib/auto-permission.js");
 const { executionMode } = require("./lib/auto-queue.js");
-const { AutoError, recordAlert, selectRun, runIsRunning } = require("./lib/auto-run.js");
+const { AutoError, activeRun, recordAlert, selectRun, runIsRunning } = require("./lib/auto-run.js");
 const { IddStoreError, changeDir, listChanges, mutateChange, readChange, renderLivingDoc, serializeState } = require("./lib/idd-store.js");
 const { withFileLock } = require("./lib/ospec-state.js");
 const {
@@ -154,6 +155,10 @@ const {
 const USAGE = `Usage:
   ospec status [--change <id>] [--json]
   ospec next [--change <id>] [--json]
+  ospec pause --change <id> --reason <text>
+              pause automatic continuation of this open change, keeping manual checks available
+  ospec resume --change <id>
+              restore automatic continuation and show the current step
   ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary <text> --acceptance <text>
                       ((--open-fact <question>)... (--option <n>=<label>: <why>)... | --no-open-facts --basis <text>)
                       [--request <text>] [--answer <text> --source user|user-unverified] [<plan>]
@@ -2043,10 +2048,28 @@ async function auto(root, [sub], values) {
     run = await startRun({ root, items: values.item, host, ...options, ...limits, deps: { host: createHost(host, options), onEvent } });
   } else {
     const stored = selectRun(root, values.run);
+    await refusePausedAutoResume(root, stored);
     const options = { model: stored.model, effort: stored.effort, turnIdleMinutes: stored.turn_idle_minutes, turnMaxMinutes: stored.turn_max_minutes };
     run = await resumeRun({ root, id: stored.id, answer: values.answer, allow: values.allow === true, ...limits, deps: { host: createHost(stored.host, options), onEvent } });
   }
   return { auto: sub, run, exit_code: run.status === "done" ? 0 : 1 };
+}
+
+// A paused change hides open gates from `ospec next` until explicit interactive
+// resume, so `ospec auto resume` refuses to drive a run while its change is paused.
+async function refusePausedAutoResume(root, stored) {
+  if (stored.status === "done") return;
+  const item = stored.items[stored.current];
+  if (!item) return;
+  const paused = (await listChanges(root)).find((state) => state.status === "open" && state.pause_reason
+    && (item.change ? state.change === item.change : item.status === "running"));
+  if (paused) {
+    throw new AutoError(
+      "change-paused",
+      `change ${paused.change} of automatic run ${stored.id} is paused`,
+      `resume it with ospec resume --change ${paused.change} before ospec auto resume`,
+    );
+  }
 }
 
 function describeAutoRun(run) {
@@ -2160,6 +2183,24 @@ async function run(command, positionals, values) {
     });
     return project.next_step.action === "open-change" ? withExecutionMode(root, project) : project;
   }
+  if (command === "pause" || command === "resume") {
+    if (!values.change) throw new UsageError(`${command} needs --change <id>`);
+    readProjectConfig(root);
+    if (String(process.env[SESSION_ENV] || "").trim()) {
+      throw new AutoError("run-active", `${SESSION_ENV} is set: interactive ${command} is refused inside an automatic run`, "use ospec auto stop or ospec auto status");
+    }
+    const run = activeRun(root);
+    const currentItem = run?.items[run.current];
+    if (run && (currentItem?.change === values.change || (run.status === "running" && currentItem && !currentItem.change))) {
+      const detail = currentItem?.change === values.change
+        ? `automatic run ${run.id} owns ${values.change}`
+        : `automatic run ${run.id} is running`;
+      throw new AutoError("run-active", detail, "check ospec auto status");
+    }
+    const { state, changed } = await mutateChange(root, values.change, existing((current) =>
+      recordPause(current, { reason: values.reason, resume: command === "resume" })));
+    return { change: state.change, changed, next: nextAfterWrite(root, state) };
+  }
   if (command === "signals") return signals(root, values);
   if (command === "check") return values.close ? checkAndClose(root, values) : check(root, values);
   if (command === "run") return runObligation(root, values);
@@ -2209,11 +2250,19 @@ async function run(command, positionals, values) {
   throw new UsageError(`unknown command: ${command ?? "(none)"}`);
 }
 
+function describePause({ reason, resume }) {
+  return `paused (${visible(JSON.stringify(reason))}). Only on explicit request: ${resume}`;
+}
+
 function describeNext(result) {
   const step = result.next_step;
   const lines = [];
   if (result.change) lines.push(`change: ${result.change} (${result.status})`);
+  for (const paused of result.paused || []) lines.push(`${paused.change}  ${describePause(paused)}`);
   switch (step.action) {
+    case "paused":
+      if (result.change) lines.push(describePause(step));
+      break;
     case "configure-checks":
       lines.push(`next: ${step.how}`);
       break;
@@ -2287,6 +2336,7 @@ function describeExecutionMode(mode) {
 // references, the fitness functions, the team and the delivery.
 function describeStep(next) {
   const step = next.next_step;
+  if (step.action === "paused") return [describePause(step)];
   const command = step.command ? `: ${step.command}` : "";
   const lines = [];
   if (step.action === "satisfy-obligation") {
@@ -2650,6 +2700,9 @@ function describeRecorded(result) {
 
 function describe(command, result) {
   if (command === "next") return describeNext(result);
+  if (command === "pause" || command === "resume") {
+    return [`${command} ${result.change}${result.changed ? "" : " (no change)"}`, ...describeStep(result.next)].join("\n");
+  }
   if (command === "team") return describeTeam(result);
   if (command === "foundation") return describeFoundation(result);
   if (command === "close") return describeClose(result);
@@ -2681,7 +2734,8 @@ function describe(command, result) {
         const gates = c.open_gates.join(", ") || "-";
         const signals = c.signals.join(", ") || "-";
         const delegated = c.delegated_answers?.length ? `  delegated: ${describeDelegated(c.delegated_answers)}` : "";
-        return `${c.change}  ${c.status}  ${c.kind ?? "ambiguous"}  risk: ${c.risk?.level ?? "-"}  pending: ${pending}  gates: ${gates}  signals: ${signals}${delegated}`;
+        const pause = c.pause ? `  ${describePause(c.pause)}` : "";
+        return `${c.change}  ${c.status}  ${c.kind ?? "ambiguous"}  risk: ${c.risk?.level ?? "-"}  pending: ${pending}  gates: ${gates}  signals: ${signals}${delegated}${pause}`;
       })
       .join("\n");
   }
@@ -2694,7 +2748,7 @@ function describe(command, result) {
 
 // The commands of the IDD loop leave out empty fields in JSON (E4.16): null,
 // [] and {} at any depth, while false and 0 stay.
-const COMPACT_JSON = Object.freeze(["status", "next", "record", "signals", "check", "run", "review", "close", "abandon"]);
+const COMPACT_JSON = Object.freeze(["status", "next", "pause", "resume", "record", "signals", "check", "run", "review", "close", "abandon"]);
 
 function isEmpty(value) {
   return value == null || (typeof value === "object" && Object.keys(value).length === 0);

@@ -41,6 +41,7 @@ const REFUSALS = Object.freeze({
   "candidate-unchanged": "fix the code the review blocked on, then ospec review correct --change <id>",
   "change-abandoned": 'an abandoned change takes no more records and never closes: open a new one with ospec record intent --change <new-id> --kind <kind> --summary "<what>" --acceptance "<observable result>"; one still under idd/ is archived by ospec abandon --change <id>',
   "change-closed": 'a closed change takes no more records: open a new one with ospec record intent --change <new-id> --kind <kind> --summary "<what>" --acceptance "<observable result>"',
+  "change-paused": "resume the change with ospec resume --change <id>, then run ospec auto resume",
   "change-mismatch": RESTORE_STATE,
   "checks-failing": "fix the failing check first, as its own change, then start the run again",
   "default-branch": NEW_BRANCH,

@@ -73,7 +73,7 @@ artifacts there.
 ### Requirement: CLI-Owned Minimal State {#REQ-idd-003}
 
 `state.yaml` MUST declare `schema` as `idd-state/v1` and hold only `change`, `mode`,
-`status` (`open`, `closed` or `abandoned`, REQ-idd-028), `intent` (`kind` in `bug`, `feature`,
+`status` (`open`, `closed` or `abandoned`, REQ-idd-028), optional `pause_reason` (nonblank text, REQ-idd-011), `intent` (`kind` in `bug`, `feature`,
 `refactor`, `docs`, plus `summary` and `acceptance`, and optionally the original
 `request` with `requested_at`, the time it was first recorded, E1.77), `facts` (the open-facts declaration of REQ-idd-018: either `open`,
 the list of open questions, `basis`, why none is open, or `coverage` for a
@@ -122,7 +122,7 @@ lineage, with its `lineage_id`, `status`, `finding_ids`, `paths`,
 `changed_lines`, `candidate_tree`, `diff_hash`, `recorded_at` and, once
 decided, the `validation` it got), plus `closed_at` once the change is
 closed (REQ-idd-017), an ISO 8601 UTC timestamp, since it names the archive. A state without `base`, `base_moves`, `plan`, `retracted`, `impacts`,
-`attestations`, `runs`, `reviews`, `advisory_corrections`, `facts`, `assumptions`, `changelog_line`, `commit_message`, `completes` or `risk_raise`, and a request or an answer without its time, MUST stay valid, as the states written before they existed. `requested_at` and `resolved_at` MUST be ISO 8601 UTC timestamps, and only of a request or of a resolved answer. While the
+`attestations`, `runs`, `reviews`, `advisory_corrections`, `facts`, `assumptions`, `changelog_line`, `commit_message`, `completes`, `pause_reason` or `risk_raise`, and a request or an answer without its time, MUST stay valid, as the states written before they existed. `requested_at` and `resolved_at` MUST be ISO 8601 UTC timestamps, and only of a request or of a resolved answer. While the
 `ambiguous-intent` gate is open, `intent.kind`, `intent.summary` and
 `intent.acceptance` MUST be null, `intent.request` MUST hold the original
 request, and `signals` and `obligations` MUST be empty. `state.yaml` MUST be
@@ -884,7 +884,8 @@ check configuration and command suggestion, before anything is built, the
 project's files, and when the next obligation is one a signal the user's
 answer may retract derives, the diff against the change's base. It MUST return the change, its pending
 obligations in work order, the pending decision, the next step and the
-knowledge references. The next step MUST be `resolve-gate` for the first open
+knowledge references. A pause takes precedence over the following steps.
+Otherwise the next step MUST be `resolve-gate` for the first open
 gate in the order `abandon`, `ambiguous-intent`, `kind-change`, `open-facts`, `adr-amend-or-contradict`,
 `irreversible-operation`, `review-limit`, `checks-changed`, `base-moved`, because every gate is a decision the user takes
 before the work it decides (REQ-idd-008), with `ask-open-facts` in the place
@@ -899,12 +900,33 @@ success, 1 when the IDD contract refuses the request and 2 on a usage error.
 REQ-idd-020. For an open change, `next` MUST also return the `references` and
 `warnings` of REQ-idd-021 and the `fitness` of REQ-idd-022; `knowledge_refs`
 keeps naming the living document. Every command that writes a change
-(`record`, `signals`, `check`, `run` and `review`) MUST return in `next` what
+(`record`, `signals`, `pause`, `resume`, `check`, `run` and `review`) MUST return in `next` what
 `next --change <id>` returns for the state it wrote (E4.15), without the
 `intent` it has just recorded or already holds (E4.16), so `next` is needed
 only to resume.
 
-Every next step MUST carry `command`, the literal `ospec` command that does it
+For an open interactive change, `ospec pause --change <id> --reason "<why>"`
+MUST set only `pause_reason` to the trimmed nonblank reason in that work tree.
+`ospec resume --change <id>` MUST remove only that field. Both commands use
+the same lock and atomic write as `record`, reject unknown or terminal changes,
+return `changed` and `next`, and leave a repeated request unchanged.
+A pause MUST leave manual checks available. It MUST NOT answer a gate,
+alter review attempts, satisfy an obligation or affect `ospec auto` runs.
+Both interactive commands MUST refuse with `run-active` without modifying
+the change when `OSPEC_AUTO_SESSION` is set or when an active automatic run
+owns the change (including a `running` run whose current item has not yet
+recorded its `change` id). `ospec auto resume` MUST refuse with
+`change-paused` when the run's current change is paused.
+
+While paused, `status` MUST show the open change with `pause` containing
+`reason` and `resume` (the explicit resume command). Its `next_step` MUST
+have action `paused` with those two fields, no runnable command, no
+`pending_decision` and no delegation. When several changes are open,
+project `next` MUST list paused changes separately in `paused` with their
+reason and resume command. Only active changes enter `choose-change`.
+If all are paused the action MUST be `paused`.
+
+Every actionable next step MUST carry `command`, the literal `ospec` command that does it
 (E1.45), so the protocol can be followed without reading the CLI: the agent
 runs it as written and fills in only the `<placeholders>` the CLI cannot know,
 such as the user's answer or the files of the plan. After a failing run of
@@ -934,8 +956,8 @@ feature with one `--open-fact <category>:"<question>"` per category its
 project covers before there is a plan (REQ-idd-018), the rules of the
 categories and, when `url-state` and `accessibility` are left out, `omitted`
 with the `reason`, which says that a `--path` with a UI file adds them
-(E4.16, E1.117); `choose-change` carries `commands`, one `ospec next` per open change;
-and `none` carries a null `command`. The text output of `next` MUST print
+(E4.16, E1.117); `choose-change` carries `commands`, one `ospec next` per active change;
+and `none` and `paused` carry a null `command`. The text output of `next` MUST print
 each one on a `run:` line.
 
 When the next obligation is the one an active `persistent-data`
@@ -955,6 +977,13 @@ diff, `retract` MUST be left out without failing `next`. The text output of
 that writes MUST print, under its `next (...)` line, the offer of an
 obligation that is a run (`or, if the user confirms ...`) and each hit as
 `answer covers: <hit>`.
+
+#### Scenario: An explicit resume after a manual check
+
+- GIVEN a paused change with a pending gate
+- WHEN a check records evidence and another session reads the change
+- THEN the change MUST still be paused
+- AND explicit resume MUST return the current gate and retain the evidence
 
 #### Scenario: Next offers the user's answer only where record retract takes it
 
@@ -1155,7 +1184,7 @@ there MUST be no suggestion and no error.
 - THEN `next_step.command` MUST be
   `ospec run --change <id> --obligation repro-test --command "node --test test/page.test.js"`
 - AND every other action MUST carry its `command`, `choose-change` its
-  `commands` and `none` a null `command`
+  `commands` and `none` or `paused` a null `command`
 
 #### Scenario: A usage error names only its subcommand
 

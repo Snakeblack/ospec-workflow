@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.0] - 2026-12-20
+
+### Added
+- **Pausa y reanudación explícita de cambios IDD (`ospec pause` / `ospec resume`)** (F25, idd-change-pause):
+  - El CLI registra `pause_reason` en el estado local de un cambio abierto sin alterar gates, evidencias ni intentos de revisión; `ospec status` y `ospec next` identifican la pausa (con escape visible de controles C1/BiDi en salida de texto) y dejan disponibles las comprobaciones manuales hasta la reanudación explícita.
+  - Los hooks `SessionStart` y `Stop` en Node y Go respetan la pausa por árbol de trabajo, excluyen sus gates del aviso de `Stop` para otros cambios y muestran el comando de reanudación sin inyectar el motivo libre en el contexto.
+  - `ospec pause` y `ospec resume` rechazan con `run-active` bajo `OSPEC_AUTO_SESSION` o mientras un run automático activo posee el cambio (incluidos los turnos iniciales con `change: null`); `ospec auto resume` rechaza con `change-paused` sobre cambios pausados y el conductor detiene la ejecución de forma fail-closed si un cambio aparece pausado en disco.
+
+**Verificación directa**: `node scripts/check.js` (5630 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release 1589b32d3f598069a8e907fdb1db802016198369`, 15 comprobaciones de arquitectura, 219 pruebas de compatibilidad de migración, puerta Go (`gofmt`, `go vet ./...`, `go test ./...`) y revisión `trust-review` aprobada (`ev-17`).
+
 ## [2.218.7] - 2026-12-20
 
 ### Fixed
