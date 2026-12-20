@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.6] - 2026-12-20
+
+### Fixed
+- **Correcciones de pruebas** (idd-test-only-corrections). La guía y el explorador clasifican como `refactor` la corrección de una prueba existente que mantiene el comportamiento del producto. Corregir el producto sigue requiriendo una prueba de reproducción.
+- En un refactor sin cambios respecto a la base, `ospec next` indica que se ejecute el control inicial sin `--close`. Tras editar, pide comprobar el árbol actual antes de sugerir el cierre.
+
+**Verificación directa**: `node scripts/check.js` (5640 tests pasando, 0 fallos y 6 omitidos), contraprueba sobre la base y comprobaciones de arquitectura.
+
 ## [2.219.5] - 2026-12-20
 
 ### Fixed

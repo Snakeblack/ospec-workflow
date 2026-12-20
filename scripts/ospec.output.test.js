@@ -1011,3 +1011,23 @@ test("[REQ-idd-011] each command that writes prints a status line and its next w
     }
   }
 });
+
+test("[REQ-idd-014] a refactor baseline guides the edit and recheck before suggesting close", (t) => {
+  const { root } = chainProject(t);
+  const args = ["--change", "fix-test", "--json"];
+  const opened = chain(root, "record", "intent", ...args, "--kind", "refactor", "--summary", "Correct an existing test.", "--acceptance", "The assertion checks pages.", "--no-open-facts", "--basis", "Product behavior stays the same.", "--path", "test/pages.test.js");
+  assert.strictEqual(opened.code, 0, opened.stderr);
+  const check = "ospec check --change fix-test";
+  assert.strictEqual(opened.json.next.next_step.command, check);
+  const baseline = chain(root, "check", ...args);
+  assert.strictEqual(baseline.json.verdict, "ready", baseline.stderr);
+  assert.match(baseline.json.next.next_step.how, /baseline/);
+  const next = () => chain(root, "next", ...args).json.next_step;
+  assert.strictEqual(next().command, check);
+  const file = path.join(root, "test/pages.test.js");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("pages(10), 1", "pages(20), 2").replace("ten items fill one page", "twenty items fill two pages"));
+  assert.strictEqual(next().command, check);
+  assert.match(next().how, /edited tree/);
+  const verified = chain(root, "check", ...args);
+  assert.strictEqual(verified.json.next.next_step.command, "ospec close --change fix-test");
+});

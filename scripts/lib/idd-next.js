@@ -411,7 +411,13 @@ function pauseOf(state) {
   return { reason: state.pause_reason, resume: `ospec resume --change ${state.change}` };
 }
 
-function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize, workerProfile } = {}) {
+const REFACTOR_CHECK = {
+  before: "Run this baseline before editing. After the edit, run the check again.",
+  edit: "The baseline passed. Make the planned edit first, then run this check on the edited tree.",
+  recheck: "Run this check on the edited tree before closing.",
+};
+
+function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize, workerProfile, refactorPhase } = {}) {
   const pending = state.obligations
     .filter((obligation) => obligation.status === "pending")
     .sort(byWorkOrder)
@@ -455,6 +461,19 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     }
   } else {
     nextStep = { action: "close", command: `ospec close --change ${state.change}` };
+  }
+
+  if (refactorPhase === "before" && nextStep.command?.startsWith("ospec check --change ") && nextStep.action === "satisfy-obligation") {
+    nextStep.command = `ospec check --change ${state.change}`;
+    nextStep.how = `${REFACTOR_CHECK.before} ${nextStep.how}`;
+  } else if (refactorPhase === "edit" || refactorPhase === "recheck") {
+    nextStep = {
+      action: "satisfy-obligation",
+      obligation: "checks-pass",
+      evidence: EVIDENCE_BY_OBLIGATION.get("checks-pass"),
+      command: `ospec check --change ${state.change}`,
+      how: REFACTOR_CHECK[refactorPhase],
+    };
   }
 
   const result = {
