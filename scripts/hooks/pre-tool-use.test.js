@@ -2234,6 +2234,16 @@ test("OSP-017: explicit decisions still reach stdout", (t) => {
 // OSPEC_GATE_DIALOG=1 in the environment of its own ospec call. The agent and
 // its subagents, in any permission mode, may neither pass that source nor
 // assign the mark; reading the mark and the user's own sources pass.
+test("[E1.174] only the conductor sets the automatic run mark", () => {
+  const decide = (command) => evaluateToolUse({ tool_name: "Bash", tool_input: { command } }, { workspace: os.tmpdir() })?.hookSpecificOutput?.permissionDecision;
+  for (const command of ["OSPEC_AUTO_RUN=run ospec status", "export OSPEC_AUTO_RUN", "$env:OSPEC_AUTO_RUN = 'run'"]) {
+    assert.equal(decide(command), "deny", command);
+  }
+  for (const command of ["printenv OSPEC_AUTO_RUN", "echo $OSPEC_AUTO_RUN", "OSPEC_AUTO_RUNNER=1 ls"]) {
+    assert.notEqual(decide(command), "deny", command);
+  }
+});
+
 test("[E1.82] a command that passes --source user-dialog or assigns OSPEC_GATE_DIALOG is denied, and reading the mark passes", () => {
   const decide = (tool_name, command, extra = {}, platform = undefined) =>
     evaluateToolUse({ tool_name, tool_input: { command }, ...extra }, { workspace: os.tmpdir(), platform })?.hookSpecificOutput ?? NO_DECISION;

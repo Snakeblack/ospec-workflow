@@ -596,7 +596,7 @@ resolves `ambiguous-intent`, and `record retract` MUST refuse that source with
 `dialog-refused` too, with the mark or without it: the ambiguous intent and
 the retractions take the user's answer in text. A `user-dialog` answer MUST
 come with `--stdin` in place of `--answer`: `record gate` reads
-`{"answer": <text>, "shown": <text>}` as JSON from standard input, so the
+`{"answer": <text>, "shown": <text>, "signature": <base64>}` as JSON from standard input, so the
 free text never goes through the arguments, which a batch file on the way
 (`ospec.cmd`, a shim of `node`) would read again. `shown` names what the dialog
 showed: the JSON array of the gate's id, question, reason (or null), questions
@@ -612,19 +612,25 @@ question, reason, questions, options or replacement changed after the dialog
 asked widen nothing the user's answer approves. The turn fence MUST leave a
 `user-dialog` answer as it is, with the counts it keeps for any answer, since
 the dialog waits for the user inside the turn: it counts as the user's answer
-wherever `user` does, and it adds no field to the gate. The mark is a
-declaration as the source is: the guard denies the agent a command that passes
-the source or assigns the mark (REQ-hooks-038), but a script written before,
-or another indirection, can still pass both, as an agent's `--source user` is
-not verified either (ADR 0013).
+wherever `user` does, and it adds no field to the gate. Since E1.174 the mark alone MUST NOT authorize a record.
+For a marked call with a pending decision, `next` returns `dialog.binding`
+(SHA-256 of the UTF-8 JSON pair of canonical project path and current state,
+in lowercase hex) and `dialog.key` (the confirmed key or null).
+The CLI MUST verify an Ed25519 signature over the UTF-8 JSON array
+`["ospec-dialog-v1", binding, change, gate, shown, answer]` within the locked
+write against the current state and the host key. Missing or invalid proof,
+including from an older mod, MUST yield `dialog-refused` without resolving
+the gate. The host MUST isolate the signing process and expose the externally
+confirmed SPKI key in base64 as a session-specific read-only file mount at
+`/run/ospec-dialog/session.pub` on Linux. Require the initial UID mapping and no effective or permitted CAP_SYS_ADMIN. Without this support use the chat.
 
-#### Scenario: Only the dialog's mark records user-dialog, and the fence keeps it
+#### Scenario: Only the paired dialog records user-dialog, and the fence keeps it
 
 - GIVEN `.ospec/turns` holds 3 when `irreversible-operation` opens
 - WHEN it is resolved with `--source user-dialog` without
-  `OSPEC_GATE_DIALOG`, or with a value other than `1`
+  `OSPEC_GATE_DIALOG`, with a value other than `1`, or without a verified signature
 - THEN it MUST be refused with `dialog-refused` and the gate MUST stay open
-- AND with `OSPEC_GATE_DIALOG=1` while the count is still 3, the gate MUST
+- AND with `OSPEC_GATE_DIALOG=1` and valid proof while the count is still 3, the gate MUST
   hold `source` `user-dialog`, `opened_turn` 3 and `resolved_turn` 3, with no
   `declared_source` and no warning, and `close` MUST NOT warn about it
 - AND `record intent` resolving `ambiguous-intent` and `record retract` with
@@ -635,7 +641,7 @@ not verified either (ADR 0013).
 - GIVEN `irreversible-operation` open with one operation, and what the dialog
   showed of it taken from `next`
 - WHEN another operation joins the open gate before the dialog's record
-- THEN the record under `OSPEC_GATE_DIALOG=1` with `--stdin` MUST be refused
+- THEN the record under `OSPEC_GATE_DIALOG=1` with `--stdin` and a valid signature over a stale view MUST be refused
   with `gate-changed` and the gate MUST stay open, as it MUST for an answer
   given with `--answer`, which names nothing it showed
 - AND `--stdin` with any source other than `user-dialog`, or with `--answer`,

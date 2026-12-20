@@ -35,6 +35,39 @@ const CHANGE_ARG = /(?:^|\s)--change(?:=|\s+)["']?([^\s"';&|()`]+)/g
 // record call alone: $.env.set would hand it to the agent's Bash too.
 const DIALOG_SOURCE = 'user-dialog'
 const DIALOG_MARK = { OSPEC_GATE_DIALOG: '1' }
+// The mod runtime has no WebCrypto key generation. Use a fixed system
+// executable with a clean environment. Key material travels only between
+// the mod and this helper, never to the project CLI or the shell.
+const KEY_PROGRAM = `
+const crypto = require('node:crypto')
+const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519')
+console.log(JSON.stringify({
+  pin: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
+  secret: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')
+}))`
+const SIGN_PROGRAM = `
+const crypto = require('node:crypto')
+const { secret, data } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'))
+const key = crypto.createPrivateKey({ key: Buffer.from(secret, 'base64'), type: 'pkcs8', format: 'der' })
+console.log(crypto.sign(null, Buffer.from(data), key).toString('base64'))`
+type Pair = { pin: string; secret: string }
+let pairing: Promise<Pair | null> | null = null
+
+async function helper($: EngineInterface, program: string, stdin: string): Promise<string> {
+  const result = await $.process.run(['/usr/bin/env', '-i', '/usr/bin/node', '-e', program], { stdin, timeoutMs: OSPEC_TIMEOUT_MS })
+  return result.exitCode === 0 ? result.stdout.trim() : ''
+}
+
+async function newPair($: EngineInterface): Promise<Pair | null> {
+  try {
+    const pair = JSON.parse(await helper($, KEY_PROGRAM, ''))
+    if (typeof pair.pin === 'string' && /^[A-Za-z0-9+/]{59}=$/.test(pair.pin) && typeof pair.secret === 'string') return pair
+  } catch {
+    // No trusted helper on this host. Leave the gate to the chat.
+  }
+  return null
+}
+
 const CHANGED = 'the gate changed while the dialog was open'
 // The gates whose questions the user answers in their own words, each with
 // the options the agent gave it, the recommended one first (E1.158).
@@ -106,7 +139,7 @@ type Option = { label: string; why: string }
 type Offered = { question: string; options: Option[] }
 // What `ospec next` asks of a change: its first open gate, with the options of
 // each question it asks for the user's words.
-type Decision = { gate: string; question: string; reason?: string; questions: string[]; supersededBy?: string; options: Offered[] }
+type Decision = { binding: string; pin: string | null; gate: string; question: string; reason?: string; questions: string[]; supersededBy?: string; options: Offered[] }
 // One question of the dialog: what it shows, its options with the why of each
 // by the label it shows, and the line an answer records, or null when the
 // answer resolves nothing: an approval the user did not give.
@@ -200,7 +233,9 @@ function decisionOf(stdout: string): Decision | null {
     }
     offered.push({ question: entry.question, options: listed })
   }
-  return { gate, question, reason, questions, supersededBy, options: offered }
+  if (!isRecord(next.dialog) || typeof next.dialog.binding !== 'string' || !/^[a-f0-9]{64}$/.test(next.dialog.binding)) return null
+  const pin = typeof next.dialog.key === 'string' ? next.dialog.key : null
+  return { binding: next.dialog.binding, pin, gate, question, reason, questions, supersededBy, options: offered }
 }
 
 // What the dialog shows of a gate, as record gate --stdin takes it: the CLI
@@ -422,7 +457,7 @@ async function canAsk($: EngineInterface): Promise<boolean> {
 
 async function readDecision($: EngineInterface, change: string): Promise<Decision | null> {
   try {
-    return decisionOf((await runOspec($, ['next', '--change', change, '--json'])).stdout)
+    return decisionOf((await runOspec($, ['next', '--change', change, '--json'], { env: DIALOG_MARK })).stdout)
   } catch {
     return null
   }
@@ -434,11 +469,14 @@ async function readDecision($: EngineInterface, change: string): Promise<Decisio
 // E1.158). Both hold free text, so they go on the standard input and the
 // arguments hold only ids: a batch file on the way (bin/ospec.cmd on Windows,
 // a shim of node) would read quotes, & and % again.
-async function recordAnswer($: EngineInterface, change: string, gate: string, answer: string, shown: string): Promise<{ why: string; bare?: string } | null> {
+async function recordAnswer($: EngineInterface, change: string, gate: string, answer: string, shown: string, binding: string, pair: Pair): Promise<{ why: string; bare?: string } | null> {
   const args = ['record', 'gate', '--change', change, '--gate', gate, '--resolve', '--source', DIALOG_SOURCE, '--stdin', '--json']
   let stdout: string
   try {
-    stdout = (await runOspec($, args, { env: DIALOG_MARK, stdin: JSON.stringify({ answer, shown }) })).stdout
+    const data = JSON.stringify(['ospec-dialog-v1', binding, change, gate, shown, answer])
+    const signature = await helper($, SIGN_PROGRAM, JSON.stringify({ secret: pair.secret, data }))
+    if (!/^[A-Za-z0-9+/]{86}==$/.test(signature)) return { why: 'the session could not sign the answer' }
+    stdout = (await runOspec($, args, { env: DIALOG_MARK, stdin: JSON.stringify({ answer, shown, signature }) })).stdout
   } catch {
     return { why: 'ospec did not run' }
   }
@@ -475,6 +513,13 @@ async function askGate($: EngineInterface, change: string, decision: Decision): 
     return `ospec: gate ${gate} of ${change} asks a question without options, so the dialog of ospec-workflow-mod did not open: give each question its options, as ospec next --change ${change} says, and the dialog asks them; if it does not open, ask them in the chat.`
   }
   if (!dialogs) return null
+  if (!pairing) pairing = newPair($)
+  const pair = await pairing
+  if (!pair || pair.pin !== decision.pin) {
+    const why = pair ? `confirm this session key outside the agent: ${pair.pin}` : 'no session signing helper'
+    await notify($, `ospec: gate ${gate} on ${change} left for the chat: ${why}`)
+    return null
+  }
   const lines: string[] = []
   let why: string | null = null
   let declined: string | null = null
@@ -496,11 +541,11 @@ async function askGate($: EngineInterface, change: string, decision: Decision): 
   }
   if (!why) {
     const again = await readDecision($, change)
-    if (!again || shownOf(decision) !== shownOf(again)) why = CHANGED
+    if (!again || again.pin !== pair.pin || again.binding !== decision.binding || shownOf(decision) !== shownOf(again)) why = CHANGED
   }
   let bare: string | null = null
   if (!why) {
-    const refused = await recordAnswer($, change, gate, lines.join('\n'), shownOf(decision))
+    const refused = await recordAnswer($, change, gate, lines.join('\n'), shownOf(decision), decision.binding, pair)
     why = refused?.why ?? null
     bare = refused?.bare ?? null
   }
@@ -539,7 +584,7 @@ async function askGates($: EngineInterface, read: Read | null, named: Set<string
     if (gates.length === 0 || !(named.size > 0 ? named : read!.opened).has(change)) continue
     const decision = await readDecision($, change)
     if (!decision) continue
-    const key = `${change}\u0000${shownOf(decision)}`
+    const key = `${change}\u0000${decision.pin}\u0000${shownOf(decision)}`
     if (memory.taken.has(key)) continue
     memory.taken.set(key, { change, gate: decision.gate })
     const said = await askGate($, change, decision)
@@ -554,6 +599,7 @@ async function askGates($: EngineInterface, read: Read | null, named: Set<string
 // the mark or the band, and the engine keeps a failing hook from stopping the
 // session.
 export const register: Register = on => {
+  pairing = null
   memory.known = null
   memory.reading = null
   memory.again = false

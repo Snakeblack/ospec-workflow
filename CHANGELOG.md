@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- E1.174 Verificar la procedencia de las respuestas del diálogo y proteger OSPEC_AUTO_RUN (dialog-provenance-proof)
+
 ## [2.219.8] - 2026-12-20
 
 ### Fixed

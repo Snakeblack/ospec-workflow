@@ -39,8 +39,10 @@ function status(...changes: object[]): string {
 }
 
 // `ospec next --json` with the pending decision of its first open gate.
+const PIN = 'A'.repeat(59) + '='
+const SIGNATURE = 'B'.repeat(86) + '=='
 function next(decision: Record<string, unknown> | null): string {
-  return JSON.stringify({ ok: true, command: 'next', pending_decision: decision })
+  return JSON.stringify({ ok: true, command: 'next', pending_decision: decision, dialog: { binding: 'a'.repeat(64), key: PIN } })
 }
 
 const RECORDED = JSON.stringify({ ok: true, command: 'record', changed: true })
@@ -81,6 +83,10 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
     return { value: {} }
   })
   on('process.run', ($, e) => {
+    if (e.argv[0] === '/usr/bin/env') {
+      const stdout = e.init?.stdin ? SIGNATURE : JSON.stringify({ pin: PIN, secret: 'C'.repeat(64) })
+      return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
     seen.runs.push({ argv: e.argv, timeoutMs: e.init?.timeoutMs })
     seen.envs.push(e.init?.env)
     if (e.init?.stdin !== undefined) seen.inputs.push(e.init.stdin)
@@ -535,7 +541,7 @@ function recordRun(gate: string, ospec: readonly string[] = ['ospec']) {
 // with the options sixth only when it has them (E1.158).
 function recordInput(answer: string, decision: Record<string, unknown>) {
   const shown = [decision.gate, decision.question, decision.reason ?? null, decision.questions ?? [], decision.superseded_by ?? null]
-  return JSON.stringify({ answer, shown: JSON.stringify(Array.isArray(decision.options) && decision.options.length > 0 ? [...shown, decision.options] : shown) })
+  return JSON.stringify({ answer, shown: JSON.stringify(Array.isArray(decision.options) && decision.options.length > 0 ? [...shown, decision.options] : shown), signature: SIGNATURE })
 }
 
 function resolved(gate: string, answer: string) {
@@ -579,7 +585,7 @@ test('the answers in the dialog resolve the gate a Bash call opened, before its 
   expect(seen.inputs).toEqual([recordInput(answer, FACTS_DECISION)])
   expect(seen.runs.every(run => run.timeoutMs === 10_000)).toBe(true)
   // The dialog's mark goes only in the environment of its own record call.
-  expect(seen.envs).toEqual([undefined, undefined, undefined, undefined, { OSPEC_GATE_DIALOG: '1' }, undefined])
+  expect(seen.envs).toEqual([undefined, undefined, { OSPEC_GATE_DIALOG: '1' }, { OSPEC_GATE_DIALOG: '1' }, { OSPEC_GATE_DIALOG: '1' }, undefined])
   expect(seen.writes.map(write => write.name)).toEqual(['OSPEC_CLAUDE_MOD'])
   expect(result).toEqual({ ...RAN, context: [resolved('open-facts', answer)] })
   expect(seen.notified).toEqual(['ospec: gate open-facts open on a-change'])
@@ -854,7 +860,7 @@ test('the free text of an answer goes on standard input, never in the arguments,
     recordRun('open-facts', ['node', '/plugins/ospec-workflow/2.212.0/scripts/ospec.js']),
   ])
   expect(seen.inputs).toEqual([recordInput(answer, FACTS_DECISION), recordInput(answer, FACTS_DECISION)])
-  expect(seen.envs.filter(env => env !== undefined)).toEqual([{ OSPEC_GATE_DIALOG: '1' }, { OSPEC_GATE_DIALOG: '1' }])
+  expect(seen.envs.filter((env, i) => env !== undefined && seen.runs[i].argv.includes('record'))).toEqual([{ OSPEC_GATE_DIALOG: '1' }, { OSPEC_GATE_DIALOG: '1' }])
 })
 
 // The folder of the plugin goes in the arguments of node, and a node on the
@@ -1076,4 +1082,15 @@ test('the model\'s own AskUserQuestion passes as it came and records nothing', a
   expect(await $.tool.call({ tool: 'AskUserQuestion', questions: [asked] })).toEqual({ result: { questions: [asked], answers: { 'Which color, red or blue?': 'Blue' } } })
   await clock.settle()
   expect(seen.runs.map(run => run.argv)).toEqual([STATUS_RUN])
+})
+
+test('an unpaired session keeps the decision for the chat without asking or recording', async ($, on) => {
+  const clock = mock.clock(on)
+  const seen = world(on)
+  await opens($, clock, seen, 'open-facts', FACTS_DECISION)
+  seen.next = next(FACTS_DECISION).replace(PIN, 'another')
+  expect(await $.tool.call({ tool: 'Bash', command: 'ospec next --change a-change' })).toEqual(RAN)
+  expect(seen.asks).toEqual([])
+  expect(seen.runs.filter(run => run.argv.includes('record'))).toEqual([])
+  expect(seen.notified[seen.notified.length - 1]).toBe('ospec: gate open-facts on a-change left for the chat: confirm this session key outside the agent: ' + PIN)
 })

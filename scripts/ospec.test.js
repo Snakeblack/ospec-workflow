@@ -1202,10 +1202,21 @@ test("[REQ-idd-035] record risk prints the level it leaves, and what sustains it
   assert.doesNotMatch(signal.stdout, /already recorded/);
 });
 
-// E1.82 gate-dialog-provenance (REQ-idd-008): the dialog of the Claude Code
-// mod ospec-workflow-mod records the user's answer with the source
-// user-dialog, under OSPEC_GATE_DIALOG=1 in the environment of its own call.
-test("[E1.82] only the dialog's mark records user-dialog, which the turn fence keeps and close does not warn about", (t) => {
+test("[E1.174] the old dialog mark and the exact view alone leave the gate open", (t) => {
+  const { root } = project(t);
+  ospec(root, ...OPEN_DOCS);
+  ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop the old pages");
+  const { gate, question, reason } = ospec(root, "next", "--change", "fix-readme", "--json").json.pending_decision;
+  const shown = JSON.stringify([gate, question, reason, [], null]);
+  const result = spawnSync(process.execPath, [CLI, "record", "gate", "--change", "fix-readme", "--gate", gate, "--resolve", "--source", "user-dialog", "--stdin", "--json", "--root", root], {
+    encoding: "utf8", env: { ...process.env, OSPEC_GATE_DIALOG: "1" },
+    input: JSON.stringify({ answer: question + " → Yes", shown }),
+  });
+  assert.strictEqual(JSON.parse(result.stdout).error?.code, "dialog-refused", result.stdout);
+  assert.strictEqual(stateOf(root, "fix-readme").gates[0].status, "open");
+});
+
+test("[E1.82] only a paired dialog records user-dialog, which the turn fence keeps and close does not warn about", { skip: process.platform !== "linux" }, (t) => {
   const { root } = project(t);
   const { OSPEC_GATE_DIALOG: _unset, ...outside } = process.env;
   const dialog = { ...outside, OSPEC_GATE_DIALOG: "1" };
@@ -1230,20 +1241,110 @@ test("[E1.82] only the dialog's mark records user-dialog, which the turn fence k
     // The options follow only on a gate that has them (E1.158).
     return JSON.stringify([gate, question, reason ?? null, questions ?? [], supersededBy ?? null, ...(options ? [options] : [])]);
   };
-  const byDialog = (shown, ...extra) => {
-    const input = JSON.stringify({ answer: "This operation is destructive or irreversible. Approve it? → Yes", shown });
-    const args = [CLI, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--resolve", "--source", "user-dialog", "--stdin", ...extra, "--json", "--root", root];
-    const result = spawnSync(process.execPath, args, { encoding: "utf8", env: dialog, input });
+  // Run the same programs as the mod. Substitute only the read-only
+  // session mount, which an ordinary test process cannot provision.
+  const mod = fs.readFileSync(path.join(__dirname, "../mods/claude/ospec-workflow-mod/hooks/register.ts"), "utf8");
+  const helper = (name, input = "") => {
+    const program = mod.split("const " + name + " = `")[1].split("`")[0];
+    const result = spawnSync(process.execPath, ["-e", program], { input, encoding: "utf8" });
+    assert.strictEqual(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  const { pin, secret } = JSON.parse(helper("KEY_PROGRAM"));
+  const fixture = tempRoot(t);
+  writeFile(fixture, "session.pub", pin + "\n");
+  writeFile(fixture, "mount.cjs", `
+    const fs = require("node:fs");
+    const { closeSync, fstatSync, lstatSync, openSync, readFileSync, readSync, readlinkSync, statfsSync } = fs;
+    const file = "/run/ospec-dialog/session.pub", keyPath = __dirname + "/session.pub", openFds = new Map();
+    const mode = () => process.env.TEST_MOUNT || "ro";
+    const devOf = (dev) => { const v = BigInt(dev); return (((v >> 8n) & 0xfffn) | ((v >> 32n) & 0xfffff000n)) + ":" + ((v & 0xffn) | ((v >> 12n) & 0xffffff00n)); };
+    const overmountTarget = {
+      "overmount-uid": "/proc/self/uid_map",
+      "overmount-status": "/proc/self/status",
+      "overmount-mountinfo": "/proc/self/mountinfo",
+      "overmount-fdinfo-dir": "/proc/self/fdinfo",
+    };
+    const virtualText = (target) => {
+      if (target === "/proc/self/uid_map") return mode() === "nested" ? "0 1000 1\\n" : "0 0 4294967295\\n";
+      if (target === "/proc/self/status") return "Pid:\\t" + (mode() === "overmount-status-pid" ? "1" : readlinkSync("/proc/self")) + "\\nCapEff:\\t0\\nCapPrm:\\t" + (mode() === "admin" ? "200000" : "0") + "\\n";
+      if (String(target).startsWith("/proc/self/fdinfo/")) {
+        const tfd = Number(String(target).slice("/proc/self/fdinfo/".length)), entry = openFds.get(tfd);
+        const tname = entry?.target, st = fstatSync(tfd, { bigint: true });
+        let mntId = tname === file ? "7" : "28";
+        if (overmountTarget[mode()] === tname || (mode() === "overmount-fdinfo" && String(tname).startsWith("/proc/self/fdinfo/"))) mntId = "99";
+        const pos = mode() === "stale-fdinfo-pos" ? 0 : (entry?.pos ?? 0);
+        return "pos:\\t" + pos + "\\nflags:\\t0\\nmnt_id:\\t" + mntId + "\\nino:\\t" + (mode() === "ino-mismatch" && tname === file ? st.ino + 1n : st.ino) + "\\n";
+      }
+      if (target === "/proc/self/mountinfo") {
+        const procDev = devOf(lstatSync("/proc", { bigint: true }).dev), keyDev = mode() === "dev-mismatch" ? "999:999" : devOf(lstatSync(keyPath, { bigint: true }).dev);
+        const lines = ["28 1 " + procDev + " / /proc rw - proc proc rw", "7 1 " + keyDev + " / " + file + " " + (mode() === "rw" ? "rw" : "ro") + " - tmpfs run ro"];
+        if (mode() === "overmount-proc-root") lines.push("30 1 " + procDev + " / /proc rw - proc proc rw");
+        if (mode() === "overmount-proc-tree") lines.push("99 28 " + procDev + " /1/uid_map /proc/" + readlinkSync("/proc/self") + "/uid_map rw - proc proc rw");
+        return lines.join("\\n") + "\\n";
+      }
+      return null;
+    };
+    fs.statfsSync = (name, ...args) => {
+      if ((mode() === "fake-proc" && name === "/proc") || (mode() === "fake-proc-file" && name === "/proc/self/uid_map") || (mode() === "fake-fdinfo" && (name === "/proc/self/fdinfo" || String(name).startsWith("/proc/self/fdinfo/")))) return { type: 0x01021994 };
+      return statfsSync(name, ...args);
+    };
+    fs.lstatSync = (name, ...args) => {
+      if (mode() === "stale-fdinfo-open" && String(name).startsWith("/proc/self/fdinfo/")) return { isFile: () => true, dev: 0n, ino: 0n };
+      return lstatSync(name, ...args);
+    };
+    fs.openSync = (name, ...args) => {
+      const fd = openSync(name === file ? keyPath : name, ...args);
+      const text = virtualText(name);
+      openFds.set(fd, { target: name, buf: text === null ? null : Buffer.from(text, "utf8"), pos: 0 });
+      return fd;
+    };
+    fs.readSync = (fd, buffer, offset, length, position) => {
+      const entry = openFds.get(fd);
+      if (entry && entry.buf !== null) {
+        const start = position == null ? entry.pos : position;
+        const n = Math.min(length, Math.max(0, entry.buf.length - start));
+        entry.buf.copy(buffer, offset, start, start + n);
+        if (position == null) entry.pos = start + n;
+        return n;
+      }
+      const n = readSync(fd, buffer, offset, length, position);
+      if (entry && position == null) entry.pos += n;
+      return n;
+    };
+    fs.readFileSync = (name, ...args) => {
+      const entry = typeof name === "number" ? openFds.get(name) : null;
+      if (entry && entry.buf !== null) return entry.buf.toString("utf8");
+      return readFileSync(name, ...args);
+    };
+    fs.closeSync = (fd) => { openFds.delete(fd); return closeSync(fd); };
+  `);
+  const binding = () => ospecWith(dialog, root, "next", "--change", "fix-readme", "--json").json.dialog.binding;
+  const byDialog = (shown, { mount = "ro", key = secret, context = binding(), extra = [], alter = false } = {}) => {
+    const answer = "This operation is destructive or irreversible. Approve it? → Yes";
+    const data = JSON.stringify(["ospec-dialog-v1", context, "fix-readme", "irreversible-operation", shown, answer]);
+    const signature = helper("SIGN_PROGRAM", JSON.stringify({ secret: key, data }));
+    const input = JSON.stringify({ answer: alter ? "another answer" : answer, shown, signature });
+    const args = ["--require", path.join(fixture, "mount.cjs"), CLI, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--resolve", "--source", "user-dialog", "--stdin", ...extra, "--json", "--root", root];
+    const result = spawnSync(process.execPath, args, { encoding: "utf8", env: { ...dialog, TEST_MOUNT: mount }, input });
     return { code: result.status, stdout: result.stdout, json: result.stdout ? JSON.parse(result.stdout) : null };
   };
-  assert.strictEqual(resolve(dialog, "--source", "user-dialog").json.error.code, "gate-changed", "an answer that names nothing it showed");
+  assert.strictEqual(resolve(dialog, "--source", "user-dialog").json.error.code, "dialog-refused");
+  const before = binding();
   const shown = shownNow();
   ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "irreversible-operation", "--open", "--reason", "drop the old tables");
+  for (const invalid of [
+    ...["rw", "nested", "admin", "fake-proc", "fake-proc-file", "fake-fdinfo", "overmount-uid", "overmount-status", "overmount-status-pid", "overmount-mountinfo", "overmount-fdinfo-dir", "overmount-fdinfo", "overmount-proc-root", "overmount-proc-tree", "stale-fdinfo-pos", "stale-fdinfo-open", "ino-mismatch", "dev-mismatch"].map((mount) => ({ mount })),
+    { key: JSON.parse(helper("KEY_PROGRAM")).secret }, { context: before }, { alter: true },
+  ]) {
+    const rejected = byDialog(shownNow(), invalid);
+    assert.strictEqual(rejected.json.error?.code, "dialog-refused", `${JSON.stringify(invalid)}: ${rejected.stdout}`);
+  }
   const stale = byDialog(shown);
   assert.strictEqual(stale.code, 1, stale.stdout);
   assert.strictEqual(stale.json.error.code, "gate-changed");
   assert.strictEqual(resolve(dialog, "--source", "user", "--stdin").code, 2, "--stdin goes only with user-dialog");
-  assert.strictEqual(byDialog(shownNow(), "--answer", "Yes").code, 2, "--stdin takes no --answer");
+  assert.strictEqual(byDialog(shownNow(), { extra: ["--answer", "Yes"] }).code, 2, "--stdin takes no --answer");
   assert.strictEqual(stateOf(root, "fix-readme").gates[0].status, "open", "a refused answer writes nothing");
 
   // In the turn the gate opened: the dialog waited for the user.
@@ -1255,7 +1356,7 @@ test("[E1.82] only the dialog's mark records user-dialog, which the turn fence k
     [gate.status, gate.source, gate.opened_turn, gate.resolved_turn, gate.declared_source, gate.answer],
     ["resolved", "user-dialog", 3, 3, undefined, "This operation is destructive or irreversible. Approve it? → Yes"],
   );
-  assert.strictEqual(resolve(dialog, "--source", "user-dialog").json.changed, false, "the same answer again changes nothing");
+  assert.strictEqual(resolve(dialog, "--source", "user-dialog").json.error.code, "dialog-refused", "an unsigned repeat is refused");
   assert.strictEqual(resolve(dialog, "--source", "user").json.error.code, "gate-conflict");
 
   writeFile(root, "src/pages.txt", "2");

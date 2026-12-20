@@ -192,15 +192,14 @@ const DENY_RULES = [
   },
   // E1.82: only the dialog of the Claude Code mod ospec-workflow-mod records
   // a gate answer with the source user-dialog, under OSPEC_GATE_DIALOG=1 in
-  // the environment of its own ospec call. An agent's command that passes the
-  // source, or that assigns the mark (`NAME=`, `export`, `set`, `setenv`,
-  // `setx`, `read`, `printf -v`, PowerShell's `env:` drive or
-  // SetEnvironmentVariable), is denied; reading the mark passes. A script
-  // written before, or any other indirection, is outside what a rule reads.
+  // the environment of its own ospec call. The automatic conductor alone
+  // sets OSPEC_AUTO_RUN. Deny commands passing the source or assigning
+  // either mark, while allowing reads. The guard sees the command text
+  // only. The CLI must independently verify the dialog proof.
   {
     pattern:
-      /--source(?:=|[^\S\r\n]+)["']?user-dialog(?![\w-])|\bOSPEC_GATE_DIALOG\b(?:["'\]]|[^\S\r\n])*:?\+?=|\b(?:export|declare|typeset|local|readonly|read|set|setenv|setx|printf[^\S\r\n]+-v|SetEnvironmentVariable)\b[^\r\n;&|]*\bOSPEC_GATE_DIALOG\b|(?:^|[^\w$])env:\\?OSPEC_GATE_DIALOG\b/i,
-    reason: "Only the ospec-workflow-mod dialog records a gate answer as user-dialog or sets OSPEC_GATE_DIALOG: record the user's answer with --source user, or user-unverified when it reached you relayed.",
+      /--source(?:=|[^\S\r\n]+)["']?user-dialog(?![\w-])|\bOSPEC_(?:GATE_DIALOG|AUTO_RUN)\b(?:["'\]]|[^\S\r\n])*:?\+?=|\b(?:export|declare|typeset|local|readonly|read|set|setenv|setx|printf[^\S\r\n]+-v|SetEnvironmentVariable)\b[^\r\n;&|]*\bOSPEC_(?:GATE_DIALOG|AUTO_RUN)\b|(?:^|[^\w$])env:\\?OSPEC_(?:GATE_DIALOG|AUTO_RUN)\b/i,
+    reason: "Only the ospec-workflow-mod dialog records a gate answer as user-dialog or sets OSPEC_GATE_DIALOG: record the user's answer with --source user, or user-unverified when it reached you relayed. Only the automatic conductor sets OSPEC_AUTO_RUN.",
   },
 ];
 

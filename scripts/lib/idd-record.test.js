@@ -148,9 +148,9 @@ test("a user's answer comes from user or user-unverified, in a gate and in the a
 });
 
 // E1.82: the answer the user gave in the dialog of the Claude Code mod
-// ospec-workflow-mod, recorded by the mod under its mark, on any gate that
+// ospec-workflow-mod, verified by the CLI, on any gate that
 // record gate resolves; the ambiguous intent and a retraction stay in text.
-test("[E1.82] user-dialog resolves a gate only with the dialog's mark, and never the ambiguous intent or a retraction", () => {
+test("[E1.82] user-dialog resolves a gate only with a verified dialog proof, and never the ambiguous intent or a retraction", () => {
   const refusedWith = (fn, cause) =>
     assert.throws(fn, (error) => error instanceof IddRecordError && error.code === "dialog-refused" && cause.test(error.message), String(cause));
   const irreversible = recordGate(opened(), { id: "irreversible-operation", action: "open", reason: "drops fax_number" }).state;

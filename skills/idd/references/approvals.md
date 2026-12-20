@@ -36,12 +36,11 @@ names: ask again only those.
 The ambiguous intent and the retractions always take the user's answer in
 text.
 
-The CLI takes `user-dialog` only with `OSPEC_GATE_DIALOG=1`, which the mod sets
-in the environment of its own call alone, and refuses it with `dialog-refused`
-without it, also in `record intent` and `record retract`. The guard denies a
-command that passes that source or sets the mark, but a script or another
-indirection can still do both, so this source, too, is only as true as you
-make it.
+The CLI requires the mod's mark and a signed answer bound to the project,
+current state, gate and displayed questions. Pairing requires an isolated
+Linux host and confirmation outside the agent. Never install a key for the
+user. With an older mod, no protected session key or invalid proof, leave the
+gate for chat. The guard denies setting either the dialog or conductor mark.
 
 ## Options and delegated answers
 
