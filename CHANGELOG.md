@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.3] - 2026-12-20
+
 ### Fixed
-- Distinguir en Codex la comprobación defensiva parcial de una revisión de confianza completa (codex-trust-scope)
+- **Cobertura parcial de las revisiones de confianza en Codex** (codex-trust-scope). En Marketplace y en la instalación nativa, si las restricciones impiden completar la revisión, `review-trust` y `review-correction` para hallazgos de confianza comprueban los requisitos defensivos explícitos permitidos y separan lo verificado de lo pendiente en un informe sin aprobación.
+- Las instrucciones se cargan solo con los dos revisores. El contexto permanente de Codex y la salida de los otros seis adaptadores se mantienen intactos.
+
+**Verificación directa**: `node scripts/check.js` (5638 tests pasando, 0 fallos y 6 omitidos), comprobaciones de arquitectura y comparación de los siete destinos generados.
 
 ## [2.219.2] - 2026-12-20
 
