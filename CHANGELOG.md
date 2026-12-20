@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Corregir la invocación de los seis hooks de Codex en PowerShell (#670) (codex-hooks-powershell)
+
 ## [2.218.4] - 2026-12-19
 
 ### Fixed

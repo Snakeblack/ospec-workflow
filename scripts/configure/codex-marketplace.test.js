@@ -38,9 +38,21 @@ test("the release catalogs coexist and Codex gets just the Codex protocol and pu
   const config = json(path.join(root, manifest.hooks));
   assert.deepEqual(Object.keys(config), ["hooks"]);
   assert.equal(Object.keys(config.hooks).length, 6);
-  for (const [group] of Object.values(config.hooks)) {
-    assert.match(group.hooks[0].command, /"\$\{PLUGIN_ROOT\}\/bin\/node"/);
-    assert.match(group.hooks[0].commandWindows, /node\.exe"/);
+  const commands = Object.values(config.hooks).map(([group]) => group.hooks[0]);
+  const lines = ["C:\\Codex", "C:\\Users\\Con Espacios\\Codex"].flatMap(dir =>
+    commands.map(hook => hook.commandWindows.replaceAll("${PLUGIN_ROOT}", dir)));
+  const windows = process.platform === "win32";
+  const parsed = require("node:child_process").spawnSync(windows ? "powershell.exe" : "pwsh",
+    ["-NoProfile", "-NonInteractive", "-Command",
+      '$ErrorActionPreference = "Stop"; foreach ($line in $env:HOOKS.Split([char]10)) { [void][scriptblock]::Create($line) }'],
+    { env: { ...process.env, HOOKS: lines.join("\n") }, stdio: ["ignore", "pipe", "pipe"], timeout: 30000, encoding: "utf8" });
+  if (windows || parsed.error?.code !== "ENOENT") {
+    assert.equal(parsed.status, 0, parsed.error?.message || parsed.stderr);
+  }
+  for (const { command, commandWindows } of commands) {
+    assert.match(command, /^"\$\{PLUGIN_ROOT\}\/bin\/node" "\$\{PLUGIN_ROOT\}\/codex-plugin-runtime\.js" [a-z-]+$/);
+    const event = command.split(" ").at(-1);
+    assert.equal(commandWindows, '& "${PLUGIN_ROOT}\\bin\\node.exe" "${PLUGIN_ROOT}\\codex-plugin-runtime.js" ' + event);
   }
   assert.ok(fs.existsSync(path.join(root, "skills/idd/SKILL.md")));
   assert.doesNotMatch(manifest.description, /sdd|openspec/i);

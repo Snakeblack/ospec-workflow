@@ -80,7 +80,7 @@ function packageEntryPoints(root) {
       const event = hook.command.split(" ").at(-1);
       if (!/^[a-z-]+$/.test(event)) throw new Error("Invalid Codex hook");
       hook.command = '"${PLUGIN_ROOT}/bin/node" "${PLUGIN_ROOT}/codex-plugin-runtime.js" ' + event;
-      hook.commandWindows = '"${PLUGIN_ROOT}\\bin\\node.exe" "${PLUGIN_ROOT}\\codex-plugin-runtime.js" ' + event;
+      hook.commandWindows = '& "${PLUGIN_ROOT}\\bin\\node.exe" "${PLUGIN_ROOT}\\codex-plugin-runtime.js" ' + event;
       if (name === "SessionStart") hook.additionalContextLimit = 16000;
     }
   }

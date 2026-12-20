@@ -48,10 +48,15 @@ function smoke() {
         assert.equal(fs.existsSync(path.join(home, ".agents/skills/idd/SKILL.md")), false);
         const dir = path.join(root, "plugins/cache/ospec-tools/ospec-workflow", entries[0].version);
         assert.equal(fs.readdirSync(path.join(dir, "skills")).some(name => name.startsWith("sdd-") || name === "commands"), false);
-        const launcher = path.join(dir, "bin", process.platform === "win32" ? "node.exe" : "node");
-        const response = execFileSync(launcher, [path.join(dir, "codex-plugin-runtime.js"), "session-start"], {
+        const configHooks = JSON.parse(fs.readFileSync(path.join(dir, "hooks/hooks.json"), "utf8"));
+        const hook = configHooks.hooks.SessionStart[0].hooks[0];
+        const windows = process.platform === "win32";
+        const args = windows
+          ? ["-NoProfile", "-NonInteractive", "-Command", hook.commandWindows.replaceAll("${PLUGIN_ROOT}", "${env:PLUGIN_ROOT}")]
+          : ["-c", hook.command];
+        const response = execFileSync(windows ? "powershell.exe" : "/bin/sh", args, {
           ...opts, input: JSON.stringify({ hook_event_name: "SessionStart", source: "startup", cwd: home }),
-          env: { ...env, PLUGIN_DATA: path.join(root, "plugins/data/ospec-workflow-ospec-tools") },
+          env: { ...env, PLUGIN_ROOT: dir, PLUGIN_DATA: path.join(root, "plugins/data/ospec-workflow-ospec-tools") },
         });
         const output = JSON.parse(response).hookSpecificOutput;
         assert.equal(output.hookEventName, "SessionStart");
