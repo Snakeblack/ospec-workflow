@@ -5185,7 +5185,8 @@ an open change, whose step is `open-change`, MUST carry a `delegation` block
 whatever the request, since no kind or risk level exists yet. The block MUST hold
 `agent`, `idd-explorer`, and `how`, which MUST say that the main session,
 where the host has subagents, reads `references/delegation.md` of the `idd`
-skill, hands that reading to the agent with only the user's request word for
+skill and skips the explorer to do the reading itself if the request depends
+on prior context. Otherwise it hands that reading to the agent with only the user's request word for
 word, and opens the change from its return without rereading what it cites.
 The explorer MUST be read-only: it reads and searches, and records, runs and
 edits nothing. It MUST return fixed sections in at most 80 lines (the
@@ -5221,6 +5222,13 @@ close with the same evidence whoever built it.
 - THEN it MUST return `delegation` with the agent `idd-explorer` and its `how`
 - AND the text output MUST print it as a `delegate:` line
 - AND the rest of the result MUST be the one `delegation: off` gives
+
+#### Scenario: A reply depends on earlier context
+
+- GIVEN `delegation: auto` and a reply selecting a previously proposed fix for a CI failure
+- WHEN the main session follows the instructions in `delegation.how`
+- THEN it MUST read the code itself without launching the explorer
+- AND it MUST preserve the literal reply in `--request`
 
 #### Scenario: What the main session keeps
 

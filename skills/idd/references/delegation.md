@@ -9,7 +9,13 @@ The step of `trust-review` sends you here too, for a reviewer's `profile`.
 ## Before the change: the explorer
 
 Without an open change, `delegation` names the explorer, which does the
-reading of rule 1 in its own context window. Launch it, which the host may
+reading of rule 1 in its own context window. If the request depends on prior
+context, skip the explorer and read in the main session. For example, a reply
+may refer to a selected proposal or a previous CI failure. Use the context
+already available and keep the user's literal words in `--request`. If the
+referent is unclear, follow rule 3 when you cannot state acceptance.
+
+For a self-contained request, launch the explorer, which the host may
 list with the plugin's prefix, with the user's request word for word as the
 whole task, and nothing else. It returns, in at most 80 lines, the candidate
 `kind`, an `ambiguity` if any, the `paths` for `--path`, the `cites` as

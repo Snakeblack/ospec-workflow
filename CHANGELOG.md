@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.5] - 2026-12-20
+
+### Fixed
+- **Respuestas que dependen de la conversación** (idd-explorer-context). Cuando una respuesta como «B» o «continúa» remite a una propuesta o a un fallo de CI anterior, la sesión principal lee el código sin lanzar al explorador y conserva la respuesta literal en el registro.
+- Las peticiones que se entienden por sí solas siguen llegando al explorador con su texto original.
+
+**Verificación directa**: `node scripts/check.js` (5639 tests pasando, 0 fallos y 6 omitidos), contraprueba sobre la base y 15 comprobaciones automáticas de arquitectura.
+
 ## [2.219.4] - 2026-12-20
 
 ### Fixed
