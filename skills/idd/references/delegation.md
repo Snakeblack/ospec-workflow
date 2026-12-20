@@ -91,6 +91,36 @@ sits in the right column (especially security/contract boundaries, parity
 invariants, or trust reviews on high-risk diffs), keeping `effort_cap: xhigh`
 as a hard ceiling.
 
+### Codex marketplace plugin
+
+For every `idd-explorer`, `idd-worker` and `review-*`, including correction,
+apply the factors above even when the explorer has no profile. Announce the
+choice and reason before dispatch. Run
+`<plugin-root>/bin/ospec-agent ROLE --model MODEL --effort EFFORT`
+(`ospec-agent.cmd` on Windows). Pipe only the full task on stdin. Choose a
+concrete model and `low`, `medium`, `high` or `xhigh`. For a model stronger
+than the saved role model, explain the upgrade and add `--upgrade-from`
+with that exact saved model. You judge model strength and tier. The launcher
+checks the current floor and rejects missing choices before starting.
+
+If the host denies launch or preflight fails, the role never started.
+Fix missing arguments locally. Respect host policy and keep the sandbox.
+Use the explorer and worker fallbacks above where allowed. After an execution
+failure or timeout, reconcile any partial work with `ospec next` and the tree.
+Never replace a reviewer inline, retry a failed or uncertain review, or
+submit partial output as evidence.
+
+When an external obstacle prevents progress, state the role, stage, cause
+and exact condition for resuming, without secrets. In an automatic run use
+`ospec auto alert --reason "<problem and resume condition>"` and stop.
+For an open interactive change needing the user's decision, run
+`ospec record gate --change <id> --gate user-decision --open --reason "<problem, resume condition and question>"`
+with two to four `--option "<label>: <why>"` choices. Ask and end the turn.
+Stop waits while the gate is open. Only an explicit user answer resolves it.
+Read `ospec next` again and verify the condition. A confirmed pre-launch
+block allows the first dispatch of the pending request once permitted.
+Keep the same review, evidence and limits.
+
 ## What stays with you
 
 The intent and its open facts (rules 1 to 4), every gate and the user's

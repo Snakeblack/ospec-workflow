@@ -6,7 +6,7 @@ const path = require("node:path");
 const os = require("node:os");
 const test = require("node:test");
 const { startup, inProject } = require("./codex-plugin-runtime.js");
-const { roleCommand } = require("./codex-plugin-agent.js");
+const { roleCommand, roleFailure } = require("./codex-plugin-agent.js");
 
 test("SessionStart adds defaults through a single event and names the bundled executables", t => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec ñ "));
@@ -21,6 +21,10 @@ test("SessionStart adds defaults through a single event and names the bundled ex
   assert.doesNotMatch(text, /control/);
   assert.match(text, /host-approved execution before dispatch/);
   assert.match(text, /no review evidence/);
+  assert.match(text, /ospec-agent ROLE --model MODEL --effort EFFORT/);
+  assert.match(text, /delegation.md/);
+  assert.match(text, /user-decision/);
+  assert.match(text, /auto alert/);
   assert.equal(inProject(temp), false);
   fs.mkdirSync(path.join(temp, ".git"));
   fs.writeFileSync(path.join(temp, ".git/HEAD"), "ref: refs/heads/main");
@@ -65,8 +69,43 @@ test("roles fail closed and prohibit nested reviews", () => {
     assert.ok(review.includes(word), word);
   }
   assert.equal(review.at(-1), "-");
-  const worker = roleCommand("idd-worker", roles, null, root);
+  assert.throws(() => roleCommand("idd-worker", roles, null, root), /--model/);
+  const worker = roleCommand("idd-worker", roles, { model: "test", effort: "high" }, root);
   assert.equal(worker[worker.indexOf("--sandbox") + 1], "workspace-write");
+});
+
+test("role outcomes distinguish startup, failure and timeout even with partial output", () => {
+  assert.equal(roleFailure({ status: 0 }), null);
+  assert.match(roleFailure({ error: { code: "ENOENT" } }), /not started.*ENOENT/);
+  assert.match(roleFailure({ signal: "SIGTERM" }), /failed.*SIGTERM/);
+  assert.match(roleFailure({ pid: 10, error: { code: "EPIPE" } }), /failed.*EPIPE/);
+  assert.match(roleFailure({ status: 0, error: { code: "ETIMEDOUT" } }), /timed out/);
+});
+
+test("a blocked review waits for a decision without losing the obligation or nudging Stop", async t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec gate "));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const root = require("./codex-marketplace.js").buildCodexMarketplace({ out: temp, validate: false });
+  const { recordGate, recordIntent, recordSignal } = require(path.join(root, "scripts/lib/idd-record.js"));
+  const { readIddSession } = require(path.join(root, "scripts/hooks/lib/idd-session.js"));
+  const { stopNudge } = require(path.join(root, "scripts/hooks/lib/idd-nudge.js"));
+  const opened = recordIntent(null, { change: "waiting", kind: "bug", summary: "Fix", acceptance: "Works",
+    noOpenFacts: true, basis: "Known behavior" }).state;
+  const before = recordSignal(opened, { id: "security-boundary", reason: "Guard", source: "declaration" }).state;
+  const reason = "Host denied review-trust before launch. Resume once the host permits it?";
+  const { state } = recordGate(before, { id: "user-decision", action: "open", reason,
+    options: ["Wait: keep review pending", "Resume: host now permits launch"] });
+  assert.deepEqual(state.obligations, before.obligations);
+  assert.ok(state.obligations.some(o => o.id === "trust-review" && o.status === "pending"));
+  assert.deepEqual(state.evidence, before.evidence);
+  const workspace = path.join(temp, "project");
+  const dir = path.join(workspace, "idd", state.change);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "state.yaml"), JSON.stringify(state));
+  const entries = await readIddSession(workspace);
+  assert.equal(entries[0].action, "resolve-gate");
+  assert.equal(entries[0].state.gates[0].reason, reason);
+  assert.equal(await stopNudge({ workspace, input: {}, env: {}, entries }), null);
 });
 
 const { removeInstalled } = require("./codex-marketplace-smoke.js");

@@ -22,11 +22,23 @@ Al actualizar el catálogo oficial, el instalador conserva las mayúsculas y min
 
 El plugin solo ofrece IDD. Aunque el proyecto tenga una carpeta `openspec/`, los hooks de sesión no actualizan el registro de skills de OpenSpec ni incluyen cambios SDD en los resúmenes. Si tu instalación nativa incluye SDD, el instalador se detiene antes de migrar. Para pasar al plugin de IDD con copia de seguridad, ejecuta `npm run setup:codex:no-sdd`. Si quieres usar SDD, desactiva el plugin y ejecuta `npm run setup:codex:sdd` para instalarlo por la vía nativa. No actives ambos a la vez.
 
-Para actualizar el catálogo ejecuta `codex plugin marketplace upgrade ospec-tools` y vuelve a instalar el plugin desde Codex. Para retirarlo ejecuta `codex plugin remove ospec-workflow@ospec-tools`. Los roles se lanzan con `bin/ospec-agent ROLE` del plugin (`.cmd` en Windows) y reciben la tarea por entrada estándar. Necesitan una CLI que admita `codex exec --no-subagents`. Los revisores se ejecutan sin aprobaciones y en un sandbox de solo lectura.
+Para actualizar el catálogo ejecuta `codex plugin marketplace upgrade ospec-tools` y vuelve a instalar el plugin desde Codex. Para retirarlo ejecuta `codex plugin remove ospec-workflow@ospec-tools`.
+
+### Elección y ejecución de roles
+
+La sesión principal elige modelo y esfuerzo en cada tarea del explorador, el worker y los seis revisores. Antes de lanzarlos comunica en una línea el rol, el modelo, el esfuerzo y el motivo. El perfil predeterminado `inferido` deja la elección a la sesión según la tarea, el riesgo, los límites de seguridad, contratos y datos, la complejidad, la paridad y el alcance.
+
+Los roles se lanzan con `bin/ospec-agent ROLE --model MODEL --effort EFFORT` del plugin (`.cmd` en Windows) y reciben la tarea por entrada estándar. Necesitan una CLI que admita `codex exec --no-subagents`. Los revisores se ejecutan sin aprobaciones y en un sandbox de solo lectura.
+
+El lanzador exige un modelo concreto y un esfuerzo de `low`, `medium`, `high` o `xhigh`. Lee el perfil activo en cada lanzamiento. Respeta el nivel mínimo que indica el CLI y los mínimos guardados para el rol. Si eliges un modelo superior al guardado, justifica la subida y añade `--upgrade-from MODELO_GUARDADO`. La sesión valora la capacidad de los modelos porque sus nombres son libres. El lanzador comprueba que el mínimo declarado sigue vigente y rechaza esfuerzos inferiores.
 
 Los roles necesitan acceso al proveedor del modelo. Si la sesión restringe la red, pide al host permiso para esa ejecución antes de iniciar el rol y respeta su decisión. No eludas la política de red. El proceso termina al alcanzar diez minutos. Una denegación, un fallo o un tiempo agotado dejan el rol bloqueado y no cuentan como evidencia de revisión.
 
 En Linux, si la sesión ya está aislada, solicita al host la ejecución autorizada de `bin/ospec-agent` antes de lanzar el primer rol. El lanzador prueba el sandbox de solo lectura con `codex sandbox` y `/bin/true`, sin enviar la tarea al modelo. Si la prueba falla, el rol no arranca. Conserva siempre el aislamiento propio del rol. El explorador puede consultar archivos mediante comandos de lectura, sin editar ni ejecutar el código del proyecto o sus pruebas.
+
+Si el host deniega el lanzamiento o falla la comprobación previa, el rol sigue sin arrancar. La sesión puede asumir la lectura o la construcción según la [guía de delegación](../../skills/idd/references/delegation.md). Si el proceso falla o agota el plazo, comprueba los cambios parciales y el estado de IDD. Nunca repitas una revisión fallida ni la sustituyas por una revisión propia.
+
+Si el bloqueo impide avanzar y requiere una decisión, registra en el cambio abierto un gate `user-decision` con opciones, rol, causa y condición para reanudar. `Stop` espera la respuesta. En automático usa `ospec auto alert --reason`. Al retomar, consulta `ospec next` y confirma que se cumple la condición. Si el revisor nunca arrancó, conserva la petición pendiente para su primer lanzamiento autorizado.
 
 Para probar sin publicar usa `node scripts/configure/codex-marketplace-smoke.js`. Genera un catálogo local con el Node actual y prueba perfiles temporales. Para generar tu propio catálogo usa `node scripts/configure/codex-marketplace.js --out <directorio-nuevo> --local-runtime <ruta-al-binario-node>` y `npm run setup:codex -- --marketplace <directorio-nuevo>`.
 

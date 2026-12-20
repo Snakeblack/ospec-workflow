@@ -5401,7 +5401,29 @@ not bound.
 - GIVEN a trust review in progress on a change of risk `high`
 - WHEN the diff grows past 400 lines and `ospec review start` runs again
 - THEN the request MUST carry the same `request_digest`
-- AND its profile MUST hold tier `premium` and effort `max`
+- AND its profile MUST hold tier `premium` and effort cap `xhigh`
+
+#### Scenario: Explicit role selection in the Codex marketplace plugin
+
+- GIVEN the explorer, worker or any reviewer, including correction
+- WHEN the main session announces and dispatches its choice for the task
+- THEN `bin/ospec-agent ROLE --model MODEL --effort EFFORT` MUST pass both
+  choices to `codex exec` and keep the full task on stdin
+- AND before starting it MUST reject missing choices, tier aliases and effort
+  outside the neutral scale or below the active saved role floor
+- AND only a stronger model chosen and justified by the session MAY replace
+  a saved role model, with `--upgrade-from` matching that model
+
+#### Scenario: An external obstacle prevents a mandatory review
+
+- GIVEN a pre-launch denial, execution error or timeout, distinguished by stage
+- WHEN the session needs the user's decision to continue an interactive change
+- THEN it MUST open `user-decision` with options, role, cause and resume condition
+- AND Stop MUST wait while the gate is open
+- AND automatic runs MUST use `ospec auto alert` for the obstacle
+- AND neither path supplies review evidence, resets limits or permits an inline
+  replacement or a retry after failure. Only a confirmed pre-launch block
+  leaves the first dispatch pending
 
 #### Saved User Profiles (E1.171, ADR 0019)
 

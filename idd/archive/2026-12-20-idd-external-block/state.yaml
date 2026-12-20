@@ -1,0 +1,389 @@
+{
+  "schema": "idd-state/v1",
+  "change": "idd-external-block",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "no entiendo, tu entiendes como funciona ospec-workflow? por que no te comportas como lo hacia claude? debemos resolver esas fricciones para que funciones bien\ncorrecto, ponte con ello\nprimer fallo, el perfil por defecto y si no fijase debe ser inferido por el modelo principal, por defecto el modelo principal, por multiples factorea decide el modelo y el effort del subagente, tanto workers como reviewers",
+    "requested_at": "2026-12-20T07:51:21.640Z",
+    "kind": "bug",
+    "summary": "Corregir la selección y el bloqueo de roles del plugin IDD de Codex",
+    "acceptance": "En el marketplace de Codex, la sesión principal decide y comunica modelo y esfuerzo por tarea para el explorador, el worker y todos los revisores. El lanzador recibe ambos valores explícitos, respeta perfiles guardados como suelo y el tope xhigh, y evita arrancar sin elección. Distingue impedimento previo, error y plazo de ejecución. Si un rol bloqueado impide continuar, la sesión deja constancia explícita en IDD con motivo y condición de reanudación, Stop no urge mientras espera y se conservan evidencias, límites y revisión obligatoria."
+  },
+  "facts": {
+    "basis": "REQ-idd-036, ADR 0018 y ADR 0019 ya fijan selección multifactorial por la sesión, entrega explícita, suelos y tope. Rechazar omisiones antes de arrancar con remedio para la sesión. La petición confirma inferido por defecto. Se conservan las vías existentes de delegación y bloqueo: fallback local solo para explorer y worker cuando proceda, auto alert en auto, user-decision con opciones ante un impedimento externo que requiera decisión del usuario en interactivo. Sin reintentar revisiones, cambiar permisos ni alterar otros hosts."
+  },
+  "plan": {
+    "paths": [
+      "docs/codex/README.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/codex-plugin-agent.js",
+      "scripts/configure/codex-plugin-runtime.js",
+      "scripts/configure/codex-plugin-runtime.test.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "El lanzador transmite la elección explícita por argumentos y conserva la tarea íntegra por stdin. Los bloqueos externos se comunican mediante el protocolo IDD existente sin inventar evidencia ni crear un segundo estado de revisión.",
+      "Como los nombres de modelo son libres y no hay un catálogo ordenado, la sesión justifica una subida de modelo e indica --upgrade-from con el suelo activo si elige otro. El lanzador coteja ese suelo y valida la escala de esfuerzo en cada invocación."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1476
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1476
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1476
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0018, 0019",
+      "source": "declaration",
+      "recorded_turn": 1476
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "Se modifican fuentes y se prueba el paquete generado sin editar instalaciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El lanzador valida argumentos y el CLI conserva la autoridad sobre gates, evidencias y revisión."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La espera se registra en el cambio, sin consultar memoria."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se usa node:util y módulos que ya distribuye el plugin."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "Se reutilizan los tiers y validadores existentes, sin catálogo nuevo de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "conforms",
+      "reason": "La sesión pondera la tarea y explicita modelo y esfuerzo dentro de los límites."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "El lanzador lee el perfil activo por rol y exige respetar sus suelos permitiendo subidas."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "No se añaden llamadas de red. La validación y la espera se resuelven localmente."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La guía compartida distingue el marketplace de los agentes nativos. Los demás lanzadores conservan su comportamiento."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La guía remite a next, record gate y auto alert. Las pruebas ejercitan el lanzador generado y el estado de espera con el CLI empaquetado.",
+      "recorded_at": "2026-12-20T07:57:46.615Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff y pruebas locales del paquete sin proveedor. No cambian next, check ni close y no se añaden llamadas de red o a memoria.",
+      "recorded_at": "2026-12-20T07:57:46.934Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T07:56:30.028Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "counterproof_skipped": "the base 47fc06664d3e cannot be mounted: Preparing worktree (detached HEAD 47fc0666)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "detail": {
+        "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0018 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-20T08:02:26.166Z"
+    }
+  ],
+  "base": "47fc06664d3ef981833a91d0368eb26416b9522f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:761751b07224d1d060885a6252f684f7d136cb001dad9a457bf46e41d56bd4c9",
+      "recorded_at": "2026-12-20T07:54:47.363Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern='release catalogs|SessionStart adds|roles fail|role outcome|blocked review' scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:761751b07224d1d060885a6252f684f7d136cb001dad9a457bf46e41d56bd4c9",
+      "recorded_at": "2026-12-20T07:55:06.296Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "set -o pipefail; node --test --experimental-test-isolation=none --test-name-pattern='release catalogs|SessionStart adds|roles fail|role outcome|blocked review' scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js 2>&1 | cat",
+      "exit_code": 1,
+      "output_sha256": "sha256:03f47f9abaebf5f97d7f81646851aef933d4687074eedaa78588058688158dfe",
+      "tree": "sha256:e8b762f556d8ec9b2d2b5fcbe2baf166ebc8ed7a39d76b242afdb35f271c6558",
+      "recorded_at": "2026-12-20T07:55:48.197Z",
+      "tests": 5,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "set -o pipefail; node --test --experimental-test-isolation=none --test-name-pattern='release catalogs|SessionStart adds|roles fail|role outcome|blocked review' scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js 2>&1 | cat",
+      "exit_code": 0,
+      "output_sha256": "sha256:84c595cf3e071281c7c3670f1a003fa6b582c6a545796c42b33faa7aff0b3480",
+      "tree": "sha256:a5f65dc02f3f074ad2391d6f5a4ec46007ed0a8de38cad5c4571943376cad537",
+      "recorded_at": "2026-12-20T07:56:30.028Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d0f371e6e9ed4ab10920dd2cd748b20ed4b05c392f6d05826b7d63a0ec0e87e2",
+      "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "tests": 5628,
+      "tests_passed": 5622,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:84f6d4d80e5e4dc085f42cc714f693723fd7d19e3ef99ff19210fdedd78389e4",
+      "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6d8b5d682b5fa5a2820779daac582b58df58d1b38ac5381c8a1eb3996f932f8f",
+      "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+      "recorded_at": "2026-12-20T08:02:12.804Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d5b6b2bd13b8067840f75a5ae3fb803884cebfe849545e60b24e8e08d5103e91",
+      "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1b26aee4dfe950b6844066fd37a165c07dbd4c03e0a5ddc0db0463c7b5a0b8fd",
+      "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:14829653ae4db060eacb87fba46511bac9115942c6dea20bc751eafd4ef17881",
+      "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "tests": 135,
+      "tests_passed": 135,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:17b6c3b4fe01dbff780782b5ab235c96f05e487cbad0c86a4763acca374b5b83",
+      "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "tests": 97,
+      "tests_passed": 97,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0f2e187e7db273b437f4672e3ce4a63b3697890dd128ce0c5483069f431f707e",
+      "tree": "sha256:1b7a22a04d383bc1a3a4ae2e1e825f21da642d5a1da936b62b12302a1662d916",
+      "recorded_at": "2026-12-20T08:02:12.804Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-20T08:02:26.166Z"
+}

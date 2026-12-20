@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Corregir la selección y el bloqueo de roles del plugin IDD de Codex (idd-external-block)
+
 ## [2.218.6] - 2026-12-20
 
 ### Fixed
