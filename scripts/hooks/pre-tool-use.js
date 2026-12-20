@@ -700,7 +700,7 @@ function evaluateToolUseCore(input, opts) {
   // file-write tools no longer trigger it on their own — see git-state.js).
   if (process.env.DISABLE_GIT_COLLABORATION_GUARD !== "true") {
     if (isRiskyAction(texts)) {
-      const gitState = resolveGitState(injectedGitRunner);
+      const gitState = resolveGitState(injectedGitRunner, 3000);
       const onDefault =
         gitState.defaultBranch !== null &&
         gitState.currentBranch !== null &&

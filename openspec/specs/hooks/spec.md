@@ -29,6 +29,8 @@ six lifecycle events under the top-level `hooks` key.
 | `SubagentStop` | `scripts/hooks/subagent-stop.js` | 5 s |
 | `Stop` | `scripts/hooks/stop.js` | 5 s |
 
+The generated Claude Code PreToolUse command MUST set `onFailure: "block"` (Claude Code 2.1.295+). Cursor MUST set `failClosed: true` on the actions generated from PreToolUse. This applies in interactive and automatic sessions. A failed launch, unexpected exit or timeout blocks the call on supported hosts. If the PostToolUse child and the in-process redactor both fail, including a module load failure, the launcher MUST replace every string in the tool response with a withholding notice.
+
 All entries are of type `"command"`. The host resolves the plugin root via the
 `CLAUDE_PLUGIN_ROOT` environment variable, so the command template is
 `node "${CLAUDE_PLUGIN_ROOT}/scripts/hooks/<name>.js"`.
@@ -861,7 +863,7 @@ The word a rule names whole (`/`, `--force`, `-f`, a drive root) ends at whitesp
 - Returns exactly one `ask` response when both conditions hold (combined advisory)
 - Returns `allow` if no conditions hold or the action is not risky
 - Per-check fail-open: failure to resolve one condition does not suppress evaluation of others
-- All three git commands share a single 5s timeout budget (shared deadline)
+- All three git commands share a 3 s deadline in PreToolUse, leaving time inside the 4 s launcher deadline. SessionStart keeps its 5 s budget.
 - When `DISABLE_GIT_COLLABORATION_GUARD=true`, the entire guard is skipped before any git call
 
 Advisories are in Spanish with three variants: default-branch-only, dirty-tree-only, and combined. The `permissionDecisionReason` MUST contain the current branch name, "default branch", and/or "uncommitted changes" as applicable, plus recommendations to create a feature branch or commit/stash changes.

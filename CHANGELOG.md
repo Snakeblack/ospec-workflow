@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- E1.173 Bloquear llamadas cuando no arranca el hook de protección y detectar el fallo instalado (hook-launch-fail-closed)
+
 ## [2.219.0] - 2026-12-20
 
 ### Added

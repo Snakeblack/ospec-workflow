@@ -1647,3 +1647,20 @@ test("normalizeAntigravityHookOutput emits allow only for explicit ospec auto ap
     reason: "Recursive forced deletion requires user approval.",
   });
 });
+
+test("E1.173: PostToolUse with a missing redactor withholds output", (t) => {
+  const fs = require("node:fs");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "ospec-withhold-"));
+  const file = path.join(dir, "ospec-hooks-launch.js");
+  fs.copyFileSync(require.resolve("./ospec-hooks-launch.js"), file);
+  t.after(() => { fs.unlinkSync(file); fs.rmdirSync(dir); });
+  const result = require("node:child_process").spawnSync(process.execPath, [file, "post-tool-use"], {
+    env: { ...process.env, OSPEC_TARGET: "claude" }, encoding: "utf8", timeout: 8000,
+    input: JSON.stringify({ tool_response: { lines: ["private content"], ok: true } }),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout).hookSpecificOutput.updatedToolOutput;
+  assert.equal(output.ok, true);
+  assert.match(output.lines[0], /Salida retenida/);
+  assert.doesNotMatch(result.stdout, /private content/);
+});

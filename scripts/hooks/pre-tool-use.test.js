@@ -2292,3 +2292,12 @@ test("[E1.82] a command that passes --source user-dialog or assigns OSPEC_GATE_D
   assert.equal(decide("Bash", quoted, {}, "win32").permissionDecision, "deny");
   assert.equal(decide("runTerminalCommand", quoted, {}, "linux").permissionDecision, "deny");
 });
+
+test("E1.173: git status must finish before the launcher deadline", () => {
+  let timeout;
+  gitGuardDecision("runTerminalCommand", "git commit -m test", (args, ms) => {
+    if (args.includes("--porcelain")) timeout = ms;
+    return "";
+  });
+  assert.ok(timeout > 0 && timeout < 4000, String(timeout));
+});

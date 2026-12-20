@@ -198,7 +198,7 @@ test("claude nests flat event entries preserving type/command/timeout", () => {
   const out = transform({ files: makeSource(), profile: claude, models: MODELS });
   const h = JSON.parse(find(out, "hooks/hooks.json").content);
   assert.deepEqual(h.hooks.SessionStart, [{ hooks: [{ type: "command", command: "node x.js" }] }]);
-  assert.deepEqual(h.hooks.PreToolUse, [{ hooks: [{ type: "command", command: "node y.js", timeout: 5 }] }]);
+  assert.deepEqual(h.hooks.PreToolUse, [{ hooks: [{ type: "command", command: "node y.js", timeout: 5, onFailure: "block" }] }]);
 });
 
 test("vscode leaves hooks flat, naming its host on SessionStart and Stop (E1.51)", () => {
@@ -225,9 +225,10 @@ function sourceWithRedaction() {
   });
 }
 
-test("claude keeps PostToolUse, tells its PreToolUse that the host redacts reads and its SessionStart to keep the router", () => {
+test("E1.173: claude keeps PostToolUse, tells its PreToolUse that the host redacts reads and its SessionStart to keep the router", () => {
   const out = transform({ files: sourceWithRedaction(), profile: claude, models: MODELS });
   const h = JSON.parse(find(out, "hooks/hooks.json").content);
+  assert.equal(h.hooks.PreToolUse[0].hooks[0].onFailure, "block");
   assert.match(h.hooks.PreToolUse[0].hooks[0].command, / pre-tool-use --output-redaction$/);
   assert.match(h.hooks.PostToolUse[0].hooks[0].command, / post-tool-use$/);
   assert.match(h.hooks.SessionStart[0].hooks[0].command, / session-start --claude-router$/);
@@ -1395,7 +1396,7 @@ test("cursor to-mdc falls back to base name when source has no description", () 
   assert.equal(getField(parse(rule.content).frontmatter, "description").value, "orphan");
 });
 
-test("cursor hooks emit version 1, camelCase fan-out, drop SubagentStop, use __OSPEC_CURSOR_ROOT__", () => {
+test("E1.173: cursor hooks emit version 1, camelCase fan-out, drop SubagentStop, use __OSPEC_CURSOR_ROOT__", () => {
   const out = transform({ files: [makeCursorHooksSource()], profile: cursor, models: CURSOR_MODELS });
   const hooksFile = find(out, "hooks.json");
   assert.ok(hooksFile, "hooks.json must be emitted at root");
@@ -1408,6 +1409,7 @@ test("cursor hooks emit version 1, camelCase fan-out, drop SubagentStop, use __O
   assert.ok(hooks.hooks.stop, "Stop → stop");
   assert.equal(hooks.hooks.SubagentStop, undefined, "SubagentStop must be absent");
   assert.equal(hooks.hooks.subagentStop, undefined);
+  assert.equal(hooks.hooks.beforeShellExecution[0].failClosed, true);
   const cmd = hooks.hooks.beforeShellExecution[0].command;
   assert.match(cmd, /__OSPEC_CURSOR_ROOT__/);
   assert.doesNotMatch(cmd, /CLAUDE_PLUGIN_ROOT/);

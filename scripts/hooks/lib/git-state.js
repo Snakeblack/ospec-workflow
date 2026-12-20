@@ -34,8 +34,8 @@ function defaultGitRunner(args, timeoutMs) {
 /**
  * Resolves the three git state probes independently with per-field fail-open.
  *
- * A single 5 s shared deadline is computed once and split across all three
- * probes, so the cumulative budget cannot exceed TIMEOUT_MS regardless of
+ * A single shared deadline is computed once and split across all three
+ * probes, so the cumulative budget cannot exceed budgetMs regardless of
  * how long any individual probe takes. This mirrors Go's context.WithTimeout
  * approach in resolveGitState (gitstate.go).
  *
@@ -44,15 +44,14 @@ function defaultGitRunner(args, timeoutMs) {
  * ignore the extra argument.
  *
  * @param {function} [gitRunner] - optional (args: string[], timeoutMs?: number) => string
+ * @param {number} [budgetMs] - shared budget, 3 s in PreToolUse and 5 s in SessionStart
  * @returns {{ defaultBranch: string|null, currentBranch: string|null, dirty: boolean|null }}
  *   - defaultBranch: null when probe fails or origin/HEAD is not configured
  *   - currentBranch: null when probe fails or HEAD is detached (empty output)
  *   - dirty: true (non-empty porcelain), false (empty porcelain), null (probe failed)
  */
-function resolveGitState(gitRunner) {
-  // Single shared deadline: all three probes together must complete within TIMEOUT_MS.
-  // Mirrors Go: context.WithTimeout(ctx, 5*time.Second) passed to all three probes.
-  const deadline = Date.now() + TIMEOUT_MS;
+function resolveGitState(gitRunner, budgetMs = TIMEOUT_MS) {
+  const deadline = Date.now() + budgetMs;
 
   const useDefault = typeof gitRunner !== "function";
   const runner = useDefault ? defaultGitRunner : gitRunner;

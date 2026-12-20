@@ -8,12 +8,14 @@
     ],
     "beforeShellExecution": [
       {
-        "command": "__OSPEC_CURSOR_ROOT__/scripts/hooks/ospec-hooks pre-tool-use"
+        "command": "__OSPEC_CURSOR_ROOT__/scripts/hooks/ospec-hooks pre-tool-use",
+        "failClosed": true
       }
     ],
     "beforeReadFile": [
       {
-        "command": "__OSPEC_CURSOR_ROOT__/scripts/hooks/ospec-hooks pre-tool-use"
+        "command": "__OSPEC_CURSOR_ROOT__/scripts/hooks/ospec-hooks pre-tool-use",
+        "failClosed": true
       }
     ]
   }

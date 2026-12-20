@@ -1537,7 +1537,7 @@ func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, i
 	// file-write tools no longer trigger it on their own.
 	if os.Getenv("DISABLE_GIT_COLLABORATION_GUARD") != "true" {
 		if isRiskyAction(texts) {
-			ctx5b, cancel5b := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx5b, cancel5b := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel5b()
 			gs := resolveGitState(ctx5b)
 			onDefault := gs.DefaultBranch != nil && gs.CurrentBranch != nil &&

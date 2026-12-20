@@ -204,7 +204,7 @@ function hookProbeFailure(result) {
   return reported ? reported[0] : null;
 }
 
-function claudeHookProbe(launcher, { spawn, env, execPath }, add) {
+function claudeHookProbe(launcher, entry, { spawn, env, execPath }, add) {
   const cwd = os.tmpdir();
   const input = JSON.stringify({
     session_id: "ospec-doctor-probe",
@@ -214,21 +214,32 @@ function claudeHookProbe(launcher, { spawn, env, execPath }, add) {
     cwd,
   });
   const started = Date.now();
-  const result = spawn(execPath, [launcher, "pre-tool-use"], {
+  const options = {
     input,
     cwd,
     env: { ...env, OSPEC_TARGET: "" },
     timeout: HOOK_PROBE_TIMEOUT_MS,
     killSignal: "SIGKILL",
-  }) || {};
-  const failure = hookProbeFailure(result);
+  };
+  // Only replay the two commands we ship. Never evaluate manifest text in a shell.
+  const command = /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/hooks\/ospec-hooks-launch\.js" pre-tool-use(?: (--output-redaction))?$/.exec(entry?.command);
+  const args = [launcher, "pre-tool-use"];
+  let failure = hookProbeFailure(spawn(execPath, args, options) || {});
+  if (!failure) {
+    if (entry?.type !== "command" || !command) {
+      failure = "unrecognized PreToolUse command";
+    } else {
+      const installed = command[1] ? [...args, command[1]] : args;
+      failure = hookProbeFailure(spawn("node", installed, options) || {});
+    }
+  }
   add(failure === null
     ? { id: "hook-responds", status: "ok", detail: `${Date.now() - started} ms` }
     : {
         id: "hook-responds",
         status: "error",
         cause: `the installed PreToolUse hook does not answer a harmless Read: ${failure}`,
-        action: "Reinstall the plugin (`npm run setup:claude`), or check that Node and the ospec-hooks binary run on this machine; until then every tool call asks for permission.",
+        action: "Make sure node runs on the PATH used by Claude Code, then reinstall the plugin (`npm run setup:claude`) if needed.",
       });
 }
 
@@ -253,10 +264,43 @@ function claudeRedactionCheck(hooksJson, cli, add) {
   });
 }
 
+const CURSOR_GUARD_EVENTS = Object.freeze(["beforeShellExecution", "beforeReadFile", "preToolUse", "subagentStart"]);
+const CURSOR_OSPEC_HOOK = /\b(?:ospec-hooks(?:\.exe|-launch\.js)?|pre-tool-use\.js)\b/i;
+
+function cursorHookFailureCheck(installation, add) {
+  const file = path.join(installation.root, installation.spec.hooks);
+  if (!fs.existsSync(file)) return;
+  const manifest = readJson(file);
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)
+    || (manifest.hooks !== undefined && (!manifest.hooks || typeof manifest.hooks !== "object" || Array.isArray(manifest.hooks)))) {
+    add({
+      id: "hook-failure",
+      status: "warn",
+      cause: `${file} cannot be read as JSON; Cursor PreToolUse failClosed policy cannot be verified.`,
+      action: "Reinstall Cursor hooks (`npm run setup:cursor`) so PreToolUse entries set failClosed: true.",
+    });
+    return;
+  }
+  const hooks = manifest.hooks || {};
+  const missing = CURSOR_GUARD_EVENTS.filter((event) => {
+    const entries = Array.isArray(hooks[event]) ? hooks[event] : [];
+    return entries.some((entry) => typeof entry?.command === "string" && CURSOR_OSPEC_HOOK.test(entry.command) && entry.failClosed !== true);
+  });
+  if (missing.length > 0) {
+    add({
+      id: "hook-failure",
+      status: "warn",
+      cause: `Cursor PreToolUse hook(s) ${missing.join(", ")} in ${file} do not set failClosed: true, so launch or timeout failures may allow uninspected calls.`,
+      action: "Reinstall Cursor hooks (`npm run setup:cursor`) so PreToolUse entries set failClosed: true.",
+    });
+  }
+}
+
 function claudeHookChecks(primary, { platform, arch, spawn, env, execPath, cli }, add) {
-  const hooksJson = readText(path.join(primary.installPath, "hooks", "hooks.json"));
+  const hooksJson = readJson(path.join(primary.installPath, "hooks", "hooks.json"));
   const hooksDir = path.join(primary.installPath, "scripts", "hooks");
-  if (!hooksJson || !hooksJson.includes("ospec-hooks-launch.js") || !fs.existsSync(path.join(hooksDir, "ospec-hooks-launch.js"))) {
+  const entry = hooksJson?.hooks?.PreToolUse?.[0]?.hooks?.[0];
+  if (typeof entry?.command !== "string" || !entry.command.includes("ospec-hooks-launch.js") || !fs.existsSync(path.join(hooksDir, "ospec-hooks-launch.js"))) {
     add({
       id: "hooks",
       status: "error",
@@ -274,8 +318,17 @@ function claudeHookChecks(primary, { platform, arch, spawn, env, execPath, cli }
         detail: `no native ospec-hooks binary for ${platform}/${arch}; hooks run on the Node fallback`,
         action: "Install from the marketplace release, or copy a built ospec-hooks binary into scripts/hooks/, for faster hooks.",
       });
-  claudeHookProbe(path.join(hooksDir, "ospec-hooks-launch.js"), { spawn, env, execPath }, add);
-  claudeRedactionCheck(hooksJson, cli, add);
+  const [major, minor, patch] = cli?.version || [];
+  const supported = major > 2 || (major === 2 && (minor > 1 || (minor === 1 && patch >= 295)));
+  if (!supported || entry?.onFailure !== "block") {
+    add({
+      id: "hook-failure", status: "warn",
+      cause: "PreToolUse launch failures may allow uninspected calls.",
+      action: "Use Claude Code 2.1.295 or later and reinstall ospec with onFailure set to block.",
+    });
+  }
+  claudeHookProbe(path.join(hooksDir, "ospec-hooks-launch.js"), entry, { spawn, env, execPath }, add);
+  claudeRedactionCheck(entry?.command || "", cli, add);
 }
 
 // claude-router: the router is <config>/rules/ospec-workflow.md, an old block
@@ -1001,7 +1054,13 @@ async function runDoctor({
     userProfiles,
   };
   for (const host of hosts.HOST_TARGETS) {
-    if (target ? target === host : others[host]) hosts.hostChecks(host, others[host], context, adder(host));
+    if (target ? target !== host : !others[host]) continue;
+    const add = adder(host);
+    hosts.hostChecks(host, others[host], context, add);
+    if (others[host]) {
+      if (host === "cursor") cursorHookFailureCheck(others[host], add);
+      else add({ id: "hook-failure", status: "info", detail: "This adapter cannot guarantee blocking if the guard fails to start or times out." });
+    }
   }
 
   const errors = checks.filter((check) => check.status === "error").length;
