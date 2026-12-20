@@ -5442,13 +5442,28 @@ not bound.
 #### Scenario: Explicit role selection in the Codex marketplace plugin
 
 - GIVEN the explorer, worker or any reviewer, including correction
-- WHEN the main session announces and dispatches its choice for the task
+- WHEN the main session chooses for a task
+- THEN it MUST consult `bin/ospec-agent --models` for current choices from
+  `codex debug models` and announce its choice and rationale within the profile
+- AND the list MUST contain only visible models (`visibility: list`) with a
+  concrete `slug` and at least one neutral effort in `supported_reasoning_levels`
+- AND each entry MUST expose only the slug, description and compatible efforts
+- WHEN the session dispatches the role
 - THEN `bin/ospec-agent ROLE --model MODEL --effort EFFORT` MUST pass both
   choices to `codex exec` and keep the full task on stdin
-- AND before starting it MUST reject missing choices, tier aliases and effort
-  outside the neutral scale or below the active saved role floor
+- AND before starting it MUST reject missing choices, tier aliases, effort
+  outside the neutral scale or below the active saved role floor, and any
+  pair absent from a fresh catalog lookup using the exact slug
 - AND only a stronger model chosen and justified by the session MAY replace
-  a saved role model, with `--upgrade-from` matching that model
+  a saved role model for this task, with `--upgrade-from` matching the saved
+  name even if it is no longer listed, leaving the profile unchanged
+
+#### Scenario: Codex cannot supply a usable role catalog
+
+- GIVEN a failed or timed out lookup, malformed JSON or no eligible models
+- WHEN the launcher checks the catalog
+- THEN it MUST report how to restore the catalog and MUST NOT start the role,
+  use a fallback list, forward the task to the lookup or produce review evidence
 
 #### Scenario: An external obstacle prevents a mandatory review
 

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Validar el modelo y esfuerzo de cada rol contra el catálogo actual de Codex (codex-model-catalog)
+
 ## [2.219.1] - 2026-12-20
 
 ### Fixed

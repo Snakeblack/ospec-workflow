@@ -36,9 +36,13 @@ Si vas a volver a una versión anterior, reanuda primero los cambios pausados. L
 
 La sesión principal elige modelo y esfuerzo en cada tarea del explorador, el worker y los seis revisores. Antes de lanzarlos comunica en una línea el rol, el modelo, el esfuerzo y el motivo. El perfil predeterminado `inferido` deja la elección a la sesión según la tarea, el riesgo, los límites de seguridad, contratos y datos, la complejidad, la paridad y el alcance.
 
-Los roles se lanzan con `bin/ospec-agent ROLE --model MODEL --effort EFFORT` del plugin (`.cmd` en Windows) y reciben la tarea por entrada estándar. Necesitan una CLI que admita `codex exec --no-subagents`. Los revisores se ejecutan sin aprobaciones y en un sandbox de solo lectura.
+Antes de elegir, ejecuta `bin/ospec-agent --models` desde el plugin (`bin\ospec-agent.cmd --models` en Windows). Consulta `codex debug models` y muestra en JSON el identificador exacto (`slug`), la descripción y los esfuerzos compatibles (`efforts`) de cada modelo visible. Prioriza los modelos actuales adecuados para la tarea. Los nombres de los ejemplos pueden caducar.
 
-El lanzador exige un modelo concreto y un esfuerzo de `low`, `medium`, `high` o `xhigh`. Lee el perfil activo en cada lanzamiento. Respeta el nivel mínimo que indica el CLI y los mínimos guardados para el rol. Si eliges un modelo superior al guardado, justifica la subida y añade `--upgrade-from MODELO_GUARDADO`. La sesión valora la capacidad de los modelos porque sus nombres son libres. El lanzador comprueba que el mínimo declarado sigue vigente y rechaza esfuerzos inferiores.
+Lanza el rol con `bin/ospec-agent ROLE --model MODEL --effort EFFORT` y envía la tarea completa por entrada estándar. El lanzador lee el perfil activo y vuelve a comprobar el catálogo antes de `codex exec --no-subagents`. Elige un esfuerzo admitido por ese modelo entre `low`, `medium`, `high` y `xhigh`. Los revisores se ejecutan sin aprobaciones y en un sandbox de solo lectura.
+
+Respeta el nivel mínimo de IDD y el esfuerzo mínimo del rol. Para sustituir el modelo guardado, incluso si ya no aparece, justifica uno superior disponible y añade `--upgrade-from MODELO_GUARDADO` con el nombre exacto. La subida solo vale para esa tarea. Si no puedes justificarla, detén el lanzamiento.
+
+Si falla la consulta, supera los 30 segundos o el catálogo carece de opciones utilizables, el rol no arranca. Comprueba la versión de la CLI, la sesión y la conexión. Verifica que `codex debug models` devuelve JSON y repite `bin/ospec-agent --models`. El plugin no recurre a una copia anterior ni a `--bundled`.
 
 Los roles necesitan acceso al proveedor del modelo. Si la sesión restringe la red, pide al host permiso para esa ejecución antes de iniciar el rol y respeta su decisión. No eludas la política de red. El proceso termina al alcanzar diez minutos. Una denegación, un fallo o un tiempo agotado dejan el rol bloqueado y no cuentan como evidencia de revisión.
 
