@@ -174,7 +174,7 @@ test("the packaged explorer can read files using commands without running the pr
   assert.match(explorer.instructions, /Never edit files, run project code or tests/);
 });
 
-test("the packaged launcher checks each role against the current visible Codex models and efforts", t => {
+function packagedLauncher(t) {
   const out = folder(t);
   const root = buildCodexMarketplace({ out, validate: false });
   const shim = path.join(out, "node_modules/@openai/codex/bin/codex.js");
@@ -189,7 +189,11 @@ test("the packaged launcher checks each role against the current visible Codex m
       fs.writeFileSync(1, fs.readFileSync("catalog"));
       process.exitCode = Number(process.env.CATALOG_STATUS);
     } else {
-      fs.writeFileSync("started", JSON.stringify(args));
+      fs.appendFileSync("started", JSON.stringify(args) + "\\n");
+      if (fs.existsSync("move-plugin")) {
+        const root = fs.readFileSync("move-plugin", "utf8");
+        fs.renameSync(root, root + ".old");
+      }
     }
   `);
   if (process.platform !== "win32") {
@@ -215,6 +219,29 @@ test("the packaged launcher checks each role against the current visible Codex m
     }
   }
   const choice = (role, model, effort = "high", ...extra) => [role, "--model", model, "--effort", effort, ...extra];
+  const visible = { slug: "fresh", description: "For coding", visibility: "list",
+    supported_reasoning_levels: [{ effort: "medium" }, { effort: "high" }, { effort: "max" }],
+    base_instructions: "private".repeat(160000) };
+  return { out, root, run, profiles, started, catalog, choice, visible };
+}
+
+test("the launcher rejects success when the plugin version disappears during a role", t => {
+  const { out, root, run, started, catalog, choice, visible } = packagedLauncher(t);
+  fs.writeFileSync(catalog, JSON.stringify({ models: [visible] }));
+  const args = choice("idd-worker", "fresh");
+  const stable = run(args);
+  assert.equal(stable.status, 0, stable.stderr);
+  fs.writeFileSync(path.join(out, "move-plugin"), root);
+  const lost = run(args);
+  assert.equal(fs.existsSync(root), false);
+  assert.equal(read(started).trim().split("\n").length, 2);
+  assert.equal(lost.status, 1);
+  assert.match(lost.stderr, /plugin version.*new session.*ospec status.*No review evidence/i);
+  assert.doesNotMatch(lost.stderr, /not started|private/i);
+});
+
+test("the packaged launcher checks each role against the current visible Codex models and efforts", t => {
+  const { run, profiles, started, catalog, choice, visible } = packagedLauncher(t);
   const blocked = (args, message, status) => {
     const result = run(args, status);
     assert.equal(fs.existsSync(started), false, args.join(" "));
@@ -223,9 +250,6 @@ test("the packaged launcher checks each role against the current visible Codex m
     assert.match(result.stderr, message);
     assert.doesNotMatch(result.stdout + result.stderr, /private/);
   };
-  const visible = { slug: "fresh", description: "For coding", visibility: "list",
-    supported_reasoning_levels: [{ effort: "medium" }, { effort: "high" }, { effort: "max" }],
-    base_instructions: "private".repeat(160000) };
   fs.writeFileSync(catalog, JSON.stringify({ models: [visible, { ...visible, slug: "hidden", visibility: "hide" },
     { ...visible, slug: "unusable", supported_reasoning_levels: [{ effort: "ultra" }] }] }));
   blocked(choice("idd-explorer", "removed"), /--models/);

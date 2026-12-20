@@ -125,7 +125,8 @@ function main(role, argv) {
     console.log(JSON.stringify(roleModels()));
     return 0;
   }
-  const roles = JSON.parse(fs.readFileSync(path.join(__dirname, "roles.json"), "utf8"));
+  const rolesPath = path.join(__dirname, "roles.json");
+  const roles = JSON.parse(fs.readFileSync(rolesPath, "utf8"));
   const profile = roleProfile(role, argv);
   const args = roleCommand(role, roles, profile, __dirname);
   const input = fs.readFileSync(0, "utf8");
@@ -167,7 +168,9 @@ function main(role, argv) {
     timeout: 10 * 60 * 1000, killSignal: "SIGKILL",
     env: { ...process.env, OSPEC_PLUGIN_ROLE: role },
   });
-  const failure = roleFailure(child);
+  // An update can retire the version whose paths the role received.
+  const failure = roleFailure(child) ?? (fs.existsSync(rolesPath) ? null :
+    "Original plugin version unavailable. Discard the result. Open a new session and check ospec status and git status before continuing. Do not retry automatically");
   if (!failure) return 0;
   console.error(failure + ". No review evidence.");
   return child.status || 1;
