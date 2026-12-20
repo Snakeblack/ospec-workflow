@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.4] - 2026-12-20
+
 ### Fixed
-- Evitar que idd-worker de Codex quede bloqueado cuando un subproceso no recibe el fin de entrada en Linux (F19, F21, F32) (codex-worker-stdin)
+- **Entrada estándar del trabajador de Codex en Linux** (codex-worker-stdin). Antes de iniciar `idd-worker`, el lanzador comprueba en el aislamiento del rol que un subproceso de Node recibe los datos y termina en tres segundos.
+- Si la comprobación falla, el lanzador devuelve el trabajo a la sesión principal sin enviar la tarea al modelo. Se mantienen los permisos y todas las verificaciones pendientes.
+
+**Verificación directa**: `node scripts/check.js` (5639 tests pasando, 0 fallos y 6 omitidos), contraprueba sobre la base y siete comprobaciones automáticas de arquitectura.
 
 ## [2.219.3] - 2026-12-20
 
