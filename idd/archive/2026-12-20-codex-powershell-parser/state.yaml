@@ -1,0 +1,160 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-powershell-parser",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "si claro",
+    "requested_at": "2026-12-20T02:09:03.996Z",
+    "kind": "bug",
+    "summary": "Ejecutar en serie la prueba del marketplace de Codex que inicia PowerShell con un plazo de 30 segundos",
+    "acceptance": "El archivo codex-marketplace.test.js se ejecuta una vez en la fase en serie y nunca en paralelo en el reparto de cuatro tareas de Windows. Mantener el plazo, las 12 comprobaciones y la ejecución de SessionStart."
+  },
+  "facts": {
+    "basis": "Continuación autorizada del fallo en #671, job 156007707967. scripts/check.js:72 aplica E1.30 a procesos con plazo propio. scripts/configure/codex-marketplace.test.js:48 fija 30 s."
+  },
+  "plan": {
+    "paths": [
+      "scripts/check.js",
+      "scripts/check.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Añadir el archivo al final de SERIAL_TESTS para conservar el reparto de los demás archivos y ampliar la prueba de reparto de pre-tool-use-auto sin cambiar los plazos ni reintentar."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1467
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1467
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1467
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T02:10:15.065Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "counterproof_skipped": "the base 1d8a084d01bb cannot be mounted: Preparing worktree (detached HEAD 1d8a084d)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T02:13:46.928Z",
+      "detail": {
+        "tree": "sha256:dd3029236d2b4e3d5ba1381c5d85bba4eb0b97f19923a98b00580c97eb891fb7",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-20T02:13:47.020Z"
+    }
+  ],
+  "base": "1d8a084d01bb92789c60ed2ca555ee3e600a5955",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e0b14808d312afb61d82fc032b7b90357a14a199ef7f883e327c548c8f700f94",
+      "recorded_at": "2026-12-20T02:09:34.472Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e0b14808d312afb61d82fc032b7b90357a14a199ef7f883e327c548c8f700f94",
+      "recorded_at": "2026-12-20T02:09:53.965Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern=Windows.shards scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e0b14808d312afb61d82fc032b7b90357a14a199ef7f883e327c548c8f700f94",
+      "recorded_at": "2026-12-20T02:10:09.942Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern=Windows.shards scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ce0d8b23cc123fffabc58d4e89b3463b6988a1f609bba38818e29f402ee997b5",
+      "recorded_at": "2026-12-20T02:10:15.065Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:305633754aee7997c549836571cdd5ed692fa62ddda5f1f2f854753ad9d2cd02",
+      "tree": "sha256:dd3029236d2b4e3d5ba1381c5d85bba4eb0b97f19923a98b00580c97eb891fb7",
+      "recorded_at": "2026-12-20T02:13:46.928Z",
+      "tests": 5624,
+      "tests_passed": 5619,
+      "tests_skipped": 5
+    }
+  ],
+  "completes": "codex-hooks-powershell",
+  "closed_at": "2026-12-20T02:13:47.020Z"
+}
