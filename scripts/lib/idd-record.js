@@ -485,10 +485,10 @@ function requireUserSource(source, what) {
 
 // The dialog of the Claude Code mod ospec-workflow-mod records its answer
 // with OSPEC_GATE_DIALOG=1 in the environment of its own ospec call, never in
-// the session's (E1.82); `dialog` says whether the call has that mark.
+// the session's (E1.82); `dialog` says whether the CLI verified the mark and signed answer.
 function requireDialog(dialog) {
   if (dialog !== true) {
-    refuse("dialog-refused", "only the dialog of the Claude Code mod ospec-workflow-mod records --source user-dialog, under OSPEC_GATE_DIALOG=1 in the environment of its own ospec call");
+    refuse("dialog-refused", "only the dialog of the Claude Code mod ospec-workflow-mod records --source user-dialog, with a signed answer from the paired session on a protected host");
   }
 }
 

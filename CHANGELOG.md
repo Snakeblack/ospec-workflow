@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.9] - 2026-12-20
+
+### Fixed
+- **Procedencia verificable del diálogo y guarda de `OSPEC_AUTO_RUN`** (dialog-provenance-proof, E1.174). El CLI ya no acepta `--source user-dialog` solo con `OSPEC_GATE_DIALOG=1` y `shown`: exige firma Ed25519 verificada dentro de la escritura bloqueada sobre proyecto, estado, gate, vista y respuesta frente a la clave pública efímera montada en solo lectura en `/run/ospec-dialog/session.pub` (Linux), comprobando `procfs` genuino sin sobremontajes, vinculación en vivo de `/proc/self/fdinfo`, inodo y dispositivo, mapa inicial de UID y ausencia de `CAP_SYS_ADMIN`. Sin prueba válida —incluidos mods anteriores u otras plataformas— rechaza con `dialog-refused` y deja la decisión para el chat.
+- **Paridad de guardas y mod opcional**. Los guards de Node y Go deniegan también fijar `OSPEC_AUTO_RUN`, y `ospec-workflow-mod` (v2.1.0) firma sus respuestas con clave efímera de sesión y documenta el bloqueo de `CLONE_NEWUSER` en el host.
+
+**Verificación directa**: `node scripts/check.js` (5643 tests pasando, 0 fallos y 6 omitidos), contraprueba sobre la base, prueba de migración, 16 comprobaciones automáticas de arquitectura, puerta de Go (`gofmt`, `go vet`, `go test`) y revisión de confianza aprobada en generación 2 (`ev-11`).
+
 ## [2.219.8] - 2026-12-20
 
 ### Fixed

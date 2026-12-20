@@ -22,6 +22,7 @@
 // Exit codes: 0 ok, 1 refused by the IDD contract (or doctor found an error),
 // 2 usage error.
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
@@ -193,7 +194,7 @@ const USAGE = `Usage:
                     OSPEC_AUTO_RUN=<run>: its answer is the recommended option of each question, so no --answer;
                     only the dialog of the Claude Code mod ospec-workflow-mod resolves a gate with
                     --source user-dialog --stdin, under OSPEC_GATE_DIALOG=1, with
-                    {"answer": <text>, "shown": <json>} on standard input: shown is what it showed,
+                    {"answer": <text>, "shown": <json>, "signature": <Ed25519 base64>} on standard input: shown is what it showed,
                     [gate, question, reason, questions, superseded_by] as next gives them, and options
                     after them when the gate has options
   ospec record base --change <id> (--to <rev> --reason <text> | --cancel)
@@ -495,7 +496,7 @@ function reducerFor(type, values, root) {
           answer: values.stdin ? dialogAnswer.answer : values.answer,
           source: values.source,
           recordedAt: new Date().toISOString(),
-          dialog: process.env.OSPEC_GATE_DIALOG === "1",
+          dialog: values.source === "user-dialog" && verifiedDialog(root, state, values.gate, dialogAnswer),
           shown: dialogAnswer.shown,
           showing: (entry) => dialogView(state, entry),
           ...(delegated ? { run: process.env.OSPEC_AUTO_RUN, registered: runIsRunning(root, process.env.OSPEC_AUTO_RUN), turn: workspaceTurn(root) } : {}),
@@ -1642,7 +1643,149 @@ function dialogInput() {
     throw new UsageError(`${needs}: ${error.message}`);
   }
   if (input === null || typeof input !== "object" || typeof input.answer !== "string" || typeof input.shown !== "string") throw new UsageError(needs);
-  return { answer: input.answer, shown: input.shown };
+  return { answer: input.answer, shown: input.shown, signature: input.signature };
+}
+
+// Linux glibc dev_t encoding (sys/sysmacros.h) for comparing fstatSync().dev
+// with /proc/self/mountinfo's major:minor column.
+function linuxDev(dev) {
+  const v = BigInt(dev);
+  return `${((v >> 8n) & 0xfffn) | ((v >> 32n) & 0xfffff000n)}:${(v & 0xffn) | ((v >> 12n) & 0xffffff00n)}`;
+}
+
+function parseMountinfo(text) {
+  return text.split("\n").map((line) => {
+    const f = line.split(" "), sep = f.indexOf("-", 6);
+    return sep >= 6 && f.length >= sep + 3 ? { id: f[0], parent: f[1], dev: f[2], root: f[3], target: f[4], options: f[5].split(","), fstype: f[sep + 1] } : null;
+  }).filter(Boolean);
+}
+
+// Inspect opened descriptors on genuine non-overmounted procfs and bind
+// /proc/self/fdinfo live to this process (random read offset + ENOENT on close)
+// so neither a replacement nor unshare(CLONE_NEWUSER) /proc bind-mounts can forge the key.
+function dialogKey() {
+  if (process.platform !== "linux") return null;
+  const file = "/run/ospec-dialog/session.pub", PROC_MAGIC = 0x9fa0;
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK, O_DIRECTORY } = fs.constants;
+  const fileFlags = O_RDONLY | O_NOFOLLOW | O_NONBLOCK, dirFlags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW;
+  const fds = new Set();
+  const open = (target, flags) => { const fd = fs.openSync(target, flags); fds.add(fd); return fd; };
+  const close = (fd) => { fds.delete(fd); fs.closeSync(fd); };
+  const closedInProc = (fd) => {
+    try { fs.lstatSync(`/proc/self/fdinfo/${fd}`); return false; } catch (error) { return error?.code === "ENOENT"; }
+  };
+  try {
+    if (fs.statfsSync("/proc").type !== PROC_MAGIC) return null;
+    const procFd = open("/proc", dirFlags), procStat = fs.fstatSync(procFd, { bigint: true });
+    if (!procStat.isDirectory() || fs.lstatSync("/proc", { bigint: true }).dev !== procStat.dev) return null;
+    const selfPid = fs.readlinkSync("/proc/self");
+    if (!/^\d+$/.test(selfPid)) return null;
+    let procMntId = null;
+    const readFdinfo = (targetFd, checkSelf = false) => {
+      const infoPath = `/proc/self/fdinfo/${targetFd}`;
+      if (fs.statfsSync(infoPath).type !== PROC_MAGIC) return null;
+      const infoFd = open(infoPath, fileFlags);
+      try {
+        const infoStat = fs.fstatSync(infoFd, { bigint: true });
+        if (!infoStat.isFile() || infoStat.dev !== procStat.dev) return null;
+        if (checkSelf) {
+          const selfInfo = readFdinfo(infoFd, false);
+          if (!selfInfo || selfInfo.mntId !== procMntId || selfInfo.ino !== infoStat.ino) return null;
+        }
+        const text = fs.readFileSync(infoFd, "utf8");
+        const pos = /^pos:\s+(\d+)$/m.exec(text)?.[1];
+        const mntId = /^mnt_id:\s+(\d+)$/m.exec(text)?.[1];
+        const ino = /^ino:\s+(\d+)$/m.exec(text)?.[1];
+        return pos && mntId && ino ? { pos: BigInt(pos), mntId, ino: BigInt(ino) } : null;
+      } finally {
+        close(infoFd);
+      }
+    };
+    const procInfo = readFdinfo(procFd, false);
+    if (!procInfo || procInfo.ino !== procStat.ino) return null;
+    procMntId = procInfo.mntId;
+    if (fs.statfsSync("/proc/self/fdinfo").type !== PROC_MAGIC) return null;
+    const fiDir = open("/proc/self/fdinfo", dirFlags), fiStat = fs.fstatSync(fiDir, { bigint: true }), fiInfo = readFdinfo(fiDir, false);
+    if (!fiStat.isDirectory() || fiStat.dev !== procStat.dev || !fiInfo || fiInfo.mntId !== procMntId || fiInfo.ino !== fiStat.ino) return null;
+    close(fiDir);
+    if (!closedInProc(fiDir)) return null;
+    // Read sequentially while verifying /proc/self/fdinfo tracks this process's
+    // live file offset across a random step and returns ENOENT on close.
+    const readLive = (fd, stat, expectedMntId) => {
+      const before = readFdinfo(fd, true);
+      if (!before || before.pos !== 0n || before.ino !== stat.ino) return null;
+      if (expectedMntId !== null && before.mntId !== expectedMntId) return null;
+      const step = crypto.randomInt(1, 10), first = Buffer.alloc(step);
+      const n1 = fs.readSync(fd, first, 0, step, null);
+      if (n1 !== step) return null;
+      const mid = readFdinfo(fd, true);
+      if (!mid || mid.pos !== BigInt(n1) || mid.ino !== stat.ino || mid.mntId !== before.mntId) return null;
+      const chunks = [first], chunk = Buffer.alloc(4096);
+      let total = n1;
+      for (;;) {
+        const n = fs.readSync(fd, chunk, 0, chunk.length, null);
+        if (n === 0) break;
+        chunks.push(Buffer.from(chunk.subarray(0, n)));
+        total += n;
+      }
+      if (total <= n1) return null;
+      const after = readFdinfo(fd, true);
+      if (!after || after.pos !== BigInt(total) || after.ino !== stat.ino || after.mntId !== before.mntId) return null;
+      close(fd);
+      if (!closedInProc(fd)) return null;
+      return { text: Buffer.concat(chunks).toString("utf8"), mntId: before.mntId };
+    };
+    const readProc = (rel) => {
+      const target = `/proc/self/${rel}`;
+      if (fs.statfsSync(target).type !== PROC_MAGIC) return null;
+      const pfd = open(target, fileFlags), pstat = fs.fstatSync(pfd, { bigint: true });
+      if (!pstat.isFile() || pstat.dev !== procStat.dev) return null;
+      return readLive(pfd, pstat, procMntId)?.text ?? null;
+    };
+    // Require the initial UID mapping and no effective or permitted SYS_ADMIN.
+    const uidMap = readProc("uid_map");
+    if (!uidMap || uidMap.trim().split(/\s+/).join(" ") !== "0 0 4294967295") return null;
+    const status = readProc("status");
+    if (!status || /^Pid:\s+(\d+)$/m.exec(status)?.[1] !== selfPid) return null;
+    for (const field of ["CapEff", "CapPrm"]) {
+      const bits = new RegExp(`^${field}:\\s+([0-9a-f]+)$`, "m").exec(status)?.[1];
+      if (!bits || (BigInt("0x" + bits) & (1n << 21n))) return null;
+    }
+    const fd = open(file, fileFlags), stat = fs.fstatSync(fd, { bigint: true });
+    if (!stat.isFile() || stat.size < 60n || stat.size > 61n) return null;
+    const keyRead = readLive(fd, stat, null);
+    if (!keyRead) return null;
+    const mountinfo = readProc("mountinfo");
+    if (!mountinfo) return null;
+    const mounts = parseMountinfo(mountinfo), procMount = mounts.find((m) => m.id === procMntId);
+    if (!procMount || procMount.target !== "/proc" || procMount.root !== "/" || procMount.fstype !== "proc" || procMount.dev !== linuxDev(procStat.dev)) return null;
+    if (mounts.some((m) => (m.id !== procMntId && m.target === "/proc") || m.target === "/proc/self" || m.target.startsWith("/proc/self/") || m.target === `/proc/${selfPid}` || m.target.startsWith(`/proc/${selfPid}/`))) return null;
+    const mount = mounts.find((m) => m.id === keyRead.mntId);
+    if (!mount || mount.target !== file || mount.dev !== linuxDev(stat.dev) || !mount.options.includes("ro")) return null;
+    const key = keyRead.text.trimEnd();
+    return /^[A-Za-z0-9+/]{59}=$/.test(key) ? key : null;
+  } catch {
+    return null;
+  } finally {
+    for (const fd of fds) { try { fs.closeSync(fd); } catch {} }
+  }
+}
+
+function dialogBinding(root, state) {
+  return crypto.createHash("sha256").update(JSON.stringify([fs.realpathSync(root), state])).digest("hex");
+}
+
+function verifiedDialog(root, state, gate, { answer, shown, signature }) {
+  if (process.env.OSPEC_GATE_DIALOG !== "1" || typeof signature !== "string" || !/^[A-Za-z0-9+/]{86}==$/.test(signature)) return false;
+  const pin = dialogKey();
+  if (!pin) return false;
+  try {
+    const key = crypto.createPublicKey({ key: Buffer.from(pin, "base64"), format: "der", type: "spki" });
+    const data = JSON.stringify(["ospec-dialog-v1", dialogBinding(root, state), state.change, gate, shown, answer]);
+    return key.asymmetricKeyType === "ed25519" && crypto.verify(null, Buffer.from(data), key, Buffer.from(signature, "base64"));
+  } catch {
+    return false;
+  }
 }
 
 // --- trust review on the bounded review lineage (REQ-idd-016) --------------
@@ -2195,7 +2338,14 @@ async function run(command, positionals, values) {
       if (/^unknown change/.test(error.message)) throw new IddRecordError("unknown-change", error.message);
       throw error;
     }
-    if (next.change) return changeNext(root, states.find((state) => state.change === next.change));
+    if (next.change) {
+      const state = states.find((entry) => entry.change === next.change);
+      const result = changeNext(root, state);
+      if (result.pending_decision && "1" === process.env.OSPEC_GATE_DIALOG) {
+        result.dialog = { binding: dialogBinding(root, state), key: dialogKey() };
+      }
+      return result;
+    }
     const project = nextForProject(states, {
       projectFiles: FOUNDATION_STEPS.includes(next.next_step.action) ? readProjectFiles(root) : undefined,
       ...nextDelegation(root),

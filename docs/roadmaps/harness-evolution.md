@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.219.8, 2026-12-20.
+> **Versión de referencia:** v2.219.9, 2026-12-20.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -295,7 +295,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.171** | `agent-profiles-tui` (perfiles guardados por usuario en `~/.config/ospec/profiles.yaml` sin tocar `models.yaml`, con `inferido` reservado por defecto y nombres `kebab-case` 1–32: cada perfil fija modelo y effort (`low`, `medium`, `high` o `xhigh`, nunca `max`) por rol (`explorer`, `worker`, `reviewers`) como suelo que `ospec next` y `ospec review` devuelven junto al `tier` mínimo y `effort_cap: xhigh` fuera del `request_digest`; editable por teclado desde `npm run setup:tui` y activable con `--profile <nombre>` en los 7 instaladores; el generador escribe modelo y campo nativo de effort según `model-vocabulary.js` (`effort` en Claude, `model_reasoning_effort` en Codex, `variant` en OpenCode) y omite con aviso modelos no listados o sin forma de alias; `ospec doctor` informa del perfil activo y avisa en inglés de límites o ficheros rotos; ADR 0019 enmienda el 0018; REQ-idd-036) | feature |
 | `done` | **E1.172** | `inferred-subagent-model-enforcement` (en modo «inferido» por defecto, `tiers.premium.antigravity` pasa a `inherit` en `models.yaml` para que `review-*` y fases premium omitan `model:` y respeten `invoke_subagent.Model` conservando `cheap: flash`; verificado en vivo en Claude Code 2.1.346 que `Agent(model, effort)` manda sobre el frontmatter `model: opus`; `model-vocabulary.js` añade `agentEffortField: "reasoning-effort"` a `github-copilot` —verificado en `copilot help agents` 1.0.125— y `staticOverridesLaunch: true` a `antigravity` y `codex` con avisos de techo-además-de-suelo en `reportModels` y `ospec doctor` (`subject: precedence`); `skills/idd/references/delegation.md` fija la matriz multifactorial dentro de ADR 0018 y prohíbe `inherit` ciego; `docs/target-capabilities.md` y specs actualizados) | bugfix |
 | `done` | **E1.173** | `hook-launch-fail-closed` (Claude Code 2.1.295+ y Cursor bloquean por fallo de arranque o de plazo, también en interactivo. Doctor comprueba Node en PATH y el guard de Git dispone de 3 s en Node y Go) | bugfix |
-| `pending` | **E1.174** | `dialog-provenance-proof` (el CLI no acepta `user-dialog` sin una prueba del mod que pueda comprobar, y el guard deniega también fijar `OSPEC_AUTO_RUN`; detrás de E1.173) | bugfix |
+| `done` | **E1.174** | `dialog-provenance-proof` (el CLI no acepta `user-dialog` sin una prueba del mod que pueda comprobar, y el guard deniega también fijar `OSPEC_AUTO_RUN`; detrás de E1.173) | bugfix |
 | `pending` | **E1.175** | `empty-check-not-evidence` (un check que no corre ningún test, o que los omite todos, no satisface `checks-pass` en los runners habituales; detrás de E1.174) | bugfix |
 | `pending` | **E1.176** | `pair-evidence-tree-bound` (la evidencia del par rojo-verde se ata a sus tests: editarlos tras el verde reabre la obligación, y un rojo que es un error de carga se avisa; detrás de E1.175 y por delante de E1.161) | bugfix |
 | `pending` | **E1.177** | `inspection-failure-deny` (en Cursor y Codex, una llamada que el guard no puede inspeccionar se deniega en vez de pasar con aviso; abre el bloque F, detrás de E1.165) | bugfix |
@@ -3003,7 +3003,7 @@ E1.173 a E1.176 van a la cabeza del orden; el resto, detrás del bloque C. E1.19
   - El CLI comprueba algo que solo el mod puede aportar; sin esa prueba, la respuesta queda como `user-unverified` con su aviso, o se rechaza.
   - La regla del guard que deniega fijar `OSPEC_GATE_DIALOG` nombra también `OSPEC_AUTO_RUN`, en Node y en Go.
 - **Targets:** los 7 en el CLI; el mod es de Claude Code.
-- **Hechos abiertos:** qué prueba puede dar el mod que el modelo no pueda fabricar, cuando los dos comparten usuario y sistema de ficheros; si sin prueba la respuesta se rechaza o se degrada; cómo se trata un mod de una versión anterior.
+- **Decisión.** Firma Ed25519 efímera y clave pública confirmada fuera del agente en un montaje protegido de Linux. Sin prueba, también con un mod anterior, el CLI rechaza el registro y deja el gate para el chat.
 - **Hecho cuando:** con el plugin desactivado, `OSPEC_GATE_DIALOG=1 ospec record gate … --source user-dialog --stdin` se rechaza o queda como `user-unverified`, con su aviso en `close`; con el mod, el diálogo sigue registrando `user-dialog`; un test de `PreToolUse` deniega fijar `OSPEC_AUTO_RUN`.
 - **Depende de:** E1.173.
 
