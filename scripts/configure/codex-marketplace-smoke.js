@@ -9,6 +9,18 @@ const { execFileSync } = require("node:child_process");
 const { buildCodexMarketplace } = require("./codex-marketplace.js");
 const { findCodexBin, resolveCodexInvocation } = require("./install-codex.js");
 
+function removeInstalled(plugin, installed, version, platform = process.platform) {
+  const remove = () => plugin("remove", "ospec-workflow@ospec-tools");
+  try {
+    remove();
+  } catch (error) {
+    if (platform !== "win32" || !/failed to detach plugin cache entry\b.*\(os error 5\)/.test(error.stderr)) throw error;
+    const entries = installed();
+    if (entries.length !== 1 || entries[0].enabled !== true || entries[0].version !== version) throw error;
+    remove();
+  }
+}
+
 function smoke() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec codex ñ "));
   const out = path.join(temp, "marketplace");
@@ -39,6 +51,7 @@ function smoke() {
       };
       const installed = () => JSON.parse(plugin("list", "--marketplace", "ospec-tools", "--json"))
         .installed.filter(p => p.pluginId === "ospec-workflow@ospec-tools");
+      let version;
       for (const options of [["--marketplace", out], [], ["--no-sdd"]]) {
         execFileSync(process.execPath, [path.join(__dirname, "install-codex.js"), "--no-engram", "--source", source,
           ...options], opts);
@@ -46,7 +59,8 @@ function smoke() {
         assert.equal(entries.length, 1);
         assert.equal(entries[0].enabled, true);
         assert.equal(fs.existsSync(path.join(home, ".agents/skills/idd/SKILL.md")), false);
-        const dir = path.join(root, "plugins/cache/ospec-tools/ospec-workflow", entries[0].version);
+        version = entries[0].version;
+        const dir = path.join(root, "plugins/cache/ospec-tools/ospec-workflow", version);
         assert.equal(fs.readdirSync(path.join(dir, "skills")).some(name => name.startsWith("sdd-") || name === "commands"), false);
         const configHooks = JSON.parse(fs.readFileSync(path.join(dir, "hooks/hooks.json"), "utf8"));
         const hook = configHooks.hooks.SessionStart[0].hooks[0];
@@ -65,7 +79,7 @@ function smoke() {
         assert.doesNotMatch(output.additionalContext, /\bsdd\b/i);
         assert.doesNotMatch(output.additionalContext, /\[ospec error\]/i);
       }
-      plugin("remove", "ospec-workflow@ospec-tools");
+      removeInstalled(plugin, installed, version);
       assert.deepEqual(installed(), []);
       assert.equal(fs.existsSync(router), existing);
       if (existing) {
@@ -79,3 +93,4 @@ function smoke() {
   }
 }
 if (require.main === module) smoke();
+module.exports = { removeInstalled };

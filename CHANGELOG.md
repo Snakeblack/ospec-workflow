@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Estabilizar en Windows la prueba del hook Stop y la retirada del plugin del perfil temporal de Codex (codex-windows-session-checks)
+
 ## [2.218.5] - 2026-12-20
 
 ### Fixed
