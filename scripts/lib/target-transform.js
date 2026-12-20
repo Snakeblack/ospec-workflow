@@ -964,6 +964,9 @@ function handleAgentToml(file, profile, models) {
     devInstructions = substituteProse(devInstructions, profile.toolMap);
   }
   devInstructions = substituteAgentNames(devInstructions, profile);
+  if (profile.agentInstructions && Object.hasOwn(profile.agentInstructions, name)) {
+    devInstructions = devInstructions.trimEnd() + "\n\n" + profile.agentInstructions[name];
+  }
   fields.developer_instructions = devInstructions.replace(/\s+$/, "") + "\n";
   fields.agent_settings = profile.agentSettings;
 

@@ -1,0 +1,528 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-trust-scope",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ok, pero si otros agentes como claude, antigravity y mas si pueden, entonces ese pequeño cambio solo debe afectar a codex",
+    "requested_at": "2026-12-20T12:59:06.790Z",
+    "kind": "bug",
+    "summary": "Distinguir en Codex la comprobación defensiva parcial de una revisión de confianza completa",
+    "acceptance": "Codex comunica la cobertura pendiente sin registrar una revisión parcial como completa. El contrato común, los demás agentes y los límites de revisión se conservan."
+  },
+  "facts": {
+    "open": [
+      "¿Qué instalaciones de Codex deben aplicar el ajuste?",
+      "¿En qué roles se aplica el límite de cobertura?",
+      "¿Qué debe hacer Codex si el alcance solicitado supera lo que puede revisar?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/codex/README.md",
+      "scripts/configure/codex-marketplace.js",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/codex-plugin-agent.js",
+      "scripts/configure/codex-plugin-runtime.test.js",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/target-profiles/codex.js",
+      "scripts/lib/target-transform.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Aplicar el límite de cobertura en la generación de Codex. Marketplace empaqueta los mismos roles generados para la instalación nativa. Una comprobación parcial se comunica en texto fuera del contrato de resultados y deja pendiente la revisión o su validación.",
+      "Incluir en el informe parcial las indicaciones para la sesión principal. Mantener intacto AGENTS.md generado y registrar el aumento medido solo en review-trust y review-correction de Codex."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1529
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1529
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1529
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1530
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El perfil de Codex aporta instrucciones al router y a los roles en una única generación para ambas instalaciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La generación añade texto local y conserva las dependencias y los hooks existentes."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No cambia el catálogo ni la resolución de modelos o esfuerzos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles de usuario y los mínimos de ejecución de los roles se conservan."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Las instrucciones se generan sin red y la obligación pendiente conserva el estado local de IDD."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Solo el perfil de Codex declara estas instrucciones. La prueba compara TOML nativo y roles de Marketplace y verifica el aislamiento de Claude y Antigravity."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff y generación local de ambos paquetes. Solo se añade texto a los roles y el router de Codex. Sin nuevas llamadas de red o memoria ni cambios en el CLI, los hooks o la lógica de next, check y close.",
+      "recorded_at": "2026-12-20T13:28:56.676Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué instalaciones de Codex deben aplicar el ajuste?",
+          "options": [
+            {
+              "label": "Marketplace y nativa",
+              "why": "mantener el mismo comportamiento en las dos vías de instalación de Codex"
+            },
+            {
+              "label": "Solo Marketplace",
+              "why": "limitar el cambio al plugin que usas ahora"
+            }
+          ]
+        },
+        {
+          "question": "¿En qué roles se aplica el límite de cobertura?",
+          "options": [
+            {
+              "label": "review-trust y su corrección",
+              "why": "aplicar el mismo criterio al validar hallazgos de confianza sin afectar a otras correcciones"
+            },
+            {
+              "label": "Solo review-trust",
+              "why": "acotar el cambio a la revisión inicial"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué debe hacer Codex si el alcance solicitado supera lo que puede revisar?",
+          "options": [
+            {
+              "label": "Comprobar requisitos defensivos explícitos",
+              "why": "informar por separado de lo verificado y lo pendiente sin presentar evidencia parcial como aprobación"
+            },
+            {
+              "label": "Detenerse antes de revisar",
+              "why": "explicar el límite y dejar la obligación pendiente sin trabajo parcial"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1529,
+      "answer": "¿Qué instalaciones de Codex deben aplicar el ajuste? → Marketplace y nativa: mantener el mismo comportamiento en las dos vías de instalación de Codex\n¿En qué roles se aplica el límite de cobertura? → review-trust y su corrección: aplicar el mismo criterio al validar hallazgos de confianza sin afectar a otras correcciones\n¿Qué debe hacer Codex si el alcance solicitado supera lo que puede revisar? → Comprobar requisitos defensivos explícitos: informar por separado de lo verificado y lo pendiente sin presentar evidencia parcial como aprobación",
+      "source": "user",
+      "resolved_at": "2026-12-20T13:25:24.362Z",
+      "resolved_turn": 1530
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "El control de contexto falla por 330 bytes permanentes y 394 y 509 bytes en los roles de Codex. ¿Cómo ajustamos el contexto antes de repetir la verificación?",
+      "options": [
+        {
+          "question": "El control de contexto falla por 330 bytes permanentes y 394 y 509 bytes en los roles de Codex. ¿Cómo ajustamos el contexto antes de repetir la verificación?",
+          "options": [
+            {
+              "label": "Limitar el aumento a los roles",
+              "why": "trasladar la indicación permanente al informe parcial y justificar solo el crecimiento imprescindible de los dos revisores"
+            },
+            {
+              "label": "Mantener las instrucciones actuales",
+              "why": "justificar el aumento medido en las cinco métricas de Codex, incluido el contexto permanente"
+            },
+            {
+              "label": "Mantener todos los límites",
+              "why": "condensar las instrucciones de Codex sin perder las garantías acordadas"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1539,
+      "answer": "El control de contexto falla por 330 bytes permanentes y 394 y 509 bytes en los roles de Codex. ¿Cómo ajustamos el contexto antes de repetir la verificación? → Limitar el aumento a los roles: trasladar la indicación permanente al informe parcial y justificar solo el crecimiento imprescindible de los dos revisores",
+      "source": "user",
+      "resolved_at": "2026-12-20T13:34:01.030Z",
+      "resolved_turn": 1540
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T13:28:36.186Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "counterproof_skipped": "the base ee662fb29e94 cannot be mounted: Preparing worktree (detached HEAD ee662fb2)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T13:32:06.824Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:c48a7c3a569812d8dbf125cc86e4e87750e9bd9989899767c47f24cb579391a2",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T13:39:48.063Z",
+      "detail": {
+        "tree": "sha256:78bddb203ffc6bc3e5711644149f269a5c5f1773b709658fab508eff50511a7c",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T13:39:48.063Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:78bddb203ffc6bc3e5711644149f269a5c5f1773b709658fab508eff50511a7c",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-20T13:39:56.168Z"
+    }
+  ],
+  "base": "ee662fb29e9488f2571a8ba15afcc3f2592516f0",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=Codex.trust.coverage scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:de267330d3881167f9437bc7299508a7d9784881d80dc776ab73a26eb3809597",
+      "recorded_at": "2026-12-20T13:27:35.635Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --experimental-test-isolation=none --test --test-name-pattern=Codex.trust.coverage scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:de267330d3881167f9437bc7299508a7d9784881d80dc776ab73a26eb3809597",
+      "recorded_at": "2026-12-20T13:28:04.058Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --experimental-test-isolation=none --test --test-name-pattern=Codex.trust.coverage scripts/configure/codex-marketplace.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:e4f0c18580244476c1a9f3493065f6e5ea131cc8cdc235f8d2a90d792864dcde",
+      "tree": "sha256:de267330d3881167f9437bc7299508a7d9784881d80dc776ab73a26eb3809597",
+      "recorded_at": "2026-12-20T13:28:15.443Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --experimental-test-isolation=none --test --test-name-pattern=Codex.trust.coverage scripts/configure/codex-marketplace.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:b495acebf75d5798da2ea8964ca3a2d949aecf6fe9346c0230649c992a91ff23",
+      "tree": "sha256:2fcc173ec1a3f39e43bb9e9610c4180c6b78bdc1124b75d2a1cd35e5a2f27785",
+      "recorded_at": "2026-12-20T13:28:36.186Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:497682a1bd9a4d2c429d0785bf7ae68ee750c096a28043babf2eab3fc7f55a95",
+      "tree": "sha256:c48a7c3a569812d8dbf125cc86e4e87750e9bd9989899767c47f24cb579391a2",
+      "recorded_at": "2026-12-20T13:32:06.824Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c04acce2f8504a50bb0202d24fc93233660caa52177928934de1177da48504d8",
+      "tree": "sha256:c48a7c3a569812d8dbf125cc86e4e87750e9bd9989899767c47f24cb579391a2",
+      "recorded_at": "2026-12-20T13:32:06.824Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:c48a7c3a569812d8dbf125cc86e4e87750e9bd9989899767c47f24cb579391a2",
+      "recorded_at": "2026-12-20T13:32:06.824Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3252e51d19b1b6336f20aac80f0b12f0ec616320e2c9d5da91acc7d871ba7d55",
+      "tree": "sha256:c48a7c3a569812d8dbf125cc86e4e87750e9bd9989899767c47f24cb579391a2",
+      "recorded_at": "2026-12-20T13:32:06.824Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:40a4012dd7f003716ade0436436d5905d5fd5de7dcd4acae20adda6edd012634",
+      "tree": "sha256:c48a7c3a569812d8dbf125cc86e4e87750e9bd9989899767c47f24cb579391a2",
+      "recorded_at": "2026-12-20T13:32:06.824Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2fef46e90f6f4d5510dcdefaa1e6c3b4335a0de76b82e330a355bbfbad2193f8",
+      "tree": "sha256:c48a7c3a569812d8dbf125cc86e4e87750e9bd9989899767c47f24cb579391a2",
+      "recorded_at": "2026-12-20T13:32:06.824Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:46d92c8086b1c02582b0fc9f96e7f9c18d1a1b943f7f7b8f8981384a8c6ab010",
+      "tree": "sha256:c48a7c3a569812d8dbf125cc86e4e87750e9bd9989899767c47f24cb579391a2",
+      "recorded_at": "2026-12-20T13:32:06.824Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3eda9a1ae105d245c15e43029d4b899b6d4c46f08223a35651dbf6f548acbf89",
+      "tree": "sha256:78bddb203ffc6bc3e5711644149f269a5c5f1773b709658fab508eff50511a7c",
+      "recorded_at": "2026-12-20T13:39:48.063Z",
+      "tests": 5644,
+      "tests_passed": 5638,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:05c80d038d90e89402d1d7f5a63c9f60f46102e8c1d9b2101d478b4255369575",
+      "tree": "sha256:78bddb203ffc6bc3e5711644149f269a5c5f1773b709658fab508eff50511a7c",
+      "recorded_at": "2026-12-20T13:39:48.063Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:78bddb203ffc6bc3e5711644149f269a5c5f1773b709658fab508eff50511a7c",
+      "recorded_at": "2026-12-20T13:39:48.063Z"
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f6e87fc1bf77e205ec74c7fee7fb522458a9aa644fc4c9bb0e69ebcac369cce1",
+      "tree": "sha256:78bddb203ffc6bc3e5711644149f269a5c5f1773b709658fab508eff50511a7c",
+      "recorded_at": "2026-12-20T13:39:48.063Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:febc33adf25e2573e0090ab4f8fcbf49236b4160a211f15592160b98f304edc7",
+      "tree": "sha256:78bddb203ffc6bc3e5711644149f269a5c5f1773b709658fab508eff50511a7c",
+      "recorded_at": "2026-12-20T13:39:48.063Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2d3e616354efbda6714e92c2bf588e4219e0e3396e9a2342426f089db6a47bb",
+      "tree": "sha256:78bddb203ffc6bc3e5711644149f269a5c5f1773b709658fab508eff50511a7c",
+      "recorded_at": "2026-12-20T13:39:48.063Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:14afc885abde9e2d899698fd8c0881413387ea90f0f7af73056711b839a9a365",
+      "tree": "sha256:78bddb203ffc6bc3e5711644149f269a5c5f1773b709658fab508eff50511a7c",
+      "recorded_at": "2026-12-20T13:39:48.063Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-20T13:39:56.168Z"
+}

@@ -133,6 +133,38 @@ test("a CRLF checkout produces an IDD-only router and model policy and a Unix la
   if (process.platform !== "win32") fs.accessSync(launcher, fs.constants.X_OK);
 });
 
+test("Codex trust coverage distinguishes partial checks in native and marketplace roles only", t => {
+  const { runConfigure } = require("./cli.js");
+  const generate = target => runConfigure({ sourceDir: source, target, outDir: folder(t), validate: false }).files;
+  const native = generate("codex");
+  const root = buildCodexMarketplace({ out: folder(t), validate: false });
+  const roles = json(path.join(root, "roles.json"));
+  const partial = /Incomplete trust review/;
+  for (const name of ["review-trust", "review-correction"]) {
+    const toml = native.find(file => file.path === `.codex/agents/${name}.toml`).content;
+    for (const guide of [toml, roles[name].instructions]) {
+      assert.match(guide, partial);
+      assert.match(guide, /explicit defensive requirements/);
+      assert.match(guide, /verified and pending/);
+      assert.match(guide, /plain text.*no approval or JSON/);
+      assert.match(guide, /result contract unless host limits prevent full coverage/);
+      assert.match(guide, /Include 'Show both lists to the user.*Leave the review pending/);
+      assert.match(guide, /Never retry.*replace the reviewer.*review record.*review validate/);
+      if (name === "review-correction") assert.match(guide, /only to IDD trust corrections.*owner.*trust.*frozen IDs and criteria/);
+    }
+    assert.equal(roles[name].sandbox, "read-only");
+  }
+  for (const [name, role] of Object.entries(roles)) {
+    if (!["review-trust", "review-correction"].includes(name)) assert.doesNotMatch(role.instructions, partial);
+  }
+  for (const router of [native.find(file => file.path === "AGENTS.md").content, read(path.join(root, "AGENTS.md"))]) {
+    assert.doesNotMatch(router, partial);
+  }
+  for (const target of ["claude", "antigravity"]) {
+    for (const file of generate(target)) assert.doesNotMatch(file.content, partial, file.path);
+  }
+});
+
 test("the packaged explorer can read files using commands without running the project", t => {
   const root = buildCodexMarketplace({ out: folder(t), validate: false });
   const explorer = json(path.join(root, "roles.json"))["idd-explorer"];

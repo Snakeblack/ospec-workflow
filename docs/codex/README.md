@@ -52,6 +52,12 @@ Si el host deniega el lanzamiento o falla la comprobación previa, el rol sigue 
 
 Si el bloqueo impide avanzar y requiere una decisión, registra en el cambio abierto un gate `user-decision` con opciones, rol, causa y condición para reanudar. `Stop` espera la respuesta. En automático usa `ospec auto alert --reason`. Al retomar, consulta `ospec next` y confirma que se cumple la condición. Si el revisor nunca arrancó, conserva la petición pendiente para su primer lanzamiento autorizado.
 
+### Cobertura de la revisión de confianza
+
+En Marketplace y en la instalación nativa, si las restricciones de Codex impiden cubrir todo el alcance, `review-trust` comprueba solo los requisitos defensivos explícitos que puede verificar en modo de solo lectura. La misma regla se aplica a `review-correction` al validar hallazgos de confianza, dentro de los identificadores y criterios fijados.
+
+El rol responde en texto con el encabezado `Incomplete trust review`, explica el límite y separa lo verificado de lo pendiente. La sesión principal comunica ambas partes y mantiene la obligación pendiente. No envíes ese informe a `ospec review record` ni a `ospec review validate`, ni repitas la revisión. Con cobertura completa se conserva el contrato de resultados habitual.
+
 Para probar sin publicar usa `node scripts/configure/codex-marketplace-smoke.js`. Genera un catálogo local con el Node actual y prueba perfiles temporales. Para generar tu propio catálogo usa `node scripts/configure/codex-marketplace.js --out <directorio-nuevo> --local-runtime <ruta-al-binario-node>` y `npm run setup:codex -- --marketplace <directorio-nuevo>`.
 
 [Validate Harness](../../.github/workflows/validate-harness.yml) ejecuta esta prueba una vez en cada sistema (Linux, macOS y Windows) con Codex CLI 0.179.0 y sin iniciar sesión. Comprueba la instalación, la reinstalación, la salida de `SessionStart` y la retirada del plugin en un perfil vacío y en otro con `AGENTS.md`, configuración propia y una línea base de OpenSpec pendiente. En ambos comprueba que `SessionStart` ofrece únicamente IDD. Un fallo impide aprobar la validación.

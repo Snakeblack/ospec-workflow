@@ -22,12 +22,24 @@
 //     through the shared protocol. Availability differs between desktop, CLI,
 //     and planning modes; a build cannot pin one question channel for all.
 
+const trustCoverage =
+  "Keep the result contract unless host limits prevent full coverage. " +
+  "Then check only allowed explicit defensive requirements. Return plain text headed 'Incomplete trust review' " +
+  "with the limit, separate verified and pending lists, no approval or JSON. " +
+  "Include 'Show both lists to the user. Leave the review pending. Never retry, replace the reviewer or submit to ospec review record or ospec review validate.'";
+
 module.exports = {
   id: "codex",
   layout: "dot-codex",
 
   agentFile: { from: ".agent.md", to: ".toml", format: "toml" },
   agentDir: ".codex/agents",
+
+  agentInstructions: {
+    "review-trust": trustCoverage,
+    "review-correction": "Apply this only to IDD trust corrections or owner `trust` within frozen IDs and criteria. " +
+      trustCoverage,
+  },
 
   // Codex custom-agent TOML files are configuration layers. Pin the maximum
   // depth in every generated agent so an SDD coordinator can dispatch a phase
