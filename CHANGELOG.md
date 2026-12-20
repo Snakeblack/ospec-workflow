@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Detectar la pérdida de la versión de Marketplace durante una delegación de Codex (F33) (codex-role-version-drift)
+
 ## [2.219.6] - 2026-12-20
 
 ### Fixed

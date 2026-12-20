@@ -50,6 +50,8 @@ En Linux, si la sesión ya está aislada, solicita al host la ejecución autoriz
 
 Si el host deniega el lanzamiento o falla la comprobación previa, el rol sigue sin arrancar. La sesión puede asumir la lectura o la construcción según la [guía de delegación](../../skills/idd/references/delegation.md). Si el proceso falla o agota el plazo, comprueba los cambios parciales y el estado de IDD. Nunca repitas una revisión fallida ni la sustituyas por una revisión propia.
 
+Si una actualización retira la versión inicial del plugin durante la ejecución, el rol puede perder acceso a las guías y los hooks. Si al terminar falta el archivo `roles.json` de esa versión, el lanzador rechaza el resultado aunque el proceso indique éxito. Descarta la salida, abre una sesión nueva y revisa `ospec status` y `git status` antes de continuar. No repitas el rol automáticamente.
+
 Si el bloqueo impide avanzar y requiere una decisión, registra en el cambio abierto un gate `user-decision` con opciones, rol, causa y condición para reanudar. `Stop` espera la respuesta. En automático usa `ospec auto alert --reason`. Al retomar, consulta `ospec next` y confirma que se cumple la condición. Si el revisor nunca arrancó, conserva la petición pendiente para su primer lanzamiento autorizado.
 
 ### Cobertura de la revisión de confianza

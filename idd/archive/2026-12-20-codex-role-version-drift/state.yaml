@@ -1,0 +1,374 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-role-version-drift",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-20T17:36:59.435Z",
+    "kind": "bug",
+    "summary": "Detectar la pérdida de la versión de Marketplace durante una delegación de Codex (F33)",
+    "acceptance": "Si desaparece la instalación inicial mientras el rol se ejecuta y el proceso devuelve éxito, el lanzador identifica la pérdida y explica cómo retomar el trabajo. Una instalación estable conserva el resultado normal."
+  },
+  "facts": {
+    "open": [
+      "¿Cómo debe tratar el lanzador un resultado exitoso si al terminar ya no existe la versión inicial del plugin?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/codex/README.md",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/codex-plugin-agent.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Comprobar al terminar si sigue disponible la instalación inicial. Conservar los errores del proceso y rechazar un éxito si se perdió esa versión, sin relanzar el rol."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1554
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1554
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1554
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1555
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El cambio se aplica en la fuente que empaqueta Marketplace y mantiene la generación de los demás destinos."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La comprobación usa node:fs sin dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Se conserva el catálogo de modelos y esfuerzos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "La selección de perfiles y sus mínimos permanece intacta."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Se comprueba un archivo local sin red ni memoria entre sesiones."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Solo el adaptador de Marketplace gestiona la desaparición de su directorio versionado."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "La diferencia solo consulta fs.existsSync sobre la ruta local ya leída. El doble local reproduce la retirada sin proveedor. No cambian next, check, close, los hooks ni las guías de IDD.",
+      "recorded_at": "2026-12-20T17:40:29.950Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo debe tratar el lanzador un resultado exitoso si al terminar ya no existe la versión inicial del plugin?",
+          "options": [
+            {
+              "label": "Bloquear el resultado",
+              "why": "devolver error, indicar que se abra una sesión nueva y se compruebe el estado antes de continuar, sin repetir automáticamente el rol."
+            },
+            {
+              "label": "Solo avisar",
+              "why": "mantener el éxito y advertir de que las guías y los hooks pudieron faltar durante la ejecución."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1554,
+      "answer": "¿Cómo debe tratar el lanzador un resultado exitoso si al terminar ya no existe la versión inicial del plugin? → Bloquear el resultado: devolver error, indicar que se abra una sesión nueva y se compruebe el estado antes de continuar, sin repetir automáticamente el rol.",
+      "source": "user",
+      "resolved_at": "2026-12-20T17:38:57.391Z",
+      "resolved_turn": 1555
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T17:40:12.366Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T17:42:51.055Z",
+      "detail": {
+        "tree": "sha256:922ed0efd19df23a0c987dea7c3ba9578ea296106f0f56a34cd5635a7f836dc6",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T17:42:51.055Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:922ed0efd19df23a0c987dea7c3ba9578ea296106f0f56a34cd5635a7f836dc6",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-20T17:42:51.196Z"
+    }
+  ],
+  "base": "f3f498ba0a5ea45a53d37bda8ccee4a3f3c26a43",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=disappears scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:9059a2862644f21fb0b64e446b2b35c26153c2e2ea6c66fa077a0b1123ee7642",
+      "tree": "sha256:079a2c9d4c57f8c8e99648b9f0e21bf62ff0010abd714ffd8e76b6f959179c4d",
+      "recorded_at": "2026-12-20T17:39:57.046Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=disappears scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:88193a0fb0e4e6e515552a3572e372b65fc6a6db12bab94f3a3b8477e56335db",
+      "tree": "sha256:943941f3f33aaa45a88ca1f020a4ce80e058fddae5ce092bced894180fe56d17",
+      "recorded_at": "2026-12-20T17:40:12.366Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "f3f498ba0a5ea45a53d37bda8ccee4a3f3c26a43",
+      "mount": "sha256:8c740d6569b2e67bb7a7dd4e2296e879fac6d4b5d2d4f3a4824763f1f6c564a8",
+      "command": "node --test --test-name-pattern=disappears scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f36922d0622a1378641348f4b7c4c2bbfe715d530d05f385edb93220310ad773",
+      "tree": "sha256:943941f3f33aaa45a88ca1f020a4ce80e058fddae5ce092bced894180fe56d17",
+      "recorded_at": "2026-12-20T17:40:12.366Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "f3f498ba0a5ea45a53d37bda8ccee4a3f3c26a43",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=disappears scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:afc33a1272303d6550b4c09e4cee0fcacff4601f9631f112cfc660cfd6c5772f",
+      "tree": "sha256:943941f3f33aaa45a88ca1f020a4ce80e058fddae5ce092bced894180fe56d17",
+      "recorded_at": "2026-12-20T17:40:12.366Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b505a971d07ca9b4cb1be05ce2579e9ec423a52ee26c334e12ea2618dddcc9c8",
+      "tree": "sha256:922ed0efd19df23a0c987dea7c3ba9578ea296106f0f56a34cd5635a7f836dc6",
+      "recorded_at": "2026-12-20T17:42:51.055Z",
+      "tests": 5647,
+      "tests_passed": 5641,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c78f59bbf6ee32e997c29fee417714eb66240c47744664c703194453ac0f2ff2",
+      "tree": "sha256:922ed0efd19df23a0c987dea7c3ba9578ea296106f0f56a34cd5635a7f836dc6",
+      "recorded_at": "2026-12-20T17:42:51.055Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:922ed0efd19df23a0c987dea7c3ba9578ea296106f0f56a34cd5635a7f836dc6",
+      "recorded_at": "2026-12-20T17:42:51.055Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bc3d90db1439af5b278e27bc60d92f06f05eba160dcce4db95218837b9d693ee",
+      "tree": "sha256:922ed0efd19df23a0c987dea7c3ba9578ea296106f0f56a34cd5635a7f836dc6",
+      "recorded_at": "2026-12-20T17:42:51.055Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:449921c7619e59ea3d6559a5ffb9b549b1a2d126388ec7c7d873273f009042e3",
+      "tree": "sha256:922ed0efd19df23a0c987dea7c3ba9578ea296106f0f56a34cd5635a7f836dc6",
+      "recorded_at": "2026-12-20T17:42:51.055Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2574d83e6ae1b012bd7a8bc3ce3a779f6ed006e68c6ed0f8ded112b0ea94475c",
+      "tree": "sha256:922ed0efd19df23a0c987dea7c3ba9578ea296106f0f56a34cd5635a7f836dc6",
+      "recorded_at": "2026-12-20T17:42:51.055Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1d9f964a57fbd4d1b68bcb246d0a5ae09767a392d7dee143df4858014d3e2a9f",
+      "tree": "sha256:922ed0efd19df23a0c987dea7c3ba9578ea296106f0f56a34cd5635a7f836dc6",
+      "recorded_at": "2026-12-20T17:42:51.055Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-20T17:42:51.196Z"
+}
