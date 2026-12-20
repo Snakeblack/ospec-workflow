@@ -943,7 +943,16 @@ recorded, and `checks-pass`) or `living-doc` (E4.15), `trust-review` names
 `ospec review start`, `adr-impact-declaration` names `record impact` for the
 first declared reference without its impact, then `record impact --record`
 for the first ADR amended or superseded without its new ADR, and `living-doc`
-and `close` name `ospec close`. While `adr-impact-declaration` is pending with
+and `close` name `ospec close`. For a `refactor` with no diff against its base,
+the check command MUST omit `--close`. Once the baseline passes, in place
+of a closing step, `next` MUST instruct the agent to edit and run `ospec check`
+again. After editing, stale check evidence MUST prompt the same check before
+suggesting closure. This guidance leaves the verdict, recorded obligations
+and explicit close unchanged. It applies also to correcting an existing test
+alone while preserving product behavior. A product fix still requires a
+`bug` reproduction.
+
+While `adr-impact-declaration` is pending with
 such a declaration left, a step that would name `ospec check` MUST name that
 `record impact` instead, keeping its obligation and `how`, since `check` asks
 for it before it runs anything (REQ-idd-020, E1.113). `configure-checks` names `ospec check --change <id>`, to

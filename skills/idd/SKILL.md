@@ -109,11 +109,10 @@ says. It also covers a change across several services or repositories.
 
 ## Build it simply
 
-Make the smallest change that meets the acceptance. Reuse what the code
-already has and follow its conventions. Add a layer, abstraction, dependency
-or configuration switch only for a need present in this change, and record
-the choice with `--decision` when it is not obvious. Leave unrelated code as
-it is: report a defect outside the change instead of fixing it in passing.
+Make the smallest change that meets the acceptance. Reuse existing code
+and conventions. Add layers, abstractions, dependencies or switches only
+as needed now. Record nonobvious choices with `--decision`. Report unrelated
+defects without editing that code.
 
 Write commits, pull requests, the changelog, documentation and code comments
 in the `language` `next` prints, or without one in that of the project's
@@ -124,11 +123,10 @@ session's reasons.
 
 ## Tests by risk
 
-Test what would cost something if it broke: business rules, validation,
-non-trivial transformations and mappers, algorithms, contracts, and their
-error, edge and regression paths. Code with nothing to get wrong (plain
-accessors, wiring without logic, declarations) needs no test of its own, and
-no coverage percentage replaces this choice.
+Test business rules, validation, non-trivial transformations and mappers,
+algorithms, contracts and their error, edge and regression paths. Plain
+accessors, wiring without logic and declarations need no separate test.
+Choose by risk, regardless of coverage.
 
 - A test must fail when the behavior is wrong: assert observable results, not
   the calls the code makes, and check that the red run fails for the reason
@@ -136,8 +134,10 @@ no coverage percentage replaces this choice.
 - Unit tests are deterministic and offline: replace databases, external APIs
   and infrastructure with test doubles at the boundary, and inject time and
   randomness. An integration test, kept apart, proves the wiring.
-- A refactor writes no new test: run `ospec check` before the first edit, so
-  a recorded run shows the behavior it preserves was tested.
+- Correcting an existing test alone is a `refactor` when product behavior
+  stays the same. A product fix is a `bug` and needs a reproduction.
+- A refactor adds no test. Run `ospec check` without `--close` before editing.
+  Even `ready` is only a baseline. Make the edit and check again before closing.
 
 ## Gates
 

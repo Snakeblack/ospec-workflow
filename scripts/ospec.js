@@ -1936,6 +1936,25 @@ function workerContext(root, state, agent) {
   return { workerFloor: agentFloor(agent), diffSize, workerProfile: activeAgentProfile(agent) };
 }
 
+// A refactor checks the unchanged base first. Its passing evidence stays
+// recorded, but the next instruction must still lead through the edit.
+function refactorCheck(root, state, step) {
+  if (state.intent?.kind !== "refactor") return;
+  const closing = step.action === "close" || step.obligation === "living-doc";
+  if (!closing && step.command !== `ospec check --change ${state.change} --close` && step.obligation !== "checks-pass") return;
+  try {
+    const edited = readGitDiff(root, { base: diffBase({}, state) }).paths.length > 0;
+    if (!edited) return closing ? "edit" : "before";
+    if (closing && staleEvidence(state, {
+      tree: () => readTreeFingerprint(root),
+      checkTree: () => readCheckTreeFingerprint(root),
+    }).includes("checks-pass")) return "recheck";
+  } catch (error) {
+    if (!(error instanceof IddWorkspaceError)) throw error;
+    return closing ? "recheck" : "before";
+  }
+}
+
 // The next step of one change with everything `ospec next` adds to it: the
 // knowledge of the touched components, the team and delivery, the foundation
 // suggestion and, only where check evidence is next, the check configuration.
@@ -1943,13 +1962,15 @@ function workerContext(root, state, agent) {
 // needed only to resume.
 function changeNext(root, state) {
   const delegation = nextDelegation(root);
-  const bare = nextForChange(state, delegation);
+  const initial = nextForChange(state, delegation);
+  const phase = refactorCheck(root, state, initial.next_step);
+  const bare = phase ? nextForChange(state, { ...delegation, refactorPhase: phase }) : initial;
   // The project's files feed the foundation suggestion, read only on the
   // steps that offer it (E4.10).
   const projectFiles = FOUNDATION_STEPS.includes(bare.next_step.action) ? readProjectFiles(root) : undefined;
   // The worker's profile reads the diff only when the build is handed over.
   const worker = bare.delegation ? workerContext(root, state, bare.delegation.agent) : {};
-  const context = { knowledge: changeKnowledge(root, state), projectFiles, ...nextTeamContext(root), ...delegation, ...worker, ...answerRetract(root, state, bare.next_step) };
+  const context = { knowledge: changeKnowledge(root, state), projectFiles, ...nextTeamContext(root), ...delegation, ...worker, refactorPhase: phase, ...answerRetract(root, state, bare.next_step) };
   // Intent gates and change selection do not depend on configuration.
   if (bare.next_step.action !== "satisfy-obligation" || !CHECKS_REQUIRED.includes(bare.next_step.obligation)) return nextForChange(state, context);
   return nextForChange(state, { ...context, ...readProjectContext(root) });

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Aclarar la clasificación de correcciones exclusivas de pruebas y evitar que el control inicial del refactor invite al cierre (F27 y F28) (idd-test-only-corrections)
+
 ## [2.219.5] - 2026-12-20
 
 ### Fixed

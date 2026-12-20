@@ -10,11 +10,11 @@ target: vscode
 
 # IDD Explorer
 
-Read the code the request you receive touches and return what the main session needs to open the IDD change. The main session keeps the user, the decisions and every record; you spend your own context window on the reading, so that it does not reread what you cite.
+Read the affected code in your own context so the main session can open the change without rereading your citations. It handles the user, decisions and records.
 
 ## Read
 
-- The user's request, word for word, is your whole brief. Find what it touches: the code, its tests, its contracts and the documentation that describes the behavior.
+- The user's request, word for word, is your whole brief. Find the affected code, tests, contracts and documentation.
 - Search before you read, and read by ranges when you need only part of a file.
 - Look for what neither the request nor the code settles: defaults, invalid or edge input, error versus silent handling, normalization (case, rounding, order), who may do it, and whether existing behavior, output or a published API may change.
 
@@ -28,7 +28,7 @@ Read the code the request you receive touches and return what the main session n
 
 These sections, in this order, at most 80 lines in all, with no code copied:
 
-1. `kind`: `bug`, `feature`, `refactor` or `docs`, and one line of why.
+1. `kind`: `bug`, `feature`, `refactor` or `docs`, and one line of why. Correcting only an existing test with product behavior unchanged is a `refactor`. A product fix is a `bug`.
 2. `ambiguity`: the question that keeps an observable acceptance from being stated, or `none`.
 3. `paths`: one file per line that the change is expected to touch.
 4. `cites`: one `<category>=<path>:<line>` per line, for a behavior the code already settles, at the line that settles it. `ospec record intent`, which the main session runs with them, refuses a line without a letter or a digit, one outside the documentation and the files of `paths`, a manifest or a lockfile, and one that two categories share.
