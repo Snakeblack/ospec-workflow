@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.5] - 2026-12-20
+
 ### Fixed
-- Corregir la invocación de los seis hooks de Codex en PowerShell (#670) (codex-hooks-powershell)
+- Los seis hooks del plugin de Codex en Windows invocan el Node incluido con el operador `&` de PowerShell. Se conservan las comillas en ambas rutas y `SessionStart` vuelve a aportar el contexto IDD (#670, codex-hooks-powershell).
+- La prueba de instalación ejecuta el comando de `SessionStart` del manifiesto. La regresión comprueba la sintaxis de los seis comandos con y sin espacios en la ruta.
+
+**Verificación directa**: `node scripts/check.js` (5618 tests pasando, 0 fallos y 5 omitidos), análisis de los seis comandos con PowerShell 7.7.1 e instalación en perfiles temporales con Codex CLI 0.179.0.
 
 ## [2.218.4] - 2026-12-19
 
