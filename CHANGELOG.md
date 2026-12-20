@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.1] - 2026-12-20
+
 ### Fixed
-- E1.173 Bloquear llamadas cuando no arranca el hook de protección y detectar el fallo instalado (hook-launch-fail-closed)
+- **Bloqueo fail-closed ante fallos de arranque del guard `PreToolUse` y diagnóstico en `ospec doctor`** (E1.173, hook-launch-fail-closed):
+  - `scripts/lib/target-transform.js` configura `onFailure: "block"` en `PreToolUse` para Claude Code (2.1.295+) y `failClosed: true` en los hooks de protección de Cursor, bloqueando siempre llamadas (también en sesiones interactivas) cuando el lanzador no arranca o agota su plazo; `docs/target-capabilities.md` declara los límites por adaptador.
+  - `scripts/lib/ospec-doctor.js` comprueba la política `onFailure: "block"` de Claude Code, valida `failClosed: true` en `hooks.json` de Cursor y sondea únicamente el comando de `node` reconocido sin intérprete de órdenes (informando `hook-responds` con error y remedio cuando falta `node` en `PATH`).
+  - Los fallos de carga en `scripts/hooks/ospec-hooks-launch.js`, `scripts/hooks/pre-tool-use.js` y `scripts/hooks/post-tool-use.js` retienen la salida de forma fail-closed, y el plazo de `git` (`scripts/hooks/lib/git-state.js` e `internal/hooks/pretooluse.go`) cabe en 3 s dentro del presupuesto del lanzador en Node y Go.
+
+**Verificación directa**: `node scripts/check.js` (5636 tests pasando, 0 fallos y 6 omitidos), `node scripts/check.js --release 735c795ca5b8a307122582584f6065c65d48b779`, 8 comprobaciones de arquitectura, puerta Go (`gofmt`, `go vet ./...`, `go test ./...`) y revisión `trust-review` aprobada (`ev-11`).
 
 ## [2.219.0] - 2026-12-20
 
