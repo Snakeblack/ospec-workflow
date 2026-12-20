@@ -99,24 +99,19 @@ func TestWithLockHeartbeatKeepsALiveOwnersLockFresh(t *testing.T) {
 
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		errs[0] = withLockTiming(target, timing, func(func() error) error {
-			record("start-1")
-			time.Sleep(1500 * time.Millisecond)
-			record("end-1")
-			return nil
+	errs[0] = withLockTiming(target, timing, func(func() error) error {
+		record("start-1")
+		// Start the waiter only once the first writer owns the lock.
+		wg.Go(func() {
+			errs[1] = withLockTiming(target, timing, func(func() error) error {
+				record("start-2")
+				return nil
+			})
 		})
-	}()
-	time.Sleep(20 * time.Millisecond)
-	go func() {
-		defer wg.Done()
-		errs[1] = withLockTiming(target, timing, func(func() error) error {
-			record("start-2")
-			return nil
-		})
-	}()
+		time.Sleep(1500 * time.Millisecond)
+		record("end-1")
+		return nil
+	})
 	wg.Wait()
 
 	for _, err := range errs {
