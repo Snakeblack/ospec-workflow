@@ -43,9 +43,48 @@ function codexInvocation(args, platform = process.platform, searchPath = process
   return { command: "codex", args };
 }
 
-function roleProfile(role, args, options) {
-  const { activeRoleOverride, isModelName, PROFILE_EFFORTS, readUserProfiles } = require("./scripts/lib/user-profiles.js");
+function concreteModel(model) {
+  const { isModelName } = require("./scripts/lib/user-profiles.js");
   const { KNOWN_TIERS } = require("./scripts/lib/model-vocabulary.js");
+  return isModelName(model) && model === model.trim() && !model.startsWith("-") &&
+    !["inherit", "inferido", ...KNOWN_TIERS].includes(model.toLowerCase());
+}
+
+function roleModels() {
+  const { modelVocabulary } = require("./scripts/lib/model-vocabulary.js");
+  const { PROFILE_EFFORTS } = require("./scripts/lib/user-profiles.js");
+  const unavailable = new Error("Cannot read a usable Codex model catalog. Check the CLI version, login and connection, " +
+    "then verify codex debug models and run ospec-agent --models again");
+  let models;
+  try {
+    const { command, args } = codexInvocation(modelVocabulary("codex").roleCatalogArgs);
+    // The full catalog includes model instructions. Keep them out of the
+    // session and never pass the task to the catalog command.
+    const result = spawnSync(command, args, {
+      shell: false, stdio: ["ignore", "pipe", "ignore"], encoding: "utf8",
+      timeout: 30000, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024, windowsHide: true,
+    });
+    if (result.error || result.status !== 0) throw unavailable;
+    models = JSON.parse(result.stdout)?.models;
+  } catch {
+    throw unavailable;
+  }
+  if (!Array.isArray(models)) throw unavailable;
+  const choices = [];
+  for (const entry of models) {
+    if (entry?.visibility !== "list" || !concreteModel(entry.slug) || !Array.isArray(entry.supported_reasoning_levels)) continue;
+    const efforts = PROFILE_EFFORTS.filter(effort => entry.supported_reasoning_levels.some(level => level?.effort === effort));
+    if (efforts.length) {
+      const description = typeof entry.description === "string" ? entry.description : "";
+      choices.push({ slug: entry.slug, description, efforts });
+    }
+  }
+  if (!choices.length) throw unavailable;
+  return choices;
+}
+
+function roleProfile(role, args, options) {
+  const { activeRoleOverride, PROFILE_EFFORTS, readUserProfiles } = require("./scripts/lib/user-profiles.js");
   const flag = { type: "string", multiple: true };
   let values;
   try {
@@ -57,8 +96,7 @@ function roleProfile(role, args, options) {
   const model = values.model?.[0]?.trim();
   const effort = values.effort?.[0];
   const from = values["upgrade-from"]?.[0];
-  if (!model || !isModelName(model) || model.startsWith("-") ||
-    ["inherit", "inferido", ...KNOWN_TIERS].includes(model.toLowerCase()) || !PROFILE_EFFORTS.includes(effort)) {
+  if (!concreteModel(model) || !PROFILE_EFFORTS.includes(effort)) {
     throw new Error(usage + " (" + PROFILE_EFFORTS.join(", ") + ")");
   }
   const floor = activeRoleOverride(role, readUserProfiles(options));
@@ -83,8 +121,13 @@ function roleFailure(child) {
 
 function main(role, argv) {
   if (process.env.OSPEC_PLUGIN_ROLE) throw new Error("Recursive role invocation refused");
+  if (role === "--models" && argv.length === 0) {
+    console.log(JSON.stringify(roleModels()));
+    return 0;
+  }
   const roles = JSON.parse(fs.readFileSync(path.join(__dirname, "roles.json"), "utf8"));
-  const args = roleCommand(role, roles, roleProfile(role, argv), __dirname);
+  const profile = roleProfile(role, argv);
+  const args = roleCommand(role, roles, profile, __dirname);
   const input = fs.readFileSync(0, "utf8");
   if (!input.trim()) throw new Error("Expected role task on stdin");
   const guide = roles[role].instructions.replaceAll("<plugin-root>", () => __dirname);
@@ -99,6 +142,14 @@ function main(role, argv) {
       throw new Error("Linux sandbox preflight failed. Request host-approved execution " +
         "of bin/ospec-agent with its own sandbox intact.");
     }
+  }
+  const model = roleModels().find(entry => entry.slug === profile.model);
+  if (!model) {
+    throw new Error("Model unavailable. Check ospec-agent --models. For a saved model, justify a stronger choice " +
+      "with --upgrade-from FLOOR or stop");
+  }
+  if (!model.efforts.includes(profile.effort)) {
+    throw new Error("Unsupported effort for this model. Choose a compatible effort within the profile from ospec-agent --models");
   }
   const child = spawnSync(invocation.command, invocation.args, {
     input: guide + "\n\n## Assigned task\n" + input, shell: false, stdio: ["pipe", "inherit", "inherit"],

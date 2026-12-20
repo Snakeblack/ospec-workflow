@@ -22,6 +22,8 @@ test("SessionStart adds defaults through a single event and names the bundled ex
   assert.match(text, /host-approved execution before dispatch/);
   assert.match(text, /no review evidence/);
   assert.match(text, /ospec-agent ROLE --model MODEL --effort EFFORT/);
+  assert.match(text, /ospec-agent --models/);
+  assert.match(text, /codex debug models/);
   assert.match(text, /delegation.md/);
   assert.match(text, /user-decision/);
   assert.match(text, /auto alert/);

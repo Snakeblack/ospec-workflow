@@ -44,6 +44,9 @@ const VOCABULARY = Object.freeze({
   // which depend on the model and the client.
   codex: Object.freeze({
     efforts: Object.freeze(["minimal", "low", "medium", "high", "xhigh", "max", "ultra"]),
+    // JSON for marketplace role dispatch only. The installer and doctor
+    // use 'list' for hosts with provider/model lines.
+    roleCatalogArgs: Object.freeze(["debug", "models"]),
     agentEffortField: "model_reasoning_effort",
     staticOverridesLaunch: true,
   }),

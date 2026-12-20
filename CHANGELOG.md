@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.2] - 2026-12-20
+
+### Fixed
+- **Selección de modelos en el plugin de Codex** (codex-model-catalog). `ospec-agent --models` muestra los modelos visibles y los esfuerzos compatibles hasta `xhigh`. Antes de lanzar cada rol, el plugin vuelve a consultar el catálogo y detiene la ejecución si no puede validarlo o si la elección ya no está disponible.
+- Si desaparece el modelo de un perfil, la sesión puede justificar una subida para esa tarea con `--upgrade-from`. Se conserva el esfuerzo mínimo y el perfil guardado queda intacto.
+
+**Verificación directa**: `node scripts/check.js` (5637 tests pasando, 0 fallos y 6 omitidos), comprobaciones de arquitectura y consulta del catálogo real con el lanzador empaquetado.
+
 ## [2.219.1] - 2026-12-20
 
 ### Fixed

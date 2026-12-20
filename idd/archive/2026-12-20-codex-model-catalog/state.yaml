@@ -1,0 +1,412 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-model-catalog",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "no puedes elegir ese modelo esta totalmente obsoleto, busca los modelos actuales de openai. efectivamente, esto tambien hay que corregirlo, continua",
+    "requested_at": "2026-12-20T12:11:42.898Z",
+    "kind": "bug",
+    "summary": "Validar el modelo y esfuerzo de cada rol contra el catálogo actual de Codex",
+    "acceptance": "La sesión elige entre modelos visibles de codex debug models según tarea y perfil. El lanzador detecta elecciones incompatibles antes de codex exec sin cambiar otros agentes."
+  },
+  "facts": {
+    "open": [
+      "¿Qué hacer si Codex no devuelve un catálogo utilizable?",
+      "¿Qué hacer si el modelo guardado ya no aparece en el catálogo?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/codex/README.md",
+      "docs/model-routing.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/codex-plugin-agent.js",
+      "scripts/configure/codex-plugin-runtime.js",
+      "scripts/configure/codex-plugin-runtime.test.js",
+      "scripts/lib/model-vocabulary.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Declarar la orden del catálogo de roles de Codex en el vocabulario del host. El lanzador ofrece --models para consultar solo identificadores visibles, descripciones y esfuerzos compatibles sin volcar instrucciones del catálogo. Vuelve a consultar codex debug models antes de ejecutar cada rol, sin caché propia ni sustitución automática. El instalador y doctor conservan sus reglas."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1519
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1519
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components generator, skills: ADR 0001, 0003, 0006, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1519
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1520
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La guía sigue en la fuente común. El generador empaqueta el lanzador y el contexto específicos del Marketplace de Codex."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "ospec-agent --models filtra las opciones y ospec-agent valida cada lanzamiento. La sesión valora la tarea y explica su elección."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La selección parte del catálogo de la CLI y del perfil en disco. La memoria entre sesiones no determina opciones ni obligaciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan Node, sus módulos estándar y la CLI del host que ya ejecuta los roles. La instalación no descarga dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "El vocabulario de Codex declara la orden de consulta de los roles. La validación en el lanzamiento usa los datos del host sin fijar nombres ni restringir el instalador, el mapa o doctor."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "Se conserva el perfil activo y su esfuerzo mínimo. La sesión puede justificar una subida para una tarea y el lanzador coteja --upgrade-from con el modelo guardado aunque haya desaparecido."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La consulta del catálogo se limita al lanzamiento de roles de Codex, que ya requieren proveedor. El CLI de IDD y los hooks siguen usando el estado local sin depender del catálogo."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Solo el plugin de Codex consume la orden declarada. Los otros targets y la instalación nativa conservan la selección de modelos existente."
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "conforms",
+      "reason": "La sesión elige según tarea y riesgo entre modelos visibles con esfuerzo admitido hasta xhigh, mantiene el tier mínimo y anuncia sus motivos. El catálogo no clasifica los nombres ni fija un modelo."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La sección Codex marketplace de delegation.md invoca ospec-agent --models y ospec-agent ROLE. codex-plugin-agent.js comprueba el identificador, los esfuerzos y el perfil. codex-marketplace.test.js cubre el lanzamiento con una CLI simulada. No cambia ninguna orden de ospec.",
+      "recorded_at": "2026-12-20T12:29:18.971Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisado el diff sin red. SessionStart solo añade instrucciones. La consulta del host, que puede refrescar su catálogo, ocurre únicamente al pedir --models o al preparar el rol externo. Se conserva el flujo local de next, check y close, sin consultas al proveedor o a memoria. Las pruebas sustituyen Codex por un ejecutable local.",
+      "recorded_at": "2026-12-20T12:29:19.313Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué hacer si Codex no devuelve un catálogo utilizable?",
+          "options": [
+            {
+              "label": "Bloquear el lanzamiento",
+              "why": "explicar cómo recuperar el catálogo sin ejecutar el rol"
+            },
+            {
+              "label": "Usar la caché local reciente",
+              "why": "permitir hasta una hora de antigüedad para la misma cuenta y bloquear si tampoco sirve"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué hacer si el modelo guardado ya no aparece en el catálogo?",
+          "options": [
+            {
+              "label": "Permitir una subida justificada",
+              "why": "elegir un modelo superior disponible solo para esa tarea con --upgrade-from y respetar el esfuerzo mínimo, o parar si no se puede justificar"
+            },
+            {
+              "label": "Exigir actualizar el perfil",
+              "why": "bloquear cualquier sustitución hasta que se elija un modelo vigente"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1519,
+      "answer": "¿Qué hacer si Codex no devuelve un catálogo utilizable? → Bloquear el lanzamiento: explicar cómo recuperar el catálogo sin ejecutar el rol\n¿Qué hacer si el modelo guardado ya no aparece en el catálogo? → Permitir una subida justificada: elegir un modelo superior disponible solo para esa tarea con --upgrade-from y respetar el esfuerzo mínimo, o parar si no se puede justificar",
+      "source": "user",
+      "resolved_at": "2026-12-20T12:20:49.914Z",
+      "resolved_turn": 1520
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T12:27:01.198Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof_skipped": "the base c4a092ea52ad cannot be mounted: Preparing worktree (detached HEAD c4a092ea)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "detail": {
+        "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+        "runs": [
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms",
+          "adr:0018 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+        "fitness": [
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-20T12:37:46.270Z"
+    }
+  ],
+  "base": "c4a092ea52ad2b9f82a8f338720a79274dadd568",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=\"^(the packaged launcher|SessionStart adds|roles fail)\" scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:476ac872fe184935c6157593b985d052cd0236589962d4d7bd34208d139d0349",
+      "tree": "sha256:c97c6e928dc38e16da11a3ee188525511b77da830946cb0dbce08cef55c5d772",
+      "recorded_at": "2026-12-20T12:26:19.060Z",
+      "tests": 3,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=\"^(the packaged launcher|SessionStart adds|roles fail)\" scripts/configure/codex-marketplace.test.js scripts/configure/codex-plugin-runtime.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:12fedb58909aaa261434bca02e347fbd9634a96530ba6691ac7cf00bc93ec275",
+      "tree": "sha256:d0dda592cd905ce0fa55f1e76b14bcd0a63999832d845f96a569f2bbe15f9d6f",
+      "recorded_at": "2026-12-20T12:27:01.198Z",
+      "tests": 3,
+      "tests_passed": 3,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bcc7c78283c811d8d1d1001de40ffd7f189e7b971f41c2e3b3e5d15d3b08fba7",
+      "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "tests": 5643,
+      "tests_passed": 5637,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:221325aee44c8a11dafcd1c600c01a8ed41ef0663ffdfebca2c6072f4a91608b",
+      "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:86ccfc5b3bccf6b0b9ba9af6e6622271ba0125ae1343dc45ee92ff5ae8fcc2b6",
+      "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+      "recorded_at": "2026-12-20T12:37:38.505Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:43c1e6fe5bc9c8ebf083ffabad8b481d49eab2862d3c19203a2fccac1dd8977f",
+      "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:12aca06e6933f52b3410425c946e4edec52f9214528011ac130307d243e67457",
+      "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:06cf24a2aeeb8b6018213cf2e26fd3c278554c86e8a56f34edddc79a51353173",
+      "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1a9c04e4d6eefea528375f331b72b07ad24f235774c2549fcc6ed633b2b6c85f",
+      "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:83779153e37613332352aa5a2bb3cc7da37720f4edadef4e79a4df1d1d74564b",
+      "tree": "sha256:762d3a5af0e24504b6743e3148aec8ee86d6ec4ce5ae747773f561702cc608dd",
+      "recorded_at": "2026-12-20T12:37:38.505Z",
+      "tests": 136,
+      "tests_passed": 136,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-20T12:37:46.270Z"
+}

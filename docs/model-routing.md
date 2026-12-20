@@ -2,7 +2,8 @@
 
 ospec no elige modelos por ti. Cada agente pertenece a un **tier** (`premium`,
 `default`, `cheap` o `session`). Tú decides qué modelo usa cada tier en cada
-host, y un tier sin modelo hereda el de la sesión.
+host. En las definiciones nativas, un tier sin modelo hereda el de la sesión.
+El [plugin de Codex](codex/README.md#elección-y-ejecución-de-roles) elige por tarea.
 
 ## Qué viene con ospec (`models.yaml`)
 
@@ -19,8 +20,8 @@ host, y un tier sin modelo hereda el de la sesión.
 El tier `session` es para el trabajo que la sesión principal entrega a un agente
 (hoy, `idd-worker`, que construye un cambio de IDD, e `idd-explorer`, que lee
 el código antes de abrirlo). No trae alias en ningún
-host ni effort de Codex: sus agentes usan el modelo de la sesión hasta que le
-asignes uno.
+host ni effort de Codex. Permite que la sesión elija el modelo al lanzar
+el agente cuando el host lo admite.
 
 No trae nombres de modelo de Codex, OpenCode, Cursor, VS Code ni GitHub Copilot,
 porque caducan y dependen de los proveedores de cada usuario. El validador solo
@@ -32,7 +33,7 @@ inesperados.
 Asigna un modelo a cada tier al instalar:
 
 ```bash
-npm run setup:codex -- --model premium=gpt-6.1-sol --model cheap=gpt-6-luna
+npm run setup:codex -- --native --model premium=gpt-6.1-sol --model cheap=gpt-6-luna
 npm run setup:opencode -- --model default=zai-coding-plan/glm-5.3
 npm run setup:tui    # un campo por tier en el instalador guiado
 ```
@@ -68,7 +69,7 @@ npm run setup:tui    # un campo por tier en el instalador guiado
   `heredado` y el instalador lo avisa con el arreglo. Sin asignación, usa los
   alias de `models.yaml` (`inherit` en `premium`/`default` y `flash` en
   `cheap`), y `inherit` omite `model:` en el frontmatter para que la sesión
-  pueda fijar `Model` al lanzar. En Antigravity y Codex (`staticOverridesLaunch`),
+  pueda fijar `Model` al lanzar. En Antigravity y Codex nativo (`staticOverridesLaunch`),
   fijar `--model` o `--profile` escribe campos estáticos que pisan los
   parámetros de lanzamiento y fijan techo además de suelo; el instalador y
   `ospec doctor` (`subject: precedence`) avisan de ello.
@@ -132,7 +133,7 @@ Antigravity. Solo los instaladores la pasan al generador.
 ## Formato por host
 
 - **`claude`**: el alias como escalar en el frontmatter (`model: opus`).
-- **`codex`**: `model`, `model_reasoning_effort` y `model_verbosity` en el TOML del
+- **`codex` nativo**: `model`, `model_reasoning_effort` y `model_verbosity` en el TOML del
   agente. Sin modelo asignado no se escribe ninguno de los tres, y el tier
   `session` escribe solo `model`.
 - **`opencode`**: el slug `provider/model` que escribiste, como escalar.
@@ -186,6 +187,15 @@ Lo reciben el worker, en el bloque `delegation` de `ospec next`, y
   headless y el tope no la limita.
 - Las fases de SDD siguen con su tier de `models.yaml`.
 
+En el **Marketplace de Codex**, la sesión consulta `bin/ospec-agent --models`
+antes de elegir para cada rol. La lista procede de `codex debug models` y
+ofrece solo modelos visibles con sus esfuerzos compatibles. El lanzador
+vuelve a consultar la lista y bloquea la ejecución si falla la consulta o
+la pareja elegida ya no figura en ella. Si el modelo guardado desapareció,
+la sesión puede justificar una subida para la tarea con `--upgrade-from`
+y el nombre guardado, respetando los mínimos y sin editar el perfil.
+Si no puede justificarla, debe detener el lanzamiento.
+
 ## Perfiles guardados por rol (`profiles.yaml`, E1.171)
 
 Además del mapa de tiers (`models.yaml`), puedes guardar perfiles propios por
@@ -222,7 +232,7 @@ npm run setup:codex -- --profile inferido
   `model_reasoning_effort` en Codex, `variant` en OpenCode, `reasoning-effort`
   en GitHub Copilot CLI). En VS Code, Cursor y Antigravity no hay campo de
   effort en la definición del agente: el effort hereda el del host y tanto el
-  instalador como `ospec doctor` lo avisan. En Antigravity y Codex
+  instalador como `ospec doctor` lo avisan. En Antigravity y Codex nativo
   (`staticOverridesLaunch`), los campos estáticos escritos por `--model` o
   `--profile` pisan los parámetros de lanzamiento y fijan techo además de
   suelo; el instalador y `ospec doctor` (`subject: precedence`) avisan de ese

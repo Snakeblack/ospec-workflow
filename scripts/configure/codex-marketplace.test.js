@@ -142,6 +142,82 @@ test("the packaged explorer can read files using commands without running the pr
   assert.match(explorer.instructions, /Never edit files, run project code or tests/);
 });
 
+test("the packaged launcher checks each role against the current visible Codex models and efforts", t => {
+  const out = folder(t);
+  const root = buildCodexMarketplace({ out, validate: false });
+  const shim = path.join(out, "node_modules/@openai/codex/bin/codex.js");
+  fs.mkdirSync(path.dirname(shim), { recursive: true });
+  fs.writeFileSync(shim, `
+    const fs = require("node:fs");
+    const args = process.argv.slice(2);
+    if (args[0] === "sandbox") process.exit(0);
+    if (args.join(" ") === "debug models") {
+      if (fs.readFileSync(0, "utf8")) throw Error("task leaked");
+      fs.writeFileSync(2, "private diagnostic");
+      fs.writeFileSync(1, fs.readFileSync("catalog"));
+      process.exitCode = Number(process.env.CATALOG_STATUS);
+    } else {
+      fs.writeFileSync("started", JSON.stringify(args));
+    }
+  `);
+  if (process.platform !== "win32") {
+    fs.writeFileSync(path.join(out, "codex"), '#!/bin/sh\nexec "$NODE" "$SHIM" "$@"\n', { mode: 0o700 });
+  }
+  const profiles = path.join(out, "profiles.yaml");
+  const started = path.join(out, "started");
+  const catalog = path.join(out, "catalog");
+  fs.writeFileSync(path.join(out, "task"), "private task");
+  function run(args, status = 0) {
+    const stdio = ["task", "output", "error"].map((file, i) => fs.openSync(path.join(out, file), i ? "w" : "r"));
+    try {
+      const result = require("node:child_process").spawnSync(process.execPath,
+        [path.join(root, "codex-plugin-agent.js"), ...args], {
+          cwd: out, stdio, env: {
+            PATH: out, HOME: out, NODE: process.execPath, SHIM: shim, OSPEC_PROFILES_FILE: profiles, CATALOG_STATUS: String(status),
+          },
+        });
+      assert.ifError(result.error);
+      return { status: result.status, stdout: read(path.join(out, "output")), stderr: read(path.join(out, "error")) };
+    } finally {
+      stdio.forEach(fd => fs.closeSync(fd));
+    }
+  }
+  const choice = (role, model, effort = "high", ...extra) => [role, "--model", model, "--effort", effort, ...extra];
+  const blocked = (args, message, status) => {
+    const result = run(args, status);
+    assert.equal(fs.existsSync(started), false, args.join(" "));
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Role not started.*No review evidence/);
+    assert.match(result.stderr, message);
+    assert.doesNotMatch(result.stdout + result.stderr, /private/);
+  };
+  const visible = { slug: "fresh", description: "For coding", visibility: "list",
+    supported_reasoning_levels: [{ effort: "medium" }, { effort: "high" }, { effort: "max" }],
+    base_instructions: "private".repeat(160000) };
+  fs.writeFileSync(catalog, JSON.stringify({ models: [visible, { ...visible, slug: "hidden", visibility: "hide" },
+    { ...visible, slug: "unusable", supported_reasoning_levels: [{ effort: "ultra" }] }] }));
+  blocked(choice("idd-explorer", "removed"), /--models/);
+  blocked(choice("idd-worker", "hidden"), /--models/);
+  blocked(choice("review-trust", "Fresh"), /--models/);
+  blocked(choice("review-correction", "fresh", "xhigh"), /effort.*--models/);
+  const list = run(["--models"]);
+  assert.equal(list.status, 0, list.stderr);
+  assert.deepEqual(JSON.parse(list.stdout), [{ slug: "fresh", description: "For coding", efforts: ["medium", "high"] }]);
+  const args = choice("review-trust", "fresh");
+  blocked(args, /codex debug models/, 1);
+  for (const data of ["private invalid JSON", "{}", '{"models":[]}', '{"models":[{"slug":"fresh","visibility":"list"}]}']) {
+    fs.writeFileSync(catalog, data);
+    blocked(args, /codex debug models/);
+  }
+  fs.writeFileSync(catalog, JSON.stringify({ models: [visible] }));
+  require("../lib/user-profiles.js").saveUserProfile("test", { reviewers: { model: "removed", effort: "high" } },
+    { env: { OSPEC_PROFILES_FILE: profiles }, activate: true });
+  blocked(choice("review-trust", "removed"), /--upgrade-from/);
+  blocked(args, /--upgrade-from/);
+  blocked(choice("review-trust", "fresh", "medium", "--upgrade-from", "removed"), /floor/);
+  blocked(choice("review-trust", "absent", "high", "--upgrade-from", "removed"), /--models/);
+});
+
 test("Linux checks sandbox readiness without passing the task or starting the model", {
   skip: process.platform !== "linux",
 }, t => {
@@ -149,7 +225,16 @@ test("Linux checks sandbox readiness without passing the task or starting the mo
   const root = buildCodexMarketplace({ out, validate: false });
   const cli = path.join(out, "codex");
   const calls = path.join(out, "calls");
-  fs.writeFileSync(cli, '#!/bin/sh\necho "$*" >> "$CALLS"\n/bin/cat >> "$CALLS.$1"\nif [ "$1" = sandbox ]; then exit "$PROBE_STATUS"; fi\nexit "$EXEC_STATUS"\n', { mode: 0o700 });
+  fs.writeFileSync(cli, `#!/bin/sh
+echo "$*" >> "$CALLS"
+/bin/cat >> "$CALLS.$1"
+if [ "$1" = sandbox ]; then exit "$PROBE_STATUS"; fi
+if [ "$*" = "debug models" ]; then
+  echo '{"models":[{"slug":"selected","visibility":"list","supported_reasoning_levels":[{"effort":"high"}]}]}'
+  exit 0
+fi
+exit "$EXEC_STATUS"
+`, { mode: 0o700 });
   const launch = (status, exec = 0, choice = ["--model", "selected", "--effort", "high"]) => require("node:child_process").spawnSync(process.execPath,
     [path.join(root, "codex-plugin-agent.js"), "idd-explorer", ...choice], {
       cwd: out, encoding: "utf8", input: "read the project", env: {
@@ -170,11 +255,18 @@ test("Linux checks sandbox readiness without passing the task or starting the mo
   assert.match(read(calls), /\nexec .*--sandbox read-only .*approval_policy="never"/);
   assert.match(read(calls), /--model selected -c model_reasoning_effort="high" -/);
   assert.equal(read(calls + ".sandbox"), "");
+  assert.equal(read(calls + ".debug"), "");
   assert.match(read(calls + ".exec"), /\n## Assigned task\nread the project$/);
   const failed = launch(0, 17);
   assert.equal(failed.status, 17);
   assert.match(failed.stderr, /Role failed.*17.*No review evidence/);
   assert.doesNotMatch(failed.stderr, /not started|timed out/);
+  const { file } = require("../lib/user-profiles.js").saveUserProfile("test", { explorer: { model: "removed", effort: "high" } },
+    { homedir: () => out, env: {}, activate: true });
+  const saved = read(file);
+  const upgraded = launch(0, 0, ["--model", "selected", "--effort", "high", "--upgrade-from", "removed"]);
+  assert.equal(upgraded.status, 0, upgraded.stderr);
+  assert.equal(read(file), saved);
 });
 
 test("Node packaging keeps license and verifies the uncompressed runtime", t => {
