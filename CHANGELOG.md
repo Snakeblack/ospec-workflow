@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.6] - 2026-12-20
+
 ### Fixed
-- Estabilizar en Windows la prueba del hook Stop y la retirada del plugin del perfil temporal de Codex (codex-windows-session-checks)
+- La prueba de sesión de Codex se ejecuta en serie para que el hook `Stop` disponga de sus cuatro segundos sin competir con la batería paralela (codex-windows-session-checks).
+- Si Windows deniega el acceso al separar la caché del plugin durante la prueba de instalación, la prueba comprueba que la misma versión sigue activa antes de volver a retirarla una sola vez. El instalador de usuario conserva su comportamiento.
+
+**Verificación directa**: `node scripts/check.js` (5621 tests pasando, 0 fallos y 5 omitidos), instalación y retirada con Codex CLI 0.179.0 en perfiles temporales y prueba de recuperación con Node de Windows bajo Wine.
 
 ## [2.218.5] - 2026-12-20
 
