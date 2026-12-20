@@ -22,9 +22,12 @@ function startup(root, output) {
     "ospec-workflow plugin defaults. Defer to the user's and project's instructions. Never replace or edit their AGENTS.md for installation.",
     router,
     "Use the ospec-workflow: prefix for the plugin's skills. Resolve <plugin-root> to " + JSON.stringify(root) + ". Quote absolute paths.",
-    "For an ospec role use <plugin-root>/bin/ospec-agent ROLE with the entire task on stdin (on Windows use ospec-agent.cmd). Invoke bundled scripts via <plugin-root>/bin/node. On Windows use bin/node.exe and bin/ospec.cmd. Do not retry failed reviews or replace them with inline work.",
+    "Invoke bundled scripts via <plugin-root>/bin/node. On Windows use bin/node.exe and bin/ospec.cmd.",
+    "Before each idd-explorer, idd-worker or review-* launch, read skills/idd/references/delegation.md. The main session chooses the concrete model and effort per task within the profile floors and xhigh cap. Tell the user the role, model, effort and why.",
+    "Use <plugin-root>/bin/ospec-agent ROLE --model MODEL --effort EFFORT with the entire task on stdin (on Windows use ospec-agent.cmd). Only for a stronger model than a saved role model, add --upgrade-from FLOOR.",
     "Inside a Linux sandbox, request host-approved execution of bin/ospec-agent before the first dispatch. Keep the role's own sandbox intact. If the sandbox preflight fails the role has not started. Do not weaken permissions.",
     "Roles need network access to the configured model provider. In a restricted session request host-approved execution before dispatch. Never bypass network policy. A denied, failed or timed-out role is blocked and gives no review evidence.",
+    "Distinguish a role that never started from a failed or timed-out run. Do not retry failed reviews or replace them with inline work. If the fallback in delegation.md cannot continue, record the role, cause and resume condition with ospec auto alert --reason in auto or an interactive user-decision gate with options on the open change. Stop and wait.",
     output.hookSpecificOutput?.additionalContext,
   ].filter(Boolean).join("\n");
   return { ...output, hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: context } };

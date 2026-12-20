@@ -6,7 +6,7 @@ const path = require("node:path");
 const os = require("node:os");
 const test = require("node:test");
 const { startup, inProject } = require("./codex-plugin-runtime.js");
-const { roleCommand } = require("./codex-plugin-agent.js");
+const { roleCommand, roleFailure } = require("./codex-plugin-agent.js");
 
 test("SessionStart adds defaults through a single event and names the bundled executables", t => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec ñ "));
@@ -21,6 +21,10 @@ test("SessionStart adds defaults through a single event and names the bundled ex
   assert.doesNotMatch(text, /control/);
   assert.match(text, /host-approved execution before dispatch/);
   assert.match(text, /no review evidence/);
+  assert.match(text, /ospec-agent ROLE --model MODEL --effort EFFORT/);
+  assert.match(text, /delegation.md/);
+  assert.match(text, /user-decision/);
+  assert.match(text, /auto alert/);
   assert.equal(inProject(temp), false);
   fs.mkdirSync(path.join(temp, ".git"));
   fs.writeFileSync(path.join(temp, ".git/HEAD"), "ref: refs/heads/main");
@@ -65,8 +69,43 @@ test("roles fail closed and prohibit nested reviews", () => {
     assert.ok(review.includes(word), word);
   }
   assert.equal(review.at(-1), "-");
-  const worker = roleCommand("idd-worker", roles, null, root);
+  assert.throws(() => roleCommand("idd-worker", roles, null, root), /--model/);
+  const worker = roleCommand("idd-worker", roles, { model: "test", effort: "high" }, root);
   assert.equal(worker[worker.indexOf("--sandbox") + 1], "workspace-write");
+});
+
+test("role outcomes distinguish startup, failure and timeout even with partial output", () => {
+  assert.equal(roleFailure({ status: 0 }), null);
+  assert.match(roleFailure({ error: { code: "ENOENT" } }), /not started.*ENOENT/);
+  assert.match(roleFailure({ signal: "SIGTERM" }), /failed.*SIGTERM/);
+  assert.match(roleFailure({ pid: 10, error: { code: "EPIPE" } }), /failed.*EPIPE/);
+  assert.match(roleFailure({ status: 0, error: { code: "ETIMEDOUT" } }), /timed out/);
+});
+
+test("a blocked review waits for a decision without losing the obligation or nudging Stop", async t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec gate "));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const root = require("./codex-marketplace.js").buildCodexMarketplace({ out: temp, validate: false });
+  const { recordGate, recordIntent, recordSignal } = require(path.join(root, "scripts/lib/idd-record.js"));
+  const { readIddSession } = require(path.join(root, "scripts/hooks/lib/idd-session.js"));
+  const { stopNudge } = require(path.join(root, "scripts/hooks/lib/idd-nudge.js"));
+  const opened = recordIntent(null, { change: "waiting", kind: "bug", summary: "Fix", acceptance: "Works",
+    noOpenFacts: true, basis: "Known behavior" }).state;
+  const before = recordSignal(opened, { id: "security-boundary", reason: "Guard", source: "declaration" }).state;
+  const reason = "Host denied review-trust before launch. Resume once the host permits it?";
+  const { state } = recordGate(before, { id: "user-decision", action: "open", reason,
+    options: ["Wait: keep review pending", "Resume: host now permits launch"] });
+  assert.deepEqual(state.obligations, before.obligations);
+  assert.ok(state.obligations.some(o => o.id === "trust-review" && o.status === "pending"));
+  assert.deepEqual(state.evidence, before.evidence);
+  const workspace = path.join(temp, "project");
+  const dir = path.join(workspace, "idd", state.change);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "state.yaml"), JSON.stringify(state));
+  const entries = await readIddSession(workspace);
+  assert.equal(entries[0].action, "resolve-gate");
+  assert.equal(entries[0].state.gates[0].reason, reason);
+  assert.equal(await stopNudge({ workspace, input: {}, env: {}, entries }), null);
 });
 
 const { removeInstalled } = require("./codex-marketplace-smoke.js");
@@ -74,25 +113,33 @@ const { removeInstalled } = require("./codex-marketplace-smoke.js");
 test("Windows smoke removal retries once after confirming the same active version", () => {
   const entry = { version: "1.0", enabled: true };
   const denied = "failed to detach plugin cache entry: Access is denied. (os error 5)";
-  function attempt({ platform = "win32", stderr = denied, entries = [entry], persistent = false } = {}) {
+  function attempt({ platform = "win32", stderr = denied, entries = [entry], lockedUntil = 1000 } = {}) {
     const events = [];
+    let elapsed = 0;
     const failure = Object.assign(new Error(denied), { stderr });
     const plugin = (...args) => {
       assert.deepEqual(args, ["remove", "ospec-workflow@ospec-tools"]);
       events.push("remove");
-      if (persistent || events.length === 1) throw failure;
+      if (elapsed < lockedUntil) throw failure;
     };
     const installed = () => {
       events.push("list");
-      return entries;
+      return elapsed < 1000 ? [entry] : entries;
     };
-    const run = () => removeInstalled(plugin, installed, entry.version, platform);
+    const wait = ms => {
+      events.push(ms);
+      elapsed += ms;
+    };
+    const run = () => removeInstalled(plugin, installed, entry.version, platform, wait);
     return { events, failure, run };
   }
+  const success = attempt({ lockedUntil: 0 });
+  success.run();
+  assert.deepEqual(success.events, ["remove"]);
   const retry = attempt();
   retry.run();
-  assert.deepEqual(retry.events, ["remove", "list", "remove"]);
-  const persistent = attempt({ persistent: true });
+  assert.deepEqual(retry.events, ["remove", 1000, "list", "remove"]);
+  const persistent = attempt({ lockedUntil: Infinity });
   assert.throws(persistent.run, error => error === persistent.failure);
   assert.deepEqual(persistent.events, retry.events);
   for (const options of [{ platform: "linux" }, { stderr: "other (os error 5)" }, { stderr: denied.replace("5", "50") }]) {
@@ -103,6 +150,6 @@ test("Windows smoke removal retries once after confirming the same active versio
   for (const entries of [[], [entry, entry], [{ ...entry, enabled: false }], [{ ...entry, version: "2.0" }]]) {
     const result = attempt({ entries });
     assert.throws(result.run, error => error === result.failure);
-    assert.deepEqual(result.events, ["remove", "list"]);
+    assert.deepEqual(result.events, ["remove", 1000, "list"]);
   }
 });

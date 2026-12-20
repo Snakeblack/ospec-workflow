@@ -75,11 +75,38 @@ test("the release catalogs coexist and Codex gets just the Codex protocol and pu
   const { roleProfile, roleCommand } = require(path.join(root, "codex-plugin-agent.js"));
   const options = { homedir: () => out, env: {} };
   require("../lib/user-models.js").writeUserModels("codex", { premium: "test-model" }, options);
+  const pick = (role, ...argv) => roleProfile(role, argv, options);
+  for (const role of Object.keys(roles)) {
+    const selection = pick(role, "--model", "chosen", "--effort", "low");
+    const args = roleCommand(role, roles, selection, root);
+    assert.equal(args[args.indexOf("--model") + 1], "chosen");
+    assert.ok(args.includes('model_reasoning_effort="low"'));
+  }
   const role = "review-trust";
-  assert.equal(roleProfile(role, options).model, "test-model");
-  require("../lib/user-profiles.js").saveUserProfile("test", { reviewers: { model: "test-profile", effort: "medium" } },
-    { ...options, activate: true });
-  const args = roleCommand(role, roles, roleProfile(role, options), root);
+  for (const argv of [[], ["--model", "chosen"], ["--effort", "high"],
+    ["--model", "chosen", "--model", "other", "--effort", "high"],
+    ["--model", "chosen", "--effort", "high", "--sandbox", "workspace-write"]]) {
+    assert.throws(() => pick(role, ...argv), /--model.*--effort/);
+  }
+  for (const model of ["", " ", "inherit", "inferido", "session", "premium", "--flag", "a\nb"]) {
+    assert.throws(() => pick(role, "--model", model, "--effort", "high"), /--model/);
+  }
+  for (const effort of ["", "max", "ultra", "unknown"]) {
+    assert.throws(() => pick(role, "--model", "chosen", "--effort", effort), /--effort/);
+  }
+  require("../lib/user-profiles.js").saveUserProfile("test", {
+    reviewers: { model: "test-profile", effort: "medium" }, worker: { effort: "high" }, explorer: { model: "reader" },
+  }, { ...options, activate: true });
+  assert.throws(() => pick(role), /--model.*--effort/);
+  assert.throws(() => pick("idd-worker", "--model", "chosen", "--effort", "medium"), /floor/);
+  assert.throws(() => pick("idd-explorer", "--model", "chosen", "--effort", "high"), /--upgrade-from/);
+  for (const name of Object.keys(roles).filter(name => name.startsWith("review-"))) {
+    assert.throws(() => pick(name, "--model", "test-profile", "--effort", "low"), /floor/);
+    assert.throws(() => pick(name, "--model", "other", "--effort", "high", "--upgrade-from", "stale"), /--upgrade-from/);
+    const selection = pick(name, "--model", "stronger", "--effort", "xhigh", "--upgrade-from", "test-profile");
+    assert.deepEqual(selection, { model: "stronger", effort: "xhigh" });
+  }
+  const args = roleCommand(role, roles, pick(role, "--model", "test-profile", "--effort", "medium"), root);
   assert.equal(args[args.indexOf("--model") + 1], "test-profile");
   assert.ok(args.includes('model_reasoning_effort="medium"'));
   assert.throws(() => buildCodexMarketplace({ out, validate: false }), /fresh/);
@@ -122,22 +149,32 @@ test("Linux checks sandbox readiness without passing the task or starting the mo
   const root = buildCodexMarketplace({ out, validate: false });
   const cli = path.join(out, "codex");
   const calls = path.join(out, "calls");
-  fs.writeFileSync(cli, '#!/bin/sh\necho "$*" >> "$CALLS"\n/bin/cat >> "$CALLS.$1"\nif [ "$1" = sandbox ]; then exit "$PROBE_STATUS"; fi\n', { mode: 0o700 });
-  const launch = status => require("node:child_process").spawnSync(process.execPath,
-    [path.join(root, "codex-plugin-agent.js"), "idd-explorer"], {
+  fs.writeFileSync(cli, '#!/bin/sh\necho "$*" >> "$CALLS"\n/bin/cat >> "$CALLS.$1"\nif [ "$1" = sandbox ]; then exit "$PROBE_STATUS"; fi\nexit "$EXEC_STATUS"\n', { mode: 0o700 });
+  const launch = (status, exec = 0, choice = ["--model", "selected", "--effort", "high"]) => require("node:child_process").spawnSync(process.execPath,
+    [path.join(root, "codex-plugin-agent.js"), "idd-explorer", ...choice], {
       cwd: out, encoding: "utf8", input: "read the project", env: {
-        PATH: out, HOME: out, CALLS: calls, PROBE_STATUS: String(status),
+        PATH: out, HOME: out, CALLS: calls, PROBE_STATUS: String(status), EXEC_STATUS: String(exec),
       },
     });
+  const missing = launch(0, 0, []);
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /not started.*--model.*--effort/);
+  assert.equal(fs.existsSync(calls), false);
   const denied = launch(1);
+  assert.match(denied.stderr, /not started/);
   assert.notEqual(denied.status, 0);
   assert.match(denied.stderr, /host-approved execution/);
   assert.equal(read(calls), 'sandbox -c sandbox_mode="read-only" -- /bin/true\n');
   const ready = launch(0);
   assert.equal(ready.status, 0, ready.stderr);
   assert.match(read(calls), /\nexec .*--sandbox read-only .*approval_policy="never"/);
+  assert.match(read(calls), /--model selected -c model_reasoning_effort="high" -/);
   assert.equal(read(calls + ".sandbox"), "");
   assert.match(read(calls + ".exec"), /\n## Assigned task\nread the project$/);
+  const failed = launch(0, 17);
+  assert.equal(failed.status, 17);
+  assert.match(failed.stderr, /Role failed.*17.*No review evidence/);
+  assert.doesNotMatch(failed.stderr, /not started|timed out/);
 });
 
 test("Node packaging keeps license and verifies the uncompressed runtime", t => {

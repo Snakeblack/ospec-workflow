@@ -5,6 +5,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { parseArgs } = require("node:util");
+
+const usage = "Choose a concrete model and effort for this task: ospec-agent ROLE --model MODEL --effort EFFORT";
 
 function roleCommand(role, roles, profile, root) {
   if (!Object.hasOwn(roles, role)) throw new Error("Unknown ospec role");
@@ -22,9 +25,8 @@ function roleCommand(role, roles, profile, root) {
     "-c", 'approval_policy="never"', "-c", "agents.max_depth=0",
     "-c", "developer_instructions=" + JSON.stringify(instructions)];
   if (reviewer) args.push("--ignore-user-config", "-c", "mcp_servers={}");
-  if (profile?.model) args.push("--model", profile.model);
-  if (profile?.effort) args.push("-c", "model_reasoning_effort=" + JSON.stringify(profile.effort));
-  return [...args, "-"];
+  if (!profile?.model || !profile.effort) throw new Error(usage);
+  return [...args, "--model", profile.model, "-c", "model_reasoning_effort=" + JSON.stringify(profile.effort), "-"];
 }
 
 function codexInvocation(args, platform = process.platform, searchPath = process.env.PATH) {
@@ -41,22 +43,48 @@ function codexInvocation(args, platform = process.platform, searchPath = process
   return { command: "codex", args };
 }
 
-function roleProfile(role, options) {
-  const { readUserProfiles } = require("./scripts/lib/user-profiles.js");
-  const { readUserModels } = require("./scripts/lib/user-models.js");
-  const { resolveModel } = require("./scripts/lib/model-resolver.js");
-  const { profiles, active } = readUserProfiles(options);
-  const policy = require("./model-policy.json");
-  const model = resolveModel(role, "codex", {
-    ...policy, userModels: readUserModels(options).models.codex, agentProfile: profiles[active],
-  });
-  return typeof model === "string" ? { model } : { model: model?.model, effort: model?.model_reasoning_effort };
+function roleProfile(role, args, options) {
+  const { activeRoleOverride, isModelName, PROFILE_EFFORTS, readUserProfiles } = require("./scripts/lib/user-profiles.js");
+  const { KNOWN_TIERS } = require("./scripts/lib/model-vocabulary.js");
+  const flag = { type: "string", multiple: true };
+  let values;
+  try {
+    ({ values } = parseArgs({ args, options: { model: flag, effort: flag, "upgrade-from": flag } }));
+  } catch {
+    throw new Error(usage);
+  }
+  if (Object.values(values).some(list => list.length !== 1)) throw new Error(usage);
+  const model = values.model?.[0]?.trim();
+  const effort = values.effort?.[0];
+  const from = values["upgrade-from"]?.[0];
+  if (!model || !isModelName(model) || model.startsWith("-") ||
+    ["inherit", "inferido", ...KNOWN_TIERS].includes(model.toLowerCase()) || !PROFILE_EFFORTS.includes(effort)) {
+    throw new Error(usage + " (" + PROFILE_EFFORTS.join(", ") + ")");
+  }
+  const floor = activeRoleOverride(role, readUserProfiles(options));
+  if (floor?.effort && PROFILE_EFFORTS.indexOf(effort) < PROFILE_EFFORTS.indexOf(floor.effort)) {
+    throw new Error("Choose --effort at or above the saved floor " + floor.effort);
+  }
+  // Only the main session can rank free-form model names. Bind an explicit
+  // upgrade to the floor it saw, even if the active profile has since changed.
+  const upgrade = floor?.model && model !== floor.model;
+  if (from !== (upgrade ? floor.model : undefined)) {
+    throw new Error("Check the active profile. Use its model or declare a stronger choice with --upgrade-from FLOOR");
+  }
+  return { model, effort };
 }
 
-function main(role) {
+function roleFailure(child) {
+  if (child.error?.code === "ETIMEDOUT") return "Role timed out after ten minutes";
+  if (child.error && !child.pid) return "Role not started: " + child.error.code;
+  if (child.error || child.status !== 0) return "Role failed: " + (child.error?.code ?? child.signal ?? child.status);
+  return null;
+}
+
+function main(role, argv) {
   if (process.env.OSPEC_PLUGIN_ROLE) throw new Error("Recursive role invocation refused");
   const roles = JSON.parse(fs.readFileSync(path.join(__dirname, "roles.json"), "utf8"));
-  const args = roleCommand(role, roles, roleProfile(role), __dirname);
+  const args = roleCommand(role, roles, roleProfile(role, argv), __dirname);
   const input = fs.readFileSync(0, "utf8");
   if (!input.trim()) throw new Error("Expected role task on stdin");
   const guide = roles[role].instructions.replaceAll("<plugin-root>", () => __dirname);
@@ -68,8 +96,8 @@ function main(role) {
       shell: false, stdio: "ignore", timeout: 10000, killSignal: "SIGKILL",
     });
     if (probe.error || probe.status !== 0) {
-      throw new Error("Linux sandbox preflight failed. Role not started. Request host-approved execution " +
-        "of bin/ospec-agent with its own sandbox intact. No review evidence.");
+      throw new Error("Linux sandbox preflight failed. Request host-approved execution " +
+        "of bin/ospec-agent with its own sandbox intact.");
     }
   }
   const child = spawnSync(invocation.command, invocation.args, {
@@ -77,10 +105,18 @@ function main(role) {
     timeout: 10 * 60 * 1000, killSignal: "SIGKILL",
     env: { ...process.env, OSPEC_PLUGIN_ROLE: role },
   });
-  if (child.error?.code === "ETIMEDOUT") throw new Error("Role timed out after ten minutes. No review evidence.");
-  if (child.error) throw child.error;
-  return child.status ?? 1;
+  const failure = roleFailure(child);
+  if (!failure) return 0;
+  console.error(failure + ". No review evidence.");
+  return child.status || 1;
 }
 
-if (require.main === module) process.exitCode = main(process.argv[2]);
-module.exports = { roleCommand, roleProfile };
+if (require.main === module) {
+  try {
+    process.exitCode = main(process.argv[2], process.argv.slice(3));
+  } catch (error) {
+    console.error("Role not started: " + error.message + ". No review evidence.");
+    process.exitCode = 1;
+  }
+}
+module.exports = { roleCommand, roleProfile, roleFailure };

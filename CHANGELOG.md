@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.218.7] - 2026-12-20
+
+### Fixed
+- La sesión principal de Codex elige el modelo y el esfuerzo de cada tarea para el explorador, el trabajador y los seis revisores del marketplace. El lanzador exige ambos valores, comprueba los mínimos del perfil guardado y limita el esfuerzo a `xhigh` (idd-external-block).
+- El lanzador distingue un rol que no arrancó de uno que falló o agotó el plazo. Cuando se necesita una decisión para continuar, la sesión registra el motivo y la condición de reanudación. La revisión sigue pendiente.
+- La prueba de heartbeat de Go inicia el segundo escritor cuando el primero ya tiene el bloqueo. Se elimina la espera fija de 20 ms que permitió invertir el orden en Windows en la PR #674 (lock-heartbeat-start-order).
+- Si Windows deniega el acceso al separar la caché del plugin temporal, la prueba del marketplace espera un segundo y comprueba que la misma versión sigue activa antes del único segundo intento. Un error persistente sigue deteniendo la prueba (codex-windows-cache-detach).
+
+**Verificación directa**: `node scripts/check.js` (5622 tests pasando, 0 fallos y 6 omitidos), ocho comprobaciones de arquitectura, lanzamiento de ocho roles con CLI simulada, instalación y retirada en dos perfiles temporales con Codex CLI 0.179.0, `gofmt`, `go vet ./...`, `go test ./...` y prueba de heartbeat con el detector de carreras y en Wine.
+
 ## [2.218.6] - 2026-12-20
 
 ### Fixed
