@@ -250,6 +250,47 @@ test("the packaged launcher checks each role against the current visible Codex m
   blocked(choice("review-trust", "absent", "high", "--upgrade-from", "removed"), /--models/);
 });
 
+test("Linux worker checks stdin EOF in its own sandbox before starting Codex", {
+  skip: process.platform !== "linux",
+}, t => {
+  const out = folder(t);
+  const root = buildCodexMarketplace({ out, validate: false });
+  fs.writeFileSync(path.join(out, "codex"), `#!/bin/sh
+echo "$*" >> calls
+if [ "$1" = sandbox ]; then
+  if [ "$3" != 'sandbox_mode="workspace-write"' ]; then exit 0; fi
+  shift 4
+  exec "$@"
+fi
+if [ "$*" = "debug models" ]; then
+  echo '{"models":[{"slug":"selected","visibility":"list","supported_reasoning_levels":[{"effort":"high"}]}]}'
+fi
+`, { mode: 0o700 });
+  // Simulate a child returning the expected bytes but never seeing EOF.
+  fs.writeFileSync(path.join(out, "probe.cjs"), `
+    if (process.argv[1] === undefined) {
+      require("node:child_process").spawnSync = (_, args, options) => {
+        if (!(options.timeout > 0 && options.timeout < 10000)) process.exit(0);
+        return { stdout: options.input, status: null, error: { code: "ETIMEDOUT" } };
+      };
+    }
+  `);
+  const launch = blocked => require("node:child_process").spawnSync(process.execPath,
+    [path.join(root, "codex-plugin-agent.js"), "idd-worker", "--model", "selected", "--effort", "high"], {
+      cwd: out, encoding: "utf8", input: "private task", timeout: 20000,
+      env: { PATH: out, HOME: out, NODE_OPTIONS: blocked ? "--require=./probe.cjs" : "" },
+    });
+  const denied = launch(true);
+  assert.ifError(denied.error);
+  assert.match(denied.stderr, /not started.*stdin.*main session/);
+  assert.notEqual(denied.status, 0);
+  const calls = path.join(out, "calls");
+  assert.doesNotMatch(read(calls), /private task|debug models|^exec /m);
+  const ready = launch(false);
+  assert.equal(ready.status, 0, ready.stderr);
+  assert.match(read(calls), /^exec .*--sandbox workspace-write/m);
+});
+
 test("Linux checks sandbox readiness without passing the task or starting the model", {
   skip: process.platform !== "linux",
 }, t => {

@@ -1,0 +1,409 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-worker-stdin",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "retomamos para resolver fricciones de codex",
+    "requested_at": "2026-12-20T14:37:18.888Z",
+    "kind": "bug",
+    "summary": "Evitar que idd-worker de Codex quede bloqueado cuando un subproceso no recibe el fin de entrada en Linux (F19, F21, F32)",
+    "acceptance": "Con una entrada que no se cierra, detectar el bloqueo en tiempo acotado y devolver el trabajo pendiente a la sesión principal sin registrar éxito ni relajar el aislamiento. Con entrada funcional, conservar la ejecución normal."
+  },
+  "facts": {
+    "open": [
+      "¿Cuándo detectar que el entorno del trabajador de Codex no cierra la entrada de los subprocesos?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/target-capabilities.md",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/codex-plugin-agent.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Sondear solo idd-worker en Linux con el modo del rol y el Node del plugin. Limitar a 3 s la lectura hasta EOF dentro de los 10 s de la sonda. Si falla, conservar las obligaciones en la sesión principal."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1546
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1546
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components generator, skills: ADR 0001, 0003, 0006, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1546
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1547
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El generador empaqueta el mismo lanzador canónico."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El lanzador implementa la decisión y la guía indica cómo continuar."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La sonda no consulta memoria ni escribe estado."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo se usa Node incluido y su biblioteca estándar."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "El catálogo y la selección del modelo no cambian."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "Se conservan los perfiles y sus mínimos."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La sonda local funciona sin proveedor ni memoria."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Solo se sondea el lanzador de Marketplace en Linux, sin alterar el contrato de los roles."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff de delegation.md remite al resultado del lanzador. La prueba de codex-marketplace ejecuta el algoritmo empaquetado. No se añade ninguna orden de ospec.",
+      "recorded_at": "2026-12-20T14:39:42.127Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff solo añade dos procesos Node locales en codex sandbox, sin llamadas de red, memoria ni cambios en next, check, close o hooks. run-2 usa un Codex local simulado.",
+      "recorded_at": "2026-12-20T14:39:42.451Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cuándo detectar que el entorno del trabajador de Codex no cierra la entrada de los subprocesos?",
+          "options": [
+            {
+              "label": "Antes de lanzar idd-worker en Linux",
+              "why": "Una sonda acotada en su modo de aislamiento permite pasar el trabajo a la sesión principal sin gastar un turno del trabajador, incluso si alguna tarea podría ejecutarse."
+            },
+            {
+              "label": "Antes de las comprobaciones dentro del trabajador",
+              "why": "Permite delegar la edición, pero una operación previa de Git también puede quedar bloqueada."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1546,
+      "answer": "¿Cuándo detectar que el entorno del trabajador de Codex no cierra la entrada de los subprocesos? → Antes de lanzar idd-worker en Linux: Una sonda acotada en su modo de aislamiento permite pasar el trabajo a la sesión principal sin gastar un turno del trabajador, incluso si alguna tarea podría ejecutarse.",
+      "source": "user",
+      "resolved_at": "2026-12-20T14:38:17.445Z",
+      "resolved_turn": 1547
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-20T14:39:20.345Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-20T14:41:56.089Z",
+      "detail": {
+        "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-20T14:41:56.089Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-20T14:42:04.298Z"
+    }
+  ],
+  "base": "eb0722628c0a9eac7e9c0b2381d675eda0ae9ef3",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=Linux.worker scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:9735ec52b1bc231077e9081e2421a234e1e3efed91896b7f7ef2cc6429230f5c",
+      "tree": "sha256:f41615a3d71e5cb8d2670db223f3a3eb19253cb91488dd23ca5c9c4412c322e4",
+      "recorded_at": "2026-12-20T14:39:02.422Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=Linux.worker scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3ed2d238fcf020c425da98b9ac66faf2777a773d342bd2d18cbadd138f544320",
+      "tree": "sha256:3d362fd2d5f5eeab27b74630e8bab46ed8930ec2f106113d6e47ada99e5d441e",
+      "recorded_at": "2026-12-20T14:39:20.345Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "eb0722628c0a9eac7e9c0b2381d675eda0ae9ef3",
+      "mount": "sha256:50cb30f957e660590693de65f714c2d4289e8a95e2d1d662bc90e356cf4efe34",
+      "command": "node --test --test-name-pattern=Linux.worker scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:5da5170ec0d884f2d3256babed02fb64393de7b7075bbba0e81cbd6f476d60fd",
+      "tree": "sha256:3d362fd2d5f5eeab27b74630e8bab46ed8930ec2f106113d6e47ada99e5d441e",
+      "recorded_at": "2026-12-20T14:39:20.345Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "eb0722628c0a9eac7e9c0b2381d675eda0ae9ef3",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=Linux.worker scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a6783a32093ceaf4c1def705b213c78f038b3caf2d407ab6128f8ea8790ef71e",
+      "tree": "sha256:3d362fd2d5f5eeab27b74630e8bab46ed8930ec2f106113d6e47ada99e5d441e",
+      "recorded_at": "2026-12-20T14:39:20.345Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c0b88d20bef597c99fdbd843de70d7f87717ec4abc7fe5bde353ef8411eb0238",
+      "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+      "recorded_at": "2026-12-20T14:41:56.089Z",
+      "tests": 5645,
+      "tests_passed": 5639,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:579cf8bb2914d59e3431b51119763e0738a43df853356744bba8d687d09016c5",
+      "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+      "recorded_at": "2026-12-20T14:41:56.089Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2ccfc698bf86ef763ea37b5e07fc1c68fbf2f55cdd81996833b368ff7bd0cc79",
+      "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+      "recorded_at": "2026-12-20T14:41:56.089Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+      "recorded_at": "2026-12-20T14:41:56.089Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:20b2a33bc9c23684c6cfaf2ffcb88d905920643fbb779971ba23b25729a45d45",
+      "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+      "recorded_at": "2026-12-20T14:41:56.089Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5a8fa29a68fe5e9ed4851c637e85a71275bb15a532798dd1c731332b8a3204e6",
+      "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+      "recorded_at": "2026-12-20T14:41:56.089Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:294df1031fc3b826b02708d6f44fbc9d7fa374abd21e160b19445d4f7ecf7271",
+      "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+      "recorded_at": "2026-12-20T14:41:56.089Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ef70e3da0e529c9265fe09339815bf769d9a0c95ce542df66373923bbfc402a8",
+      "tree": "sha256:e1c37f019623716a1a4bb21899df15dd71b5f5fc7d15b94e91ee5611ab4a2572",
+      "recorded_at": "2026-12-20T14:41:56.089Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-20T14:42:04.298Z"
+}

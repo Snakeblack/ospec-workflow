@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Evitar que idd-worker de Codex quede bloqueado cuando un subproceso no recibe el fin de entrada en Linux (F19, F21, F32) (codex-worker-stdin)
+
 ## [2.219.3] - 2026-12-20
 
 ### Fixed
