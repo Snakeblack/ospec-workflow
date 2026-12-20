@@ -94,11 +94,11 @@
         "idd-explorer": 2692,
         "idd-worker": 14027,
         "review-change": 4797,
-        "review-correction": 5413,
+        "review-correction": 5911,
         "review-efficiency": 14589,
         "review-evolution": 14795,
         "review-runtime": 14657,
-        "review-trust": 14562
+        "review-trust": 14970
       }
     },
     "cursor": {
@@ -1335,6 +1335,28 @@
         ]
       },
       "reason": "E1.129: el explorador de solo lectura que hace la lectura previa de la regla 1"
+    },
+    {
+      "version": "2.219.2",
+      "metric": "agent_read_bytes.review-correction",
+      "targets": {
+        "codex": [
+          5413,
+          5911
+        ]
+      },
+      "reason": "Codex aplica el aviso de cobertura parcial solo al validar hallazgos de confianza con los identificadores y criterios fijados."
+    },
+    {
+      "version": "2.219.2",
+      "metric": "agent_read_bytes.review-trust",
+      "targets": {
+        "codex": [
+          14562,
+          14970
+        ]
+      },
+      "reason": "Codex distingue la cobertura parcial de una revisión completa e incluye en el informe cómo comunicarla sin registrarla."
     }
   ]
 }

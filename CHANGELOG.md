@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Distinguir en Codex la comprobación defensiva parcial de una revisión de confianza completa (codex-trust-scope)
+
 ## [2.219.2] - 2026-12-20
 
 ### Fixed
