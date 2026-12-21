@@ -1,0 +1,113 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-retry-roadmap",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "añadelos al roadmap si no lo esta",
+    "requested_at": "2026-12-21T09:34:21.614Z",
+    "kind": "docs",
+    "summary": "Registrar el aislamiento de las pruebas del CLI y el diagnóstico de permisos antes de reintentar el lote automático.",
+    "acceptance": "El roadmap incluye sin duplicados los fallos de pausa y reanudación y los dos bloqueos de permisos, con criterios verificables y sin alterar el orden relativo de E1.204, E1.205 y E1.176."
+  },
+  "facts": {
+    "basis": "La petición remite a los bloqueos del intento automático. E1.139 cubría hooks y E1.111 la política general. Solo se documentan pendientes."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1595
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "Fallaron dos pruebas del contador de Stop en scripts/hooks/stop.test.js. AGENTS.md exige parar ante una comprobación fallida. ¿Cómo seguimos con el cambio documental?",
+      "options": [
+        {
+          "question": "Fallaron dos pruebas del contador de Stop en scripts/hooks/stop.test.js. AGENTS.md exige parar ante una comprobación fallida. ¿Cómo seguimos con el cambio documental?",
+          "options": [
+            {
+              "label": "A. Repetir con un temporal aislado",
+              "why": "ejecutar primero las dos pruebas y después toda la batería sin modificar código ni omitir pruebas."
+            },
+            {
+              "label": "B. Investigar primero",
+              "why": "reproducir el fallo del contador en la base antes de repetir la verificación documental."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1595,
+      "answer": "¿Cómo seguimos con el cambio documental? → A. Repetir con un temporal aislado: ejecutar primero las dos pruebas y después toda la batería sin modificar código ni omitir pruebas.",
+      "source": "user",
+      "resolved_at": "2026-12-21T09:36:42.572Z",
+      "resolved_turn": 1596
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T09:39:13.306Z",
+      "detail": {
+        "tree": "sha256:5fc6d27bfe43825c20e62e8a80a26dc1367ca6e0129ed1d4ba52d1ed04229aa3",
+        "runs": [
+          "run-2"
+        ]
+      }
+    }
+  ],
+  "base": "5d5119c9a12c6bbe49094dfbdcadeb7e4c7710aa",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:80c12eed98b6c80f05af77b4d2a7e5633a0a66b82fa6637487d4aa9c17bf021c",
+      "tree": "sha256:5fc6d27bfe43825c20e62e8a80a26dc1367ca6e0129ed1d4ba52d1ed04229aa3",
+      "recorded_at": "2026-12-21T09:35:44.547Z",
+      "tests": 5096,
+      "tests_passed": 5090,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9c2a6ed5bb49d2aaaa6ea1ddb980c6effc17e3a3a6f127038f3b47783dd09d27",
+      "tree": "sha256:5fc6d27bfe43825c20e62e8a80a26dc1367ca6e0129ed1d4ba52d1ed04229aa3",
+      "recorded_at": "2026-12-21T09:39:13.306Z",
+      "tests": 5656,
+      "tests_passed": 5650,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-21T09:39:13.400Z"
+}
