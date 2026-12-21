@@ -240,7 +240,9 @@ function advisoryDigest(lineage, correction) {
 // spending a correction. After validation the blocking IDs may be resolved.
 function reviewDelegation(state) {
   const lineage = currentReview(state);
-  if (!lineage) return null;
+  // idd-state/v1 also accepts review summaries without a reconstructible request.
+  if (!Array.isArray(lineage?.correction_history) || !lineage.genesis?.candidate?.candidate_tree ||
+      !Array.isArray(lineage.genesis.paths)) return null;
   const advisory = advisoryCorrection(state, lineage);
   if (advisory) {
     return { role: VALIDATOR, digest: advisoryDigest(lineage, advisory), tree: advisory.candidate_tree,

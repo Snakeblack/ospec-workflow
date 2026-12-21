@@ -28,7 +28,42 @@ const {
   chainProject,
   OPEN_PAGES,
   RED_PAGES,
+  openRotation,
+  answer,
+  review,
 } = require("./lib/test-support/ospec-cli.js");
+
+test("next and status explain the same pending execution across processes and stay terse after registration", t => {
+  const root = openRotation(t);
+  const read = (command, ...args) => ospec(root, command, "--change", "rotate-tokens", ...args);
+  const diagnostics = () => {
+    const next = read("next", "--json").json.execution_diagnostic;
+    assert.deepStrictEqual(next, read("status", "--json").json.changes[0].execution_diagnostic);
+    const line = command => read(command).stdout.split("\n").find(text => text.startsWith("execution:"));
+    assert.strictEqual(line("next"), line("status"));
+    return { next, line: line("next") };
+  };
+  assert.deepStrictEqual(diagnostics(), { next: undefined, line: undefined });
+  const result = answer(root);
+  const request_digest = JSON.parse(result).request_digest;
+  const pending = diagnostics();
+  assert.strictEqual(pending.next.request_digest, request_digest);
+  assert.match(pending.line, /review-trust.*started unknown.*cause unknown.*candidate.*--reconcile/);
+  const summary = { role: "review-trust", request_digest, verified: ["private source at token.js:1"],
+    pending: ["private conversation"], cause: "private token" };
+  const mark = review(root, "incomplete", "--result", JSON.stringify(summary), "--execution-id", "private run");
+  assert.strictEqual(mark.code, 0, mark.stdout);
+  const before = stateOf(root, "rotate-tokens");
+  const partial = diagnostics();
+  assert.match(partial.line, /partial-coverage.*1 verified.*1 pending.*same execution/);
+  assert.doesNotMatch(JSON.stringify(partial), /private/);
+  assert.deepStrictEqual(stateOf(root, "rotate-tokens"), before);
+  const registered = review(root, "record", "--result", result, "--execution-id", "private run");
+  assert.strictEqual(registered.code, 0, registered.stdout);
+  const done = diagnostics();
+  assert.strictEqual(done.next.pending, false);
+  assert.strictEqual(done.line, undefined);
+});
 
 // E5.10 ospec snapshot (REQ-idd-026): the progress snapshot, on demand only.
 const SNAPSHOT_ROADMAP = "| Phase | Content |\n| --- | --- |\n| A1. Alpha | x |\n| B2. Beta | y |\n";

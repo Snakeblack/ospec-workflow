@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.225.0] - 2026-12-21
+
+### Added
+- **Reanudación de delegaciones** (execution-diagnostics, E1.200). `ospec next` y `ospec status` explican qué operación quedó pendiente, si llegó a empezar, qué se conserva y cómo continuar. El texto aparece solo ante trabajo pendiente o bloqueado. El JSON conserva el diagnóstico de las peticiones identificables.
+- `next --reconcile` incorpora las observaciones del host solo durante la consulta. El diagnóstico omite informes, conversaciones y código.
+
 ### Fixed
-- Evitar que las pruebas del banco y de calidad acumulen directorios temporales y agoten la cuota de /tmp. (eval-temp-cleanup)
+- **Temporales de pruebas** (eval-temp-cleanup). Las pruebas del banco y de calidad limpian sus propios directorios al terminar, incluso si falla una aserción. Los procesos hijos usan directorios aislados.
+
+**Verificación directa**: `node scripts/check.js` (5696 tests pasando, 0 fallos y 6 omitidos).
 
 ## [2.224.0] - 2026-12-21
 

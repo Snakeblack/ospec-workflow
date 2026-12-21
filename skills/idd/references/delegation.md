@@ -134,17 +134,6 @@ failure or timeout, reconcile any partial work with `ospec next` and the tree.
 Never replace a reviewer inline, retry a failed or uncertain review, or
 submit partial output as evidence.
 
-When an external obstacle prevents progress, state the role, stage, cause
-and exact condition for resuming, without secrets. In an automatic run use
-`ospec auto alert --reason "<problem and resume condition>"` and stop.
-For an open interactive change needing the user's decision, run
-`ospec record gate --change <id> --gate user-decision --open --reason "<problem, resume condition and question>"`
-with two to four `--option "<label>: <why>"` choices. Ask and end the turn.
-Stop waits while the gate is open. Only an explicit user answer resolves it.
-Read `ospec next` again and verify the condition. A confirmed pre-launch
-block allows the first dispatch of the pending request once permitted.
-Keep the same review, evidence and limits.
-
 ## Interpreting a delegation
 
 Report the stage, process, cause code and result separately on every host.
@@ -156,6 +145,26 @@ For an existing review, read `review_outcome` from `ospec next --change <id> --j
 or `ospec status --json`. IDD projects the evidence for the current candidate.
 Reconciliation is read-only. Never infer approval or permission to retry
 from the outcome.
+
+On any host, read `execution_diagnostic` beside that outcome. Both commands
+print it in text only for pending or blocked work. Use `operation`,
+`started`, `stage`, `cause`, `preserved` and `resume` to explain the stop.
+Keep unknown facts unknown. Match the request digest and candidate tree
+before proceeding. Only `next --reconcile` includes the host observations
+for that read, including for the worker and explorer.
+
+Respect pauses and open gates first. Reuse answers while they still apply.
+When an external obstacle prevents progress, state the role, stage, cause
+and exact condition for resuming without copying reports, code or credentials.
+In an automatic run use
+`ospec auto alert --reason "<problem and resume condition>"` and stop.
+For an open interactive change needing a new decision from the user, run
+`ospec record gate --change <id> --gate user-decision --open --reason "<problem, resume condition and question>"`
+with two to four `--option "<label>: <why>"` choices. Ask and end the turn.
+Stop waits while the gate is open. Only an explicit user answer resolves it.
+Read `ospec next` again and verify the condition. A confirmed pre-launch
+block allows the first dispatch of the pending request once permitted.
+Keep the same review, evidence and limits.
 
 ### Partial review or validation
 
