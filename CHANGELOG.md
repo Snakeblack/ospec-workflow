@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.225.1] - 2026-12-21
+
+### Fixed
+- **Verificación en Linux** (worker-check-isolation). Antes de iniciar la batería, una sonda detecta si el sandbox bloquea la entrada estándar o impide recibir el fin de archivo. Si falla, la sesión principal ejecuta la batería completa en el host.
+- La prueba de Marketplace conserva el directorio temporal privado al lanzar el proceso hijo.
+
+**Verificación directa**: `node scripts/check.js` (5698 tests pasando, 0 fallos y 6 omitidos)
+
 ## [2.225.0] - 2026-12-21
 
 ### Added

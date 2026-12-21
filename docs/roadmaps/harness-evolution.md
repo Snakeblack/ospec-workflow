@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.225.0, 2026-12-21.
+> **Versión de referencia:** v2.225.1, 2026-12-21.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -3356,6 +3356,7 @@ El [análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harnes
 - **Solución.** En Linux la sonda y Git leen un descriptor privado (0600). Se desvincula el archivo antes de escribir las rutas. La sonda devuelve los bytes con escritura síncrona porque la salida asíncrona llegó vacía incluso con código 0. Se conservan el runtime, los permisos, la red y los plazos de 3 y 10 s.
 - **Prueba real (2026-12-21).** Codex CLI 0.179.0, Linux, `workspace-write`, paquete candidato con el Node instalado. El worker corrigió una suma en el repositorio temporal `linux-sum` y devolvió `built`. La sesión principal comprobó `next: close`, las evidencias del par y del check y el archivo de la tarea. IDD no pudo montar la base temporal ni verificar el recuento. La ejecución independiente de la misma prueba falló en la base (−1 frente a 5) y pasó tras la corrección (1/1). Git terminó ambas órdenes y las pruebas comprobaron el traslado sin preparar y los atributos de fin de línea.
 - **Simulación.** [La prueba del lanzador](../../scripts/configure/codex-marketplace.test.js) simula el bloqueo del socket, comprueba los permisos y la ausencia de enlaces del descriptor y fuerza un timeout. Si se bloquea la entrada, no se consulta el catálogo ni se lanza el rol y la tarea queda en la sesión principal.
+- **Seguimiento en este repositorio.** La prueba de Marketplace pasa su directorio privado al hijo mediante `TMPDIR`. Otras pruebas usan la entrada predeterminada de `spawnSync` o esperan EOF al recibir datos. En Linux, [la sonda local](../../scripts/check.js) comprueba ambas vías antes de la batería, con un límite de 3 s por proceso. Si falla, [la sesión principal](../../AGENTS.md#linux-worker-checks-in-this-repository) ejecuta la verificación completa con permisos del host. La sonda no aporta evidencia.
 
 <a id="evaluacion-bun"></a>
 

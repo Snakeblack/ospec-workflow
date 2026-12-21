@@ -323,6 +323,21 @@ function checkRelease(tree, files, deps, proc) {
   proc.stdout.write("\nRelease checks passed.\n");
 }
 
+// The Linux sandbox can deny closing stdin even when the child exits with
+// status 0. Tests also send input to children that read until EOF.
+function probeStdin(spawn = spawnSync) {
+  const options = { timeout: 3000, killSignal: "SIGKILL", encoding: "utf8" };
+  for (const input of [undefined, "probe"]) {
+    const script = input === undefined ? "" : "const fs = require('node:fs'); fs.writeSync(1, fs.readFileSync(0))";
+    const child = spawn(process.execPath, ["-e", script], { ...options, input });
+    if (child.error || child.status !== 0 || (input !== undefined && child.stdout !== input)) {
+      const cause = child.error?.code || child.signal || (child.status ? `exit ${child.status}` : "unexpected output");
+      throw new Error(`Linux stdin ${input === undefined ? "default" : "EOF"} probe failed (${cause}). ` +
+        "Leave the full check to the main session with host permissions. Do not retry in this sandbox.");
+    }
+  }
+}
+
 function main(deps = {}) {
   const proc = deps.process || process;
   const run = deps.runStep || runStep;
@@ -337,6 +352,10 @@ function main(deps = {}) {
   let releaseTree;
 
   try {
+    const probeOnly = argv.includes("--probe-stdin");
+    if (probeOnly && argv.length !== 1) throw new Error("--probe-stdin must run alone");
+    if (!isStaged && proc.platform === "linux") probeStdin(deps.spawnSync);
+    if (probeOnly) return;
     if (isStaged) {
       const indexFile = parseIndex(argv);
       const claudeOk = hasClaudeCli();

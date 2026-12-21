@@ -1,0 +1,588 @@
+{
+  "schema": "idd-state/v1",
+  "change": "worker-check-isolation",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "A, pero deberiamos de ver y solucionar de raiz",
+    "requested_at": "2026-12-21T21:41:43.067Z",
+    "kind": "bug",
+    "summary": "Evitar que las verificaciones del trabajador se bloqueen por la entrada estándar del sandbox de Linux y que la prueba de Marketplace pierda el directorio temporal aislado.",
+    "acceptance": "La prueba de Marketplace usa su directorio temporal privado también en el proceso hijo. Ante EPERM o falta de EOF reproducibles, la batería no se atasca ni se vuelve a delegar en el mismo entorno incompatible. La verificación completa sigue siendo obligatoria, con permisos del host, sin rebajar el aislamiento ni producir evidencia con una sonda. Mantener el comportamiento en entornos compatibles."
+  },
+  "facts": {
+    "open": [
+      "¿Dónde gestionar la incompatibilidad confirmada de la entrada estándar del sandbox con las pruebas de este repositorio?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md",
+      "agents/idd-worker.agent.md",
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/check.js",
+      "scripts/check.test.js",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/idd-protocol.test.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Opción A. Limitar el cambio al repositorio. La pauta local de AGENTS.md y una sonda acotada del proyecto deben permitir detectar la incompatibilidad antes de ospec check y devolver la verificación completa a la sesión principal sin reintentar en ese sandbox. No modificar los agentes ni las skills distribuidos. En Linux se observó spawnSync con stdin por defecto y error EPERM aun con status 0, e input sin EOF con ETIMEDOUT. En el test de Marketplace el hijo reconstruye env y pierde TMPDIR. Las pruebas del trabajador deben ser específicas y compatibles con su entorno. Solo la sesión principal puede completar la verificación en el host ante esa limitación."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1670
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1670
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components generator, skills: ADR 0001, 0003, 0006, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1670
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1671
+    }
+  ],
+  "retracted": [
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/check.js imports scripts/hooks/lib/staged-validator.js, which uses writeFile",
+      "source": "diff",
+      "retract_reason": "El validador crea staged-check.mjs con mkdtemp y elimina el directorio en finally. La sonda no cambia esa ruta.",
+      "confirmed_by": "persistent data: scripts/check.js imports scripts/hooks/lib/staged-validator.js, which uses writeFile",
+      "hits": [
+        "scripts/check.js imports scripts/hooks/lib/staged-validator.js, which uses writeFile: fsImpl.writeFileSync(tmpFile, content, \"utf8\");"
+      ],
+      "answer": "A",
+      "answer_source": "user",
+      "resolved_at": "2026-12-21T22:21:42.848Z",
+      "recorded_turn": 1671,
+      "resolved_turn": 1672
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La prueba de Marketplace usa el generador canónico y aísla solo el entorno del hijo."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "scripts/check.js detecta el fallo y detiene la batería. AGENTS.md indica cómo invocar la sonda local y retomar el check."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "La sonda comprueba procesos locales y no consulta ni escribe memoria entre sesiones."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La detección usa solo Node y su biblioteca estándar, sin descargar dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No se modifica el vocabulario de modelos, sus catálogos ni la resolución por host."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles, permisos y selección de agentes se conservan. La pauta de verificación es local al repositorio."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La sonda local no requiere red, servicios ni memoria externa y no registra evidencia."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "none",
+      "reason": "No cambian las fuentes distribuidas ni los árboles generados para los hosts."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Comprobé en el diff que scripts/check.js implementa la decisión, scripts/check.test.js cubre las dos vías y AGENTS.md remite a la orden. El CLI ospec y las skills quedan intactos.",
+      "recorded_at": "2026-12-21T21:59:46.235Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Comprobé en el diff que la sonda solo crea procesos del mismo Node y lee su salida local. No hay nuevas llamadas de red ni a memoria en next, check, close, hooks o skills.",
+      "recorded_at": "2026-12-21T21:59:46.579Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "withdrawn",
+      "evidence": [],
+      "withdrawn_reason": "El validador crea staged-check.mjs con mkdtemp y elimina el directorio en finally. La sonda no cambia esa ruta."
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Dónde gestionar la incompatibilidad confirmada de la entrada estándar del sandbox con las pruebas de este repositorio?",
+          "options": [
+            {
+              "label": "En este repositorio",
+              "why": "detectar el bloqueo antes de la batería y pasar la verificación a la sesión principal sin cambiar la delegación de otros proyectos."
+            },
+            {
+              "label": "En el plugin para cualquier proyecto",
+              "why": "detectar la limitación en el trabajador y pasar la verificación a la sesión principal incluso si las pruebas del proyecto podrían funcionar en ese sandbox."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1670,
+      "answer": "¿Dónde gestionar la incompatibilidad confirmada de la entrada estándar del sandbox con las pruebas de este repositorio? → En este repositorio: detectar el bloqueo antes de la batería y pasar la verificación a la sesión principal sin cambiar la delegación de otros proyectos.",
+      "source": "user",
+      "resolved_at": "2026-12-21T21:55:51.058Z",
+      "resolved_turn": 1671
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Cómo retomar worker-check-isolation tras el fallo de idd-worker en la etapa de instalación al desaparecer 2.224.0? La reconciliación quedó bloqueada y se descartó la respuesta.",
+      "options": [
+        {
+          "question": "¿Cómo retomar worker-check-isolation tras el fallo de idd-worker en la etapa de instalación al desaparecer 2.224.0? La reconciliación quedó bloqueada y se descartó la respuesta.",
+          "options": [
+            {
+              "label": "Reanudar en una sesión nueva con 2.225.0",
+              "why": "comprobar estado, árbol y evidencia, verificar la regresión contra la base y ejecutar la batería completa en el host sin repetir el trabajador."
+            },
+            {
+              "label": "Pausar el cambio",
+              "why": "conservar los archivos y el registro IDD hasta investigar la sustitución del plugin."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1671,
+      "answer": "continúa con worker-check-isolation",
+      "source": "user-unverified",
+      "resolved_at": "2026-12-21T22:10:19.818Z",
+      "resolved_turn": 1671,
+      "declared_source": "user",
+      "unverified_reason": "no turn ended between the gate's opening and the answer"
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Cómo continuar tras los ocho fallos del check del host, con errores de cuota en /tmp, y la señal persistent-data por el temporal staged-check.mjs?",
+      "options": [
+        {
+          "question": "¿Cómo continuar tras los ocho fallos del check del host, con errores de cuota en /tmp, y la señal persistent-data por el temporal staged-check.mjs?",
+          "options": [
+            {
+              "label": "Confirmar que staged-check.mjs es temporal y repetir en el host con TMPDIR privado en disco",
+              "why": "retirar la señal de persistencia y comprobar la batería completa fuera de la cuota de /tmp sin borrar datos."
+            },
+            {
+              "label": "Pausar para investigar la cuota y la persistencia",
+              "why": "mantener el cambio abierto y la señal sin retirar."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1671,
+      "answer": "¿Cómo continuar tras los ocho fallos del check del host, con errores de cuota en /tmp, y la señal persistent-data por el temporal staged-check.mjs? → Confirmar que staged-check.mjs es temporal y repetir en el host con TMPDIR privado en disco: retirar la señal de persistencia y comprobar la batería completa fuera de la cuota de /tmp sin borrar datos.",
+      "source": "user",
+      "resolved_at": "2026-12-21T22:21:42.495Z",
+      "resolved_turn": 1672
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-21T21:58:48.746Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/check.test.js": "sha256:3f298c4690b10398c44be7adcb102cd02bd9f5c432868d880278e998390df38a",
+          "scripts/configure/codex-marketplace.test.js": "sha256:97e0fe0b8444445fb6f8b72e56ca9dc3a3715edb2bce53582279318047a5e4a5"
+        },
+        "counterproof_skipped": "the base ca70d6c52e66 cannot be mounted: Preparing worktree (detached HEAD ca70d6c5)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-21T22:11:36.667Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity none"
+        ],
+        "records": [],
+        "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+        "fitness": [
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T22:24:19.588Z",
+      "detail": {
+        "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-21T22:24:19.588Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity none"
+        ],
+        "records": [],
+        "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-21T22:24:19.790Z"
+    }
+  ],
+  "base": "ca70d6c52e6683bf065260b8a97c0fd599b6d288",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --experimental-test-isolation=none --test --test-name-pattern='Linux stdin' scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f91454e50a5f07ef85b79a86f4b2e48be69f7b876329caffaaad286f22c7e98c",
+      "recorded_at": "2026-12-21T21:58:02.738Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --experimental-test-isolation=none --test --test-name-pattern='Linux stdin' scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:adcd01aad5edbd85261b077a9ef14d73bc925614515ed2bc1f64314b52c4ec88",
+      "recorded_at": "2026-12-21T21:58:33.430Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --experimental-test-isolation=none --test --test-name-pattern='Linux stdin' scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:54333a08ea1b28dcd59f427de6228bdfbcb113af789de056e88376703addc7e0",
+      "recorded_at": "2026-12-21T21:58:48.746Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:30d34d413d4b8dd7932ffe2ff24f69e27c153c4651d3b315ffcb887bf941b3ce",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:11:36.667Z",
+      "tests": 93,
+      "tests_passed": 92,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7a576309a20e6105caa76780a0fc66b92fc4e5a2c1699eaee2058d3ebdf0cd52",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:11:36.667Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:525616d04fffb16efc53d829af1c9e4fd3a66471ff292466f0bd367912bc8fb4",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:11:36.667Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:11:36.667Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ff9bbd9778c0a57b6d19471b70aecde4a2b7c58842741b0e1aeca1c99f77ca65",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:11:36.667Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1bb169ea396225cff49556389afb94068641a1b16993d698c2876f710bfcfb02",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:11:36.667Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:018f075337886f41cd41f1646bd566a6c710c4752de01f86e43d46700bd4e611",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:11:36.667Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:05f675827e8b51555172e6bec23986326b3ca23021ca1c17618f20ba32851943",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:11:36.667Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2b13e311c4a6c86b84c2ae84c8a78d2b1069fd32e1f4e285a684018939f01de2",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:24:19.588Z",
+      "tests": 5704,
+      "tests_passed": 5698,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:40f4ffbac031c1da0c2252393b61bbe4755b32aec22e85fbba30178fa845139c",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:24:19.588Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1f18705905c5a6294eae734ac2ddb865fbf66c3e1c744bd3beabb514b4df7584",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:24:19.588Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:24:19.588Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f98b81f5b77abd6b2a1c026c49873a68325525f8b9f7f9de082690bc73f3d461",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:24:19.588Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0eca004a78da5e85431c4e4ee46a04bed60c76aa95d22a5e60026ca81ff9499a",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:24:19.588Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bdb9b0e3f193cdc40c86d175eb93ffcbc5145d4a6bcebf6149a12f2800297788",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:24:19.588Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9a6971e6cc05956d870db750432d2ec7d05d256f81763d16b10ce1a8e7ce53ef",
+      "tree": "sha256:91ac65dad227bbf8a7e167aa0f7009f6592a320b33589c8a1f2faca88e74c2d5",
+      "recorded_at": "2026-12-21T22:24:19.588Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-21T22:24:19.790Z"
+}
