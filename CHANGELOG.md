@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.220.2] - 2026-12-21
+
 ### Fixed
-- E1.175. Rechazar como evidencia los checks sin pruebas ejecutadas o con todas omitidas. (empty-check-not-evidence)
+- **Pruebas vacías en IDD** (empty-check-not-evidence, E1.175). `ospec check` rechaza como evidencia los resúmenes vacíos de Node, Go, Jest, Vitest, Cargo y Mocha, incluidos los de Node con cero pruebas aprobadas y alguna omitida.
+- El CLI lee la salida completa para que un paquete vacío al final no invalide las pruebas que ejecutaron otros paquetes.
+- Si identifica una orden de pruebas sin recuento reconocible, `ospec close` avisa y permite el cierre. Los checks de lint y build siguen siendo válidos.
+
+**Verificación directa**: `node scripts/check.js` (5650 tests pasando, 0 fallos y 6 omitidos), compatibilidad de estado, pruebas sin red y controles de Go.
 
 ## [2.220.1] - 2026-12-21
 
