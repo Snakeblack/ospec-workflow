@@ -7,13 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.220.3] - 2026-12-21
+
 ### Changed
-- Adelantar la recuperación del worker en Codex Linux y la evaluación de Bun antes de E1.176. (worker-bun-roadmap)
-- Registrar el aislamiento de las pruebas del CLI y el diagnóstico de permisos antes de reintentar el lote automático. (auto-retry-roadmap)
-- E1.206. Aislar las pruebas del CLI de la sesión automática heredada. (auto-cli-test-env)
+- **Prioridad del roadmap** (worker-bun-roadmap, auto-retry-roadmap). Se adelanta la recuperación del worker en Codex Linux (E1.204) y la evaluación de Bun (E1.205) antes de E1.176, y se registran los bloqueos del modo automático (E1.206 y E1.207) antes de reintentar el lote.
+- **Aislamiento de pruebas del CLI** (auto-cli-test-env, E1.206). El helper de pruebas limpia `OSPEC_AUTO_RUN`, `OSPEC_AUTO_SESSION` y `OSPEC_AUTO_ALLOW` del entorno heredado, manteniendo el entorno explícito en `ospecWith` para verificar el rechazo `run-active`.
 
 ### Fixed
-- E1.207. Evitar permisos por menciones de apagado y por ejemplos de credenciales en nombres de pruebas. (auto-permission-diagnostics)
+- **Diagnósticos y permisos en modo automático** (auto-permission-diagnostics, E1.207). En Node y Go, en una secuencia de `ospec signals` con asignaciones previas simples y diagnósticos acotados (`sed -n`, `rg`, `node -p process.execPath`), el lector de argumentos de texto excluye solo la palabra `shutdown` dentro de un literal entrecomillado de `--decision` y rechaza asignaciones de entorno prefijadas sin comillas delante del comando; las órdenes de apagado ejecutables, las sustituciones y las opciones o programas fuera de lista conservan su petición de aprobación.
+- **Títulos neutros en pruebas del escáner de secretos**. `scripts/hooks/lib/secret-scan.test.js` usa índices neutros en lugar de muestras literales de credenciales en los nombres de las pruebas, permitiendo consultar logs de prueba inocuos mientras el escáner mantiene la detección íntegra sobre el log completo.
+
+**Verificación directa**: `node scripts/check.js` (5659 tests pasando, 0 fallos y 6 omitidos), revisión de confianza aprobada con corrección acotada validada (`ev-5` y `ev-6`), comprobaciones de arquitectura, puerta de Go (`gofmt`, `go vet`, `go test`) y comprobación de publicación con `node scripts/check.js --release 87a598611b5b7b1e2c878c6044cb8d3ceaec3a2d`.
 
 ## [2.220.2] - 2026-12-21
 
