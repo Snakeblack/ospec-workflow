@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.220.5, 2026-12-21.
+> **Versión de referencia:** v2.221.0, 2026-12-21.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -317,7 +317,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.193** | `context-budget-listings` (el presupuesto de contexto mide también el listado de agentes y da un techo absoluto al de skills; detrás de E1.192) | feature |
 | `pending` | **E1.194** | `guard-small-fixes` (los defectos pequeños de la auditoría del 2026-12-19: una URI `file:///` se queda sin el examen de secretos por contenido, el guard no lee el `cwd` de la llamada, el CLI lanzado desde una subcarpeta la toma como raíz, la guía de tests no nombra propiedad ni diferencial, y la regla de codificación pasa a un aviso de `ospec check`; detrás de E1.193) | bugfix |
 | `pending` | **E1.195** | `repo-own-setup` (el setup del propio repositorio: el orden de entrega sale de `AGENTS.md`, el gate de Go deja evidencia, `check.js` exige `claude` en el CI y no para en el primer fallo, y el router de proyecto queda commiteado; cierra el bloque F) | refactor |
-| `pending` | **E1.196** | `delegation-outcomes` (bloque G, separar ejecución, resultado y evidencia en los siete targets, tras E1.176) | contrato |
+| `done` | **E1.196** | [`delegation-outcomes`](#resiliencia-de-las-delegaciones) (bloque G, separar ejecución, resultado y evidencia en los siete targets, tras E1.176) | contrato |
 | `pending` | **E1.197** | `host-capability-report` (distinguir capacidad declarada, observada y comprobada para la operación) | feature |
 | `pending` | **E1.198** | `delegation-recovery` (reconciliar el trabajo al reanudar sin duplicar operaciones) | feature |
 | `pending` | **E1.199** | `incomplete-review-lifecycle` (representar la cobertura pendiente sin aprobar ni reiniciar el linaje) | feature |
@@ -377,12 +377,12 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.196 `delegation-outcomes`](#resiliencia-de-las-delegaciones). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.197 `host-capability-report`](#resiliencia-de-las-delegaciones). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
-4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
+4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 resuelto. E1.197 → E1.198 → E1.199 → E1.200.
 5. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
@@ -3378,8 +3378,8 @@ El [análisis de las delegaciones](../analysis/2026-12-20-resiliencia-del-harnes
 ### E1.196 — `delegation-outcomes`
 
 - **Orden y garantía.** Abre G tras E1.176. Solo el CLI decide si un resultado satisface una obligación.
-- **Alcance.** Acordar un vocabulario común que distinga etapa y desenlace del proceso, integridad del resultado y estado de la evidencia. Registrar la causa observable y admitir que se desconozca. Definir la compatibilidad con los registros anteriores.
-- **Hecho cuando** el mismo corpus distingue un rol que no arrancó, un proceso en curso, un proceso terminado con cobertura parcial, un resultado válido pendiente de registro y una operación de desenlace desconocido. Ninguno equivale por sí mismo a una aprobación.
+- **Contrato.** La [proyección común](../../scripts/lib/delegation-outcomes.js) separa etapa, proceso, código de causa, integridad del resultado y evidencia. Con una revisión, el JSON de `next` y `status` incluye `review_outcome`. Los datos ausentes se mantienen como `unknown` sin reescribir registros. Solo cuenta la evidencia vigente del candidato.
+- **Comprobación.** El [corpus local](../../scripts/lib/delegation-outcomes.test.js) distingue en los siete paquetes generados el fallo previo al arranque, el proceso en curso, la cobertura parcial con salida cero, el resultado válido pendiente de registro y el desenlace desconocido. Ninguno concede aprobación. Las observaciones en vivo de cada host se estudian en E1.197.
 
 ### E1.197 — `host-capability-report`
 

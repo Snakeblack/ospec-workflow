@@ -145,6 +145,19 @@ Read `ospec next` again and verify the condition. A confirmed pre-launch
 block allows the first dispatch of the pending request once permitted.
 Keep the same review, evidence and limits.
 
+## Interpreting a delegation
+
+Report the stage, process, cause code and result separately on every host.
+Use `unknown` for anything the host cannot establish. A completed process
+can return an incomplete report. A complete reply can still await registration.
+Neither a receipt nor a pending request establishes what the role covered.
+
+For an existing review, read `review_outcome` from `ospec next --change <id> --json`
+or `ospec status --json`. IDD projects the evidence for the current candidate.
+Host observations do not persist in that view. Keep partial reports out of
+`ospec review record` and `ospec review validate`. Never infer approval or
+permission to retry from the outcome.
+
 ## What stays with you
 
 The intent and its open facts (rules 1 to 4), every gate and the user's

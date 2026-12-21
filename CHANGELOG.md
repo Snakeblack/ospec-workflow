@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.221.0] - 2026-12-21
+
+### Added
+- **Resultados de las delegaciones** (delegation-outcomes, E1.196). Los siete paquetes distinguen la etapa, el estado del proceso, la causa observable y la integridad del informe. Un proceso que termina con cobertura parcial deja la revisión pendiente.
+- En cambios con revisión, `ospec next --json` y `ospec status --json` muestran `review_outcome` con la evidencia del candidato actual. Los datos ausentes se muestran como `unknown` sin modificar registros antiguos.
+
+**Verificación directa**: `node scripts/check.js` (5677 tests pasando, 0 fallos y 6 omitidos).
+
 ## [2.220.5] - 2026-12-21
 
 ### Changed

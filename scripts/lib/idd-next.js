@@ -10,6 +10,7 @@ const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, featureCommand, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
 const { classifyPath } = require("./idd-signals.js");
+const { delegationOutcome } = require("./delegation-outcomes.js");
 
 // Order in which pending obligations are worked: evidence produced while
 // building comes first, checks run on the finished diff, and the living
@@ -495,6 +496,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   // resolves them from disk; knowledge_refs keeps its meaning.
   const handOff = delegationOf(state, nextStep, { delegation, workerFloor, diffSize, workerProfile });
   if (handOff) result.delegation = handOff;
+  if (state.reviews?.length) result.review_outcome = delegationOutcome({}, state);
   if (knowledge) {
     result.references = knowledge.references;
     result.warnings = knowledge.warnings;
@@ -590,6 +592,7 @@ function statusOf(states) {
       kind: state.intent.kind,
       risk: riskOf(state),
       summary: state.intent.summary,
+      ...(state.reviews?.length ? { review_outcome: delegationOutcome({}, state) } : {}),
       signals: state.signals.map((signal) => signal.id),
       obligations: {
         pending: idsWithStatus(state, "pending"),

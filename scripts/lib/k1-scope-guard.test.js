@@ -174,6 +174,9 @@ const SUCCESSOR_K2_EXACT = new Set([
   "scripts/lib/idd-sinks.test.js",
   "scripts/lib/idd-workspace.js",
   "scripts/lib/idd-workspace.test.js",
+  // E1.196 Clasificación de resultados de las delegaciones.
+  "scripts/lib/delegation-outcomes.js",
+  "scripts/lib/delegation-outcomes.test.js",
   // E1.204 Entrada de Git compartida con la sonda del worker en Linux.
   "scripts/lib/git-stdin.js",
   // E1.4 (0) IDD configuration in idd/config.yaml, outside openspec/ (roadmap harness-evolution).

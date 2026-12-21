@@ -140,74 +140,18 @@ function roleFailure(child) {
   return state + " (execution): " + reason + ". " + stop;
 }
 
-function validReport(role, text) {
-  const worker = role === "idd-worker";
-  const required = worker ? ["status", "next", "files", "risks"]
-    : ["kind", "ambiguity", "paths", "cites", "open facts", "out of scope"];
-  const fields = new Map();
-  let current;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim().replace(/^(?:[-+*]|\d+[.)]|#{1,6})\s+/, "")
-      .replace(/[*_`]+/g, (marks, index, input) =>
-        index && /\w/.test(input[index - 1]) && /\w/.test(input[index + marks.length] || "") ? marks : "").replace(/\s+/g, " ").trim();
-    const [label, ...rest] = line.split(":");
-    const key = label.trim().toLowerCase();
-    if (required.includes(key)) {
-      if (fields.has(key)) return false;
-      current = key;
-      fields.set(key, rest.join(":").trim());
-    } else if (current && !fields.get(current)) {
-      fields.set(current, line);
-    }
-  }
-  return required.every(key => fields.get(key)) && (worker
-    ? /^(built|review|gate|stuck)$/.test(fields.get("status"))
-    : /^(bug|feature|refactor|docs)(?:$|[\s,.:;—-])/.test(fields.get("kind")));
-}
-
-const nonempty = value => typeof value === "string" && value.trim().length > 0;
-const citation = value => nonempty(value) && /^.+:[1-9]\d*(?:-[1-9]\d*)?$/.test(value);
-const list = (value, valid) => Array.isArray(value) && value.length > 0 && value.every(valid);
-
-function validReview(role, result) {
-  if (role === "review-change") {
-    const { validateRouterDecision } = require("./scripts/lib/review-dimensions.js");
-    return result?.status === "success" && Array.isArray(result.artifacts) && !result.artifacts.length &&
-      ["executive_summary", "next_recommended", "risks", "skill_resolution"].every(key => nonempty(result[key])) &&
-      validateRouterDecision(result.decision).valid && !Object.hasOwn(result.decision, "resolution");
-  }
-  // IDD checks identity, cited lines, coverage and the frozen finding IDs.
-  if (!nonempty(result?.request_digest) || !/^sha256:[a-f0-9]{64}$/.test(result.request_digest) ||
-      !list(result.reviewed, entry => nonempty(entry?.path) && list(entry.cites, citation))) return false;
-  if (role === "review-correction") {
-    return list(result.outcomes, item => nonempty(item?.id) && ["resolved", "unresolved"].includes(item.status)) &&
-      typeof result.regression?.detected === "boolean" && list(result.regression.evidence, value => nonempty(value) && value.length <= 500) &&
-      (result.follow_ups === undefined || (Array.isArray(result.follow_ups) && result.follow_ups.every(item =>
-        ["trust", "runtime", "evolution", "efficiency"].includes(item?.owner) && nonempty(item.summary) && item.summary.length <= 500)));
-  }
-  return Array.isArray(result.findings) && result.findings.every(item =>
-    ["BLOCKER", "CRITICAL", "WARNING", "SUGGESTION"].includes(item?.severity) &&
-    nonempty(item.summary) && item.summary.length <= 1000 &&
-    nonempty(item.acceptance_criteria) && item.acceptance_criteria.length <= 1000 &&
-    (!["BLOCKER", "CRITICAL"].includes(item.severity) || citation(item.location)));
-}
-
 function resultFailure(role, stdout) {
-  const text = stdout.toString("utf8").trim();
-  if (!text) return "Role returned an empty result";
-  if (["review-trust", "review-correction"].includes(role) && /^Incomplete trust review\b/.test(text)) {
-    console.error(text);
+  const { delegationOutcome } = require("./scripts/lib/delegation-outcomes.js");
+  const output = stdout.toString("utf8").trim();
+  const partial = ["review-trust", "review-correction"].includes(role) && /^Incomplete trust review\b/.test(output);
+  const outcome = delegationOutcome({ role, stage: "result", process: "completed", output, partial });
+  if (outcome.result === "complete") return null;
+  if (outcome.result === "absent") return "Role returned an empty result";
+  if (outcome.result === "incomplete") {
+    console.error(output);
     return "Partial trust review. Leave the review pending. Do not retry";
   }
-  const malformed = "Role returned a malformed result";
-  if (role.startsWith("idd-")) return validReport(role, text) ? null : malformed;
-  let result;
-  try {
-    result = JSON.parse(text);
-  } catch {
-    return malformed;
-  }
-  return validReview(role, result) ? null : malformed;
+  return "Role returned a malformed result";
 }
 
 let stage = "setup";
