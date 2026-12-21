@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Registrar el aislamiento de las pruebas del CLI y el diagnóstico de permisos antes de reintentar el lote automático. (auto-retry-roadmap)
 - E1.206. Aislar las pruebas del CLI de la sesión automática heredada. (auto-cli-test-env)
 
+### Fixed
+- E1.207. Evitar permisos por menciones de apagado y por ejemplos de credenciales en nombres de pruebas. (auto-permission-diagnostics)
+
 ## [2.220.2] - 2026-12-21
 
 ### Fixed

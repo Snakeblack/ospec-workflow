@@ -279,6 +279,26 @@ test("[REQ-idd-031] a run recorded before --effort keeps its schema and resumes 
   assert.equal(readRun(root, blocked.id).schema, "ospec-auto-run/v1");
 });
 
+test("[REQ-idd-031] decision and log diagnostics finish an automatic run without a permission block", { skip: process.platform === "win32" }, async (t) => {
+  const { root } = runProject(t);
+  const { cases } = require("../../internal/testdata/auto-permission/cases.json");
+  const host = scriptedHost([
+    ({ root: cwd, vars }) => {
+      session(cwd, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+      for (const name of ["diagnostics literal decision", "diagnostics test log"]) {
+        const entry = cases.find((item) => item.name === name);
+        if (entry.log) writeFile(cwd, "run-5.log", entry.log);
+        assert.equal(guard(cwd, vars, JSON.parse(entry.stdin).tool_input.command), "");
+      }
+      writeFile(cwd, "src/pages.txt", "2");
+      closeChange(cwd, "fix-readme");
+    },
+  ]);
+  const run = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host) });
+  assert.equal(run.status, "done");
+  assert.equal(host.vars[0].OSPEC_AUTO_ALLOW, undefined);
+});
+
 test("[REQ-idd-031] a call ospec's guard stops blocks the run at permission; --allow approves exactly that call for the next turn and --answer alone declines it", async (t) => {
   const { root } = runProject(t);
   const decisions = [];

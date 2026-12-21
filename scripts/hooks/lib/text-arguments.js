@@ -409,6 +409,58 @@ function gitWords(rest, resolve) {
   return GIT_COMMANDS.has(sub.value) ? { kind: PRINTABLE, words } : null;
 }
 
+// E1.207. A narrower fallback for a decision followed by diagnostics. Never
+// add sed or node to the general companions: both can run arbitrary code.
+function diagnosticDecision(text, segments) {
+  if (!text.includes("--decision")) return text;
+  const bindings = new Map();
+  const raw = (word) => text.slice(word.start, word.end);
+  const resolve = (word) => {
+    if (word.plain) return word.value;
+    const match = /^"\$([A-Z]{1,2}|OSPEC)(\/bin\/(?:ospec|node))?"$/.exec(raw(word));
+    if (!match || !bindings.has(match[1])) return null;
+    return bindings.get(match[1]) + (match[2] || "");
+  };
+  let decision;
+  for (const { words, end, redirected, piped } of segments) {
+    if (redirected || piped || !["", ";", "\n"].includes(end)) return text;
+    const [first, ...args] = words;
+    const assignment = /^([A-Z]{1,2}|OSPEC)=/.exec(raw(first));
+    if (!decision && assignment && !args.length) {
+      const name = assignment[1];
+      if (bindings.has(name)) return text;
+      const value = resolve({ ...first, start: first.start + name.length + 1, value: first.value.slice(name.length + 1) });
+      if (!value || !PLAIN_VALUE.test(value)) return text;
+      bindings.set(name, value);
+      continue;
+    }
+    const assigned = ASSIGNED_NAME.exec(first.value);
+    if (assigned && (first.unquoted < 0 || first.unquoted >= assigned[0].length)) return text;
+    const program = resolve(first);
+    if (!program) return text;
+    if (!decision) {
+      if (baseName(program) !== "ospec" || raw(args[0] || first) !== "signals") return text;
+      for (let i = 1; i < args.length; i += 2) {
+        const flag = raw(args[i]);
+        const value = args[i + 1];
+        if (!value) return text;
+        if (flag === "--decision" && !decision && value.plain && /^('[^']*'|"[^"]*")$/.test(raw(value))) decision = value;
+        else if (!["--change", "--path"].includes(flag) || !PLAIN_VALUE.test(resolve(value) || "")) return text;
+      }
+      if (!decision) return text;
+      continue;
+    }
+    if (!args.every((word) => word.plain)) return text;
+    const values = args.map((word) => word.value);
+    if (program === "sed" && values.length === 3 && values[0] === "-n" && /^\d+(,\d+)?p$/.test(values[1]) && !values[2].startsWith("-")) continue;
+    if (program === "rg" && searchWords(args)) continue;
+    if (baseName(program) === "node" && values.length === 2 && values[0] === "-p" && values[1] === "process.execPath") continue;
+    return text;
+  }
+  if (!decision) return text;
+  return text.slice(0, decision.start) + raw(decision).replace(/\bshutdown\b/gi, "_") + text.slice(decision.end);
+}
+
 /**
  * A command line with each text it only carries replaced by `_`, or as
  * written when the reader is not sure about it, one of its pipes feeds a
@@ -461,7 +513,7 @@ function withoutTextArguments(text) {
       continue;
     }
     const found = textWords(words, resolve);
-    if (!found) return text;
+    if (!found) return diagnosticDecision(text, line.segments);
     // What an agent writes, or its answer in a file, may be what a later
     // command runs, and a command in the background may run after it.
     if (agent && !(words[0].plain && AFTER_AGENT.has(words[0].value))) return text;

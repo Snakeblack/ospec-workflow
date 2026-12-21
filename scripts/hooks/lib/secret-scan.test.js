@@ -175,8 +175,10 @@ const GENERIC_TRUE_POSITIVES = [
   'SECRET' + '="deploy-secret-value"',
 ];
 
-for (const sample of GENERIC_TRUE_POSITIVES) {
-  test(`scanContentForSecrets: credencial genérica → matched: ${sample}`, () => {
+for (const [index, sample] of GENERIC_TRUE_POSITIVES.entries()) {
+  const title = `scanContentForSecrets: credencial genérica ${index + 1}`;
+  test(title, () => {
+    assert.equal(scanContentForSecrets(title).matched, false, "el título debe poder leerse en el log");
     const result = scanContentForSecrets(sample);
     assert.equal(result.matched, true, sample);
     assert.equal(result.patternId, "generic-credential");
