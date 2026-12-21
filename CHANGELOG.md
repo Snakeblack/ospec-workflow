@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Adelantar la recuperación del worker en Codex Linux y la evaluación de Bun antes de E1.176. (worker-bun-roadmap)
+
 ## [2.220.2] - 2026-12-21
 
 ### Fixed

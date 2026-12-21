@@ -1,0 +1,87 @@
+{
+  "schema": "idd-state/v1",
+  "change": "worker-bun-roadmap",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ok adelanta los dos cambios que empezaremos en la sihuiente sesion",
+    "requested_at": "2026-12-21T08:27:38.893Z",
+    "kind": "docs",
+    "summary": "Adelantar la recuperación del worker en Codex Linux y la evaluación de Bun antes de E1.176.",
+    "acceptance": "El roadmap marca E1.204 como siguiente y sitúa E1.205 antes de E1.176, ambos pendientes y con criterios de verificación. La implementación queda para la siguiente sesión."
+  },
+  "facts": {
+    "basis": "El usuario confirmó la propuesta de E1.204 y E1.205, en ese orden, y pospuso su ejecución."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1591
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T08:34:28.856Z",
+      "detail": {
+        "tree": "sha256:0b1ddbc19fba73d9811da1505d6d130dc502cdf8582b8c74f65dbac2b7fd6a95",
+        "runs": [
+          "run-2"
+        ]
+      }
+    }
+  ],
+  "base": "f2d7e4b6def4ab42beadb0350bce4b5fc70f1244",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2d6872293d5cb5d7076caf943fd509ac0ec343a5d784a9d975ac75a9f9a5dad7",
+      "tree": "sha256:93afa418aafa9910cb09a0cfd700f6df20d3562c0e07257804cade1b22a10f0d",
+      "recorded_at": "2026-12-21T08:32:12.046Z",
+      "tests": 5656,
+      "tests_passed": 5650,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:256dc36f041e82be8face2fa9cf8a74848f3af6d7af6f632c1198b0704b512d0",
+      "tree": "sha256:0b1ddbc19fba73d9811da1505d6d130dc502cdf8582b8c74f65dbac2b7fd6a95",
+      "recorded_at": "2026-12-21T08:34:28.856Z",
+      "tests": 5656,
+      "tests_passed": 5650,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-21T08:34:28.942Z"
+}
