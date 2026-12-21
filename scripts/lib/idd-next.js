@@ -11,7 +11,7 @@ const { COVERAGE_RULES, featureCommand, projectCategories, recordedCoverageArgs,
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
 const { classifyPath } = require("./idd-signals.js");
 const { delegationOutcome, reconcileDelegation } = require("./delegation-outcomes.js");
-const { reviewDelegation, trustReason } = require("./idd-review.js");
+const { incompleteReview, reviewDelegation, trustReason } = require("./idd-review.js");
 
 // Order in which pending obligations are worked: evidence produced while
 // building comes first, checks run on the finished diff, and the living
@@ -422,6 +422,12 @@ const REFACTOR_CHECK = {
   recheck: "Run this check on the edited tree before closing.",
 };
 
+function reviewOutcome(state) {
+  const incomplete = incompleteReview(state);
+  const outcome = delegationOutcome({ partial: Boolean(incomplete) }, state);
+  return incomplete ? { ...outcome, incomplete } : outcome;
+}
+
 function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize, workerProfile, refactorPhase } = {}) {
   const pending = state.obligations
     .filter((obligation) => obligation.status === "pending")
@@ -455,7 +461,8 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     nextStep.command = obligationCommand(state, pending[0].id, pending);
     if (nextStep.obligation === "trust-review" && state.reviews?.length) {
       if (reviewDelegation(state)?.pending) {
-        nextStep.how = "On resume, use ospec next --reconcile as references/delegation.md says before acting on the existing request.";
+        nextStep.how = incompleteReview(state) ? trustReason(state)
+          : "On resume, use ospec next --reconcile as references/delegation.md says before acting on the existing request.";
         nextStep.command = `ospec next --change ${state.change} --reconcile '<json>' --json`;
       } else {
         nextStep.how = trustReason(state);
@@ -506,7 +513,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   // resolves them from disk; knowledge_refs keeps its meaning.
   const handOff = delegationOf(state, nextStep, { delegation, workerFloor, diffSize, workerProfile });
   if (handOff) result.delegation = handOff;
-  if (state.reviews?.length) result.review_outcome = delegationOutcome({}, state);
+  if (state.reviews?.length) result.review_outcome = reviewOutcome(state);
   if (knowledge) {
     result.references = knowledge.references;
     result.warnings = knowledge.warnings;
@@ -544,8 +551,9 @@ function reconcileNext(next, state, observation, workspace) {
   }
   const { delegation, ...view } = next;
   if (!["fallback", "already-recorded"].includes(recovery.action)) {
+    const execution = state && incompleteReview(state) ? " --execution-id <id>" : "";
     const command = recovery.action === "first-dispatch" ? `ospec review start --change ${state.change}`
-      : ["record", "validate"].includes(recovery.action) ? `ospec review ${recovery.action} --change ${state.change} --result @<file>`
+      : ["record", "validate"].includes(recovery.action) ? `ospec review ${recovery.action} --change ${state.change} --result @<file>${execution}`
         : null;
     view.next_step = { action: "reconcile-delegation", command };
   }
@@ -620,7 +628,7 @@ function statusOf(states) {
       kind: state.intent.kind,
       risk: riskOf(state),
       summary: state.intent.summary,
-      ...(state.reviews?.length ? { review_outcome: delegationOutcome({}, state) } : {}),
+      ...(state.reviews?.length ? { review_outcome: reviewOutcome(state) } : {}),
       signals: state.signals.map((signal) => signal.id),
       obligations: {
         pending: idsWithStatus(state, "pending"),

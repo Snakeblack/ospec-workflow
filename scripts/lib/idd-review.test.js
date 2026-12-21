@@ -16,6 +16,8 @@ const {
   buildCandidate,
   correctTrustReview,
   currentReview,
+  incompleteReview,
+  recordIncompleteReview,
   recordTrustFindings,
   reviewedTree,
   settleReviewFreshness,
@@ -520,6 +522,103 @@ function correctAdvisory(state, overrides = {}) {
 function validate(state, result, extra = {}) {
   return validateTrustCorrection(state, { result, recordedAt: AT, lineCount, ...extra });
 }
+
+function partial(request, overrides = {}) {
+  return { role: request.reviewer || request.validator, request_digest: request.request_digest,
+    cause: "host limit", verified: ["expiry at src/auth/tokens.js:2"], pending: ["revocation"], ...overrides };
+}
+
+test("partial coverage binds one pending request and never freezes a verdict", () => {
+  const { state, request } = startTrustReview(openAuth(), { candidate: candidate() });
+  const complete = answer(state, []);
+  const mark = (overrides, current = state) => recordIncompleteReview(current, { result: partial(request, overrides), recordedAt: AT });
+  for (const fields of [{ role: "review-correction" }, { request_digest: "other" }, { cause: "" },
+    { pending: [] }, { pending: ["one\ntwo"] }, { verified: ["x".repeat(501)] }, { findings: [] }]) {
+    assertCode(() => mark(fields), "review-refused");
+  }
+  const marked = mark({ verified: [], cause: TOKEN, pending: [PASSWORD] }).state;
+  const entry = incompleteReview(marked);
+  assert.deepStrictEqual(entry.verified, []);
+  assert.match(entry.cause, /REDACTED/);
+  assert.match(entry.pending[0], /REDACTED/);
+  assert.deepStrictEqual(marked.reviews, state.reviews);
+  assert.deepStrictEqual(marked.evidence, state.evidence);
+  assertCode(() => mark({}, marked), "review-refused");
+  assertCode(() => recordTrustFindings(marked, { result: complete, recordedAt: AT, lineCount, tree: entry.candidate_tree,
+    executionId: "unknown", receiptFor: receiptOf("review-trust", complete) }), "review-refused");
+  valid(marked);
+  for (const entries of [[entry, entry], [{ ...entry, generation: 2 }], [{ ...entry, candidate_tree: "other" }],
+    [{ ...entry, pending: [] }], [{ ...entry, role: "review-correction" }], [{ ...entry, request_digest: "bad" }]]) {
+    assert.strictEqual(validateState({ ...marked, incomplete_reviews: entries }).ok, false);
+  }
+});
+
+for (const advisory of [false, true]) {
+  test(`partial ${advisory ? "advisory" : "blocking"} validation keeps the spent correction, IDs and attempts`, () => {
+    const started = startTrustReview(openAuth(), { candidate: candidate() });
+    const recorded = record(started.state, [advisory ? ADVICE : BLOCKER]).state;
+    const fix = advisory ? correctAdvisory(recorded) : correct(recorded);
+    const executionId = "validation-run";
+    const marked = recordIncompleteReview(fix.state, { result: partial(fix.validate), executionId, recordedAt: AT }).state;
+    valid(marked);
+    assert.deepStrictEqual(marked.reviews, fix.state.reviews);
+    assert.deepStrictEqual(marked.advisory_corrections, fix.state.advisory_corrections);
+    assert.deepStrictEqual(marked.evidence, fix.state.evidence);
+    assert.strictEqual(reviewedTree(marked), CORRECTED);
+    assert.strictEqual(incompleteReview(marked).request_digest, fix.validate.request_digest);
+    for (const reviewedChanged of [true, false]) {
+      assert.deepStrictEqual(settleReviewFreshness(marked, { reviewedChanged }), marked);
+    }
+    assertCode(() => correct(marked), "review-refused");
+    assertCode(() => startTrustReview(marked, { candidate: candidate(CORRECTED), reviewedChanged: false }), "review-refused");
+    const reply = verdict(fix.validate, "resolved");
+    const recovery = { tree: CORRECTED, executionId };
+    for (const overrides of [{ executionId: "replacement" }, { tree: "old" }, { executionId: undefined },
+      { receiptFor: receiptOf("review-trust", reply) }, { receiptFor: receiptOf("review-correction", verdict(fix.validate, "unresolved")) }]) {
+      assertCode(() => validate(marked, reply, { ...recovery, ...overrides }), "review-refused");
+    }
+    assertCode(() => validate(marked, { ...reply, outcomes: [] }, recovery), "review-refused");
+    for (const status of ["resolved", "unresolved"]) {
+      const result = verdict(fix.validate, status);
+      const recovered = validate(marked, result, { ...recovery, receiptFor: receiptOf("review-correction", result) }).state;
+      assert.strictEqual(obligation(recovered).status, status === "resolved" ? "satisfied" : "pending");
+      assert.strictEqual(incompleteReview(recovered), null);
+      assert.deepStrictEqual(recovered.incomplete_reviews, marked.incomplete_reviews);
+      assertCode(() => validate(recovered, result, recovery), "review-refused");
+      valid(recovered);
+    }
+    const successor = startTrustReview(marked, { candidate: candidate("e".repeat(40), "3".repeat(40)), reviewedChanged: true });
+    assert.strictEqual(successor.request.generation, 2);
+    assert.strictEqual(successor.state.reviews[0].status, advisory ? "approved" : "invalidated");
+    assert.deepStrictEqual(successor.state.advisory_corrections, marked.advisory_corrections);
+    if (!advisory) assert.deepStrictEqual(successor.request.predecessor_findings.map(item => item.id), fix.validate.finding_ids);
+    assert.strictEqual(incompleteReview(successor.state), null);
+    assertCode(() => validate(successor.state, reply, recovery), "review-refused");
+    valid(successor.state);
+  });
+}
+
+test("a successor to a partial review needs changed code and consumes the normal budget", () => {
+  let state = openAuth();
+  for (let generation = 1; generation <= MAX_REVIEWS; generation++) {
+    const started = startTrustReview(state, { candidate: candidate(String(generation).repeat(40)), reviewedChanged: true });
+    assert.strictEqual(started.request.generation, generation);
+    if (generation > 1) {
+      assert.strictEqual(started.state.reviews.at(-2).status, "invalidated");
+      assert.strictEqual(currentReview(started.state).predecessor_lineage_id, currentReview(state).lineage_id);
+    }
+    state = recordIncompleteReview(started.state, { recordedAt: AT, result: partial(started.request) }).state;
+    assert.strictEqual(state.incomplete_reviews.length, generation);
+    assertCode(() => startTrustReview(state, { candidate: candidate(), reviewedChanged: false }), "review-refused");
+    valid(state);
+  }
+  assert.deepStrictEqual(settleReviewFreshness(state, { reviewedChanged: false }), state);
+  assertCode(() => startTrustReview(state, { candidate: candidate(), reviewedChanged: true }), "review-limit");
+  const checked = settleReviewFreshness(state, { reviewedChanged: true });
+  assert.deepStrictEqual(checked.gates.map(gate => gate.id), ["review-limit"]);
+  assert.deepStrictEqual(settleReviewFreshness(checked, { reviewedChanged: true }), checked);
+  assert.deepStrictEqual(checked.reviews, state.reviews);
+});
 
 test("an approved review corrects its advisory findings with one bounded correction, without a successor", () => {
   const changed = approvedThenChanged();

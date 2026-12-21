@@ -154,9 +154,39 @@ Neither a receipt nor a pending request establishes what the role covered.
 
 For an existing review, read `review_outcome` from `ospec next --change <id> --json`
 or `ospec status --json`. IDD projects the evidence for the current candidate.
-Host observations do not persist in that view. Keep partial reports out of
-`ospec review record` and `ospec review validate`. Never infer approval or
-permission to retry from the outcome.
+Reconciliation is read-only. Never infer approval or permission to retry
+from the outcome.
+
+### Partial review or validation
+
+Show the verified and pending checks to the user. Keep partial reports out
+of `ospec review record` and `ospec review validate`. Before handing off,
+record a summary with
+`ospec review incomplete --change <id> --result @<file> --execution-id <id>`.
+Use the original host execution identifier. Omit the flag if unknown.
+Keep the file outside the tree. Include only these fields, for example
+
+```json
+{
+  "role": "review-trust",
+  "request_digest": "<original request digest>",
+  "cause": "Host limited coverage",
+  "verified": ["Expiry at policy.js:12"],
+  "pending": ["Revocation"]
+}
+```
+
+Use `review-correction` for validation. Keep the frozen IDs in the checks.
+Use one line per entry and for the cause, up to 500 characters each.
+Include a reference for each verified check. Use an empty verified list
+if none were verified. Never include code, credentials or logs.
+
+While `review_outcome.incomplete` is present, never repeat the request or
+replace its reviewer. Reconcile only an intact reply recovered from that
+execution. Include the same `execution_id` in the observation and use
+`--execution-id` on submission. Without that identity recovery is blocked.
+Only changed reviewed code and available budget allow `ospec review start`
+to open a successor.
 
 ## Resuming an interrupted delegation
 
@@ -172,7 +202,8 @@ pre-launch block include `first_dispatch: true` only if no dispatch took
 place and `authorized: true` only after checking current permission.
 For a completed reply use stage `result` or `registration` and pass the
 unchanged JSON separately via `--result @<file>` outside the work tree.
-Mark partial coverage with `partial: true` and omit the report.
+For a read-only query about partial coverage use `partial: true` and omit
+the report. This does not save the summary described above.
 
 Respect pauses and gates first. Follow `recovery.action` for this read only.
 

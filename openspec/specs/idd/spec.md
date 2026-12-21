@@ -116,7 +116,8 @@ superseded, the `record` that does it),
 REQ-idd-022: one per declared reference, with its `kind`, `id`, `evidence` and
 `recorded_at`), `runs` (each
 CLI-observed execution of REQ-idd-014), `reviews` (the trust review
-lineages of REQ-idd-016, oldest first) and `advisory_corrections` (the
+lineages of REQ-idd-016, oldest first), `incomplete_reviews` (the optional
+history of partial coverage by request, REQ-idd-016) and `advisory_corrections` (the
 advisory correction of an approved review, REQ-idd-016: at most one per
 lineage, with its `lineage_id`, `status`, `finding_ids`, `paths`,
 `changed_lines`, `candidate_tree`, `diff_hash`, `recorded_at` and, once
@@ -2442,7 +2443,8 @@ changes against the change's base, the empty tree at a null base so that what
 the change commits stays in it, a digest of their content on both sides and
 the changed line counts, from a snapshot of the working tree that excludes
 the changes and the archive under `idd/`) and return the request for the independent `review-trust` reviewer;
-while a review is in progress it MUST return that review instead.
+while a review is in progress it MUST return that review instead, except
+when partial coverage blocks the request as specified below.
 The request MUST carry a `request_digest` of its lineage, generation,
 candidate tree and paths, and the `result_contract` the result follows. While
 `change.md` exists and its log holds an entry (REQ-idd-004), this request and
@@ -2483,7 +2485,8 @@ the frozen paths or over the line budget, and return the validation request
 for the read-only `review-correction` validator: the frozen IDs, the corrected
 paths, a `request_digest` of the lineage, generation, corrected tree, those
 paths and IDs, and its `result_contract`. `ospec review start` MUST return that
-request again while the correction waits for validation. `ospec review validate`
+request again while the correction waits for validation without a partial
+report. `ospec review validate`
 MUST refuse with `review-refused` a result without that `request_digest` or
 without a `reviewed` entry that cites each corrected path, and no other, in the
 corrected tree (in the reviewed one for a path the correction deletes); it MUST
@@ -2559,7 +2562,7 @@ The request MUST carry those IDs, their severity, summary and acceptance
 criteria as `findings`, the corrected paths, the same `result_contract` and a
 `request_digest` of the lineage, generation, corrected tree, paths and IDs that
 differs from the digest of a blocking validation; `ospec review start` MUST
-return it again while the correction waits, opening no successor.
+return it again while the correction waits without a partial report, opening no successor.
 `ospec review validate` MUST check the result as for a blocking correction: its
 `request_digest`, a `reviewed` entry that cites each corrected path and no
 other, one outcome for each named ID and no other, the regression evidence and
@@ -2573,7 +2576,36 @@ review checks the change. Neither outcome counts toward the 3 reviews, and a
 retry, a check or a close MUST NOT restore the correction. While the current
 review can take its advisory correction for the changes since its candidate,
 or that correction waits for its validation, `ospec check` MUST NOT open
-`review-limit`.
+`review-limit` unless partial coverage blocks validation and the reviewed code changes.
+
+On a partial report the main session MUST use `ospec review incomplete`
+with `--change <id> --result <json>|@<file>` and the observed
+`--execution-id <id>` when available. The summary MUST name the pending
+`role` and `request_digest`, the `cause`, a `verified` list of checks with
+their references (possibly empty) and a nonempty `pending` list. Each
+coverage entry and the cause MUST be a nonblank single line of at most 500
+characters. IDD MUST censor secrets and store one entry per request in
+`incomplete_reviews` with its lineage, generation, candidate tree, time and
+only the digest of the execution identifier when supplied. A partial report
+MUST NOT freeze findings, produce a verdict or evidence, change the lineage,
+restore a correction, consume another attempt or allow closure.
+
+While the marked request is pending, `review_outcome` MUST expose
+`result: incomplete`, `cause: partial-coverage` and the recorded details
+in `incomplete`. Neither `start` nor reconciliation MAY return that request
+for dispatch or substitution. Only a complete reply recovered from the
+original execution MAY answer it. Reconciliation with `execution_id` and
+the locked `record` or `validate` with `--execution-id <id>` MUST both
+match the recorded execution digest and current tree in addition to the
+normal request, coverage and receipt checks. A receipt alone MUST NOT
+establish completeness. Without a known execution identity recovery is blocked.
+
+Only when the reviewed code differs from the marked request's tree and
+the usual limit allows it MAY `start` open a linked successor. It MUST
+invalidate the open predecessor atomically or preserve the already approved
+lineage of an advisory correction. The marker stays in history after recovery
+or succession. With changed code and no reviews left, `check` MUST open
+`review-limit` without restoring any budget.
 
 For a change with a review, `ospec next` and the change in `ospec status`
 MUST expose the same read-only `review_outcome` in JSON. The shared delegation
@@ -2633,6 +2665,21 @@ ordinary step resumes after registration or for a main-session fallback.
 - THEN the process is `completed`, the result `incomplete` and the evidence `pending`
 - AND on reading the unchanged state, IDD MUST keep unobserved host fields
   `unknown` even with a running lens or a receipt
+
+#### Scenario: Another session resumes a recorded partial review
+
+- GIVEN a marked request with some checks still pending
+- WHEN a new session reports a first dispatch or tries to reuse the request
+- THEN the CLI MUST block it and keep the coverage and candidate
+- AND a recovered complete answer matching the original execution MUST
+  receive the usual verdict exactly once
+
+#### Scenario: A correction has only partial coverage
+
+- GIVEN a blocking or advisory correction with a partial validation
+- WHEN the change is checked again
+- THEN the IDs, consumed correction, attempts and prior evidence MUST remain intact
+- AND `trust-review` MUST stay pending even if the earlier approved tree returns
 
 #### Scenario: A hand-written empty result is refused
 
