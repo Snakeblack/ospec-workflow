@@ -5,6 +5,8 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 const test = require("node:test");
 
+const { withGitStdin } = require("./lib/git-stdin.js");
+
 const ROOT = path.resolve(__dirname, "..");
 
 // Fixture directories are compared byte for byte on every platform, so a
@@ -14,7 +16,9 @@ const FIXTURE_PATH = /(^|\/)(fixtures|__fixtures__|testdata)\/|^scripts\/evals\/
 const BENCH_REFERENCE = /^scripts\/evals\/bench\/__fixtures__\//;
 
 function git(args, input) {
-  const result = spawnSync("git", args, { cwd: ROOT, encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024 });
+  const result = withGitStdin(input, options => spawnSync("git", args, {
+    cwd: ROOT, encoding: "utf8", ...options, maxBuffer: 64 * 1024 * 1024,
+  }));
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;
 }

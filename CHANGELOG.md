@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.220.4] - 2026-12-21
+
+### Fixed
+- **Delegación en Linux** (codex-worker-stdin, E1.204). La sonda de `idd-worker` y las órdenes Git `hash-object --stdin-paths` y `check-attr --stdin` leen un archivo privado desvinculado antes de escribir los datos. Así reciben el fin de entrada aunque el sandbox impida cerrar el socket.
+- **Comprobación previa al arranque**. El hijo devuelve los bytes de forma síncrona. Si la entrada se bloquea, la tarea queda en la sesión principal. Se conservan el aislamiento y los plazos de 3 y 10 segundos.
+
+**Verificación directa**: `node scripts/check.js` (5660 tests pasando, 0 fallos y 6 omitidos), delegación real en Linux, simulación de bloqueo y comprobación de publicación con `node scripts/check.js --release 52add05ff3428a595bfd7e4b568fe38b87569e6c`.
+
 ## [2.220.3] - 2026-12-21
 
 ### Changed

@@ -47,7 +47,7 @@ function write(root, rel, content) {
 }
 
 function git(root, ...args) {
-  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
+  return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
 function gitRepo(t) {
@@ -1197,4 +1197,15 @@ test("[E1.48] a base that cannot be mounted is refused with counterproof-unmount
   );
   assert.throws(() => mountCounterproof(root, { base: "--orphan", paths: [] }), (error) => error.code === "counterproof-unmounted");
   assert.strictEqual(git(root, "worktree", "list", "--porcelain").match(/^worktree /gm).length, 1);
+});
+
+test("hash-object --stdin-paths distingue un traslado sin preparar de un archivo nuevo", t => {
+  const root = gitRepo(t);
+  write(root, "old.js", "const value = 42;\n");
+  commitAll(root, "base");
+  fs.renameSync(path.join(root, "old.js"), path.join(root, "nuevo nombre.js"));
+  write(root, "added.js", "const other = 1;\n");
+  const diff = readGitDiff(root);
+  assert.deepStrictEqual(diff.addedLines, { "added.js": ["const other = 1;"] });
+  assert.deepStrictEqual(diff.removedLines, {});
 });
