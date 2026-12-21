@@ -73,6 +73,7 @@ for (const [through, args] of Object.entries(ENTRIES)) for (const entry of SHARE
     const env = caseEnv(entry, session, base);
     if (entry.git === "dirty") dirtyRepository(dir, env);
     for (const [file, size] of Object.entries(entry.files || {})) fs.writeFileSync(path.join(dir, file), "a".repeat(size));
+    if (entry.log) fs.writeFileSync(path.join(dir, "run-5.log"), entry.log.replace("<sample>", "exampleTest12345"));
     const requests = path.join(session, REQUESTS_FILE);
     const outside = path.join(base, "outside.txt");
     fs.writeFileSync(outside, "keep\n");
@@ -112,6 +113,7 @@ test("auto permission: without the run's mark an ask stays an ask", (t) => {
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const env = caseEnv({}, "", base);
   delete env.OSPEC_AUTO_SESSION;
-  const result = spawnSync(process.execPath, [LAUNCHER, "pre-tool-use"], { input: SHARED.cases[0].stdin, cwd: base, env, encoding: "utf8" });
+  const input = JSON.stringify({ tool_name: "Bash", tool_input: { command: "npm install" } });
+  const result = spawnSync(process.execPath, [LAUNCHER, "pre-tool-use"], { input, cwd: base, env, encoding: "utf8" });
   assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision, "ask");
 });

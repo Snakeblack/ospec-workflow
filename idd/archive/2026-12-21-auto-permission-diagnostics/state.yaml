@@ -1,0 +1,983 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-permission-diagnostics",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-21T10:19:03.880Z",
+    "kind": "bug",
+    "summary": "E1.207. Evitar permisos por menciones de apagado y por ejemplos de credenciales en nombres de pruebas.",
+    "acceptance": "En Node y Go, citar shutdown en una decisión y consultar un log de pruebas inocuo pasan, ejecutar el apagado y leer credenciales siguen pidiendo aprobación. Comprobar el flujo automático con ejemplos sintéticos."
+  },
+  "facts": {
+    "open": [
+      "¿Qué argumentos de texto debe reconocer la regla de apagado?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/pretooluse_auto_test.go",
+      "internal/hooks/pretooluse_test.go",
+      "internal/hooks/textarguments.go",
+      "internal/rules/rules.go",
+      "internal/testdata/auto-permission-diagnostics.json",
+      "internal/testdata/auto-permission/cases.json",
+      "internal/testdata/text-arguments/cases.json",
+      "openspec/specs/hooks/spec.md",
+      "scripts/hooks/lib/secret-scan.test.js",
+      "scripts/hooks/lib/text-arguments.js",
+      "scripts/hooks/pre-tool-use-auto.test.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/pre-tool-use.test.js",
+      "scripts/lib/auto-conductor.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Sustituir las muestras en los títulos de pruebas por identificadores neutros. Conservar el escaneo íntegro de los logs.",
+      "Reproducir la orden compuesta de E1.207 con datos sintéticos. Asigna P a una ruta literal, O=\"$P/bin/ospec\", C al cambio, ejecuta \"$O\" signals --change \"$C\" con --decision literal y después sed, rg y \"$P/bin/node\" -p process.execPath. El log produjo siete coincidencias en los títulos de secret-scan.test.js:179.",
+      "Mantener la lista general de órdenes sin cambios. Solo para la secuencia de signals seguida de diagnósticos acotados, quitar la palabra de apagado de la decisión literal. Verificar el conductor real con host simulado."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1598
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1598
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1598
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/lib/secret-scan.test.js and 2 more (matches **/*secret*)",
+      "source": "declaration",
+      "recorded_turn": 1598
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1598
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Solo se omite una mención literal en una secuencia reconocida. Las órdenes ambiguas y las credenciales conservan sus controles."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Node y Go comparten los casos sin dependencias nuevas."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Los casos negativos cubren ejecuciones, sustituciones, órdenes ambiguas y logs sensibles en ambos runtimes."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El reconocimiento se calcula en los hooks con casos compartidos y no se delega a la prosa."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El conductor solo añade una prueba y conserva la exigencia de evidencias del CLI."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No varían las respuestas delegadas ni se conceden permisos automáticos."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "Los cambios no afectan al estado persistido ni a la reanudación."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Los lectores de texto trabajan en memoria y la prueba del conductor usa un host local simulado."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff no añade órdenes ni cambia skills. La prueba de scripts/lib/auto-conductor.test.js ejercita el CLI real y los casos compartidos comprueban las decisiones de los hooks.",
+      "recorded_at": "2026-12-21T10:27:44.419Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff de producción solo lee texto local. El caso decision and log diagnostics pasó con host simulado, sin consultas externas, y el CLI comprobó y cerró el cambio temporal. Sin cambios en next, check ni close.",
+      "recorded_at": "2026-12-21T10:27:44.753Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué argumentos de texto debe reconocer la regla de apagado?",
+          "options": [
+            {
+              "label": "A. Limitar la excepción a texto literal de --decision en ospec",
+              "why": "cubre el incidente y conserva la protección ante intérpretes y órdenes ambiguas."
+            },
+            {
+              "label": "B. Incluir también argumentos literales de órdenes informativas como echo y printf",
+              "why": "reduce más avisos y exige comprobar que el texto no se reinterpreta."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1598,
+      "answer": "¿Qué argumentos de texto debe reconocer la regla de apagado? → A. Limitar la excepción a texto literal de --decision en ospec: cubre el incidente y conserva la protección ante intérpretes y órdenes ambiguas.",
+      "source": "user",
+      "resolved_at": "2026-12-21T10:22:37.582Z",
+      "resolved_turn": 1599
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "Falló node scripts/check.js en scripts/hooks/pre-tool-use-auto.test.js:116. La prueba sin marca usa el primer caso, que ahora es inocuo y no genera JSON. AGENTS.md exige parar ante un check fallido. ¿Cómo corregimos la prueba antes de repetir los checks y pasar a revisión?",
+      "options": [
+        {
+          "question": "Falló node scripts/check.js en scripts/hooks/pre-tool-use-auto.test.js:116. La prueba sin marca usa el primer caso, que ahora es inocuo y no genera JSON. AGENTS.md exige parar ante un check fallido. ¿Cómo corregimos la prueba antes de repetir los checks y pasar a revisión?",
+          "options": [
+            {
+              "label": "A. Usar una entrada explícita de npm install en esa prueba",
+              "why": "verifica el permiso sin depender del orden del corpus."
+            },
+            {
+              "label": "B. Mover los casos nuevos al final",
+              "why": "conserva intacta la prueba existente y su dependencia del orden."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1599,
+      "answer": "¿Cómo corregimos la prueba antes de repetir los checks y pasar a revisión? → A. Usar una entrada explícita de npm install en esa prueba: verifica el permiso sin depender del orden del corpus.",
+      "source": "user",
+      "resolved_at": "2026-12-21T10:32:01.121Z",
+      "resolved_turn": 1600
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "E1.207. review-trust arrancó en Codex y devolvió cobertura parcial en la fase de resultado. La salida de diagnóstico se truncó y no se conservaron las listas. La revisión sigue pendiente sin evidencia. No repetir ni sustituir aquí. Para continuar hace falta resolver la cobertura de la petición congelada fad5b905 en un entorno compatible con el protocolo de revisión. ¿Cómo quieres proceder?",
+      "options": [
+        {
+          "question": "E1.207. review-trust arrancó en Codex y devolvió cobertura parcial en la fase de resultado. La salida de diagnóstico se truncó y no se conservaron las listas. La revisión sigue pendiente sin evidencia. No repetir ni sustituir aquí. Para continuar hace falta resolver la cobertura de la petición congelada fad5b905 en un entorno compatible con el protocolo de revisión. ¿Cómo quieres proceder?",
+          "options": [
+            {
+              "label": "A. Conservar la petición para continuar en otro entorno compatible",
+              "why": "mantiene el árbol, los límites y la revisión pendiente hasta disponer de cobertura válida."
+            },
+            {
+              "label": "B. Dejar el cambio en espera",
+              "why": "conservar la rama sin entregar hasta decidir cómo resolver el bloqueo."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1600,
+      "answer": "¿Cómo quieres proceder? → A. Conservar la petición para continuar en otro entorno compatible: mantiene el árbol, los límites y la revisión pendiente hasta disponer de cobertura válida.",
+      "source": "user",
+      "resolved_at": "2026-12-21T10:38:06.239Z",
+      "resolved_turn": 1601
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-21T10:26:08.533Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-3",
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-21T10:30:00.086Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:e9359b213dca6df21140e550b10ca5f5ddb2151daa0d6042592af0ed95dd5ea3",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T10:34:19.652Z",
+      "detail": {
+        "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-21T10:34:19.652Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-21T10:50:24.355Z",
+      "detail": {
+        "lineage_id": "sha256:5b194ab365d462655896aa902c92e878dad8ca6b55e2ff66bced10e78409a03f",
+        "candidate_id": "sha256:6297d4d2f6ecd8c994f32abe713f13db1a946ed31dec6079a6c19e3ea3417bb6",
+        "candidate_tree": "0289f649570adc7fe8dd9060a14022a63a48a855",
+        "findings_digest": "sha256:1c23d0e955d6ebdcd13561de66e3254a248731f3c9b4ad23bb47b0998cbd8823",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-21T10:58:32.355Z",
+      "detail": {
+        "lineage_id": "sha256:5b194ab365d462655896aa902c92e878dad8ca6b55e2ff66bced10e78409a03f",
+        "candidate_id": "sha256:6297d4d2f6ecd8c994f32abe713f13db1a946ed31dec6079a6c19e3ea3417bb6",
+        "candidate_tree": "9f4f331d5e2bc56805e493c38befb5cc44fe7950",
+        "findings_digest": "sha256:1c23d0e955d6ebdcd13561de66e3254a248731f3c9b4ad23bb47b0998cbd8823",
+        "correction": "advisory",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T11:00:42.567Z",
+      "detail": {
+        "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+        "runs": [
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-21T11:00:42.567Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+        "fitness": [
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-21T11:01:16.409Z"
+    }
+  ],
+  "base": "88d3d1cd431193fe5eb298361cf39f838bfd5780",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='diagnostics|credencial genérica' scripts/hooks/pre-tool-use-auto.test.js scripts/hooks/lib/secret-scan.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:1665e30e4dd0d4f42ba5c13654a40fb14027a8ad288bbfafa8f1c8925d0c7283",
+      "tree": "sha256:fcc6d7ef1d4f1925b03985f0a66aadd502cf34a352b83ed9618115f69d31eaa7",
+      "recorded_at": "2026-12-21T10:24:38.086Z",
+      "tests": 27,
+      "tests_passed": 18,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='diagnostics|credencial genérica' scripts/hooks/pre-tool-use-auto.test.js scripts/hooks/lib/secret-scan.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:86321db718832385f374654eeae751d6e25a4325d234cd844df56fb4f06063c4",
+      "tree": "sha256:eec4083824b8c3fe88e5194c90bc9ac92c05d268a096d42d87a509fbbc3b2c22",
+      "recorded_at": "2026-12-21T10:25:52.808Z",
+      "tests": 27,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='diagnostics|credencial genérica' scripts/hooks/pre-tool-use-auto.test.js scripts/hooks/lib/secret-scan.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ec2472c5a1c165068cceb78b18be44159e541212b42ed1ec64235cf03043e4a4",
+      "tree": "sha256:eec4083824b8c3fe88e5194c90bc9ac92c05d268a096d42d87a509fbbc3b2c22",
+      "recorded_at": "2026-12-21T10:26:08.533Z",
+      "tests": 27,
+      "tests_passed": 27,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "88d3d1cd431193fe5eb298361cf39f838bfd5780",
+      "mount": "sha256:83d448cf94fa2c27e36b29a84ece5ebb286be6bea5f947cfab4bf748cc20392b",
+      "command": "node --test --test-name-pattern='diagnostics|credencial genérica' scripts/hooks/pre-tool-use-auto.test.js scripts/hooks/lib/secret-scan.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:fc050076c8fc6720b37ce0cf8ae31fb14906f453c6bfc75c9937bd79e71e93d1",
+      "tree": "sha256:eec4083824b8c3fe88e5194c90bc9ac92c05d268a096d42d87a509fbbc3b2c22",
+      "recorded_at": "2026-12-21T10:26:08.533Z",
+      "tests": 27,
+      "tests_passed": 25,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "88d3d1cd431193fe5eb298361cf39f838bfd5780",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern='diagnostics|credencial genérica' scripts/hooks/pre-tool-use-auto.test.js scripts/hooks/lib/secret-scan.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bd6e8e6343821a8e414d6422a41b0c4020032bef5ac5508b097aa524f9b7955d",
+      "tree": "sha256:eec4083824b8c3fe88e5194c90bc9ac92c05d268a096d42d87a509fbbc3b2c22",
+      "recorded_at": "2026-12-21T10:26:08.533Z",
+      "tests": 8,
+      "tests_passed": 8,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:65154b0b5c76f7ebfdf614ccaa95dd5eb5644ba2bd5047a124d978415488825b",
+      "tree": "sha256:e9359b213dca6df21140e550b10ca5f5ddb2151daa0d6042592af0ed95dd5ea3",
+      "recorded_at": "2026-12-21T10:30:00.086Z",
+      "tests": 568,
+      "tests_passed": 565,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a73a0578659766c0f26e62669ec104db2cb35619f2bd22ce2771925a107950db",
+      "tree": "sha256:e9359b213dca6df21140e550b10ca5f5ddb2151daa0d6042592af0ed95dd5ea3",
+      "recorded_at": "2026-12-21T10:30:00.086Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e9359b213dca6df21140e550b10ca5f5ddb2151daa0d6042592af0ed95dd5ea3",
+      "recorded_at": "2026-12-21T10:30:00.086Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:83ab3b8481103e5592717124f7ab4370771d7f73fe4b4efc7063ef16df69a4fc",
+      "tree": "sha256:e9359b213dca6df21140e550b10ca5f5ddb2151daa0d6042592af0ed95dd5ea3",
+      "recorded_at": "2026-12-21T10:30:00.086Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:42ab5592605d11aabb5694dd5ef28168e02a04f8a17a27fa1f3c5da0fa8bba6b",
+      "tree": "sha256:e9359b213dca6df21140e550b10ca5f5ddb2151daa0d6042592af0ed95dd5ea3",
+      "recorded_at": "2026-12-21T10:30:00.086Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2aa0c2f8529ef8bdb20a83515125c7ed831e2c9f4c140bee5af6fd02f0544a1c",
+      "tree": "sha256:e9359b213dca6df21140e550b10ca5f5ddb2151daa0d6042592af0ed95dd5ea3",
+      "recorded_at": "2026-12-21T10:30:00.086Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0bfe1ebf94348dc1d5c2099b4babbf7ec22fcd8c814df22ab526e3680297dfda",
+      "tree": "sha256:e9359b213dca6df21140e550b10ca5f5ddb2151daa0d6042592af0ed95dd5ea3",
+      "recorded_at": "2026-12-21T10:30:00.086Z",
+      "tests": 79,
+      "tests_passed": 79,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a73c6ca34ef692caf1f16717613d3e46819fffb61c2fca1beb875bae7394cec5",
+      "tree": "sha256:e9359b213dca6df21140e550b10ca5f5ddb2151daa0d6042592af0ed95dd5ea3",
+      "recorded_at": "2026-12-21T10:30:00.086Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:195c2eaea9109e71afc4947a8a7ecc66146091b023ce9117ad8efd839aa801bf",
+      "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+      "recorded_at": "2026-12-21T10:34:19.652Z",
+      "tests": 5665,
+      "tests_passed": 5659,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e890d9149cd12acb005dc4e5a70adc3207d4ef272c198b340d76e0d5ade01bd2",
+      "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+      "recorded_at": "2026-12-21T10:34:19.652Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+      "recorded_at": "2026-12-21T10:34:19.652Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aa08828ae1ef18e0e8c5f2538c32b3c432e85954df0bf1fbb64647d62f7afd55",
+      "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+      "recorded_at": "2026-12-21T10:34:19.652Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9501dc06f82215e1319603f635abf567601c34cbc82715958821268104bbc87c",
+      "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+      "recorded_at": "2026-12-21T10:34:19.652Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ea12c3991c06d6788dee7f6a432ccf7b25d9c83bf5df962d34fccf439bbde4cd",
+      "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+      "recorded_at": "2026-12-21T10:34:19.652Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0bbd9a68bbe75ac70b0636ef77d794db674a129353149830e16982d3eea48a4f",
+      "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+      "recorded_at": "2026-12-21T10:34:19.652Z",
+      "tests": 79,
+      "tests_passed": 79,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:94d57fffe5c1cfe1b75e0987352300ce82b02c70b6f8e4c4b06455c6c7481785",
+      "tree": "sha256:846d090b04bb91d82adff7ae3d9d90a8fcb401d9e31d540bdaec3c46bcf1f5ae",
+      "recorded_at": "2026-12-21T10:34:19.652Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:02c5a6a8c7b32f3112fdfb50c30b43818af1027ed7fc7bde0098ff9aa5cf4c88",
+      "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+      "recorded_at": "2026-12-21T11:00:42.567Z",
+      "tests": 5665,
+      "tests_passed": 5659,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b49e8716644622166845fedef392e9092c2e9024b121ca710d01bfdd3e0047a0",
+      "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+      "recorded_at": "2026-12-21T11:00:42.567Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+      "recorded_at": "2026-12-21T11:00:42.567Z"
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:68a3cf99f5bab17a7f65f4be46feb3198eb0747edd537b6cef08a11cb1231fd8",
+      "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+      "recorded_at": "2026-12-21T11:00:42.567Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4bb1bddfa3b45eccdc669329c5599cf7fa32b1ef05ee58c18e7518032f2368d0",
+      "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+      "recorded_at": "2026-12-21T11:00:42.567Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:acb5c3efeb48d62b91955c797ad6a69c9fcbe7d2b3e79caa67f3f259a7247746",
+      "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+      "recorded_at": "2026-12-21T11:00:42.567Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fd9155613c21174ca3c583a76c7b10257d96c19f318a295b3e5befe818f6ac82",
+      "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+      "recorded_at": "2026-12-21T11:00:42.567Z",
+      "tests": 79,
+      "tests_passed": 79,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c0e08a420121ac6a90f74a32c362068915bb58b1d694e183d1a257789b9ddf0c",
+      "tree": "sha256:41c8cd52fb370dd83fd348384874be4226852328f9ff447831f2f99c90ca298f",
+      "recorded_at": "2026-12-21T11:00:42.567Z",
+      "tests": 76,
+      "tests_passed": 76,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:5b194ab365d462655896aa902c92e878dad8ca6b55e2ff66bced10e78409a03f",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "570c5c6dc9910641eaf5fed1d291ac1bfc7d75ce",
+          "candidate_tree": "0289f649570adc7fe8dd9060a14022a63a48a855",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "internal/hooks/pretooluse_auto_test.go",
+            "internal/hooks/textarguments.go",
+            "internal/testdata/auto-permission/cases.json",
+            "internal/testdata/text-arguments/cases.json",
+            "openspec/specs/hooks/spec.md",
+            "scripts/hooks/lib/secret-scan.test.js",
+            "scripts/hooks/lib/text-arguments.js",
+            "scripts/hooks/pre-tool-use-auto.test.js",
+            "scripts/lib/auto-conductor.test.js"
+          ],
+          "diff_hash": "sha256:48d6a4edd26cb5052193a3e0c94277ebe96c51a7ff321cea473f8310207795d4",
+          "paths_digest": "sha256:726947cd23495d94839b5aa215b2436f9a0608c02888459b219c78d21169bd86",
+          "authored_lines": 245,
+          "original_changed_lines": 256
+        },
+        "candidate_id": "sha256:6297d4d2f6ecd8c994f32abe713f13db1a946ed31dec6079a6c19e3ea3417bb6",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/textarguments.go",
+          "internal/testdata/auto-permission/cases.json",
+          "internal/testdata/text-arguments/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/lib/secret-scan.test.js",
+          "scripts/hooks/lib/text-arguments.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/lib/auto-conductor.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "0289f649570adc7fe8dd9060a14022a63a48a855",
+        "original_changed_lines": 256,
+        "authored_lines": 245
+      },
+      "current_candidate_id": "sha256:6297d4d2f6ecd8c994f32abe713f13db1a946ed31dec6079a6c19e3ea3417bb6",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "570c5c6dc9910641eaf5fed1d291ac1bfc7d75ce",
+        "candidate_tree": "0289f649570adc7fe8dd9060a14022a63a48a855",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/pretooluse_auto_test.go",
+          "internal/hooks/textarguments.go",
+          "internal/testdata/auto-permission/cases.json",
+          "internal/testdata/text-arguments/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/lib/secret-scan.test.js",
+          "scripts/hooks/lib/text-arguments.js",
+          "scripts/hooks/pre-tool-use-auto.test.js",
+          "scripts/lib/auto-conductor.test.js"
+        ],
+        "diff_hash": "sha256:48d6a4edd26cb5052193a3e0c94277ebe96c51a7ff321cea473f8310207795d4",
+        "paths_digest": "sha256:726947cd23495d94839b5aa215b2436f9a0608c02888459b219c78d21169bd86",
+        "authored_lines": 245,
+        "original_changed_lines": 256
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "auto-permission-diagnostics:lens-start:1:0",
+          "result_digest": "sha256:806af4d3025c45f1645da93b52ac5541533eeb2b43a3bb8b49b8d063f531eb46",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "En scripts/hooks/lib/text-arguments.js:438-440,455 e internal/hooks/textarguments.go:721-726,757, diagnosticDecision acepta el programa por baseName/lineBaseName sin rechazar una asignación de entorno sin comillas delante del comando. Con \"PATH=/tmp/x/ospec signals --decision 'shutdown'; sed -n 1p a\" o \"ospec signals --decision 'shutdown'; PATH=/tmp/x/node -p process.execPath\", la rama de asignación se omite (args no vacío o nombre fuera de [A-Z]{1,2}|OSPEC), baseName devuelve \"ospec\" o \"node\" y se enmascara shutdown aunque el shell POSIX ejecuta signals o -p con esa variable, rompiendo REQ-hooks-036 (openspec/specs/hooks/spec.md:2063,2069).",
+                "acceptance_criteria": "En ambos hooks (Node y Go), diagnosticDecision devuelve el texto sin modificar cuando la primera palabra de un segmento con argumentos es una asignación de shell sin comillas (por ejemplo, \"PATH=/tmp/x/ospec signals --decision 'shutdown'; sed -n 1p a\", \"A=/tmp/x/ospec signals --decision 'shutdown'; sed -n 1p a\" y \"ospec signals --decision 'shutdown'; PATH=/tmp/x/node -p process.execPath\"), de modo que esos casos compartidos en internal/testdata/text-arguments/cases.json producen decisión \"ask\" mientras los casos legítimos con ruta literal o variable enlazada siguen pasando."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "auto-permission-diagnostics:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-37c11901a7a121e6",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "En scripts/hooks/lib/text-arguments.js:438-440,455 e internal/hooks/textarguments.go:721-726,757, diagnosticDecision acepta el programa por baseName/lineBaseName sin rechazar una asignación de entorno sin comillas delante del comando. Con \"PATH=/tmp/x/ospec signals --decision 'shutdown'; sed -n 1p a\" o \"ospec signals --decision 'shutdown'; PATH=/tmp/x/node -p process.execPath\", la rama de asignación se omite (args no vacío o nombre fuera de [A-Z]{1,2}|OSPEC), baseName devuelve \"ospec\" o \"node\" y se enmascara shutdown aunque el shell POSIX ejecuta signals o -p con esa variable, rompiendo REQ-hooks-036 (openspec/specs/hooks/spec.md:2063,2069).",
+          "acceptance_criteria": "En ambos hooks (Node y Go), diagnosticDecision devuelve el texto sin modificar cuando la primera palabra de un segmento con argumentos es una asignación de shell sin comillas (por ejemplo, \"PATH=/tmp/x/ospec signals --decision 'shutdown'; sed -n 1p a\", \"A=/tmp/x/ospec signals --decision 'shutdown'; sed -n 1p a\" y \"ospec signals --decision 'shutdown'; PATH=/tmp/x/node -p process.execPath\"), de modo que esos casos compartidos en internal/testdata/text-arguments/cases.json producen decisión \"ask\" mientras los casos legítimos con ruta literal o variable enlazada siguen pasando.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:1c23d0e955d6ebdcd13561de66e3254a248731f3c9b4ad23bb47b0998cbd8823",
+      "correction_budget": {
+        "limit_lines": 128,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:5b194ab365d462655896aa902c92e878dad8ca6b55e2ff66bced10e78409a03f",
+      "status": "passed",
+      "finding_ids": [
+        "F-37c11901a7a121e6"
+      ],
+      "paths": [
+        "internal/hooks/textarguments.go",
+        "internal/testdata/text-arguments/cases.json",
+        "scripts/hooks/lib/text-arguments.js"
+      ],
+      "changed_lines": 9,
+      "candidate_tree": "9f4f331d5e2bc56805e493c38befb5cc44fe7950",
+      "diff_hash": "sha256:688cb81031db8b004f0e949f3063b21e011c23088bc1b21062cc8acf328f6250",
+      "recorded_at": "2026-12-21T10:52:04.206Z",
+      "validation": {
+        "recorded_at": "2026-12-21T10:58:32.355Z",
+        "outcomes": [
+          {
+            "id": "F-37c11901a7a121e6",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "gofmt -l cmd internal (sin salida, exit 0) y go vet ./... (exit 0).",
+            "go test ./internal/hooks/... ok (13.759s, exit 0), ejecutando TestPreToolUse_TextArguments sobre internal/testdata/text-arguments/cases.json (líneas 7-10 y resto) y TestPreToolUse_AutoRunPolicy en Go.",
+            "node --test scripts/hooks/pre-tool-use.test.js scripts/hooks/pre-tool-use-auto.test.js scripts/hooks/parity-contract.test.js: 177/177 pass, 0 fail, 0 skipped (exit 0), cubriendo diagnosticDecision en Node vía auto-permission/cases.json. Nota: scripts/hooks/text-arguments.test.js no fue incluido en ese comando; su corpus y aserciones en Node se verificaron por traza directa sobre scripts/hooks/lib/text-arguments.js:436-437."
+          ]
+        },
+        "follow_ups": [
+          {
+            "owner": "trust",
+            "summary": "Fuera de diagnosticDecision, textWords (scripts/hooks/lib/text-arguments.js:375 e internal/hooks/textarguments.go:581) sigue aceptando baseName(program) === \"ospec\" sin rechazar una asignación de entorno sin comillas cuando el segmento tiene argumentos (p. ej. PATH=/tmp/x/ospec record --request 'rm -rf build' sin un comando no listado detrás)."
+          }
+        ]
+      }
+    }
+  ],
+  "closed_at": "2026-12-21T11:01:16.409Z"
+}

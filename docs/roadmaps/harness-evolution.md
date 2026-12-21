@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.220.2, 2026-12-21.
+> **Versión de referencia:** v2.220.3, 2026-12-21.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -328,7 +328,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.204** | [`codex-worker-stdin`](#worker-linux) (recuperar la delegación efectiva en Codex Linux sin relajar el aislamiento) | bugfix |
 | `pending` | **E1.205** | [`bun-runtime-evaluation`](#evaluacion-bun) (medir rendimiento, compatibilidad y distribución de Bun frente a Node) | análisis |
 | `done` | **E1.206** | [`auto-cli-test-env`](#auto-cli-test-env) (aislar las pruebas de pausa y reanudación del CLI del entorno de la ejecución automática) | bugfix |
-| `pending` | **E1.207** | [`auto-permission-diagnostics`](#auto-permission-diagnostics) (distinguir texto de órdenes de apagado y diagnosticar el aviso de credenciales al consultar logs) | bugfix |
+| `done` | **E1.207** | [`auto-permission-diagnostics`](#auto-permission-diagnostics) (distinguir texto de órdenes de apagado y diagnosticar el aviso de credenciales al consultar logs) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -377,9 +377,9 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.207 `auto-permission-diagnostics`](#auto-permission-diagnostics). El intento automático del 2026-12-21 se detuvo en E1.204 sin cerrar ningún cambio. Antes de repetir el lote queda revisar los bloqueos de permisos. Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.204 `codex-worker-stdin`](#worker-linux). El intento automático del 2026-12-21 se detuvo en E1.204 sin cerrar ningún cambio. E1.206 y E1.207 cubren los dos problemas del modo automático. Los números identifican las fichas. La prioridad la fija esta secuencia.
 
-1. **Modo automático** · [E1.207](#auto-permission-diagnostics).
+1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Primero recuperar la delegación y después evaluar Bun.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde).
 4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
@@ -3349,9 +3349,9 @@ El [análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harnes
 
 ### E1.207 — `auto-permission-diagnostics`
 
-- **Origen.** En el primer intento de E1.204 quedaron pendientes dos permisos de E1.111. El [guard](../../scripts/hooks/pre-tool-use.js) interpretó la mención de `shutdown` en el texto de una decisión como una orden de apagado. Al consultar el log de pruebas apareció un aviso de posibles credenciales. Falta determinar qué lo activó.
-- **Alcance.** Reproducir ambos casos con ejemplos sin datos reales. Distinguir argumentos de texto de órdenes ejecutables. Identificar la causa del segundo aviso y permitir diagnosticar los fallos sin exponer secretos ni conceder permisos generales a los logs.
-- **Hecho cuando** citar `shutdown` como explicación no pide permiso y ejecutarlo sigue requiriendo aprobación. Verificar con casos compartidos en Node y Go que un diagnóstico inocuo pasa y que la lectura de credenciales sigue protegida. Comprobar el resultado en una ejecución automática.
+- **Origen.** En el primer intento de E1.204 quedaron pendientes dos permisos de E1.111. El [guard](../../scripts/hooks/pre-tool-use.js) interpretó la mención de `shutdown` en el texto de una decisión como una orden de apagado. Al consultar el log de pruebas apareció un aviso de posibles credenciales. Los siete avisos del escáner correspondían a ejemplos ficticios incluidos en títulos de [pruebas](../../scripts/hooks/lib/secret-scan.test.js). Ahora los títulos usan índices y el escáner sigue leyendo el log entero.
+- **Solución.** En una secuencia de `ospec signals` con diagnósticos acotados, solo se excluye la palabra `shutdown` del valor literal entrecomillado de `--decision`. Las órdenes ejecutables y las lecturas de logs con credenciales conservan sus permisos.
+- **Comprobación.** [Casos compartidos](../../internal/testdata/auto-permission/cases.json) de Node y Go y una ejecución del [conductor](../../scripts/lib/auto-conductor.test.js) con host simulado en un proyecto temporal.
 
 <a id="worker-linux"></a>
 

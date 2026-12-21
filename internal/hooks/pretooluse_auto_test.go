@@ -33,6 +33,7 @@ type autoCase struct {
 	Stdin string            `json:"stdin"`
 	Allow []autoCall        `json:"allow"`
 	Env   map[string]string `json:"env"`
+	Log   string            `json:"log"`
 	Files map[string]int    `json:"files"`
 	Git   string            `json:"git"`
 	// RequestsFile leaves the request file as a "symlink" to a file outside
@@ -152,6 +153,11 @@ func TestPreToolUse_AutoRunPolicy(t *testing.T) {
 			}
 			for file, size := range entry.Files {
 				if err := os.WriteFile(filepath.Join(dir, file), []byte(strings.Repeat("a", size)), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if entry.Log != "" {
+				if err := os.WriteFile(filepath.Join(dir, "run-5.log"), []byte(strings.ReplaceAll(entry.Log, "<sample>", "exampleTest12345")), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

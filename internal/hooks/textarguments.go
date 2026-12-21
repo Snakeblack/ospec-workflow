@@ -672,6 +672,102 @@ func assignedNames(words []*lineWord) []string {
 	return names
 }
 
+var (
+	diagnosticVariable   = regexp.MustCompile(`^"\$([A-Z]{1,2}|OSPEC)(/bin/(?:ospec|node))?"$`)
+	diagnosticAssignment = regexp.MustCompile(`^([A-Z]{1,2}|OSPEC)=`)
+	diagnosticLiteral    = regexp.MustCompile(`^('[^']*'|"[^"]*")$`)
+	diagnosticRange      = regexp.MustCompile(`^\d+(,\d+)?p$`)
+	diagnosticShutdown   = regexp.MustCompile(`\b[sS][hH][uU][tT][dD][oO][wW][nN]\b`)
+)
+
+// E1.207. Keep this fallback separate from general companions: sed and
+// node can both execute code. Only the literal decision loses the mention.
+func diagnosticDecision(text string, segments []*lineSegment) string {
+	if !strings.Contains(text, "--decision") {
+		return text
+	}
+	bindings := map[string]string{}
+	raw := func(w *lineWord) string { return text[w.start:w.end] }
+	resolve := func(w *lineWord) string {
+		if w.plain {
+			return string(w.value)
+		}
+		match := diagnosticVariable.FindStringSubmatch(raw(w))
+		if match == nil || bindings[match[1]] == "" {
+			return ""
+		}
+		return bindings[match[1]] + match[2]
+	}
+	var decision *lineWord
+	for _, s := range segments {
+		if s.redirected || s.piped || (s.end != "" && s.end != ";" && s.end != "\n") {
+			return text
+		}
+		first, args := s.words[0], s.words[1:]
+		if assignment := diagnosticAssignment.FindStringSubmatch(raw(first)); decision == nil && assignment != nil && len(args) == 0 {
+			name := assignment[1]
+			if bindings[name] != "" {
+				return text
+			}
+			word := *first
+			word.start += len(name) + 1
+			word.value = word.value[len(name)+1:]
+			value := resolve(&word)
+			if !textPlainValueRe.MatchString(value) {
+				return text
+			}
+			bindings[name] = value
+			continue
+		}
+		if assignedNames(s.words[:1]) != nil {
+			return text
+		}
+		program := resolve(first)
+		if program == "" {
+			return text
+		}
+		if decision == nil {
+			if lineBaseName(program) != "ospec" || len(args) == 0 || raw(args[0]) != "signals" {
+				return text
+			}
+			for i := 1; i < len(args); i += 2 {
+				if i+1 >= len(args) {
+					return text
+				}
+				flag, value := raw(args[i]), args[i+1]
+				if flag == "--decision" && decision == nil && value.plain && diagnosticLiteral.MatchString(raw(value)) {
+					decision = value
+				} else if (flag != "--change" && flag != "--path") || !textPlainValueRe.MatchString(resolve(value)) {
+					return text
+				}
+			}
+			if decision == nil {
+				return text
+			}
+			continue
+		}
+		for _, arg := range args {
+			if !arg.plain {
+				return text
+			}
+		}
+		if program == "sed" && len(args) == 3 && string(args[0].value) == "-n" && diagnosticRange.Match(args[1].value) && !strings.HasPrefix(string(args[2].value), "-") {
+			continue
+		}
+		if program == "rg" && areKnown(args, textSearchOptionRe) {
+			continue
+		}
+		if lineBaseName(program) == "node" && len(args) == 2 && string(args[0].value) == "-p" && string(args[1].value) == "process.execPath" {
+			continue
+		}
+		return text
+	}
+	if decision == nil {
+		return text
+	}
+	return text[:decision.start] + diagnosticShutdown.ReplaceAllString(raw(decision), "_") + text[decision.end:]
+}
+
 // withoutTextArguments returns a command line with each text it only carries
 // replaced by `_`, or as written when the reader is not sure about it, one of
 // its pipes feeds a program outside textPipeReaders, or it holds a command
@@ -751,7 +847,7 @@ func withoutTextArguments(text string) string {
 		}
 		words, kind, listed := textWords(segment.words, resolve)
 		if !listed {
-			return text
+			return diagnosticDecision(text, segments)
 		}
 		// What an agent writes, or its answer in a file, may be what a later
 		// command runs, and a command in the background may run after it.

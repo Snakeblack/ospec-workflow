@@ -168,6 +168,53 @@
   ],
   "cases": [
     {
+      "name": "diagnostics literal decision",
+      "stdin": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"P=\\\"/opt/example/2.0\\\"\\nO=\\\"$P/bin/ospec\\\"; C=demo; \\\"$O\\\" signals --change \\\"$C\\\" --path lib/a.js --decision 'Evitar shutdown del socket.'; sed -n '817,843p' lib/a.js; sed -n '60,89p' lib/b.js; rg 'stdin|probe' lib/c.js; \\\"$P/bin/node\\\" -p process.execPath\"}}",
+      "posix": true,
+      "expect": {
+        "decision": "",
+        "request": null
+      }
+    },
+    {
+      "name": "diagnostics real command",
+      "stdin": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ospec signals --decision 'texto'; shutdown -h now\"}}",
+      "expect": {
+        "decision": "deny",
+        "request": {
+          "tool": "Bash",
+          "input": {
+            "command": "ospec signals --decision 'texto'; shutdown -h now"
+          },
+          "reason": "Restarting or shutting down the machine requires approval."
+        }
+      }
+    },
+    {
+      "name": "diagnostics test log",
+      "stdin": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"tail -115 run-5.log | cut -c1-220; rg 'child-stdin|Cannot find module' run-5.log | head -15\"}}",
+      "log": "✔ scanContentForSecrets: credencial genérica 1\nCannot find module",
+      "expect": {
+        "decision": "",
+        "request": null
+      }
+    },
+    {
+      "name": "diagnostics sensitive log",
+      "stdin": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"tail -115 run-5.log | cut -c1-220; rg 'child-stdin|Cannot find module' run-5.log | head -15\"}}",
+      "log": "password: \"<sample>\"",
+      "expect": {
+        "decision": "deny",
+        "request": {
+          "tool": "Bash",
+          "input": {
+            "command": "tail -115 run-5.log | cut -c1-220; rg 'child-stdin|Cannot find module' run-5.log | head -15"
+          },
+          "reason": "Advertencia de seguridad: El contenido de este archivo parece contener credenciales o tokens. ¿Está seguro de permitir su lectura?"
+        }
+      }
+    },
+    {
       "name": "a critical ask is denied and left as a request",
       "stdin": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"npm install\"}}",
       "expect": {
