@@ -3066,6 +3066,17 @@ never change the exit code. `--json` MUST print the result. Without
 an `error`. The hosts are the seven targets: `claude`, `codex`, `cursor`,
 `antigravity`, `opencode`, `github-copilot` and `vscode`.
 
+The JSON `capabilities` object MUST map exactly the examined targets to rows
+with `name`, `value`, `source` and `scope`. Text MUST summarize them per target.
+The adapter's declared effort field and the installation's hooks check MUST
+remain separate from session observations and operation probes. The Claude
+mod marker only identifies a process signal. Session hook execution and
+delegation without a trace MUST remain `unknown` (source `none`). Only a
+successful `hook-responds` check verifies its synthetic PreToolUse operation
+(Claude Read or Antigravity write_file denial). A failed check reports
+`failed`, an absent probe `unknown`. The report MUST add no queries or
+change check counts or exit status.
+
 The checks MUST cover at least:
 
 - `runtime`: where the running CLI lives and its version.

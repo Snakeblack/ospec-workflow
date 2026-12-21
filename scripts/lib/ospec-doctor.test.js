@@ -426,6 +426,43 @@ test("disabled hook guards are named", async (t) => {
   assert.doesNotMatch(check.detail, /DISABLE_OSPEC_PRECOMMIT/);
 });
 
+test("capabilities follow the examined targets and never infer execution from installation", async (t) => {
+  const env = setup(t);
+  assert.deepEqual((await doctor(env)).capabilities, {});
+  installClaude(env.home);
+  for (const target of DOCTOR_TARGETS) {
+    const result = await doctor(env, { target });
+    assert.deepEqual(Object.keys(result.capabilities), [target]);
+    const rows = result.capabilities[target];
+    assert.equal(rows.find((row) => row.scope === "adapter").source, "model-vocabulary");
+    assert.equal(rows.find((row) => row.scope === "installation").value, target === "claude" ? "info" : "unknown");
+    for (const name of ["hook-execution", "delegation"]) {
+      assert.deepEqual(rows.find((row) => row.name === name), { scope: "session", source: "none", name, value: "unknown" });
+    }
+    const operation = rows.find((row) => row.scope === "operation");
+    assert.equal(operation.value, target === "claude" ? "verified" : "unknown");
+    assert.ok(renderDoctor(result).includes(`${target}/capabilities:`));
+  }
+  assert.match(renderDoctor(await doctor(env)), /operation PreToolUse Read=verified \(hook-responds\)/);
+});
+
+test("the Antigravity probe verifies only the synthetic denial, even alongside Claude", async (t) => {
+  const env = setup(t);
+  installClaude(env.home);
+  const root = path.join(env.home, ".gemini", "config", "plugins", "ospec-workflow");
+  write(path.join(root, ".ospec-workflow-install.json"), { version: "2.0.0" });
+  const wrapper = path.join(root, "scripts", "hooks", "ospec-antigravity-hook.js");
+  write(wrapper, "// wrapper");
+  write(path.join(root, "hooks.json"), {});
+  const spawn = makeSpawn({ commands: { [`/node ${wrapper} pre-tool-use`]: { stdout: '{"decision":"deny"}' } } });
+  const result = await doctor(env, { spawn, execPath: "/node" });
+  assert.deepEqual(result.capabilities.antigravity.find((row) => row.scope === "operation"), {
+    scope: "operation", source: "hook-responds", name: "PreToolUse write_file denial", value: "verified",
+  });
+  assert.equal(result.capabilities.antigravity.find((row) => row.name === "hook-execution").value, "unknown");
+  assert.equal(spawn.calls.filter((key) => key.includes(wrapper)).length, 1);
+});
+
 test("a healthy Claude installation passes every host check", async (t) => {
   const env = setup(t);
   const installPath = installClaude(env.home, { sdd: true });
@@ -484,6 +521,7 @@ test("a hook that fails, times out or is missing is an error with cause and acti
     assert.equal(check.status, "error");
     assertActionable(check);
     assert.match(check.cause, cause);
+    assert.equal(result.capabilities.claude.find((row) => row.scope === "operation").value, "failed");
     assert.equal(result.exit_code, 1);
   }
   const env = setup(t);
@@ -560,7 +598,8 @@ function withoutMod(result) {
   const checks = result.checks
     .filter((check) => check.id !== "claude-mod")
     .map((check) => (check.id === "hook-responds" ? { ...check, detail: "<time>" } : check));
-  return { ...result, checks };
+  const claude = result.capabilities.claude.filter((row) => row.name !== "process-marker");
+  return { ...result, checks, capabilities: { ...result.capabilities, claude } };
 }
 
 test("Claude Code: the mod marking the session is ok with its version", async (t) => {
@@ -570,6 +609,7 @@ test("Claude Code: the mod marking the session is ok with its version", async (t
   installMod(path.join(env.home, ".claude"), "2.0.0");
   const result = await doctor(env, { env: { OSPEC_CLAUDE_MOD: "2.0.0" } });
   const mod = find(result, "claude", "claude-mod");
+  assert.equal(result.capabilities.claude.find((row) => row.name === "process-marker").value, "observed");
   assert.equal(mod.status, "ok");
   assert.equal(mod.detail, "2.0.0");
   assert.deepEqual(withoutMod(result), withoutMod(before), "the mod changes no other check");
@@ -582,6 +622,7 @@ test("Claude Code: an installed mod without the mark is an info with the cause a
   installMod(path.join(env.home, ".claude"), "2.0.0");
   const result = await doctor(env);
   const mod = find(result, "claude", "claude-mod");
+  assert.equal(result.capabilities.claude.find((row) => row.name === "process-marker").value, "unknown");
   assert.equal(mod.status, "info");
   assert.match(mod.detail, /ospec-workflow-mod@ospec-tools 2\.0\.0 installed/);
   assert.match(mod.cause, /OSPEC_CLAUDE_MOD/);

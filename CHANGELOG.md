@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- E1.197. Mostrar en ospec doctor las capacidades de los siete hosts con su fuente y alcance. (host-capability-report)
+
 ## [2.221.0] - 2026-12-21
 
 ### Added

@@ -1,0 +1,166 @@
+{
+  "schema": "idd-state/v1",
+  "change": "host-capability-report",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-21T16:12:21.925Z",
+    "kind": "feature",
+    "summary": "E1.197. Mostrar en ospec doctor las capacidades de los siete hosts con su fuente y alcance.",
+    "acceptance": "Distinguir declaración del adaptador, observación en la sesión y prueba de una operación. Ni la instalación ni la falta de visibilidad acreditan ejecución."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cómo consultar la matriz de capacidades de los siete hosts en doctor?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "openspec/specs/idd/spec.md",
+          "line": 3066,
+          "sha256": "a478dd21517143984360b65a41c24a63fa1db700be2ef4ae71c14f3244261255"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "path",
+          "path": "openspec/specs/idd/spec.md",
+          "line": 3056,
+          "sha256": "b8acbd4597c1059c5dd50e5f200ecef56405efd2b939f0bf4f4e01815911768d"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 3388,
+          "sha256": "d29190125ae3206cb2a793942687dd6896ad05c6322fbe32735ec455d36bc11a"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "path",
+          "path": "openspec/specs/idd/spec.md",
+          "line": 3062,
+          "sha256": "01ddc430d7b2e61ab8f5abfb646f0b46599b57154e51acf4ef4be99ae1131d81"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/ospec-doctor.js",
+      "scripts/lib/ospec-doctor.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Derivar capabilities de los checks del host y del vocabulario de agentes. Limitar la marca del mod al proceso y las sondas de hooks a su entrada sintética. Dejar desconocida la ejecución de hooks y delegaciones en sesión sin rastro directo."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1635
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1636
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo consultar la matriz de capacidades de los siete hosts en doctor?",
+          "options": [
+            {
+              "label": "Integrada en doctor",
+              "why": "añadir capabilities al JSON y un resumen en texto para los hosts que ya examina, reutilizando solo sus señales y sondas actuales, sin consultas adicionales."
+            },
+            {
+              "label": "Bajo demanda con --capabilities",
+              "why": "mantener la salida habitual y mostrar la matriz de los siete hosts al solicitarla, con --target para limitarla a uno y sin sondear hosts ausentes."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1635,
+      "answer": "¿Cómo consultar la matriz de capacidades de los siete hosts en doctor? → Integrada en doctor: añadir capabilities al JSON y un resumen en texto para los hosts que ya examina, reutilizando solo sus señales y sondas actuales, sin consultas adicionales.",
+      "source": "user",
+      "resolved_at": "2026-12-21T16:12:55.569Z",
+      "resolved_turn": 1636
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T16:22:01.672Z",
+      "detail": {
+        "tree": "sha256:3869b82885e2a7dae4e8b60bc7e832d8c152033229352113310f7edb68166b0c",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-21T16:22:09.063Z"
+    }
+  ],
+  "base": "9e116a4e453f3fa47684fb34493780a6ceeb79e4",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8824588ebba40e906c92675a3189452f70c2470baba34a6c463b03f6a75b8f66",
+      "tree": "sha256:3869b82885e2a7dae4e8b60bc7e832d8c152033229352113310f7edb68166b0c",
+      "recorded_at": "2026-12-21T16:22:01.672Z",
+      "tests": 5685,
+      "tests_passed": 5679,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-21T16:22:09.063Z"
+}

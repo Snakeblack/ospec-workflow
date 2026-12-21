@@ -29,6 +29,7 @@ const { TARGETS: ENGRAM_TARGETS, isConfigured, isUnknown, detectEngram, parseJso
 const { missingAntigravityEngramAllowRules, missingEngramAllowRules } = require("./engram-claude-allow.js");
 const { binaryCandidates, hostBinarySuffix } = require("../hooks/ospec-hooks-launch.js");
 const { claudeConfigDir, status: routerStatus } = require("./claude-router.js");
+const { modelVocabulary } = require("./model-vocabulary.js");
 const hosts = require("./ospec-doctor-hosts.js");
 const { readUserModels } = require("./user-models.js");
 const { INFERRED_PROFILE, readUserProfiles } = require("./user-profiles.js");
@@ -1065,7 +1066,36 @@ async function runDoctor({
 
   const errors = checks.filter((check) => check.status === "error").length;
   const warnings = checks.filter((check) => check.status === "warn").length;
-  return { checks, summary: { errors, warnings }, exit_code: errors ? 1 : 0 };
+  return { checks, capabilities: hostCapabilities(checks), summary: { errors, warnings }, exit_code: errors ? 1 : 0 };
+}
+
+// Only the synthetic input is tested. No doctor check witnesses a host
+// dispatching a hook or a delegated role in the current session.
+function hostCapabilities(checks) {
+  const capabilities = {};
+  for (const target of DOCTOR_TARGETS) {
+    const local = checks.filter((check) => check.scope === target);
+    if (!local.length) continue;
+    const status = (id) => local.find((check) => check.id === id)?.status;
+    const probe = status("hook-responds");
+    const rows = [
+      { scope: "adapter", source: "model-vocabulary", name: "agent-effort-field", value: modelVocabulary(target).agentEffortField || "undeclared" },
+      { scope: "installation", source: "hooks", name: "hook-files", value: status("hooks") || "unknown" },
+      { scope: "session", source: "none", name: "hook-execution", value: "unknown" },
+      { scope: "session", source: "none", name: "delegation", value: "unknown" },
+    ];
+    if (target === "claude") {
+      rows.push({ scope: "session", source: "OSPEC_CLAUDE_MOD", name: "process-marker", value: status("claude-mod") === "ok" ? "observed" : "unknown" });
+    }
+    const input = { claude: "Read", antigravity: "write_file denial" }[target];
+    rows.push({
+      scope: "operation", source: probe ? "hook-responds" : "none",
+      name: input ? "PreToolUse " + input : "guard",
+      value: probe === "ok" ? "verified" : probe === "error" ? "failed" : "unknown",
+    });
+    capabilities[target] = rows;
+  }
+  return capabilities;
 }
 
 function plural(count, word) {
@@ -1079,6 +1109,11 @@ function renderDoctor(result) {
     lines.push(`${check.status.padEnd(5)}  ${name}${check.detail ? `: ${check.detail}` : ""}`);
     if (check.cause) lines.push(`       cause: ${check.cause}`);
     if (check.action && check.status !== "ok") lines.push(`       action: ${check.action}`);
+  }
+  for (const [target, rows] of Object.entries(result.capabilities)) {
+    const summary = rows.map(({ scope, source, name, value }) =>
+      `${scope} ${name}=${value}${source === "none" ? "" : ` (${source})`}`);
+    lines.push(`${target}/capabilities: ${summary.join(", ")}`);
   }
   lines.push("", `${plural(result.summary.errors, "error")}, ${plural(result.summary.warnings, "warning")}`);
   return lines.join("\n");
