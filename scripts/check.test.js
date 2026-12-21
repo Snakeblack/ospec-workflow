@@ -125,7 +125,7 @@ test("main includes cursor and skips claude validation when the claude CLI is un
   assert.doesNotMatch(stdout.join(""), /Python/);
 });
 
-function runSharded(argv, files = TEST_FILES, serialTests = SERIAL) {
+function runSharded(argv, files = TEST_FILES, serialTests = SERIAL, { platform, spawnSync } = {}) {
   const steps = [];
   const generated = [];
   const stdout = [];
@@ -133,12 +133,14 @@ function runSharded(argv, files = TEST_FILES, serialTests = SERIAL) {
   let exitCode;
   main({
     argv,
+    spawnSync,
     listTestFiles: () => files,
     serialTests,
     runStep: recordSteps(steps),
     claudeCliAvailable: () => false,
     generateTarget: (target) => generated.push(target),
     process: {
+      platform,
       stdout: { write: (text) => stdout.push(text) },
       stderr: { write: (text) => stderr.push(text) },
       exit: (code) => {
@@ -148,6 +150,50 @@ function runSharded(argv, files = TEST_FILES, serialTests = SERIAL) {
   });
   return { steps, generated, stdout: stdout.join(""), stderr: stderr.join(""), exitCode };
 }
+
+function runLinux(argv, spawnSync) {
+  return runSharded(argv, TEST_FILES, SERIAL, { platform: "linux", spawnSync });
+}
+
+test("Linux stdin errors stop the battery before tests even with exit zero or echoed input", () => {
+  for (const code of ["EPERM", "ETIMEDOUT"]) {
+    const spawn = (_, args, options) => {
+      if (code === "EPERM") return { status: 0, error: { code } };
+      if (options.input === undefined) return { status: 0 };
+      return { status: null, error: { code }, stdout: options.input };
+    };
+    for (const argv of [[], ["--probe-stdin"]]) {
+      const result = runLinux(argv, spawn);
+      assert.deepEqual(result.steps, []);
+      assert.deepEqual(result.generated, []);
+      assert.equal(result.exitCode, 1);
+      assert.match(result.stderr, new RegExp("stdin.*" + code + ".*main session"));
+    }
+  }
+});
+
+test("Linux stdin probes are bounded and passing them alone reports no tests", () => {
+  const inputs = [];
+  const spawn = (_, args, options) => {
+    assert.ok(options.timeout > 0 && options.timeout <= 3000);
+    assert.equal(options.killSignal, "SIGKILL");
+    inputs.push(options.input);
+    return { status: 0, stdout: options.input };
+  };
+  const probe = runLinux(["--probe-stdin"], spawn);
+  assert.equal(probe.exitCode, undefined, probe.stderr);
+  assert.equal(inputs.length, 2);
+  assert.equal(inputs[0], undefined);
+  assert.ok(inputs[1]);
+  assert.deepEqual(probe.steps, []);
+  assert.deepEqual(probe.generated, []);
+  assert.doesNotMatch(probe.stdout, /tests|passed/i);
+  const full = runLinux([], spawn);
+  assert.equal(full.exitCode, undefined, full.stderr);
+  assert.equal(full.steps.length, 2);
+  assert.equal(full.generated.length, 7);
+  assert.equal(runLinux(["--probe-stdin", "--shard", "1/2"], spawn).exitCode, 1);
+});
 
 test("--shard runs one shard of the Node tests and generates the targets only on the first", () => {
   const first = runSharded(["--shard", "1/2"]);

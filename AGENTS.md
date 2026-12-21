@@ -58,6 +58,12 @@ After a change is closed (the `sdd-archive` phase in SDD mode, or the completion
 6. **GitHub Release Creation:**
    - Right after the merge and without asking, create a new Release on GitHub with the corresponding tag (e.g., `vX.Y.Z`) and the content of the changelog section.
 
+## Linux worker checks in this repository
+
+Before `ospec check`, the worker runs `node scripts/check.js --probe-stdin` directly in its sandbox. The probe checks child process input and EOF. It provides no test evidence. On success, continue with the full `ospec check`.
+
+If the probe fails, return `stuck` with the diagnostic and leave the check pending. The main session runs the full `ospec check --change <id>` with host-approved permissions. Do not retry the battery or delegate it again in the same incompatible sandbox, even on resume. Keep the worker's isolation and all checks intact.
+
 ## Bounded Review Lifecycle
 
 - A selective 4R run freezes one review lineage before specialist dispatch: candidate identity, genesis paths, classification, selected dimensions, immutable finding IDs, and correction budget.

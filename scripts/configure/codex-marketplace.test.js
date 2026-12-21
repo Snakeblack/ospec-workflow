@@ -373,6 +373,7 @@ fi
   // Simulate a child returning the expected bytes but never seeing EOF.
   fs.writeFileSync(path.join(out, "probe.cjs"), `
     if (process.execArgv.includes("-e")) {
+      if (require("node:fs").realpathSync(require("node:os").tmpdir()) !== process.cwd()) process.exit(1);
       const cp = require("node:child_process");
       const spawn = cp.spawnSync;
       cp.spawnSync = (command, args, options) => {
@@ -394,7 +395,7 @@ fi
       return require("node:child_process").spawnSync(process.execPath,
         [path.join(root, "codex-plugin-agent.js"), "idd-worker", "--model", "selected", "--effort", "high"], {
           cwd: out, encoding: "utf8", stdio: [fd, "pipe", "pipe"], timeout: 20000,
-          env: { PATH: out, HOME: out, NODE_OPTIONS: "--require=./probe.cjs", BLOCK_ALL: blocked ? "1" : "" },
+          env: { PATH: out, HOME: out, TMPDIR: out, NODE_OPTIONS: "--require=./probe.cjs", BLOCK_ALL: blocked ? "1" : "" },
         });
     } finally {
       fs.closeSync(fd);
