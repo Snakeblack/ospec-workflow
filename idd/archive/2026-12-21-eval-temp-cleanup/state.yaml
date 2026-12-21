@@ -1,0 +1,241 @@
+{
+  "schema": "idd-state/v1",
+  "change": "eval-temp-cleanup",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ok haz lo recomendado",
+    "requested_at": "2026-12-21T20:22:14.082Z",
+    "kind": "bug",
+    "summary": "Evitar que las pruebas del banco y de calidad acumulen directorios temporales y agoten la cuota de /tmp.",
+    "acceptance": "Cada archivo de pruebas de scripts/evals/bench y quality limpia los directorios que crea al terminar, incluso con una aserción fallida. No borra rutas previas ni ajenas. Comprobar la regresión en una raíz aislada con un testigo y verificar el conjunto de pruebas. No tocar las ejecuciones reales del banco ni limpiar históricos."
+  },
+  "facts": {
+    "basis": "La ejecución aislada dejó 32 directorios bench-agy y residuos de las demás suites. Los mkdtempSync de las pruebas identifican exactamente qué rutas pertenecen al proceso. El patrón node:test after y rmSync ya se usa en el repositorio. La limpieza se limita a esos temporales, sin cambio del contrato del plugin."
+  },
+  "plan": {
+    "paths": [
+      "scripts/evals/bench/arms.test.js",
+      "scripts/evals/bench/bench.test.js",
+      "scripts/evals/bench/browser.test.js",
+      "scripts/evals/bench/checkpoint.test.js",
+      "scripts/evals/bench/checks-greenfield.test.js",
+      "scripts/evals/bench/checks-knowledge.test.js",
+      "scripts/evals/bench/checks.test.js",
+      "scripts/evals/bench/driver.test.js",
+      "scripts/evals/bench/hosts/agy.test.js",
+      "scripts/evals/bench/hosts/claude.test.js",
+      "scripts/evals/bench/hosts/cursor-persona.test.js",
+      "scripts/evals/bench/hosts/engram.test.js",
+      "scripts/evals/bench/hosts/gentle-ai.test.js",
+      "scripts/evals/bench/scenarios.test.js",
+      "scripts/evals/quality/quality.test.js",
+      "scripts/evals/test-temp.js",
+      "scripts/evals/test-temp.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Registrar al crear cada directorio su limpieza mediante node:test en un helper de pruebas compartido. Usar solo la ruta devuelta por mkdtempSync, sin barridos ni limpieza retroactiva. Aislar el repro en un proceso hijo y respetar los temporales de otros procesos.",
+      "Las suites de cli-local y adjuntos crean temporales propios. Pasar una raíz temporal gestionada a los procesos de comprobación de esas pruebas mediante la opción spawn de runChecks, sin cambiar el entorno global, los escenarios ni el banco real. Guardar también las transcripciones de agy en el directorio de su prueba."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1655
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1655
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1655
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La verificación en el host registró 39 fallos y errores de cuota en /tmp (EDQUOT). AGENTS.md requiere parar ante un check fallido. ¿Cómo seguimos?",
+      "options": [
+        {
+          "question": "La verificación en el host registró 39 fallos y errores de cuota en /tmp (EDQUOT). AGENTS.md requiere parar ante un check fallido. ¿Cómo seguimos?",
+          "options": [
+            {
+              "label": "Repetir con TMPDIR aislado en el disco de /home",
+              "why": "evita la cuota de /tmp sin borrar históricos y permite continuar la entrega si pasa"
+            },
+            {
+              "label": "Esperar",
+              "why": "dejar el cambio abierto hasta que se libere cuota en /tmp"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1659,
+      "answer": "La verificación en el host registró 39 fallos y errores de cuota en /tmp (EDQUOT). AGENTS.md requiere parar ante un check fallido. ¿Cómo seguimos? → Repetir con TMPDIR aislado en el disco de /home: evita la cuota de /tmp sin borrar históricos y permite continuar la entrega si pasa",
+      "source": "user",
+      "resolved_at": "2026-12-21T20:35:28.373Z",
+      "resolved_turn": 1660
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-21T20:25:38.526Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/evals/bench/arms.test.js": "sha256:c80b14b8de32e2c313b20b6fb853f2603a20361e9aa461726fb62f3a3aeffad0",
+          "scripts/evals/bench/bench.test.js": "sha256:092fdfea0d13d4bb82ebc8cd82921f95b295038cc39fcdb3c58372581014fa70",
+          "scripts/evals/bench/browser.test.js": "sha256:f213d9fe856f7579b09192a8b974632d1c7b294e95e2a517278261f1d22eb79a",
+          "scripts/evals/bench/checkpoint.test.js": "sha256:02a8c3abb535c0eca261c5f5e5f09a5e593476d38906ca3bbe094b8cdb3036a7",
+          "scripts/evals/bench/checks-greenfield.test.js": "sha256:de490f4034e06ed77170bc6c66ccb94134bace6788f58e24f6f8a986d850df28",
+          "scripts/evals/bench/checks-knowledge.test.js": "sha256:b9d4b0438f6e76a4c5b322674298b919195643e107733328e6a06b2ad84e5513",
+          "scripts/evals/bench/checks.test.js": "sha256:915fb709e1fa595d34f1f28f04aa99fd12bc6fd3497dcb7cbc66544b80023592",
+          "scripts/evals/bench/driver.test.js": "sha256:dcb846de097862922a235d87ab5aa52cfda94ad4a4c9ba769c00928b0d21a81e",
+          "scripts/evals/bench/hosts/agy.test.js": "sha256:980aada6d70d21650eefc2b18c6900add9cad21c3a7c00dc97e6b75a44742449",
+          "scripts/evals/bench/hosts/claude.test.js": "sha256:b0748e5b1d30eb6c6d48b9d93dcfd1c42681f044b0a4b0fc5946b6d6a8f983e4",
+          "scripts/evals/bench/hosts/cursor-persona.test.js": "sha256:1b55de174a6e70e5f93170aed8d8be6ee46101872f72aff1628a6b8d315a0ab1",
+          "scripts/evals/bench/hosts/engram.test.js": "sha256:efb720c591a7978c0eb04fabe5508115197494a2bd2580b5f557f38aeb058329",
+          "scripts/evals/bench/hosts/gentle-ai.test.js": "sha256:e34883f3c45515ebd573e923b5109e4d7fe020421f40522a7239938a208a0979",
+          "scripts/evals/bench/scenarios.test.js": "sha256:5f61ef13fd675619bf3bb3f985475762f763891440733477850bb9e9e35491b8",
+          "scripts/evals/quality/quality.test.js": "sha256:46e158ff47f8451ce8eb2a3bdc9a49876fda0984ea88bae81dcdd69ff2b3d59e",
+          "scripts/evals/test-temp.test.js": "sha256:cfc5313797b6e2c832a4fdce1f56de3d2b6deb8845172b2ae0fd0f3561c11bec"
+        },
+        "counterproof_skipped": "the base 2daa34087549 cannot be mounted: Preparing worktree (detached HEAD 2daa3408)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T20:38:01.221Z",
+      "detail": {
+        "tree": "sha256:239a72208baee7eb607cbd2d68252c5336f0d67b48fcc91b8bd3112188fad1e5",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-21T20:38:01.352Z"
+    }
+  ],
+  "base": "2daa3408754915f9a14e758ab2261aaabb2ca7f9",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "/home/sn4ke/.codex/plugins/cache/ospec-tools/ospec-workflow/2.224.0/bin/node --test scripts/evals/test-temp.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:01d0ee3065d92365f7d54f63a709ac45588dc348588e9f074cec8eb70a57db4a",
+      "recorded_at": "2026-12-21T20:23:52.273Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c '/home/sn4ke/.codex/plugins/cache/ospec-tools/ospec-workflow/2.224.0/bin/node scripts/evals/test-temp.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:16cd3d4769cf54f217d2745179b8d58cba35627cd400822af8ee63988d723815",
+      "tree": "sha256:e6fb39a41edf257deddf8d6a28f1d5eccffdbd9ecb3956ad3b55c894c92690a3",
+      "recorded_at": "2026-12-21T20:24:41.025Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c '/home/sn4ke/.codex/plugins/cache/ospec-tools/ospec-workflow/2.224.0/bin/node scripts/evals/test-temp.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:411258977c5a941fc1d1b3742ca6464870b2709178f6d9e212d49a1d175f1e16",
+      "tree": "sha256:a41f62a9eab4802b79ead2a0fba344f9369cde8eb915629709b5f0332038bc09",
+      "recorded_at": "2026-12-21T20:25:14.990Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c '/home/sn4ke/.codex/plugins/cache/ospec-tools/ospec-workflow/2.224.0/bin/node scripts/evals/test-temp.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:8b1de6d09199a0554d002fb987c4a917b0f923005d70c10259cb268359f6760c",
+      "tree": "sha256:9edc428b0633480ab5fa0773de1620860a63b43c3cabb3fd4bcef7934bc6327d",
+      "recorded_at": "2026-12-21T20:25:38.526Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b4c227c77d6f8aa1608e564be567313dba812f975be4568b12bacf278efb8236",
+      "tree": "sha256:239a72208baee7eb607cbd2d68252c5336f0d67b48fcc91b8bd3112188fad1e5",
+      "recorded_at": "2026-12-21T20:34:25.349Z",
+      "tests": 93,
+      "tests_passed": 88,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bd42789b4fa894e7847af426bac7f0c73967e1941d2513f48772c6c41000fe4e",
+      "tree": "sha256:239a72208baee7eb607cbd2d68252c5336f0d67b48fcc91b8bd3112188fad1e5",
+      "recorded_at": "2026-12-21T20:38:01.221Z",
+      "tests": 5699,
+      "tests_passed": 5693,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-21T20:38:01.352Z"
+}

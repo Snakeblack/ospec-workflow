@@ -3,10 +3,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const { testTempDir } = require("../test-temp.js");
 const { armFor, hasClosedIddChange, hasIddDelivery, hasOddDelivery, iddOpenFacts } = require("./arms.js");
 
 function git(cwd, args) {
@@ -17,7 +17,7 @@ function git(cwd, args) {
 
 // A workspace as the driver leaves it before the change: base and setup commits.
 function workspace() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bench-arm-"));
+  const root = testTempDir("bench-arm-");
   fs.writeFileSync(path.join(root, "index.js"), "module.exports = 1;\n");
   git(root, ["init", "-q", "-b", "main"]);
   git(root, ["config", "user.name", "bench"]);

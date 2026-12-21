@@ -8,12 +8,13 @@ const path = require("node:path");
 
 const { spawnSync } = require("node:child_process");
 
+const { testTempDir } = require("../../test-temp.js");
 const { buildOspecHome, copyHome, createAgyHost, findEscapes, isolatedEnv, sandboxArgs, streamInput, summarizeAgyTurn, turnArgs } = require("./agy.js");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..", "..");
 
 function tempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "bench-agy-"));
+  return testTempDir("bench-agy-");
 }
 
 const scenario = {
@@ -277,7 +278,7 @@ test("in the sandbox the template shows none of agy's runtime state, and the age
     forbidden: [dir],
     sandbox: { bwrap, hide: [os.tmpdir(), dir], expose: [path.dirname(path.dirname(process.execPath)), tools], bin: [path.dirname(process.execPath)], templateView: path.join(dir, "view") },
   });
-  const turn = await host.turn({ cwd: root, prompt: "hola", sessionId: null, transcriptPath: path.join(os.tmpdir(), `bench-agy-view-${process.pid}.jsonl`) });
+  const turn = await host.turn({ cwd: root, prompt: "hola", sessionId: null, transcriptPath: path.join(dir, "transcript.jsonl") });
   assert.equal(turn.is_error, false, turn.error);
   assert.deepEqual(JSON.parse(turn.final_text), { log: false, conversations: false, rules: true, engram: true, editsHooks: false });
   assert.ok(fs.existsSync(log), "the template itself is untouched");
@@ -319,7 +320,7 @@ test("in the sandbox agy sees its run, its template and its tools, but no other 
     forbidden: [dir],
     sandbox: { bwrap, hide: [os.tmpdir(), dir], expose: [path.dirname(path.dirname(process.execPath)), tools], bin: [path.dirname(process.execPath)] },
   });
-  const turn = await host.turn({ cwd: root, prompt: "hola", sessionId: null, transcriptPath: path.join(os.tmpdir(), `bench-agy-sandbox-${process.pid}.jsonl`) });
+  const turn = await host.turn({ cwd: root, prompt: "hola", sessionId: null, transcriptPath: path.join(dir, "transcript.jsonl") });
   assert.equal(turn.is_error, false, turn.error);
   const seen = JSON.parse(turn.final_text);
   assert.ok(seen.processes <= 3, `only the sandbox's own processes, saw ${seen.processes}`);

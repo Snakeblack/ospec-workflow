@@ -3,9 +3,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
+const { testTempDir } = require("../test-temp.js");
 const { MARGINS_PATH, evaluateCheckpoint, loadMargins, renderCheckpoint, validateMargins } = require("./checkpoint.js");
 
 const margins = {
@@ -99,7 +99,7 @@ test("validateMargins rejects unknown or missing margins", () => {
   assert.throws(() => validateMargins({ ...margins, harness_exception: { ...exception, changed_files: [] } }), /changed_files/);
   assert.throws(() => validateMargins({ ...margins, harness_exception: { ...exception, changed_files: ["arms.test.js"] } }), /changed_files/);
   assert.throws(() => validateMargins({ ...margins, harness_exception: { ...exception, reason: " " } }), /reason/);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bench-margins-"));
+  const dir = testTempDir("bench-margins-");
   fs.writeFileSync(path.join(dir, "m.json"), "{");
   assert.throws(() => loadMargins(path.join(dir, "m.json")), /could not read/);
 });

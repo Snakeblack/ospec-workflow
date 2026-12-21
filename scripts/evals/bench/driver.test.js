@@ -3,10 +3,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const { testTempDir } = require("../test-temp.js");
 const { ARMS, armFor } = require("./arms.js");
 const { runScenario } = require("./driver.js");
 
@@ -19,7 +19,7 @@ const scenario = {
 };
 
 function seedRepo() {
-  const repoDir = fs.mkdtempSync(path.join(os.tmpdir(), "bench-seed-"));
+  const repoDir = testTempDir("bench-seed-");
   fs.writeFileSync(path.join(repoDir, "index.js"), "module.exports = 1;\n");
   return { ...scenario, repoDir };
 }
@@ -77,7 +77,7 @@ const initConfig = (cwd) => {
 const writeCode = (cwd) => fs.writeFileSync(path.join(cwd, "index.js"), "module.exports = 2;\n");
 
 function dirs() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "bench-driver-"));
+  const base = testTempDir("bench-driver-");
   return { workspaceRoot: path.join(base, "ws"), runDir: path.join(base, "run") };
 }
 
@@ -370,7 +370,7 @@ test("the setup commit leaves .ospec/ out, so a session trace rewritten every tu
 
 test("the idd arm's setup is done only with a readable config in IDD mode", () => {
   const arm = armFor("idd");
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bench-idd-"));
+  const root = testTempDir("bench-idd-");
   assert.equal(arm.isSetupDone(root), false);
   writeIddConfig("sdd")(root);
   assert.equal(arm.isSetupDone(root), false);

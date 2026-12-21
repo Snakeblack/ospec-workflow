@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Evitar que las pruebas del banco y de calidad acumulen directorios temporales y agoten la cuota de /tmp. (eval-temp-cleanup)
+
 ## [2.224.0] - 2026-12-21
 
 ### Added

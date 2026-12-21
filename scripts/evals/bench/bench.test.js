@@ -6,11 +6,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
+const { testTempDir } = require("../test-temp.js");
 const { HOSTS, main, parseArgs } = require("./bench.js");
 const { prepareAgentConfig } = require("./hosts/claude.js");
 
 function tempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "bench-cli-"));
+  return testTempDir("bench-cli-");
 }
 
 function output() {

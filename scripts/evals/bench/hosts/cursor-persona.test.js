@@ -3,9 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
 
+const { testTempDir } = require("../../test-temp.js");
 const { askCursorPersona, cursorPersonaArgs, parseCursorPersona } = require("./cursor-persona.js");
 
 const scenario = {
@@ -33,7 +32,7 @@ test("parseCursorPersona reads the reply from a result envelope, a fence, or a J
 });
 
 test("askCursorPersona runs in the empty directory and removes it", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bench-cursor-"));
+  const root = testTempDir("bench-cursor-");
   const seen = [];
   const spawnImpl = (executable, args, options) => {
     seen.push({ executable, args, cwd: options.cwd });
@@ -64,5 +63,4 @@ test("askCursorPersona runs in the empty directory and removes it", async () => 
   assert.ok(seen[0].args.includes("--workspace"));
   assert.equal(seen[0].args[seen[0].args.indexOf("--workspace") + 1], root);
   assert.ok(fs.existsSync(root), "a caller-owned workspace is kept");
-  fs.rmSync(root, { recursive: true, force: true });
 });

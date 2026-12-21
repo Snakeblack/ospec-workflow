@@ -8,10 +8,10 @@ const test = require("node:test");
 const assert = require("node:assert");
 
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const { testTempDir } = require("../test-temp.js");
 const { addedLines, classifyPath, locateWorkspace, metricsFromNumstat, readDelivery, scrubDiff } = require("./deliveries.js");
 const { copyWorkspace, generateMutants, inlineScriptLines, maskLiterals, sampleEvenly } = require("./mutation.js");
 const { evaluateQuality } = require("./quality.js");
@@ -153,7 +153,7 @@ test("judgments in both orders are mapped back to the arms and averaged", () => 
 });
 
 test("the delivery is everything after the setup commit, committed or not", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-delivery-"));
+  const root = testTempDir("quality-delivery-");
   const git = (...args) => assert.strictEqual(spawnSync("git", args, { cwd: root, encoding: "utf8" }).status, 0, args.join(" "));
   git("init", "-q", "-b", "main");
   git("config", "user.name", "bench");
@@ -197,7 +197,7 @@ test("only the code of inline JavaScript blocks of an HTML file is mutated", () 
 });
 
 test("the mutation copy links the delivered node_modules instead of copying it", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-copy-"));
+  const root = testTempDir("quality-copy-");
   fs.mkdirSync(path.join(root, "node_modules", "jsdom"), { recursive: true });
   fs.writeFileSync(path.join(root, "node_modules", "jsdom", "index.js"), "module.exports = 1;\n");
   fs.writeFileSync(path.join(root, "index.html"), "<p></p>");
@@ -212,7 +212,7 @@ test("the mutation copy links the delivered node_modules instead of copying it",
 });
 
 test("a repetition's workspace is found under r<n>, and a one-run record under the scenario", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-locate-"));
+  const root = testTempDir("quality-locate-");
   fs.mkdirSync(path.join(root, "one", "todo-spa", ".git"), { recursive: true });
   fs.mkdirSync(path.join(root, "three", "todo-spa", "r2", ".git"), { recursive: true });
   assert.strictEqual(locateWorkspace(root, "one", "todo-spa"), path.join(root, "one", "todo-spa"));
