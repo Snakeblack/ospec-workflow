@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- E1.198. Reconciliar delegaciones al reanudar según rol, etapa e identidad de la petición. (delegation-recovery)
+
 ## [2.222.0] - 2026-12-21
 
 ### Added

@@ -339,7 +339,7 @@ test("a usage error prints only the usage lines of its subcommand", (t) => {
 
   const option = ospec(root, "next", "--bogus", "--json");
   assert.strictEqual(option.code, 2);
-  assert.strictEqual(option.json.error.how, "  ospec next [--change <id>] [--json]");
+  assert.strictEqual(option.json.error.how, "  ospec next [--change <id>] [--reconcile <json> [--result <json>|@<file>]] [--json]");
 });
 
 // A word no subcommand takes, or a single-value flag given twice, is an

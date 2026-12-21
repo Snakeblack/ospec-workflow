@@ -114,4 +114,64 @@ function reviewEvidence(state) {
   return recorded ? "recorded" : "unknown";
 }
 
-module.exports = { delegationOutcome };
+// Host observations live for one read. In particular, a pending lens says
+// nothing about whether an earlier session actually launched its reviewer.
+function reconcileDelegation(state, observation, workspace) {
+  const { role, change, exclusive, first_dispatch, authorized, request_digest, output, exit_code } = observation;
+  const review = role === "review-trust" || role === "review-correction";
+  const outcome = delegationOutcome(observation, review ? state : null);
+  const { stage, process, result, evidence } = outcome;
+  const blocked = { action: "blocked", ...outcome };
+  if (exclusive !== true || outcome.cause === "timeout" ||
+      (observation.process !== undefined && observation.process !== process) ||
+      (observation.partial !== undefined && typeof observation.partial !== "boolean") ||
+      (state && (change !== state.change || state.status !== "open" ||
+      state.pause_reason || state.gates.some(gate => gate.status === "open")))) return blocked;
+  const prelaunch = ["not-started", "denied"].includes(process) &&
+    STAGES.indexOf(stage) >= 0 && STAGES.indexOf(stage) <= STAGES.indexOf("launch") &&
+    exit_code === undefined && output === undefined && result === "unknown" &&
+    !["interrupted", "installation-removed"].includes(outcome.cause);
+  if (role === "idd-explorer" && !state && prelaunch) return { action: "fallback", ...outcome };
+  if (!state) return blocked;
+  if (role === "idd-worker") {
+    if (prelaunch) return { action: "fallback", ...outcome };
+    if (["execution", "result"].includes(stage) && ["failed", "completed"].includes(process)) {
+      return { action: "inspect-work", ...outcome, paths: workspace.paths(),
+        evidence_ids: state.evidence.map(entry => entry.id) };
+    }
+    return blocked;
+  }
+  if (!review) return blocked;
+  const { reviewDelegation, recordTrustFindings, validateTrustCorrection } = require("./idd-review.js");
+  const request = reviewDelegation(state);
+  if (!request || role !== request.role || request_digest !== request.digest || evidence === "unknown" ||
+      workspace.tree() !== request.tree) return blocked;
+  const receipt = workspace.receiptFor(request.digest);
+  if (!request.pending) {
+    return evidence === "recorded" || evidence === "rejected" || state.reviews.at(-1).status === "correction-required"
+      ? { action: "already-recorded", ...outcome } : blocked;
+  }
+  if (evidence !== "pending") return blocked;
+  if (prelaunch && first_dispatch === true && authorized === true && !receipt) {
+    return { action: "first-dispatch", ...outcome };
+  }
+  if (!["result", "registration"].includes(stage) || process !== "completed" || result !== "complete" ||
+      (outcome.cause !== "unknown" && !(stage === "registration" && outcome.cause === "interrupted")) ||
+      (exit_code !== undefined && exit_code !== 0) || (receipt && receipt.agent !== role)) return blocked;
+
+  // The same pure transition checks coverage, frozen IDs and the receipt.
+  // Discard the proposed state. Only the normal locked write can commit it.
+  const validate = role === "review-correction";
+  const candidate = state.reviews.at(-1).genesis.candidate;
+  const lineCount = workspace.lineCounter([request.tree, validate ? candidate.candidate_tree : candidate.base_tree]);
+  try {
+    const apply = validate ? validateTrustCorrection : recordTrustFindings;
+    apply(state, { result: JSON.parse(output), lineCount, receiptFor: () => receipt });
+    return { action: validate ? "validate" : "record", ...outcome };
+  } catch (error) {
+    if (error.code === "review-refused") return blocked;
+    throw error;
+  }
+}
+
+module.exports = { delegationOutcome, reconcileDelegation };

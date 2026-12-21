@@ -9,7 +9,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { HOW, answerSignalOf, foundationSuggestion, nextForChange, nextForProject, statusOf } = require("./idd-next.js");
+const { HOW, answerSignalOf, foundationSuggestion, nextForChange, nextForProject, reconcileNext, statusOf } = require("./idd-next.js");
 const { recordEvidence, recordGate, recordImpact, recordIntent, recordPlan, recordReferences, recordRetract, recordRisk, recordSignal } = require("./idd-record.js");
 const { FEATURE_CATEGORIES } = require("./idd-facts.js");
 
@@ -971,6 +971,25 @@ test("[REQ-idd-034] a docs change, a gate, the plan, missing checks, the trust r
 
   // The worker builds up to the review and takes the build back after it.
   assert.strictEqual(auto({ ...bug, obligations: pending("boundary-tests", "trust-review", "checks-pass") }).delegation.agent, "idd-worker");
+});
+
+test("two sessions cannot take over a worker until its writes are accounted for", () => {
+  const state = planned({ change: "fix-it", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  const next = nextForChange(state, { delegation: "auto" });
+  assert.strictEqual(next.delegation.agent, "idd-worker");
+  const stopped = { change: state.change, role: "idd-worker", stage: "execution", process: "failed", cause: "interrupted" };
+  const resume = exclusive => reconcileNext(next, state, { ...stopped, exclusive }, { paths: () => ["src/a.js"] });
+  for (const view of [resume(false), resume(undefined)]) {
+    assert.strictEqual(view.recovery.action, "blocked");
+    assert.strictEqual(view.delegation, undefined);
+    assert.strictEqual(view.next_step.command, null);
+  }
+  const view = resume(true);
+  assert.strictEqual(view.recovery.action, "inspect-work");
+  assert.deepStrictEqual(view.recovery.paths, ["src/a.js"]);
+  assert.deepStrictEqual(view.pending_obligations, next.pending_obligations);
+  assert.strictEqual(view.delegation, undefined);
+  assert.deepStrictEqual(nextForChange(state, { delegation: "auto" }), next);
 });
 
 // The profile the worker is launched with (E1.94, REQ-idd-036): its floor,

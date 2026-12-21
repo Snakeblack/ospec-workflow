@@ -65,7 +65,7 @@ const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOu
 const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, featureCoverageHow, hasLoadError, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
-const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, retractOffer, statusOf, unoptionedWarnings } = require("./lib/idd-next.js");
+const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, reconcileNext, retractOffer, statusOf, unoptionedWarnings } = require("./lib/idd-next.js");
 const { refusalHow } = require("./lib/idd-refusals.js");
 const {
   IddRecordError,
@@ -156,7 +156,7 @@ const {
 
 const USAGE = `Usage:
   ospec status [--change <id>] [--json]
-  ospec next [--change <id>] [--json]
+  ospec next [--change <id>] [--reconcile <json> [--result <json>|@<file>]] [--json]
   ospec pause --change <id> --reason <text>
               pause automatic continuation of this open change, keeping manual checks available
   ospec resume --change <id>
@@ -353,6 +353,7 @@ const OPTIONS = {
   unit: { type: "string" },
   plan: { type: "string" },
   result: { type: "string" },
+  reconcile: { type: "string" },
   finding: { type: "string", multiple: true },
   root: { type: "string" },
   target: { type: "string" },
@@ -1813,16 +1814,18 @@ function verifiedDialog(root, state, gate, { answer, shown, signature }) {
 
 // --- trust review on the bounded review lineage (REQ-idd-016) --------------
 
+function resultText(raw) {
+  if (!raw.startsWith("@")) return raw;
+  try {
+    return fs.readFileSync(raw.slice(1), "utf8");
+  } catch (error) {
+    throw new UsageError(`cannot read ${raw.slice(1)}: ${error.message}`);
+  }
+}
+
 function readResult(raw) {
   if (!raw) throw new UsageError("review record and review validate need --result <json> or --result @<file>");
-  let text = raw;
-  if (raw.startsWith("@")) {
-    try {
-      text = fs.readFileSync(raw.slice(1), "utf8");
-    } catch (error) {
-      throw new UsageError(`cannot read ${raw.slice(1)}: ${error.message}`);
-    }
-  }
+  const text = resultText(raw);
   try {
     return JSON.parse(text);
   } catch (error) {
@@ -2345,6 +2348,29 @@ function describeRouter(result) {
     : `router: ${removed}; the notice comes back at the next session start while the plugin stays installed`;
 }
 
+function withRecovery(root, values, next, state) {
+  if (values.reconcile === undefined) {
+    if (values.result !== undefined) throw new UsageError("next needs --reconcile with --result");
+    return next;
+  }
+  let observation;
+  try {
+    observation = JSON.parse(values.reconcile);
+  } catch {
+    throw new UsageError("--reconcile needs a JSON object");
+  }
+  if (!observation || typeof observation !== "object" || Array.isArray(observation)) {
+    throw new UsageError("--reconcile needs a JSON object");
+  }
+  observation.output = values.result === undefined ? undefined : resultText(values.result);
+  return reconcileNext(next, state, observation, {
+    paths: () => readGitDiff(root, { base: diffBase({}, state) }).paths,
+    tree: () => snapshotTree(root),
+    receiptFor: digest => readReceipt(root, digest),
+    lineCounter: trees => treeLineCounter(root, trees),
+  });
+}
+
 async function run(command, positionals, values) {
   const root = values.root || process.cwd();
   if (command === "status") {
@@ -2367,7 +2393,7 @@ async function run(command, positionals, values) {
       if (result.pending_decision && "1" === process.env.OSPEC_GATE_DIALOG) {
         result.dialog = { binding: dialogBinding(root, state), key: dialogKey() };
       }
-      return result;
+      return withRecovery(root, values, result, state);
     }
     const project = nextForProject(states, {
       projectFiles: FOUNDATION_STEPS.includes(next.next_step.action) ? readProjectFiles(root) : undefined,
@@ -2375,7 +2401,7 @@ async function run(command, positionals, values) {
       explorerFloor: agentFloor("idd-explorer"),
       explorerProfile: activeAgentProfile("idd-explorer"),
     });
-    return project.next_step.action === "open-change" ? withExecutionMode(root, project) : project;
+    return withRecovery(root, values, project.next_step.action === "open-change" ? withExecutionMode(root, project) : project);
   }
   if (command === "pause" || command === "resume") {
     if (!values.change) throw new UsageError(`${command} needs --change <id>`);
@@ -2452,6 +2478,7 @@ function describeNext(result) {
   const step = result.next_step;
   const lines = [];
   if (result.change) lines.push(`change: ${result.change} (${result.status})`);
+  if (result.recovery) lines.push(`recovery: ${result.recovery.action}`);
   for (const paused of result.paused || []) lines.push(`${paused.change}  ${describePause(paused)}`);
   switch (step.action) {
     case "paused":

@@ -10,7 +10,8 @@ const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, featureCommand, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
 const { classifyPath } = require("./idd-signals.js");
-const { delegationOutcome } = require("./delegation-outcomes.js");
+const { delegationOutcome, reconcileDelegation } = require("./delegation-outcomes.js");
+const { reviewDelegation, trustReason } = require("./idd-review.js");
 
 // Order in which pending obligations are worked: evidence produced while
 // building comes first, checks run on the finished diff, and the living
@@ -452,6 +453,15 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     nextStep = { action: "satisfy-obligation", obligation: pending[0].id, evidence: pending[0].evidence };
     if (HOW[pending[0].id]) nextStep.how = HOW[pending[0].id](state.change, { contractPatterns });
     nextStep.command = obligationCommand(state, pending[0].id, pending);
+    if (nextStep.obligation === "trust-review" && state.reviews?.length) {
+      if (reviewDelegation(state)?.pending) {
+        nextStep.how = "On resume, use ospec next --reconcile as references/delegation.md says before acting on the existing request.";
+        nextStep.command = `ospec next --change ${state.change} --reconcile '<json>' --json`;
+      } else {
+        nextStep.how = trustReason(state);
+        if (state.reviews.at(-1).status === "correction-required") nextStep.command = `ospec review correct --change ${state.change}`;
+      }
+    }
     // The retraction the diff lets the user's answer make (`retract`, read by
     // the caller as record retract reads it): the obligation stays the step.
     if (retract?.hits?.length > 0 && retract.signal === answerSignalOf(state, pending[0].id)) {
@@ -522,6 +532,24 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   // The delivery and mentorship the team profile decides (E3.4, REQ-idd-023).
   if (team) result.team = team;
   return result;
+}
+
+// A resume query must not also tell the caller to launch a second agent.
+function reconcileNext(next, state, observation, workspace) {
+  const step = next.next_step;
+  if (["paused", "resolve-gate", "ask-open-facts", "choose-change", "abandon", "none"].includes(step.action)) return next;
+  const recovery = reconcileDelegation(state, observation, workspace);
+  if (["record", "validate", "first-dispatch"].includes(recovery.action) && step.obligation !== "trust-review") {
+    recovery.action = "blocked";
+  }
+  const { delegation, ...view } = next;
+  if (!["fallback", "already-recorded"].includes(recovery.action)) {
+    const command = recovery.action === "first-dispatch" ? `ospec review start --change ${state.change}`
+      : ["record", "validate"].includes(recovery.action) ? `ospec review ${recovery.action} --change ${state.change} --result @<file>`
+        : null;
+    view.next_step = { action: "reconcile-delegation", command };
+  }
+  return { ...view, recovery };
 }
 
 function nextForProject(states, { change, ...context } = {}) {
@@ -623,6 +651,7 @@ module.exports = {
   nextForChange,
   planDeclared,
   nextForProject,
+  reconcileNext,
   retractOffer,
   shellArg,
   statusOf,

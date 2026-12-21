@@ -946,7 +946,9 @@ evidence comes from the checks names `ospec check`, with `--close` while every
 pending obligation is one `check` settles (`boundary-tests`,
 `contract-spec-and-test`, `adr-impact-declaration` with every declared impact
 recorded, and `checks-pass`) or `living-doc` (E4.15), `trust-review` names
-`ospec review start`, `adr-impact-declaration` names `record impact` for the
+`ospec review start` (on an existing pending request, `next --reconcile`
+before dispatch, and for frozen blockers, `review correct` after the fix),
+`adr-impact-declaration` names `record impact` for the
 first declared reference without its impact, then `record impact --record`
 for the first ADR amended or superseded without its new ADR, and `living-doc`
 and `close` name `ospec close`. For a `refactor` with no diff against its base,
@@ -1199,7 +1201,8 @@ there MUST be no suggestion and no error.
 - THEN `next_step.command` MUST be
   `ospec run --change <id> --obligation repro-test --command "node --test test/page.test.js"`
 - AND every other action MUST carry its `command`, `choose-change` its
-  `commands` and `none` or `paused` a null `command`
+  `commands` and `none`, `paused` or a blocked or inspection-only
+  `reconcile-delegation` a null `command`
 
 #### Scenario: A usage error names only its subcommand
 
@@ -2584,6 +2587,44 @@ Only the current obligation's frozen evidence for the current lineage and
 candidate can yield `recorded`. A failed correction validation yields
 `rejected` while the obligation remains pending. Other pending reviews yield
 `pending`. Host output MUST NOT supply evidence or persist through this view.
+
+On resumption, `ospec next [--change <id>] --reconcile <json>` MUST derive
+`recovery` from transient host observations and the current IDD state.
+The host supplies `role`, `change` for an open change, `stage`, `process`,
+any observed `cause` and `exclusive: true` only after ruling out competing
+sessions and outstanding writes. Reviewers also require the original
+`request_digest`. Missing identity, uncertainty, timeout, conflicting facts
+or concurrent sessions MUST block further action. Pauses and gates retain
+priority. No observation changes the state, profile, answers or review budget.
+While recovery requires action or inspection, `reconcile-delegation` MUST
+replace the ordinary step without handing work to another agent. The
+ordinary step resumes after registration or for a main-session fallback.
+
+#### Scenario: A worker was interrupted with local edits
+
+- GIVEN a stopped worker that may have written files
+- WHEN the main session reconciles the interruption
+- THEN it MUST preserve the tree and inspect changed paths, outstanding
+  obligations and IDD evidence before continuing
+- AND a confirmed failure to start an explorer or worker instead allows
+  the existing main-session fallback
+
+#### Scenario: The first reviewer dispatch was denied
+
+- GIVEN a pending review or correction with a confirmed pre-launch denial
+- WHEN the host confirms `first_dispatch: true` and `authorized: true`
+- THEN only the first dispatch of that same request on the same tree is
+  allowed, and a receipt or evidence of execution MUST prevent it
+
+#### Scenario: Registration was interrupted
+
+- GIVEN a completed review or validation and its unchanged `--result`
+- WHEN the request, role, candidate tree, coverage and applicable receipt match
+- THEN recovery MAY direct one normal `review record` or `review validate`
+- AND after registration it MUST direct no further submission, even when
+  findings require correction or validation failed
+- AND partial, invalid or failed responses MUST NOT authorize a retry,
+  replacement, approval or reset
 
 #### Scenario: The host reports partial coverage
 
