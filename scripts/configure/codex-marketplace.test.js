@@ -140,11 +140,15 @@ test("Codex trust coverage distinguishes partial checks in native and marketplac
   const root = buildCodexMarketplace({ out: folder(t), validate: false });
   const roles = json(path.join(root, "roles.json"));
   assert.equal(native.some(file => file.path.endsWith("/ospec-agent") || file.path.endsWith("codex-plugin-agent.js")), false);
-  const partial = /Incomplete trust review/;
+  const partial = /Incomplete trust review|Assess every obligation independently|cite file:line or identifiable supplied evidence/;
   for (const name of ["review-trust", "review-correction"]) {
     const toml = native.find(file => file.path === `.codex/agents/${name}.toml`).content;
     for (const guide of [toml, roles[name].instructions]) {
-      assert.match(guide, partial);
+      assert.match(guide, /Incomplete trust review/);
+      assert.match(guide, /Assess every obligation independently.*reading all paths.*insufficient/);
+      assert.match(guide, /Identify explicit defensive requirements without narrowing scope/);
+      assert.match(guide, /For each verified item cite file:line or identifiable supplied evidence/);
+      assert.match(guide, /List every unchecked obligation as pending/);
       assert.match(guide, /explicit defensive requirements/);
       assert.match(guide, /verified and pending/);
       assert.match(guide, /plain text.*no approval or JSON/);
@@ -155,13 +159,16 @@ test("Codex trust coverage distinguishes partial checks in native and marketplac
     }
     assert.equal(roles[name].sandbox, "read-only");
   }
+  for (const file of native.filter(file => file.path.endsWith(".toml"))) {
+    if (!/\/review-(trust|correction)\.toml$/.test(file.path)) assert.doesNotMatch(file.content, partial, file.path);
+  }
   for (const [name, role] of Object.entries(roles)) {
     if (!["review-trust", "review-correction"].includes(name)) assert.doesNotMatch(role.instructions, partial);
   }
   for (const router of [native.find(file => file.path === "AGENTS.md").content, read(path.join(root, "AGENTS.md"))]) {
     assert.doesNotMatch(router, partial);
   }
-  for (const target of ["claude", "antigravity"]) {
+  for (const target of ["claude", "antigravity", "cursor", "github-copilot", "opencode", "vscode"]) {
     for (const file of generate(target)) assert.doesNotMatch(file.content, partial, file.path);
   }
 });
@@ -234,7 +241,7 @@ test("the launcher separates role diagnostics and rejects unusable results witho
   fs.writeFileSync(catalog, JSON.stringify({ models: [visible] }));
   const coverage = { request_digest: "sha256:" + "a".repeat(64), reviewed: [{ path: "a.js", cites: ["a.js:1"] }] };
   const clean = JSON.stringify({ ...coverage, findings: [] }, null, 2) + "\n";
-  const partial = "Incomplete trust review\nVerified: a.js\nPending: b.js";
+  const partial = "Incomplete trust review\nLimit: cannot assess revocation\nVerified: expiry (a.js:1, supplied test rejectsExpired)\nPending: revocation in a.js";
   let count = 0;
   function check(role, answer, problem) {
     fs.writeFileSync(path.join(out, "answer"), answer);

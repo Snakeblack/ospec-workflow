@@ -58,7 +58,11 @@ Si el bloqueo impide avanzar y requiere una decisión, registra en el cambio abi
 
 ### Cobertura de la revisión de confianza
 
-En Marketplace y en la instalación nativa, si las restricciones de Codex impiden cubrir todo el alcance, `review-trust` comprueba solo los requisitos defensivos explícitos que puede verificar en modo de solo lectura. La misma regla se aplica a `review-correction` al validar hallazgos de confianza, dentro de los identificadores y criterios fijados.
+En Marketplace y en la instalación nativa, el revisor evalúa cada obligación de forma independiente. Identificar los requisitos defensivos explícitos conserva el alcance completo del encargo. Leer todas las rutas por sí solo no acredita la cobertura.
+
+Si las restricciones de Codex impiden cubrir todo el alcance, `review-trust` comprueba solo los requisitos defensivos explícitos que puede verificar en modo de solo lectura. La misma regla se aplica a `review-correction` al validar hallazgos de confianza, dentro de los identificadores y criterios fijados.
+
+En el informe parcial, cada comprobación debe citar un archivo y línea o una evidencia aportada que se pueda identificar, como una aserción o un resultado concreto. Cada obligación sin comprobar queda pendiente, incluso cuando comparte archivo con otra ya verificada.
 
 El rol responde en texto con el encabezado `Incomplete trust review`, explica el límite y separa lo verificado de lo pendiente. La sesión principal comunica ambas partes y mantiene la obligación pendiente. No envíes ese informe a `ospec review record` ni a `ospec review validate`, ni repitas la revisión. Con cobertura completa se conserva el contrato de resultados habitual.
 
