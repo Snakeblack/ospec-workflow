@@ -387,6 +387,21 @@ function citedCoverage(text = "the user asked for this behavior") {
   return CATEGORY_IDS.map((id) => ({ category: id, cite: { kind: "request", text: `${text}: ${id}` } }));
 }
 
+// Explicit loader diagnostics in the counterproof output, including TAP and
+// pytest prefixes. An unknown failure alone says nothing about imports.
+function hasLoadError(lines) {
+  for (const raw of lines) {
+    const line = raw.replace(/\x1b\[[0-9;]*m/g, "").trim().replace(/^(?:#|E)\s+/, "");
+    if (/^(?:Error(?: \[ERR_MODULE_NOT_FOUND\])?: )?Cannot find (?:module|package) ['"]/.test(line) ||
+        /^(?:code: ['"](?:ERR_)?MODULE_NOT_FOUND['"]|Error \[ERR_MODULE_NOT_FOUND\]:|(?:ImportError|ModuleNotFoundError):)/.test(line) ||
+        /^(?:Caused by: )?(?:java\.lang\.)?(?:ClassNotFoundException|NoClassDefFoundError):/.test(line) ||
+        /^(?:System\.IO\.File(?:NotFound|Load)Exception\s*:\s*)?Could not load file or assembly /.test(line) ||
+        /(?:^|: )(?:no required module provides package |cannot find package "|error TS2307: Cannot find module |cannot load such file -- )/.test(line) ||
+        /^error\[E043[23]\]: (?:unresolved import|failed to resolve)/.test(line)) return true;
+  }
+  return false;
+}
+
 /** A Go package result proves activity without giving a test total. */
 function countTests(lines) {
   return testCounts(lines).tests ?? null;
@@ -453,6 +468,7 @@ module.exports = {
   factsFromCoverage,
   featureCommand,
   featureCoverageHow,
+  hasLoadError,
   isConcrete,
   lineCount,
   missingUiCategories,

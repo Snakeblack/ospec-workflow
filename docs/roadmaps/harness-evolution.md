@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.220.4, 2026-12-21.
+> **Versión de referencia:** v2.220.5, 2026-12-21.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -297,7 +297,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.173** | `hook-launch-fail-closed` (Claude Code 2.1.295+ y Cursor bloquean por fallo de arranque o de plazo, también en interactivo. Doctor comprueba Node en PATH y el guard de Git dispone de 3 s en Node y Go) | bugfix |
 | `done` | **E1.174** | `dialog-provenance-proof` (el CLI no acepta `user-dialog` sin una prueba del mod que pueda comprobar, y el guard deniega también fijar `OSPEC_AUTO_RUN`; detrás de E1.173) | bugfix |
 | `done` | **E1.175** | `empty-check-not-evidence` (un check que no corre ningún test, o que los omite todos, no satisface `checks-pass` en los runners habituales; tras E1.203) | bugfix |
-| `pending` | **E1.176** | `pair-evidence-tree-bound` (la evidencia del par rojo-verde se ata a sus tests: editarlos tras el verde reabre la obligación, y un rojo que es un error de carga se avisa; tras E1.205 y antes del bloque G) | bugfix |
+| `done` | **E1.176** | [`pair-evidence-tree-bound`](#par-rojo-verde) (reabrir el par si cambian sus tests y avisar de errores de carga en la base) | bugfix |
 | `pending` | **E1.177** | `inspection-failure-deny` (en Cursor y Codex, una llamada que el guard no puede inspeccionar se deniega en vez de pasar con aviso; abre el bloque F, detrás de E1.165) | bugfix |
 | `pending` | **E1.178** | `redaction-fail-closed` (un Read que la censura de salida cubre solo se exime de la pregunta cuando `PostToolUse` responde; detrás de E1.177) | bugfix |
 | `pending` | **E1.179** | `hook-git-hardening` (los hooks lanzan git sin la configuración del repositorio que ejecuta órdenes: `core.fsmonitor`, filtros y `textconv`; detrás de E1.178) | bugfix |
@@ -377,11 +377,11 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.176 `pair-evidence-tree-bound`](#par-rojo-verde). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.196 `delegation-outcomes`](#resiliencia-de-las-delegaciones). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
-3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde).
+3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
 4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
 5. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
 
@@ -3007,7 +3007,7 @@ Estos ítems salen de la [auditoría del 2026-12-19](../analysis/2026-12-19-audi
 | Orquestar | `ospec auto` y las sesiones en la nube | E1.184 a E1.187 |
 | Guiar paso a paso | Instrucciones llanas, con su motivo y dentro del presupuesto | E1.191 a E1.193 |
 
-E1.173–E1.175, [C1–C3](#codex-c1) y E1.206 ya se entregaron. E1.207, E1.204 y E1.205 preceden a E1.176 y al bloque G. El resto del bloque F sigue detrás del bloque C. E1.194 recoge los defectos pequeños y E1.195, el propio repositorio. Las prácticas se citan como P1 a P125, en el orden del artículo.
+Tras E1.173–E1.176, [C1–C3](#codex-c1) y E1.204–E1.207 sigue el bloque G. El resto del bloque F sigue detrás del bloque C. E1.194 recoge los defectos pequeños y E1.195, el propio repositorio. Las prácticas se citan como P1 a P125, en el orden del artículo.
 
 ### E1.173 — `hook-launch-fail-closed`
 
@@ -3052,16 +3052,9 @@ E1.173–E1.175, [C1–C3](#codex-c1) y E1.206 ya se entregaron. E1.207, E1.204 
 ### E1.176 — `pair-evidence-tree-bound`
 
 - **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.1 (P70 y P72).
-- **Problema:** la evidencia de `repro-test` y de `tdd-red-green` guarda los ids del rojo, del verde y de la contraprueba, no el hash de los tests (`scripts/lib/idd-check.js:338-355`), y solo la evidencia de migración caduca con un árbol nuevo (`:410-419`). Después del verde se puede aflojar el test, o deshacer el arreglo y aflojar el test, y la obligación sigue satisfecha mientras los checks pasen. Si la contraprueba se saltó, el par cierra igual (`:297-299`). Un rojo que es un error de carga cuenta como rojo, por decisión de E1.48, aunque no reproduzca el defecto.
-- **Garantía que protege:** Strict TDD y el test de reproducción con evidencia (principio 8); completa la contraprueba de E1.48, que corre una sola vez.
-- **Alcance:**
-  - Al registrar el verde, la evidencia guarda el hash de los ficheros de test del par.
-  - `ospec check` reabre el par, o repite la contraprueba, cuando esos tests cambian después.
-  - `close` avisa de un `repro-test` cuyo rojo en la base es un error de carga y no un fallo de aserción.
-- **Targets:** los 7, en el CLI.
-- **Hechos abiertos:** reabrir el par o repetir la contraprueba, con el coste que mide E4.14; si un cambio que solo da formato al test lo reabre; qué cuenta como error de carga en cada lenguaje.
-- **Hecho cuando:** editar el test de reproducción después del verde reabre `repro-test` en el siguiente `ospec check`; un repro cuyo rojo en la base es solo un import fallido sale con su aviso en `close`.
-- **Depende de:** E1.175. Se retoma tras [E1.205](#evaluacion-bun). Le sigue el [bloque G](#resiliencia-de-las-delegaciones).
+- **Resultado.** El verde de `repro-test` y `tdd-red-green` guarda la huella de cada fichero de test del par. Si cambia su ruta o contenido, incluso el formato, o falta la huella, `ospec check` reabre el par sin repetir su orden. `next` indica qué unidad renovar y `close` rechaza la evidencia caducada.
+- **Decisión.** Un diagnóstico explícito de carga o importación en la contraprueba de reproducción genera un aviso al cerrar. Se conserva el aviso aunque se reutilice la ejecución o se borre su log.
+- **Verificación.** `scripts/ospec.counterproof.test.js` cubre la edición, el renombrado y el aviso por un módulo ausente en la base.
 
 ### E1.177 — `inspection-failure-deny`
 

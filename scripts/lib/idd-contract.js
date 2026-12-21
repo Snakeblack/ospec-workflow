@@ -512,8 +512,17 @@ function validateState(state) {
     }
     if (!OBLIGATION_STATUSES.includes(obligation.status)) fail(`obligation ${obligation.id} has unknown status`);
     const evidenceIds = Array.isArray(obligation.evidence) ? obligation.evidence : [];
-    if (obligation.status === "satisfied") {
-      if (evidenceIds.length === 0) fail(`obligation ${obligation.id} is satisfied without recorded evidence`);
+    if (obligation.stale_pairs !== undefined) {
+      const stale = obligation.stale_pairs;
+      const known = (pair) => ["tests", "product"].includes(pair?.reason) && state.evidence.some(
+        (entry) => entry.obligation === obligation.id && entry.kind === catalog.evidence && entry.detail?.green === pair.green && isText(pair.green),
+      );
+      if (obligation.status === "satisfied" || !Array.isArray(stale) || !stale.length || !stale.every(known)) {
+        fail(`obligation ${obligation.id} stale_pairs must name the green runs to renew and why`);
+      }
+    }
+    if (obligation.status === "satisfied" || obligation.stale_pairs) {
+      if (obligation.status === "satisfied" && evidenceIds.length === 0) fail(`obligation ${obligation.id} is satisfied without recorded evidence`);
       for (const id of evidenceIds) {
         const entry = evidenceById.get(id);
         if (!entry || entry.kind !== catalog.evidence || entry.obligation !== obligation.id) {
@@ -630,6 +639,9 @@ function validateRun(run, fail) {
   if (!RUN_PURPOSES.includes(run.purpose)) fail(`${label} has unknown purpose ${run.purpose}`);
   if (typeof run.command !== "string" || run.command === "") fail(`${label} needs a command`);
   if (!Number.isInteger(run.exit_code)) fail(`${label} needs an integer exit_code`);
+  if (run.load_error !== undefined && (run.load_error !== true || run.purpose !== "counterproof" || run.control || run.exit_code === 0)) {
+    fail(`${label} load_error marks only a failing counterproof`);
+  }
   if (!SHA256.test(run.output_sha256 || "")) fail(`${label} needs an output_sha256 digest`);
   if (!SHA256.test(run.tree || "")) fail(`${label} needs a tree digest`);
   if (typeof run.recorded_at !== "string") fail(`${label} needs recorded_at`);
@@ -691,6 +703,11 @@ function validateRunEvidence(entry, runs, runIndex, fail) {
     red.tree !== green.tree &&
     runIndex.get(red.id) < runIndex.get(green.id);
   if (!paired) fail(`evidence ${entry.id} needs a failing run followed by a passing run of the same command on another tree`);
+  // Pairs recorded before E1.176 remain readable. Check reopens them.
+  const hashes = detail.test_hashes;
+  if (hashes !== undefined && (!isPlainObject(hashes) || !Object.keys(hashes).length || Object.values(hashes).some((hash) => typeof hash !== "string" || !SHA256.test(hash)))) {
+    fail(`evidence ${entry.id} test_hashes must map test paths to SHA-256 digests`);
+  }
   validateCounterproof(entry, runOf, fail);
   return undefined;
 }

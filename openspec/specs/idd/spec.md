@@ -1890,8 +1890,24 @@ says nothing of product code the diff changes later: once it does, `check`
 MUST reopen the obligation, with a reason that asks to run the same command
 again, so a test the base already passes, recorded before the fix, does not
 close the pair; a pair whose reason predates CI configuration reopens the
-same way. Each unit counts by its latest pair. Evidence
-recorded before E1.48 names neither and stays valid.
+same way. Each unit counts by its latest pair.
+
+Each pair MUST store in `detail.test_hashes` the SHA-256 mount digest of
+each test file to which the diff adds code at the start of the green run,
+keyed by path, even when the counterproof is skipped (E1.176). If any of
+those files changes bytes or path, disappears or ceases to qualify, `check`
+MUST reopen the obligation without rerunning the pair or its counterproof.
+Older pairs without fingerprints MUST remain readable and reopen on check.
+Adding another test file MUST NOT invalidate an earlier pair. The obligation
+MUST stay pending until every stale unit has fresh evidence. For each such
+unit, `stale_pairs` names its green run and the reason (`tests` or `product`).
+`next` MUST offer the command and unit of the first pair to renew. `close`
+MUST reject stale or unbound pairs with `evidence-stale`.
+
+A failing counterproof run whose full output contains a recognized explicit
+load or import diagnostic MUST record `load_error: true`. Controls MUST NOT
+carry that flag. For a current `repro-test` pair, `close` MUST warn about
+such a run by id, even on reuse. This warning alone MUST NOT block closure.
 
 The state of a change keeps of a run only what the list above names. A check
 of `ospec check` or a run of `ospec run` that exits non-zero MUST also write
@@ -2273,6 +2289,19 @@ one `ospec review` returns.
   changed between the two runs
 - AND a check on the same base and tests MUST reuse the counterproof without
   running it again
+
+#### Scenario: A test changes after green
+
+- GIVEN a test that proved both `repro-test` and `tdd-red-green`
+- WHEN only its formatting changes and the configured checks still pass
+- THEN `check` MUST reopen both obligations
+- AND renewing one MUST leave the other pending
+
+#### Scenario: A missing import on the base
+
+- GIVEN a reproduction whose counterproof reports `Cannot find module '../src/round'`
+- WHEN the counterproof is reused and its local log is gone
+- THEN `close` MUST still warn about the import failure and allow an otherwise valid change
 
 #### Scenario: A reproduction that runs no test of the diff does not close
 

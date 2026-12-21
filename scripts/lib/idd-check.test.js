@@ -28,7 +28,6 @@ const {
   settleImpacts,
   settleMigration,
   settlePair,
-  settleProductFreePairs,
   settleTreeBound,
   skippedCheckWarnings,
   testCountWarnings,
@@ -76,7 +75,7 @@ function controlRun(overrides = {}) {
 }
 
 // The test the diff adds, which a pair needs since E1.48.
-const PAIR_TESTS = Object.freeze(["test/paginate.test.js"]);
+const PAIR_TESTS = Object.freeze({ "test/paginate.test.js": MOUNT });
 
 function assertCode(fn, code) {
   assert.throws(fn, (error) => error instanceof IddRecordError && error.code === code);
@@ -225,9 +224,70 @@ test("a failing run then a passing run of the same command on another tree satis
   const green = recordRuns(afterRed.state, [reproRun({ exit_code: 0, tree: TREE_B }), counterproofRun(), controlRun()]);
   const paired = settlePair(green.state, { obligation: "repro-test", runId: green.ids[0], recordedAt: AT, tests: PAIR_TESTS, counterproof: { runs: ["run-3", "run-4"] } });
   assert.strictEqual(paired.evidence, "ev-1");
-  assert.deepStrictEqual(paired.state.evidence[0].detail, { red: "run-1", green: "run-2", counterproof: ["run-3", "run-4"] });
+  assert.deepStrictEqual(paired.state.evidence[0].detail, { red: "run-1", green: "run-2", test_hashes: PAIR_TESTS, counterproof: ["run-3", "run-4"] });
   assert.strictEqual(obligation(paired.state, "repro-test").status, "satisfied");
   assert.ok(validateState(paired.state).ok, validateState(paired.state).errors.join("; "));
+});
+
+test("[E1.176] check binds a pair to its own test files even without a counterproof", () => {
+  const runs = recordRuns(openBug(), [reproRun(), reproRun({ exit_code: 0, tree: TREE_B })]);
+  const paired = settlePair(runs.state, { obligation: "repro-test", runId: "run-2", recordedAt: AT, tests: PAIR_TESTS, counterproof: { skipped: "no base" } }).state;
+  const check = (testHashes) => settleTreeBound(paired, { tree: TREE_A, testHashes });
+  assert.strictEqual(obligation(check({ ...PAIR_TESTS, "other.test.js": DIGEST }), "repro-test").status, "satisfied");
+  for (const hashes of [{ "test/paginate.test.js": OTHER_DIGEST }, { "test/new.test.js": MOUNT }, {}]) {
+    const changed = check(hashes);
+    assert.strictEqual(obligation(changed, "repro-test").status, "pending");
+    assert.match(checkVerdict(changed).missing[0].reason, /test.*changed.*run the same command again/);
+    assert.ok(validateState(changed).ok);
+  }
+  delete paired.evidence[0].detail.test_hashes;
+  assert.ok(validateState(paired).ok, "old evidence can still be read");
+  const legacy = check(PAIR_TESTS);
+  assert.strictEqual(obligation(legacy, "repro-test").status, "pending");
+  obligation(legacy, "repro-test").stale_pairs[0].green = "run-1";
+  assert.match(validateState(legacy).errors.join(" "), /stale_pairs/);
+  paired.evidence[0].detail.test_hashes = { "test/site.js": "broken" };
+  assert.match(validateState(paired).errors.join(" "), /test_hashes/);
+});
+
+test("[E1.176] every TDD unit keeps its latest pair when another unit is renewed", () => {
+  const obligationId = "tdd-red-green";
+  const { citedCoverage } = require("./idd-facts.js");
+  let state = recordIntent(null, { change: "add-pages", kind: "feature", summary: "Pages.", acceptance: "Two pages.", coverage: citedCoverage() }).state;
+  state = recordSignal(state, { id: "strict-tdd", reason: "strict", source: "declaration" }).state;
+  state = require("./idd-record.js").recordPlan(state, { paths: ["test/paginate.test.js", "test/other.js"], workUnits: 2 }).state;
+  const pair = (unit, tests) => {
+    const red = reproRun({ purpose: obligationId, unit });
+    const runs = recordRuns(state, [red, { ...red, exit_code: 0, tree: TREE_B }]);
+    state = settlePair(runs.state, { obligation: obligationId, runId: runs.ids[1], recordedAt: AT, tests, counterproof: { skipped: "no base" } }).state;
+  };
+  const check = (testHashes) => {
+    state = settleTreeBound(state, { tree: TREE_B, testHashes });
+    return obligation(state, obligationId).status;
+  };
+  pair("pages", PAIR_TESTS);
+  const other = { "test/other.js": DIGEST };
+  pair("other", other);
+  assert.strictEqual(check({ ...PAIR_TESTS, ...other }), "satisfied");
+  const changed = { "test/paginate.test.js": OTHER_DIGEST };
+  assert.strictEqual(check({ ...changed, ...other }), "pending");
+  assert.ok(validateState(state).ok);
+  assert.match(require("./idd-next.js").nextForChange(state).next_step.command, /--unit pages$/);
+  pair("other", other);
+  assert.strictEqual(check({ ...changed, ...other }), "pending");
+  pair("pages", changed);
+  assert.strictEqual(check({ ...changed, ...other }), "satisfied");
+});
+
+test("[E1.176] a load error warns only for the failing repro counterproof, never its control", () => {
+  const runs = recordRuns(openBug(), [reproRun(), reproRun({ exit_code: 0, tree: TREE_B }), counterproofRun(), controlRun({ load_error: true })]);
+  const paired = settlePair(runs.state, { obligation: "repro-test", runId: "run-2", recordedAt: AT, tests: PAIR_TESTS, counterproof: { runs: ["run-3", "run-4"] } }).state;
+  assert.deepStrictEqual(counterproofWarnings(paired), []);
+  assert.match(validateState(paired).errors.join(" "), /load_error/);
+  delete paired.runs[3].load_error;
+  paired.runs[2].load_error = true;
+  assert.ok(validateState(paired).ok);
+  assert.match(counterproofWarnings(paired).join(" "), /run-3.*repro-test.*load/);
 });
 
 test("a passing run without an earlier failure on another tree proves nothing", () => {
@@ -269,7 +329,7 @@ test("[E1.48] a pair needs a test in the diff and a counterproof that failed on 
     return next;
   };
 
-  const untested = settle(runs.state, { tests: [], counterproof: { skipped: "no base" } });
+  const untested = settle(runs.state, { tests: {}, counterproof: { skipped: "no base" } });
   assert.strictEqual(untested.evidence, null, "test -f marker: the diff adds no test");
   assert.match(checkVerdict(untested.state, { checks: [] }).missing[0].reason, /^the diff adds no line to a test: .*write the test in a test file, then run the same command again$/);
   assert.match(checkVerdict(untested.state, { checks: [] }).missing[0].reason, /code or SQL extension.*not a comment, a fixture or a golden file/, "#488: it says what counts as a test");
@@ -291,7 +351,7 @@ test("[E1.48] a pair needs a test in the diff and a counterproof that failed on 
   assert.deepStrictEqual(counterproofWarnings(slow.state), ["counterproof run-3 of repro-test timed out on the base and counts as failing"]);
 
   const skipped = settle(runs.state, { tests: PAIR_TESTS, counterproof: { skipped: "the change has no base commit to run it on" } });
-  assert.deepStrictEqual(skipped.state.evidence[0].detail, { red: "run-1", green: "run-2", counterproof_skipped: "the change has no base commit to run it on" });
+  assert.deepStrictEqual(skipped.state.evidence[0].detail, { red: "run-1", green: "run-2", test_hashes: PAIR_TESTS, counterproof_skipped: "the change has no base commit to run it on" });
   assert.ok(validateState(skipped.state).ok, validateState(skipped.state).errors.join("; "));
   assert.deepStrictEqual(counterproofWarnings(skipped.state), ["counterproof skipped for repro-test (ev-1): the change has no base commit to run it on"]);
 });
@@ -306,8 +366,8 @@ test("[E1.127] a pair skipped for a diff without product code reopens by its rea
   for (const skipped of [PRODUCT_FREE_SKIP, before]) {
     const paired = settlePair(runs.state, { obligation: "repro-test", runId: "run-2", recordedAt: AT, tests: PAIR_TESTS, counterproof: { skipped } });
     assert.strictEqual(paired.evidence, "ev-1", skipped);
-    assert.strictEqual(obligation(settleProductFreePairs(paired.state, { productFree: true }), "repro-test").status, "satisfied", skipped);
-    const reopened = settleProductFreePairs(paired.state, { productFree: false });
+    assert.strictEqual(obligation(settleTreeBound(paired.state, { testHashes: PAIR_TESTS, productFree: true }), "repro-test").status, "satisfied", skipped);
+    const reopened = settleTreeBound(paired.state, { testHashes: PAIR_TESTS, productFree: false });
     assert.strictEqual(obligation(reopened, "repro-test").status, "pending", skipped);
     assert.strictEqual(
       checkVerdict(reopened, { checks: [] }).missing.find((entry) => entry.obligation === "repro-test").reason,

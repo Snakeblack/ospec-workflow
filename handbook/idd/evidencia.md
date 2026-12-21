@@ -56,6 +56,12 @@ flowchart LR
 - **`repro-test`** (bugs): el test de reproducción se ejecuta con `ospec run` antes del arreglo y debe fallar; después del arreglo, el mismo comando debe pasar. El verde tiene que correr sobre un árbol distinto del rojo.
 - **`tdd-red-green`** (Strict TDD): el mismo par, por unidad de trabajo. Los dos runs comparten comando y unidad.
 
+### Si cambias un test después del verde
+
+Al empezar el verde, el CLI toma una huella de la ruta y el contenido de cada fichero de test al que el diff añade código. La guarda con el par aunque se omita la contraprueba. Si editas uno de esos ficheros, incluso para darle formato, lo renombras o lo borras, `ospec check` reabre los pares afectados. También reabre los pares antiguos sin huella. Añadir otro fichero de test conserva los pares anteriores.
+
+Sigue la orden que muestra `ospec next` para cada unidad pendiente. `ospec check` no repite esas órdenes por su cuenta. `ospec close` rechaza la evidencia caducada.
+
 ### La contraprueba
 
 Un test que pasa siempre también «pasa después del arreglo». Para descartarlo, cuando el verde llega el CLI monta en un directorio temporal **el código de antes del cambio con los tests nuevos encima** y ejecuta el mismo comando:
@@ -70,6 +76,8 @@ flowchart LR
 ```
 
 Además corre un control, la base sin los tests nuevos: si falla igual, el fallo no venía del test. En el [ejemplo del recorrido](/handbook/empezar/primer-cambio.md) se ven las dos ejecuciones: `exit 1` con el test nuevo y `exit 0` sin él.
+
+Si la contraprueba de `repro-test` falla con un error de carga o importación reconocible, como `ModuleNotFoundError`, `ospec close` avisa sin bloquear el cierre. Comprueba que el test llegó a ejecutar la aserción que reproduce el defecto. El aviso identifica la ejecución incluso si ya se borró su log.
 
 <details>
 <summary>Detalle técnico de la contraprueba</summary>

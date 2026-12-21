@@ -148,6 +148,18 @@ test("staleEvidence names the satisfied tree-bound obligations whose last eviden
   assert.deepStrictEqual(reads, [], "nothing satisfied reads no tree");
 });
 
+test("[E1.176] close refuses a stale or unbound pair even when the check tree matches", () => {
+  const state = satisfyChecks(openTypo());
+  const trees = { checkTree: () => TREE, tests: () => ({ "test/site.js": TREE }) };
+  state.obligations.push({ id: "repro-test", signal: "bug-fix", status: "satisfied", evidence: ["ev-2"] });
+  const detail = { red: "run-2", green: "run-3" };
+  state.evidence.push({ id: "ev-2", kind: "repro-run-pair", obligation: "repro-test", detail });
+  assert.deepStrictEqual(staleEvidence(state, trees), ["repro-test"]);
+  detail.test_hashes = { "test/site.js": TREE };
+  assert.deepStrictEqual(staleEvidence(state, trees), []);
+  assert.deepStrictEqual(staleEvidence(state, { ...trees, tests: () => ({}) }), ["repro-test"]);
+});
+
 test("checksCover names the check evidence that covers the tree close leaves, and why it does not otherwise (#571)", () => {
   const SHA = "c".repeat(40);
   const wrote = ["idd/archive/2026-10-05-fix-typo", "CHANGELOG.md"];

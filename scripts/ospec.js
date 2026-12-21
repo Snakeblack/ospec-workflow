@@ -30,6 +30,7 @@ const { parseArgs } = require("node:util");
 
 const {
   COUNTERPROOF,
+  PAIR_OBLIGATIONS,
   PRODUCT_FREE_SKIP,
   RUN_OBLIGATIONS,
   ceremonyConfig,
@@ -51,7 +52,6 @@ const {
   settleImpacts,
   settleMigration,
   settlePair,
-  settleProductFreePairs,
   settleTreeBound,
   skippedCheckWarnings,
   testCountWarnings,
@@ -62,7 +62,7 @@ const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStat
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
 const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, changeSize, counterproofDetects, delegatedAnswers, executionProfile, isIntentAmbiguous, riskOf } = require("./lib/idd-contract.js");
 const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, runCommand } = require("./lib/idd-exec.js");
-const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
+const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, featureCoverageHow, hasLoadError, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
 const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, retractOffer, statusOf, unoptionedWarnings } = require("./lib/idd-next.js");
@@ -802,6 +802,12 @@ function runRecord(purpose, command, result, tree, recordedAt, extra = {}) {
 
 const COUNTERPROOF_TIMEOUT_MS = 10 * 60 * 1000;
 
+// Fingerprint only the tests that can prove the pair, including inline tests
+// and pairs whose counterproof is skipped. Use the same raw bytes as the mount.
+function pairTestHashes(root, diff) {
+  return Object.fromEntries(addedTests(diff).map((file) => [file, counterproofMount(root, [file])]));
+}
+
 /**
  * Runs `commands` in order on a worktree of the change's base with the tests
  * of the diff on top, until one fails where its control, the same command on
@@ -906,6 +912,7 @@ function recordCounterproof(state, outcome, { obligation, tree, recordedAt }) {
     mount: result.control ? outcome.controlMount : outcome.mount,
     ...(result.control ? { control: true } : {}),
     ...(result.timed_out ? { timed_out: true } : {}),
+    ...(!result.control && result.exit_code !== 0 && hasLoadError(checkLines(result.output)) ? { load_error: true } : {}),
   });
   const recorded = recordRuns(state, fresh.map((result) => runRecord(COUNTERPROOF, result.command, result, tree, recordedAt, extra(result))));
   const ids = [...recorded.ids];
@@ -1013,6 +1020,7 @@ function readCheckOutcome(root, values, current, context, diff) {
   }
   return {
     contractPaths: classifyContractPaths(diff.paths, context.contractPatterns),
+    testHashes: current.obligations.some((entry) => PAIR_OBLIGATIONS.includes(entry.id)) ? pairTestHashes(root, diff) : {},
     records: readDecisionRecords(root, (current.impacts || []).filter((entry) => entry.record).map((entry) => entry.record)),
     reviewedChanged,
     correctionChanges,
@@ -1043,7 +1051,7 @@ function settleCheck(stored, { context, inputs, outcome, checks, fitnessRuns, ch
   const settled = settleChecks(counterproved?.state ?? fitnessRecorded.state, { tree: checkTree, runIds: recorded.ids, recordedAt, skipped });
   const tested = settleBoundary(settled.state, { tree: checkTree, runIds: recorded.ids, recordedAt, tests: addedTests(inputs.diff), counterproof: counterproved?.proof ?? null });
   if (tested.reason) reasons["boundary-tests"] = tested.reason;
-  const bound = settleTreeBound(settleProductFreePairs(tested.state, { productFree: changesNoProduct(inputs.diff, context) }), { tree });
+  const bound = settleTreeBound(tested.state, { tree, testHashes: outcome.testHashes, productFree: changesNoProduct(inputs.diff, context) });
   const contract = settleContract(bound, { tree: checkTree, checkEvidence: settled.evidence, ...outcome.contractPaths, recordedAt });
   if (contract.reason) reasons["contract-spec-and-test"] = contract.reason;
   const impacts = fitnessDeferred
@@ -1229,6 +1237,9 @@ async function runObligation(root, values) {
   }
   const tree = readTreeFingerprint(root);
   const checkTreeBefore = inputs ? readCheckTreeFingerprint(root, context.checks) : null;
+  const pairing = !migration && pairRed(current.runs || [], { purpose, command: values.command, unit: values.unit, tree });
+  const pairDiff = pairing ? inputs?.diff ?? readGitDiff(root, { base: diffBase(values, current) }) : null;
+  const tests = pairDiff ? pairTestHashes(root, pairDiff) : {};
   const { result, output: wholeOutput } = captureCommand(values.command, { cwd: root });
   const recordedAt = new Date().toISOString();
   const extra = values.unit ? { unit: values.unit } : {};
@@ -1239,14 +1250,11 @@ async function runObligation(root, values) {
   // E1.48: a passing run that would close its pair needs a test in the diff
   // and its counterproof; as the only check, the same counterproof proves
   // boundary-tests.
-  let tests = [];
   let pairCounterproof = null;
-  if (!migration && result.exit_code === 0 && pairRed(current.runs || [], { purpose, command: values.command, unit: values.unit, tree })) {
-    const diff = inputs?.diff ?? readGitDiff(root, { base: diffBase(values, current) });
-    tests = addedTests(diff);
+  if (result.exit_code === 0 && Object.keys(tests).length > 0) {
     // The checks control the counterproof, but a scoped one the diff leaves out (E1.67).
-    const controls = inputs?.scope.run ?? readCheckScope(root, values, current, context, { diff }).run;
-    if (tests.length > 0) pairCounterproof = runCounterproof(root, current, { diff, commands: [{ command: values.command }], checks: controls, context });
+    const controls = inputs?.scope.run ?? readCheckScope(root, values, current, context, { diff: pairDiff }).run;
+    pairCounterproof = runCounterproof(root, current, { diff: pairDiff, commands: [{ command: values.command }], checks: controls, context });
   }
   const boundaryCounterproof =
     inputs && settlesBoundary(current, inputs.diff, [checkResult])
@@ -1336,12 +1344,12 @@ function writeEvidenceSection(root, state) {
 
 // The tree-bound evidence must come from the tree being closed: the last check
 // settled it on that tree (B2: a hand edit could restore an older one).
-function requireFreshEvidence(root, state) {
+function requireFreshEvidence(root, state, diff) {
   const read = (fingerprint) => {
     let value;
     return () => (value ??= fingerprint(root));
   };
-  const stale = staleEvidence(state, { tree: read(readTreeFingerprint), checkTree: read(readCheckTreeFingerprint) });
+  const stale = staleEvidence(state, { tree: read(readTreeFingerprint), checkTree: read(readCheckTreeFingerprint), tests: read(() => pairTestHashes(root, diff())) });
   if (stale.length === 0) return;
   const what = stale.includes("checks-pass") ? "the tree changed after the last ospec check" : `${stale.join(", ")} holds evidence of another tree`;
   throw new IddRecordError("evidence-stale", `${what}: run ospec check before closing`);
@@ -1350,9 +1358,8 @@ function requireFreshEvidence(root, state) {
 // close derives the signals again as ospec check does (B2): a signal, gate or
 // reference the diff derives and the state lacks was removed by hand, and
 // check records it again. It refuses what check refuses (E1.44).
-function requireDerived(root, state) {
+function requireDerived(root, state, diff) {
   const context = readProjectContext(root);
-  const diff = readGitDiff(root, { base: diffBase({}, state) });
   requireDeclaredCeremony(state, { diff, contractPatterns: context.contractPatterns });
   // A check against another --base may have counted older tests as added (B3),
   // or older contract documents and tests as touched (E1.53).
@@ -1458,13 +1465,15 @@ async function close(root, values) {
     } else if (state.status === "abandoned") {
       throw new IddRecordError("change-abandoned", `change ${state.change} is abandoned`);
     } else if (state.status === "open") {
-      requireFreshEvidence(root, state);
+      let closingDiff;
+      const diff = () => (closingDiff ??= readGitDiff(root, { base: diffBase({}, state) }));
+      requireFreshEvidence(root, state, diff);
       const livingDoc = readLivingDoc(root, state);
       const closedAt = new Date().toISOString();
       // A refused close leaves the changelog as it was, so it is refused first,
       // and so is an unreadable delivery configuration.
       closeChange(state, { closedAt, livingDoc });
-      requireDerived(root, state);
+      requireDerived(root, state, diff());
       readTeam(root, "idd");
       // A follow-up closes only while the entry it leans on is unpublished (#513).
       if (state.completes) requireCompletable(state.completes, readCompleted(root, state.completes));
