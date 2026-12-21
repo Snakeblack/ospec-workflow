@@ -1,0 +1,171 @@
+{
+  "schema": "idd-state/v1",
+  "change": "bun-runtime-evaluation",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-21T12:44:19.369Z",
+    "kind": "docs",
+    "summary": "Evaluar Bun frente a Node en el CLI, los hooks y las pruebas (E1.205)",
+    "acceptance": "Procedimiento reproducible y mediciones por fase, compatibilidad e informes, ruta sin Bun con códigos y resultados preservados, distribución y reversión en siete destinos y recomendación sin migrar."
+  },
+  "facts": {
+    "open": [
+      "¿Dónde debe aparecer el aviso opcional cuando falta Bun?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/analysis/2026-12-21-bun-runtime-evaluation.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1615
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0010 and quality scenario offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1616
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La comparación usa binarios ya disponibles y conserva el runtime autocontenido."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Se comprueba la ruta sin Bun, sin descargas ni dependencias nuevas."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Dónde debe aparecer el aviso opcional cuando falta Bun?",
+          "options": [
+            {
+              "label": "Solo en el procedimiento de evaluación",
+              "why": "permite verificar la continuidad con Node y npm sin cambiar el producto ni sus salidas habituales."
+            },
+            {
+              "label": "También en el flujo habitual de desarrollo",
+              "why": "introducir el aviso en una herramienta del proyecto cambia su salida y requiere delimitar ese cambio de producto."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1615,
+      "answer": "¿Dónde debe aparecer el aviso opcional cuando falta Bun? → Solo en el procedimiento de evaluación: permite verificar la continuidad con Node y npm sin cambiar el producto ni sus salidas habituales.",
+      "source": "user",
+      "resolved_at": "2026-12-21T12:44:52.924Z",
+      "resolved_turn": 1616
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T12:52:53.688Z",
+      "detail": {
+        "tree": "sha256:d47c13c5fb75bb5ad4d67d3d9cf9566ed8da2708fc83468bd4c6fc87e02ba728",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-21T12:52:53.688Z",
+      "detail": {
+        "refs": [
+          "adr:0010 conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:d47c13c5fb75bb5ad4d67d3d9cf9566ed8da2708fc83468bd4c6fc87e02ba728",
+        "fitness": [
+          "run-2",
+          "run-3"
+        ]
+      }
+    }
+  ],
+  "base": "a184e6ac2d6c32129949accc3c8f59d88c7c34c6",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:39e52b96c5d6977f73984990955d62777a42a559d5883fa99a4695b5ca641545",
+      "tree": "sha256:d47c13c5fb75bb5ad4d67d3d9cf9566ed8da2708fc83468bd4c6fc87e02ba728",
+      "recorded_at": "2026-12-21T12:52:53.688Z",
+      "tests": 5666,
+      "tests_passed": 5660,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:d47c13c5fb75bb5ad4d67d3d9cf9566ed8da2708fc83468bd4c6fc87e02ba728",
+      "recorded_at": "2026-12-21T12:52:53.688Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2b8508101b59cff4dd969339f320f691067df805c8b313590c3552e5ef7dcda3",
+      "tree": "sha256:d47c13c5fb75bb5ad4d67d3d9cf9566ed8da2708fc83468bd4c6fc87e02ba728",
+      "recorded_at": "2026-12-21T12:52:53.688Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-21T12:52:53.833Z"
+}

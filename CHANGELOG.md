@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Evaluar Bun frente a Node en el CLI, los hooks y las pruebas (E1.205) (bun-runtime-evaluation)
+
 ## [2.220.4] - 2026-12-21
 
 ### Fixed
