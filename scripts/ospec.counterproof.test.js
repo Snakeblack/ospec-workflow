@@ -36,6 +36,52 @@ const {
 // E1.48 base-counterproof: the test of a pair or of boundary-tests must fail
 // on the change's base with the tests of the diff.
 
+test("[E1.176] check reopens both pairs after a test edit, even when the suite still passes", (t) => {
+  const { root, git } = chainProject(t);
+  writeFile(root, "idd/config.yaml", "strict_tdd: true\nchecks:\n  test: node --test\n");
+  git("commit", "-q", "--no-verify", "-am", "strict");
+  chain(root, ...OPEN_PAGES);
+  const run = (id) => chain(root, "run", "--change", "fix-pages", "--obligation", id, "--unit", "pages", "--command", "node --test", "--json").json;
+  const check = () => chain(root, "check", "--change", "fix-pages", "--json").json;
+  const pairs = ["repro-test", "tdd-red-green"];
+  const file = path.join(root, "test/pages.test.js");
+  fs.appendFileSync(file, RED_PAGES);
+  for (const id of pairs) assert.strictEqual(run(id).run.exit_code, 1);
+  writeFile(root, "src/pages.js", "module.exports = (items) => Math.ceil(items / 10);\n");
+  for (const id of pairs) assert.ok(run(id).evidence);
+  writeFile(root, "README.md", "# Pages\n");
+  assert.strictEqual(check().verdict, "ready");
+
+  fs.appendFileSync(file, "\n");
+  const edited = check();
+  assert.deepStrictEqual(edited.missing.map((entry) => entry.obligation), pairs);
+  for (const entry of edited.missing) assert.match(entry.reason, /test.*changed.*run the same command again/);
+  assert.strictEqual(edited.counterproof, undefined);
+  assert.strictEqual(run(pairs[0]).next.next_step.obligation, pairs[1]);
+  assert.strictEqual(run(pairs[1]).verdict, "ready");
+
+  fs.renameSync(file, path.join(root, "test/renamed.test.js"));
+  assert.deepStrictEqual(check().missing.map((entry) => entry.obligation), pairs);
+});
+
+test("[E1.176] close warns about a missing import on the base even after reuse and log removal", (t) => {
+  const { root } = chainProject(t);
+  chain(root, ...OPEN_PAGES);
+  const run = () => chain(root, "run", "--change", "fix-pages", "--obligation", "repro-test", "--command", "node test/round.js", "--json").json;
+  writeFile(root, "test/round.js", "require('node:assert').equal(require('../src/round')(1.1), 2);\n");
+  assert.strictEqual(run().run.exit_code, 1);
+  writeFile(root, "src/round.js", "module.exports = Math.ceil;\n");
+  const green = run();
+  const [proof] = green.counterproof.runs;
+  assert.match(fs.readFileSync(path.join(root, proof.output_file), "utf8"), /Cannot find module/);
+  fs.rmSync(path.join(root, proof.output_file));
+  assert.ok(run().counterproof.runs[0].reused);
+  assert.strictEqual(chain(root, "check", "--change", "fix-pages", "--json").json.verdict, "ready");
+  const closed = chain(root, "close", "--change", "fix-pages", "--json").json;
+  assert.strictEqual(closed.status, "closed");
+  assert.ok(closed.warnings.some((warning) => warning.includes(proof.id) && /repro-test.*load|repro-test.*import/.test(warning)), JSON.stringify(closed.warnings));
+});
+
 test("[E1.48] a reproduction that runs no test of the diff does not close: test -f marker (B4)", (t) => {
   const { root } = project(t);
   ospec(root, ...OPEN_BUG);

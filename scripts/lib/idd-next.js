@@ -68,9 +68,12 @@ const RUN_PURPOSE = Object.freeze({
 });
 
 function runCommand(state, obligation, placeholder, extra = "") {
-  const red = (state.runs || []).filter((run) => run.purpose === RUN_PURPOSE[obligation] && run.exit_code !== 0).at(-1);
-  const unit = obligation === "tdd-red-green" ? ` --unit ${red?.unit ? (/^[\w.-]+$/.test(red.unit) ? red.unit : shellArg(red.unit)) : "<name>"}` : "";
-  return `ospec run --change ${state.change} --obligation ${obligation} --command ${red ? shellArg(red.command) : `"${placeholder}"`}${unit}${extra}`;
+  const stale = state.obligations.find((entry) => entry.id === obligation)?.stale_pairs?.[0];
+  const runs = (state.runs || []).filter((run) => run.purpose === RUN_PURPOSE[obligation]);
+  const prior = stale ? runs.find((run) => run.id === stale.green) : runs.findLast((run) => run.exit_code !== 0);
+  let unit = obligation === "tdd-red-green" && !stale ? " --unit <name>" : "";
+  if (prior?.unit && (stale || obligation === "tdd-red-green")) unit = ` --unit ${/^[\w.-]+$/.test(prior.unit) ? prior.unit : shellArg(prior.unit)}`;
+  return `ospec run --change ${state.change} --obligation ${obligation} --command ${prior ? shellArg(prior.command) : `"${placeholder}"`}${unit}${extra}`;
 }
 
 // The first declared reference without its impact, then the first ADR amended

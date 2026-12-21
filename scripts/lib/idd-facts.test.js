@@ -15,6 +15,7 @@ const {
   factsFromCoverage,
   featureCommand,
   featureCoverageHow,
+  hasLoadError,
   isConcrete,
   missingUiCategories,
   projectCategories,
@@ -345,4 +346,23 @@ test("E1.175 counts empty and mixed suites without inventing totals for Go packa
     assert.strictEqual(countTests(lines), tests, lines.join("\n"));
     assert.strictEqual(testCounts(lines).tests ?? null, tests, lines.join("\n"));
   }
+});
+
+test("[E1.176] only explicit loading diagnostics flag a counterproof", () => {
+  for (const line of [
+    "# Error: Cannot find module '../src/pages'",
+    "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'pages'",
+    "  code: 'MODULE_NOT_FOUND',",
+    "E   \x1b[31mModuleNotFoundError: No module named 'pages'\x1b[0m",
+    "ImportError: cannot import name 'pages'",
+    "Caused by: java.lang.NoClassDefFoundError: app/Pages",
+    "java.lang.ClassNotFoundException: app.Pages",
+    "System.IO.FileNotFoundException : Could not load file or assembly 'Pages'",
+    'pages.go:4:2: cannot find package "pages"',
+    "pages.go:4:2: no required module provides package example.org/pages",
+    "pages.ts(1,8): error TS2307: Cannot find module './pages'.",
+    "pages.rb:1: cannot load such file -- pages (LoadError)",
+    "error[E0432]: unresolved import `pages`",
+  ]) assert.ok(hasLoadError([line, ...Array(25).fill("at ...")]), line);
+  assert.ok(!hasLoadError(["AssertionError: Cannot find module 'x'", "not ok 1 - ImportError: demo", "# fail 1", "exit 1"]));
 });

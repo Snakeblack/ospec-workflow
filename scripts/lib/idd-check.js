@@ -6,8 +6,9 @@
 // every declared check passed on the current tree, repro-test or tdd-red-green
 // hold once a run failed and a later run of the same command passed on another
 // tree, and its counterproof failed on the change's base with the tests of the
-// diff (E1.48), the migration obligation holds while its test passed on the
-// current tree, and the contract obligation while the diff touches a contract
+// diff (E1.48) and those tests still match (E1.176). The migration obligation
+// holds while its test passed on the current tree, and the contract obligation
+// while the diff touches a contract
 // document and a test with every check passing. No filesystem access:
 // idd-exec.js runs the commands, idd-store.js persists.
 
@@ -345,24 +346,29 @@ function priorControl(runs, { base, command }) {
 /**
  * After a run of a pair obligation: a passing run closes the pair with the
  * latest earlier failing run of the same command (and unit) on another tree,
- * while the diff adds code to a test (`tests`) and the counterproof of the
- * green run holds (E1.48).
+ * while the diff adds code to a test and the counterproof of the green run
+ * holds (E1.48). `tests` maps each test path to its fingerprint at that run.
  */
-function settlePair(state, { obligation: obligationId, runId, recordedAt, tests = [], counterproof = null }) {
+function settlePair(state, { obligation: obligationId, runId, recordedAt, tests = {}, counterproof = null }) {
   requireOpen(state);
   const kind = EVIDENCE_BY_OBLIGATION.get(obligationId);
   const runs = state.runs || [];
   const green = runs.find((run) => run.id === runId);
   if (!green || RUN_EVIDENCE[kind] !== green.purpose || green.exit_code !== 0) return { state, evidence: null };
   const red = pairRed(runs, green);
-  if (!red || tests.length === 0 || !counterproofHolds(state, counterproof)) return { state, evidence: null };
+  if (!red || Object.keys(tests).length === 0 || !counterproofHolds(state, counterproof)) return { state, evidence: null };
 
   const next = structuredClone(state);
   const target = next.obligations.find((entry) => entry.id === obligationId);
   if (!target || target.status === "withdrawn") return { state, evidence: null };
   const id = nextEvidenceId(next);
-  next.evidence.push({ id, kind, obligation: obligationId, recorded_at: recordedAt, detail: { red: red.id, green: green.id, ...counterproofDetail(counterproof) } });
-  target.status = "satisfied";
+  const detail = { red: red.id, green: green.id, test_hashes: { ...tests }, ...counterproofDetail(counterproof) };
+  next.evidence.push({ id, kind, obligation: obligationId, recorded_at: recordedAt, detail });
+  if (target.stale_pairs) {
+    target.stale_pairs = target.stale_pairs.filter((prior) => (runs.find((run) => run.id === prior.green)?.unit ?? null) !== (green.unit ?? null));
+    if (!target.stale_pairs.length) delete target.stale_pairs;
+  }
+  target.status = target.stale_pairs ? "pending" : "satisfied";
   target.evidence = [...target.evidence, id];
   return { state: next, evidence: id };
 }
@@ -398,31 +404,42 @@ function settleMigration(state, { runId, plan, recordedAt }) {
   return { state: next, evidence: id };
 }
 
-/**
- * A pair that skipped its counterproof because its diff changed no product
- * code says nothing of the product code the diff changes later: once it does,
- * the obligation reopens and its pair runs again with a counterproof (E1.48).
- * Each unit counts by its latest pair.
- */
-function settleProductFreePairs(state, { productFree }) {
-  if (productFree) return state;
-  const next = structuredClone(state);
-  const runs = new Map((next.runs || []).map((run) => [run.id, run]));
-  for (const target of next.obligations) {
-    if (!PAIR_OBLIGATIONS.includes(target.id) || target.status !== "satisfied") continue;
-    const latest = new Map();
-    for (const id of target.evidence) {
-      const entry = next.evidence.find((item) => item.id === id);
-      latest.set(runs.get(entry?.detail?.green)?.unit ?? null, entry);
-    }
-    if ([...latest.values()].some((entry) => PRODUCT_FREE_SKIPS.includes(entry?.detail?.counterproof_skipped))) reopen(target);
+// Each unit counts by its latest pair. Later units may add files of their own.
+function latestPairs(state, target) {
+  const units = new Map((state.runs || []).map((run) => [run.id, run.unit]));
+  const latest = new Map();
+  for (const id of target.evidence) {
+    const entry = state.evidence.find((item) => item.id === id);
+    latest.set(units.get(entry.detail.green) ?? null, entry);
   }
-  return next;
+  return [...latest.values()];
+}
+
+// Compare only paths observed by the CLI. Never read a path supplied by state.
+function stalePairTests(detail, testHashes) {
+  const files = Object.entries(detail.test_hashes ?? {});
+  return !files.length || files.some(([file, hash]) => !Object.hasOwn(testHashes, file) || testHashes[file] !== hash);
 }
 
 /** Tree-bound evidence proves only the tree it ran on: a newer tree reopens it. */
-function settleTreeBound(state, { tree }) {
+function settleTreeBound(state, { tree, testHashes = {}, productFree = true }) {
   const next = structuredClone(state);
+  for (const pair of next.obligations) {
+    if (!PAIR_OBLIGATIONS.includes(pair.id) || pair.status === "withdrawn" || !pair.evidence.length) continue;
+    const current = [];
+    const stale = [];
+    // A counterproof skipped on a product-free diff proves nothing once the
+    // diff changes product code (E1.48). A missing fingerprint also expires.
+    for (const { id, detail } of latestPairs(next, pair)) {
+      if (stalePairTests(detail, testHashes)) stale.push({ green: detail.green, reason: "tests" });
+      else if (!productFree && PRODUCT_FREE_SKIPS.includes(detail.counterproof_skipped)) stale.push({ green: detail.green, reason: "product" });
+      else current.push(id);
+    }
+    if (!stale.length) continue;
+    pair.status = "pending";
+    pair.stale_pairs = [...(pair.stale_pairs || []), ...stale];
+    pair.evidence = current;
+  }
   const target = activeObligation(next, MIGRATION);
   if (target?.status === "satisfied") {
     const current = next.evidence.find((entry) => entry.id === target.evidence.at(-1));
@@ -584,9 +601,14 @@ function pairReason(state, obligationId) {
     // old content never fails (a lockfile a package manager resolves again).
     return `no failing run recorded: run the test with ospec run --obligation ${obligationId} before ${moment}; if it passes without ${moment}, check that no tool wrote a generated file, such as a lockfile, again before the test ran`;
   }
-  const refused = runs.filter((run) => run.exit_code === 0 && pairRed(all, run)).at(-1);
-  const reopened = state.evidence.filter((entry) => entry.obligation === obligationId && entry.detail?.green === refused?.id).at(-1);
-  if (PRODUCT_FREE_SKIPS.includes(reopened?.detail?.counterproof_skipped)) {
+  const stale = activeObligation(state, obligationId)?.stale_pairs?.[0];
+  const prior = stale && runs.find((run) => run.id === stale.green);
+  const refused = runs.findLast((run) => (!prior || run.unit === prior.unit) && run.exit_code === 0 && pairRed(all, run));
+  if (stale && refused === prior) {
+    if (stale.reason === "tests") {
+      return `the tests of ${stale.green} changed or have no recorded fingerprint: run the same command again to prove the current tests`;
+    }
+    const reopened = state.evidence.find((entry) => entry.obligation === obligationId && entry.detail?.green === stale.green);
     return `its pair ${reopened.id} ran while the diff changed no product code, and the diff changes product code now: run the same command again so its counterproof runs on the base`;
   }
   const same = refused?.counterproof?.length ? sameRed(state, refused.counterproof) : null;
@@ -611,17 +633,24 @@ function pairReason(state, obligationId) {
 
 /**
  * What close warns about the counterproofs behind the current evidence
- * (E1.48): one skipped, with its reason, and one that timed out on the base.
+ * (E1.48, E1.176): skips, timeouts and explicit load errors in reproductions.
  */
 function counterproofWarnings(state) {
   const warnings = [];
   const runs = new Map((state.runs || []).map((run) => [run.id, run]));
   for (const target of state.obligations.filter((entry) => entry.status === "satisfied")) {
-    const entry = state.evidence.find((item) => item.id === target.evidence.at(-1));
-    const detail = entry?.detail || {};
-    if (detail.counterproof_skipped) warnings.push(`counterproof skipped for ${target.id} (${entry.id}): ${detail.counterproof_skipped}`);
-    for (const id of detail.counterproof || []) {
-      if (runs.get(id)?.timed_out && !runs.get(id).control) warnings.push(`counterproof ${id} of ${target.id} timed out on the base and counts as failing`);
+    const entries = PAIR_OBLIGATIONS.includes(target.id) ? latestPairs(state, target) : [state.evidence.find((item) => item.id === target.evidence.at(-1))];
+    for (const entry of entries) {
+      const detail = entry?.detail || {};
+      if (detail.counterproof_skipped) warnings.push(`counterproof skipped for ${target.id} (${entry.id}): ${detail.counterproof_skipped}`);
+      for (const id of detail.counterproof || []) {
+        const run = runs.get(id);
+        if (!run || run.control) continue;
+        if (run.timed_out) warnings.push(`counterproof ${id} of ${target.id} timed out on the base and counts as failing`);
+        if (target.id === "repro-test" && run.exit_code !== 0 && run.load_error) {
+          warnings.push(`counterproof ${id} of repro-test reported a load or import error on the base. Check that the test reproduces the defect.`);
+        }
+      }
     }
   }
   return warnings;
@@ -694,6 +723,7 @@ module.exports = {
   checksApproved,
   counterproofWarnings,
   deferImpacts,
+  latestPairs,
   missingDeclarations,
   pairRed,
   priorControl,
@@ -708,8 +738,8 @@ module.exports = {
   settleImpacts,
   settleMigration,
   settlePair,
-  settleProductFreePairs,
   settleTreeBound,
   skippedCheckWarnings,
+  stalePairTests,
   testCountWarnings,
 };

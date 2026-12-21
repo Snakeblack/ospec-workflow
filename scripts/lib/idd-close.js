@@ -17,6 +17,7 @@ const fsp = require("node:fs/promises");
 const path = require("node:path");
 
 const { computeInventory, fingerprintInventory } = require("./archive-transaction.js");
+const { PAIR_OBLIGATIONS, latestPairs, stalePairTests } = require("./idd-check.js");
 const {
   ARCHIVE_ROOT,
   CHANGE_ROOT,
@@ -148,8 +149,13 @@ const TREE_BOUND = Object.freeze({
  */
 function staleEvidence(state, trees) {
   return state.obligations
-    .filter((entry) => entry.status === "satisfied" && entry.id in TREE_BOUND)
+    .filter((entry) => entry.status === "satisfied")
     .filter((entry) => {
+      if (PAIR_OBLIGATIONS.includes(entry.id)) {
+        const tests = trees.tests();
+        return latestPairs(state, entry).some(({ detail }) => stalePairTests(detail, tests));
+      }
+      if (!(entry.id in TREE_BOUND)) return false;
       const tree = state.evidence.find((item) => item.id === entry.evidence.at(-1))?.detail?.tree;
       // An impact declaration without fitness runs is bound to no tree.
       if (entry.id === "adr-impact-declaration" && tree === undefined) return false;

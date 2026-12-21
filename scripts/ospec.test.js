@@ -1105,8 +1105,10 @@ test("run records a red then green pair of the same command as the reproduction 
   ]);
   const state = stateOf(root, "fix-pagination");
   assert.strictEqual(state.obligations.find((entry) => entry.id === "repro-test").status, "satisfied");
-  assert.deepStrictEqual(state.evidence[0].detail, { red: "run-2", green: "run-3", counterproof: ["run-4", "run-5", "run-6"] });
   const counterproof = state.runs.find((entry) => entry.id === "run-4");
+  assert.deepStrictEqual(state.evidence[0].detail, {
+    red: "run-2", green: "run-3", test_hashes: { "test/pages.js": counterproof.mount }, counterproof: ["run-4", "run-5", "run-6"],
+  });
   assert.deepStrictEqual(
     [counterproof.purpose, counterproof.obligation, counterproof.command, counterproof.base],
     ["counterproof", "repro-test", "node test/pages.js", state.base],
