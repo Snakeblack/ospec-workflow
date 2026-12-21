@@ -39,7 +39,10 @@ const EMPTY_PROFILES_FILE = path.join(os.tmpdir(), "ospec-cli-no-user-profiles.y
 
 function ospec(root, ...args) {
   // Isolate user profiles without changing XDG_CONFIG_HOME (which git reads).
-  return ospecWith({ ...process.env, OSPEC_PROFILES_FILE: EMPTY_PROFILES_FILE }, root, ...args);
+  const env = { ...process.env, OSPEC_PROFILES_FILE: EMPTY_PROFILES_FILE };
+  // Only ospecWith callers opt into an automatic session.
+  for (const name of ["OSPEC_AUTO_RUN", "OSPEC_AUTO_SESSION", "OSPEC_AUTO_ALLOW"]) delete env[name];
+  return ospecWith(env, root, ...args);
 }
 
 // A gate step: its action and gate; the literal command it carries (E1.45) is
