@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.219.10] - 2026-12-21
+
 ### Changed
-- Documentar la resiliencia de las delegaciones y ordenar los cambios de Codex y el bloque G en el roadmap único (harness-resilience-roadmap)
+- **Resiliencia de las delegaciones** (harness-resilience-roadmap). El análisis del 20 de diciembre documenta el caso de la revisión parcial y enlaza las nueve mejoras del roadmap. Las tres primeras se aplican a Codex.
 
 ### Fixed
-- E1.201 · Validar los resultados de los roles de Codex antes de ofrecerlos como evidencia (codex-role-result-validation)
+- **Validación de resultados en Codex Marketplace** (codex-role-result-validation, E1.201). El lanzador distingue respuestas vacías, malformadas y revisiones parciales aunque el proceso termine con éxito. Separa los diagnósticos y conserva intactos los resultados válidos, incluidas las revisiones sin hallazgos.
+- El explorador y el worker aceptan listas y Markdown con los campos obligatorios. La guía de instalación explica qué puede observar la sesión nativa sin el lanzador.
+
+**Verificación directa**: `node scripts/check.js` (5644 tests pasando, 0 fallos y 6 omitidos), contraprueba sobre la base y comparación de los siete destinos generados.
 
 ## [2.219.9] - 2026-12-20
 
