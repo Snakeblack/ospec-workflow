@@ -2572,6 +2572,27 @@ review can take its advisory correction for the changes since its candidate,
 or that correction waits for its validation, `ospec check` MUST NOT open
 `review-limit`.
 
+For a change with a review, `ospec next` and the change in `ospec status`
+MUST expose the same read-only `review_outcome` in JSON. The shared delegation
+contract separates the observed `stage`, `process` (not-started, denied,
+running, completed, failed or timed-out), `cause` code and `result` (complete,
+incomplete, absent or invalid) from IDD `evidence`. Each unobserved field MUST
+be `unknown`, including on older records. The projection MUST NOT rewrite
+state, alter requests, authorize a retry or grant approval.
+
+Only the current obligation's frozen evidence for the current lineage and
+candidate can yield `recorded`. A failed correction validation yields
+`rejected` while the obligation remains pending. Other pending reviews yield
+`pending`. Host output MUST NOT supply evidence or persist through this view.
+
+#### Scenario: The host reports partial coverage
+
+- GIVEN a pending review whose process exits with code zero and a partial report
+- WHEN the host classifies that response
+- THEN the process is `completed`, the result `incomplete` and the evidence `pending`
+- AND on reading the unchanged state, IDD MUST keep unobserved host fields
+  `unknown` even with a running lens or a receipt
+
 #### Scenario: A hand-written empty result is refused
 
 - GIVEN a trust review in progress of `src/auth/policy.js`

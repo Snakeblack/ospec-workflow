@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- E1.196 · Separar ejecución, integridad del resultado y evidencia de las delegaciones en los siete targets (delegation-outcomes)
+
 ## [2.220.5] - 2026-12-21
 
 ### Changed
