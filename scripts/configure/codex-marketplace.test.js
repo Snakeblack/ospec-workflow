@@ -193,7 +193,7 @@ function packagedLauncher(t) {
     if (args[0] === "sandbox") process.exit(0);
     if (args.join(" ") === "debug models") {
       if (fs.readFileSync(0, "utf8")) throw Error("task leaked");
-      fs.writeFileSync(2, "private diagnostic");
+      fs.writeFileSync(2, fs.existsSync("diagnostic") ? fs.readFileSync("diagnostic") : "private diagnostic");
       fs.writeFileSync(1, fs.readFileSync("catalog"));
       process.exitCode = Number(process.env.CATALOG_STATUS);
     } else {
@@ -294,8 +294,28 @@ test("the launcher rejects success when the plugin version disappears during a r
   assert.equal(read(started).trim().split("\n").length, 2);
   assert.equal(lost.status, 1);
   assert.equal(lost.stdout, "");
+  assert.match(lost.stderr, /Role started.*installation/);
   assert.match(lost.stderr, /plugin version.*new session.*ospec status.*No review evidence/i);
   assert.doesNotMatch(lost.stderr, /not started|private/i);
+});
+
+test("catalog failures expose only confirmed causes before launch", t => {
+  const { out, run, catalog, started, choice, visible } = packagedLauncher(t);
+  fs.writeFileSync(catalog, JSON.stringify({ models: [visible] }));
+  for (const [diagnostic, expected] of [
+    ["ERROR: 401 Unauthorized", /authentication.*login/],
+    ["error: connect ECONNREFUSED", /connectivity.*connection/],
+    ["private 401 ECONNREFUSED", /cause unknown/],
+    ["403 Forbidden", /cause unknown/],
+  ]) {
+    fs.writeFileSync(path.join(out, "diagnostic"), diagnostic);
+    const result = run(choice("review-trust", "fresh"), 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /Role not started.*catalog.*codex debug models/);
+    assert.match(result.stderr, expected);
+    assert.doesNotMatch(result.stderr, /private|401|ECONNREFUSED/);
+    assert.equal(fs.existsSync(started), false);
+  }
 });
 
 test("the packaged launcher checks each role against the current visible Codex models and efforts", t => {
@@ -366,7 +386,7 @@ fi
     });
   const denied = launch(true);
   assert.ifError(denied.error);
-  assert.match(denied.stderr, /not started.*stdin.*main session/);
+  assert.match(denied.stderr, /not started.*sandbox.*stdin.*main session/);
   assert.notEqual(denied.status, 0);
   const calls = path.join(out, "calls");
   assert.doesNotMatch(read(calls), /private task|debug models|^exec /m);

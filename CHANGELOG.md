@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- E1.203 · Distinguir la etapa, el arranque y la recuperación de los fallos de delegación en Codex (codex-delegation-diagnostics)
+
 ## [2.220.0] - 2026-12-21
 
 ### Added

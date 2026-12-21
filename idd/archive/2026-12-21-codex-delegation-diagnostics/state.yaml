@@ -1,0 +1,355 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-delegation-diagnostics",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-21T06:31:50.608Z",
+    "kind": "bug",
+    "summary": "E1.203 · Distinguir la etapa, el arranque y la recuperación de los fallos de delegación en Codex",
+    "acceptance": "Separar denegación previa observada por la sesión, fallo de sonda, plazo vencido y retirada de la instalación. Indicar etapa, estado de arranque y condición para avanzar o incertidumbre. Solo un bloqueo previo confirmado deja pendiente el primer lanzamiento. Agrupar diagnósticos sin omitir la consulta del catálogo al lanzar ni repetir revisiones. Mantener los demás destinos y el tamaño del contexto permanente."
+  },
+  "facts": {
+    "open": [
+      "¿Qué evidencia debe usar el lanzador para atribuir un fallo a autenticación o conectividad?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/analysis/2026-12-20-resiliencia-del-harness.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/codex-plugin-agent.js",
+      "scripts/configure/codex-plugin-runtime.js",
+      "scripts/configure/codex-plugin-runtime.test.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1587
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1587
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1587
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "Los cambios se restringen al lanzador y al arranque generados para Marketplace de Codex."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan spawnSync y la biblioteca estándar sin dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "Se mantiene roleCatalogArgs del vocabulario de Codex y la consulta al despachar."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "El perfil activo sigue fijando los mínimos antes del lanzamiento."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Los diagnósticos usan resultados locales de las mismas llamadas, sin consultar servicios adicionales."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Se conservan los contratos compartidos y la generación de los otros seis destinos."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Diff limitado al adaptador de Marketplace, sus pruebas y documentación. Sin llamadas adicionales ni cambios en next, check, close o memoria. Pruebas locales con catálogo simulado.",
+      "recorded_at": "2026-12-21T06:35:24.549Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué evidencia debe usar el lanzador para atribuir un fallo a autenticación o conectividad?",
+          "options": [
+            {
+              "label": "Solo señales inequívocas del catálogo y códigos del sistema",
+              "why": "conservar en directo la salida de error del rol y dejar la causa desconocida si falta evidencia fiable."
+            },
+            {
+              "label": "Incluir también diagnósticos estructurados del rol",
+              "why": "capturar y analizar su salida de error cuando tenga un origen identificable, con posible retraso en la visualización."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1587,
+      "answer": "¿Qué evidencia debe usar el lanzador para atribuir un fallo a autenticación o conectividad? → Solo señales inequívocas del catálogo y códigos del sistema: conservar en directo la salida de error del rol y dejar la causa desconocida si falta evidencia fiable.",
+      "source": "user",
+      "resolved_at": "2026-12-21T06:32:40.035Z",
+      "resolved_turn": 1588
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-21T06:34:33.744Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T06:37:43.592Z",
+      "detail": {
+        "tree": "sha256:fe35fc1a5d870508257699f3aad5f44ad4648c888b737689d728acc2aeb89c17",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-21T06:37:43.592Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:fe35fc1a5d870508257699f3aad5f44ad4648c888b737689d728acc2aeb89c17",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    }
+  ],
+  "base": "7e1abe20f11bd7749314f0621c059558db8763a6",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-plugin-runtime.test.js scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7c62016f95582881f3a264b527d7d98cd4c321e0abc2fddccb2e3430923455da",
+      "tree": "sha256:c688ad2a3ca08590a74f18cf852d12c0b714f97cf9c64dc852b7a2ed0cc3cb79",
+      "recorded_at": "2026-12-21T06:33:45.162Z",
+      "tests": 23,
+      "tests_passed": 19,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/codex-plugin-runtime.test.js scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bf0c84ec998437b2057957d3b40085587534094379427b8b57129aa06f5f5c0b",
+      "tree": "sha256:ad987c5e8d8671469f2d71c59fb4e738eb574db0d4dc0cd1bcc5eef55d10873c",
+      "recorded_at": "2026-12-21T06:34:33.744Z",
+      "tests": 23,
+      "tests_passed": 23,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "7e1abe20f11bd7749314f0621c059558db8763a6",
+      "mount": "sha256:49ccdad60d199970165721669ef8d9dffebec306b987c5832e07368736c67668",
+      "command": "node --test scripts/configure/codex-plugin-runtime.test.js scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:eebf2aee248c0f87742796641d65e002307574a83af031cdae4f95e44f35325c",
+      "tree": "sha256:ad987c5e8d8671469f2d71c59fb4e738eb574db0d4dc0cd1bcc5eef55d10873c",
+      "recorded_at": "2026-12-21T06:34:33.744Z",
+      "tests": 23,
+      "tests_passed": 19,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "7e1abe20f11bd7749314f0621c059558db8763a6",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/configure/codex-plugin-runtime.test.js scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b4155e559e9b272af80f17161b04362726ca84d6de5e5c8da60cf0649463c66b",
+      "tree": "sha256:ad987c5e8d8671469f2d71c59fb4e738eb574db0d4dc0cd1bcc5eef55d10873c",
+      "recorded_at": "2026-12-21T06:34:33.744Z",
+      "tests": 22,
+      "tests_passed": 22,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c682e9d29cedba83cfc4f23e8a4b04abfaea61f9e18f6e6c7c3120509f629d7e",
+      "tree": "sha256:fe35fc1a5d870508257699f3aad5f44ad4648c888b737689d728acc2aeb89c17",
+      "recorded_at": "2026-12-21T06:37:43.592Z",
+      "tests": 5651,
+      "tests_passed": 5645,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e06725c8a2e0ca6147deb868625b473338766ee9671d221b810afcc00a8c6590",
+      "tree": "sha256:fe35fc1a5d870508257699f3aad5f44ad4648c888b737689d728acc2aeb89c17",
+      "recorded_at": "2026-12-21T06:37:43.592Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:fe35fc1a5d870508257699f3aad5f44ad4648c888b737689d728acc2aeb89c17",
+      "recorded_at": "2026-12-21T06:37:43.592Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9550211744b0526ec868900e2cf893f930437f51579f0538bfd163dd698dc0cd",
+      "tree": "sha256:fe35fc1a5d870508257699f3aad5f44ad4648c888b737689d728acc2aeb89c17",
+      "recorded_at": "2026-12-21T06:37:43.592Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1310386d72f450b0144e3ae61fc59ae07716f329a93867336452bcc911500c08",
+      "tree": "sha256:fe35fc1a5d870508257699f3aad5f44ad4648c888b737689d728acc2aeb89c17",
+      "recorded_at": "2026-12-21T06:37:43.592Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4e313304bd255bfa902680f716457a55047fabfca42d58422d8276d5bd1c8ba8",
+      "tree": "sha256:fe35fc1a5d870508257699f3aad5f44ad4648c888b737689d728acc2aeb89c17",
+      "recorded_at": "2026-12-21T06:37:43.592Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c52b7aa14dc510304a65a8b9384ac854ee221a2d47785dd32ae32b63cdaffd3e",
+      "tree": "sha256:fe35fc1a5d870508257699f3aad5f44ad4648c888b737689d728acc2aeb89c17",
+      "recorded_at": "2026-12-21T06:37:43.592Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-21T06:37:55.984Z"
+}
