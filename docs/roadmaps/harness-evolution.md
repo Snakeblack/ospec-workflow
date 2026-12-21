@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.219.9, 2026-12-20.
+> **Versión de referencia:** v2.219.10, 2026-12-21.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -322,7 +322,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.198** | `delegation-recovery` (reconciliar el trabajo al reanudar sin duplicar operaciones) | feature |
 | `pending` | **E1.199** | `incomplete-review-lifecycle` (representar la cobertura pendiente sin aprobar ni reiniciar el linaje) | feature |
 | `pending` | **E1.200** | `execution-diagnostics` (explicar en `next` y `status` qué se conserva y cómo continuar) | feature |
-| `pending` | **E1.201** | `codex-role-result-validation` (C1, distinguir un proceso terminado de un resultado utilizable) | bugfix |
+| `done` | **E1.201** | `codex-role-result-validation` (C1, distinguir un proceso terminado de un resultado utilizable) | bugfix |
 | `pending` | **E1.202** | `codex-review-capability-contract` (C2, explicitar qué cubrió el revisor y qué sigue pendiente) | contrato |
 | `pending` | **E1.203** | `codex-delegation-diagnostics` (C3, identificar etapa, causa y condición de reanudación antes de E1.175) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
@@ -373,9 +373,9 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.201 `codex-role-result-validation`](#codex-c1) (C1). La [opción C del análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) adelanta tres cambios exclusivos de Codex y sitúa el [bloque G](#resiliencia-de-las-delegaciones) entre E1.176 y E1.161. Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.202 `codex-review-capability-contract`](#codex-c2) (C2). La [opción C del análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) adelanta tres cambios exclusivos de Codex y sitúa el [bloque G](#resiliencia-de-las-delegaciones) entre E1.176 y E1.161. Los números identifican las fichas. La prioridad la fija esta secuencia.
 
-1. **Codex** · E1.201 (C1) → E1.202 (C2) → E1.203 (C3).
+1. **Codex** · E1.202 (C2) → E1.203 (C3).
 2. **Integridad de las pruebas** · E1.175 → E1.176.
 3. **Bloque G, núcleo común** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
 4. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
@@ -3313,6 +3313,8 @@ El [análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harnes
 - **Garantía.** El adaptador solo entrega resultados utilizables al CLI. La aprobación sigue en IDD.
 - **Alcance.** Clasificar la salida según el contrato del rol. Separar diagnósticos de resultados y conservar la distinción entre fallo previo y posterior al lanzamiento. En la vía nativa, declarar qué puede observar la sesión sin el lanzador.
 - **Hecho cuando** una salida vacía, un resultado malformado y un informe parcial con salida `0` se distinguen y ninguno se ofrece como evidencia. Una revisión completa sin hallazgos llega intacta al CLI. No se repite el rol.
+
+<a id="codex-c2"></a>
 
 ### E1.202 — `codex-review-capability-contract` (C2)
 
