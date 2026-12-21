@@ -187,14 +187,14 @@ function correctionPaths(lineage) {
 }
 
 /** Digest of a validation request: the corrected tree, the correction's paths and the frozen IDs. */
-function validationDigest(lineage) {
+function validationDigest(lineage, ids = unresolvedIds(lineage)) {
   return sha256(JSON.stringify({
     lineage_id: lineage.lineage_id,
     generation: lineage.generation,
     operation: "validate",
     candidate_tree: lineage.current_candidate.candidate_tree,
     paths: correctionPaths(lineage),
-    finding_ids: unresolvedIds(lineage),
+    finding_ids: ids,
   }));
 }
 
@@ -233,6 +233,25 @@ function advisoryDigest(lineage, correction) {
     paths: [...correction.paths],
     finding_ids: [...correction.finding_ids],
   }));
+}
+
+// Reconstruct only the latest request, without starting a successor or
+// spending a correction. After validation the blocking IDs may be resolved.
+function reviewDelegation(state) {
+  const lineage = currentReview(state);
+  if (!lineage) return null;
+  const advisory = advisoryCorrection(state, lineage);
+  if (advisory) {
+    return { role: VALIDATOR, digest: advisoryDigest(lineage, advisory), tree: advisory.candidate_tree,
+      pending: advisory.status === "validating" };
+  }
+  if (lineage.correction_history.length) {
+    const ids = lineage.findings.filter(entry => entry.blocking).map(entry => entry.id);
+    return { role: VALIDATOR, digest: validationDigest(lineage, ids), tree: lineage.current_candidate.candidate_tree,
+      pending: lineage.status === "validating" };
+  }
+  return { role: REVIEWER, digest: requestDigest(lineage), tree: lineage.genesis.candidate.candidate_tree,
+    pending: lineage.status === "reviewing" };
 }
 
 // The request for the read-only validator of an advisory correction. It
@@ -817,6 +836,7 @@ module.exports = {
   correctTrustReview,
   currentReview,
   recordTrustFindings,
+  reviewDelegation,
   reviewedTree,
   settleReviewFreshness,
   startTrustReview,

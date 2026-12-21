@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.222.0, 2026-12-21.
+> **Versión de referencia:** v2.223.0, 2026-12-21.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -319,7 +319,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.195** | `repo-own-setup` (el setup del propio repositorio: el orden de entrega sale de `AGENTS.md`, el gate de Go deja evidencia, `check.js` exige `claude` en el CI y no para en el primer fallo, y el router de proyecto queda commiteado; cierra el bloque F) | refactor |
 | `done` | **E1.196** | [`delegation-outcomes`](#resiliencia-de-las-delegaciones) (bloque G, separar ejecución, resultado y evidencia en los siete targets, tras E1.176) | contrato |
 | `done` | **E1.197** | `host-capability-report` (distinguir capacidad declarada, observada y comprobada para la operación) | feature |
-| `pending` | **E1.198** | `delegation-recovery` (reconciliar el trabajo al reanudar sin duplicar operaciones) | feature |
+| `done` | **E1.198** | `delegation-recovery` (reconciliar el trabajo al reanudar sin duplicar operaciones) | feature |
 | `pending` | **E1.199** | `incomplete-review-lifecycle` (representar la cobertura pendiente sin aprobar ni reiniciar el linaje) | feature |
 | `pending` | **E1.200** | `execution-diagnostics` (explicar en `next` y `status` qué se conserva y cómo continuar) | feature |
 | `done` | **E1.201** | `codex-role-result-validation` (C1, distinguir un proceso terminado de un resultado utilizable) | bugfix |
@@ -377,12 +377,12 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.198 `delegation-recovery`](#resiliencia-de-las-delegaciones). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.199 `incomplete-review-lifecycle`](#resiliencia-de-las-delegaciones). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
-4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 y E1.197 resueltos. E1.198 → E1.199 → E1.200.
+4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.198 resueltos. E1.199 → E1.200.
 5. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
@@ -3394,6 +3394,7 @@ El [análisis de las delegaciones](../analysis/2026-12-20-resiliencia-del-harnes
 - **Orden y garantía.** Tras E1.197. Reanudar desde el estado de IDD sin duplicar operaciones, perder trabajo ni crear un segundo registro autoritativo.
 - **Alcance.** Aplicar las [decisiones al reanudar](../analysis/2026-12-20-resiliencia-del-harness.md#decisiones-al-reanudar) según rol, etapa e identidad de la petición. Conservar las reglas de pausa, las decisiones vigentes y los límites del linaje.
 - **Hecho cuando** las pruebas cubren la interrupción de un trabajador con cambios locales, la denegación anterior al primer lanzamiento, un resultado íntegro antes y después del registro y dos sesiones concurrentes. Si el desenlace es desconocido, se exige reconciliación antes de actuar.
+- **Comprobación.** [`ospec next --reconcile`](../../skills/idd/references/delegation.md#resuming-an-interrupted-delegation) contrasta las observaciones del host con el árbol y el estado de IDD al leer. Comprueba el registro en memoria y deja la escritura a la orden habitual. Si falta confirmar que solo una sesión continúa, bloquea la operación.
 
 ### E1.199 — `incomplete-review-lifecycle`
 

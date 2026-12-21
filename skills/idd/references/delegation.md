@@ -158,6 +158,35 @@ Host observations do not persist in that view. Keep partial reports out of
 `ospec review record` and `ospec review validate`. Never infer approval or
 permission to retry from the outcome.
 
+## Resuming an interrupted delegation
+
+Before any hand-over or submission on resume, run
+`ospec next --change <id> --reconcile '<json>' --json` (omit `--change`
+before opening a change). Pass only observed facts, for example
+`{"change":"sample","role":"idd-worker","stage":"execution","process":"failed","cause":"interrupted","exclusive":true}`.
+Set `exclusive` to true only after ruling out other sessions and outstanding
+writes. Leave unknown facts out. Never copy logs or credentials into JSON.
+
+For a reviewer include the original `request_digest`. For a confirmed
+pre-launch block include `first_dispatch: true` only if no dispatch took
+place and `authorized: true` only after checking current permission.
+For a completed reply use stage `result` or `registration` and pass the
+unchanged JSON separately via `--result @<file>` outside the work tree.
+Mark partial coverage with `partial: true` and omit the report.
+
+Respect pauses and gates first. Follow `recovery.action` for this read only.
+
+- `blocked` — stop. Reconcile the missing facts before another action.
+- `inspect-work` — preserve all edits. Compare the changed paths with
+  the plan, pending obligations and evidence IDs before following a fresh
+  `ospec next`. Never rerun a worker to discover what it did.
+- `fallback` — read or build in the main session.
+- `first-dispatch` — retrieve the existing request with the returned
+  command. Check the digest again and dispatch it once within its profile.
+- `record` or `validate` — run the returned command once with that same
+  file. If the write is uncertain, reconcile again before proceeding.
+- `already-recorded` — follow the current step without resubmitting.
+
 ## What stays with you
 
 The intent and its open facts (rules 1 to 4), every gate and the user's

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.223.0] - 2026-12-21
+
+### Added
+- **Reanudación de delegaciones** (delegation-recovery, E1.198). `ospec next --reconcile` contrasta las observaciones de la sesión con el árbol y la evidencia de IDD sin guardar nuevos datos. Si un trabajador se interrumpe, muestra las rutas y evidencias que hay que revisar.
+- Distingue un primer envío denegado de un informe pendiente de registro o ya registrado. Bloquea la continuación si faltan datos o no se ha descartado otra sesión activa.
+
+**Verificación directa**: `node scripts/check.js` (5685 tests pasando, 0 fallos y 6 omitidos).
+
 ## [2.222.0] - 2026-12-21
 
 ### Added

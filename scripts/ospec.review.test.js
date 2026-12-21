@@ -26,6 +26,41 @@ const { saveUserProfile } = require("./lib/user-profiles.js");
 
 // E1.4 (b2): the trust review on the bounded review lineage (REQ-idd-016).
 
+test("reconciliation preserves work and offers a complete result only until registration", t => {
+  const root = openRotation(t);
+  const change = "rotate-tokens";
+  const before = stateOf(root, change);
+  const reconcile = (observation, ...args) => ospec(root, "next", "--change", change, "--json",
+    "--reconcile", JSON.stringify({ change, exclusive: true, ...observation }), ...args).json;
+  const worker = { role: "idd-worker", stage: "execution", process: "failed", cause: "interrupted" };
+  const interrupted = reconcile(worker);
+  assert.strictEqual(interrupted.recovery.action, "inspect-work");
+  assert.ok(interrupted.recovery.paths.includes("src/auth/tokens.js"));
+  assert.deepStrictEqual(interrupted.recovery.evidence_ids, before.evidence.map(entry => entry.id));
+  assert.strictEqual(fs.readFileSync(path.join(root, "src/pages.txt"), "utf8"), "2");
+  assert.deepStrictEqual(stateOf(root, change), before);
+
+  const result = answer(root);
+  const request = { role: "review-trust", request_digest: JSON.parse(result).request_digest };
+  const pending = stateOf(root, change);
+  const denied = { ...request, stage: "launch", process: "denied", first_dispatch: true, authorized: true };
+  assert.strictEqual(reconcile(denied).recovery.action, "first-dispatch");
+  const complete = { ...request, stage: "registration", process: "completed" };
+  const inspect = () => reconcile(complete, "--result", result);
+  assert.strictEqual(inspect().recovery.action, "record");
+  assert.strictEqual(reconcile(complete, "--result", JSON.stringify({ ...JSON.parse(result), reviewed: [] })).recovery.action, "blocked");
+  assert.deepStrictEqual(stateOf(root, change), pending);
+  writeFile(root, "src/pages.txt", "3");
+  assert.strictEqual(inspect().recovery.action, "blocked");
+  assert.strictEqual(reconcile(denied).recovery.action, "blocked");
+  writeFile(root, "src/pages.txt", "2");
+  assert.strictEqual(review(root, "record", "--result", result).code, 0);
+  const after = stateOf(root, change);
+  assert.strictEqual(inspect().recovery.action, "already-recorded");
+  assert.strictEqual(after.evidence.filter(entry => entry.kind === "frozen-review").length, 1);
+  assert.deepStrictEqual(stateOf(root, change), after);
+});
+
 test("a trust review without blockers satisfies trust-review until the reviewed paths change", (t) => {
   const root = openRotation(t);
   const started = review(root, "start");
