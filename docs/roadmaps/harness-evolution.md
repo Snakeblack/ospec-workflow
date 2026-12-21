@@ -326,7 +326,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.202** | `codex-review-capability-contract` (C2, explicitar qué cubrió el revisor y qué sigue pendiente) | contrato |
 | `done` | **E1.203** | `codex-delegation-diagnostics` (C3, identificar etapa, causa y condición de reanudación antes de E1.175) | bugfix |
 | `done` | **E1.204** | [`codex-worker-stdin`](#worker-linux) (recuperar la delegación efectiva en Codex Linux sin relajar el aislamiento) | bugfix |
-| `pending` | **E1.205** | [`bun-runtime-evaluation`](#evaluacion-bun) (medir rendimiento, compatibilidad y distribución de Bun frente a Node) | análisis |
+| `done` | **E1.205** | [`bun-runtime-evaluation`](#evaluacion-bun) (medir rendimiento, compatibilidad y distribución de Bun frente a Node) | análisis |
 | `done` | **E1.206** | [`auto-cli-test-env`](#auto-cli-test-env) (aislar las pruebas de pausa y reanudación del CLI del entorno de la ejecución automática) | bugfix |
 | `done` | **E1.207** | [`auto-permission-diagnostics`](#auto-permission-diagnostics) (distinguir texto de órdenes de apagado y diagnosticar el aviso de credenciales al consultar logs) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
@@ -377,10 +377,10 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.205 `bun-runtime-evaluation`](#evaluacion-bun). La evaluación parte de la delegación verificada con Node en E1.204. Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.176 `pair-evidence-tree-bound`](#par-rojo-verde). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
-2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Primero recuperar la delegación y después evaluar Bun.
+2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde).
 4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
 5. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
@@ -3367,6 +3367,8 @@ El [análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harnes
 <a id="evaluacion-bun"></a>
 
 ### E1.205 — `bun-runtime-evaluation`
+
+**Resultado del 2026-12-21.** [Evaluación y procedimiento reproducible](../analysis/2026-12-21-bun-runtime-evaluation.md). Mantener Node. Bun redujo la mediana de la consulta directa en Linux x64, pero no produjo el TAP requerido y ejecutó archivos de otro grupo. El aviso por ausencia de Bun queda limitado al procedimiento.
 
 - **Orden y decisión.** Tras E1.204 y antes de E1.176. Evaluar Bun como runtime del CLI y las pruebas. Cualquier migración requiere una decisión posterior.
 - **Si falta Bun.** Sugerir su instalación como opción y continuar automáticamente con Node.js y npm. Verificar en un entorno sin Bun que el aviso no bloquea la ejecución, que no se instala nada sin permiso y que se conservan los resultados y códigos de salida de la ruta actual.
