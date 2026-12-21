@@ -993,3 +993,23 @@ test("record retract withdraws a declared work-unit signal, which the diff never
 });
 
 // ---------------------------------------------------------------------------
+
+test("[REQ-idd-017] close warns only about test commands without a recognizable count", (t) => {
+  const { root } = project(t, { checks: "checks:\n  test: node verify.js\n  lint: node verify.js\n  build: node verify.js\n" });
+  const result = closeDocsChange(root);
+  assert.strictEqual(result.code, 0, result.stderr);
+  assert.deepStrictEqual((result.json.warnings || []).filter((line) => line.includes("test count")), ["check test: could not verify the test count"]);
+});
+
+test("ospec check explains why an all-skipped suite is missing evidence", (t) => {
+  const { root } = project(t, { checks: "checks:\n  test: node -e \"console.log('tests 3'); console.log('pass 0'); console.log('skipped 3')\"\n" });
+  ospec(root, ...OPEN_DOCS);
+  writeFile(root, "src/pages.txt", "2");
+  const checked = ospec(root, "check", "--change", "fix-readme", "--json");
+  assert.match(checked.json.missing?.find((item) => item.obligation === "checks-pass")?.reason ?? "", /executed 0 tests/);
+});
+
+test("an earlier Go package with tests survives a tail of empty packages", (t) => {
+  const { root } = project(t, { checks: "checks:\n  test: node -e \"console.log('ok example/a (cached)'); for(let i=0;i<30;i++) console.log('? example/b [no test files]')\"\n" });
+  assert.strictEqual(closeDocsChange(root).code, 0);
+});

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- E1.175. Rechazar como evidencia los checks sin pruebas ejecutadas o con todas omitidas. (empty-check-not-evidence)
+
 ## [2.220.1] - 2026-12-21
 
 ### Fixed

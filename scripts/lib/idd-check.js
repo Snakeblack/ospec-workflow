@@ -89,10 +89,23 @@ function scopeChecks(checks, { paths = [], baseChecks = [] } = {}) {
 }
 
 /** What close lists of the checks the current checks-pass evidence skipped (E1.67). */
-function skippedCheckWarnings(state) {
+function checkEvidence(state) {
   const target = state.obligations.find((entry) => entry.id === "checks-pass" && entry.status === "satisfied");
-  const entry = target && state.evidence.find((item) => item.id === target.evidence.at(-1));
-  return (entry?.detail?.skipped || []).map(({ name, reason }) => `check ${name} did not run: ${reason}`);
+  return target && state.evidence.find((item) => item.id === target.evidence.at(-1));
+}
+
+function skippedCheckWarnings(state) {
+  return (checkEvidence(state)?.detail?.skipped || []).map(({ name, reason }) => `check ${name} did not run: ${reason}`);
+}
+
+// No count is normal for lint and build. Only flag identifiable test runs
+// in the evidence used to close, never earlier attempts or fitness checks.
+function testCountWarnings(state) {
+  const ids = checkEvidence(state)?.detail?.runs || [];
+  const runner = /(?:^|[^a-z0-9])(?:tests?|pytest|jest|vitest|mocha|rspec|phpunit|unittest)(?:$|[^a-z0-9])/i;
+  return (state.runs || [])
+    .filter((run) => ids.includes(run.id) && run.tests == null && !run.tests_passed && runner.test(`${run.name} ${run.command}`))
+    .map((run) => `check ${run.name}: could not verify the test count`);
 }
 
 /**
@@ -698,4 +711,5 @@ module.exports = {
   settleProductFreePairs,
   settleTreeBound,
   skippedCheckWarnings,
+  testCountWarnings,
 };

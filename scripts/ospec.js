@@ -54,6 +54,7 @@ const {
   settleProductFreePairs,
   settleTreeBound,
   skippedCheckWarnings,
+  testCountWarnings,
 } = require("./lib/idd-check.js");
 const { classifyContractPaths } = require("./lib/idd-contracts.js");
 const { addEntry, changelogEntry, proposeRelease, replaceUnreleasedEntry, unreleasedEntry } = require("./lib/idd-changelog.js");
@@ -61,7 +62,7 @@ const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStat
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
 const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, changeSize, counterproofDetects, delegatedAnswers, executionProfile, isIntentAmbiguous, riskOf } = require("./lib/idd-contract.js");
 const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, runCommand } = require("./lib/idd-exec.js");
-const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, countTests, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
+const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, featureCoverageHow, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
 const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, retractOffer, statusOf, unoptionedWarnings } = require("./lib/idd-next.js");
@@ -776,8 +777,25 @@ function featureCoverage(root, values, state) {
   return { coverage: resolved.coverage, categories };
 }
 
+// A package with tests can precede more empty packages than fit in the
+// output tail. Read one line at a time without retaining a second full log.
+function* checkLines(output) {
+  let start = 0;
+  while (start < output.length) {
+    const end = output.indexOf(10, start);
+    yield output.toString("utf8", start, end < 0 ? output.length : end);
+    if (end < 0) break;
+    start = end + 1;
+  }
+}
+
+function countedCheck(name, command, result, output) {
+  const counts = testCounts(checkLines(output));
+  return { name, command, ...result, counts, ...(counts.tests == null ? {} : { tests: counts.tests }) };
+}
+
 function runRecord(purpose, command, result, tree, recordedAt, extra = {}) {
-  return { purpose, ...extra, command, exit_code: result.exit_code, output_sha256: result.output_sha256, tree, recorded_at: recordedAt, ...testCounts(result.output_tail) };
+  return { purpose, ...extra, command, exit_code: result.exit_code, output_sha256: result.output_sha256, tree, recorded_at: recordedAt, ...(result.counts ?? testCounts(result.output_tail)) };
 }
 
 // --- counterproof (E1.48) ------------------------------------------------------
@@ -1094,10 +1112,7 @@ async function check(root, values) {
   const checks = scoped.map(({ name, command }) => {
     const captured = captureCommand(command, { cwd: root });
     outputs.push(captured.output);
-    const result = { name, command, ...captured.result };
-    const tests = countTests(result.output_tail);
-    if (tests != null) result.tests = tests;
-    return result;
+    return countedCheck(name, command, captured.result, captured.output);
   });
   const fitnessRuns = inputs.fitness.checks.map(({ kind, id, command }) => ({ ref: `${kind}:${id}`, command, ...runCommand(command, { cwd: root }) }));
   // A skipped check runs nowhere in this check, its counterproof included.
@@ -1129,7 +1144,7 @@ async function check(root, values) {
     reasons: settled.reasons,
     livingDoc: readLivingDoc(root, state),
   });
-  const result = { change: state.change, changed, added: settled.added, checks, ...(skipped.length > 0 ? { skipped } : {}), tree: checkTree, ...verdict, next: nextAfterWrite(root, state) };
+  const result = { change: state.change, changed, added: settled.added, checks: checks.map(({ counts, ...view }) => view), ...(skipped.length > 0 ? { skipped } : {}), tree: checkTree, ...verdict, next: nextAfterWrite(root, state) };
   const view = fitnessView(inputs.fitness, fitnessRuns);
   if (view) result.fitness = view;
   const warnings = [...inputs.warnings];
@@ -1220,8 +1235,7 @@ async function runObligation(root, values) {
   const after = inputs
     ? { tree: readTreeFingerprint(root), checkTree: readCheckTreeFingerprint(root), outcome: readCheckOutcome(root, values, current, context, inputs.diff) }
     : null;
-  const checkResult = inputs ? { name: onlyCheck.name, command: onlyCheck.command, ...result } : null;
-  if (checkResult && countTests(result.output_tail) != null) checkResult.tests = countTests(result.output_tail);
+  const checkResult = inputs ? countedCheck(onlyCheck.name, onlyCheck.command, result, wholeOutput) : null;
   // E1.48: a passing run that would close its pair needs a test in the diff
   // and its counterproof; as the only check, the same counterproof proves
   // boundary-tests.
@@ -1478,7 +1492,7 @@ async function close(root, values) {
     const changelog = delivery?.changelog;
     cover = { state, verified, wrote: [archive.destination, ...(changelog?.written ? [changelog.path] : [])] };
     const queue = executionMode(root);
-    const warnings = [...skippedCheckWarnings(state), ...counterproofWarnings(state), ...unverifiedGateWarnings(state), ...unverifiedRetractWarnings(state), ...queue.warnings];
+    const warnings = [...skippedCheckWarnings(state), ...testCountWarnings(state), ...counterproofWarnings(state), ...unverifiedGateWarnings(state), ...unverifiedRetractWarnings(state), ...queue.warnings];
     return {
       change: state.change,
       status: state.status,

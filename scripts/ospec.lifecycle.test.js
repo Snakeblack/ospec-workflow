@@ -132,7 +132,7 @@ test("[REQ-idd-008] an answer that retracts a security sink before a turn ends i
 // turn ended. Since E1.108 the run must be registered as running in
 // .ospec/auto.
 test("[REQ-idd-030] an automatic run answers open-facts with the recommended options after a turn end, and status and close name it", (t) => {
-  const { root } = project(t);
+  const { root } = project(t, { checks: "checks:\n  test: node verify.js && echo tests 1\n" });
   const { OSPEC_AUTO_RUN: _unset, ...outside } = process.env;
   const inside = { ...outside, OSPEC_AUTO_RUN: "run-1" };
   const run = { schema: "ospec-auto-run/v1", id: "run-1", status: "running", pid: process.pid, current: 0, items: [{ text: "Fix the typo.", status: "running" }] };

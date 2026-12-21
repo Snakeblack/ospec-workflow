@@ -387,36 +387,52 @@ function citedCoverage(text = "the user asked for this behavior") {
   return CATEGORY_IDS.map((id) => ({ category: id, cite: { kind: "request", text: `${text}: ${id}` } }));
 }
 
-/** A test count from the tail of a check, or null when the runner is unrecognized. */
-function countTests(tail) {
-  if (!Array.isArray(tail)) return null;
-  let count = null;
-  for (const line of tail) {
-    const match = /^\s*(?:ℹ|#)?\s*tests\s+(\d+)\s*$/.exec(line);
-    if (match) count = Number(match[1]);
-    if (/could not find/i.test(line) && /test/i.test(line)) count = 0;
-    if (/no tests ran/i.test(line)) count = 0;
-  }
-  return count;
+/** A Go package result proves activity without giving a test total. */
+function countTests(lines) {
+  return testCounts(lines).tests ?? null;
 }
 
-/**
- * What a run records of the test counts in the tail of its output: `tests` as
- * countTests reads it, and the last `pass <n>` and `skipped <n>` of a summary
- * like the Node test runner's as `tests_passed` and `tests_skipped`. A count
- * the tail does not hold is left out.
- */
-function testCounts(tail) {
+// Keep the last Node summary for release figures. Go and cargo can print
+// empty packages or targets alongside successful ones in either order.
+function testCounts(lines) {
   const counts = {};
-  const tests = countTests(tail);
-  if (tests != null) counts.tests = tests;
-  for (const [key, label] of [["tests_passed", "pass"], ["tests_skipped", "skipped"]]) {
-    const pattern = new RegExp(`^\\s*(?:ℹ|#)?\\s*${label}\\s+(\\d+)\\s*$`);
-    for (const line of Array.isArray(tail) ? tail : []) {
-      const match = pattern.exec(line);
-      if (match) counts[key] = Number(match[1]);
+  let empty = false;
+  let goPassed = false;
+  let total = 0;
+  let cargoTarget = 0;
+  for (const raw of lines ?? []) {
+    const line = raw.replace(/\x1b\[[0-9;]*m/g, "").trim();
+    const node = /^(?:ℹ|#)?\s*(tests|pass|skipped)\s+(\d+)$/.exec(line);
+    if (node) {
+      if (node[1] === "tests") {
+        counts.tests = Number(node[2]);
+        delete counts.tests_passed;
+        delete counts.tests_skipped;
+      } else {
+        counts[node[1] === "pass" ? "tests_passed" : "tests_skipped"] = Number(node[2]);
+      }
+      continue;
     }
+    const suite = /^(?:running (\d+) tests?|(\d+) passing(?: \(.*\))?)$/.exec(line);
+    if (suite) {
+      const n = Number(suite[1] ?? suite[2]);
+      if (suite[1]) cargoTarget = n;
+      total += n;
+      if (!n) empty = true;
+    }
+    const cargo = /^test result: ok\. (\d+) passed; \d+ failed; (\d+) ignored/.exec(line);
+    if (cargo && cargoTarget) {
+      total -= Math.min(cargoTarget, Number(cargo[2]));
+      cargoTarget = 0;
+      if (Number(cargo[1]) === 0) empty = true;
+    }
+    if (/^ok\s+\S+\s+(?:\(cached\)|[\d.]+s)(?:\s|$)/.test(line) && !line.includes("[no tests to run]")) goPassed = true;
+    if (/\[no test files\]$|\[no tests to run\]$|^no (?:tests|test files) found\b|no tests ran/i.test(line) ||
+        (/could not find/i.test(line) && /test/i.test(line))) empty = true;
   }
+  if (counts.tests_passed === 0 && counts.tests_skipped > 0) counts.tests = 0;
+  if (total) counts.tests = (counts.tests ?? 0) + total;
+  if (empty && !goPassed && counts.tests == null && !counts.tests_passed) counts.tests = 0;
   return counts;
 }
 

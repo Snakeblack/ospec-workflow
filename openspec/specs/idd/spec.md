@@ -1803,8 +1803,14 @@ opens `checks-changed`. A check without paths keeps the identity it had, so
 evidence recorded before E1.67 stays valid. After each `check`, `checks-pass` MUST be satisfied exactly when that
 check recorded such evidence; otherwise it MUST return to `pending`, because
 older evidence proved an older tree. A run whose output reports zero tests
-(a `tests 0` summary, "could not find" test files, or "no tests ran") MUST NOT
-count as passing and MUST NOT satisfy `boundary-tests`. `boundary-tests` MUST
+MUST NOT count as passing or satisfy `boundary-tests`. This includes Node
+summaries with zero passes and at least one skip, missing test files, "no tests ran",
+Go packages without test files, Jest or Vitest finding no tests, empty
+cargo targets and mocha reporting zero passes. An empty package or target
+MUST NOT erase a successful one from the same check. A successful command
+without a recognized count remains valid. When a check name or command
+identifies a test runner but its count cannot be verified, `close` MUST
+warn without blocking. Lint and build checks need no count. `boundary-tests` MUST
 be satisfied only while the diff adds code to a test (REQ-idd-012), by a passing
 check on the current tree that reports more than zero tests or no test count;
 the suite that passed before the change, a deleted test, an emptied test, a
