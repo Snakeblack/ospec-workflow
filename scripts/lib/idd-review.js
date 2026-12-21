@@ -16,7 +16,7 @@ const crypto = require("node:crypto");
 
 const { detectSecret, redactSecrets } = require("../hooks/lib/secret-redact.js");
 const { KNOWN_TOKEN_PATTERNS, MARKER_PREFIX, findGenericCredentials } = require("../hooks/lib/secret-scan.js");
-const { CHANGE_ROOT, LIVING_DOC_FILE, LIVING_DOC_SECTIONS, userLog } = require("./idd-contract.js");
+const { CHANGE_ROOT, LIVING_DOC_FILE, LIVING_DOC_SECTIONS, userLog, validPartialCoverage } = require("./idd-contract.js");
 const { IddRecordError } = require("./idd-record.js");
 const { resultDigest } = require("./review-receipt.js");
 const {
@@ -111,13 +111,14 @@ function advisoryAvailable(state, lineage) {
 
 /**
  * The tree the approval of the current review covers: its candidate, or the
- * tree of its validated advisory correction. Null without a review.
+ * tree of its validated advisory correction. For a blocked validation the
+ * successor compares against the corrected tree. Null without a review.
  */
 function reviewedTree(state) {
   const lineage = currentReview(state);
   if (!lineage) return null;
   const correction = advisoryCorrection(state, lineage);
-  return correction && correction.status === "passed" ? correction.candidate_tree : lineage.current_candidate.candidate_tree;
+  return correction && (correction.status === "passed" || incompleteReview(state)) ? correction.candidate_tree : lineage.current_candidate.candidate_tree;
 }
 
 // Each review-limit gate the person resolves authorizes one more review.
@@ -254,6 +255,58 @@ function reviewDelegation(state) {
     pending: lineage.status === "reviewing" };
 }
 
+// A review and its one correction have distinct requests. A recovered
+// report stays in history but only the outstanding request is blocked.
+function incompleteReview(state) {
+  if (!state.incomplete_reviews?.length) return null;
+  const request = reviewDelegation(state);
+  if (!request?.pending) return null;
+  const lineage = currentReview(state);
+  return state.incomplete_reviews.find(entry => entry.lineage_id === lineage.lineage_id && entry.role === request.role) || null;
+}
+
+function recordIncompleteReview(state, { result, executionId, recordedAt }) {
+  requireReviewable(state);
+  const request = reviewDelegation(state);
+  if (!request?.pending || result?.request_digest !== request.digest || result.role !== request.role ||
+      trustObligation(state).status !== "pending" || incompleteReview(state)) {
+    refuse("review-refused", "partial coverage needs the role and request_digest of a pending request without a prior report");
+  }
+  if (!validPartialCoverage(result) || Object.keys(result).some(key => !["role", "request_digest", "cause", "verified", "pending"].includes(key))) {
+    refuse("review-refused", "partial coverage needs a cause, a verified list and a non-empty pending list, each text one line of up to 500 characters");
+  }
+  if (executionId !== undefined && (typeof executionId !== "string" || !executionId.trim())) {
+    refuse("review-refused", "omit --execution-id when the host supplies none");
+  }
+  const { lineage_id, generation } = currentReview(state);
+  const censor = text => censorReviewerText(text, VALIDATION_LIMIT).text;
+  const entry = {
+    lineage_id, generation, role: request.role, request_digest: request.digest, candidate_tree: request.tree,
+    ...(executionId === undefined ? {} : { execution_digest: sha256(executionId) }),
+    cause: censor(result.cause), verified: result.verified.map(censor), pending: result.pending.map(censor), recorded_at: recordedAt,
+  };
+  const next = structuredClone(state);
+  (next.incomplete_reviews ??= []).push(entry);
+  return { state: next, evidence: null };
+}
+
+// The host supplies the execution identifier separately from the reviewer's
+// unmodified reply. A receipt still has to match that reply independently.
+function checkRecovery(state, { executionId, tree, result, receiptFor }) {
+  const entry = incompleteReview(state);
+  if (!entry) {
+    if (executionId !== undefined) refuse("review-refused", "no incomplete request awaits recovery");
+    return;
+  }
+  if (state.status !== "open" || state.pause_reason || state.gates.some(gate => gate.status === "open") ||
+      typeof executionId !== "string" || sha256(executionId) !== entry.execution_digest ||
+      result?.request_digest !== entry.request_digest || tree !== entry.candidate_tree) {
+    refuse("review-refused", "recovery requires the same open request, execution and candidate tree");
+  }
+  const receipt = receiptFor?.(entry.request_digest);
+  if (receipt && receipt.agent !== entry.role) refuse("review-refused", "the receipt names a different reviewer");
+}
+
 // The request for the read-only validator of an advisory correction. It
 // carries the findings, which no blocking lifecycle hands to the validator.
 function advisoryRequest(state, lineage, correction) {
@@ -329,6 +382,23 @@ function startTrustReview(state, { candidate, reviewedChanged, correctionChanges
   requireReviewable(state);
   const reviews = state.reviews || [];
   let current = currentReview(state);
+  const incomplete = incompleteReview(state);
+  if (incomplete) {
+    if (!reviewedChanged || candidate.candidate_tree === incomplete.candidate_tree || state.pause_reason ||
+        state.gates.some(gate => gate.status === "open" && gate.id !== LIMIT_GATE)) {
+      const error = new IddRecordError("review-refused", "incomplete coverage blocks this request");
+      error.how = trustReason(state);
+      throw error;
+    }
+    if (reviews.length >= allowedReviews(state)) refuse("review-limit", limitReason(state));
+    if (!TERMINAL.has(current.status)) {
+      current = lineageStep(() => terminateLineage(current, {
+        status: "invalidated", reason: "reviewed code changed after partial coverage",
+        expected_revision: current.revision, request_id: requestId(state, "terminate", current),
+      }));
+      state = withReview(state, current);
+    }
+  }
   if (current && current.status === "correction-required" && correctionChanges && correctionChanges.length > 0
     && exceedsBoundedCorrection(current, correctionChanges)) {
     if (reviews.length >= allowedReviews(state)) refuse("review-limit", limitReason(state));
@@ -337,7 +407,7 @@ function startTrustReview(state, { candidate, reviewedChanged, correctionChanges
   }
   if (current && current.status === "validating") return { state, changed: false, validate: validationRequest(state, current) };
   const advisory = advisoryCorrection(state, current);
-  if (advisory && advisory.status === "validating") return { state, changed: false, validate: advisoryRequest(state, current, advisory) };
+  if (!incomplete && advisory?.status === "validating") return { state, changed: false, validate: advisoryRequest(state, current, advisory) };
   if (current && !TERMINAL.has(current.status)) return { state, changed: false, request: reviewRequest(state, current) };
   if (current) {
     if (trustObligation(state).status === "satisfied") refuse("review-current", "the trust review of the current candidate is already approved");
@@ -558,10 +628,12 @@ function censorValidation(regression, followUps) {
  * the candidate deletes it, and null when neither holds it; `receiptFor`
  * gives the SubagentStop receipt of a request digest.
  */
-function recordTrustFindings(state, { result, recordedAt, lineCount, receiptFor }) {
+function recordTrustFindings(state, input) {
+  const { result, recordedAt, lineCount, receiptFor } = input;
   requireReviewable(state);
   const current = currentReview(state);
   if (!current || current.status !== "reviewing") refuse("review-refused", "no trust review is waiting for findings: run ospec review start");
+  checkRecovery(state, input);
   checkAttestation(current, result, lineCount);
   const attestation = attest(result, { digest: requestDigest(current), agent: REVIEWER, receiptFor });
   const { findings, censored } = censorFindings(result.findings);
@@ -719,8 +791,10 @@ function validateAdvisory(state, lineage, correction, { result, recordedAt, line
  * (`lineCount` reads the corrected tree, then the reviewed one). A failure
  * ends the lineage: IDD allows one bounded correction per review.
  */
-function validateTrustCorrection(state, { result, recordedAt, lineCount, receiptFor }) {
+function validateTrustCorrection(state, input) {
+  const { result, recordedAt, lineCount, receiptFor } = input;
   requireReviewable(state);
+  checkRecovery(state, input);
   const current = currentReview(state);
   const advisory = advisoryCorrection(state, current);
   if (advisory && advisory.status === "validating") return validateAdvisory(state, current, advisory, { result, recordedAt, lineCount, receiptFor });
@@ -776,10 +850,11 @@ function settleReviewFreshness(state, { reviewedChanged, correctionChanges }) {
     current = escalateOversized(next, current);
     next.reviews[next.reviews.length - 1] = current;
   }
+  const incomplete = incompleteReview(next);
   if (target.status === "satisfied" && reviewedChanged) {
     target.status = "pending";
     target.evidence = [];
-  } else if (target.status === "pending" && !reviewedChanged && current?.status === "approved") {
+  } else if (target.status === "pending" && !reviewedChanged && current?.status === "approved" && !incomplete) {
     const tree = reviewedTree(next);
     const approval = next.evidence.find((entry) =>
       entry.kind === "frozen-review" && entry.obligation === OBLIGATION && entry.detail?.lineage_id === current.lineage_id
@@ -792,7 +867,8 @@ function settleReviewFreshness(state, { reviewedChanged, correctionChanges }) {
   const asking = next.gates.some((gate) => gate.id === LIMIT_GATE && gate.status === "open");
   const correctable = advisoryCorrection(next, current)?.status === "validating"
     || (advisoryAvailable(next, current) && correctionChanges?.length > 0 && !exceedsBoundedCorrection(current, correctionChanges));
-  if (target.status === "pending" && current && TERMINAL.has(current.status) && !asking && !correctable
+  const needsSuccessor = incomplete ? reviewedChanged : current && TERMINAL.has(current.status) && !correctable;
+  if (target.status === "pending" && needsSuccessor && !asking
     && next.reviews.length >= allowedReviews(next)) {
     next.gates.push({ id: LIMIT_GATE, status: "open", reason: limitReason(next) });
   }
@@ -804,6 +880,12 @@ function trustReason(state) {
   const reviews = state.reviews || [];
   const current = currentReview(state);
   if (!current) return `no trust review yet: run ospec review start, dispatch ${REVIEWER} and record its findings`;
+  const incomplete = incompleteReview(state);
+  if (incomplete) {
+    const recovery = incomplete.execution_digest ? "use ospec next --reconcile only with the complete reply from the same execution"
+      : "the original execution cannot be identified";
+    return `incomplete ${incomplete.role} coverage, do not repeat or replace the reviewer. ${recovery}. A successor requires changed reviewed code and available review budget`;
+  }
   const action = nextLineageAction(current);
   if (action.type === "run-lenses" || action.type === "await-lenses") {
     return `dispatch ${REVIEWER} on the frozen candidate and record its findings with ospec review record`;
@@ -835,6 +917,8 @@ module.exports = {
   candidateDiffHash,
   correctTrustReview,
   currentReview,
+  incompleteReview,
+  recordIncompleteReview,
   recordTrustFindings,
   reviewDelegation,
   reviewedTree,

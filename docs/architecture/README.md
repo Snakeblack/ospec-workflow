@@ -32,5 +32,6 @@ El modelo de los registros es `ospec-decision-record/v1` ([E2.4](../roadmaps/har
 | [0018](decisions/0018-la-sesion-elige-modelo-y-esfuerzo-dentro-de-limites.md) | La sesión elige el modelo y el esfuerzo de cada agente dentro de los límites que da el CLI (enmienda 0016) |
 | [0019](decisions/0019-perfiles-de-agentes-guardados.md) | Perfiles de agentes guardados por usuario sobre el modo inferido por defecto (enmienda 0018) |
 | [0020](decisions/0020-exploracion-con-contexto-previo.md) | La sesión principal lee las peticiones que dependen del contexto previo (enmienda 0015) |
+| [0021](decisions/0021-revision-incompleta.md) | IDD conserva la cobertura parcial de cada petición y bloquea su reenvío |
 
 La referencia técnica de detalle sigue en [`../harness-runtime.md`](../harness-runtime.md), [`../target-capabilities.md`](../target-capabilities.md), [`../sdd-routing.md`](../sdd-routing.md), [`../sdd-fases.md`](../sdd-fases.md) y `openspec/specs/`. La arquitectura objetivo del programa K1–K12 está [archivada](../roadmaps/archive/2026-10-03-arquitectura/README.md): es historia, no la arquitectura vigente.

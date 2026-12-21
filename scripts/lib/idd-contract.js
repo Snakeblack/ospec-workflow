@@ -50,6 +50,7 @@ const STATE_FIELDS = Object.freeze([
   "base_moves",
   "runs",
   "reviews",
+  "incomplete_reviews",
   "advisory_corrections",
   "assumptions",
   "changelog_line",
@@ -361,6 +362,7 @@ function validateState(state) {
   }
   if ("runs" in state && !Array.isArray(state.runs)) fail("runs must be a list");
   if ("reviews" in state && !Array.isArray(state.reviews)) fail("reviews must be a list");
+  if ("incomplete_reviews" in state && !Array.isArray(state.incomplete_reviews)) fail("incomplete_reviews must be a list");
   if ("advisory_corrections" in state && !Array.isArray(state.advisory_corrections)) fail("advisory_corrections must be a list");
   if ("retracted" in state && !Array.isArray(state.retracted)) fail("retracted must be a list");
   if ("impacts" in state && !Array.isArray(state.impacts)) fail("impacts must be a list");
@@ -495,6 +497,7 @@ function validateState(state) {
   }
   const corrections = Array.isArray(state.advisory_corrections) ? state.advisory_corrections : [];
   validateAdvisoryCorrections(corrections, reviews, fail);
+  validateIncompleteReviews(state, reviews, corrections, fail);
   for (const entry of state.evidence) {
     if (entry.kind === "contract-spec-and-test") validateContractEvidence(entry, evidenceById, fail);
     if (entry.kind === "frozen-review") validateReviewEvidence(entry, reviews, corrections, fail);
@@ -765,6 +768,40 @@ function validateContractEvidence(entry, evidenceById, fail) {
   const listed = (key) => Array.isArray(detail[key]) && detail[key].length > 0;
   if (!check || check.kind !== "check-run" || check.detail?.tree !== detail.tree || !listed("documents") || !listed("tests")) {
     fail(`evidence ${entry.id} needs a contract document, a test and a passing check on its tree`);
+  }
+}
+
+// A partial report describes the checks the reviewer could and could not
+// perform. Even a reviewer that read every path can leave checks pending.
+function validPartialCoverage(report) {
+  const line = text => typeof text === "string" && text.trim() && text.length <= 500 && !/[\r\n]/.test(text);
+  return line(report?.cause) && Array.isArray(report.verified) && report.verified.every(line)
+    && Array.isArray(report.pending) && report.pending.length > 0 && report.pending.every(line);
+}
+
+function validateIncompleteReviews(state, reviews, corrections, fail) {
+  const seen = new Set();
+  const digest = value => typeof value === "string" && /^sha256:[0-9a-f]{64}$/.test(value);
+  for (const entry of state.incomplete_reviews || []) {
+    const review = reviews.find(item => item?.lineage_id === entry?.lineage_id);
+    const key = `${entry?.lineage_id}:${entry?.role}`;
+    const advisory = corrections.find(item => item?.lineage_id === entry?.lineage_id);
+    const validation = entry?.role === "review-correction";
+    const correction = advisory || review?.correction_history?.at(-1);
+    const tree = validation ? advisory?.candidate_tree ?? review?.current_candidate?.candidate_tree : review?.genesis?.candidate?.candidate_tree;
+    if (!review || !tree || tree !== entry?.candidate_tree || review.generation !== entry.generation ||
+        (validation ? !correction : entry.role !== "review-trust") || seen.has(key) ||
+        !digest(entry.request_digest) || (entry.execution_digest !== undefined && !digest(entry.execution_digest)) ||
+        !validPartialCoverage(entry) || typeof entry.recorded_at !== "string" || !CLOSE_TIME.test(entry.recorded_at)) {
+      fail("incomplete_reviews needs one coverage report per request of its review or correction");
+      continue;
+    }
+    seen.add(key);
+    const pending = validation ? (advisory || review).status === "validating" : review.status === "reviewing";
+    if (pending && review === reviews.at(-1) && (state.status === "closed" ||
+        !state.obligations.some(item => item.id === "trust-review" && item.status === "pending"))) {
+      fail("an incomplete review keeps trust-review pending");
+    }
   }
 }
 
@@ -1313,5 +1350,6 @@ module.exports = {
   signalGaps,
   unaskedRisk,
   userLog,
+  validPartialCoverage,
   validateState,
 };

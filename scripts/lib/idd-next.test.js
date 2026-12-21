@@ -122,6 +122,33 @@ function planned(input) {
   return recordPlan(recordIntent(null, input).state, { paths: ["src/a.js"] }).state;
 }
 
+test("resuming a marked request blocks dispatch even after a claimed pre-launch denial", () => {
+  const { buildCandidate, startTrustReview, recordIncompleteReview } = require("./idd-review.js");
+  const change = "check-policy";
+  const plannedChange = planned({ change, kind: "refactor", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  const open = recordSignal(plannedChange, { id: "security-boundary", reason: "policy", source: "diff" }).state;
+  const tree = "a".repeat(40);
+  const candidate = buildCandidate({ candidateTree: tree, baseTree: "b".repeat(40), baseBlobs: new Map(),
+    candidateBlobs: new Map([["src/a.js", "c".repeat(40)]]), numstat: [{ path: "src/a.js", added: 2, deleted: 0 }] });
+  const { state, request } = startTrustReview(open, { candidate });
+  const identity = { role: request.reviewer, request_digest: request.request_digest };
+  const observation = { ...identity, change, exclusive: true, stage: "launch", process: "denied", first_dispatch: true, authorized: true };
+  const workspace = { tree: () => tree, receiptFor: () => null, lineCounter: () => () => 2 };
+  const reconcile = current => reconcileNext(nextForChange(current), current, observation, workspace);
+  assert.strictEqual(reconcile(state).recovery.action, "first-dispatch");
+  const result = { ...identity, verified: ["expiry at src/a.js:1"], pending: ["revocation"], cause: "host limit" };
+  const marked = recordIncompleteReview(state, { result, recordedAt: "2026-12-21T00:00:00.000Z" }).state;
+  const resumed = JSON.parse(JSON.stringify(marked));
+  const next = nextForChange(resumed);
+  assert.deepStrictEqual(next.review_outcome, statusOf([resumed]).changes[0].review_outcome);
+  assert.deepStrictEqual(next.review_outcome, { stage: "unknown", process: "unknown", cause: "partial-coverage",
+    result: "incomplete", evidence: "pending", incomplete: marked.incomplete_reviews[0] });
+  assert.match(next.next_step.how, /do not repeat or replace/);
+  assert.strictEqual(reconcile(resumed).recovery.action, "blocked");
+  assert.strictEqual(reconcile(resumed).next_step.command, null);
+  assert.deepStrictEqual(resumed, marked);
+});
+
 for (const fixture of loadFixtures()) {
   test(`next is deterministic for fixture ${fixture.id}`, () => {
     const state = stateFromFixture(fixture);

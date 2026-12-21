@@ -142,7 +142,7 @@ function reconcileDelegation(state, observation, workspace) {
     return blocked;
   }
   if (!review) return blocked;
-  const { reviewDelegation, recordTrustFindings, validateTrustCorrection } = require("./idd-review.js");
+  const { incompleteReview, reviewDelegation, recordTrustFindings, validateTrustCorrection } = require("./idd-review.js");
   const request = reviewDelegation(state);
   if (!request || role !== request.role || request_digest !== request.digest || evidence === "unknown" ||
       workspace.tree() !== request.tree) return blocked;
@@ -152,7 +152,7 @@ function reconcileDelegation(state, observation, workspace) {
       ? { action: "already-recorded", ...outcome } : blocked;
   }
   if (evidence !== "pending") return blocked;
-  if (prelaunch && first_dispatch === true && authorized === true && !receipt) {
+  if (prelaunch && first_dispatch === true && authorized === true && !receipt && !incompleteReview(state)) {
     return { action: "first-dispatch", ...outcome };
   }
   if (!["result", "registration"].includes(stage) || process !== "completed" || result !== "complete" ||
@@ -166,7 +166,8 @@ function reconcileDelegation(state, observation, workspace) {
   const lineCount = workspace.lineCounter([request.tree, validate ? candidate.candidate_tree : candidate.base_tree]);
   try {
     const apply = validate ? validateTrustCorrection : recordTrustFindings;
-    apply(state, { result: JSON.parse(output), lineCount, receiptFor: () => receipt });
+    apply(state, { result: JSON.parse(output), lineCount, receiptFor: () => receipt,
+      tree: request.tree, executionId: observation.execution_id });
     return { action: validate ? "validate" : "record", ...outcome };
   } catch (error) {
     if (error.code === "review-refused") return blocked;

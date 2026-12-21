@@ -1,0 +1,721 @@
+{
+  "schema": "idd-state/v1",
+  "change": "incomplete-review-lifecycle",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-21T19:26:49.406Z",
+    "kind": "feature",
+    "summary": "E1.199. Conservar en IDD la revisión o validación incompleta al reanudar y definir su transición en una decisión arquitectónica.",
+    "acceptance": "Tras cambiar de sesión se distinguen petición pendiente e informe parcial con identidad, cobertura, causa, historial y presupuesto. El parcial no aprueba, reinicia, relanza, sustituye ni permite cerrar. Los resultados completos conservan su veredicto."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cómo tratar una validación parcial de la corrección, incluida la de avisos?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/idd-review.js",
+          "line": 405,
+          "sha256": "db14e99d6bc33dc570a51371bfc10591db1cdc6dc5551e5098c8723ba9bca8e9"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "¿Cómo representar una revisión parcial antes de congelar hallazgos?"
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 3402,
+          "sha256": "86ef7cee9e34eecc3e3c2a0ee6dec81a074d094c059922501c89953d18416e8f"
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué permite salir del bloqueo por cobertura parcial?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/README.md",
+      "docs/architecture/README.md",
+      "docs/architecture/component-map.yaml",
+      "docs/architecture/decisions/0021-revision-incompleta.md",
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/delegation-outcomes.js",
+      "scripts/lib/idd-contract.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/lib/idd-review.js",
+      "scripts/lib/idd-review.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.review.test.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "E1.199. Documentar antes de implementar en ADR 0021 la marca persistente por petición, la validación bloqueada con corrección consumida y la recuperación íntegra de la misma ejecución o sucesor por cambio del código con presupuesto. Mantener el reductor compartido.",
+      "Guardar el resumen acotado y censurado con review incomplete en incomplete_reviews, fuera de la evidencia. Para recuperar, contrastar la huella del identificador de ejecución observado por el host, la petición y el árbol en la reconciliación y en la escritura. Sin identidad de ejecución comprobable, solo cabe un sucesor con cambios y presupuesto."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1647
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1647
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0007",
+      "source": "declaration",
+      "recorded_turn": 1647
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1648
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/idd-store.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1653
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI decide la recuperación, el bloqueo y la sucesión. delegation.md remite a review incomplete y a next --reconcile, con pruebas en idd-review, idd-next y ospec.review."
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "La cobertura parcial mantiene pendiente trust-review cuando ya se ha derivado por impacto. Las reglas que determinan las obligaciones se conservan."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "La marca queda fuera de evidence. La revisión sigue pendiente hasta registrar un resultado íntegro válido o aprobar un sucesor."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La sesión que reanuda lee la cobertura del estado del cambio y contrasta ejecución, petición y árbol sin consultar memoria externa."
+    },
+    {
+      "kind": "adr",
+      "id": "0007",
+      "impact": "conforms",
+      "reason": "Se conserva el linaje congelado y la corrección consumida. Solo se recupera la misma ejecución o se abre un sucesor por cambio de código dentro del límite."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La identidad usa la función de huella existente del runtime y las comprobaciones locales de Git. Se mantienen las dependencias actuales."
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "El historial se guarda en el cambio IDD y el reductor compartido y el estado SDD permanecen intactos."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "La marca de revisión no registra respuestas ni modifica las autorizaciones de ejecución automática."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "conforms",
+      "reason": "La sesión principal mantiene la revisión y su registro. El worker sigue limitado a la construcción y las comprobaciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "La lectura inicial del explorador y sus citas quedan fuera de la reanudación de revisiones."
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "conforms",
+      "reason": "Se conserva el cálculo del perfil por el CLI al formar la petición, fuera de la identidad persistida."
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "none",
+      "reason": "La selección de modelo y los límites de esfuerzo permanecen iguales."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles guardados por usuario y su resolución no intervienen en el registro parcial."
+    },
+    {
+      "kind": "adr",
+      "id": "0020",
+      "impact": "none",
+      "reason": "La excepción de exploración por contexto previo sigue aplicándose antes de abrir el cambio."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "next y status reconstruyen la misma cobertura y el bloqueo desde el estado persistido, incluso en procesos nuevos."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La reanudación usa el estado local, el árbol Git y el recibo local cuando existe, sin red ni memoria remota."
+    },
+    {
+      "kind": "adr",
+      "id": "0002",
+      "impact": "conforms",
+      "reason": "review incomplete guarda la marca mediante mutateChange y el validador del estado IDD. La reconciliación permanece de solo lectura."
+    },
+    {
+      "kind": "adr",
+      "id": "0009",
+      "impact": "conforms",
+      "reason": "idd-state/v1 admite la lista opcional incomplete_reviews y valida sus entradas. Los estados anteriores sin la lista mantienen su significado."
+    },
+    {
+      "kind": "scenario",
+      "id": "contract-compatibility",
+      "impact": "conforms",
+      "reason": "La ausencia de la marca conserva las peticiones pendientes y los resultados completos previos. La nueva lista se valida al leer el estado."
+    },
+    {
+      "kind": "adr",
+      "id": "0021",
+      "impact": "conforms",
+      "reason": "La marca por petición conserva causa, cobertura e identidad durante la revisión y ambas validaciones. Se contrasta la ejecución al recuperar y se conserva la historia al abrir un sucesor."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Comprobé en idd-review.js e idd-next.js las decisiones de bloqueo y sucesión y en delegation.md las llamadas a review incomplete y next --reconcile. idd-review.test.js, idd-next.test.js y ospec.review.test.js cubren registro, reanudación, rechazo y recuperación.",
+      "recorded_at": "2026-12-21T19:46:52.375Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspeccioné el diff de CLI, motor y guía de delegación. La marca y su lectura dependen solo del estado local, Git y el recibo del host. No cambian los hooks ni se añaden consultas de red o memoria a next, check o close. La prueba de procesos locales ejercita esas rutas con estado en disco.",
+      "recorded_at": "2026-12-21T19:46:52.888Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo tratar una validación parcial de la corrección, incluida la de avisos?",
+          "options": [
+            {
+              "label": "Conservar la validación bloqueada",
+              "why": "mantener consumida la corrección y sus IDs sin emitir veredicto ni contabilizar otro intento."
+            },
+            {
+              "label": "Terminar como inconclusa",
+              "why": "agotar esa validación y conservar los IDs sin resolver, sin posibilidad de completar ese registro."
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo representar una revisión parcial antes de congelar hallazgos?",
+          "options": [
+            {
+              "label": "Marca persistente",
+              "why": "asociar la cobertura y la causa a la petición en IDD, bloquear su reenvío y conservar intacto el estado del reductor compartido."
+            },
+            {
+              "label": "Estado del linaje",
+              "why": "añadir una transición explícita a incompleto en el reductor compartido y adaptar sus consumidores."
+            }
+          ]
+        },
+        {
+          "question": "¿Qué permite salir del bloqueo por cobertura parcial?",
+          "options": [
+            {
+              "label": "Recuperación o sucesor",
+              "why": "aceptar solo el resultado íntegro recuperado de la misma ejecución si sigue abierta y coincide la identidad, o un sucesor si cambia el código revisado y queda presupuesto."
+            },
+            {
+              "label": "Solo sucesor",
+              "why": "terminar la petición parcial y exigir código revisado distinto y presupuesto disponible."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1647,
+      "answer": "¿Cómo tratar una validación parcial de la corrección, incluida la de avisos? → Conservar la validación bloqueada: mantener consumida la corrección y sus IDs sin emitir veredicto ni contabilizar otro intento.\n¿Cómo representar una revisión parcial antes de congelar hallazgos? → Marca persistente: asociar la cobertura y la causa a la petición en IDD, bloquear su reenvío y conservar intacto el estado del reductor compartido.\n¿Qué permite salir del bloqueo por cobertura parcial? → Recuperación o sucesor: aceptar solo el resultado íntegro recuperado de la misma ejecución si sigue abierta y coincide la identidad, o un sucesor si cambia el código revisado y queda presupuesto.",
+      "source": "user",
+      "resolved_at": "2026-12-21T19:28:49.593Z",
+      "resolved_turn": 1648
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Cómo continuar E1.199 tras el timeout de idd-worker en ejecución (10 minutos, salida 1, reconcile blocked, sin evidencia IDD) y con 524 líneas revisables frente a 400?",
+      "options": [
+        {
+          "question": "¿Cómo continuar E1.199 tras el timeout de idd-worker en ejecución (10 minutos, salida 1, reconcile blocked, sin evidencia IDD) y con 524 líneas revisables frente a 400?",
+          "options": [
+            {
+              "label": "Relevo y PR única con excepción",
+              "why": "conservar el trabajo y reanudar solo al confirmar fin del proceso, exclusividad, árbol y escrituras reconciliados con inspect-work. Mantener juntos contrato, implementación y pruebas con size:exception."
+            },
+            {
+              "label": "Relevo y PR encadenadas",
+              "why": "exigir la misma reconciliación y separar en unidades que pasen por sí solas para respetar el presupuesto."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1648,
+      "answer": "¿Cómo continuar E1.199 tras el timeout de idd-worker en ejecución (10 minutos, salida 1, reconcile blocked, sin evidencia IDD) y con 524 líneas revisables frente a 400? → Relevo y PR única con excepción: conservar el trabajo y reanudar solo al confirmar fin del proceso, exclusividad, árbol y escrituras reconciliados con inspect-work. Mantener juntos contrato, implementación y pruebas con size:exception.",
+      "source": "user",
+      "resolved_at": "2026-12-21T19:44:47.769Z",
+      "resolved_turn": 1649
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "detail": {
+        "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "detail": {
+        "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-next.test.js",
+          "scripts/lib/idd-review.test.js",
+          "scripts/ospec.review.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0006 conforms",
+          "adr:0007 conforms",
+          "adr:0010 conforms",
+          "adr:0011 conforms",
+          "adr:0013 none",
+          "adr:0014 conforms",
+          "adr:0015 none",
+          "adr:0016 conforms",
+          "adr:0018 none",
+          "adr:0019 none",
+          "adr:0020 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "adr:0002 conforms",
+          "adr:0009 conforms",
+          "scenario:contract-compatibility conforms",
+          "adr:0021 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-21T19:53:49.305Z",
+      "detail": {
+        "run": "run-20",
+        "tree": "sha256:86779283c405f93763dde1e4ef4eb82578d191e57b33e9a00d624505e3acbc2d",
+        "plan": "incomplete_reviews es opcional. Se conservan los estados anteriores sin migración. Probar lectura sin marca, persistencia entre procesos y recuperación de revisión y validaciones. No degradar el CLI con marcas pendientes."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-21T19:54:01.545Z"
+    }
+  ],
+  "base": "8d41a9876502a0ad54e114453f81d8e084cfc47b",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5a86e66fa3adcea33f1de2500e57181aabab9b35853ca8268418ca8b64ed7fc1",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 5698,
+      "tests_passed": 5692,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f719e91d5afcbfd66490f36e3b694e5407b3ae3c8e3c0b0daa88ce2652bed8c6",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:47665a2bba8645bc59397802895070b42d190feda83f6522cadf755393ed4264",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a2108a5829c37274e8aec3c9a54540e08f87f256d5ce9c89ca210d7f23a21af8",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:65c08ba51d76e38ecc31313c08b7a1392a521e3850ffd3a16dc76c8873c4b421",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b5757c24609ffad22b0ca9d8861b40bb338ab90ae785c4a2284359545e19616a",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aa97e2aa7dd9d566d93de6a7a0ceb3f735d9565931a9430a5b788c5d314b9f13",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c81d200cea1bf5c894981a6d16f312a7270de733a2d86b504cfa0e64d9f255ea",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 79,
+      "tests_passed": 79,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:94e665846291466cf9ac19928ef9d6b211790fd612e9f51eaed0ae5dbac0ef47",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 59,
+      "tests_passed": 59,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:62a7b24c74cfdff11cf766fd84712e35c89af8d1816401c9acdf8c369ded13e7",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 59,
+      "tests_passed": 59,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:76bf0dfe993965e78862b79d884667a026cd8a7d33be342c7e7216c772c4fe51",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 130,
+      "tests_passed": 130,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:46b4e7c1ea33a6bf214eea502e58f906dd3bd0c79ede8802d5815bf34d8cd412",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 141,
+      "tests_passed": 141,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:25c6c74c540e3b2a94a9f9d062c39a59a8c61003fc8ec977c923d7cfe885f408",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0020",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3483fbb8027d2af6b0a35257b0eefff6e31475e4cb2623806854a98ed719d705",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 59,
+      "tests_passed": 59,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8db60de3d822f85bf7afdc0693903e4c8b9e36830ab7ae50f7b8c9fc402d1e74",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 78,
+      "tests_passed": 78,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0002",
+      "command": "node --test scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:84cd754627c4d5b20a5c04207a7dfa262de9e81c61183c159e764c038420c0e3",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 19,
+      "tests_passed": 19,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0009",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b638ff238f7af871f7864f95a250a1425c6645d8d31703b7b75b6fcd28fefbd1",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:contract-compatibility",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:79fb3b0ab72446a9894c81b0e63c1e29d2216dd0fd25ecd5d88e11f72688d1b6",
+      "tree": "sha256:8f2d6d7dc4760c12ed64f8b23edfd4349c8e5401ed17f2484131fc75584416b7",
+      "recorded_at": "2026-12-21T19:53:16.043Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ospec.review.test.js scripts/lib/idd-review.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dc229e2797e93a53bde361037035f30e502b0d97ea6001ad6e3ba75b42792a10",
+      "tree": "sha256:86779283c405f93763dde1e4ef4eb82578d191e57b33e9a00d624505e3acbc2d",
+      "recorded_at": "2026-12-21T19:53:49.305Z",
+      "tests": 103,
+      "tests_passed": 103,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-21T19:54:01.545Z"
+}

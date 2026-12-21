@@ -61,6 +61,79 @@ test("reconciliation preserves work and offers a complete result only until regi
   assert.deepStrictEqual(stateOf(root, change), after);
 });
 
+test("partial review and validation survive new processes and only the original execution can complete each", t => {
+  const root = openRotation(t);
+  const change = "rotate-tokens";
+  const read = command => ospec(root, command, "--change", change, "--json").json;
+  const reviewResult = JSON.parse(answer(root, [BLOCKER]));
+  function recover(role, action, result) {
+    const identity = { role, request_digest: result.request_digest };
+    const summary = { ...identity, verified: ["expiry at src/auth/tokens.js:1"], pending: ["revocation"], cause: "host limit" };
+    const complete = JSON.stringify(result);
+    const id = role + "-original";
+    const mark = review(root, "incomplete", "--result", JSON.stringify(summary), "--execution-id", id);
+    assert.strictEqual(mark.code, 0, mark.stdout);
+    assert.strictEqual(mark.json.evidence, undefined);
+    const before = stateOf(root, change);
+    assert.ok(!JSON.stringify(before).includes(id));
+    const next = read("next");
+    const outcome = next.review_outcome;
+    assert.deepStrictEqual(outcome, read("status").changes[0].review_outcome);
+    assert.strictEqual(outcome.result, "incomplete");
+    assert.strictEqual(outcome.incomplete.role, role);
+    assert.strictEqual(outcome.incomplete.request_digest, result.request_digest);
+    assert.deepStrictEqual(outcome.incomplete.verified, summary.verified);
+    assert.deepStrictEqual(outcome.incomplete.pending, summary.pending);
+    assert.strictEqual(outcome.incomplete.cause, summary.cause);
+    assert.strictEqual(review(root, "start").json.error.code, "review-refused");
+    assert.strictEqual(review(root, action, "--result", complete).json.error.code, "review-refused");
+    const submit = execution => review(root, action, "--result", complete, "--execution-id", execution);
+    const reconcile = execution_id => ospec(root, "next", "--change", change, "--json", "--result", complete,
+      "--reconcile", JSON.stringify({ ...identity, execution_id, change, exclusive: true, stage: "result", process: "completed" })).json;
+    assert.strictEqual(reconcile("different").recovery.action, "blocked");
+    assert.strictEqual(submit("different").json.error.code, "review-refused");
+    assert.strictEqual(reconcile(id).recovery.action, action);
+    assert.match(reconcile(id).next_step.command, /--execution-id <id>/);
+    writeFile(root, "notes.txt", "unrelated");
+    assert.strictEqual(review(root, "start").json.error.code, "review-refused");
+    assert.strictEqual(submit(id).json.error.code, "review-refused");
+    fs.unlinkSync(path.join(root, "notes.txt"));
+    assert.deepStrictEqual(stateOf(root, change), before);
+    assert.strictEqual(read("check").verdict, "missing");
+    assert.strictEqual(read("close").error.code, "close-refused");
+    const recovered = submit(id);
+    assert.strictEqual(recovered.code, 0, recovered.stdout);
+    assert.strictEqual(reconcile(id).recovery.action, "already-recorded");
+    assert.strictEqual(read("next").review_outcome.incomplete, undefined);
+    return recovered.json.review.status;
+  }
+  assert.strictEqual(recover("review-trust", "record", reviewResult), "correction-required");
+  writeFile(root, "src/auth/tokens.js", "module.exports = { ttl: 60 };\n");
+  const { validate } = review(root, "correct").json.review;
+  const result = { request_digest: validate.request_digest, reviewed: [{ path: "src/auth/tokens.js", cites: ["src/auth/tokens.js:1"] }],
+    outcomes: validate.finding_ids.map(id => ({ id, status: "resolved" })), regression: { detected: false, evidence: ["expiry"] } };
+  assert.strictEqual(recover("review-correction", "validate", result), "approved");
+  assert.strictEqual(stateOf(root, change).incomplete_reviews.length, 2);
+  assert.strictEqual(read("check").verdict, "ready");
+});
+
+test("a partial advisory validation compares successors against its own tree and blocks the old approval", t => {
+  const root = openRotation(t);
+  recordAnswer(root, [{ ...BLOCKER, severity: "WARNING" }]);
+  writeFile(root, "src/auth/tokens.js", "module.exports = { ttl: 60 };\n");
+  const { validate } = review(root, "correct").json.review;
+  const summary = { role: validate.validator, request_digest: validate.request_digest, verified: [], pending: validate.finding_ids, cause: "interrupted" };
+  assert.strictEqual(review(root, "incomplete", "--result", JSON.stringify(summary)).code, 0);
+  assert.strictEqual(review(root, "start").json.error.code, "review-refused");
+  writeFile(root, "src/auth/tokens.js", "module.exports = { ttl: 3600 };\n");
+  assert.strictEqual(ospec(root, "check", "--change", "rotate-tokens", "--json").json.verdict, "missing");
+  assert.strictEqual(review(root, "start").json.review.generation, 2);
+  const state = stateOf(root, "rotate-tokens");
+  assert.strictEqual(state.reviews[0].status, "approved");
+  assert.strictEqual(state.advisory_corrections[0].status, "validating");
+  assert.strictEqual(state.incomplete_reviews.length, 1);
+});
+
 test("a trust review without blockers satisfies trust-review until the reviewed paths change", (t) => {
   const root = openRotation(t);
   const started = review(root, "start");

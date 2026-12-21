@@ -320,7 +320,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.196** | [`delegation-outcomes`](#resiliencia-de-las-delegaciones) (bloque G, separar ejecución, resultado y evidencia en los siete targets, tras E1.176) | contrato |
 | `done` | **E1.197** | `host-capability-report` (distinguir capacidad declarada, observada y comprobada para la operación) | feature |
 | `done` | **E1.198** | `delegation-recovery` (reconciliar el trabajo al reanudar sin duplicar operaciones) | feature |
-| `pending` | **E1.199** | `incomplete-review-lifecycle` (representar la cobertura pendiente sin aprobar ni reiniciar el linaje) | feature |
+| `done` | **E1.199** | `incomplete-review-lifecycle` (representar la cobertura pendiente sin aprobar ni reiniciar el linaje) | feature |
 | `pending` | **E1.200** | `execution-diagnostics` (explicar en `next` y `status` qué se conserva y cómo continuar) | feature |
 | `done` | **E1.201** | `codex-role-result-validation` (C1, distinguir un proceso terminado de un resultado utilizable) | bugfix |
 | `done` | **E1.202** | `codex-review-capability-contract` (C2, explicitar qué cubrió el revisor y qué sigue pendiente) | contrato |
@@ -377,12 +377,12 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.199 `incomplete-review-lifecycle`](#resiliencia-de-las-delegaciones). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.200 `execution-diagnostics`](#resiliencia-de-las-delegaciones). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
-4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.198 resueltos. E1.199 → E1.200.
+4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.199 resueltos. Queda E1.200.
 5. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
@@ -3401,8 +3401,8 @@ El [análisis de las delegaciones](../analysis/2026-12-20-resiliencia-del-harnes
 - **Orden y garantía.** Tras E1.198, en coordinación con E1.52. Mantener la revisión independiente y la corrección acotada del principio 8.
 - **Problema.** Una petición en `reviewing` puede volver a aparecer tras un informe parcial. El estado debe distinguir este caso de una petición aún sin ejecutar.
 - **Alcance.** Conservar candidato, generación, revisor, cobertura verificada y pendiente, causa, historial y presupuesto consumido. Distinguir la integridad del informe de la procedencia que acredita el recibo de E1.52.
-- **Hechos abiertos.** Qué transición admite el linaje antes de congelar hallazgos, cómo tratar una validación parcial y qué condición comprobable permite salir del bloqueo. Resolverlo como decisión arquitectónica antes de implementar.
-- **Hecho cuando** una revisión o validación parcial sigue identificada al cambiar de sesión. No aprueba, no restituye intentos y no habilita por sí misma la repetición, la sustitución del revisor ni el cierre. Los casos completos conservan su veredicto.
+- **[Decisión](../architecture/decisions/0021-revision-incompleta.md).** `ospec review incomplete` conserva la cobertura parcial junto al linaje y bloquea el reenvío sin congelar hallazgos ni emitir veredicto. En las validaciones se mantiene consumida la corrección, también para los avisos.
+- **Comprobación.** Las pruebas reanudan la petición en otro proceso, recuperan la respuesta íntegra de la misma ejecución y comprueban que un sucesor exige cambios en el código revisado y presupuesto disponible.
 
 ### E1.200 — `execution-diagnostics`
 

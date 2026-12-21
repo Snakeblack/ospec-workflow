@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- E1.199. Conservar en IDD la revisión o validación incompleta al reanudar y definir su transición en una decisión arquitectónica. (incomplete-review-lifecycle)
+
 ## [2.223.0] - 2026-12-21
 
 ### Added

@@ -94,6 +94,8 @@ const {
   candidateDiffHash,
   correctTrustReview,
   currentReview,
+  incompleteReview,
+  recordIncompleteReview,
   recordTrustFindings,
   reviewedTree,
   settleReviewFreshness,
@@ -219,7 +221,7 @@ const USAGE = `Usage:
             a --command equal to the only declared check also counts as that check
   ospec review start --change <id> [--base <ref>]
   ospec review correct --change <id> [--finding <id>]... [--base <ref>]
-  ospec review record|validate --change <id> --result <json>|@<file>
+  ospec review incomplete|record|validate --change <id> --result <json>|@<file> [--execution-id <id>]
   ospec close --change <id>
   ospec abandon --change <id> (--reason <text> [--superseded-by <id>] | --cancel)
                 asks the user, at the abandon gate, to give up a change that was replaced, discarded or
@@ -353,6 +355,7 @@ const OPTIONS = {
   unit: { type: "string" },
   plan: { type: "string" },
   result: { type: "string" },
+  "execution-id": { type: "string" },
   reconcile: { type: "string" },
   finding: { type: "string", multiple: true },
   root: { type: "string" },
@@ -1824,7 +1827,7 @@ function resultText(raw) {
 }
 
 function readResult(raw) {
-  if (!raw) throw new UsageError("review record and review validate need --result <json> or --result @<file>");
+  if (!raw) throw new UsageError("review incomplete, record and validate need --result <json> or --result @<file>");
   const text = resultText(raw);
   try {
     return JSON.parse(text);
@@ -1858,11 +1861,12 @@ function reviewTrees(root, values, state) {
 
 async function review(root, positionals, values) {
   const [action] = positionals;
-  if (!["start", "record", "correct", "validate"].includes(action)) {
-    throw new UsageError(`unknown review action: ${action ?? "(none)"}; expected start, record, correct or validate`);
+  if (!["start", "incomplete", "record", "correct", "validate"].includes(action)) {
+    throw new UsageError(`unknown review action: ${action ?? "(none)"}; expected start, incomplete, record, correct or validate`);
   }
   if (!values.change) throw new UsageError(`review ${action} needs --change <id>`);
-  const result = action === "record" || action === "validate" ? readResult(values.result) : null;
+  const result = ["incomplete", "record", "validate"].includes(action) ? readResult(values.result) : null;
+  const executionId = values["execution-id"];
   // The configuration comes before the change (E1.137).
   const context = readProjectContext(root);
   const current = await openChange(root, values.change);
@@ -1896,10 +1900,13 @@ async function review(root, positionals, values) {
           ? treeNumstat(root, lineage.current_candidate.candidate_tree, tree)
           : undefined;
         outcome = startTrustReview(stored, { candidate, reviewedChanged, correctionChanges });
+      } else if (action === "incomplete") {
+        outcome = recordIncompleteReview(stored, { result, executionId, recordedAt });
       } else if (action === "record") {
         // Cites resolve in the frozen candidate, or in its base for a deleted path.
         const frozen = lineage ? [lineage.genesis.candidate.candidate_tree, lineage.genesis.candidate.base_tree] : [];
-        outcome = recordTrustFindings(stored, { result, recordedAt, lineCount: treeLineCounter(root, frozen), receiptFor });
+        outcome = recordTrustFindings(stored, { result, recordedAt, lineCount: treeLineCounter(root, frozen), receiptFor,
+          executionId, tree: incompleteReview(stored) ? snapshotTree(root) : undefined });
       } else if (action === "correct") {
         if (!lineage) throw new IddRecordError("review-refused", "no trust review to correct: run ospec review start");
         const { tree } = trees;
@@ -1911,7 +1918,8 @@ async function review(root, positionals, values) {
         const advisory = advisoryCorrection(stored, lineage);
         const corrected = advisory && advisory.status === "validating" ? advisory.candidate_tree : lineage?.current_candidate.candidate_tree;
         const trees = lineage ? [corrected, lineage.genesis.candidate.candidate_tree] : [];
-        outcome = validateTrustCorrection(stored, { result, recordedAt, lineCount: treeLineCounter(root, trees), receiptFor });
+        outcome = validateTrustCorrection(stored, { result, recordedAt, lineCount: treeLineCounter(root, trees), receiptFor,
+          executionId, tree: incompleteReview(stored) ? snapshotTree(root) : undefined });
       }
       return { state: outcome.state, changed: outcome.changed !== false };
     }),
