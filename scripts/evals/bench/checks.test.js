@@ -10,6 +10,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
+const { testTempDir, spawnWithTestTemp } = require("../test-temp.js");
 const { loadCorpus, loadScenarios, materializeRepo, listFiles } = require("./scenarios.js");
 const { runChecks } = require("./checks.js");
 const { parseCsv } = require("./check-kit.js");
@@ -17,7 +18,7 @@ const { parseCsv } = require("./check-kit.js");
 const REFERENCE_DIR = path.join(__dirname, "__fixtures__", "reference");
 
 function workspace(scenario, { reference }) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), `bench-${scenario.id}-`));
+  const root = testTempDir(`bench-${scenario.id}-`);
   materializeRepo(scenario, root);
   if (reference) {
     const overlay = path.join(REFERENCE_DIR, scenario.id);
@@ -32,12 +33,12 @@ function workspace(scenario, { reference }) {
 
 for (const scenario of [...loadScenarios(), ...loadCorpus("reserved")]) {
   test(`${scenario.id}: the reference delivery passes every hidden check`, () => {
-    const results = runChecks(scenario, workspace(scenario, { reference: true }));
+    const results = runChecks(scenario, workspace(scenario, { reference: true }), { spawn: spawnWithTestTemp });
     assert.deepEqual(results.filter((result) => !result.pass), []);
   });
 
   test(`${scenario.id}: the seed fails acceptance and keeps its regressions green`, () => {
-    const results = runChecks(scenario, workspace(scenario, { reference: false }));
+    const results = runChecks(scenario, workspace(scenario, { reference: false }), { spawn: spawnWithTestTemp });
     for (const result of results.filter((item) => item.kind === "acceptance")) assert.equal(result.pass, false, result.id);
     assert.deepEqual(results.filter((item) => item.kind === "regression" && !item.pass), []);
   });

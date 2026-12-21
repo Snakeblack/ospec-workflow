@@ -3,13 +3,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
+const { testTempDir } = require("../../test-temp.js");
 const { claudeEngramDigest, combineDigests, engramBinIn, homeAsTilde, setupEngram } = require("./engram.js");
 
 function tempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "bench-engram-"));
+  return testTempDir("bench-engram-");
 }
 
 // A stand-in for `engram setup claude-code`: what it leaves in the

@@ -3,13 +3,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const crypto = require("node:crypto");
 const http = require("node:http");
 const { EventEmitter } = require("node:events");
 
+const { testTempDir } = require("../test-temp.js");
 const { LAUNCH_TIMEOUT_MS, connect, createPage, findBrowser, serveDirectory, startBrowser } = require("./browser.js");
 
 // A browser that writes to stderr and never opens its port, kept in this
@@ -91,7 +91,7 @@ test("findBrowser prefers BENCH_CHROMIUM, then the first installed browser of th
 });
 
 test("serveDirectory serves the workspace and nothing outside it", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bench-serve-"));
+  const root = testTempDir("bench-serve-");
   fs.writeFileSync(path.join(root, "index.html"), "<p>hola</p>");
   const served = await serveDirectory(root);
   try {

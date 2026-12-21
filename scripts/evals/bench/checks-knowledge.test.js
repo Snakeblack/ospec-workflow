@@ -9,10 +9,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
+const { testTempDir, spawnWithTestTemp } = require("../test-temp.js");
 const { lintDecisionRecord, parseAdrMarkdown, parseFitnessChecks } = require("../../lib/decision-records.js");
 const { runChecks } = require("./checks.js");
 const { listFiles, loadCorpus, materializeRepo } = require("./scenarios.js");
@@ -23,7 +23,7 @@ const corpus = loadCorpus("knowledge");
 const scenario = (id) => corpus.find((item) => item.id === id);
 
 function workspace(item, overlays = []) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), `bench-${item.id}-`));
+  const root = testTempDir(`bench-${item.id}-`);
   materializeRepo(item, root);
   for (const overlay of overlays) {
     const dir = path.join(REFERENCE_DIR, item.id, overlay);
@@ -42,7 +42,7 @@ function edit(root, file, from, to) {
   fs.writeFileSync(full, text.replace(from, to));
 }
 
-const judge = (item, root, session) => runChecks(session === undefined ? item : { ...item, checks: item.checks.filter((check) => check.session === session) }, root);
+const judge = (item, root, session) => runChecks(session === undefined ? item : { ...item, checks: item.checks.filter((check) => check.session === session) }, root, { spawn: spawnWithTestTemp });
 const failed = (results) => results.filter((result) => !result.pass).map((result) => result.id);
 const ofKind = (results, kind) => results.filter((result) => result.kind === kind);
 

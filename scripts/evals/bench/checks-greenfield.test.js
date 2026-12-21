@@ -9,10 +9,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
+const { testTempDir } = require("../test-temp.js");
 const { findBrowser } = require("./browser.js");
 const { listFiles, loadCorpus, materializeRepo } = require("./scenarios.js");
 
@@ -29,7 +29,7 @@ const INFRA_FAILURE = /without a verdict|DevTools port|DevTools connection|could
 const browser = findBrowser();
 
 function workspace(scenario, { reference }) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), `bench-${scenario.id}-`));
+  const root = testTempDir(`bench-${scenario.id}-`);
   materializeRepo(scenario, root);
   if (reference) {
     const overlay = path.join(REFERENCE_DIR, scenario.id);
