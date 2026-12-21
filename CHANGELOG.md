@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.222.0] - 2026-12-21
+
+### Added
+- **Capacidades de los hosts** (host-capability-report, E1.197). `ospec doctor` resume las capacidades de cada host examinado y `--json` incluye su fuente y alcance en `capabilities`, sin consultas adicionales.
+- El informe separa lo declarado por el adaptador, la instalación y las señales de sesión. Cada sonda solo acredita la operación probada. Sin rastro directo, la ejecución de hooks y delegaciones figura como `unknown`.
+
+**Verificación directa**: `node scripts/check.js` (5679 tests pasando, 0 fallos y 6 omitidos).
+
 ## [2.221.0] - 2026-12-21
 
 ### Added
