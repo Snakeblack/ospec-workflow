@@ -10,7 +10,7 @@ const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, featureCommand, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
 const { classifyPath } = require("./idd-signals.js");
-const { delegationOutcome, reconcileDelegation } = require("./delegation-outcomes.js");
+const { delegationOutcome, reconcileDelegation, recoveryDiagnostic } = require("./delegation-outcomes.js");
 const { incompleteReview, reviewDelegation, trustReason } = require("./idd-review.js");
 
 // Order in which pending obligations are worked: evidence produced while
@@ -422,10 +422,43 @@ const REFACTOR_CHECK = {
   recheck: "Run this check on the edited tree before closing.",
 };
 
-function reviewOutcome(state) {
+// A saved request identifies the operation, never the host process. Keep
+// the diagnostic independent of report text, gate reasons and answers.
+function reviewView(state, request = reviewDelegation(state)) {
+  if (!state.reviews?.length) return {};
+  if (!request) return { review_outcome: delegationOutcome({}, state) };
   const incomplete = incompleteReview(state);
   const outcome = delegationOutcome({ partial: Boolean(incomplete) }, state);
-  return incomplete ? { ...outcome, incomplete } : outcome;
+  const pending = state.status === "open" && state.obligations.some(o => o.id === "trust-review" && o.status === "pending");
+  const preserved = ["candidate", "review history", `evidence ${outcome.evidence}`];
+  if (request.role === "review-correction") preserved.push("frozen findings", "correction consumed");
+  else if (state.reviews.at(-1).status === "correction-required") preserved.push("frozen findings");
+  if (incomplete) preserved.push(`${incomplete.verified.length} verified`, `${incomplete.pending.length} pending`);
+  const answers = state.gates.filter(g => g.status === "resolved").length;
+  if (answers) preserved.push(`${answers} recorded answer${answers === 1 ? "" : "s"}`);
+
+  const gate = state.gates.filter(g => g.status === "open").sort(byGateOrder)[0];
+  const successor = "consider a successor only with changed reviewed code and available review budget";
+  let resume = "follow the current step without resubmitting";
+  if (pending) {
+    if (state.pause_reason) resume = "wait for an explicit request to resume";
+    else if (gate) resume = `wait for the existing ${gate.id} gate to be resolved`;
+    else if (incomplete) {
+      resume = incomplete.execution_digest
+        ? `use ospec next --reconcile with the complete reply from the same execution, or ${successor}`
+        : `keep the request blocked because IDD cannot identify the original execution. For new work, ${successor}`;
+    } else if (request.pending) resume = "use ospec next --reconcile with host observations before acting on the existing request";
+    else if (state.reviews.at(-1).status === "correction-required") resume = "correct the frozen blocking findings without repeating the review";
+    else resume = successor;
+  }
+  return {
+    review_outcome: incomplete ? { ...outcome, incomplete } : outcome,
+    execution_diagnostic: {
+      operation: request.role, request_digest: request.digest,
+      candidate_tree: typeof request.tree === "string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(request.tree) ? request.tree : "unknown",
+      stage: outcome.stage, started: "unknown", cause: outcome.cause, preserved, pending, resume,
+    },
+  };
 }
 
 function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize, workerProfile, refactorPhase } = {}) {
@@ -436,6 +469,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   const openGates = state.gates.filter((gate) => gate.status === "open").sort(byGateOrder);
   const livingDoc = state.obligations.some((o) => o.id === "living-doc" && o.status !== "withdrawn");
   const owed = owedQuestion(state);
+  const request = reviewDelegation(state);
 
   let nextStep;
   if (state.status === "closed") {
@@ -460,7 +494,10 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     if (HOW[pending[0].id]) nextStep.how = HOW[pending[0].id](state.change, { contractPatterns });
     nextStep.command = obligationCommand(state, pending[0].id, pending);
     if (nextStep.obligation === "trust-review" && state.reviews?.length) {
-      if (reviewDelegation(state)?.pending) {
+      if (!request) {
+        nextStep.how = "Recover the full review record before acting on this summary. Do not repeat the review.";
+        nextStep.command = null;
+      } else if (request.pending) {
         nextStep.how = incompleteReview(state) ? trustReason(state)
           : "On resume, use ospec next --reconcile as references/delegation.md says before acting on the existing request.";
         nextStep.command = `ospec next --change ${state.change} --reconcile '<json>' --json`;
@@ -513,7 +550,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   // resolves them from disk; knowledge_refs keeps its meaning.
   const handOff = delegationOf(state, nextStep, { delegation, workerFloor, diffSize, workerProfile });
   if (handOff) result.delegation = handOff;
-  if (state.reviews?.length) result.review_outcome = reviewOutcome(state);
+  Object.assign(result, reviewView(state, request));
   if (knowledge) {
     result.references = knowledge.references;
     result.warnings = knowledge.warnings;
@@ -557,7 +594,8 @@ function reconcileNext(next, state, observation, workspace) {
         : null;
     view.next_step = { action: "reconcile-delegation", command };
   }
-  return { ...view, recovery };
+  const saved = state && observation.change === state.change ? next.execution_diagnostic : undefined;
+  return { ...view, recovery, execution_diagnostic: recoveryDiagnostic(recovery, observation, saved) };
 }
 
 function nextForProject(states, { change, ...context } = {}) {
@@ -628,7 +666,7 @@ function statusOf(states) {
       kind: state.intent.kind,
       risk: riskOf(state),
       summary: state.intent.summary,
-      ...(state.reviews?.length ? { review_outcome: reviewOutcome(state) } : {}),
+      ...reviewView(state),
       signals: state.signals.map((signal) => signal.id),
       obligations: {
         pending: idsWithStatus(state, "pending"),

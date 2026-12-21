@@ -321,7 +321,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.197** | `host-capability-report` (distinguir capacidad declarada, observada y comprobada para la operación) | feature |
 | `done` | **E1.198** | `delegation-recovery` (reconciliar el trabajo al reanudar sin duplicar operaciones) | feature |
 | `done` | **E1.199** | `incomplete-review-lifecycle` (representar la cobertura pendiente sin aprobar ni reiniciar el linaje) | feature |
-| `pending` | **E1.200** | `execution-diagnostics` (explicar en `next` y `status` qué se conserva y cómo continuar) | feature |
+| `done` | **E1.200** | `execution-diagnostics` (explicar en `next` y `status` qué se conserva y cómo continuar) | feature |
 | `done` | **E1.201** | `codex-role-result-validation` (C1, distinguir un proceso terminado de un resultado utilizable) | bugfix |
 | `done` | **E1.202** | `codex-review-capability-contract` (C2, explicitar qué cubrió el revisor y qué sigue pendiente) | contrato |
 | `done` | **E1.203** | `codex-delegation-diagnostics` (C3, identificar etapa, causa y condición de reanudación antes de E1.175) | bugfix |
@@ -377,12 +377,12 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.200 `execution-diagnostics`](#resiliencia-de-las-delegaciones). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E4.21 `harness-resilience-bench`](#banco-de-resiliencia). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
-4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.199 resueltos. Queda E1.200.
+4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.200 resueltos.
 5. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
@@ -3407,8 +3407,8 @@ El [análisis de las delegaciones](../analysis/2026-12-20-resiliencia-del-harnes
 ### E1.200 — `execution-diagnostics`
 
 - **Orden y garantía.** Cierra G tras E1.199. El usuario puede retomar el trabajo sin reconstruir la conversación.
-- **Alcance.** Mostrar en `ospec next` y `ospec status` la operación, si empezó, la causa conocida o desconocida, qué se conserva y qué condición permitiría continuar. Reutilizar `user-decision` y `ospec auto alert` cuando correspondan. Coordinar con E1.186 y E1.189.
-- **Hecho cuando** ambas órdenes coinciden al reanudar desde otra sesión, sin proponer un despacho ya consumido ni pedir de nuevo una decisión vigente. El diagnóstico no incluye credenciales, conversaciones ni copias del código.
+- **Alcance.** `ospec next` y `ospec status` muestran en `execution_diagnostic` la operación, el inicio, la causa, el trabajo conservado y la condición para continuar. La salida de texto se limita a operaciones pendientes o bloqueadas. [La guía de delegación](../../skills/idd/references/delegation.md#interpreting-a-delegation) conserva las decisiones vigentes y distingue `user-decision` de `ospec auto alert`.
+- **Comprobación.** Las dos órdenes leen la misma petición y cuentan la cobertura sin copiar informes, credenciales, conversaciones ni código. Solo `next --reconcile` incorpora las observaciones del host durante esa consulta. Una espera larga por sí sola no acredita una denegación ni el inicio del proceso (E1.186 y E1.189).
 
 ### El algoritmo: ciclo de descubrimiento guiado por huecos de decisión
 

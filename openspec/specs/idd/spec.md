@@ -2632,6 +2632,31 @@ While recovery requires action or inspection, `reconcile-delegation` MUST
 replace the ordinary step without handing work to another agent. The
 ordinary step resumes after registration or for a main-session fallback.
 
+For the same saved review or validation, `next` and the change in `status`
+MUST return identical `execution_diagnostic` objects across sessions. Include
+the operation, request digest, candidate tree, stage, whether execution
+started (`yes`, `no` or `unknown`), cause, preserved work, pending flag and
+resume condition. A request, receipt or review record alone MUST NOT imply
+an observed process start. Text MUST show this diagnostic only for pending
+or blocked work. The diagnostic MUST use fixed messages, codes, digests and
+counts, never free-form reports, credentials, conversation or source text.
+A review summary without enough data to reconstruct the request MUST keep
+`review_outcome` without an `execution_diagnostic` or permission to dispatch.
+
+On `next --reconcile` the diagnostic describes the observed operation for
+that read only, including workers and explorers. Only `recovery.action` can
+permit action. Pauses and existing gates take priority. Reuse applicable
+answers. An external obstacle requiring a new decision uses `user-decision`
+on an interactive change or `ospec auto alert` in an automatic run.
+
+#### Scenario: Another session resumes an incomplete validation
+
+- GIVEN a correction with partial coverage and a recorded user decision
+- WHEN independent processes read the change with `next` and `status`
+- THEN both MUST identify the consumed correction and coverage counts
+- AND require the original execution for recovery or changed reviewed code
+  and remaining budget for a successor, without repeating the question or dispatch
+
 #### Scenario: A worker was interrupted with local edits
 
 - GIVEN a stopped worker that may have written files

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- E1.200. Explicar la reanudación de delegaciones en ospec next y ospec status. (execution-diagnostics)
+
 ### Fixed
 - Evitar que las pruebas del banco y de calidad acumulen directorios temporales y agoten la cuota de /tmp. (eval-temp-cleanup)
 

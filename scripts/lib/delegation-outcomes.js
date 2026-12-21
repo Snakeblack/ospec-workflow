@@ -114,6 +114,13 @@ function reviewEvidence(state) {
   return recorded ? "recorded" : "unknown";
 }
 
+function prelaunchFailure({ stage, process, result, cause }, { exit_code, output }) {
+  return ["not-started", "denied"].includes(process) &&
+    STAGES.indexOf(stage) >= 0 && STAGES.indexOf(stage) <= STAGES.indexOf("launch") &&
+    exit_code === undefined && output === undefined && result === "unknown" &&
+    !["interrupted", "installation-removed", "timeout"].includes(cause);
+}
+
 // Host observations live for one read. In particular, a pending lens says
 // nothing about whether an earlier session actually launched its reviewer.
 function reconcileDelegation(state, observation, workspace) {
@@ -127,10 +134,7 @@ function reconcileDelegation(state, observation, workspace) {
       (observation.partial !== undefined && typeof observation.partial !== "boolean") ||
       (state && (change !== state.change || state.status !== "open" ||
       state.pause_reason || state.gates.some(gate => gate.status === "open")))) return blocked;
-  const prelaunch = ["not-started", "denied"].includes(process) &&
-    STAGES.indexOf(stage) >= 0 && STAGES.indexOf(stage) <= STAGES.indexOf("launch") &&
-    exit_code === undefined && output === undefined && result === "unknown" &&
-    !["interrupted", "installation-removed"].includes(outcome.cause);
+  const prelaunch = prelaunchFailure(outcome, observation);
   if (role === "idd-explorer" && !state && prelaunch) return { action: "fallback", ...outcome };
   if (!state) return blocked;
   if (role === "idd-worker") {
@@ -175,4 +179,38 @@ function reconcileDelegation(state, observation, workspace) {
   }
 }
 
-module.exports = { delegationOutcome, reconcileDelegation };
+// Keep host text out of both renderings. Only the result of reconciliation
+// can name a permitted action, even when the host claims a first dispatch.
+function recoveryDiagnostic(recovery, observation, saved) {
+  const { action, stage, process, cause } = recovery;
+  const { role, request_digest } = observation;
+  const operation = ["idd-worker", "idd-explorer", "review-trust", "review-correction"].includes(role) ? role : "unknown";
+  const same = saved && operation === saved.operation && request_digest === saved.request_digest;
+  if (same && saved.cause === "partial-coverage" && action === "blocked") return saved;
+  const started = prelaunchFailure(recovery, observation) ? "no"
+    : ["execution", "installation", "result", "registration"].includes(stage) &&
+      ["running", "completed", "failed"].includes(process) ? "yes" : "unknown";
+  let blocked = "confirm the role, request, candidate and original result without repeating the operation";
+  if (observation.exclusive !== true || cause === "timeout" || process === "timed-out" || process === "running") {
+    blocked = "rule out other sessions and outstanding writes, then reconcile the operation and its result before proceeding";
+  } else if (started === "no") {
+    blocked = "verify the pre-launch failure, current permission and request identity with ospec next --reconcile";
+  }
+  const conditions = {
+    blocked,
+    "inspect-work": "inspect local edits against the plan, pending obligations and evidence before continuing",
+    fallback: "continue in the main session",
+    "first-dispatch": "confirm the same request digest and authorization before the first dispatch",
+    record: "record the unchanged reply once on the same candidate",
+    validate: "validate the unchanged reply once on the same candidate",
+    "already-recorded": "follow the current step without resubmitting",
+  };
+  const preserved = operation === "idd-worker" ? ["working tree", "IDD evidence and obligations"] : ["no confirmed result"];
+  return {
+    ...(same ? saved : { preserved }),
+    operation, stage, started, cause, pending: !["already-recorded", "fallback"].includes(action),
+    resume: conditions[action],
+  };
+}
+
+module.exports = { delegationOutcome, reconcileDelegation, recoveryDiagnostic };

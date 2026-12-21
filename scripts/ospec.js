@@ -2482,11 +2482,18 @@ function describePause({ reason, resume }) {
   return `paused (${visible(JSON.stringify(reason))}). Only on explicit request: ${resume}`;
 }
 
+function describeExecution(diagnostic) {
+  if (!diagnostic?.pending) return [];
+  const { operation, stage, started, cause, preserved, resume } = diagnostic;
+  return [`execution: ${operation} (${stage}), started ${started}, cause ${cause}. Kept ${preserved.join(", ")}. To continue, ${resume}.`];
+}
+
 function describeNext(result) {
   const step = result.next_step;
   const lines = [];
   if (result.change) lines.push(`change: ${result.change} (${result.status})`);
   if (result.recovery) lines.push(`recovery: ${result.recovery.action}`);
+  lines.push(...describeExecution(result.execution_diagnostic));
   for (const paused of result.paused || []) lines.push(`${paused.change}  ${describePause(paused)}`);
   switch (step.action) {
     case "paused":
@@ -2964,7 +2971,8 @@ function describe(command, result) {
         const signals = c.signals.join(", ") || "-";
         const delegated = c.delegated_answers?.length ? `  delegated: ${describeDelegated(c.delegated_answers)}` : "";
         const pause = c.pause ? `  ${describePause(c.pause)}` : "";
-        return `${c.change}  ${c.status}  ${c.kind ?? "ambiguous"}  risk: ${c.risk?.level ?? "-"}  pending: ${pending}  gates: ${gates}  signals: ${signals}${delegated}${pause}`;
+        const line = `${c.change}  ${c.status}  ${c.kind ?? "ambiguous"}  risk: ${c.risk?.level ?? "-"}  pending: ${pending}  gates: ${gates}  signals: ${signals}${delegated}${pause}`;
+        return [line, ...describeExecution(c.execution_diagnostic)].join("\n");
       })
       .join("\n");
   }

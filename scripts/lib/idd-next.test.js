@@ -122,6 +122,24 @@ function planned(input) {
   return recordPlan(recordIntent(null, input).state, { paths: ["src/a.js"] }).state;
 }
 
+test("a review summary preserves the outcome without inventing a request or allowing dispatch", () => {
+  const change = planned({ change: "policy", kind: "refactor", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  const state = recordSignal(change, { id: "security-boundary", reason: "policy", source: "diff" }).state;
+  state.reviews = [{ schema_version: 2, lineage_id: "review-1", status: "exhausted" }];
+  const next = nextForChange(state);
+  const status = statusOf([state]).changes[0];
+  assert.strictEqual(next.review_outcome.evidence, "pending");
+  assert.deepStrictEqual(next.review_outcome, status.review_outcome);
+  assert.strictEqual(next.execution_diagnostic, undefined);
+  assert.strictEqual(status.execution_diagnostic, undefined);
+  assert.strictEqual(next.next_step.obligation, "trust-review");
+  assert.strictEqual(next.next_step.command, null);
+  const resumed = reconcileNext(next, state, { change: state.change, role: "review-trust", exclusive: true,
+    stage: "launch", process: "denied", first_dispatch: true, authorized: true });
+  assert.strictEqual(resumed.recovery.action, "blocked");
+  assert.strictEqual(resumed.next_step.command, null);
+});
+
 test("resuming a marked request blocks dispatch even after a claimed pre-launch denial", () => {
   const { buildCandidate, startTrustReview, recordIncompleteReview } = require("./idd-review.js");
   const change = "check-policy";
@@ -136,6 +154,8 @@ test("resuming a marked request blocks dispatch even after a claimed pre-launch 
   const workspace = { tree: () => tree, receiptFor: () => null, lineCounter: () => () => 2 };
   const reconcile = current => reconcileNext(nextForChange(current), current, observation, workspace);
   assert.strictEqual(reconcile(state).recovery.action, "first-dispatch");
+  assert.strictEqual(reconcile(state).execution_diagnostic.started, "no");
+  assert.match(reconcile(state).execution_diagnostic.resume, /first dispatch/);
   const result = { ...identity, verified: ["expiry at src/a.js:1"], pending: ["revocation"], cause: "host limit" };
   const marked = recordIncompleteReview(state, { result, recordedAt: "2026-12-21T00:00:00.000Z" }).state;
   const resumed = JSON.parse(JSON.stringify(marked));
@@ -146,7 +166,43 @@ test("resuming a marked request blocks dispatch even after a claimed pre-launch 
   assert.match(next.next_step.how, /do not repeat or replace/);
   assert.strictEqual(reconcile(resumed).recovery.action, "blocked");
   assert.strictEqual(reconcile(resumed).next_step.command, null);
+  assert.strictEqual(reconcile(resumed).execution_diagnostic.cause, "partial-coverage");
+  assert.match(next.execution_diagnostic.resume, /cannot identify.*successor/);
+  const gate = recordGate(resumed, { id: "user-decision", action: "open", reason: "private question" }).state;
+  assert.match(reconcile(gate).execution_diagnostic.resume, /user-decision/);
+  const resolved = recordGate(gate, { id: "user-decision", action: "resolve", answer: "private answer", source: "user" }).state;
+  const diagnostic = nextForChange(resolved).execution_diagnostic;
+  assert.deepStrictEqual(diagnostic, statusOf([resolved]).changes[0].execution_diagnostic);
+  assert.doesNotMatch(JSON.stringify(diagnostic), /private|user-decision|dispatch/);
+  assert.ok(diagnostic.preserved.includes("1 recorded answer"));
   assert.deepStrictEqual(resumed, marked);
+});
+
+test("a partial validation keeps its consumed correction and exposes only safe identity and counts", () => {
+  const { buildCandidate, startTrustReview, recordTrustFindings, correctTrustReview, recordIncompleteReview } = require("./idd-review.js");
+  const plannedChange = planned({ change: "policy", kind: "refactor", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
+  const open = recordSignal(plannedChange, { id: "security-boundary", reason: "policy", source: "diff" }).state;
+  const candidate = buildCandidate({ candidateTree: "a".repeat(40), baseTree: "b".repeat(40), baseBlobs: new Map(),
+    candidateBlobs: new Map([["src/a.js", "c".repeat(40)]]), numstat: [{ path: "src/a.js", added: 10, deleted: 0 }] });
+  const { state, request } = startTrustReview(open, { candidate });
+  const recordedAt = "2026-12-21T00:00:00.000Z";
+  const result = { request_digest: request.request_digest, reviewed: [{ path: "src/a.js", cites: ["src/a.js:1"] }],
+    findings: [{ severity: "BLOCKER", location: "src/a.js:1", summary: "private finding", acceptance_criteria: "private check" }] };
+  const frozen = recordTrustFindings(state, { result, recordedAt, lineCount: () => 10 }).state;
+  const candidateTree = "d".repeat(40);
+  const corrected = correctTrustReview(frozen, { changes: [{ path: "src/a.js", added: 1, deleted: 1 }],
+    candidateTree, diffHash: "sha256:" + "9".repeat(64), recordedAt });
+  const summary = { role: "review-correction", request_digest: corrected.validate.request_digest, verified: [],
+    pending: ["private source"], cause: "private cause" };
+  const partial = recordIncompleteReview(corrected.state, { result: summary, executionId: "private id", recordedAt }).state;
+  const diagnostic = nextForChange(partial).execution_diagnostic;
+  assert.deepStrictEqual(diagnostic, statusOf([structuredClone(partial)]).changes[0].execution_diagnostic);
+  assert.strictEqual(diagnostic.operation, "review-correction");
+  assert.strictEqual(diagnostic.candidate_tree, candidateTree);
+  assert.strictEqual(diagnostic.request_digest, summary.request_digest);
+  assert.ok(diagnostic.preserved.includes("correction consumed"));
+  assert.match(diagnostic.resume, /same execution.*successor/);
+  assert.doesNotMatch(JSON.stringify(diagnostic), /private|src\/a/);
 });
 
 for (const fixture of loadFixtures()) {
@@ -1008,11 +1064,27 @@ test("two sessions cannot take over a worker until its writes are accounted for"
   const resume = exclusive => reconcileNext(next, state, { ...stopped, exclusive }, { paths: () => ["src/a.js"] });
   for (const view of [resume(false), resume(undefined)]) {
     assert.strictEqual(view.recovery.action, "blocked");
+    assert.match(view.execution_diagnostic.resume, /other sessions/);
     assert.strictEqual(view.delegation, undefined);
     assert.strictEqual(view.next_step.command, null);
   }
   const view = resume(true);
   assert.strictEqual(view.recovery.action, "inspect-work");
+  const diagnostic = view.execution_diagnostic;
+  assert.strictEqual(diagnostic.operation, "idd-worker");
+  assert.strictEqual(diagnostic.started, "yes");
+  assert.strictEqual(diagnostic.cause, "interrupted");
+  assert.match(diagnostic.resume, /inspect.*edits/);
+  assert.doesNotMatch(JSON.stringify(diagnostic), /src\/a/);
+  const conversation = "private conversation";
+  const blocked = reconcileNext(next, state, { role: conversation, stage: conversation, process: conversation, cause: conversation, output: conversation });
+  assert.strictEqual(blocked.execution_diagnostic.operation, "unknown");
+  assert.strictEqual(blocked.execution_diagnostic.started, "unknown");
+  assert.doesNotMatch(JSON.stringify(blocked.execution_diagnostic), /private/);
+  const timeout = reconcileNext(next, state, { ...stopped, exclusive: true, process: "timed-out", cause: "timeout" });
+  assert.strictEqual(timeout.execution_diagnostic.started, "unknown");
+  assert.strictEqual(timeout.execution_diagnostic.cause, "timeout");
+  assert.match(timeout.execution_diagnostic.resume, /outstanding writes/);
   assert.deepStrictEqual(view.recovery.paths, ["src/a.js"]);
   assert.deepStrictEqual(view.pending_obligations, next.pending_obligations);
   assert.strictEqual(view.delegation, undefined);
