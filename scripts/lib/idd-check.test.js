@@ -31,6 +31,7 @@ const {
   settleProductFreePairs,
   settleTreeBound,
   skippedCheckWarnings,
+  testCountWarnings,
 } = require("./idd-check.js");
 const { IddRecordError, recordGate, recordImpact, recordIntent, recordReferences, recordSignal } = require("./idd-record.js");
 
@@ -834,4 +835,13 @@ test("[E1.53] ceremony settings that differ from the base open checks-changed wi
   assert.ok(validateState(legacy).ok);
   assert.strictEqual(settleChecksChange(legacy, { baseChecks: checks, checks, baseConfig: base, config: base }).gates.length, 1);
   assert.deepStrictEqual(settleChecksChange(legacy, { baseChecks: checks, checks, baseConfig: base, config: lowered }).gates.map((gate) => gate.status), ["resolved", "open"]);
+});
+
+test("count warnings refer only to test commands in the closing evidence", () => {
+  const runs = recordRuns(openBug(), [
+    checkRun(), checkRun({ name: "suite", command: "npx vitest run" }),
+    checkRun({ tests: 1 }), checkRun({ name: "build", command: "npm run build" }),
+  ]);
+  const settled = settleChecks(runs.state, { tree: TREE_A, runIds: runs.ids.slice(1), recordedAt: AT });
+  assert.deepStrictEqual(testCountWarnings(settled.state), ["check suite: could not verify the test count"]);
 });

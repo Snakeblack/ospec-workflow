@@ -1,0 +1,18 @@
+[
+  {"lines":["?   example/pkg  [no test files]"],"tests":0},
+  {"lines":["ok  example/a  (cached)","?   example/b  [no test files]"],"tests":null},
+  {"lines":["?   example/a  [no test files]","ok  example/b  0.123s"],"tests":null},
+  {"lines":["No tests found, exiting with code 0"],"tests":0},
+  {"lines":["\u001b[33mNo test files found, exiting with code 0\u001b[0m"],"tests":0},
+  {"lines":["running 0 tests","test result: ok. 0 passed; 0 failed; 0 ignored"],"tests":0},
+  {"lines":["running 2 tests","test result: ok. 0 passed; 0 failed; 2 ignored"],"tests":0},
+  {"lines":["running 3 tests","running 0 tests"],"tests":3},
+  {"lines":["  0 passing (1ms)","  2 pending"],"tests":0},
+  {"lines":["  2 passing (10ms)"],"tests":2},
+  {"lines":["ℹ tests 3","ℹ pass 0","ℹ skipped 3"],"tests":0},
+  {"lines":["# pass 0","# skipped 1"],"tests":0},
+  {"lines":["# tests 3","# pass 2","# skipped 1"],"tests":3},
+  {"lines":["lint clean"],"tests":null},
+  {"lines":["build complete"],"tests":null},
+  {"lines":["custom suite OK"],"tests":null}
+]

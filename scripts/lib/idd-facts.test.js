@@ -339,3 +339,10 @@ test("the core categories cover a feature without a UI; the others are accepted 
   assert.deepStrictEqual(factsFromCoverage(core.coverage).facts.coverage, core.coverage);
   assert.strictEqual(factsFromCoverage(core.coverage.slice(1)).error.message, "a feature must cover inputs");
 });
+
+test("E1.175 counts empty and mixed suites without inventing totals for Go packages", () => {
+  for (const { lines, tests } of require("../../internal/testdata/check-counts.json")) {
+    assert.strictEqual(countTests(lines), tests, lines.join("\n"));
+    assert.strictEqual(testCounts(lines).tests ?? null, tests, lines.join("\n"));
+  }
+});

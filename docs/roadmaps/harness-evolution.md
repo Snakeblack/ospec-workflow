@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.220.1, 2026-12-21.
+> **Versión de referencia:** v2.220.2, 2026-12-21.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -296,7 +296,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.172** | `inferred-subagent-model-enforcement` (en modo «inferido» por defecto, `tiers.premium.antigravity` pasa a `inherit` en `models.yaml` para que `review-*` y fases premium omitan `model:` y respeten `invoke_subagent.Model` conservando `cheap: flash`; verificado en vivo en Claude Code 2.1.346 que `Agent(model, effort)` manda sobre el frontmatter `model: opus`; `model-vocabulary.js` añade `agentEffortField: "reasoning-effort"` a `github-copilot` —verificado en `copilot help agents` 1.0.125— y `staticOverridesLaunch: true` a `antigravity` y `codex` con avisos de techo-además-de-suelo en `reportModels` y `ospec doctor` (`subject: precedence`); `skills/idd/references/delegation.md` fija la matriz multifactorial dentro de ADR 0018 y prohíbe `inherit` ciego; `docs/target-capabilities.md` y specs actualizados) | bugfix |
 | `done` | **E1.173** | `hook-launch-fail-closed` (Claude Code 2.1.295+ y Cursor bloquean por fallo de arranque o de plazo, también en interactivo. Doctor comprueba Node en PATH y el guard de Git dispone de 3 s en Node y Go) | bugfix |
 | `done` | **E1.174** | `dialog-provenance-proof` (el CLI no acepta `user-dialog` sin una prueba del mod que pueda comprobar, y el guard deniega también fijar `OSPEC_AUTO_RUN`; detrás de E1.173) | bugfix |
-| `pending` | **E1.175** | `empty-check-not-evidence` (un check que no corre ningún test, o que los omite todos, no satisface `checks-pass` en los runners habituales; tras E1.203) | bugfix |
+| `done` | **E1.175** | `empty-check-not-evidence` (un check que no corre ningún test, o que los omite todos, no satisface `checks-pass` en los runners habituales; tras E1.203) | bugfix |
 | `pending` | **E1.176** | `pair-evidence-tree-bound` (la evidencia del par rojo-verde se ata a sus tests: editarlos tras el verde reabre la obligación, y un rojo que es un error de carga se avisa; detrás de E1.175 y antes del bloque G) | bugfix |
 | `pending` | **E1.177** | `inspection-failure-deny` (en Cursor y Codex, una llamada que el guard no puede inspeccionar se deniega en vez de pasar con aviso; abre el bloque F, detrás de E1.165) | bugfix |
 | `pending` | **E1.178** | `redaction-fail-closed` (un Read que la censura de salida cubre solo se exime de la pregunta cuando `PostToolUse` responde; detrás de E1.177) | bugfix |
@@ -373,9 +373,9 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.175 `empty-check-not-evidence`](#pruebas-vacias). La [opción C del análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) adelanta tres cambios exclusivos de Codex y sitúa el [bloque G](#resiliencia-de-las-delegaciones) entre E1.176 y E1.161. Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.176 `pair-evidence-tree-bound`](#pruebas-vacias). La [opción C del análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) adelanta tres cambios exclusivos de Codex y sitúa el [bloque G](#resiliencia-de-las-delegaciones) entre E1.176 y E1.161. Los números identifican las fichas. La prioridad la fija esta secuencia.
 
-1. **Integridad de las pruebas** · E1.175 → E1.176.
+1. **Integridad de las pruebas** · E1.176.
 2. **Bloque G, núcleo común** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
 3. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
 
@@ -3037,13 +3037,9 @@ E1.173 y E1.174 ya se entregaron. Tras [C1–C3](#codex-c1) van E1.175 y E1.176,
 ### E1.175 — `empty-check-not-evidence`
 
 - **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.1 (P65).
-- **Problema:** `countTests` solo reconoce `tests N`, «could not find … test» y «no tests ran» (`scripts/lib/idd-facts.js:391-401`). Con otro runner devuelve `null`, y `checks-pass` solo rechaza `run.tests === 0` (`scripts/lib/idd-check.js:113`). Pasan como evidencia `go test` con `[no test files]`, Jest y Vitest con «No tests found», `cargo` con `running 0 tests`, mocha con `0 passing` y una suite de Node con todos los tests omitidos, porque `tests_passed` se guarda y no decide nada (`scripts/lib/idd-facts.js:409-418`).
-- **Fila y garantía:** «Obligaciones comprobadas por código»: una ejecución que no comprobó nada no es evidencia de `checks-pass`.
-- **Alcance:** `countTests` reconoce el cero de los runners habituales, y un resumen con cero tests pasados y alguno omitido cuenta como cero; Node y Go leen el mismo corpus de salidas.
-- **Targets:** los 7, en el CLI.
-- **Hechos abiertos:** qué se hace con un runner que no se reconoce, que hoy pasa: seguir pasando con un aviso en `close`, o pedir que el proyecto lo declare. Un check que no es de tests, como un lint o un build, no lleva cuenta y sigue valiendo.
-- **Hecho cuando:** un check cuya salida es `[no test files]`, «No tests found» o `pass 0` con omitidos no satisface `checks-pass`, y `ospec check` dice por qué; un lint que sale con 0 sigue valiendo.
-- **Depende de:** E1.174. Se ejecuta tras E1.203, que cierra los cambios exclusivos de Codex.
+- **Resultado:** `ospec check` rechaza como evidencia las suites vacías de Node, Go, Jest, Vitest, cargo y mocha, y las de Node con cero aprobadas y alguna omitida. Los paquetes o destinos vacíos pueden convivir con otros que sí ejecutan pruebas.
+- **Decisión:** si el nombre o la orden identifica pruebas y falta un recuento reconocible, `close` avisa sin bloquear. Lint y build siguen siendo válidos.
+- **Verificación:** el CLI y la reanudación de Go comparten `internal/testdata/check-counts.json`.
 
 ### E1.176 — `pair-evidence-tree-bound`
 
