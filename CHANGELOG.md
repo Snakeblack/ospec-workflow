@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Adelantar la recuperación del worker en Codex Linux y la evaluación de Bun antes de E1.176. (worker-bun-roadmap)
 - Registrar el aislamiento de las pruebas del CLI y el diagnóstico de permisos antes de reintentar el lote automático. (auto-retry-roadmap)
+- E1.206. Aislar las pruebas del CLI de la sesión automática heredada. (auto-cli-test-env)
 
 ## [2.220.2] - 2026-12-21
 

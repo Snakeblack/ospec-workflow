@@ -1,0 +1,100 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-cli-test-env",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-21T09:54:36.708Z",
+    "kind": "refactor",
+    "summary": "E1.206. Aislar las pruebas del CLI de la sesión automática heredada.",
+    "acceptance": "Las seis pruebas de pausa y reanudación y la batería completa pasan con y sin las marcas automáticas heredadas. Se conservan las marcas explícitas y el rechazo run-active del CLI real."
+  },
+  "facts": {
+    "basis": "La ficha E1.206 y el caso explícito con ospecWith fijan el alcance solo en pruebas existentes, sin cambiar el producto."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/lib/test-support/ospec-cli.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1597
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T09:57:24.905Z",
+      "detail": {
+        "tree": "sha256:0e9304d134b69930ac29bd8316eb0c248043bd0158f30f4790d0b2505cd15f88",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-21T10:02:19.692Z",
+      "detail": {
+        "tree": "sha256:a7754f374ef6ec46f26bd01bfbd485832708dbeaeb1f64937ac183cf905636d7",
+        "runs": [
+          "run-2"
+        ]
+      }
+    }
+  ],
+  "base": "3d424406729b1c233fb95021503732d8fb0344dc",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cc62084f2f8928228fc8cf50c1415cdc6ea13d8d3338d2d4db52e3616256bebe",
+      "tree": "sha256:0e9304d134b69930ac29bd8316eb0c248043bd0158f30f4790d0b2505cd15f88",
+      "recorded_at": "2026-12-21T09:57:24.905Z",
+      "tests": 5656,
+      "tests_passed": 5650,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f9364584e09ffb44fcf801474fd463c02f56a369f32669068bae3f9e7c9bfec5",
+      "tree": "sha256:a7754f374ef6ec46f26bd01bfbd485832708dbeaeb1f64937ac183cf905636d7",
+      "recorded_at": "2026-12-21T10:02:19.692Z",
+      "tests": 5656,
+      "tests_passed": 5650,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-21T10:02:24.432Z"
+}
