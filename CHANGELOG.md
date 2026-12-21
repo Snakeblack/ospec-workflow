@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.220.0] - 2026-12-21
+
 ### Added
-- Vincular las comprobaciones de confianza de Codex con sus referencias y obligaciones pendientes (codex-review-capability-contract)
+- **Cobertura de confianza en Codex** (codex-review-capability-contract, E1.202). En Marketplace y en la instalación nativa, cada comprobación del informe parcial cita archivo y línea o evidencia aportada identificable. Las obligaciones pendientes se distinguen incluso si comparten archivo con otra ya verificada.
+- Las correcciones conservan los identificadores y criterios fijados. La revisión completa mantiene el contrato de resultados habitual.
+
+**Verificación directa**: `node scripts/check.js` (5644 tests pasando, 0 fallos y 6 omitidos), generación de los siete destinos y comprobación de publicación con `node scripts/check.js --release cbda10cf41a6f2374d5d1efd521f88648b83726a`.
 
 ## [2.219.10] - 2026-12-21
 
