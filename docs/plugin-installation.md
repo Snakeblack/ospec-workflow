@@ -145,6 +145,10 @@ In Claude Code there are two different outputs:
 
 #### Codex marketplace
 
+The Marketplace launcher checks the role response after the process succeeds and the original installation is still present. Only usable responses reach stdout, byte for byte. Empty or malformed responses and partial trust reports fail with separate diagnostics on stderr. Show the verified and pending lists from a partial report and leave the review pending without retrying. IDD checks the request identity, coverage and verdict.
+
+Native TOML agents run without this launcher. The session can inspect the returned message and any status the host exposes. It cannot infer an exit code or separate process streams from the message alone. Apply the same role contract before forwarding the result to IDD.
+
 Run `npm run setup:codex` for automatic detection and assisted migration. For a fresh install with a recent Codex CLI, install directly without npm.
 
 ```sh

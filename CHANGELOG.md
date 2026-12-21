@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Documentar la resiliencia de las delegaciones y ordenar los cambios de Codex y el bloque G en el roadmap único (harness-resilience-roadmap)
 
+### Fixed
+- E1.201 · Validar los resultados de los roles de Codex antes de ofrecerlos como evidencia (codex-role-result-validation)
+
 ## [2.219.9] - 2026-12-20
 
 ### Fixed

@@ -119,6 +119,76 @@ function roleFailure(child) {
   return null;
 }
 
+function validReport(role, text) {
+  const worker = role === "idd-worker";
+  const required = worker ? ["status", "next", "files", "risks"]
+    : ["kind", "ambiguity", "paths", "cites", "open facts", "out of scope"];
+  const fields = new Map();
+  let current;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim().replace(/^(?:[-+*]|\d+[.)]|#{1,6})\s+/, "")
+      .replace(/[*_`]+/g, (marks, index, input) =>
+        index && /\w/.test(input[index - 1]) && /\w/.test(input[index + marks.length] || "") ? marks : "").replace(/\s+/g, " ").trim();
+    const [label, ...rest] = line.split(":");
+    const key = label.trim().toLowerCase();
+    if (required.includes(key)) {
+      if (fields.has(key)) return false;
+      current = key;
+      fields.set(key, rest.join(":").trim());
+    } else if (current && !fields.get(current)) {
+      fields.set(current, line);
+    }
+  }
+  return required.every(key => fields.get(key)) && (worker
+    ? /^(built|review|gate|stuck)$/.test(fields.get("status"))
+    : /^(bug|feature|refactor|docs)(?:$|[\s,.:;—-])/.test(fields.get("kind")));
+}
+
+const nonempty = value => typeof value === "string" && value.trim().length > 0;
+const citation = value => nonempty(value) && /^.+:[1-9]\d*(?:-[1-9]\d*)?$/.test(value);
+const list = (value, valid) => Array.isArray(value) && value.length > 0 && value.every(valid);
+
+function validReview(role, result) {
+  if (role === "review-change") {
+    const { validateRouterDecision } = require("./scripts/lib/review-dimensions.js");
+    return result?.status === "success" && Array.isArray(result.artifacts) && !result.artifacts.length &&
+      ["executive_summary", "next_recommended", "risks", "skill_resolution"].every(key => nonempty(result[key])) &&
+      validateRouterDecision(result.decision).valid && !Object.hasOwn(result.decision, "resolution");
+  }
+  // IDD checks identity, cited lines, coverage and the frozen finding IDs.
+  if (!nonempty(result?.request_digest) || !/^sha256:[a-f0-9]{64}$/.test(result.request_digest) ||
+      !list(result.reviewed, entry => nonempty(entry?.path) && list(entry.cites, citation))) return false;
+  if (role === "review-correction") {
+    return list(result.outcomes, item => nonempty(item?.id) && ["resolved", "unresolved"].includes(item.status)) &&
+      typeof result.regression?.detected === "boolean" && list(result.regression.evidence, value => nonempty(value) && value.length <= 500) &&
+      (result.follow_ups === undefined || (Array.isArray(result.follow_ups) && result.follow_ups.every(item =>
+        ["trust", "runtime", "evolution", "efficiency"].includes(item?.owner) && nonempty(item.summary) && item.summary.length <= 500)));
+  }
+  return Array.isArray(result.findings) && result.findings.every(item =>
+    ["BLOCKER", "CRITICAL", "WARNING", "SUGGESTION"].includes(item?.severity) &&
+    nonempty(item.summary) && item.summary.length <= 1000 &&
+    nonempty(item.acceptance_criteria) && item.acceptance_criteria.length <= 1000 &&
+    (!["BLOCKER", "CRITICAL"].includes(item.severity) || citation(item.location)));
+}
+
+function resultFailure(role, stdout) {
+  const text = stdout.toString("utf8").trim();
+  if (!text) return "Role returned an empty result";
+  if (["review-trust", "review-correction"].includes(role) && /^Incomplete trust review\b/.test(text)) {
+    console.error(text);
+    return "Partial trust review. Leave the review pending. Do not retry";
+  }
+  const malformed = "Role returned a malformed result";
+  if (role.startsWith("idd-")) return validReport(role, text) ? null : malformed;
+  let result;
+  try {
+    result = JSON.parse(text);
+  } catch {
+    return malformed;
+  }
+  return validReview(role, result) ? null : malformed;
+}
+
 function main(role, argv) {
   if (process.env.OSPEC_PLUGIN_ROLE) throw new Error("Recursive role invocation refused");
   if (role === "--models" && argv.length === 0) {
@@ -164,15 +234,26 @@ function main(role, argv) {
     throw new Error("Unsupported effort for this model. Choose a compatible effort within the profile from ospec-agent --models");
   }
   const child = spawnSync(invocation.command, invocation.args, {
-    input: guide + "\n\n## Assigned task\n" + input, shell: false, stdio: ["pipe", "inherit", "inherit"],
+    input: guide + "\n\n## Assigned task\n" + input, shell: false, stdio: ["pipe", "pipe", "inherit"], maxBuffer: 16 * 1024 * 1024,
     timeout: 10 * 60 * 1000, killSignal: "SIGKILL",
     env: { ...process.env, OSPEC_PLUGIN_ROLE: role },
   });
   // An update can retire the version whose paths the role received.
   const failure = roleFailure(child) ?? (fs.existsSync(rolesPath) ? null :
     "Original plugin version unavailable. Discard the result. Open a new session and check ospec status and git status before continuing. Do not retry automatically");
-  if (!failure) return 0;
-  console.error(failure + ". No review evidence.");
+  let problem = failure;
+  if (!problem) {
+    try {
+      problem = resultFailure(role, child.stdout);
+    } catch {
+      problem = "Role finished but its result could not be checked";
+    }
+  }
+  if (!problem) {
+    process.stdout.write(child.stdout);
+    return 0;
+  }
+  console.error(problem + ". No review evidence.");
   return child.status || 1;
 }
 

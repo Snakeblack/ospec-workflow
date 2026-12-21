@@ -139,6 +139,7 @@ test("Codex trust coverage distinguishes partial checks in native and marketplac
   const native = generate("codex");
   const root = buildCodexMarketplace({ out: folder(t), validate: false });
   const roles = json(path.join(root, "roles.json"));
+  assert.equal(native.some(file => file.path.endsWith("/ospec-agent") || file.path.endsWith("codex-plugin-agent.js")), false);
   const partial = /Incomplete trust review/;
   for (const name of ["review-trust", "review-correction"]) {
     const toml = native.find(file => file.path === `.codex/agents/${name}.toml`).content;
@@ -190,6 +191,8 @@ function packagedLauncher(t) {
       process.exitCode = Number(process.env.CATALOG_STATUS);
     } else {
       fs.appendFileSync("started", JSON.stringify(args) + "\\n");
+      fs.writeFileSync(2, "role diagnostic\\n");
+      fs.writeFileSync(1, fs.readFileSync("answer"));
       if (fs.existsSync("move-plugin")) {
         const root = fs.readFileSync("move-plugin", "utf8");
         fs.renameSync(root, root + ".old");
@@ -203,6 +206,7 @@ function packagedLauncher(t) {
   const started = path.join(out, "started");
   const catalog = path.join(out, "catalog");
   fs.writeFileSync(path.join(out, "task"), "private task");
+  fs.writeFileSync(path.join(out, "answer"), "status: built\nnext: close\nfiles: a.js\nrisks: none");
   function run(args, status = 0) {
     const stdio = ["task", "output", "error"].map((file, i) => fs.openSync(path.join(out, file), i ? "w" : "r"));
     try {
@@ -225,6 +229,52 @@ function packagedLauncher(t) {
   return { out, root, run, profiles, started, catalog, choice, visible };
 }
 
+test("the launcher separates role diagnostics and rejects unusable results without retry", t => {
+  const { out, run, started, catalog, choice, visible } = packagedLauncher(t);
+  fs.writeFileSync(catalog, JSON.stringify({ models: [visible] }));
+  const coverage = { request_digest: "sha256:" + "a".repeat(64), reviewed: [{ path: "a.js", cites: ["a.js:1"] }] };
+  const clean = JSON.stringify({ ...coverage, findings: [] }, null, 2) + "\n";
+  const partial = "Incomplete trust review\nVerified: a.js\nPending: b.js";
+  let count = 0;
+  function check(role, answer, problem) {
+    fs.writeFileSync(path.join(out, "answer"), answer);
+    const result = run(choice(role, "fresh"));
+    assert.equal(read(started).trim().split("\n").length, ++count);
+    assert.match(result.stderr, /role diagnostic/);
+    assert.equal(result.status, problem ? 1 : 0, result.stderr);
+    assert.equal(result.stdout, problem ? "" : answer);
+    if (problem) {
+      assert.match(result.stderr, problem);
+      assert.match(result.stderr, /No review evidence/);
+      assert.doesNotMatch(result.stderr, /not started|private/);
+    }
+    return result;
+  }
+  check("review-trust", "  \n", /empty/i);
+  for (const bad of ["private{", "{}", clean + "extra", '{"findings":[]}',
+    JSON.stringify({ ...coverage, findings: [null] })]) check("review-trust", bad, /malformed/i);
+  for (const role of ["review-trust", "review-correction"]) {
+    assert.ok(check(role, partial, /partial/i).stderr.includes(partial));
+  }
+  for (const role of ["review-trust", "review-runtime", "review-efficiency", "review-evolution"]) {
+    check(role, clean);
+  }
+  check("review-change", clean, /malformed/i);
+  check("review-change", JSON.stringify({ status: "success", executive_summary: "Complete", artifacts: [],
+    next_recommended: "none", risks: "None", skill_resolution: "injected", decision: {
+      classification_status: "ambiguous", added_domains: [], reason: "ambiguity=classification-conflict;added=none",
+    } }));
+  check("review-trust", JSON.stringify({ ...coverage, findings: [{ severity: "BLOCKER", summary: "Fail",
+    acceptance_criteria: "Fix", location: "a.js:1" }] }));
+  check("review-correction", clean, /malformed/i);
+  check("review-correction", JSON.stringify({ ...coverage, outcomes: [{ id: "F1", status: "resolved" }],
+    regression: { detected: false, evidence: ["a.js:1"] } }));
+  check("idd-worker", "- **status:** `stuck`\n- next: check\n- files: none\n- risks: blocked");
+  check("idd-worker", "status: built", /malformed/i);
+  check("idd-explorer", "1. `kind`: bug — falla\n2. ambiguity: none\n3. paths:\n- a.js\n4. cites: a.js:1\n5. open facts: none\n6. out of scope: none");
+  check("idd-explorer", "kind: invalid\nambiguity: none\npaths: a\ncites: a:1\nopen facts: none\nout of scope: none", /malformed/i);
+});
+
 test("the launcher rejects success when the plugin version disappears during a role", t => {
   const { out, root, run, started, catalog, choice, visible } = packagedLauncher(t);
   fs.writeFileSync(catalog, JSON.stringify({ models: [visible] }));
@@ -236,6 +286,7 @@ test("the launcher rejects success when the plugin version disappears during a r
   assert.equal(fs.existsSync(root), false);
   assert.equal(read(started).trim().split("\n").length, 2);
   assert.equal(lost.status, 1);
+  assert.equal(lost.stdout, "");
   assert.match(lost.stderr, /plugin version.*new session.*ospec status.*No review evidence/i);
   assert.doesNotMatch(lost.stderr, /not started|private/i);
 });
@@ -288,6 +339,8 @@ if [ "$1" = sandbox ]; then
 fi
 if [ "$*" = "debug models" ]; then
   echo '{"models":[{"slug":"selected","visibility":"list","supported_reasoning_levels":[{"effort":"high"}]}]}'
+else
+  printf '%s\\n' 'status: built' 'next: close' 'files: a.js' 'risks: none'
 fi
 `, { mode: 0o700 });
   // Simulate a child returning the expected bytes but never seeing EOF.
@@ -330,6 +383,7 @@ if [ "$*" = "debug models" ]; then
   echo '{"models":[{"slug":"selected","visibility":"list","supported_reasoning_levels":[{"effort":"high"}]}]}'
   exit 0
 fi
+printf '%s\\n' 'kind: bug' 'ambiguity: none' 'paths: a.js' 'cites: a.js:1' 'open facts: none' 'out of scope: none'
 exit "$EXEC_STATUS"
 `, { mode: 0o700 });
   const launch = (status, exec = 0, choice = ["--model", "selected", "--effort", "high"]) => require("node:child_process").spawnSync(process.execPath,
@@ -355,6 +409,7 @@ exit "$EXEC_STATUS"
   assert.equal(read(calls + ".debug"), "");
   assert.match(read(calls + ".exec"), /\n## Assigned task\nread the project$/);
   const failed = launch(0, 17);
+  assert.equal(failed.stdout, "");
   assert.equal(failed.status, 17);
   assert.match(failed.stderr, /Role failed.*17.*No review evidence/);
   assert.doesNotMatch(failed.stderr, /not started|timed out/);
