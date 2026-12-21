@@ -325,7 +325,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.201** | `codex-role-result-validation` (C1, distinguir un proceso terminado de un resultado utilizable) | bugfix |
 | `done` | **E1.202** | `codex-review-capability-contract` (C2, explicitar qué cubrió el revisor y qué sigue pendiente) | contrato |
 | `done` | **E1.203** | `codex-delegation-diagnostics` (C3, identificar etapa, causa y condición de reanudación antes de E1.175) | bugfix |
-| `pending` | **E1.204** | [`codex-worker-stdin`](#worker-linux) (recuperar la delegación efectiva en Codex Linux sin relajar el aislamiento) | bugfix |
+| `done` | **E1.204** | [`codex-worker-stdin`](#worker-linux) (recuperar la delegación efectiva en Codex Linux sin relajar el aislamiento) | bugfix |
 | `pending` | **E1.205** | [`bun-runtime-evaluation`](#evaluacion-bun) (medir rendimiento, compatibilidad y distribución de Bun frente a Node) | análisis |
 | `done` | **E1.206** | [`auto-cli-test-env`](#auto-cli-test-env) (aislar las pruebas de pausa y reanudación del CLI del entorno de la ejecución automática) | bugfix |
 | `done` | **E1.207** | [`auto-permission-diagnostics`](#auto-permission-diagnostics) (distinguir texto de órdenes de apagado y diagnosticar el aviso de credenciales al consultar logs) | bugfix |
@@ -377,7 +377,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.204 `codex-worker-stdin`](#worker-linux). El intento automático del 2026-12-21 se detuvo en E1.204 sin cerrar ningún cambio. E1.206 y E1.207 cubren los dos problemas del modo automático. Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.205 `bun-runtime-evaluation`](#evaluacion-bun). La evaluación parte de la delegación verificada con Node en E1.204. Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Primero recuperar la delegación y después evaluar Bun.
@@ -3360,7 +3360,9 @@ El [análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harnes
 - **Orden.** Primer cambio del lote que se reintentará tras E1.207. Mantener el runtime actual para aislar la causa del fallo.
 - **Problema.** En Linux con Codex CLI 0.179.0 y `workspace-write`, el proceso hijo recibe los datos, pero el sandbox deniega `shutdown(SHUT_WR)` en el socket local. Con `spawnSync` e `input`, Git devuelve el atributo y sigue esperando el fin de la entrada. La [sonda](../../scripts/configure/codex-plugin-agent.js) agota los 3 s y el worker no arranca.
 - **Alcance.** Probar una vía de entrada compatible con el aislamiento en la sonda y en el trabajo real. Cubrir [`hash-object --stdin-paths`](../../scripts/lib/idd-workspace.js) y [`check-attr --stdin`](../../scripts/gitattributes-fixtures.test.js). Conservar los permisos, la política de red, los plazos y el diagnóstico previo al lanzamiento.
-- **Hecho cuando** una delegación real de `idd-worker` en Codex Linux arranca, completa una tarea de prueba y devuelve un resultado que la sesión principal contrasta con el estado IDD. Verificar que ambas órdenes Git terminan con el resultado esperado. Si la entrada se bloquea, la sonda debe detener el lanzamiento y dejar el trabajo en la sesión principal. Registrar por separado la prueba real y las simulaciones.
+- **Solución.** En Linux la sonda y Git leen un descriptor privado (0600). Se desvincula el archivo antes de escribir las rutas. La sonda devuelve los bytes con escritura síncrona porque la salida asíncrona llegó vacía incluso con código 0. Se conservan el runtime, los permisos, la red y los plazos de 3 y 10 s.
+- **Prueba real (2026-12-21).** Codex CLI 0.179.0, Linux, `workspace-write`, paquete candidato con el Node instalado. El worker corrigió una suma en el repositorio temporal `linux-sum` y devolvió `built`. La sesión principal comprobó `next: close`, las evidencias del par y del check y el archivo de la tarea. IDD no pudo montar la base temporal ni verificar el recuento. La ejecución independiente de la misma prueba falló en la base (−1 frente a 5) y pasó tras la corrección (1/1). Git terminó ambas órdenes y las pruebas comprobaron el traslado sin preparar y los atributos de fin de línea.
+- **Simulación.** [La prueba del lanzador](../../scripts/configure/codex-marketplace.test.js) simula el bloqueo del socket, comprueba los permisos y la ausencia de enlaces del descriptor y fuerza un timeout. Si se bloquea la entrada, no se consulta el catálogo ni se lanza el rol y la tarea queda en la sesión principal.
 
 <a id="evaluacion-bun"></a>
 

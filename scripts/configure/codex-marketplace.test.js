@@ -372,18 +372,34 @@ fi
 `, { mode: 0o700 });
   // Simulate a child returning the expected bytes but never seeing EOF.
   fs.writeFileSync(path.join(out, "probe.cjs"), `
-    if (process.argv[1] === undefined) {
-      require("node:child_process").spawnSync = (_, args, options) => {
+    if (process.execArgv.includes("-e")) {
+      const cp = require("node:child_process");
+      const spawn = cp.spawnSync;
+      cp.spawnSync = (command, args, options) => {
+        if (!process.env.BLOCK_ALL && options.input === undefined) {
+          const stat = require("node:fs").fstatSync(options.stdio[0]);
+          if (!stat.isFile() || stat.nlink || (stat.mode & 0o077)) process.exit(1);
+          return spawn(command, args, options);
+        }
         if (!(options.timeout > 0 && options.timeout < 10000)) process.exit(0);
         return { stdout: options.input, status: null, error: { code: "ETIMEDOUT" } };
       };
     }
   `);
-  const launch = blocked => require("node:child_process").spawnSync(process.execPath,
-    [path.join(root, "codex-plugin-agent.js"), "idd-worker", "--model", "selected", "--effort", "high"], {
-      cwd: out, encoding: "utf8", input: "private task", timeout: 20000,
-      env: { PATH: out, HOME: out, NODE_OPTIONS: blocked ? "--require=./probe.cjs" : "" },
-    });
+  const task = path.join(out, "task");
+  fs.writeFileSync(task, "private task");
+  const launch = blocked => {
+    const fd = fs.openSync(task, "r");
+    try {
+      return require("node:child_process").spawnSync(process.execPath,
+        [path.join(root, "codex-plugin-agent.js"), "idd-worker", "--model", "selected", "--effort", "high"], {
+          cwd: out, encoding: "utf8", stdio: [fd, "pipe", "pipe"], timeout: 20000,
+          env: { PATH: out, HOME: out, NODE_OPTIONS: "--require=./probe.cjs", BLOCK_ALL: blocked ? "1" : "" },
+        });
+    } finally {
+      fs.closeSync(fd);
+    }
+  };
   const denied = launch(true);
   assert.ifError(denied.error);
   assert.match(denied.stderr, /not started.*sandbox.*stdin.*main session/);

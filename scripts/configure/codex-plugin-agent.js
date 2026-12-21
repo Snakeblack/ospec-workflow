@@ -234,14 +234,15 @@ function main(role, argv) {
     // A nested sandbox can fail before the role's first tool call. Probe it
     // locally without the task or a model request, keeping the role policy intact.
     // A worker can start processes yet hang on Git's --stdin when the
-    // sandbox denies shutdown(SHUT_WR). Exercise Node's actual input pipe.
+    // sandbox denies shutdown(SHUT_WR). Exercise the same descriptor as Git.
     const worker = role === "idd-worker";
     const command = worker ? [process.execPath, "-e", `
-      const child = require("node:child_process").spawnSync(process.execPath,
-        ["-e", "process.stdout.write(require('node:fs').readFileSync(0))"],
-        { input: "probe", encoding: "utf8", timeout: 3000, killSignal: "SIGKILL" });
+      const { withGitStdin } = require(process.argv[1]);
+      const child = withGitStdin("probe", options => require("node:child_process").spawnSync(process.execPath,
+        ["-e", "const fs = require('node:fs'); fs.writeSync(1, fs.readFileSync(0))"],
+        { ...options, encoding: "utf8", timeout: 3000, killSignal: "SIGKILL" }));
       if (child.error || child.status !== 0 || child.stdout !== "probe") process.exit(1);
-    `] : ["/bin/true"];
+    `, path.join(__dirname, "scripts/lib/git-stdin.js")] : ["/bin/true"];
     const mode = worker ? roles[role].sandbox : "read-only";
     stage = "sandbox preflight";
     const probe = spawnSync(invocation.command, ["sandbox", "-c", "sandbox_mode=" + JSON.stringify(mode), "--", ...command], {

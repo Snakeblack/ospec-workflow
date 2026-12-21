@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- E1.204. Recuperar la delegación de idd-worker en Codex Linux cuando la entrada por socket no entrega EOF. (codex-worker-stdin)
+
 ## [2.220.3] - 2026-12-21
 
 ### Changed

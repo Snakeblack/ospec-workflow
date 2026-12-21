@@ -11,6 +11,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
+const { withGitStdin } = require("./git-stdin.js");
 const { ARCHIVE_ROOT, CHANGE_ROOT, DECISIONS_ROOT, STATE_FILE } = require("./idd-contract.js");
 const { RECEIPTS_DIR } = require("./review-receipt.js");
 const { TURNS_FILE } = require("./turn-fence.js");
@@ -225,12 +226,12 @@ function readDecisionRecords(root, files) {
   return records;
 }
 
-function git(root, args, { env, input } = {}) {
+function git(root, args, { env, input, stdio = ["ignore", "pipe", "pipe"] } = {}) {
   return execFileSync("git", ["-C", root, "-c", "core.quotePath=false", ...args], {
     encoding: "utf8",
     maxBuffer: GIT_MAX_BUFFER,
     input,
-    stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+    stdio,
     env: env ? { ...process.env, ...env } : process.env,
   });
 }
@@ -550,12 +551,14 @@ function untrackedMoves(root, untracked, deleted) {
     return Boolean(stat?.isFile() && stat.size <= MAX_UNTRACKED_BYTES);
   });
   if (candidates.length === 0) return moves;
-  let blobs;
-  try {
-    blobs = git(root, ["hash-object", "--stdin-paths"], { input: `${candidates.join("\n")}\n` }).split("\n");
-  } catch {
-    return moves;
-  }
+  const blobs = withGitStdin(`${candidates.join("\n")}\n`, options => {
+    try {
+      return git(root, ["hash-object", "--stdin-paths"], options).split("\n");
+    } catch {
+      return null;
+    }
+  });
+  if (!blobs) return moves;
   const byBlob = new Map();
   for (const [file, blob] of [...deleted].sort()) byBlob.set(blob, [...(byBlob.get(blob) || []), file]);
   candidates.forEach((file, index) => {
