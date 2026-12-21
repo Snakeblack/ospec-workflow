@@ -94,11 +94,11 @@
         "idd-explorer": 2647,
         "idd-worker": 13991,
         "review-change": 4797,
-        "review-correction": 5911,
+        "review-correction": 6197,
         "review-efficiency": 14589,
         "review-evolution": 14795,
         "review-runtime": 14657,
-        "review-trust": 14970
+        "review-trust": 15256
       }
     },
     "cursor": {
@@ -1357,6 +1357,28 @@
         ]
       },
       "reason": "Codex distingue la cobertura parcial de una revisión completa e incluye en el informe cómo comunicarla sin registrarla."
+    },
+    {
+      "version": "2.219.10",
+      "metric": "agent_read_bytes.review-correction",
+      "targets": {
+        "codex": [
+          5911,
+          6197
+        ]
+      },
+      "reason": "Codex exige la misma evidencia al validar los criterios congelados de confianza."
+    },
+    {
+      "version": "2.219.10",
+      "metric": "agent_read_bytes.review-trust",
+      "targets": {
+        "codex": [
+          14970,
+          15256
+        ]
+      },
+      "reason": "Codex exige referencias por comprobación y separa las obligaciones de las rutas leídas."
     }
   ]
 }

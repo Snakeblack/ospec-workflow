@@ -323,7 +323,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.199** | `incomplete-review-lifecycle` (representar la cobertura pendiente sin aprobar ni reiniciar el linaje) | feature |
 | `pending` | **E1.200** | `execution-diagnostics` (explicar en `next` y `status` qué se conserva y cómo continuar) | feature |
 | `done` | **E1.201** | `codex-role-result-validation` (C1, distinguir un proceso terminado de un resultado utilizable) | bugfix |
-| `pending` | **E1.202** | `codex-review-capability-contract` (C2, explicitar qué cubrió el revisor y qué sigue pendiente) | contrato |
+| `done` | **E1.202** | `codex-review-capability-contract` (C2, explicitar qué cubrió el revisor y qué sigue pendiente) | contrato |
 | `pending` | **E1.203** | `codex-delegation-diagnostics` (C3, identificar etapa, causa y condición de reanudación antes de E1.175) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
@@ -373,9 +373,9 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.202 `codex-review-capability-contract`](#codex-c2) (C2). La [opción C del análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) adelanta tres cambios exclusivos de Codex y sitúa el [bloque G](#resiliencia-de-las-delegaciones) entre E1.176 y E1.161. Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.203 `codex-delegation-diagnostics`](#codex-c3) (C3). La [opción C del análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) adelanta tres cambios exclusivos de Codex y sitúa el [bloque G](#resiliencia-de-las-delegaciones) entre E1.176 y E1.161. Los números identifican las fichas. La prioridad la fija esta secuencia.
 
-1. **Codex** · E1.202 (C2) → E1.203 (C3).
+1. **Codex** · E1.203 (C3).
 2. **Integridad de las pruebas** · E1.175 → E1.176.
 3. **Bloque G, núcleo común** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
 4. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
@@ -3322,6 +3322,8 @@ El [análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harnes
 - **Garantía.** Leer todas las rutas no acredita por sí solo la cobertura de las obligaciones.
 - **Alcance.** Distinguir los requisitos defensivos explícitos, las referencias comprobadas y las obligaciones pendientes. Conservar el alcance exigible, la independencia del revisor y los identificadores y criterios congelados en una corrección.
 - **Hecho cuando** las pruebas de ambos roles distinguen cobertura completa y parcial. Con cobertura parcial se comunica el límite y lo pendiente fuera del contrato de aprobación. Con cobertura completa se conserva el contrato vigente. Los otros roles no reciben estas instrucciones.
+
+<a id="codex-c3"></a>
 
 ### E1.203 — `codex-delegation-diagnostics` (C3)
 

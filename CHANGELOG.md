@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Vincular las comprobaciones de confianza de Codex con sus referencias y obligaciones pendientes (codex-review-capability-contract)
+
 ## [2.219.10] - 2026-12-21
 
 ### Changed

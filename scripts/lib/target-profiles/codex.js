@@ -23,9 +23,13 @@
 //     and planning modes; a build cannot pin one question channel for all.
 
 const trustCoverage =
+  "Assess every obligation independently. Merely reading all paths is insufficient. " +
+  "Identify explicit defensive requirements without narrowing scope. " +
   "Keep the result contract unless host limits prevent full coverage. " +
   "Then check only allowed explicit defensive requirements. Return plain text headed 'Incomplete trust review' " +
   "with the limit, separate verified and pending lists, no approval or JSON. " +
+  "For each verified item cite file:line or identifiable supplied evidence (assertion or result). " +
+  "List every unchecked obligation as pending. " +
   "Include 'Show both lists to the user. Leave the review pending. Never retry, replace the reviewer or submit to ospec review record or ospec review validate.'";
 
 module.exports = {
