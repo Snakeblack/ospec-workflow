@@ -27,6 +27,8 @@ test("SessionStart adds defaults through a single event and names the bundled ex
   assert.match(text, /delegation.md/);
   assert.match(text, /user-decision/);
   assert.match(text, /auto alert/);
+  assert.match(text, /host denial before launch.*not started.*permission/i);
+  assert.match(text, /never retry failed or uncertain reviews/i);
   assert.equal(inProject(temp), false);
   fs.mkdirSync(path.join(temp, ".git"));
   fs.writeFileSync(path.join(temp, ".git/HEAD"), "ref: refs/heads/main");
@@ -81,7 +83,9 @@ test("role outcomes distinguish startup, failure and timeout even with partial o
   assert.match(roleFailure({ error: { code: "ENOENT" } }), /not started.*ENOENT/);
   assert.match(roleFailure({ signal: "SIGTERM" }), /failed.*SIGTERM/);
   assert.match(roleFailure({ pid: 10, error: { code: "EPIPE" } }), /failed.*EPIPE/);
-  assert.match(roleFailure({ status: 0, error: { code: "ETIMEDOUT" } }), /timed out/);
+  assert.match(roleFailure({ pid: 10, error: { code: "ETIMEDOUT" } }), /Role started.*timed out.*Do not retry/);
+  assert.match(roleFailure({ error: { code: "EPIPE" } }), /start unknown.*Do not retry/);
+  assert.match(roleFailure({ pid: 10, status: 17 }), /Role started.*cause unknown.*Do not retry/);
 });
 
 test("a blocked review waits for a decision without losing the obligation or nudging Stop", async t => {

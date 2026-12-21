@@ -50,21 +50,34 @@ function concreteModel(model) {
     !["inherit", "inferido", ...KNOWN_TIERS].includes(model.toLowerCase());
 }
 
+// The catalog receives no task. Never echo its instructions or diagnostics.
+function catalogCause(result) {
+  const code = result.error?.code;
+  if (code === "ETIMEDOUT") return "timed out after 30 seconds. Check connection";
+  const message = result.error ? "" : result.stderr?.trim();
+  if (/^(?:error: )?401 Unauthorized$/i.test(message)) return "authentication failed. Check login";
+  if (["ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "ENOTFOUND"].includes(code) ||
+      /^(?:error: )?(?:connect (?:ECONNREFUSED|ENETUNREACH|EHOSTUNREACH)|getaddrinfo ENOTFOUND)(?: [^\s]+)?$/i.test(message)) {
+    return "connectivity failure. Check connection";
+  }
+  return "cause unknown. Check CLI version, login and connection";
+}
+
 function roleModels() {
   const { modelVocabulary } = require("./scripts/lib/model-vocabulary.js");
   const { PROFILE_EFFORTS } = require("./scripts/lib/user-profiles.js");
-  const unavailable = new Error("Cannot read a usable Codex model catalog. Check the CLI version, login and connection, " +
-    "then verify codex debug models and run ospec-agent --models again");
+  const { command, args } = codexInvocation(modelVocabulary("codex").roleCatalogArgs);
+  const result = spawnSync(command, args, {
+    shell: false, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8",
+    timeout: 30000, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024, windowsHide: true,
+  });
+  const failed = result.error || result.status !== 0;
+  const cause = failed ? catalogCause(result) : "invalid or empty catalog. Check CLI version";
+  const unavailable = new Error("Cannot read a usable Codex model catalog: " + cause +
+    ", then verify codex debug models and run ospec-agent --models again");
+  if (failed) throw unavailable;
   let models;
   try {
-    const { command, args } = codexInvocation(modelVocabulary("codex").roleCatalogArgs);
-    // The full catalog includes model instructions. Keep them out of the
-    // session and never pass the task to the catalog command.
-    const result = spawnSync(command, args, {
-      shell: false, stdio: ["ignore", "pipe", "ignore"], encoding: "utf8",
-      timeout: 30000, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024, windowsHide: true,
-    });
-    if (result.error || result.status !== 0) throw unavailable;
     models = JSON.parse(result.stdout)?.models;
   } catch {
     throw unavailable;
@@ -112,11 +125,19 @@ function roleProfile(role, args, options) {
   return { model, effort };
 }
 
+const stop = "Do not retry reviews. Reconcile ospec next and git status before continuing";
+
 function roleFailure(child) {
-  if (child.error?.code === "ETIMEDOUT") return "Role timed out after ten minutes";
-  if (child.error && !child.pid) return "Role not started: " + child.error.code;
-  if (child.error || child.status !== 0) return "Role failed: " + (child.error?.code ?? child.signal ?? child.status);
-  return null;
+  if (!child.error && child.status === 0) return null;
+  const code = child.error?.code;
+  if (!child.pid && ["ENOENT", "EACCES", "EPERM", "ENOEXEC"].includes(code)) {
+    return "Role not started: spawn " + code + ". Check executable and permissions before launch";
+  }
+  const state = child.pid || child.signal || Number.isInteger(child.status) && !child.error
+    ? "Role started" : "Role start unknown";
+  const reason = code === "ETIMEDOUT" ? "Role timed out after ten minutes" :
+    "Role failed: " + (code ?? child.signal ?? child.status) + " (cause unknown)";
+  return state + " (execution): " + reason + ". " + stop;
 }
 
 function validReport(role, text) {
@@ -189,19 +210,25 @@ function resultFailure(role, stdout) {
   return validReview(role, result) ? null : malformed;
 }
 
+let stage = "setup";
+
 function main(role, argv) {
   if (process.env.OSPEC_PLUGIN_ROLE) throw new Error("Recursive role invocation refused");
   if (role === "--models" && argv.length === 0) {
+    stage = "catalog";
     console.log(JSON.stringify(roleModels()));
     return 0;
   }
   const rolesPath = path.join(__dirname, "roles.json");
   const roles = JSON.parse(fs.readFileSync(rolesPath, "utf8"));
+  stage = "profile";
   const profile = roleProfile(role, argv);
   const args = roleCommand(role, roles, profile, __dirname);
+  stage = "task input";
   const input = fs.readFileSync(0, "utf8");
   if (!input.trim()) throw new Error("Expected role task on stdin");
   const guide = roles[role].instructions.replaceAll("<plugin-root>", () => __dirname);
+  stage = "executable";
   const invocation = codexInvocation(args);
   if (process.platform === "linux") {
     // A nested sandbox can fail before the role's first tool call. Probe it
@@ -216,15 +243,18 @@ function main(role, argv) {
       if (child.error || child.status !== 0 || child.stdout !== "probe") process.exit(1);
     `] : ["/bin/true"];
     const mode = worker ? roles[role].sandbox : "read-only";
+    stage = "sandbox preflight";
     const probe = spawnSync(invocation.command, ["sandbox", "-c", "sandbox_mode=" + JSON.stringify(mode), "--", ...command], {
       shell: false, stdio: "ignore", timeout: 10000, killSignal: "SIGKILL",
     });
     if (probe.error || probe.status !== 0) {
+      stage += probe.error?.code === "ETIMEDOUT" ? " timed out" : " (cause unknown)";
       if (worker) throw new Error("Linux worker sandbox stdin preflight failed. Build in the main session");
       throw new Error("Linux sandbox preflight failed. Request host-approved execution " +
         "of bin/ospec-agent with its own sandbox intact.");
     }
   }
+  stage = "catalog";
   const model = roleModels().find(entry => entry.slug === profile.model);
   if (!model) {
     throw new Error("Model unavailable. Check ospec-agent --models. For a saved model, justify a stronger choice " +
@@ -233,6 +263,7 @@ function main(role, argv) {
   if (!model.efforts.includes(profile.effort)) {
     throw new Error("Unsupported effort for this model. Choose a compatible effort within the profile from ospec-agent --models");
   }
+  stage = "execution";
   const child = spawnSync(invocation.command, invocation.args, {
     input: guide + "\n\n## Assigned task\n" + input, shell: false, stdio: ["pipe", "pipe", "inherit"], maxBuffer: 16 * 1024 * 1024,
     timeout: 10 * 60 * 1000, killSignal: "SIGKILL",
@@ -240,7 +271,7 @@ function main(role, argv) {
   });
   // An update can retire the version whose paths the role received.
   const failure = roleFailure(child) ?? (fs.existsSync(rolesPath) ? null :
-    "Original plugin version unavailable. Discard the result. Open a new session and check ospec status and git status before continuing. Do not retry automatically");
+    "Role started (installation): Original plugin version unavailable. Discard the result. Open a new session and check ospec status and git status before continuing. Do not retry automatically");
   let problem = failure;
   if (!problem) {
     try {
@@ -253,6 +284,7 @@ function main(role, argv) {
     process.stdout.write(child.stdout);
     return 0;
   }
+  if (!failure) problem = "Role started (result): " + problem + ". " + stop;
   console.error(problem + ". No review evidence.");
   return child.status || 1;
 }
@@ -261,7 +293,9 @@ if (require.main === module) {
   try {
     process.exitCode = main(process.argv[2], process.argv.slice(3));
   } catch (error) {
-    console.error("Role not started: " + error.message + ". No review evidence.");
+    const message = stage === "execution" ? "Role start unknown (execution). " + stop :
+      "Role not started (" + stage + "): " + error.message + ". Resolve before launch";
+    console.error(message + ". No review evidence.");
     process.exitCode = 1;
   }
 }

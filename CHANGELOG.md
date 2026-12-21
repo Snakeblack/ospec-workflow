@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.220.1] - 2026-12-21
+
+### Fixed
+- **Delegación en Codex Marketplace** (codex-delegation-diagnostics, E1.203). El lanzador identifica la etapa del fallo y distingue si el rol arrancó, si no llegó a arrancar o si falta información. Solo un bloqueo previo confirmado deja pendiente el primer lanzamiento.
+- El catálogo distingue errores de autenticación y conectividad cuando hay señales inequívocas. Los demás fallos conservan la incertidumbre y los mensajes del rol siguen visibles en directo.
+- Si vence el plazo o desaparece la instalación original, el diagnóstico indica cómo comprobar el estado sin repetir la revisión.
+
+**Verificación directa**: `node scripts/check.js` (5645 tests pasando, 0 fallos y 6 omitidos), generación de los siete destinos y comprobación completa de la versión.
+
 ## [2.220.0] - 2026-12-21
 
 ### Added

@@ -158,6 +158,10 @@ codex plugin add ospec-workflow@ospec-tools
 
 Restart Codex and review the commands in `/hooks`. The plugin provides IDD, role guides and Node. It includes no SDD phases or commands. Session hooks skip the OpenSpec registry and leave SDD changes out of session summaries. The router runs only when you trust and enable SessionStart. Your global and project instructions stay in place. Existing MCP settings are preserved. Optional external services require separate setup. To remove the plugin run `codex plugin remove ospec-workflow@ospec-tools`.
 
+If the host denies permission before launching `ospec-agent`, only the session that observed the denial can report it. Obtain permission before the first launch. A failed Linux sandbox probe also precedes launch. Keep the sandbox intact and follow the reported fallback. For catalog failures, check the reported cause and verify `ospec-agent --models`. The launcher checks the catalog again at dispatch. It streams role diagnostics directly and never infers authentication or connectivity from role text.
+
+If a role times out, its installation disappears or its start is uncertain, keep the review pending. Never repeat the review. Check `ospec next` and `git status` before proceeding. If the original version disappeared, open a fresh session first.
+
 If a native installation exists, start with `npm run setup:codex`. It reuses a compatible plugin, leaves a disabled plugin disabled, and backs up verified native files before migration. Resolve reported conflicts with edited agents, skills or hooks before retrying.
 
 If the native installation includes SDD, setup pauses before migration. Run `npm run setup:codex:no-sdd` to back up verified files and switch to the IDD plugin. To retain SDD, keep the plugin disabled and run `npm run setup:codex:sdd` for the native installation. See the [maintenance guide](codex/README.md#marketplace-de-codex).

@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.220.0, 2026-12-21.
+> **Versión de referencia:** v2.220.1, 2026-12-21.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -324,7 +324,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.200** | `execution-diagnostics` (explicar en `next` y `status` qué se conserva y cómo continuar) | feature |
 | `done` | **E1.201** | `codex-role-result-validation` (C1, distinguir un proceso terminado de un resultado utilizable) | bugfix |
 | `done` | **E1.202** | `codex-review-capability-contract` (C2, explicitar qué cubrió el revisor y qué sigue pendiente) | contrato |
-| `pending` | **E1.203** | `codex-delegation-diagnostics` (C3, identificar etapa, causa y condición de reanudación antes de E1.175) | bugfix |
+| `done` | **E1.203** | `codex-delegation-diagnostics` (C3, identificar etapa, causa y condición de reanudación antes de E1.175) | bugfix |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -373,12 +373,11 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.203 `codex-delegation-diagnostics`](#codex-c3) (C3). La [opción C del análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) adelanta tres cambios exclusivos de Codex y sitúa el [bloque G](#resiliencia-de-las-delegaciones) entre E1.176 y E1.161. Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.175 `empty-check-not-evidence`](#pruebas-vacias). La [opción C del análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) adelanta tres cambios exclusivos de Codex y sitúa el [bloque G](#resiliencia-de-las-delegaciones) entre E1.176 y E1.161. Los números identifican las fichas. La prioridad la fija esta secuencia.
 
-1. **Codex** · E1.203 (C3).
-2. **Integridad de las pruebas** · E1.175 → E1.176.
-3. **Bloque G, núcleo común** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
-4. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
+1. **Integridad de las pruebas** · E1.175 → E1.176.
+2. **Bloque G, núcleo común** · E1.196 → E1.197 → E1.198 → E1.199 → E1.200.
+3. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
 
@@ -3033,6 +3032,8 @@ E1.173 y E1.174 ya se entregaron. Tras [C1–C3](#codex-c1) van E1.175 y E1.176,
 - **Hecho cuando:** con el plugin desactivado, `OSPEC_GATE_DIALOG=1 ospec record gate … --source user-dialog --stdin` se rechaza o queda como `user-unverified`, con su aviso en `close`; con el mod, el diálogo sigue registrando `user-dialog`; un test de `PreToolUse` deniega fijar `OSPEC_AUTO_RUN`.
 - **Depende de:** E1.173.
 
+<a id="pruebas-vacias"></a>
+
 ### E1.175 — `empty-check-not-evidence`
 
 - **Origen:** [auditoría del 2026-12-19](../analysis/2026-12-19-auditoria-harness-setup.md), 5.1 (P65).
@@ -3327,7 +3328,7 @@ El [análisis del 20 de diciembre](../analysis/2026-12-20-resiliencia-del-harnes
 
 ### E1.203 — `codex-delegation-diagnostics` (C3)
 
-- **Orden.** Tras E1.202. A continuación se retoma E1.175.
+- **Entregado.** El [lanzador de Marketplace](../../scripts/configure/codex-plugin-agent.js) identifica la etapa y distingue arranque confirmado, descartado e incierto. El [análisis C3](../analysis/2026-12-20-resiliencia-del-harness.md#alternativas) recoge los límites de la atribución. Sigue E1.175.
 - **Garantía.** Solo un bloqueo confirmado antes de arrancar deja pendiente el primer lanzamiento. Un fallo posterior no autoriza a repetir la revisión.
 - **Alcance.** Reutilizar catálogo, perfil, sonda del aislamiento y de entrada estándar, plazo y comprobación de la instalación. Agrupar diagnósticos afines y conservar la consulta obligatoria del catálogo al lanzar. Un rechazo anterior al lanzador solo lo puede comunicar la sesión que lo observó.
 - **Hecho cuando** las pruebas distinguen denegación previa, fallo de sonda, plazo vencido y retirada de la instalación. Distinguir autenticación y conectividad solo con datos suficientes. Cada caso informa de la etapa, de si arrancó el rol y de la condición para avanzar o la incertidumbre que lo impide.
