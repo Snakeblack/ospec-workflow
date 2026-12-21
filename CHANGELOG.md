@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.224.0] - 2026-12-21
+
 ### Added
-- E1.199. Conservar en IDD la revisión o validación incompleta al reanudar y definir su transición en una decisión arquitectónica. (incomplete-review-lifecycle)
+- **Revisiones incompletas** (incomplete-review-lifecycle, E1.199). `ospec review incomplete` conserva la causa, la cobertura verificada y lo pendiente al cambiar de sesión. El informe parcial bloquea el reenvío y el cierre, sin aprobar ni devolver intentos.
+- IDD permite recuperar el resultado íntegro de la misma ejecución si coinciden la petición y el árbol. Si cambia el código revisado y queda presupuesto, permite abrir una revisión sucesora.
+
+**Verificación directa**: `node scripts/check.js` (5692 tests pasando, 0 fallos y 6 omitidos).
 
 ## [2.223.0] - 2026-12-21
 
