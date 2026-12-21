@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.220.5] - 2026-12-21
+
 ### Changed
-- Evaluar Bun frente a Node en el CLI, los hooks y las pruebas (E1.205) (bun-runtime-evaluation)
+- **Evaluación de Bun** (bun-runtime-evaluation, E1.205). Se mantiene Node. En Linux x64, Bun redujo el tiempo de arranque, pero su runner mezcló grupos de pruebas y perdió el informe TAP.
 
 ### Fixed
-- E1.176 Vincular la evidencia rojo-verde a los tests y avisar de fallos de carga en la base (pair-evidence-tree-bound)
+- **Evidencia rojo-verde** (pair-evidence-tree-bound, E1.176). Si cambia la ruta o el contenido de un test, incluso su formato, `ospec check` reabre el par de reproducción o TDD afectado. También reabre los pares antiguos sin huella. `ospec next` indica la orden y la unidad que hay que repetir.
+- **Errores de carga**. Si la contraprueba de reproducción falla en la base con un diagnóstico explícito de carga o importación, `ospec close` avisa sin bloquear el cierre, incluso si se borró el log.
+
+**Verificación directa**: `node scripts/check.js` (5667 tests pasando, 0 fallos y 6 omitidos), contraprueba en la base y 139 pruebas de compatibilidad.
 
 ## [2.220.4] - 2026-12-21
 
