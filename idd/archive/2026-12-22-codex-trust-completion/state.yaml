@@ -1,0 +1,408 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-trust-completion",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "en el proyecto family-fighter me ha vuelto a pasar que por culpa del reviewer se queda parcialmente hecho, porfavor necesito que el reviewer este preparado para completarse, prueba casos limite, pero debe acabar completado, no me vale parcialmente completado (esto para codex, ya que los demas si lo hacen)",
+    "requested_at": "2026-12-22T08:38:17.198Z",
+    "kind": "bug",
+    "summary": "Evitar que el revisor de confianza de Codex deje una revisión completa como parcial al añadir obligaciones ajenas al candidato.",
+    "acceptance": "En Marketplace y nativo, review-trust completa en una sola ejecución la evaluación defensiva estática de todas las rutas y obligaciones del candidato, también con hallazgos, sin ampliar el encargo a búsquedas abiertas, pruebas ejecutadas por el revisor, procedencia externa o despliegues hipotéticos. review-correction completa los IDs congelados. Probar casos límite de cobertura y evidencia realmente inaccesible sin admitir parciales como completos ni afectar a otros roles o destinos."
+  },
+  "facts": {
+    "basis": "El rol de solo lectura y el contrato de revisión ya fijan alcance, evidencia, formato y límites. El historial de family-fighter muestra obligaciones inventadas como ejecutar las pruebas y consultar registros de un proveedor. Se corrige solo la guía de Codex conservando íntegros los controles existentes."
+  },
+  "plan": {
+    "paths": [
+      "docs/codex/README.md",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/target-profiles/codex.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Distinguir desde el inicio los controles verificables del candidato y las tareas ajenas al encargo. Agotar en el mismo turno las evidencias permitidas, cubrir cada obligación aplicable y respetar el contrato incluso si hay defectos o IDs sin resolver. Mantener el bloqueo ante lagunas esenciales reales."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1701
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1701
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1701
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1701
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La guía se declara en el perfil de Codex y se emite desde la misma fuente para los agentes TOML y los roles de Marketplace."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La guía y las pruebas usan los generadores existentes y la biblioteca estándar, sin nuevas dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Las instrucciones de cobertura no modifican el vocabulario de modelos, sus alias ni los esfuerzos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles guardados, el nivel mínimo y la selección del modelo permanecen intactos."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La evaluación estática considera el candidato y la evidencia aportada sin consultas externas, memoria ni servicios nuevos."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La prueba de generación comprueba ambas distribuciones de Codex y descarta la guía en los demás roles y en los otros seis destinos."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff y generación local de ambos formatos sin red ni consultas a memoria. Solo cambia el texto de dos roles en el perfil de Codex. El CLI, hooks, skills y las rutas de next, check y close no cambian.",
+      "recorded_at": "2026-12-22T08:41:55.439Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-22T08:41:19.636Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/configure/codex-marketplace.test.js": "sha256:874ab1660c9a44429fa0564ae53080454adc8a967b4aeacfd72dcd92ea11900c"
+        },
+        "counterproof_skipped": "the base c1dbb9610f9d cannot be mounted: Preparing worktree (detached HEAD c1dbb961)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-22T08:43:11.985Z",
+      "detail": {
+        "red": "run-5",
+        "green": "run-6",
+        "test_hashes": {
+          "scripts/configure/codex-marketplace.test.js": "sha256:7cf70745b2b2b55976796a25a7e8ccbc0be8a714fd18f5e9cdae9064a08260db"
+        },
+        "counterproof": [
+          "run-7",
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-22T08:45:53.924Z",
+      "detail": {
+        "tree": "sha256:0f1dcce01028c55f2e4bcb81fa913b41f3ac310122a52a0092346e8c6e307d2e",
+        "runs": [
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T08:45:53.924Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:0f1dcce01028c55f2e4bcb81fa913b41f3ac310122a52a0092346e8c6e307d2e",
+        "fitness": [
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-22T08:46:04.394Z"
+    }
+  ],
+  "base": "c1dbb9610f9d3ef5f10d27ac2c70885cc8a813f6",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='Codex trust coverage' scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:4cfdd956183fb2fd7124052b19a26a647f951d3ea023e52f918504d61c949d9b",
+      "recorded_at": "2026-12-22T08:39:43.749Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern='Codex trust coverage' scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:4cfdd956183fb2fd7124052b19a26a647f951d3ea023e52f918504d61c949d9b",
+      "recorded_at": "2026-12-22T08:40:02.539Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=Codex.trust.coverage scripts/configure/codex-marketplace.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:bdb4b49be496a958d7078d50607d496518a1cd6e1f903c48f746973e769afeb8",
+      "tree": "sha256:4cfdd956183fb2fd7124052b19a26a647f951d3ea023e52f918504d61c949d9b",
+      "recorded_at": "2026-12-22T08:40:32.725Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=Codex.trust.coverage scripts/configure/codex-marketplace.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:ba24fbd6a048731105aa76b83693359fd73eb97689f1634ce5b99b611b40bcb2",
+      "tree": "sha256:b5eee3703a7680ba43ade0a22d67db5468f240a365d6f5832a05e0e5a7cdb066",
+      "recorded_at": "2026-12-22T08:41:19.636Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='Codex trust coverage' scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:8c62fe90f3d8af14bc0f053ece1904eb35e3fb1ef8cb5b866384f4d4d37222fc",
+      "tree": "sha256:60b59e517baab5b9c590ab84ddee4b2537e27fa9130a1cea1b6d6a48f52edfbb",
+      "recorded_at": "2026-12-22T08:42:44.138Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='Codex trust coverage' scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:19861290b9f1ef635265fb976fc20868eb183d57c1da476eb0bf95c3c60c111b",
+      "tree": "sha256:be6bf96e751b6da9b044edef3fd2706a17ebcbf7b3491fa4ae6aa7999d660a3d",
+      "recorded_at": "2026-12-22T08:43:11.985Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-7",
+        "run-8"
+      ]
+    },
+    {
+      "id": "run-7",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c1dbb9610f9d3ef5f10d27ac2c70885cc8a813f6",
+      "mount": "sha256:83c0a58be6fe27b10084800a6dd7b42613185b7da793fb2c6fd20e4962976c74",
+      "command": "node --test --test-name-pattern='Codex trust coverage' scripts/configure/codex-marketplace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:216a056bc4347a603579978ba7a7c0a6bc71b3a761efd865608c7e4645f0b3df",
+      "tree": "sha256:be6bf96e751b6da9b044edef3fd2706a17ebcbf7b3491fa4ae6aa7999d660a3d",
+      "recorded_at": "2026-12-22T08:43:11.985Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c1dbb9610f9d3ef5f10d27ac2c70885cc8a813f6",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern='Codex trust coverage' scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f598dd198e77f0a0382688ee5f1e9b15cebf734b0b9bbda6c4fb2ba220013650",
+      "tree": "sha256:be6bf96e751b6da9b044edef3fd2706a17ebcbf7b3491fa4ae6aa7999d660a3d",
+      "recorded_at": "2026-12-22T08:43:11.985Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ed3578cff058e553d39182dc185c216809b256f670045079d2683c62c888d29a",
+      "tree": "sha256:0f1dcce01028c55f2e4bcb81fa913b41f3ac310122a52a0092346e8c6e307d2e",
+      "recorded_at": "2026-12-22T08:45:53.924Z",
+      "tests": 5726,
+      "tests_passed": 5720,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:55f292b5cc1a0ae140bc93213fd0cb8d21930afc04a87e3eae3c8de1371d33ab",
+      "tree": "sha256:0f1dcce01028c55f2e4bcb81fa913b41f3ac310122a52a0092346e8c6e307d2e",
+      "recorded_at": "2026-12-22T08:45:53.924Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:0f1dcce01028c55f2e4bcb81fa913b41f3ac310122a52a0092346e8c6e307d2e",
+      "recorded_at": "2026-12-22T08:45:53.924Z"
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3bb1a9aaa384835aa5d8ea951262c96aa23d2342b291fd29343d3641bb767165",
+      "tree": "sha256:0f1dcce01028c55f2e4bcb81fa913b41f3ac310122a52a0092346e8c6e307d2e",
+      "recorded_at": "2026-12-22T08:45:53.924Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2dc95e167010f6184359e4dd2be02943d8455cbf74a3fb20fb5a41fc4aa95ea4",
+      "tree": "sha256:0f1dcce01028c55f2e4bcb81fa913b41f3ac310122a52a0092346e8c6e307d2e",
+      "recorded_at": "2026-12-22T08:45:53.924Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:29f608713d883d16d6763f43455f3e6fd9ce9ad84354472e2541e9680c687ff3",
+      "tree": "sha256:0f1dcce01028c55f2e4bcb81fa913b41f3ac310122a52a0092346e8c6e307d2e",
+      "recorded_at": "2026-12-22T08:45:53.924Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b0f22fe2a9f6f9f9498c943080fb52c568bbb8b91a51cbc865321a14fbb86028",
+      "tree": "sha256:0f1dcce01028c55f2e4bcb81fa913b41f3ac310122a52a0092346e8c6e307d2e",
+      "recorded_at": "2026-12-22T08:45:53.924Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-22T08:46:04.394Z"
+}

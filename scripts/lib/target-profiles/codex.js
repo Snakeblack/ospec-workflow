@@ -22,11 +22,16 @@
 //     through the shared protocol. Availability differs between desktop, CLI,
 //     and planning modes; a build cannot pin one question channel for all.
 
-const trustCoverage =
+const trustCoverage = verdict =>
+  "Complete the static defensive assessment in one pass across every requested path. " +
+  "Do not add open-ended searches, running tests or scans, external provenance or hypothetical deployments. " +
   "Assess every obligation independently. Merely reading all paths is insufficient. " +
-  "Identify explicit defensive requirements without narrowing scope. " +
-  "Keep the result contract unless host limits prevent full coverage. " +
-  "Then check only allowed explicit defensive requirements. Return plain text headed 'Incomplete trust review' " +
+  "Identify explicit defensive requirements without narrowing scope. Same file: check each control. " +
+  "Use permitted source, diff, test assertions and supplied results before declaring a gap.\n\n" +
+  verdict +
+  "IDD: return result_contract JSON only. Copy request_digest. Include every path in reviewed with actual line cites.\n\n" +
+  "Only if essential evidence remains inaccessible or a required check is undecidable under host limits, " +
+  "finish all permitted checks and return plain text headed 'Incomplete trust review' " +
   "with the limit, separate verified and pending lists, no approval or JSON. " +
   "For each verified item cite file:line or identifiable supplied evidence (assertion or result). " +
   "List every unchecked obligation as pending. " +
@@ -40,9 +45,12 @@ module.exports = {
   agentDir: ".codex/agents",
 
   agentInstructions: {
-    "review-trust": trustCoverage,
+    "review-trust": trustCoverage(
+      "Consult request_log if supplied and permitted local contracts (e.g. README). Check exact boundaries. " +
+      "Trace applicable controls and predecessor findings. Assess missing controls. " +
+      "Coverage can be complete even with blocking findings. Use findings: [] only when clean. "),
     "review-correction": "Apply this only to IDD trust corrections or owner `trust` within frozen IDs and criteria. " +
-      trustCoverage,
+      trustCoverage("Return one outcome per frozen ID. A demonstrated failure is unresolved. Include regression evidence. "),
   },
 
   // Codex custom-agent TOML files are configuration layers. Pin the maximum
