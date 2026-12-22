@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - E4.21. Medir con un banco local y determinista cómo se recuperan las delegaciones interrumpidas. (harness-resilience-bench)
 - Priorizar el selector nativo de Codex en las aclaraciones interactivas permitidas de IDD (codex-native-questions)
+- Integrar el selector nativo de Codex en las preguntas interactivas de gates IDD respetando la procedencia de la respuesta (codex-gate-answers)
 
 ## [2.225.1] - 2026-12-21
 

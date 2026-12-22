@@ -62,11 +62,13 @@ module.exports = {
 
   idd: {
     questions: [
-      "Main thread only, for interactive clarifications outside gates, approvals and",
-      "`ospec auto`: prefer `request_user_input` or `functions.request_user_input_async`",
-      "if exposed and allowed for this question in this mode. Follow its schema,",
-      "recommended option first, allow free text. Otherwise ask in chat. Wait for an",
-      "explicit user reply. Neither preselection nor async return counts.",
+      "Main thread only, outside approvals and `ospec auto`: for interactive",
+      "clarifications and `open-facts` or `user-decision` with options, prefer",
+      "`request_user_input` or `functions.request_user_input_async` if exposed",
+      "and allowed in this mode. Follow its schema, recommendation first, allow",
+      "free text. Else ask in chat. Wait for an explicit user reply. Neither",
+      "preselection nor async return counts. For gates read",
+      "`references/approvals.md` first and end your turn.",
     ],
   },
 

@@ -89,6 +89,33 @@ So the record is only as true as you make it:
 - Use `user-unverified` whenever you did not see the user give the answer
   yourself.
 
+{{idd-native-answers}}
+## Native gate questions
+
+Only the interactive main thread may use the selector for `open-facts` and
+`user-decision` with options. Keep approvals, all other gates and
+retractions in chat. Leave automatic runs to the conductor.
+
+1. Open the gate first. Present every question of `pending_decision` together
+   with its options as `ospec next` gives them, including each reason. If
+   the mode or schema cannot present them all, use chat. End your turn
+   with the questions and wait. Do no work the gate decides.
+2. An async call returns before the user replies. Only a later explicit
+   user message submitting a choice or free text for each question counts.
+   The first option counts only if explicitly submitted. Silence, timeout,
+   dismissal, missing answers and defaults leave the gate open. If submission
+   is uncertain, ask in chat even if the tool returned a value. Ask again
+   only about the missing or unclear answers. Never resolve a partial set.
+3. Before recording, rerun `ospec next --change <id> --json`. Match the same
+   change, open gate, questions and ordered options including reasons.
+   Discard stale replies. If anything changed, follow the current step.
+4. Declare `user` only for a direct reply in this session. A relayed answer
+   stays `user-unverified`. A tool result alone proves no authorship.
+   Never claim `user-dialog` or `delegated`. If an answer arrives before
+   the turn ends, ask for confirmation in chat at turn end. Never carry it
+   over as a later reply.
+
+{{/idd-native-answers}}
 ## The turn fence
 
 The end-of-turn hook of each host counts the turns that ended in
@@ -99,10 +126,10 @@ warn about it; nothing blocks. So open the gate before you ask (`record
 intent`, `record impact`, `record gate --open` or `ospec check` opens it), end
 your turn with its questions, and record the answer in the turn that brings
 it: an answer the user gave before the gate was open is recorded in the turn
-that opens it, so it is kept `user-unverified`. A question tool answers inside
-the turn, and the CLI cannot tell its answer from one you wrote. A gate opened
-before the first turn end of a repository counts from 0, so its answer is
-verified once that turn ended. Without a count at the answer (no hook in this
+that opens it, so it is kept `user-unverified`. A question tool can answer
+inside the turn, and the CLI cannot tell its answer from one you wrote.
+A gate opened before the first turn end of a repository counts from 0, so a
+later `user` answer keeps its source. Without a count at the answer (no hook in this
 workspace), every `user` answer is kept as `user-unverified`. The count says
 that a turn ended, not who answered.
 

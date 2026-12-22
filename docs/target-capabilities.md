@@ -23,11 +23,13 @@ Fuente de mapeo de tools: `scripts/lib/target-profiles/*.js` (`toolMap`).
 
 En Codex, tanto en Marketplace como en la instalación nativa, la skill IDD
 prefiere `request_user_input` o `functions.request_user_input_async` para
-aclaraciones interactivas del hilo principal. Sigue el esquema disponible,
-ofrece primero la recomendación y admite texto libre. Si la herramienta
-falta o no se permite, pregunta por chat. En ambos canales espera una
-respuesta explícita. Los gates de IDD siguen en el chat al final del turno.
-La preferencia no se aplica a aprobaciones ni a `ospec auto`.
+aclaraciones interactivas del hilo principal y para las preguntas con opciones
+de `open-facts` y `user-decision`. Ofrece primero la recomendación y admite
+texto libre. Si el modo o el esquema impiden preguntar, recurre al chat.
+En los gates termina el turno y espera una respuesta explícita a cada
+pregunta vigente. El selector no acredita autoría. La preselección y el
+retorno asíncrono dejan el gate abierto. Las aprobaciones siguen en el chat
+y `ospec auto` conserva su propio flujo.
 
 En Linux, antes de lanzar `idd-worker`, el plugin de Codex comprueba en el
 aislamiento del trabajador que un subproceso de Node recibe la entrada y su

@@ -35,7 +35,6 @@ says. It also covers a change across several services or repositories.
   Manual checks preserve the pause. Follow `next` on resume.
   Automatic runs use `ospec auto resume`.
 
-{{idd-questions}}
 ## Rules
 
 1. Run `ospec next`, then read the code the request touches and list its open
@@ -142,8 +141,8 @@ Choose by risk, regardless of coverage.
 
 ## Gates
 
-Stop for the user at the gates: end your turn with the questions, not a
-question tool. A `user` answer given before a turn ends is kept
+{{idd-questions}}Stop for the user at the gates: end your turn with the questions, not a
+question tool.{{/idd-questions}} A `user` answer given before a turn ends is kept
 `user-unverified`.
 A skipped, empty or default answer is not the user's: end your turn with the
 questions and wait. Open a gate yourself with

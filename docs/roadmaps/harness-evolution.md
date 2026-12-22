@@ -330,7 +330,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.206** | [`auto-cli-test-env`](#auto-cli-test-env) (aislar las pruebas de pausa y reanudación del CLI del entorno de la ejecución automática) | bugfix |
 | `done` | **E1.207** | [`auto-permission-diagnostics`](#auto-permission-diagnostics) (distinguir texto de órdenes de apagado y diagnosticar el aviso de credenciales al consultar logs) | bugfix |
 | `done` | **E1.208** | [`codex-native-questions`](#codex-native-questions) (preferir el selector de Codex para aclaraciones interactivas de IDD) | feature |
-| `pending` | **E1.209** | [`codex-gate-answers`](#codex-gate-answers) (comprobar la procedencia de las respuestas a gates en Codex) | feature |
+| `done` | **E1.209** | [`codex-gate-answers`](#codex-gate-answers) (usar el selector de Codex en los gates con opciones y conservar la procedencia de la respuesta) | feature |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -379,7 +379,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.209 `codex-gate-answers`](#codex-gate-answers). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.167 `open-facts-free-questions`](#e1167--open-facts-free-questions). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
@@ -3393,10 +3393,16 @@ fuera las aprobaciones y la ejecución automática.
 
 ### E1.209 — `codex-gate-answers`
 
-Integrar el selector en los gates interactivos de IDD. Distinguir la respuesta
-asíncrona explícita de la preselección, la omisión y una respuesta sin verificar.
-Registrar solo la procedencia que acredita el host. Conservar el chat y el fin
-de turno cuando haga falta, sin cambiar la ejecución automática.
+En Codex nativo y Marketplace, el hilo principal puede presentar las
+opciones de `open-facts` y `user-decision` con el selector. Cierra el turno
+y espera una respuesta explícita a cada pregunta. Antes de registrarla
+contrasta el cambio, el gate, las preguntas y las opciones con `ospec next`.
+Una preselección, una omisión o el retorno de la llamada dejan el gate abierto.
+
+La [guía de Codex](targets/target-codex.md) explica cuándo volver al chat.
+Las pruebas cubren la generación para los siete destinos, Marketplace y
+la procedencia que conserva el CLI con y sin fin de turno. Las aprobaciones
+y `ospec auto` mantienen su flujo.
 
 <a id="resiliencia-de-las-delegaciones"></a>
 
