@@ -35,4 +35,6 @@ These sections, in this order, at most 80 lines in all, with no code copied:
 5. `open facts`: one candidate question per line, `<category>: <question>`, each naming the value, limit or format it asks about, with the options you see.
 6. `out of scope`: what the request seems to touch and should stay as it is, or `none`.
 
-The categories are those of the feature template `ospec next` gives: `inputs`, `uniqueness`, `persistence`, `copy` and `errors`, and, with a UI file in `paths` or no code, `url-state` and `accessibility`. Give each category one cite or one open fact. For a change of another kind, the cites are `<path>:<line>` of the lines that settle what the request leaves open, which the main session gives as the basis when nothing is left open, and the open facts carry no category.
+For a feature, follow `ospec next`. Cover `inputs`, `uniqueness`, `persistence`, `copy` and `errors`. With a UI file in `paths` or no code, add `url-state` and `accessibility`. Give each category one cite or one or more distinct questions. Add optional `scope: <question>` lines. Scope questions never replace mandatory coverage.
+
+For other kinds, omit categories. Cite `<path>:<line>` for settled behavior so the main session can give the basis when nothing remains open.

@@ -1105,3 +1105,26 @@ test("[REQ-idd-036] a saved user profile adds model and effort_floor as floors w
     reason: "explorer: profile rapido (model haiku, effort floor low)",
   });
 });
+
+test("coverage permits distinct questions but never a mixed category or a scope cite (E1.167)", () => {
+  const { citedCoverage } = require("./idd-facts.js");
+  const inputs = { category: "inputs", question: "Allow 0 pages?" };
+  const scope = { category: "scope", question: "Include draft pages?" };
+  const valid = (...entries) => contract.validateState(validState({
+    intent: { kind: "feature", summary: "Show totals.", acceptance: "Shows 2 pages." },
+    gates: [{ id: "open-facts", status: "open" }],
+    facts: { coverage: [inputs, ...citedCoverage().slice(1), ...entries] },
+  })).ok;
+  assert.ok(valid({ ...inputs, question: "Limit totals to 99?" }, scope));
+  assert.ok(!valid(inputs));
+  assert.ok(!valid({ ...inputs, category: "scope" }));
+  assert.ok(!valid(citedCoverage()[0]));
+  assert.ok(!valid({ ...citedCoverage()[0], category: "scope" }));
+  assert.ok(!valid({ ...scope, category: "unknown" }));
+  const legacy = validState({
+    intent: { kind: "feature", summary: "Show totals.", acceptance: "Shows 2 pages." },
+    gates: [{ id: "open-facts", status: "open" }],
+    facts: { coverage: [inputs, { ...inputs, category: "uniqueness" }, ...citedCoverage().slice(2)] },
+  });
+  assert.ok(contract.validateState(legacy).ok);
+});

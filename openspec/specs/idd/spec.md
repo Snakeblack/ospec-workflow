@@ -2918,9 +2918,22 @@ project has no code, a product or test file that is not a UI file. The plan is
 the `--path` of the same write and, for a change that becomes a `feature`, the
 paths it had already declared. Those two MUST be accepted when given, and a
 stored state MAY leave them out. Each category is covered
-with a concrete `--open-fact` that names a value, limit or format, a `--cite`
+with one or more concrete `--open-fact` questions naming a value, limit or format, a single `--cite`
 of `path:line` that exists in the tree, or a `--quote` of at least 12 characters
-taken from `--request`. Since E1.75, at least one category MUST be a question
+taken from `--request`.
+
+Since E1.167 a feature MAY also ask scope questions without a prefix or
+with `scope:` (use the prefix when the question contains a colon). Scope
+MUST accept questions only and MUST NOT satisfy a required category or the
+high-risk question. Unknown prefixes, mixed questions and citations in one
+category, multiple citations for one category and repeated question text
+after trimming across a new feature declaration MUST fail with
+`facts-undeclared`. Coverage MUST keep one entry per question in category
+order, scope last, preserving declaration order within each category. A
+repeated intent MUST preserve each recorded group in full and in order,
+subject to the UI and risk extensions below. Older states remain readable.
+
+Since E1.75, at least one category MUST be a question
 only when the risk level of the change is `high` (REQ-idd-035): when
 `public-contract`, `persistent-data` or `security-boundary` is among the
 change's signals or, since E1.79, when the model raised it to `high`,
@@ -2979,7 +2992,7 @@ coverage MUST print the template of the categories it has to cover: without a
 UI file in the plan, the one `next` gives before the change opens. The CLI usage MUST list
 the seven categories and the rule that at least one is a question with those
 signals. The declaration MUST be stored in `facts`, with repeated
-questions recorded once. Open facts MUST open the `open-facts` gate, which only
+questions recorded once for non-feature kinds. Open facts MUST open the `open-facts` gate, which only
 `record intent` opens, and which MUST be resolved only by the user's answer
 with its source. While it is open, `next` MUST return the questions as one
 batch, so they are asked together before the change is built.
@@ -2987,7 +3000,12 @@ batch, so they are asked together before the change is built.
 Since E1.158 each open fact MAY carry its options, the answers the agent
 offers: `record intent` MUST take `--option <key>="<label>: <why>"`,
 repeatable, whose key is the number of an open fact from 1, in the order
-given, or the category of a feature's question. An option splits at the first
+given, or the category of a feature's single question (including `scope`).
+For multiple questions in a category the key MUST be `<category>.<n>`,
+numbered from 1 within that category. A bare repeated category, an unknown
+index or a number alone on a feature MUST fail with `options-invalid`.
+The command for missing options MUST use those same keys.
+An option splits at the first
 colon a space follows into a label and its why, neither of them blank nor on
 more than one line. A question with options MUST have 2 to 4, no two labels
 alike but for case, in the order given: the first is the recommended one.
@@ -3039,6 +3057,15 @@ on more than one line, or any other key.
   MUST run as printed
 - AND one option for a question, five, two labels alike or an option without
   its why MUST be refused with `options-invalid`
+
+#### Scenario: Multiple questions per category and optional scope (E1.167)
+
+- GIVEN a feature with a living document, two input questions, an unprefixed
+  scope question and citations for the remaining categories
+- WHEN the questions take options under `inputs.1`, `inputs.2` and `scope`
+- THEN `next` MUST show all three questions with their own options in one batch
+- AND a delegated resolution MUST keep all three question and answer pairs in
+  the gate and in the request log of `change.md` (REQ-idd-004)
 
 #### Scenario: An intent without the declaration is refused
 

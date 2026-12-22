@@ -47,7 +47,8 @@ gate for chat. The guard denies setting either the dialog or conductor mark.
 Give each question you ask its options when you ask it: 2 to 4, one line each
 as `"<label>: <why>"`, the one you recommend first. An open fact takes them on
 `record intent` (`--option <n>="<label>: <why>"`, or `--option
-<category>=...` for a feature), and your own question on `record gate --gate
+<category>=...` for a feature, indexed as `inputs.1`, `inputs.2` when the
+category repeats, see `open-facts.md`), and your own question on `record gate --gate
 user-decision --open --reason "<question>" --option "<label>: <why>"`. The
 same command given again replaces them while the gate waits. `next` lists
 them in `pending_decision.options`; ask each question with them in the user's

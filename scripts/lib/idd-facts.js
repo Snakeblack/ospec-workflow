@@ -19,6 +19,7 @@ const FEATURE_CATEGORIES = Object.freeze([
   { id: "errors", label: "errores" },
 ]);
 
+const SCOPE = Object.freeze({ id: "scope", label: "alcance" });
 const CATEGORY_IDS = Object.freeze(FEATURE_CATEGORIES.map((category) => category.id));
 // The categories only a user interface has (E4.16): a feature covers them when
 // it touches a UI file (E1.117), and the other five always.
@@ -35,12 +36,13 @@ const STOP = new Set(
 );
 
 const COVERAGE_RULES = [
-  "Each category is one --open-fact naming a value, limit or format, one --cite <category>=<path:line> that exists and has a letter or digit,",
+  "Cover each category with one or more distinct --open-fact questions naming a value, limit or format, one --cite <category>=<path:line> that exists and has a letter or digit,",
   'or one --quote <category>="<a literal fragment of --request, at least 12 characters>"; no two categories share a cite or a quote.',
   "A cite never names a manifest or a lockfile, and one outside the documentation names a file of the plan or the diff.",
   "With public-contract, persistent-data or security-boundary among its signals, at least one category is an --open-fact, so the user sees that plan before it is built.",
-  "A question that only names the category is refused.",
+  "A question that only names the category is refused. Add scope questions with --open-fact \"<question>\" or --open-fact scope:\"<question>\".",
   'Each --open-fact takes 2 to 4 options, --option <category>="<label>: <why>", the recommended one first.',
+  "For multiple questions in a category, number every key from 1 in that category (inputs.1, inputs.2).",
 ].join(" ");
 
 function isUiFile(file) {
@@ -123,6 +125,7 @@ function withHow(result, categories) {
 }
 
 function categoryOf(id) {
+  if (id === SCOPE.id) return SCOPE;
   return FEATURE_CATEGORIES.find((category) => category.id === id) || null;
 }
 
@@ -177,18 +180,40 @@ function citePath(file) {
   return normalized === "." ? null : normalized;
 }
 
+// Scope is optional and question-only. Keep each group in declaration order
+// so a UI extension or a replay never moves another category's option keys.
+function groupCoverage(coverage) {
+  return Map.groupBy(coverage, (entry) => entry.category);
+}
+
+function featureQuestions(coverage) {
+  const groups = groupCoverage(coverage);
+  const positions = new Map();
+  return coverage.flatMap(({ category, question }) => {
+    if (!question) return [];
+    const index = (positions.get(category) || 0) + 1;
+    positions.set(category, index);
+    const key = groups.get(category).length === 1 ? category : `${category}.${index}`;
+    return [{ key, question }];
+  });
+}
+
 function take(found, categoryId, entry) {
   if (!categoryOf(categoryId)) return problem("facts-undeclared", `unknown category ${JSON.stringify(categoryId)}`);
-  if (found.has(categoryId)) return problem("facts-undeclared", `category ${categoryId} is declared twice`);
-  found.set(categoryId, entry);
+  if (categoryId === SCOPE.id && entry.cite) return problem("facts-undeclared", "scope takes only questions");
+  const group = found.get(categoryId) || [];
+  if (group.length && (entry.cite || group[0].cite)) {
+    return problem("facts-undeclared", `category ${categoryId} takes either questions or a single cite`);
+  }
+  group.push(entry);
+  found.set(categoryId, group);
   return null;
 }
 
 function parseOpenFact(raw, found) {
   const text = String(raw);
   const split = text.indexOf(":");
-  if (split === -1) return problem("facts-undeclared", `a feature question needs a category: ${JSON.stringify(text)}`);
-  const categoryId = text.slice(0, split).trim();
+  const categoryId = split === -1 ? SCOPE.id : text.slice(0, split).trim();
   const question = text.slice(split + 1).trim();
   if (!isConcrete(question, categoryId)) {
     return problem("facts-undeclared", `the question for ${categoryId || "a category"} must name a value, limit or format`);
@@ -240,12 +265,17 @@ function parseQuote(raw, found, request) {
   return take(found, categoryId, { category: categoryId, cite: { kind: "request", text: fragment } });
 }
 
-// One line or fragment settles one category, so a single cite cannot cover
-// the seven at once.
-function reusedCite(entries) {
+// One line or fragment settles one category. Options and answers use the
+// question text as their identity across the whole gate.
+function reusedFact(entries) {
   const used = new Map();
   for (const entry of entries) {
-    if (!entry.cite) continue;
+    if (entry.question) {
+      const key = `question:${entry.question.trim()}`;
+      if (used.has(key)) return problem("facts-undeclared", `each question needs distinct text: ${entry.category} repeats a question of ${used.get(key)}`);
+      used.set(key, entry.category);
+      continue;
+    }
     const key = entry.cite.kind === "path" ? `path:${entry.cite.path}:${entry.cite.line}` : `request:${entry.cite.text.trim()}`;
     if (used.has(key)) {
       return problem("facts-undeclared", `${entry.category} reuses the cite of ${used.get(key)}; each category needs its own line, fragment or question`);
@@ -253,6 +283,15 @@ function reusedCite(entries) {
     used.set(key, entry.category);
   }
   return null;
+}
+
+function finishCoverage(found, categories) {
+  const coverage = [...CATEGORY_IDS, SCOPE.id].flatMap((id) => found.get(id) || []);
+  const reused = reusedFact(coverage);
+  if (reused) return reused;
+  const missing = categories.filter((id) => !found.has(id));
+  if (missing.length > 0) return problem("facts-undeclared", `a feature must cover ${missing.join(", ")}`);
+  return { coverage };
 }
 
 /**
@@ -284,21 +323,17 @@ function coverageOf({ openFacts = [], cites = [], quotes = [], request, readFile
   }
   // A cite already recorded keeps its entry, fingerprint included, so repeating
   // the intent never fingerprints a line that may have changed since (E1.118).
-  for (const [id, entry] of found) {
+  for (const [id, [entry]] of found) {
     const stored = recorded.find((other) => other.category === id);
     if (entry.cite?.kind === "path" && stored?.cite?.kind === "path" && stored.cite.path === entry.cite.path && stored.cite.line === entry.cite.line) {
-      found.set(id, stored);
+      found.set(id, [stored]);
     }
   }
   const joins = (id) => UI_CATEGORY_IDS.includes(id) && !recorded.some((entry) => entry.category === id);
   if (found.size > 0 && [...found.keys()].every(joins)) {
-    for (const entry of recorded) found.set(entry.category, entry);
+    for (const [id, group] of groupCoverage(recorded)) found.set(id, group);
   }
-  const reused = reusedCite(found.values());
-  if (reused) return reused;
-  const missing = categories.filter((id) => !found.has(id));
-  if (missing.length > 0) return problem("facts-undeclared", `a feature must cover ${missing.join(", ")}`);
-  return { coverage: CATEGORY_IDS.filter((id) => found.has(id)).map((id) => found.get(id)) };
+  return finishCoverage(found, categories);
 }
 
 // Stored or resolved coverage: the five core categories always, url-state and
@@ -335,11 +370,8 @@ function storedFacts(coverage) {
     const failed = take(found, entry.category, stored);
     if (failed) return failed;
   }
-  const reused = reusedCite(found.values());
-  if (reused) return reused;
-  const missing = CORE_CATEGORY_IDS.filter((id) => !found.has(id));
-  if (missing.length > 0) return problem("facts-undeclared", `a feature must cover ${missing.join(", ")}`);
-  return { facts: { coverage: CATEGORY_IDS.filter((id) => found.has(id)).map((id) => found.get(id)) } };
+  const result = finishCoverage(found, CORE_CATEGORY_IDS);
+  return result.error ? result : { facts: result };
 }
 
 /**
@@ -468,6 +500,8 @@ module.exports = {
   factsFromCoverage,
   featureCommand,
   featureCoverageHow,
+  featureQuestions,
+  groupCoverage,
   hasLoadError,
   isConcrete,
   lineCount,

@@ -924,18 +924,19 @@ function validateCoverage(coverage, { gate, asking }, fail) {
     return;
   }
   const seen = new Set();
+  const citedCategories = new Set();
+  const texts = new Set();
   let questions = 0;
   for (const entry of coverage) {
-    if (entry == null || !CATEGORY_IDS.includes(entry.category) || seen.has(entry.category)) {
-      fail("facts.coverage must list each feature category once");
+    if (entry == null || (!CATEGORY_IDS.includes(entry.category) && entry.category !== "scope")) {
+      fail("facts.coverage must list known feature categories");
       return;
     }
-    seen.add(entry.category);
     const question = typeof entry.question === "string" && entry.question.trim() !== "";
     const cite = entry.cite;
     const cited = (cite?.kind === "path" && typeof cite.path === "string" && Number.isInteger(cite.line) && cite.line >= 1)
       || (cite?.kind === "request" && typeof cite.text === "string" && cite.text.trim() !== "");
-    if (question === cited) {
+    if (question === cited || (question && cite != null) || (cited && entry.question != null)) {
       fail(`facts.coverage ${entry.category} needs a question or a cite`);
       return;
     }
@@ -944,7 +945,21 @@ function validateCoverage(coverage, { gate, asking }, fail) {
       fail(`facts.coverage ${entry.category} cite sha256 must be 64 hex characters`);
       return;
     }
-    if (question) questions += 1;
+    const id = entry.category;
+    if (citedCategories.has(id) || (cited && (id === "scope" || seen.has(id)))) {
+      fail(`facts.coverage ${id} cannot take this cite or repeat a cited category`);
+      return;
+    }
+    seen.add(id);
+    if (cited) citedCategories.add(id);
+    if (question) {
+      questions += 1;
+      texts.add(entry.question.trim());
+    }
+  }
+  // Older states could use the same text in two different categories.
+  if ((seen.has("scope") || seen.size < coverage.length) && texts.size !== questions) {
+    fail("facts.coverage repeats a question");
   }
   if (questions > 0 && !gate) fail("open facts need the open-facts gate");
   if (questions === 0 && asking) fail("the open-facts gate needs open facts, not only citations");
@@ -1227,7 +1242,7 @@ function riskyFeature(risk) {
 function unaskedRisk(state) {
   const coverage = state?.facts?.coverage;
   if (state?.intent?.kind !== "feature" || !Array.isArray(coverage)) return null;
-  if (coverage.some((entry) => typeof entry?.question === "string")) return null;
+  if (coverage.some((entry) => entry?.category !== "scope" && typeof entry?.question === "string")) return null;
   const risk = riskOf(state);
   return risk?.level === "high" ? risk : null;
 }

@@ -366,3 +366,25 @@ test("[E1.176] only explicit loading diagnostics flag a counterproof", () => {
   ]) assert.ok(hasLoadError([line, ...Array(25).fill("at ...")]), line);
   assert.ok(!hasLoadError(["AssertionError: Cannot find module 'x'", "not ok 1 - ImportError: demo", "# fail 1", "exit 1"]));
 });
+
+test("scope and repeated questions are additional to required coverage (E1.167)", () => {
+  const inputs = ["inputs:Allow 0 pages?", "inputs:Limit totals to 99?"];
+  const scope = ["Include drafts?", "scope:Exports: include CSV?"];
+  const resolve = (openFacts, quotes = []) => resolveFeatureCoverage({ categories: ["inputs"], openFacts, quotes, request: REQUEST });
+  const result = resolve([...scope, ...inputs]);
+  assert.deepStrictEqual(result.coverage, [
+    { category: "inputs", question: "Allow 0 pages?" }, { category: "inputs", question: "Limit totals to 99?" },
+    { category: "scope", question: "Include drafts?" }, { category: "scope", question: "Exports: include CSV?" },
+  ]);
+  assert.match(resolve(scope).error.message, /must cover inputs/);
+  for (const extra of [inputs[0], "Allow 0 pages?", "copy:Allow 0 pages?", "unknown:Allow 1 page?", "scope:¿alcance?", "inputs:", ""]) {
+    assert.strictEqual(resolve([...inputs, extra]).error.code, "facts-undeclared", extra);
+  }
+  for (const category of ["inputs", "scope"]) {
+    assert.strictEqual(resolve(inputs, [`${category}=${REQUEST}`]).error.code, "facts-undeclared");
+  }
+  const recorded = [...result.coverage, ...citedCoverage().filter(entry => CORE_CATEGORY_IDS.slice(1).includes(entry.category))];
+  const joined = resolveFeatureCoverage({ recorded, openFacts: ["url-state:Include page 1?", "accessibility:Label page 1?"] });
+  assert.deepStrictEqual(joined.coverage.filter(entry => ["inputs", "scope"].includes(entry.category)), result.coverage);
+  assert.deepStrictEqual(factsFromCoverage(joined.coverage).facts.coverage, joined.coverage);
+});

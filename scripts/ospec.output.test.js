@@ -796,8 +796,7 @@ test("[REQ-idd-018] the next of a new change prints the categories of the projec
   assert.ok(text.includes(`feature: ${next.feature.command}\n`), text);
   assert.match(text, /left out: url-state, accessibility \(only a change that touches a UI file covers them; a --path with a UI file adds them\)/);
 
-  // The idd-7 refusals: no category, a category of its own, one twice and the
-  // plain form; each prints the template next gave before failing.
+  // Neither scope alone nor two inputs cover the remaining categories.
   for (const facts of [
     ["--open-fact", "¿Qué prioridad recibe una tarea creada sin --priority?"],
     ["--open-fact", "Base del porcentaje:¿se aplica sobre 100 o sobre el subtotal?"],
@@ -1065,4 +1064,42 @@ test("[REQ-idd-014] a refactor baseline guides the edit and recheck before sugge
   assert.match(next().how, /edited tree/);
   const verified = chain(root, "check", ...args);
   assert.strictEqual(verified.json.next.next_step.command, "ospec close --change fix-test");
+});
+
+test("[REQ-idd-018] two inputs and a scope question keep independent options and answers in change.md (E1.167)", (t) => {
+  const root = totalsProject(t);
+  const questions = ["Allow 0 pages?", "Limit totals to 99?", "Include draft pages?"];
+  const scopeOnly = ospec(root, ...TOTALS, ...README_CITES, "--open-fact", questions[2], "--security", "--json");
+  assert.match(scopeOnly.json.error.message, /must ask at least one category/);
+  const intent = [...TOTALS, ...README_CITES.slice(2), "--decision", "Count pages at render time.",
+    "--open-fact", `inputs:${questions[0]}`, "--open-fact", questions[2], "--open-fact", `inputs:${questions[1]}`];
+  const options = (key, label) => ["--option", `${key}=${label}: preferred`, "--option", `${key}=Other: fallback`];
+  writeFile(root, ".ospec/turns", "1\n");
+  for (const key of ["inputs", "inputs.0", "inputs.3", "1"]) {
+    assert.strictEqual(ospec(root, ...intent, ...options(key, "Allow"), "--json").json.error.code, "options-invalid");
+  }
+  const first = ospec(root, ...intent, ...options("scope", "Include"), ...options("inputs.1", "Allow"), "--json");
+  assert.strictEqual(first.code, 0, first.stdout);
+  const next = () => ospec(root, "next", "--change", "add-totals", "--json").json;
+  const { pending_decision, next_step } = next();
+  assert.deepStrictEqual(pending_decision.questions, questions);
+  assert.match(next_step.how, /--open-fact "scope:Include draft pages\?" .*--option inputs\.2=/);
+  assert.doesNotMatch(next_step.how, /--option (inputs\.1|scope)=/);
+  const fill = () => ospec(root, ...intent, ...options("inputs.2", "Limit"), "--json").json;
+  assert.strictEqual(fill().changed, true);
+  assert.strictEqual(fill().changed, false);
+  const labels = ["Allow", "Limit", "Include"];
+  assert.deepStrictEqual(next().pending_decision.options.map(entry => entry.options[0].label), labels);
+
+  writeFile(root, ".ospec/auto/run-1/run.json", JSON.stringify({ schema: "ospec-auto-run/v1", id: "run-1", status: "running",
+    pid: process.pid, current: 0, items: [{ text: TOTALS.at(-1), status: "running" }] }));
+  writeFile(root, ".ospec/turns", "2\n");
+  const resolved = ospecWith({ ...process.env, OSPEC_AUTO_RUN: "run-1" }, root, "record", "gate", "--change", "add-totals",
+    "--gate", "open-facts", "--resolve", "--source", "delegated", "--json");
+  assert.strictEqual(resolved.code, 0, resolved.stdout);
+  const answers = questions.map((question, index) => `${question} → ${labels[index]}: preferred`);
+  assert.strictEqual(stateOf(root, "add-totals").gates[0].answer, answers.join("\n"));
+  const doc = fs.readFileSync(path.join(root, "idd/add-totals/change.md"), "utf8");
+  assert.ok(doc.includes(answers.map(line => `> ${line}`).join("\n")), doc);
+  assert.strictEqual(fill().changed, false);
 });

@@ -1704,3 +1704,25 @@ test("validation accepts the times only as ISO 8601 UTC timestamps of a request 
   assert.strictEqual(broken((s) => { s.gates.push({ id: "irreversible-operation", status: "resolved", answer: "yes", source: "user", resolved_at: AT }); }), true);
   assert.strictEqual(broken((s) => { s.retracted = [{ id: "multi-unit-or-decision", reason: "r", source: "declaration", retract_reason: "x", resolved_at: AT }]; }), false, "a retraction without the user's answer has no answer time");
 });
+
+test("a repeated intent keeps the full ordered group, even when UI categories join (E1.167)", () => {
+  const { citedCoverage, UI_CATEGORY_IDS } = require("./idd-facts.js");
+  const inputs = ["Allow 0 pages?", "Limit totals to 99?"].map(question => ({ category: "inputs", question }));
+  const scope = { category: "scope", question: "Include drafts?" };
+  const rest = citedCoverage().slice(1);
+  const core = rest.filter(entry => !UI_CATEGORY_IDS.includes(entry.category));
+  const open = recordIntent(null, { ...FEATURE, coverage: [...inputs, ...core, scope] }).state;
+  const answered = recordGate(open, { id: "open-facts", action: "resolve", answer: "Yes to all three.", source: "user" }).state;
+  const joined = recordIntent(answered, { ...FEATURE, coverage: [...inputs, ...rest, scope] }).state;
+  assertValid(joined);
+  assert.deepStrictEqual(joined.gates, answered.gates);
+  for (const changed of [inputs.slice(1), [...inputs].reverse(), [...inputs, { category: "inputs", question: "Count 5 more?" }]]) {
+    assertCode(() => recordIntent(answered, { ...FEATURE, coverage: [...changed, ...rest, scope] }), "intent-conflict");
+  }
+  const cited = recordIntent(null, { ...FEATURE, coverage: citedCoverage() }).state;
+  assertCode(() => recordIntent(cited, { ...FEATURE, coverage: [...citedCoverage(), scope] }), "intent-conflict");
+  const risky = recordSignal(cited, { id: "public-contract", reason: "API change", source: "declaration" }).state;
+  const asked = recordIntent(risky, { ...FEATURE, coverage: [...inputs, ...rest] }).state;
+  assertValid(asked);
+  assert.strictEqual(unaskedRisk(asked), null);
+});
