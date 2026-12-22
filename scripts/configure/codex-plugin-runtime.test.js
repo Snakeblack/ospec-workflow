@@ -114,12 +114,12 @@ test("a blocked review waits for a decision without losing the obligation or nud
   assert.equal(await stopNudge({ workspace, input: {}, env: {}, entries }), null);
 });
 
-const { removeInstalled } = require("./codex-marketplace-smoke.js");
+const { removeInstalled, withCleanup } = require("./codex-marketplace-smoke.js");
 
-test("Windows smoke removal retries once after confirming the same active version", () => {
+test("Windows smoke removal retries after confirming the same active version each time", () => {
   const entry = { version: "1.0", enabled: true };
   const denied = "failed to detach plugin cache entry: Access is denied. (os error 5)";
-  function attempt({ platform = "win32", stderr = denied, entries = [entry], lockedUntil = 1000 } = {}) {
+  function attempt({ platform = "win32", stderr = denied, entries = [entry], lockedUntil = 1000, changedAt = 1000 } = {}) {
     const events = [];
     let elapsed = 0;
     const failure = Object.assign(new Error(denied), { stderr });
@@ -130,7 +130,7 @@ test("Windows smoke removal retries once after confirming the same active versio
     };
     const installed = () => {
       events.push("list");
-      return elapsed < 1000 ? [entry] : entries;
+      return elapsed < changedAt ? [entry] : entries;
     };
     const wait = ms => {
       events.push(ms);
@@ -145,9 +145,12 @@ test("Windows smoke removal retries once after confirming the same active versio
   const retry = attempt();
   retry.run();
   assert.deepEqual(retry.events, ["remove", 1000, "list", "remove"]);
+  const delayed = attempt({ lockedUntil: 3000 });
+  delayed.run();
+  assert.deepEqual(delayed.events, [...retry.events, 2000, "list", "remove"]);
   const persistent = attempt({ lockedUntil: Infinity });
   assert.throws(persistent.run, error => error === persistent.failure);
-  assert.deepEqual(persistent.events, retry.events);
+  assert.deepEqual(persistent.events, [...delayed.events, 4000, "list", "remove", 8000, "list", "remove"]);
   for (const options of [{ platform: "linux" }, { stderr: "other (os error 5)" }, { stderr: denied.replace("5", "50") }]) {
     const result = attempt(options);
     assert.throws(result.run, error => error === result.failure);
@@ -157,5 +160,17 @@ test("Windows smoke removal retries once after confirming the same active versio
     const result = attempt({ entries });
     assert.throws(result.run, error => error === result.failure);
     assert.deepEqual(result.events, ["remove", 1000, "list"]);
+    const later = attempt({ entries, lockedUntil: Infinity, changedAt: 3000 });
+    assert.throws(later.run, error => error === later.failure);
+    assert.deepEqual(later.events, [...retry.events, 2000, "list"]);
   }
+});
+test("Smoke cleanup preserves both failures and still reports cleanup-only failures", () => {
+  const removal = new Error("detach failed");
+  const cleanup = new Error("EBUSY");
+  const fail = () => { throw removal; };
+  const clean = () => { throw cleanup; };
+  assert.throws(() => withCleanup(fail, clean), error => error.errors?.[0] === removal && error.errors[1] === cleanup);
+  assert.throws(() => withCleanup(fail, () => {}), error => error === removal);
+  assert.throws(() => withCleanup(() => {}, clean), error => error === cleanup);
 });
