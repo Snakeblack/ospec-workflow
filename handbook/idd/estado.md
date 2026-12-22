@@ -37,11 +37,25 @@ flowchart LR
 ## state.yaml: solo lo escribe el CLI
 
 - Es JSON válido (YAML 1.2) con `schema: idd-state/v1`. El modelo no lo edita nunca.
-- Guarda `change`, `mode`, `status` (`open` o `closed`), `intent` (tipo, resumen y criterio de aceptación), `facts` (preguntas abiertas), `assumptions`, `signals`, `obligations`, `gates`, `evidence` y, cuando aplica, `base`, `plan`, `runs`, `reviews`, `advisory_corrections` (la corrección de avisos de una revisión aprobada), `impacts` y `closed_at`.
-- `base` es el commit `HEAD` en el momento de abrir el cambio. No se mueve después.
+- Guarda `change`, `mode`, `status` (`open`, `closed` o `abandoned`), `intent` (tipo, resumen y criterio de aceptación), `facts` (preguntas abiertas), `assumptions`, `signals`, `obligations`, `gates`, `evidence` y, cuando aplica, `base`, `plan`, `runs`, `reviews`, `advisory_corrections` (la corrección de avisos de una revisión aprobada), `impacts` y `closed_at`.
+- `base` es el commit `HEAD` en el momento de abrir el cambio. Si se integró otro cambio después de abrirlo, [mover la base](/handbook/idd/flujo-idd.md#cuando-otro-cambio-entra-detrás-de-la-apertura) con `ospec record base` requiere tu respuesta al gate `base-moved`.
 - Cada escritura va bajo un lock y reemplaza el fichero de forma atómica. Un `record` repetido que no cambia nada deja el fichero byte a byte igual.
 - Si una escritura se interrumpe, el último estado válido sigue legible. Si solo queda `state.yaml.bak`, `ospec doctor` lo señala y recomienda `ospec status`.
 - La evidencia no se escribe a mano: `ospec record` no acepta evidencia, y solo los comandos que observan una ejecución (`ospec run`, `ospec check`, `ospec review`) la registran.
+
+## Pausar y retomar un cambio
+
+Para dejar un cambio interactivo a la espera, pide al agente que lo pause. Puedes consultar el motivo en otra sesión y seguir cuando tengas la respuesta.
+
+```sh
+ospec pause --change precio-negativo --reason "Esperando la regla de redondeo"
+ospec status
+ospec next --change precio-negativo
+```
+
+El cambio sigue abierto con `pause_reason`. Puedes ejecutar comprobaciones manuales sin levantar la pausa. Cuando quieras continuar, usa `ospec resume --change precio-negativo` y consulta de nuevo `ospec next --change precio-negativo`. Reanudar conserva las obligaciones y las decisiones pendientes.
+
+Si lo que se interrumpió fue una cola, consulta `ospec auto status` y sigue las indicaciones de [ejecución automática](/handbook/idd/flujo-idd.md#varios-cambios-seguidos-ospec-auto). El comando para continuar la cola es `ospec auto resume`.
 
 ## change.md: plan, decisiones y palabras del usuario
 

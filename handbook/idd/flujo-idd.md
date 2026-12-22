@@ -9,6 +9,16 @@ sidebar:
 
 ---
 
+## Una petición, una unidad o una cola
+
+| Situación | Quién hace qué |
+| --- | --- |
+| Pides corregir un fallo | La sesión principal acuerda qué debe pasar, registra la intención y sigue el paso que devuelve `ospec next`. Puedes [pausar el cambio](/handbook/idd/estado.md#pausar-y-retomar-un-cambio) y retomarlo en otro chat. |
+| Un cambio necesita varias unidades | El agente declara el reparto antes de construir. Si el CLI pide [delegar](/handbook/agentes/catalogo.md#el-worker-que-construye), cada trabajador recibe sus rutas. La sesión principal comprueba el retorno antes de pasar a la siguiente unidad. Hay un solo cierre. |
+| Autorizas varias peticiones en orden | `ospec auto` abre una sesión sin interfaz por petición. Cada cambio tiene su propia evidencia, cierre y commit. |
+
+La delegación decide **quién construye** dentro de un cambio. La cola decide **qué cambio empieza después**. Puedes usar una sin la otra.
+
 ## Los seis pasos
 
 ```mermaid
@@ -137,13 +147,13 @@ El agente lo pide solo cuando tú decides abandonar el cambio, nunca para saltar
 
 ### Quién responde
 
-Solo una respuesta explícita tuya resuelve un gate. El agente la registra con tus palabras:
+En modo interactivo, cada gate requiere tu respuesta explícita. Si respondes en el chat, el agente registra tus palabras.
 
 ```sh
 ospec record gate --change <id> --gate <gate> --resolve --answer "<tus palabras>" --source user
 ```
 
-`--source` vale `user`, o `user-unverified` si la respuesta le llegó reenviada. El CLI no puede comprobar quién respondió, pero pone una valla: el hook de fin de turno cuenta los turnos en `.ospec/turns`, y una respuesta registrada como `user` sin que haya terminado ningún turno desde que se abrió el gate queda como `user-unverified`, con un aviso en `record` y en `close`. En un `git worktree`, el CLI suma la cuenta del worktree y la del repositorio principal, donde cuenta una sesión que sigue en el proyecto. No bloquea, pero deja constancia. Por eso el agente abre el gate, pregunta terminando su turno y registra la respuesta en el turno siguiente. El primer gate de un repositorio se abre antes de que exista `.ospec/turns` y cuenta desde 0: su respuesta queda `user` en cuanto ha terminado un turno. La respuesta del usuario que retira una señal (`record retract --answer`, que `next` ofrece junto a la obligación que deriva) pasa por la misma valla, contando desde el turno en que se registró la señal.
+El diálogo del mod de Claude registra la elección como `user-dialog`. En el chat, `--source` vale `user`, o `user-unverified` si la respuesta le llegó reenviada. El CLI no puede comprobar quién respondió, pero pone una valla: el hook de fin de turno cuenta los turnos en `.ospec/turns`, y una respuesta registrada como `user` sin que haya terminado ningún turno desde que se abrió el gate queda como `user-unverified`, con un aviso en `record` y en `close`. En un `git worktree`, el CLI suma la cuenta del worktree y la del repositorio principal, donde cuenta una sesión que sigue en el proyecto. No bloquea, pero deja constancia. Por eso el agente abre el gate, pregunta terminando su turno y registra la respuesta en el turno siguiente. El primer gate de un repositorio se abre antes de que exista `.ospec/turns` y cuenta desde 0: su respuesta queda `user` en cuanto ha terminado un turno. La respuesta del usuario que retira una señal (`record retract --answer`, que `next` ofrece junto a la obligación que deriva) pasa por la misma valla, contando desde el turno en que se registró la señal.
 
 Cada pregunta que el agente te hace llega con sus opciones: de 2 a 4, la recomendada primero y cada una con su porqué. Las da al preguntar: una pregunta abierta, con `--option <n>="<etiqueta>: <porqué>"` en `ospec record intent` (o `--option <categoría>=...` en una feature), y su propia pregunta, con `--option "<etiqueta>: <porqué>"` en `ospec record gate --gate user-decision --open`. `next` las muestra en `pending_decision.options`, y el chat, el diálogo del mod y `ospec auto` leen las mismas. Tu respuesta queda como la opción que eliges, `<pregunta> → <etiqueta>: <porqué>`, o con tus palabras; un sí o un no sueltos no eligen ninguna opción y el CLI los rechaza con `bare-yes-no`, también «claro», «de acuerdo» o «sí, claro», salvo que sean la etiqueta de una de ellas. Una pregunta sin opciones no bloquea: `record` avisa y `next` da la orden que se las da; en `ospec auto`, la sesión tiene un turno para darlas antes de que la ejecución responda.
 
@@ -159,11 +169,11 @@ Con el mod opcional `ospec-workflow-mod` de Claude Code, en una sesión de Linux
 
 ```sh
 git switch -c feat/lote
-ospec auto start --item "Haz el ítem E1.109 del roadmap" --item "Arregla el paginado de la lista"
+ospec auto start --host codex --item "Rechaza las páginas negativas" --item "Documenta los límites de paginación"
 ```
 
 - **Antes de empezar** exige una rama que no sea la de por defecto, el árbol limpio, ningún cambio abierto y los checks de `idd/config.yaml` en verde.
-- **Tras cada turno** lee el disco, no lo que dice la sesión. Responde `open-facts` con la opción recomendada de cada pregunta (fuente `delegated`) y para en cualquier otro gate, o en `open-facts` si a una pregunta le faltan opciones.
+- **Tras cada turno** lee el disco, no lo que dice la sesión. Responde `open-facts` con la opción recomendada de cada pregunta (fuente `delegated`) y para en cualquier otro gate. Si faltan opciones, da a la sesión un turno para completarlas. Si siguen faltando, se bloquea.
 - **Cuando `ospec close` archiva el cambio**, hace el commit con tus hooks de git y pasa a la siguiente petición. No hace push, ni PR, ni release. El encargo pide a la sesión que antes registre el mensaje de commit con `ospec record commit-message`, y el commit lleva ese asunto y ese cuerpo, que el CLI valida al registrarlos ([Entrega](/handbook/idd/entrega.md)); sin mensaje registrado, el commit es `<tipo>: <resumen>`, con el tipo que da el kind del cambio y el resumen de su intent.
 - **Aplica la misma política de permisos en cada host** cuyos hooks de ospec corren: lo denegado nunca corre; una orden crítica (las reglas `ask` de ospec, leer o escribir un secreto, un commit en la rama por defecto) no corre sola, y al terminar el turno la ejecución para como `blocked at permission` con cada orden y su motivo; lo que solo avisa deja su aviso, y el resto lo deciden los permisos del host. `.ospec/auto/<ejecución>/permission-block.json` guarda cada orden completa antes de aprobarla.
 - **Dice a la sesión sus topes:** el encargo de cada petición termina con los turnos que le quedan, contando el que empieza, y lo que queda del tope de gasto, si pusiste uno; cada mensaje que escribe el propio conductor lo repite al final. Tras un turno cortado por un tope de tiempo o un error del host, le dice cuál de los dos fue y que ejecute `ospec next` antes de seguir.

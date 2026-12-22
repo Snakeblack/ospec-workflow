@@ -60,6 +60,10 @@ Con eso la sesión principal abre el cambio con `ospec record intent` y te pregu
 
 Con `delegation: auto` en `idd/config.yaml`, `ospec next` devuelve un bloque `delegation` y la sesión principal entrega la construcción al agente `idd-worker`. El worker recibe solo el id del cambio, sigue la misma skill `idd` y registra la evidencia con `ospec run` y `ospec check`, pero gasta su propia ventana de contexto. Lo decide el CLI: no hay pregunta en cada cambio, y los cambios `docs` se construyen en la sesión principal.
 
+Antes de delegar, la sesión principal registra `ospec record worker-start --change <id>`. Si hay varias unidades, reparte los archivos con `--groups` y elige una con `--unit`, empezando en 1. Cada ruta pertenece a una sola unidad. El código y sus pruebas van juntos. El CLI guarda el árbol inicial y las rutas permitidas para que el trabajador pueda consultarlas con `ospec next` incluso si cambia de sesión.
+
+Al recibir el trabajo, la sesión principal ejecuta `ospec record worker-return --change <id>`. El CLI compara el árbol con la instantánea inicial, incluyendo los dos extremos de un renombrado. Por ejemplo, si el trabajador de paginación también modifica el instalador, el retorno se bloquea y muestra esa ruta. Las ediciones se conservan para que puedas decidir cómo proceder. Este control detecta el desvío al volver, después de la escritura.
+
 La sesión principal conserva la intención, los hechos abiertos, los gates, la revisión de confianza, el cierre y la entrega. El worker no pregunta al usuario, no resuelve gates, no revisa, no cierra y no hace commits; se para ante cualquiera de esos pasos y devuelve unas líneas con su estado. Lo que cuenta es lo que dice después `ospec next`, no ese resumen. Sin `delegation`, o en una herramienta sin subagentes, todo se construye en la sesión principal.
 
 ---
