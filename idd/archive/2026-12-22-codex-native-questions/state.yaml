@@ -1,0 +1,340 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-native-questions",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa codex-native-questions como primer cambio. El usuario quiere el selector nativo de Codex en IDD. Prioriza para aclaraciones interactivas permitidas la herramienta disponible request_user_input o functions.request_user_input_async según esquema real, opciones recomendadas primero y texto libre, esperando respuesta explícita, con alternativa por chat. Preserva garantías y reserva para el siguiente cambio la procedencia de respuestas en gates. Corrige docs/roadmaps/targets/target-codex.md. Añade este punto y codex-gate-answers al roadmap. Sigue y actualiza docs/roadmaps/harness-evolution.md, incluye pruebas y documentación. Solo este cambio IDD. Sin publicación ni actualización del plugin, se hará al final del lote.",
+    "requested_at": "2026-12-22T01:16:47.273Z",
+    "kind": "feature",
+    "summary": "Priorizar el selector nativo de Codex en las aclaraciones interactivas permitidas de IDD",
+    "acceptance": "La skill IDD que recibe Codex, incluido Marketplace, elige la herramienta expuesta y permitida con su esquema real, permite texto libre, recomienda primero y espera respuesta explícita o pregunta por chat. Las pruebas conservan gates, fin de turno, auto y los demás destinos. Documentar E1.208 y dejar E1.209 codex-gate-answers siguiente."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "request_user_input o functions.request_user_input_async según esquema real"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "esperando respuesta explícita"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "reserva para el siguiente cambio la procedencia de respuestas en gates"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "opciones recomendadas primero y texto libre"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "con alternativa por chat"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/roadmaps/targets/target-codex.md",
+      "docs/target-capabilities.md",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/idd-protocol.test.js",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/target-profiles/codex.js",
+      "scripts/lib/target-transform.js",
+      "skills/idd/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Aplicar la preferencia en la skill IDD emitida para Codex en el hilo principal, solo fuera de gates, aprobaciones y ejecución automática. Mantener el chat y esperar el mensaje del usuario incluso cuando la llamada asíncrona ya haya vuelto."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1680
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1680
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components generator, skills: ADR 0001, 0003, 0006, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1680
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La skill común se genera con el protocolo de preguntas del perfil Codex en ambas distribuciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La instrucción solo elige el canal de una aclaración permitida. El CLI decide gates, obligaciones y cierre."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "none",
+      "reason": "No se consulta la memoria para preguntar ni acreditar respuestas."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La transformación usa texto del perfil sin descargas ni dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "El canal de preguntas no interviene en la selección ni en el vocabulario de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Se conservan los perfiles y el reparto de roles. Solo pregunta la sesión principal."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El chat sigue disponible sin herramienta nativa, sin consultas de red ni memoria adicionales."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Se comprueba el protocolo generado para los siete destinos y el paquete de Marketplace. Solo Codex recibe esta preferencia."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La skill generada solo orienta el canal para preguntas permitidas y remite a ospec next. Las reglas de gates y el cálculo de obligaciones permanecen en el CLI.",
+      "recorded_at": "2026-12-22T01:20:12.203Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "La transformación de la skill usa únicamente datos locales del perfil y mantiene el chat sin depender de herramientas opcionales. No cambia el código de next, check, close ni hooks, ni se añaden llamadas de red o memoria.",
+      "recorded_at": "2026-12-22T01:20:12.557Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-22T01:23:51.077Z",
+      "detail": {
+        "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T01:23:51.077Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 none",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-22T01:24:02.660Z"
+    }
+  ],
+  "base": "f6863398f1cf3cda150728984da0e304e4ef9b16",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7e8e172954665a6caa0c8da7ce83c2964196e32ffa429d6530040be379df7eeb",
+      "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+      "recorded_at": "2026-12-22T01:23:51.077Z",
+      "tests": 5707,
+      "tests_passed": 5701,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:934920e80359e769d9239972466b198359a06ae1312b7bb5ee370e5eeba1ab61",
+      "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+      "recorded_at": "2026-12-22T01:23:51.077Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2ff6ce7e26a610a56494b430688a4debb1de917da6cd9af6b1afce750f9db7d6",
+      "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+      "recorded_at": "2026-12-22T01:23:51.077Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+      "recorded_at": "2026-12-22T01:23:51.077Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8d444232a63146e165255fffb30c28a493759908a300e34692d180c349050a9e",
+      "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+      "recorded_at": "2026-12-22T01:23:51.077Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:475715e4e5ba0cd9bd19b462f178c5bc4dd4ad315648bc6653dae64100cd3d21",
+      "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+      "recorded_at": "2026-12-22T01:23:51.077Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:65354e1a4aa53327067fd267b8a141b9146099c41e5f1bd203aba9bd0106641b",
+      "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+      "recorded_at": "2026-12-22T01:23:51.077Z",
+      "tests": 98,
+      "tests_passed": 98,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1dcdd7a01d6128be63c46e11e2f4f5dbc93de5a4e5c8f97cde6f549953206cbb",
+      "tree": "sha256:b78d2d5d973224318d0288b3ead271667d66c4053eb29e94a050d0117ae4fb0d",
+      "recorded_at": "2026-12-22T01:23:51.077Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(codex): priorizar el selector nativo en las aclaraciones de IDD",
+    "body": "La sesión de Codex puede ofrecer preguntas estructuradas. La skill elige el canal permitido, admite texto libre y espera una respuesta explícita. Las pruebas cubren los siete destinos y Marketplace. Se conserva el fin de turno de los gates."
+  },
+  "closed_at": "2026-12-22T01:24:02.660Z"
+}

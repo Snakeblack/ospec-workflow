@@ -84,6 +84,15 @@ for (const target of Object.keys(ROUTERS)) {
     assert.ok(protocol, `${target}: ${PROTOCOL(target)} missing`);
     assert.ok(protocolBytes(protocol) <= MAX_PROTOCOL_BYTES, `${target}: protocol over 12 KB (${protocolBytes(protocol)} B)`);
     assert.doesNotMatch(protocol, /\{\{[a-z-]+\}\}/, `${target}: unresolved placeholder`);
+    const text = protocol.replace(/\s+/g, " ");
+    if (target === "codex") {
+      assert.match(text, /Main thread only, for interactive clarifications outside gates, approvals and `ospec auto`/);
+      assert.match(text, /prefer `request_user_input` or `functions\.request_user_input_async` if exposed and allowed for this question in this mode/);
+      assert.match(text, /Follow its schema, recommended option first, allow free text/);
+      assert.match(text, /Otherwise ask in chat\. Wait for an explicit user reply\. Neither preselection nor async return counts/);
+    } else {
+      assert.doesNotMatch(text, /request_user_input/, target);
+    }
 
     // E1.45 (B5): one word, the shim beside the runtime, never `node "<path>"`.
     const cli = target === "claude" ? "${CLAUDE_SKILL_DIR}/../../bin/ospec" : `${RUNTIME_DIR_MARKER}/bin/ospec`;

@@ -54,7 +54,11 @@ test("the release catalogs coexist and Codex gets just the Codex protocol and pu
     const event = command.split(" ").at(-1);
     assert.equal(commandWindows, '& "${PLUGIN_ROOT}\\bin\\node.exe" "${PLUGIN_ROOT}\\codex-plugin-runtime.js" ' + event);
   }
-  assert.ok(fs.existsSync(path.join(root, "skills/idd/SKILL.md")));
+  const protocol = read(path.join(root, "skills/idd/SKILL.md")).replace(/\s+/g, " ");
+  assert.match(protocol, /prefer `request_user_input` or `functions\.request_user_input_async`/);
+  assert.match(protocol, /Otherwise ask in chat\. Wait for an explicit user reply/);
+  assert.match(protocol, /end your turn with the questions, not a question tool/);
+  assert.doesNotMatch(protocol, /\{\{[a-z-]+\}\}/);
   assert.doesNotMatch(manifest.description, /sdd|openspec/i);
   assert.doesNotMatch(read(path.join(root, "AGENTS.md")), /sdd/i);
   for (const file of fs.readdirSync(path.join(root, "skills"), { recursive: true })) {

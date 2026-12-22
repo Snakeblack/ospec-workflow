@@ -35,6 +35,7 @@ says. It also covers a change across several services or repositories.
   Manual checks preserve the pause. Follow `next` on resume.
   Automatic runs use `ospec auto resume`.
 
+{{idd-questions}}
 ## Rules
 
 1. Run `ospec next`, then read the code the request touches and list its open

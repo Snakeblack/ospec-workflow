@@ -214,6 +214,7 @@ const IDD_ENTRY = "{{idd-entry}}";
 // skill, which a new project runs before its first IDD change.
 const FOUNDATION_ENTRY = "{{foundation-entry}}";
 const OSPEC_CLI = "{{ospec-cli}}";
+const IDD_QUESTIONS = /^\{\{idd-questions\}\}(\r?\n)/m;
 const RUNTIME_DIR_MARKER = "__OSPEC_RUNTIME_DIR__";
 
 function resolveIddProtocol(files, profile) {
@@ -226,7 +227,11 @@ function resolveIddProtocol(files, profile) {
     if (isRulesFile(file.path) && (content.includes(IDD_ENTRY) || content.includes(FOUNDATION_ENTRY))) {
       return { ...file, content: content.split(IDD_ENTRY).join(entry).split(FOUNDATION_ENTRY).join(foundationEntry) };
     }
-    if (file.path.startsWith("skills/") && content.includes(OSPEC_CLI)) return { ...file, content: content.split(OSPEC_CLI).join(cli) };
+    if (file.path.startsWith("skills/") && content.includes(OSPEC_CLI)) {
+      const body = content.replace(IDD_QUESTIONS, (_, eol) =>
+        idd.questions ? idd.questions.join(eol) + eol + eol : "");
+      return { ...file, content: body.split(OSPEC_CLI).join(cli) };
+    }
     return file;
   });
 }

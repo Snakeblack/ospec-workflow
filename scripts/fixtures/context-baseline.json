@@ -87,12 +87,12 @@
       "skills_installed": 33,
       "skills_listed": 27,
       "skill_listing_bytes": 4478,
-      "idd_protocol_bytes": 11272,
-      "default_flow_bytes": 14668,
-      "memory_flow_bytes": 17616,
+      "idd_protocol_bytes": 11652,
+      "default_flow_bytes": 15048,
+      "memory_flow_bytes": 17996,
       "agent_read_bytes": {
         "idd-explorer": 2647,
-        "idd-worker": 13991,
+        "idd-worker": 14371,
         "review-change": 4797,
         "review-correction": 6197,
         "review-efficiency": 14589,
@@ -1379,6 +1379,50 @@
         ]
       },
       "reason": "Codex exige referencias por comprobación y separa las obligaciones de las rutas leídas."
+    },
+    {
+      "version": "2.225.1",
+      "metric": "idd_protocol_bytes",
+      "targets": {
+        "codex": [
+          11272,
+          11652
+        ]
+      },
+      "reason": "E1.208 añade a la skill IDD de Codex el selector nativo y la espera de respuesta explícita."
+    },
+    {
+      "version": "2.225.1",
+      "metric": "default_flow_bytes",
+      "targets": {
+        "codex": [
+          14668,
+          15048
+        ]
+      },
+      "reason": "E1.208 incorpora las instrucciones de preguntas en el protocolo de Codex sin ampliar el router."
+    },
+    {
+      "version": "2.225.1",
+      "metric": "memory_flow_bytes",
+      "targets": {
+        "codex": [
+          17616,
+          17996
+        ]
+      },
+      "reason": "E1.208 suma el mismo texto del protocolo de Codex al flujo con memoria."
+    },
+    {
+      "version": "2.225.1",
+      "metric": "agent_read_bytes.idd-worker",
+      "targets": {
+        "codex": [
+          13991,
+          14371
+        ]
+      },
+      "reason": "E1.208 cuenta la skill IDD que lee el worker de Codex aunque solo la sesión principal pregunta."
     }
   ]
 }

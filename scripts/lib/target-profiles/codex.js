@@ -60,6 +60,16 @@ module.exports = {
   // the orchestrator, which is a skill loaded only on entering SDD.
   rules: { strategy: "inline-into-orchestrator", globalFile: "AGENTS.md" },
 
+  idd: {
+    questions: [
+      "Main thread only, for interactive clarifications outside gates, approvals and",
+      "`ospec auto`: prefer `request_user_input` or `functions.request_user_input_async`",
+      "if exposed and allowed for this question in this mode. Follow its schema,",
+      "recommended option first, allow free text. Otherwise ask in chat. Wait for an",
+      "explicit user reply. Neither preselection nor async return counts.",
+    ],
+  },
+
   orchestrator: {
     agent: "sdd-orchestrator",
     emitAs: "skill",

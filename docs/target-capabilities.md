@@ -12,7 +12,7 @@ Fuente de mapeo de tools: `scripts/lib/target-profiles/*.js` (`toolMap`).
 
 | Capacidad | claude (Claude Code) | vscode (Copilot Chat) | github-copilot (CLI) | opencode | codex | cursor | antigravity (`agy 1.5+`) |
 |---|---|---|---|---|---|---|---|
-| Preguntas estructuradas | `AskUserQuestion` | `vscode/askQuestions` | `ask_user` | `question` | chat gate (degrade) | chat gate (degrade) | `ask_question` |
+| Preguntas estructuradas | `AskUserQuestion` | `vscode/askQuestions` | `ask_user` | `question` | [Selector nativo si la sesión lo permite](roadmaps/targets/target-codex.md) o chat | chat gate (degrade) | `ask_question` |
 | Sub-agentes delegados | ✅ (`Task`/agents) | ✅ (`agent`) | parcial (sesión única) | ✅ (`task`) | ✅ (spawn) | ✅ (`Task`) | ✅ (`invoke_subagent`) |
 | Sub-agentes en paralelo | ✅ | ❌ (secuencial) | ❌ | ❌ | ❌ | parcial (Task async) | ✅ (`invoke_subagent` / `run_workflow`) |
 | Background tasks | ✅ (`run_in_background`) | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ (`invoke_subagent` / `run_command`) |
@@ -20,6 +20,14 @@ Fuente de mapeo de tools: `scripts/lib/target-profiles/*.js` (`toolMap`).
 | Modelo por tier ([E4.12](model-routing.md)) | alias de `models.yaml` o el del usuario | el del usuario; sin él, hereda | el del usuario; sin él, hereda | el del usuario; sin él, hereda | Marketplace IDD elige por tarea. La instalación nativa usa el del usuario con el effort del tier y, sin él, hereda (fijar `--model` fija techo además de suelo) | el del usuario; sin él, hereda (`inherit`) | alias de tier de `models.yaml` (`inherit` en `premium`/`default`, `flash` en `cheap`) o del usuario, también uno nuevo; un ID concreto omite `model` y hereda (fijar `--model` fija techo además de suelo) |
 | Modelo y effort al lanzar un agente ([REQ-idd-036](model-routing.md)) | los dos: `model` y `effort` de `Agent` mandan sobre el frontmatter (verificado en vivo en 2.1.346: `probe-opus` con `model: opus`/`effort: high` invocada con `model: haiku`/`effort: low` resolvió `claude-haiku-5-5` con 0 llamadas a `opus`) | solo el modelo: `model` de `runSubagent`, por encima del del agente; sin effort (docs oficiales; sin verificar en vivo) | ninguno al lanzar; en frontmatter admite `model` y `reasoning-effort` (verificado en `copilot help agents` 1.0.125; lanzamiento sin verificar en vivo) | ninguno al lanzar; solo la definición del agente (`model` y `variant`; docs oficiales; sin verificar en vivo) | En Marketplace IDD, `ospec-agent --models` muestra las opciones visibles de `codex debug models`. Para los ocho roles, `ospec-agent ROLE --model MODEL --effort EFFORT` comprueba la pareja de nuevo antes de ejecutar. En la instalación nativa, `model` y `reasoning_effort` al lanzar, pero `model` y `model_reasoning_effort` del TOML del agente pisan el lanzamiento (fijan techo además de suelo; docs/CLI; sin verificar en vivo) | sin documentación oficial al lanzar; según su foro, solo `fast` (sin verificar en vivo) | `Model` (modelo y effort) en `invoke_subagent` cuando el agente omite `model:` (por defecto en `premium`/`default`/`session`); un `model:` estático en el frontmatter pisa `invoke_subagent.Model` (verificado en vivo en `agy 1.6.1`: `review-trust` sin `model:` ejecutó `gemini-4-neon-xhigh` desde sesión `gemini-helium-low`, `idd-explorer` ejecutó `gemini-helium-high` e `idd-worker` `gemini-4-neon-high`) |
 | Perfil guardado por rol ([E1.171](model-routing.md#perfiles-guardados-por-rol-profilesyaml-e1171)) | `model` + `effort` en frontmatter y al lanzar | `model` en definición y al lanzar; sin campo de effort (avisa) | `model` + `reasoning-effort` en definición (pide reinstalar) | `model` + `variant` en definición (omite no listados con aviso; pide reinstalar) | Marketplace IDD lee los mínimos al lanzar y admite subir hasta `xhigh`. Instalación nativa con `model` + `model_reasoning_effort` en TOML (fija techo además de suelo: avisa; pide reinstalar) | `model` en definición; sin campo de effort (avisa; pide reinstalar) | alias de `model` en definición (omite IDs concretos con aviso; fija techo además de suelo: avisa); sin campo de effort (avisa; pide reinstalar) |
+
+En Codex, tanto en Marketplace como en la instalación nativa, la skill IDD
+prefiere `request_user_input` o `functions.request_user_input_async` para
+aclaraciones interactivas del hilo principal. Sigue el esquema disponible,
+ofrece primero la recomendación y admite texto libre. Si la herramienta
+falta o no se permite, pregunta por chat. En ambos canales espera una
+respuesta explícita. Los gates de IDD siguen en el chat al final del turno.
+La preferencia no se aplica a aprobaciones ni a `ospec auto`.
 
 En Linux, antes de lanzar `idd-worker`, el plugin de Codex comprueba en el
 aislamiento del trabajador que un subproceso de Node recibe la entrada y su
