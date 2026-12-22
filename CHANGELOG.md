@@ -7,14 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.226.0] - 2026-12-22
+
 ### Added
-- E4.21. Medir con un banco local y determinista cómo se recuperan las delegaciones interrumpidas. (harness-resilience-bench)
-- Priorizar el selector nativo de Codex en las aclaraciones interactivas permitidas de IDD (codex-native-questions)
-- Integrar el selector nativo de Codex en las preguntas interactivas de gates IDD respetando la procedencia de la respuesta (codex-gate-answers)
-- Admitir varias preguntas por categoría y preguntas de alcance en open-facts de una feature (open-facts-free-questions)
-- Reutilizar respuestas de open-facts por componente entre cambios IDD (fact-ledger)
-- Distinguir las peticiones que necesitan el contenido de una URL antes de delegar la lectura (explorer-full-brief)
-- Proponer en next una cadena de cambios antes de construir un plan que supere el presupuesto de revisión (plan-split-before-build)
+- **Preguntas en Codex** (codex-native-questions). IDD ofrece el selector nativo en las aclaraciones interactivas cuando está disponible. Muestra primero la recomendación y admite texto libre.
+- **Decisiones con opciones** (codex-gate-answers). El selector también sirve para `open-facts` y `user-decision`. IDD espera una respuesta explícita y comprueba que las opciones sigan vigentes. Las aprobaciones se mantienen en el chat.
+- **Preguntas de alcance** (open-facts-free-questions). Una misma categoría admite varias preguntas con opciones independientes. Las preguntas de alcance permiten aclarar qué incluir sin sustituir la cobertura obligatoria.
+- **Decisiones reutilizables** (fact-ledger). Un cambio puede citar respuestas directas anteriores del mismo componente y categoría. El registro conserva su origen y permite retirarlas con un motivo.
+- **Lectura de enlaces** (explorer-full-brief). La sesión principal lee las páginas cuyo contenido necesita para interpretar la petición. Una URL usada solo como valor permite delegar la lectura del proyecto.
+- **Tamaño del plan** (plan-split-before-build). Antes de construir, `ospec next` propone agrupar los archivos en cambios más pequeños si la estimación de 25 líneas por archivo supera el presupuesto de revisión.
+- **Recuperación de delegaciones** (harness-resilience-bench). Un banco local reproduce interrupciones y mide la recuperación de forma determinista.
+
+**Verificación directa**: `node scripts/check.js` (5720 tests pasando, 0 fallos y 6 omitidos)
 
 ## [2.225.1] - 2026-12-21
 
