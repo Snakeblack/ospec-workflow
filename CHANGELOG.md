@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.226.1] - 2026-12-22
+
 ### Fixed
-- Evitar que el revisor de confianza de Codex deje una revisión completa como parcial al añadir obligaciones ajenas al candidato. (codex-trust-completion)
+- **Revisión de confianza en Codex** (codex-trust-completion). En Marketplace y en la instalación nativa, el revisor comprueba cada control del cambio y contrasta los límites con los contratos locales disponibles. Evita exigir ejecuciones de pruebas, investigaciones externas o despliegues hipotéticos para completar la revisión estática.
+- **Hallazgos y correcciones.** Un informe completo puede exigir cambios. El validador se pronuncia sobre cada identificador fijado y aporta evidencia de regresión. Si una restricción impide una comprobación esencial, el informe sigue pendiente.
+
+**Verificación directa**: `node scripts/check.js` (5720 tests pasando, 0 fallos y 6 omitidos). Prueba real de revisión de 38 archivos y validación de la corrección del hallazgo.
 
 ## [2.226.0] - 2026-12-22
 
