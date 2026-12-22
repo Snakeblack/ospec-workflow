@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Priorizar el selector nativo de Codex en las aclaraciones interactivas permitidas de IDD (codex-native-questions)
 - Integrar el selector nativo de Codex en las preguntas interactivas de gates IDD respetando la procedencia de la respuesta (codex-gate-answers)
 - Admitir varias preguntas por categoría y preguntas de alcance en open-facts de una feature (open-facts-free-questions)
+- Reutilizar respuestas de open-facts por componente entre cambios IDD (fact-ledger)
 
 ## [2.225.1] - 2026-12-21
 

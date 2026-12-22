@@ -308,14 +308,15 @@ function requireAskedRisk(state, how) {
 // What the repeated intent of a recorded feature may change of its coverage.
 // The UI categories it lacks join it, once the change touches a UI file
 // (E1.117). A risk signal that joined after its cites leaves the question owed
-// (E1.75), so it also turns cited categories into questions. Every other
-// category stays as recorded, and a new question opens open-facts.
+// (E1.75), so it also turns cited categories into questions. A project fact
+// that lost its backing may be replaced. Other categories stay as recorded.
 function extendCoverage(state, input, risk) {
   const facts = factsFor(input);
   const stored = groupCoverage(state.facts.coverage);
   const given = groupCoverage(facts.coverage);
   const changed = [...new Set([...given.keys(), ...stored.keys()])].find((id) => {
     if (!stored.has(id)) return !UI_CATEGORY_IDS.includes(id);
+    if (stored.get(id)[0].cite?.kind === "fact" && input.invalidFacts?.has(id) && given.has(id)) return false;
     if (risk && stored.get(id)[0].cite && given.get(id)?.[0].question) return false;
     return !sameJson(stored.get(id), given.get(id));
   });
@@ -334,8 +335,11 @@ function extendCoverage(state, input, risk) {
     }
     const reason = risk
       ? `${riskyFeature(risk)} asks at least one category`
+      : asked.some((id) => input.invalidFacts?.has(id)) ? `replace invalid fact citations: ${asked.join(", ")}`
       : `the change touches a UI file: ${asked.join(", ")} joins the feature, and the questions already answered keep their answer`;
-    next.gates.push({ id: "open-facts", status: "open", reason });
+    const gate = { id: "open-facts", status: "open", reason };
+    if (questionsOf(state.facts).length) gate.questions = asked.flatMap((id) => given.get(id).map((entry) => entry.question));
+    next.gates.push(gate);
   }
   attachOptions(next, facts, input.options, asked.length > 0 ? next.gates.at(-1) : null);
   return { state: next, changed: true };
@@ -631,6 +635,12 @@ function recordGate(state, { id, action, reason, options, answer, source, record
     gate.status = "resolved";
     gate.answer = answer;
     gate.source = source;
+    // Conserva la tanda antes de que otra ampliación añada preguntas.
+    if (id === "open-facts" && state.facts?.coverage) {
+      const questions = gateQuestions(state, existing);
+      // Antes de E1.167 dos categorías podían usar el mismo texto.
+      if (new Set(questions).size === questions.length) gate.questions = questions;
+    }
     if (recordedAt) gate.resolved_at = recordedAt;
     if (id === BASE_GATE) moveBase(next, gate, recordedAt);
     if (id === ABANDON_GATE) abandonChange(next, gate, recordedAt);

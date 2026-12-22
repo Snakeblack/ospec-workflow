@@ -391,7 +391,7 @@ test("a recorded feature takes only the UI categories it lacks, and a question o
   assertValid(state);
   assert.deepStrictEqual(state.gates, [
     answered.gates[0],
-    { id: "open-facts", status: "open", reason: "the change touches a UI file: url-state joins the feature, and the questions already answered keep their answer" },
+    { id: "open-facts", status: "open", reason: "the change touches a UI file: url-state joins the feature, and the questions already answered keep their answer", questions: ['¿El código va en "?code="?'] },
   ]);
 
   // Nothing recorded changes or leaves with them, nor the intent.

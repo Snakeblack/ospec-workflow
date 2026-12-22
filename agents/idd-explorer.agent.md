@@ -31,7 +31,7 @@ These sections, in this order, at most 80 lines in all, with no code copied:
 1. `kind`: `bug`, `feature`, `refactor` or `docs`, and one line of why. Correcting only an existing test with product behavior unchanged is a `refactor`. A product fix is a `bug`.
 2. `ambiguity`: the question that keeps an observable acceptance from being stated, or `none`.
 3. `paths`: one file per line that the change is expected to touch.
-4. `cites`: one `<category>=<path>:<line>` per line, for a behavior the code already settles, at the line that settles it. `ospec record intent`, which the main session runs with them, refuses a line without a letter or a digit, one outside the documentation and the files of `paths`, a manifest or a lockfile, and one that two categories share.
+4. `cites`: one `<category>=<path>:<line>` per settled behavior. Cite distinct lines with letters or digits in docs or planned files, excluding manifests and lockfiles. The main session checks `ospec next --path <file>` for prior answers before asking.
 5. `open facts`: one candidate question per line, `<category>: <question>`, each naming the value, limit or format it asks about, with the options you see.
 6. `out of scope`: what the request seems to touch and should stay as it is, or `none`.
 

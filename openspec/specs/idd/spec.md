@@ -48,7 +48,8 @@ An IDD change MUST live in `idd/<change-id>/` at the project root, where
 `<change-id>` is kebab-case. The directory MUST hold `state.yaml` and, only when
 the `living-doc` obligation is active, `change.md`. Closing a change MUST move it
 to `idd/archive/<YYYY-MM-DD>-<change-id>/`. `idd/` holds the IDD configuration
-and change state, never canonical specs or project knowledge. `openspec/`
+and change state, including the index of archived answers in `idd/facts.yaml`
+(REQ-idd-018). Canonical specs and architecture documents stay outside it. `openspec/`
 belongs to the SDD mode: IDD MUST NOT keep its configuration, state or
 artifacts there.
 
@@ -2851,8 +2852,8 @@ The result MUST also return `checks_cover`, whether the `check-run` evidence
 that satisfies `checks-pass` covers the tree the close leaves, so the checks
 need not run again before the push (#571). Since close refuses any other
 tree, the tree it leaves is the one the evidence proved plus what it wrote:
-`idd/archive/<YYYY-MM-DD>-<change-id>/` and, when this close wrote it, the
-changelog of REQ-idd-025. When the evidence covers it, `checks_cover` MUST
+`idd/archive/<YYYY-MM-DD>-<change-id>/` and, when written, `idd/facts.yaml`
+and the changelog of REQ-idd-025. When the evidence covers it, `checks_cover` MUST
 hold `covered: true`, the `evidence` id, `tree`, the git tree of the whole
 working tree once archived (tracked and untracked files, never ignored ones,
 `idd/` included, and the review receipts and the turn count as `HEAD` has
@@ -2919,8 +2920,38 @@ the `--path` of the same write and, for a change that becomes a `feature`, the
 paths it had already declared. Those two MUST be accepted when given, and a
 stored state MAY leave them out. Each category is covered
 with one or more concrete `--open-fact` questions naming a value, limit or format, a single `--cite`
-of `path:line` that exists in the tree, or a `--quote` of at least 12 characters
+of `path:line` that exists in the tree or `fact:<id>` from the project ledger,
+or a `--quote` of at least 12 characters
 taken from `--request`.
+
+Since E3.7, `close` MUST preserve identifiable answers to feature categories
+in `idd/facts.yaml` (JSON, schema `idd-facts/v1`, array `facts`). Only a
+resolved `open-facts` gate with final source `user` or `user-dialog` qualifies.
+The gate keeps its questions. A single question takes its answer verbatim or
+the answer after its exact `question → ` prefix. A batch needs a distinct
+named line per question. Scope, unassigned answers, unverified and delegated
+answers remain in the change. With no matching v2 component there is no entry.
+The closed state's `facts.components` freezes the component ids matched by
+plan and diff. Each fact keeps these ids, change, closing time, gate position
+(from 1), source, category, question and answer. Its id is a deterministic
+lowercase SHA-256 hex digest of those fields. Writes MUST validate the ledger,
+serialize under a project lock and replace it atomically. Resuming a close
+MUST neither duplicate facts nor reactivate retired ones.
+
+`next --path <file>` (repeatable) before opening, and `next` on an open
+change with its plan and diff, MUST offer only active `project_facts` with
+a common component and a matching archived answer. A feature MAY cover
+the same category with `--cite <category>=fact:<id>` (stored as
+`{kind: "fact", id}`). A fact never answers a gate or counts as the question
+owed for high risk. The ledger cannot be cited by line. `ospec facts retire
+<id> --reason <text>` MUST preserve the entry with its retirement time and
+nonblank reason. Repeating the same retirement changes nothing.
+
+`record intent`, `check` and `close` MUST refuse a missing, retired,
+unsubstantiated or mismatched fact with `cite-unresolved`. An unreadable or
+invalid ledger MUST NOT be overwritten. A repeated intent MAY replace only
+such invalid fact citations with valid coverage, including a new question.
+A new batch asks only the added questions. Prior answers stay in their gates.
 
 Since E1.167 a feature MAY also ask scope questions without a prefix or
 with `scope:` (use the prefix when the question contains a colon). Scope
@@ -2931,7 +2962,8 @@ after trimming across a new feature declaration MUST fail with
 `facts-undeclared`. Coverage MUST keep one entry per question in category
 order, scope last, preserving declaration order within each category. A
 repeated intent MUST preserve each recorded group in full and in order,
-subject to the UI and risk extensions below. Older states remain readable.
+subject to the fact replacements above and UI and risk extensions below.
+Older states remain readable.
 
 Since E1.75, at least one category MUST be a question
 only when the risk level of the change is `high` (REQ-idd-035): when
@@ -2966,11 +2998,11 @@ new `open-facts` entry whose reason names it, and MUST be refused with
 `open-facts-open` while the questions already asked have no answer. A question is concrete when it holds a digit, a quoted
 value of at least 3 characters besides spaces, or a word beyond the category's
 own name. A cited line MUST hold a letter or a digit, and no two categories MAY
-share the same `path:line` or the same fragment. A cite of a manifest or a
+share the same `path:line`, fact id or fragment. A cite of a manifest or a
 lockfile MUST be refused with `cite-unresolved`, since it settles no behavior.
 The rules MUST judge the file the cite reaches inside the project, with its
 spelling normalized (`./a`, `a/./b`, a trailing slash) and symlinks resolved,
-and the coverage MUST store that file. A cite outside the documentation MUST name a file of the plan or the diff,
+and the coverage MUST store that file. A path cite outside the documentation MUST name a file of the plan or the diff,
 which `record intent` verifies once the plan of its own write is declared,
 refusing with `cite-outside-plan` and writing nothing, and `check` and `close`
 verify again (REQ-idd-014). The `how` of that refusal in `record intent` MUST
@@ -3057,6 +3089,15 @@ on more than one line, or any other key.
   MUST run as printed
 - AND one option for a question, five, two labels alike or an option without
   its why MUST be refused with `options-invalid`
+
+#### Scenario: A second session cites an archived answer (E3.7)
+
+- GIVEN a feature closed with a direct answer about rounding in `inputs`
+- WHEN a second feature on the same component cites that fact for `inputs`
+- THEN it can close without asking about rounding again
+- AND if the fact is retired before that close, `next` MUST omit the fact
+  and `close` MUST require replacement coverage
+- AND a delegated answer to the same question MUST NOT produce a fact
 
 #### Scenario: Multiple questions per category and optional scope (E1.167)
 

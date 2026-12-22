@@ -5,7 +5,7 @@
 // CLI (E1.2–E1.4) consumes; idd-contract.test.js keeps them in parity with the
 // spec. Pure data and validators: no filesystem access.
 
-const { CATEGORY_IDS, CORE_CATEGORY_IDS, citePath } = require("./idd-facts.js");
+const { CATEGORY_IDS, CORE_CATEGORY_IDS, citePath, isFactId } = require("./idd-facts.js");
 const { IMPACT_SIGNALS } = require("./idd-impact.js");
 
 const MODES = Object.freeze(["idd", "sdd"]);
@@ -229,6 +229,7 @@ const GATE_QUESTIONS = Object.freeze({
  */
 function gateQuestions(state, gate) {
   if (gate.id === "open-facts") {
+    if (gate.questions) return gate.questions;
     const facts = state.facts || {};
     return facts.open || (facts.coverage || []).flatMap((entry) => (entry.question ? [entry.question] : []));
   }
@@ -542,6 +543,11 @@ function validateState(state) {
     if (!GATES.includes(gate.id)) fail(`unknown gate: ${gate.id}`);
     if (!GATE_STATUSES.includes(gate.status)) fail(`gate ${gate.id} has unknown status`);
     if (gate.reason != null && typeof gate.reason !== "string") fail(`gate ${gate.id} reason must be text`);
+    if (gate.questions !== undefined && !(gate.id === "open-facts" && isTextList(gate.questions) && gate.questions.length > 0 &&
+      new Set(gate.questions).size === gate.questions.length && (gate.status === "resolved" ||
+        Array.isArray(state.facts?.coverage) && gate.questions.every((question) => state.facts.coverage.some((entry) => entry?.question === question))))) {
+      fail("gate questions must identify a nonempty open-facts batch");
+    }
     if (gate.status === "resolved" && (!gate.answer || !gate.source)) {
       fail(`gate ${gate.id} is resolved without the user's answer and its source`);
     }
@@ -897,7 +903,10 @@ function validateFacts(state, fail) {
   }
   const isText = (value) => typeof value === "string" && value.trim() !== "";
   const keys = Object.keys(facts);
-  if (keys.length === 1 && keys[0] === "coverage") {
+  if (keys.includes("coverage") && keys.every((key) => key === "coverage" || key === "components")) {
+    if ("components" in facts && !(state.status === "closed" && isTextList(facts.components) && facts.components.length > 0)) {
+      fail("facts.components must list the components at close");
+    }
     validateCoverage(facts.coverage, { gate, asking }, fail);
     return;
   }
@@ -935,6 +944,7 @@ function validateCoverage(coverage, { gate, asking }, fail) {
     const question = typeof entry.question === "string" && entry.question.trim() !== "";
     const cite = entry.cite;
     const cited = (cite?.kind === "path" && typeof cite.path === "string" && Number.isInteger(cite.line) && cite.line >= 1)
+      || (cite?.kind === "fact" && isFactId(cite.id))
       || (cite?.kind === "request" && typeof cite.text === "string" && cite.text.trim() !== "");
     if (question === cited || (question && cite != null) || (cited && entry.question != null)) {
       fail(`facts.coverage ${entry.category} needs a question or a cite`);

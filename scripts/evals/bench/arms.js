@@ -11,6 +11,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const { CONFIG_FILE, parseIddConfig } = require("../../lib/idd-config.js");
+const { factCites, factsAtSnapshot } = require("../../lib/idd-fact-ledger.js");
 
 function hasDirectoryIn(dir) {
   if (!fs.existsSync(dir)) return false;
@@ -52,10 +53,10 @@ function hasIddDelivery(root, base) {
 
 // How a closed IDD change settled its open facts, from the state.yaml `ospec
 // close` archived (it is JSON): a feature's categories each asked, cited
-// (path:line) or quoted (from the request), the questions asked, and the gates
+// (path:line or fact:id) or quoted (from the request), the questions asked, and the gates
 // resolved as answered by the user (#399). Null when no change the setup
 // commit lacked was archived (E4.6, OSP-027).
-const CLOSING_MODE = Object.freeze({ path: "cited", request: "quoted" });
+const CLOSING_MODE = Object.freeze({ path: "cited", fact: "cited", request: "quoted" });
 
 function iddOpenFacts(root, base) {
   const dir = path.join(root, "idd", "archive");
@@ -75,8 +76,17 @@ function iddOpenFacts(root, base) {
   if (Array.isArray(facts.coverage)) {
     const categories = Object.fromEntries(facts.coverage.map((entry) => [entry.category, typeof entry.question === "string" ? "asked" : CLOSING_MODE[entry.cite && entry.cite.kind]]));
     if (Object.values(categories).some((mode) => mode === undefined)) return null;
-    const cites = facts.coverage.filter((entry) => entry.cite).map((entry) => citeDetail(root, base, entry));
-    return { kind, categories, questions: Object.values(categories).filter((mode) => mode === "asked").length, cites, user_gates: userGates };
+    let previous = [];
+    if (base && Array.isArray(facts.components) && factCites(facts.coverage).length) {
+      try {
+        previous = factsAtSnapshot(facts.components, (file) => git(root, ["show", `${base}:${file}`]));
+      } catch (error) {
+        if (!(error instanceof SyntaxError) && error.code !== "facts-invalid") throw error;
+      }
+    }
+    const cites = facts.coverage.filter((entry) => entry.cite).map((entry) => citeDetail(root, base, entry, previous));
+    const questions = facts.coverage.filter((entry) => typeof entry.question === "string").length;
+    return { kind, categories, questions, cites, user_gates: userGates };
   }
   return { kind, categories: null, questions: Array.isArray(facts.open) ? facts.open.length : 0, user_gates: userGates };
 }
@@ -86,7 +96,11 @@ function iddOpenFacts(root, base) {
 // it, or the quoted fragment. Null text when neither tree has the file.
 const CITE_TEXT_MAX = 200;
 
-function citeDetail(root, base, { category, cite }) {
+function citeDetail(root, base, { category, cite }, previous) {
+  if (cite.kind === "fact") {
+    const origin = previous.find((fact) => fact.category === category && fact.id === cite.id);
+    return { category, fact: cite.id, change: origin?.change ?? null, text: origin?.answer.slice(0, CITE_TEXT_MAX) ?? null };
+  }
   if (cite.kind === "request") return { category, quote: cite.text.slice(0, CITE_TEXT_MAX) };
   let body = base ? git(root, ["show", `${base}:${cite.path}`]) : null;
   if (body === null) {

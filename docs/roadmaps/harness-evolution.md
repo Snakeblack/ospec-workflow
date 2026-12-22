@@ -343,7 +343,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E3.4** | `team-context-defaults` (perfil de equipo `size` y `experience` en la configuración de cada modo; `ospec team` deriva entrega, review, Strict TDD y mentoría, y sustituye a la escala) | feature |
 | `done` | **E3.5** | `knowledge-memory-loop` (`ospec close` devuelve los registros de conocimiento del cambio con procedencia y tema estable; IDD, SDD y foundation los guardan en la memoria si existe, y un cambio recupera antes de sus open facts las decisiones previas y las contrasta con el disco) | feature |
 | `done` | **E3.6** | `quality-scenario-fitness` (el mapa de conocimiento de ospec pasa a v2: cuatro escenarios de calidad declaran la comprobación que `ospec check` ejecuta y `offline-operation` queda como checklist) | feature |
-| `pending` | **E3.7** | `fact-ledger` (las respuestas de `open-facts` quedan como hechos del proyecto que un cambio posterior cita en vez de volver a preguntar) | feature |
+| `done` | **E3.7** | `fact-ledger` (las respuestas de `open-facts` quedan como hechos del proyecto que un cambio posterior cita en vez de volver a preguntar) | feature |
 | `done` | **E3.8** | `delivery-branching` (`delivery.branching`, `serial` o `parallel`, en `idd/config.yaml`: gana al perfil, sin ninguno se recomienda `serial`, y `ospec team` y `ospec next` dan el valor con sus motivos y sus reglas; sin declarar se sugiere sin bloquear, en v2.152.0) | feature |
 | `done` | **E3.9** | `delivery-release-changelog` (`delivery.changelog` y `delivery.release` en `idd/config.yaml`, con recomendación por perfil; declarados, `ospec close` deja la entrada del cambio bajo `[Unreleased]` y propone la release con su versión, su tag y sus notas, en v2.153.0) | feature |
 | `pending` | **E3.10** | `archive-retro` (un minado recurrente de `idd/archive/` y de las PR saca las fricciones que se repiten para una retro, sin esperar a que el usuario las note; detrás de E3.7) | feature |
@@ -379,14 +379,14 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E3.7 `fact-ledger`](#e37--fact-ledger). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.168 `explorer-full-brief`](#e1168--explorer-full-brief). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
 4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.200 resueltos.
 5. **Medición** · [E4.21](#banco-de-resiliencia) resuelto. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
-6. **Preguntas de Codex** · [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers). Con [E1.167](#e1167--open-facts-free-questions) resuelto, el lote del 2026-12-22 sigue por E3.7 → E1.168 → E1.169. Después se retoma [E1.161](#auto-claude-guard-check).
+6. **Preguntas de Codex** · [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers). Con [E1.167](#e1167--open-facts-free-questions) y [E3.7](#e37--fact-ledger) resueltos, el lote del 2026-12-22 sigue por E1.168 → E1.169. Después se retoma [E1.161](#auto-claude-guard-check).
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
 
@@ -3574,6 +3574,9 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
 - **Hecho:** `docs/architecture/knowledge-map.yaml` está en `ospec-knowledge-map/v2`. `deterministic-resume` ejecuta `idd-next.test.js` e `idd-store.test.js`, `target-parity` el test de los fixtures golden (`scripts/configure/cli.test.js`), `guard-fail-closed` los tests de ADR 0008 y `contract-compatibility` los de ADR 0009; `offline-operation` queda como checklist porque ningún test prueba la parte sin red, y la frontera de memoria ya la ejecuta ADR 0006. `architecture-decisions.test.js` fija que el mapa es v2, que cada escenario declara `fitness` y que cada check nombra ficheros que existen. Como `ospec check` lee el fitness desde la base del cambio, el criterio se demostró en un clon con el mapa v2 como base: un cambio que declara `target-parity` y `offline-operation` obtiene el run `fitness` `scenario:target-parity` con exit 0, y `offline-operation` aparece en `fitness.manual` de `next` y `check`. Hecho con IDD (`idd/archive/2026-10-12-quality-scenario-fitness/`).
 
 ### E3.7 — `fact-ledger`
+
+- **Resultado del 2026-12-22.** El cierre conserva las respuestas directas de categoría con su origen y componentes. `next --path` ofrece las vigentes antes de abrir el cambio. El retiro exige motivo y obliga a sustituir una cita pendiente. Las respuestas delegadas y sin verificar quedan fuera del índice. Una cita conserva la pregunta obligatoria de alto riesgo.
+- **Medición.** En `scripts/evals/bench/arms.test.js`, la segunda sesión de `reparto` cita la decisión F1 sobre el redondeo y pregunta por los pesos. El banco contrasta el índice y el archivo del commit anterior. Las corridas con modelos siguen en el bloque D.
 
 - **Origen:** [auditoría del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). gentle-ai no pregunta nunca. IDD pregunta, pero olvida lo que le contestan.
 - **Problema:** la respuesta del usuario se queda en el `state.yaml` archivado de un cambio. El siguiente cambio que toca lo mismo vuelve a preguntar o decide por su cuenta, porque la memoria es opcional y no tiene autoridad.

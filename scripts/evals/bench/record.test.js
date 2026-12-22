@@ -199,6 +199,18 @@ test("schema 3 requires Engram, the commit, tokens per agent turn and valid open
   assert.equal(validateRecord({ ...v2, runs: [v2Run] }).schema_version, 2);
 });
 
+test("E3.7: el informe distingue las citas respaldadas en el commit inicial", () => {
+  const record = createRecord({ ...identity, arm: "idd", recorded_at: "2026-12-22T00:00:00Z" });
+  const cites = [
+    { category: "inputs", fact: "a".repeat(64), change: "repartir", text: "Los primeros reciben el sobrante" },
+    { category: "copy", fact: "b".repeat(64), change: null, text: null },
+    { category: "errors", path: "README.md", line: 3, text: "Importes enteros" },
+  ];
+  const openFacts = { kind: "feature", categories: { inputs: "cited", copy: "cited", errors: "cited" }, questions: 0, cites };
+  const measured = upsertRun(record, run("reparto", "two-sessions", { open_facts: openFacts }));
+  assert.match(renderReport(validateRecord(measured)), /reparto reused 1 of 2 fact citations from the starting commit/);
+});
+
 test("the report lists how each IDD change closed its open facts", () => {
   const closed = { kind: "feature", categories: { inputs: "asked", uniqueness: "cited", persistence: "quoted", copy: "cited" }, questions: 1 };
   let record = createRecord({ ...identity, recorded_at: "2026-10-21T10:00:00Z" });

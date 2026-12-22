@@ -157,15 +157,7 @@ function readJsonDocument(root, relative, warnings) {
   }
 }
 
-/**
- * The inputs of knowledge by reference (E3.2, REQ-idd-021): the component map
- * when it is valid, each ADR with its status and the evidence that no longer
- * resolves, the quality scenarios and slot states of the knowledge map and the
- * glossary terms (null without a glossary). A broken map or knowledge map is a
- * warning, never an error.
- */
-function readKnowledgeSources(root) {
-  const warnings = [];
+function readComponentMap(root, warnings = []) {
   let map = readJsonDocument(root, COMPONENT_MAP_RELATIVE, warnings);
   if (map != null) {
     const result = validateComponentMap(map);
@@ -176,6 +168,19 @@ function readKnowledgeSources(root) {
     }
   }
 
+  return map;
+}
+
+/**
+ * The inputs of knowledge by reference (E3.2, REQ-idd-021): the component map
+ * when it is valid, each ADR with its status and the evidence that no longer
+ * resolves, the quality scenarios and slot states of the knowledge map and the
+ * glossary terms (null without a glossary). A broken map or knowledge map is a
+ * warning, never an error.
+ */
+function readKnowledgeSources(root) {
+  const warnings = [];
+  const map = readComponentMap(root, warnings);
   const adrs = new Map();
   const dir = path.join(root, ...DECISIONS_ROOT.split("/"));
   const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.endsWith(".md")).sort() : [];
@@ -1196,6 +1201,7 @@ module.exports = {
   readArchitecture,
   readBaseConfig,
   readCheckTreeFingerprint,
+  readComponentMap,
   readDecisionRecords,
   readFitnessSources,
   readGitDiff,

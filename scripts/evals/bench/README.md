@@ -236,10 +236,17 @@ PATH or in its usual place).
   never reached the change (voided setup) is not judged and shows as such.
 - **Open facts:** for the `idd` arm, how the change `ospec close` archived
   settled its open facts (`open_facts`): a feature's categories each asked,
-  cited (`path:line`) or quoted (from the request), and the questions asked.
+  cited (`path:line` or `fact:<id>`) or quoted (from the request), and the questions asked.
   The report lists them. `open_facts.cites` keeps what each cite said: the
   cited line as the setup commit held it (else the delivered tree, else
-  `null`) or the quoted fragment, up to 200 characters; only the JSON has it.
+  `null`) or the quoted fragment, up to 200 characters. For a fact it records
+  the id, originating change and first 200 characters of the answer. The
+  report counts reuse only when the starting commit contains both the active
+  ledger entry and its matching archive for the category and component.
+  Otherwise the change and text are `null`. The offline `reparto` test in
+  `arms.test.js` uses both reference deliveries in a temporary project with
+  a component map. Session 2 cites F1 from the commit ending session 1 and
+  asks about weights. This leaves the frozen corpus and model runs untouched.
   `open_facts.user_gates` lists the gates the change resolved with
   `--source user`, and `open_facts.self_answered_gates` those of a run where
   the persona never spoke: the agent answered them itself (#399). The report

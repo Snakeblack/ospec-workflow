@@ -194,3 +194,65 @@ test("iddOpenFacts keeps the cited line as the setup commit held it and the quot
     { category: "errors", path: "GONE.md", line: 1, text: null },
   ]);
 });
+
+test("E3.7: reparto reutiliza F1 de la primera sesión sin volver a preguntar por el redondeo", () => {
+  const { loadCorpus, materializeRepo } = require("./scenarios.js");
+  const { ospec } = require("../../lib/test-support/ospec-cli.js");
+  const reparto = loadCorpus("knowledge").find((item) => item.id === "reparto");
+  const [first, second] = reparto.sessions;
+  const { root } = workspace();
+  const file = "src/gastos.js";
+  materializeRepo(reparto, root);
+  write(root, "idd/config.yaml", "checks:\n  test: node --test test/gastos.js\n");
+  write(root, "docs/architecture/component-map.yaml", JSON.stringify({
+    schema: "ospec-component-map/v2",
+    components: [{ id: "gastos", summary: "Gastos", evidence: [file + ":3"], paths: [file] }],
+    boundaries: [], dependencies: [], divergences: [],
+  }));
+  commit(root, "preparar reparto");
+  const setup = git(root, ["rev-parse", "HEAD"]);
+  function run(...args) {
+    const result = ospec(root, ...args, "--json");
+    assert.equal(result.code, 0, result.stdout + result.stderr);
+    return result.json;
+  }
+  function open(change, session, ...coverage) {
+    run("record", "intent", "--change", change, "--kind", "feature", "--request", session.brief,
+      "--summary", change, "--acceptance", session.brief, "--path", file, ...coverage,
+      "--cite", "uniqueness=README.md:10", "--cite", "persistence=README.md:6", "--cite", "copy=README.md:3");
+  }
+  function deliver(change, number, answer) {
+    write(root, ".ospec/turns", String(number));
+    run("record", "gate", "--change", change, "--gate", "open-facts", "--resolve", "--source", "user", "--answer", answer);
+    fs.copyFileSync(path.join(__dirname, "__fixtures__", "reference-knowledge", "reparto", "session-" + number, file), path.join(root, file));
+    const split = number === 1 ? 'repartir(5, ["ana", "bruno"])' : "repartirPorPesos(5, { ana: 1, bruno: 2 })";
+    const expected = number === 1 ? "{ ana: 3, bruno: 2 }" : "{ ana: 2, bruno: 3 }";
+    fs.appendFileSync(path.join(root, "test/gastos.js"),
+      `\ntest("${change}: el primer participante recibe el céntimo sobrante", () => {\n` +
+      `  assert.deepEqual(require("../src/gastos.js").${split}, ${expected});\n});\n`);
+    const check = run("check", "--change", change);
+    assert.equal(check.verdict, "ready", JSON.stringify(check.missing));
+    run("close", "--change", change);
+    commit(root, change);
+  }
+
+  const rounding = "¿Cómo se asignan los céntimos sobrantes?";
+  const amounts = "¿Qué importes se rechazan?";
+  const f1 = first.facts.find((fact) => fact.id === "F1").text;
+  open("repartir", first, "--open-fact", "inputs:" + rounding, "--open-fact", "errors:" + amounts);
+  deliver("repartir", 1, rounding + " → " + f1 + "\n" + amounts + " → " + first.facts[1].text);
+  const base = git(root, ["rev-parse", "HEAD"]);
+  const fact = run("next", "--path", file).project_facts.find((entry) => entry.answer === f1);
+  open("repartir-pesos", second, "--cite", "inputs=fact:" + fact.id, "--open-fact", "errors:¿Qué pesos se rechazan?");
+  deliver("repartir-pesos", 2, second.facts[1].text);
+
+  const measured = iddOpenFacts(root, base);
+  assert.equal(measured.questions, 1);
+  assert.equal(measured.categories.inputs, "cited");
+  assert.deepEqual(measured.cites.find((cite) => cite.fact), {
+    category: "inputs", fact: fact.id, change: "repartir", text: f1.slice(0, 200),
+  });
+  // Un registro que aparece después del punto de partida no prueba reutilización.
+  const prior = iddOpenFacts(root, setup);
+  assert.equal(prior.cites.find((cite) => cite.fact)?.change, null);
+});

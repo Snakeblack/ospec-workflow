@@ -62,7 +62,8 @@ const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStat
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
 const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, changeSize, counterproofDetects, delegatedAnswers, executionProfile, isIntentAmbiguous, riskOf } = require("./lib/idd-contract.js");
 const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, runCommand } = require("./lib/idd-exec.js");
-const { CATEGORY_IDS, UI_CATEGORY_IDS, changedCiteWarning, changedCites, featureCoverageHow, hasLoadError, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
+const { CATEGORY_IDS, FACTS_FILE, UI_CATEGORY_IDS, changedCiteWarning, changedCites, featureCoverageHow, hasLoadError, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
+const { activeFacts, factCites, invalidCites, publishFacts, requireFacts, retireFact } = require("./lib/idd-fact-ledger.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
 const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, reconcileNext, retractOffer, statusOf, unoptionedWarnings } = require("./lib/idd-next.js");
@@ -138,6 +139,7 @@ const {
   readArchitecture,
   readBaseConfig,
   readCheckTreeFingerprint,
+  readComponentMap,
   readDecisionRecords,
   readFitnessSources,
   readGitDiff,
@@ -158,7 +160,8 @@ const {
 
 const USAGE = `Usage:
   ospec status [--change <id>] [--json]
-  ospec next [--change <id>] [--reconcile <json> [--result <json>|@<file>]] [--json]
+  ospec next [--change <id>] [--path <file>]... [--reconcile <json> [--result <json>|@<file>]] [--json]
+  ospec facts retire <id> --reason <text> [--json]
   ospec pause --change <id> --reason <text>
               pause automatic continuation of this open change, keeping manual checks available
   ospec resume --change <id>
@@ -167,7 +170,7 @@ const USAGE = `Usage:
                       ((--open-fact <question>)... (--option <n>=<label>: <why>)... | --no-open-facts --basis <text>)
                       [--request <text>] [--answer <text> --source user|user-unverified] [<plan>]
   ospec record intent --change <id> --kind feature --summary <text> --acceptance <text> --request <text>
-                      (--open-fact [<category>:]<question> | --cite <category>=<path:line> | --quote <category>=<fragment>)...
+                      (--open-fact [<category>:]<question> | --cite <category>=<path:line> | --cite <category>=fact:<id> | --quote <category>=<fragment>)...
                       (--option <category>=<label>: <why>)...
                       repeat questions with distinct text; for scope use no prefix or scope: in addition to coverage
                       when a category repeats, index every option key from 1 within it (inputs.1, inputs.2)
@@ -440,12 +443,14 @@ function reducerFor(type, values, root) {
           noOpenFacts: feature ? undefined : values["no-open-facts"],
           basis: feature ? undefined : values.basis,
           coverage: covered?.coverage,
+          invalidFacts: covered?.invalidFacts,
           answer: values.answer,
           source: values.source,
           recordedAt: new Date().toISOString(),
         });
         const written = plan ? declarePlan(recorded.state, plan) : null;
         const result = written ? { ...written, changed: recorded.changed || written.changed } : recorded;
+        if (covered?.available) requireFacts(result.state, covered.available);
         // The facts this write records ask a category once its plan has a
         // public contract, persistent data or a security boundary (E1.75).
         if (covered && JSON.stringify(state?.facts) !== JSON.stringify(recorded.state.facts)) requireAskedRisk(result.state, featureCoverageHow(covered.categories));
@@ -780,7 +785,14 @@ function featureCoverage(root, values, state) {
     error.how = resolved.error.how;
     throw error;
   }
-  return { coverage: resolved.coverage, categories };
+  const { coverage } = resolved;
+  const previous = state?.facts?.coverage;
+  if (!factCites(coverage).length && !factCites(previous).length) return { coverage, categories };
+  const base = state ? diffBase({}, state) : readHead(root) ?? EMPTY_TREE;
+  const paths = [...(state?.plan?.paths || []), ...(values.path || []), ...readGitDiff(root, { base }).paths];
+  const available = activeFacts(root, touchedComponents(readComponentMap(root), paths));
+  const invalidFacts = new Set(invalidCites(previous, available).map(({ category }) => category));
+  return { coverage, categories, available, invalidFacts };
 }
 
 // A package with tests can precede more empty packages than fit in the
@@ -997,6 +1009,9 @@ function readCheckInputs(root, values, current, context) {
   const configChange = readConfigChange(root, diffBase({}, current), context);
   const scope = readCheckScope(root, values, current, context, { diff, baseChecks: configChange.baseChecks });
   const { map, sources, warnings } = readKnowledgeSources(root);
+  if (factCites(current.facts?.coverage).length) {
+    requireFacts(current, activeFacts(root, touchedComponents(map, [...(current.plan?.paths || []), ...diff.paths])));
+  }
   // The fitness checks follow the references this check's diff derives.
   const derivation = deriveSignals({ intent: current.intent, strictTdd: context.strictTdd, diff, patterns: context.patterns, knowledge: { map, sources }, retracted: current.retracted });
   const preview = applyDerivation(current, derivation).state;
@@ -1392,7 +1407,7 @@ function requireDerived(root, state, diff) {
     ...(derived.state.impacts || []).filter((entry) => !known.has(`${entry.kind}:${entry.id}`)).map((entry) => `${entry.kind} ${entry.id}`),
     ...(JSON.stringify(gated.gates) === JSON.stringify(state.gates) ? [] : ["gate checks-changed"]),
   ];
-  if (lacking.length === 0) return;
+  if (lacking.length === 0) return map;
   const error = new IddRecordError("close-refused", `close refused: the diff derives ${lacking.join(", ")}, which the state lacks`);
   error.how = `ospec check --change ${state.change} records it`;
   throw error;
@@ -1459,6 +1474,7 @@ async function close(root, values) {
   const result = await withFileLock(lockTarget, async () => {
     let state = await readChange(root, values.change);
     let delivery = null;
+    let wroteFacts = false;
     // Only the close that compared the tree with the evidence names what covers it.
     let verified = false;
     if (!state) {
@@ -1473,31 +1489,40 @@ async function close(root, values) {
     } else if (state.status === "open") {
       let closingDiff;
       const diff = () => (closingDiff ??= readGitDiff(root, { base: diffBase({}, state) }));
+      if (factCites(state.facts?.coverage).length) {
+        requireFacts(state, activeFacts(root, touchedComponents(readComponentMap(root), [...(state.plan?.paths || []), ...diff().paths])));
+      }
       requireFreshEvidence(root, state, diff);
       const livingDoc = readLivingDoc(root, state);
       const closedAt = new Date().toISOString();
       // A refused close leaves the changelog as it was, so it is refused first,
       // and so is an unreadable delivery configuration.
-      closeChange(state, { closedAt, livingDoc });
-      requireDerived(root, state, diff());
+      const closed = closeChange(state, { closedAt, livingDoc }).state;
+      const map = requireDerived(root, state, diff());
+      if (closed.facts?.coverage) {
+        const components = touchedComponents(map, [...(state.plan?.paths || []), ...diff().paths]);
+        if (components.length) closed.facts.components = components;
+      }
       readTeam(root, "idd");
       // A follow-up closes only while the entry it leans on is unpublished (#513).
       if (state.completes) requireCompletable(state.completes, readCompleted(root, state.completes));
       const validated = serializeState(state);
-      ({ state } = await mutateChange(root, values.change, existing((stored) => {
-        // The state closed is the one validated above (B2): git runs outside
-        // the state lock, so a write in between refuses before the changelog.
-        if (serializeState(stored) !== validated) {
-          throw new IddRecordError("state-changed", "state.yaml changed while close validated it: run ospec close again");
-        }
-        return { ...closeChange(stored, { closedAt, livingDoc }), changed: true };
-      })));
+      wroteFacts = await publishFacts(root, closed, async () => {
+        ({ state } = await mutateChange(root, values.change, existing((stored) => {
+          // El estado que se cierra debe seguir siendo el que se validó antes de tomar el lock.
+          if (serializeState(stored) !== validated) {
+            throw new IddRecordError("state-changed", "state.yaml changed while close validated it: run ospec close again");
+          }
+          return { state: closed, changed: true };
+        })));
+      });
       // The entry follows the closed state: a state that fails to save leaves
       // the changelog as it was, so the tree keeps the evidence fresh.
       delivery = closeDelivery(root, state, { write: true });
       verified = true;
     } else {
       requireResumable(state);
+      wroteFacts = await publishFacts(root, state);
       // A close that saved the state but not its entry writes it now.
       delivery = closeDelivery(root, state, { write: true, strict: false });
     }
@@ -1505,7 +1530,7 @@ async function close(root, values) {
     const archive = await archiveChange(root, state);
     dropRunOutputs(root, state.change);
     const changelog = delivery?.changelog;
-    cover = { state, verified, wrote: [archive.destination, ...(changelog?.written ? [changelog.path] : [])] };
+    cover = { state, verified, wrote: [archive.destination, ...(wroteFacts ? [FACTS_FILE] : []), ...(changelog?.written ? [changelog.path] : [])] };
     const queue = executionMode(root);
     const warnings = [...skippedCheckWarnings(state), ...testCountWarnings(state), ...counterproofWarnings(state), ...unverifiedGateWarnings(state), ...unverifiedRetractWarnings(state), ...queue.warnings];
     return {
@@ -1969,13 +1994,28 @@ function profiled(state, request, agent, numstat) {
 // components its declared plan and its current diff touch, each with the
 // currency read from disk now. A diff that cannot be read narrows the paths to
 // the plan and says so.
-function changeKnowledge(root, state) {
+function offeredFacts(root, map, paths, warnings, state) {
+  const components = touchedComponents(map, paths);
+  let facts = [];
+  try {
+    if (components.length) facts = activeFacts(root, components);
+  } catch (error) {
+    if (error.code !== "facts-invalid") throw error;
+    warnings.push(error.message);
+  }
+  for (const { category, cite } of invalidCites(state?.facts?.coverage, facts)) {
+    warnings.push(`replace ${category}=fact:${cite.id} with ospec record intent: no active fact for this category and component`);
+  }
+  return facts;
+}
+
+function changeKnowledge(root, state, extraPaths = []) {
   if (!state || state.status !== "open" || isIntentAmbiguous(state)) return null;
   const { map, sources, warnings } = readKnowledgeSources(root);
   const fitness = changeFitness(root, state);
   const view = fitnessView(fitness);
   warnings.push(...fitness.warnings);
-  if (!map) return { references: [], warnings, ...(view ? { fitness: view } : {}) };
+  if (!map && !factCites(state.facts?.coverage).length) return { references: [], warnings, ...(view ? { fitness: view } : {}) };
   let diffPaths = [];
   try {
     diffPaths = readGitDiff(root, { base: diffBase({}, state) }).paths;
@@ -1983,8 +2023,10 @@ function changeKnowledge(root, state) {
     if (!(error instanceof IddWorkspaceError)) throw error;
     warnings.push(`references use the declared plan only: ${error.message}`);
   }
-  const resolved = resolveReferences({ map, paths: [...(state.plan?.paths || []), ...diffPaths], sources });
-  return { references: resolved.references, warnings: [...warnings, ...resolved.warnings], ...(view ? { fitness: view } : {}) };
+  const paths = [...(state.plan?.paths || []), ...diffPaths];
+  const resolved = resolveReferences({ map, paths, sources });
+  const project_facts = offeredFacts(root, map, [...paths, ...extraPaths], warnings, state);
+  return { references: resolved.references, project_facts, warnings: [...warnings, ...resolved.warnings], ...(view ? { fitness: view } : {}) };
 }
 
 // The memory query hint of a resolved intent (E1.47, REQ-idd-024): the ADRs
@@ -2139,7 +2181,7 @@ function refactorCheck(root, state, step) {
 // suggestion and, only where check evidence is next, the check configuration.
 // Every command that writes a change returns it (E4.15), so `ospec next` is
 // needed only to resume.
-function changeNext(root, state) {
+function changeNext(root, state, paths) {
   const delegation = nextDelegation(root);
   const initial = nextForChange(state, delegation);
   const phase = refactorCheck(root, state, initial.next_step);
@@ -2149,7 +2191,7 @@ function changeNext(root, state) {
   const projectFiles = FOUNDATION_STEPS.includes(bare.next_step.action) ? readProjectFiles(root) : undefined;
   // The worker's profile reads the diff only when the build is handed over.
   const worker = bare.delegation ? workerContext(root, state, bare.delegation.agent) : {};
-  const context = { knowledge: changeKnowledge(root, state), projectFiles, ...nextTeamContext(root), ...delegation, ...worker, refactorPhase: phase, ...answerRetract(root, state, bare.next_step) };
+  const context = { knowledge: changeKnowledge(root, state, paths), projectFiles, ...nextTeamContext(root), ...delegation, ...worker, refactorPhase: phase, ...answerRetract(root, state, bare.next_step) };
   // Intent gates and change selection do not depend on configuration.
   if (bare.next_step.action !== "satisfy-obligation" || !CHECKS_REQUIRED.includes(bare.next_step.obligation)) return nextForChange(state, context);
   return nextForChange(state, { ...context, ...readProjectContext(root) });
@@ -2399,7 +2441,7 @@ async function run(command, positionals, values) {
     }
     if (next.change) {
       const state = states.find((entry) => entry.change === next.change);
-      const result = changeNext(root, state);
+      const result = changeNext(root, state, values.path);
       if (result.pending_decision && "1" === process.env.OSPEC_GATE_DIALOG) {
         result.dialog = { binding: dialogBinding(root, state), key: dialogKey() };
       }
@@ -2411,7 +2453,20 @@ async function run(command, positionals, values) {
       explorerFloor: agentFloor("idd-explorer"),
       explorerProfile: activeAgentProfile("idd-explorer"),
     });
+    if (project.next_step.action === "open-change" && values.path?.length) {
+      const warnings = [];
+      const map = readComponentMap(root, warnings);
+      project.project_facts = offeredFacts(root, map, values.path, warnings);
+      project.warnings = warnings;
+    }
     return withRecovery(root, values, project.next_step.action === "open-change" ? withExecutionMode(root, project) : project);
+  }
+  if (command === "facts") {
+    const [operation, id] = positionals;
+    if (operation !== "retire" || !id || !values.reason?.trim()) throw new UsageError("facts retire needs <id> --reason <text>");
+    requireWorkTree(root);
+    readProjectConfig(root);
+    return { retired: id, changed: await retireFact(root, id, values.reason) };
   }
   if (command === "pause" || command === "resume") {
     if (!values.change) throw new UsageError(`${command} needs --change <id>`);
@@ -2542,6 +2597,9 @@ function describeNext(result) {
   if (result.knowledge_refs?.length) lines.push(`refs: ${result.knowledge_refs.join(", ")}`);
   for (const ref of result.references || []) {
     lines.push(`ref ${ref.kind} ${ref.id} ${ref.status} (${ref.components.join(", ")})${ref.path ? `: ${ref.path}` : ""}`);
+  }
+  for (const fact of result.project_facts || []) {
+    lines.push(`--cite ${fact.category}=fact:${fact.id} (${fact.change}, ${fact.source}, ${fact.components.join(", ")}): ${visible(JSON.stringify(fact.question))} → ${visible(JSON.stringify(fact.answer))}`);
   }
   lines.push(...describeFitness(result.fitness));
   for (const warning of result.warnings || []) lines.push(`warning: ${warning}`);
@@ -2938,6 +2996,7 @@ function describeRecorded(result) {
 
 function describe(command, result) {
   if (command === "next") return describeNext(result);
+  if (command === "facts") return `fact:${result.retired} ${result.changed ? "retired" : "already retired"}`;
   if (command === "pause" || command === "resume") {
     return [`${command} ${result.change}${result.changed ? "" : " (no change)"}`, ...describeStep(result.next)].join("\n");
   }
@@ -3021,7 +3080,7 @@ function requireEveryArgument(positionals, tokens) {
   const [command] = positionals;
   const entries = USAGE_ENTRIES.filter((entry) => entry.command === command);
   if (entries.length === 0) return;
-  const words = entries.some((entry) => entry.sub.length > 0) ? 2 : 1;
+  const words = command === "facts" && positionals[1] === "retire" ? 3 : entries.some((entry) => entry.sub.length > 0) ? 2 : 1;
   const takes = positionals.slice(0, words).join(" ");
   const stray = positionals.slice(words);
   if (stray.length > 0) {
