@@ -214,6 +214,9 @@ const IDD_ENTRY = "{{idd-entry}}";
 // skill, which a new project runs before its first IDD change.
 const FOUNDATION_ENTRY = "{{foundation-entry}}";
 const OSPEC_CLI = "{{ospec-cli}}";
+// Keep the chat-only instruction unless the profile supplies a gate channel.
+const IDD_QUESTIONS = /\{\{idd-questions\}\}([\s\S]*?)\{\{\/idd-questions\}\}/;
+const IDD_NATIVE_ANSWERS = /^\{\{idd-native-answers\}\}\r?\n([\s\S]*?)^\{\{\/idd-native-answers\}\}\r?\n/m;
 const RUNTIME_DIR_MARKER = "__OSPEC_RUNTIME_DIR__";
 
 function resolveIddProtocol(files, profile) {
@@ -226,7 +229,14 @@ function resolveIddProtocol(files, profile) {
     if (isRulesFile(file.path) && (content.includes(IDD_ENTRY) || content.includes(FOUNDATION_ENTRY))) {
       return { ...file, content: content.split(IDD_ENTRY).join(entry).split(FOUNDATION_ENTRY).join(foundationEntry) };
     }
-    if (file.path.startsWith("skills/") && content.includes(OSPEC_CLI)) return { ...file, content: content.split(OSPEC_CLI).join(cli) };
+    if (file.path.startsWith("skills/") && content.includes(OSPEC_CLI)) {
+      const body = content.replace(IDD_QUESTIONS, (_, fallback) =>
+        idd.questions ? idd.questions.join(fallback.includes("\r\n") ? "\r\n" : "\n") : fallback);
+      return { ...file, content: body.split(OSPEC_CLI).join(cli) };
+    }
+    if (file.path === "skills/idd/references/approvals.md") {
+      return { ...file, content: content.replace(IDD_NATIVE_ANSWERS, idd.questions ? "$1" : "") };
+    }
     return file;
   });
 }

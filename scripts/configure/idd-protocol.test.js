@@ -83,7 +83,19 @@ for (const target of Object.keys(ROUTERS)) {
     const protocol = byPath.get(PROTOCOL(target));
     assert.ok(protocol, `${target}: ${PROTOCOL(target)} missing`);
     assert.ok(protocolBytes(protocol) <= MAX_PROTOCOL_BYTES, `${target}: protocol over 12 KB (${protocolBytes(protocol)} B)`);
-    assert.doesNotMatch(protocol, /\{\{[a-z-]+\}\}/, `${target}: unresolved placeholder`);
+    assert.doesNotMatch(protocol, /\{\{\/?[a-z-]+\}\}/, `${target}: unresolved placeholder`);
+    const text = protocol.replace(/\s+/g, " ");
+    if (target === "codex") {
+      assert.match(text, /Main thread only, outside approvals and `ospec auto`: for interactive clarifications and `open-facts` or `user-decision` with options/);
+      assert.match(text, /prefer `request_user_input` or `functions\.request_user_input_async` if exposed and allowed in this mode/);
+      assert.match(text, /Follow its schema, recommendation first, allow free text/);
+      assert.match(text, /Else ask in chat\. Wait for an explicit user reply\. Neither preselection nor async return counts/);
+      assert.match(text, /For gates read `references\/approvals\.md` first and end your turn/);
+      assert.doesNotMatch(text, /not a question tool/);
+    } else {
+      assert.doesNotMatch(text, /request_user_input/, target);
+      assert.match(text, /Stop for the user at the gates: end your turn with the questions, not a question tool\./, target);
+    }
 
     // E1.45 (B5): one word, the shim beside the runtime, never `node "<path>"`.
     const cli = target === "claude" ? "${CLAUDE_SKILL_DIR}/../../bin/ospec" : `${RUNTIME_DIR_MARKER}/bin/ospec`;
@@ -123,8 +135,7 @@ for (const target of Object.keys(ROUTERS)) {
     assert.match(protocol, /`resolve-gate` comes first/, `${target}: an open gate is asked before the work it decides`);
     // #399: agy without a UI answers ask_question with "User Skipped".
     assert.match(protocol, /skipped, empty or\s+default answer is not the user's: end your turn with the\s+questions/, `${target}: a skipped answer ends the turn`);
-    // E1.49: a question tool answers inside the turn, so the gates end it.
-    assert.match(protocol, /Stop for the user at the gates: end your turn with the questions, not a\s+question tool\. A `user` answer given before a turn ends is kept\s+`user-unverified`/, `${target}: a gate is asked by ending the turn`);
+    assert.match(text, /A `user` answer given before a turn ends is kept `user-unverified`/, `${target}: the turn fence applies to every channel`);
     assert.match(protocol, /`checks-changed`: `ospec check` opens it, running nothing,/, `${target}: an unapproved check command does not run`);
     for (const section of ["## Build it simply", "## Tests by risk"]) {
       assert.ok(protocol.includes(section), `${target}: protocol must keep ${section}`);
@@ -348,10 +359,25 @@ for (const target of Object.keys(ROUTERS)) {
     const approvals = byPath.get(APPROVALS(target));
     assert.ok(approvals, `${target}: ${APPROVALS(target)} is not shipped`);
     const text = approvals.replace(/\s+/g, " ");
+    assert.doesNotMatch(text, /\{\{\/?idd-native-answers\}\}/, target);
     assert.match(text, /`--answer`, `--source` and `--quote` are your declarations/, `${target}: the answer, source and quote are declared`);
     assert.match(text, /cannot tell whether a person answered/, `${target}: the CLI does not verify the user`);
     assert.match(text, /`review-limit`, whose resolution grants one more trust review/, `${target}: review-limit is named`);
     assert.match(text, /refused with `invalid-source`/, `${target}: an unknown source is refused`);
+    if (target === "codex") {
+      assert.match(text, /Keep approvals, all other gates and retractions in chat\. Leave automatic runs to the conductor/);
+      assert.match(text, /If the mode or schema cannot present them all, use chat\. End your turn with the questions and wait/);
+      assert.match(text, /Only a later explicit user message submitting a choice or free text for each question counts/);
+      assert.match(text, /The first option counts only if explicitly submitted/);
+      assert.match(text, /Silence, timeout, dismissal, missing answers and defaults leave the gate open/);
+      assert.match(text, /Never resolve a partial set/);
+      assert.match(text, /rerun `ospec next --change <id> --json`\. Match the same change, open gate, questions and ordered options including reasons\. Discard stale replies/);
+      assert.match(text, /Declare `user` only for a direct reply in this session\. A relayed answer stays `user-unverified`/);
+      assert.match(text, /Never claim `user-dialog` or `delegated`/);
+      assert.match(text, /If an answer arrives before the turn ends, ask for confirmation in chat at turn end/);
+    } else {
+      assert.doesNotMatch(text, /Native gate questions|async call|request_user_input/, target);
+    }
   });
 
   // E1.126 (#594): the CLI and the hooks answer in English, so the skills that

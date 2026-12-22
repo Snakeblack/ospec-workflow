@@ -35,7 +35,7 @@ harness tiene equivalente directo:
 | `CLAUDE.md` / `AGENTS.md` | `AGENTS.md` nativo | Codex lee `AGENTS.md` en capas (global → repo → subcarpeta) sin configuración. La plantilla agnóstica ya existe en el repo. |
 | `models.yaml` (tiers) | `model` + `model_reasoning_effort` por agente | Encaja con la familia GPT-5.6 (Sol/Terra/Luna, release 2026-07-09): Sol→premium, Terra→default, Luna→cheap. |
 | `rules/*.instructions.md` | Sin array "instructions" nativo | Decisión de diseño en 5.1: fusionar en `AGENTS.md` emitido, o inyectar en `developer_instructions` de cada agente. |
-| `AskUserQuestion` / `question` | **Sin tool estructurada de preguntas** | El `question_gate` degrada a protocolo de chat (texto numerado), como ya se contempla para hosts sin ask-tool. |
+| `AskUserQuestion` / `question` | `request_user_input` o `functions.request_user_input_async` según la sesión | Para aclaraciones y gates IDD con opciones, usar el selector cuando el modo y el esquema lo permitan. En su defecto, preguntar por chat. |
 
 ## Bloque 5 — Target Codex (4 changes, orden con dependencias)
 
@@ -58,8 +58,8 @@ Nuevo perfil declarativo `scripts/lib/target-profiles/codex.js` consumido por
       que opencode).
 - [x] Rules: decisión de diseño (AGENTS.md emitido vs `developer_instructions`);
       documentarla como ADR del change (ADR-001).
-- [x] `question_gate` degradado a chat (sin ask-tool en Codex): reusar el patrón
-      de degradación existente, declarado en el perfil.
+- [x] El perfil remite `question_gate` al protocolo de preguntas de SDD.
+      La skill IDD incluye su propia instrucción, también en Marketplace.
 - [x] `scripts/configure/validate-codex.js` + fixtures golden en
       `scripts/configure/__fixtures__/` + cobertura en `e2e.test.js` /
       `real-repo.test.js`.
@@ -116,8 +116,25 @@ la disponibilidad real de GPT-5.6. (Bloque 5 Completado de manera exitosa).
   trigger words al principio.
 - **Discovery de skills**: repo-level en `.agents/skills/` (no `.codex/skills/`);
   user-level en `~/.agents/skills/`. El plugin las lleva dentro de su bundle.
-- **Sin ask-tool estructurada**: `question_gate` degrada a chat plano en este
-  target.
+- **Preguntas en IDD** ([E1.208](../harness-evolution.md#codex-native-questions)
+  y [E1.209](../harness-evolution.md#codex-gate-answers)). En la instalación
+  nativa y en Marketplace, solo el hilo principal interactivo usa el selector
+  para aclaraciones y para `open-facts` y `user-decision` con opciones.
+  Las aprobaciones, los demás gates y las retracciones siguen por chat.
+  `ospec auto` conserva la delegación al conductor.
+  - Abrir el gate y presentar juntas las preguntas de `pending_decision`,
+    con la recomendación primero, cada motivo y espacio para texto libre.
+    Si el selector no permite mostrar todo, usar el chat. Terminar el turno.
+  - Esperar el mensaje explícito del usuario. La primera opción solo cuenta
+    si la envía. El retorno asíncrono, el silencio y las omisiones dejan el
+    gate abierto. Confirmar por chat las respuestas dudosas o recibidas
+    dentro del turno. Si faltan respuestas, preguntar solo por las pendientes.
+  - Volver a leer `ospec next --change <id> --json` antes de registrar.
+    Descartar respuestas a otro cambio, gate, pregunta o juego de opciones.
+    Declarar `user` para la respuesta directa y `user-unverified` para la
+    transmitida por terceros. El selector carece de firma y el CLI solo
+    comprueba el paso de turno. Sin esa cuenta, `user` queda como
+    `user-unverified`.
 - Schema exacto del `hooks/hooks.json` de plugin: verificado y archivado en
   `openspec/changes/archive/2026-07-09-codex-hooks-bridge/`; el target emite
   eventos PascalCase y rutas `$PLUGIN_ROOT` entrecomilladas.

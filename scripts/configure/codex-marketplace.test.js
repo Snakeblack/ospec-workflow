@@ -54,7 +54,15 @@ test("the release catalogs coexist and Codex gets just the Codex protocol and pu
     const event = command.split(" ").at(-1);
     assert.equal(commandWindows, '& "${PLUGIN_ROOT}\\bin\\node.exe" "${PLUGIN_ROOT}\\codex-plugin-runtime.js" ' + event);
   }
-  assert.ok(fs.existsSync(path.join(root, "skills/idd/SKILL.md")));
+  const protocol = read(path.join(root, "skills/idd/SKILL.md")).replace(/\s+/g, " ");
+  assert.match(protocol, /prefer `request_user_input` or `functions\.request_user_input_async`/);
+  assert.match(protocol, /outside approvals and `ospec auto`.*`open-facts` or `user-decision` with options/);
+  assert.match(protocol, /Else ask in chat\. Wait for an explicit user reply\. Neither preselection nor async return counts/);
+  assert.match(protocol, /For gates read `references\/approvals\.md` first and end your turn/);
+  assert.doesNotMatch(protocol, /\{\{\/?[a-z-]+\}\}|not a question tool/);
+  const approvals = read(path.join(root, "skills/idd/references/approvals.md")).replace(/\s+/g, " ");
+  assert.match(approvals, /Discard stale replies/);
+  assert.match(approvals, /A tool result alone proves no authorship\. Never claim `user-dialog` or `delegated`/);
   assert.doesNotMatch(manifest.description, /sdd|openspec/i);
   assert.doesNotMatch(read(path.join(root, "AGENTS.md")), /sdd/i);
   for (const file of fs.readdirSync(path.join(root, "skills"), { recursive: true })) {

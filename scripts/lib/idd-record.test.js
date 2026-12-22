@@ -668,6 +668,35 @@ function askedFacts(options) {
 
 const DELEGATED = Object.freeze({ id: "open-facts", action: "resolve", source: "delegated", run: "run-7", registered: true, turn: 4, recordedAt: "2026-11-25T10:00:00.000Z" });
 
+test("[E1.209] a native choice has no privileged source and passes through the turn fence", () => {
+  const { fenceGates } = require("./turn-fence.js");
+  const decision = recordGate(opened(), {
+    id: "user-decision", action: "open", reason: QUESTIONS[0],
+    options: [AFTER, BEFORE].map(({ label, why }) => `${label}: ${why}`),
+  }).state;
+  for (const state of [askedFacts([...OPTIONS]), decision]) {
+    fenceGates(null, state, 3);
+    const { id, options } = state.gates[0];
+    const answer = options.map(({ question, options: [choice] }) => `${question} → ${choice.label}: ${choice.why}`).join("\n");
+    const resolve = (source) => recordGate(state, { id, action: "resolve", answer, source }).state;
+    assertCode(() => resolve("user-dialog"), "dialog-refused");
+    assertCode(() => resolve("delegated"), "delegation-refused");
+    assertCode(() => resolve("codex"), "invalid-source");
+    for (const [source, turn, expected] of [
+      ["user", 4, "user"], ["user", 3, "user-unverified"],
+      ["user", null, "user-unverified"], ["user-unverified", 4, "user-unverified"],
+    ]) {
+      const after = resolve(source);
+      fenceGates(state, after, turn);
+      assertValid(after);
+      const [gate] = after.gates;
+      assert.strictEqual(gate.answer, answer);
+      assert.strictEqual(gate.source, expected);
+      assert.strictEqual(gate.declared_source, expected === source ? undefined : source);
+    }
+  }
+});
+
 test("[E1.158] record intent gives each open fact its options, the recommended one first, and the same intent gives them again while open-facts waits", () => {
   const { state, changed } = recordIntent(null, { ...ASKED, options: [...OPTIONS] });
   assert.strictEqual(changed, true);

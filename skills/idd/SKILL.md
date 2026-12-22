@@ -141,8 +141,8 @@ Choose by risk, regardless of coverage.
 
 ## Gates
 
-Stop for the user at the gates: end your turn with the questions, not a
-question tool. A `user` answer given before a turn ends is kept
+{{idd-questions}}Stop for the user at the gates: end your turn with the questions, not a
+question tool.{{/idd-questions}} A `user` answer given before a turn ends is kept
 `user-unverified`.
 A skipped, empty or default answer is not the user's: end your turn with the
 questions and wait. Open a gate yourself with
