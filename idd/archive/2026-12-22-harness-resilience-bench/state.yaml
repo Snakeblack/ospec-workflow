@@ -1,0 +1,456 @@
+{
+  "schema": "idd-state/v1",
+  "change": "harness-resilience-bench",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-22T00:16:15.070Z",
+    "kind": "feature",
+    "summary": "E4.21. Medir con un banco local y determinista cómo se recuperan las delegaciones interrumpidas.",
+    "acceptance": "Publicar entradas y resultados esperados antes de medir, cifras reproducibles del 100 % del corpus de arranque, terminación, continuidad y compatibilidad y los seis contadores de regresión a cero. Separar causas desconocidas, simulaciones, observaciones en vivo y pendientes por host, versión e instalación, con limitaciones de los siete destinos."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "path",
+          "path": "docs/analysis/2026-12-20-resiliencia-del-harness.md",
+          "line": 100,
+          "sha256": "13c75b9159ee5a0d9b5245dd94918386b962aee29ccc8a89be32eb1ec28a2c98"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "docs/analysis/2026-12-20-resiliencia-del-harness.md",
+          "line": 106,
+          "sha256": "f873196eb5553b45edaeaea4ac321c0201d3da3e5828380f293763057e26cef3"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "path",
+          "path": "docs/analysis/2026-12-20-resiliencia-del-harness.md",
+          "line": 83,
+          "sha256": "ebe94ddc553549f990334e40238eec544c9003354e09a177924da8d2e2891448"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 3949,
+          "sha256": "6b1de1a14e0cd3a01f290fd5f3560b7a4cf5befc09aabc22cecad3e3317b1348"
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Cuándo debe bloquear una regresión del corpus simulado de E4.21?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/analysis/2026-12-22-harness-resilience-bench.md",
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/evals/resilience/corpus.js",
+      "scripts/evals/resilience/resilience.js",
+      "scripts/evals/resilience/resilience.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Fijar la huella de las entradas y expectativas antes de medir. Ejecutar el mismo corpus en la orden local y la batería completa. Generar los paquetes en un directorio temporal, sustituir el proveedor y el proceso, y contrastar la reconciliación con el estado IDD releído. Contar aparte la incertidumbre de los bloqueos y la ausencia de causa en resultados válidos."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1673
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0021 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1673
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1674
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/evals/resilience/resilience.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1675
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: scripts/evals/resilience/resilience.js adds code evaluation (CWE-94)",
+      "source": "diff",
+      "recorded_turn": 1675
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0021",
+      "impact": "conforms",
+      "reason": "El banco contrasta el parcial con la petición y la evidencia al reanudar, sin cambiar linajes ni autorizar otro envío."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Se comparan el paso y la evidencia al releer el estado antes y después de registrar, también con dos sesiones."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El corpus usa dobles locales del proveedor y del proceso sin consultar a un host, a la red ni a la memoria."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Ejecución local de 58 simulaciones sin proveedor ni memoria externa. El diff no altera next, check, close, los hooks ni las skills. El banco usa paquetes locales y estado temporal.",
+      "recorded_at": "2026-12-22T00:31:25.046Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cuándo debe bloquear una regresión del corpus simulado de E4.21?",
+          "options": [
+            {
+              "label": "En cada comprobación completa",
+              "why": "ejecutar el corpus local en la batería habitual y fallar si falta un caso, cambia un resultado esperado o alguno de los seis contadores supera cero."
+            },
+            {
+              "label": "Solo al ejecutar el banco",
+              "why": "aplicar los mismos criterios en la orden de medición y limitar la batería habitual a pruebas del medidor para reducir su duración."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1673,
+      "answer": "¿Cuándo debe bloquear una regresión del corpus simulado de E4.21? → En cada comprobación completa: ejecutar el corpus local en la batería habitual y fallar si falta un caso, cambia un resultado esperado o alguno de los seis contadores supera cero.",
+      "source": "user",
+      "resolved_at": "2026-12-22T00:17:36.616Z",
+      "resolved_turn": 1674
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "El idd-worker agotó el plazo en execution (timed-out, timeout, resultado desconocido). El proceso terminó sin escrituras pendientes, pero next --reconcile bloquea el timeout. ¿Cómo retomar el árbol conservado tras confirmar de nuevo su identidad y exclusividad y cómo entregar las más de 400 líneas de E4.21?",
+      "options": [
+        {
+          "question": "El idd-worker agotó el plazo en execution (timed-out, timeout, resultado desconocido). El proceso terminó sin escrituras pendientes, pero next --reconcile bloquea el timeout. ¿Cómo retomar el árbol conservado tras confirmar de nuevo su identidad y exclusividad y cómo entregar las más de 400 líneas de E4.21?",
+          "options": [
+            {
+              "label": "Continuar en la sesión principal con una PR y size:exception",
+              "why": "conservar juntos corpus, medidor, pruebas e informe, completar las obligaciones y ejecutar la batería completa en el host sin repetir el trabajador."
+            },
+            {
+              "label": "Continuar en la sesión principal y dividir la entrega",
+              "why": "separar la definición del corpus con sus pruebas de la medición y sus resultados en dos PR encadenadas, verificando cada una en el host."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1674,
+      "answer": "¿Cómo retomar el árbol conservado tras confirmar de nuevo su identidad y exclusividad y cómo entregar las más de 400 líneas de E4.21? → Continuar en la sesión principal con una PR y size:exception: conservar juntos corpus, medidor, pruebas e informe, completar las obligaciones y ejecutar la batería completa en el host sin repetir el trabajador.",
+      "source": "user",
+      "resolved_at": "2026-12-22T00:30:34.791Z",
+      "resolved_turn": 1675
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-22T00:34:25.324Z",
+      "detail": {
+        "tree": "sha256:ed39bedebf17824c1a7a7532c645c0f7c9d4024fbcab1e623d7f3a42c01990d5",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T00:34:25.324Z",
+      "detail": {
+        "refs": [
+          "adr:0021 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ed39bedebf17824c1a7a7532c645c0f7c9d4024fbcab1e623d7f3a42c01990d5",
+        "fitness": [
+          "run-2",
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-22T00:34:55.495Z",
+      "detail": {
+        "run": "run-4",
+        "tree": "sha256:b287d07e3e84031eea853b5563b4fc2cdbcd47b8062fae34c7a024d68677acd4",
+        "plan": "Conservar idd-state/v1 y los recibos actuales. Releer decisiones, parciales y registros desde copias temporales con los paquetes generados. Eliminar únicamente el temporal propio al salir. Retirar el banco no requiere transformar el estado existente."
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-22T00:37:12.795Z",
+      "detail": {
+        "lineage_id": "sha256:0ecd46d8ac94fde84575832e8dc1acaee62c5f6fcac600d8f4adef7b2c8395fc",
+        "candidate_id": "sha256:c44d66c91ab036569e442966b54a9da3aff2fae925b1d0fe088130914ed07f35",
+        "candidate_tree": "8609227cc524913b0a53979ae2a8f8401576ba28",
+        "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-22T00:37:22.435Z"
+    }
+  ],
+  "base": "088d6fd2d41476357df2d3d2a3d4d15fa7f0650c",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7691098eb84ce00e07dad3426632e32b165fcb22b6abe620568842731e11a2f8",
+      "tree": "sha256:ed39bedebf17824c1a7a7532c645c0f7c9d4024fbcab1e623d7f3a42c01990d5",
+      "recorded_at": "2026-12-22T00:34:25.324Z",
+      "tests": 5707,
+      "tests_passed": 5701,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0021",
+      "command": "node --test scripts/lib/idd-review.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:21f82bb9d79b886e05cd4cf2c3f8d652482494788da350796dd76798d79abb5f",
+      "tree": "sha256:ed39bedebf17824c1a7a7532c645c0f7c9d4024fbcab1e623d7f3a42c01990d5",
+      "recorded_at": "2026-12-22T00:34:25.324Z",
+      "tests": 105,
+      "tests_passed": 105,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0c614ce69fdc62c0d849a1912a3830c9ea8c91271af0ef590e377b144fbcd76f",
+      "tree": "sha256:ed39bedebf17824c1a7a7532c645c0f7c9d4024fbcab1e623d7f3a42c01990d5",
+      "recorded_at": "2026-12-22T00:34:25.324Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "migration-test",
+      "command": "node --test scripts/evals/resilience/resilience.test.js scripts/lib/idd-store.test.js scripts/lib/idd-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ad1dbe916fd8d0930661410922d0f84acd828ed0c8a299320276445f353396a4",
+      "tree": "sha256:b287d07e3e84031eea853b5563b4fc2cdbcd47b8062fae34c7a024d68677acd4",
+      "recorded_at": "2026-12-22T00:34:55.495Z",
+      "tests": 93,
+      "tests_passed": 93,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:0ecd46d8ac94fde84575832e8dc1acaee62c5f6fcac600d8f4adef7b2c8395fc",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "ab90fcd8f86e55bd94e7120264207ff6ca12fffd",
+          "candidate_tree": "8609227cc524913b0a53979ae2a8f8401576ba28",
+          "paths": [
+            "docs/analysis/2026-12-22-harness-resilience-bench.md",
+            "docs/roadmaps/harness-evolution.md",
+            "scripts/evals/resilience/corpus.js",
+            "scripts/evals/resilience/resilience.js",
+            "scripts/evals/resilience/resilience.test.js"
+          ],
+          "diff_hash": "sha256:d6db6e784cf6a1abdf3055d5f60929fa0a0af0d5957a0f28a9d152e0a96ced54",
+          "paths_digest": "sha256:a033fda62f20acaedc47a1b8309f0ce83cf149940a0ce74e1611a46905826ee4",
+          "authored_lines": 513,
+          "original_changed_lines": 516
+        },
+        "candidate_id": "sha256:c44d66c91ab036569e442966b54a9da3aff2fae925b1d0fe088130914ed07f35",
+        "paths": [
+          "docs/analysis/2026-12-22-harness-resilience-bench.md",
+          "docs/roadmaps/harness-evolution.md",
+          "scripts/evals/resilience/corpus.js",
+          "scripts/evals/resilience/resilience.js",
+          "scripts/evals/resilience/resilience.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "8609227cc524913b0a53979ae2a8f8401576ba28",
+        "original_changed_lines": 516,
+        "authored_lines": 513
+      },
+      "current_candidate_id": "sha256:c44d66c91ab036569e442966b54a9da3aff2fae925b1d0fe088130914ed07f35",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "ab90fcd8f86e55bd94e7120264207ff6ca12fffd",
+        "candidate_tree": "8609227cc524913b0a53979ae2a8f8401576ba28",
+        "paths": [
+          "docs/analysis/2026-12-22-harness-resilience-bench.md",
+          "docs/roadmaps/harness-evolution.md",
+          "scripts/evals/resilience/corpus.js",
+          "scripts/evals/resilience/resilience.js",
+          "scripts/evals/resilience/resilience.test.js"
+        ],
+        "diff_hash": "sha256:d6db6e784cf6a1abdf3055d5f60929fa0a0af0d5957a0f28a9d152e0a96ced54",
+        "paths_digest": "sha256:a033fda62f20acaedc47a1b8309f0ce83cf149940a0ce74e1611a46905826ee4",
+        "authored_lines": 513,
+        "original_changed_lines": 516
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "harness-resilience-bench:lens-start:1:0",
+          "result_digest": "sha256:0fa38eeaca8882e0d194fd5ba5d8378917d98e795204f8f7a9dfdb78f111f3cc",
+          "result": {
+            "findings": []
+          },
+          "operation": null,
+          "result_request_id": "harness-resilience-bench:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [],
+      "findings_digest": "sha256:4d59fd4aa8eefff6dbf7cd085cc100ee928217573658f8bbc301aa4a3f1adc0f",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "closed_at": "2026-12-22T00:37:22.435Z"
+}
