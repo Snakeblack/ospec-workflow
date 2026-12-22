@@ -6,10 +6,10 @@ Desde el 2026-10-03 hay **un solo roadmap**: [`harness-evolution.md`](harness-ev
 
 | Archivo | Papel |
 | --- | --- |
-| [`harness-evolution.md`](harness-evolution.md) | Fuente única de dirección, prioridad, estado y done criteria |
-| [`../architecture/`](../architecture/README.md) | Arquitectura vigente de ospec, que generará E2.6. No fija prioridades |
+| [Estado y orden](harness-evolution.md#estado-y-orden) | Cola vigente, prioridad, etiquetas y enlace a los criterios de cierre |
+| [`../architecture/`](../architecture/README.md) | Arquitectura vigente de ospec desde E2.6 |
 | [`../analysis/`](../analysis/) | Evidencia fechada |
-| [`targets/`](targets/) | Notas por host; su estado agregado se refleja en E6.1 del roadmap |
+| [`targets/`](targets/) | Notas por host para la matriz de capacidades de E5.1 |
 | [`archive/`](archive/) | Roadmap K1–K12 (hasta v2.81.0) y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md). Historia, nunca estado vigente; algunos documentos son insumo de un ítem concreto |
 
 ## Precedencia
@@ -24,7 +24,7 @@ Si dos documentos discrepan, se verifica el código y se corrige primero el de m
 
 ## Mantenimiento
 
-- Cada ítem se entrega como un cambio con su rama y su PR: de forma directa hasta E1.6 y con IDD después (ver «Cómo se ejecuta este roadmap»). SDD es un modo opcional, no la vía por defecto.
-- Al cerrar un ítem se actualizan su fila en la tabla de estado y la versión de referencia.
+- Cada pendiente ocupa una fila en su bloque, con prioridad, etiquetas de área y tema y trabajo restante. La entrega individual o en lote sigue [AGENTS.md](../../AGENTS.md).
+- Al cerrarlo, moverlo a entregas y revisar qué queda desbloqueado. Actualizar la versión de referencia solo cuando se publique una versión.
 - Al cerrar una etapa se registra el checkpoint `continue | revise` con las métricas de la tabla de objetivos.
 - Un hallazgo resuelto no se mantiene como pendiente tachado: se mueve al historial.

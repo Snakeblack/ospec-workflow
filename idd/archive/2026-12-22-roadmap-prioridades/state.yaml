@@ -1,0 +1,98 @@
+{
+  "schema": "idd-state/v1",
+  "change": "roadmap-prioridades",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ordename el roadmap actual y en cada una pon tags de más o menos a lo que afectan y lo que se refieren, y un nivel de prioridad, si no hay redundantes o obsoletos (que ya esten resueltos), y si hay puntos en el roadmap contradictorios",
+    "requested_at": "2026-12-22T20:20:56.048Z",
+    "kind": "docs",
+    "summary": "Ordenar el roadmap vigente por dependencias y prioridad, con etiquetas de área y tema para cada pendiente",
+    "acceptance": "Cada pendiente concreto tiene una sola fila vigente con prioridad, etiquetas, trabajo restante y su posición o condición de activación. Se distinguen entregas, validaciones y pausas, se explican solapamientos y contradicciones con evidencia y se conserva la trazabilidad de las fichas y la versión."
+  },
+  "facts": {
+    "basis": "docs/roadmaps/README.md fija autoridad y precedencia. Las fichas, las decisiones fechadas y el código probado determinan el trabajo y las dependencias. El encargo delega la clasificación editorial sin cambiar alcance, cerrar implementaciones sin evidencia ni reactivar pausas."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/README.md",
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener los identificadores y las pausas. Separar la cola vigente de las secuencias históricas y dar precedencia a los requisitos de las fichas cuando contradicen el siguiente paso anunciado. Indicar lo que queda por validar sin repetir el desarrollo."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1711
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1711
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-22T20:31:19.269Z",
+      "detail": {
+        "tree": "sha256:14391a9b1eacf4210ae61ed90ee54040edc42bf4b28a8d1196716f7ddc11701a",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-22T20:31:19.354Z"
+    }
+  ],
+  "base": "ecc7d88ca9d6522a9e7d403e69d1a545253ea3e2",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4e9d2ef9a6fb0f45e0c0c02199caa1dd7ae714661c98697467a865996920eed4",
+      "tree": "sha256:14391a9b1eacf4210ae61ed90ee54040edc42bf4b28a8d1196716f7ddc11701a",
+      "recorded_at": "2026-12-22T20:31:19.269Z",
+      "tests": 5739,
+      "tests_passed": 5733,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-22T20:31:19.354Z"
+}

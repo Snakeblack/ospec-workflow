@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Ordenar el roadmap vigente por dependencias y prioridad, con etiquetas de área y tema para cada pendiente (roadmap-prioridades)
+
 ## [2.226.3] - 2026-12-22
 
 ### Fixed
