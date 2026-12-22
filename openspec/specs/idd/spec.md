@@ -913,6 +913,32 @@ keeps naming the living document. Every command that writes a change
 `intent` it has just recorded or already holds (E4.16), so `next` is needed
 only to resume.
 
+Before an interactive build, `next` MUST suggest `plan-split` when the
+declared plan exceeds the review budget (REQ-idd-023). Estimate 25 changed
+lines per distinct path using the same spelling rules as the worker profile.
+The suggestion MUST report `estimated_lines`, `budget_lines` and an ordered
+array of `changes`, each with a one-based `unit` and its `paths`. Divide sorted
+paths evenly, giving the first units any remainder. Use the larger of the
+declared unit count and the number of changes needed to fit the budget,
+capped at the number of paths. These are proposed units, subject to checking
+dependencies. The CLI MUST NOT create changes, open a gate or change the
+next obligation. Present the suggestion before handing the build to a worker.
+
+Offer it at check configuration or a build obligation, only with a known
+empty diff against the change base, no signals from the diff and no runs.
+Omit it during pauses, gates, review and close, inside an automatic session
+or its conductor, and for a change owned by an active automatic run.
+`delegation: auto` alone MUST NOT suppress the suggestion.
+
+#### Scenario: An interactive plan exceeds the budget before the first edit
+
+- GIVEN a 400-line budget and three work units
+- WHEN the plan declares 20 distinct files
+- THEN the write and `next` MUST suggest 7, 7 and 6 files in order, in text
+  and JSON, with a total estimate of 500 lines
+- AND a plan of 16 files or the same 20 files in `ospec auto` MUST receive
+  no such suggestion.
+
 For an open interactive change, `ospec pause --change <id> --reason "<why>"`
 MUST set only `pause_reason` to the trimmed nonblank reason in that work tree.
 `ospec resume --change <id>` MUST remove only that field. Both commands use
@@ -5449,8 +5475,11 @@ whatever the request, since no kind or risk level exists yet. The block MUST hol
 `agent`, `idd-explorer`, and `how`, which MUST say that the main session,
 where the host has subagents, reads `references/delegation.md` of the `idd`
 skill and skips the explorer to do the reading itself if the request depends
-on prior context. Otherwise it hands that reading to the agent with only the user's request word for
-word, and opens the change from its return without rereading what it cites.
+on prior context or needs the content of a URL. In both cases the main
+session MUST preserve the literal request in `--request`. Otherwise, even
+when the request includes a URL as a value, it hands that reading to the
+agent with only the user's request word for word, and opens the change
+from its return without rereading what it cites.
 The explorer MUST be read-only: it reads and searches, and records, runs and
 edits nothing. It MUST return fixed sections in at most 80 lines (the
 candidate kind, the ambiguity, the paths, the cites per category, the
@@ -5492,6 +5521,19 @@ close with the same evidence whoever built it.
 - WHEN the main session follows the instructions in `delegation.how`
 - THEN it MUST read the code itself without launching the explorer
 - AND it MUST preserve the literal reply in `--request`
+
+#### Scenario: A request depends on a linked page
+
+- GIVEN `delegation: auto` and a request to implement the rules on a linked page
+- WHEN the main session follows `delegation.how`
+- THEN it MUST read the code itself without forwarding the page to the explorer
+- AND if the page is unavailable and acceptance cannot be stated, it MUST follow the ambiguous intent rule
+
+#### Scenario: A URL is a literal value
+
+- GIVEN `delegation: auto`, an available explorer and a self-contained request to add a specific URL to the footer
+- WHEN the main session follows `delegation.how`
+- THEN it MUST send only the literal request to the explorer
 
 #### Scenario: What the main session keeps
 

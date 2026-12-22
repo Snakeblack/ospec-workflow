@@ -7,7 +7,8 @@
 
 const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, OPTIONS_MAX, OPTIONS_MIN, OPTION_GATES, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, USER_DECISION_GATE, changeSize, currentOptions, delegatedAnswers, executionProfile, explorerProfile, gateQuestions, owedQuestion, riskOf } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
-const { COVERAGE_RULES, featureCommand, featureQuestions, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
+const { COVERAGE_RULES, citePath, featureCommand, featureQuestions, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
+const { REVIEW_BUDGET_LINES } = require("./team-profile.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
 const { classifyPath } = require("./idd-signals.js");
 const { delegationOutcome, reconcileDelegation, recoveryDiagnostic } = require("./delegation-outcomes.js");
@@ -382,6 +383,39 @@ function languageSuggestion() {
 const WORKER_AGENT = "idd-worker";
 const MAIN_SESSION_OBLIGATIONS = Object.freeze(["trust-review", "living-doc"]);
 
+// E1.169. Before the first edit the plan has paths and a unit count, but
+// neither a diff nor a mapping from files to work units.
+const LINES_PER_PATH = 25;
+
+function splitCandidate(state, step) {
+  return state.plan?.paths.length * LINES_PER_PATH > REVIEW_BUDGET_LINES &&
+    (step.action === "configure-checks" || (step.action === "satisfy-obligation" && !MAIN_SESSION_OBLIGATIONS.includes(step.obligation))) &&
+    !state.runs?.length && !state.signals.some(signal => signal.source === "diff");
+}
+
+function planSplit(plan) {
+  const paths = [...new Set(plan.paths.map(file => citePath(file) ?? file))].sort();
+  const estimated = paths.length * LINES_PER_PATH;
+  if (estimated <= REVIEW_BUDGET_LINES) return null;
+  const capacity = Math.floor(REVIEW_BUDGET_LINES / LINES_PER_PATH);
+  const count = Math.min(paths.length, Math.max(plan.work_units, Math.ceil(paths.length / capacity)));
+  // Keep neighbouring paths together and distribute the remainder up front.
+  const changes = [];
+  for (let start = 0; start < paths.length;) {
+    const size = Math.ceil((paths.length - start) / (count - changes.length));
+    changes.push({ unit: changes.length + 1, paths: paths.slice(start, start + size) });
+    start += size;
+  }
+  return {
+    id: "plan-split",
+    reason: `estimated ${estimated} lines (${paths.length} files at ${LINES_PER_PATH} each) exceed the review budget of ${REVIEW_BUDGET_LINES}`,
+    how: "before editing or delegating, propose this chain to the user and check the dependencies between units. The split is optional. Do not start another change automatically.",
+    estimated_lines: estimated,
+    budget_lines: REVIEW_BUDGET_LINES,
+    changes,
+  };
+}
+
 function delegationOf(state, nextStep, { delegation, workerFloor, diffSize, workerProfile }) {
   if (delegation !== "auto" || nextStep.action !== "satisfy-obligation" || MAIN_SESSION_OBLIGATIONS.includes(nextStep.obligation)) return null;
   const { level } = riskOf(state);
@@ -396,8 +430,8 @@ function delegationOf(state, nextStep, { delegation, workerFloor, diffSize, work
 // The reading of rule 1 before a change opens, handed under the same
 // `delegation: auto` to a read-only explorer with its own context window: it
 // gets the user's request and returns the paths, cites and candidate open
-// facts record intent takes. Without a change there is no kind or risk level
-// yet, so the reading is handed over on every open-change step.
+// facts record intent takes. Only the main session sees the request and
+// can tell whether the explorer has enough context to read on its own.
 const EXPLORER_AGENT = "idd-explorer";
 
 function explorationOf(delegation, { explorerFloor, explorerProfile: userProfile } = {}) {
@@ -405,7 +439,7 @@ function explorationOf(delegation, { explorerFloor, explorerProfile: userProfile
   const profile = explorerProfile({ floor: explorerFloor, userProfile });
   return {
     agent: EXPLORER_AGENT,
-    how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill and, if the request depends on prior context, skip the explorer and read in the main session. Otherwise hand the reading of rule 1 to the ${EXPLORER_AGENT} agent with only the user's request, word for word. Open the change from its return, without rereading what it cites`,
+    how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill. If the request depends on prior context or needs the content of a URL, skip the explorer and read in the main session, then keep the literal request in \`--request\`. Otherwise hand the reading of rule 1 to the ${EXPLORER_AGENT} agent with only the user's request, word for word, even if a URL is just a value. Open the change from its return, without rereading what it cites`,
     ...(profile ? { profile } : {}),
   };
 }
@@ -459,7 +493,7 @@ function reviewView(state, request = reviewDelegation(state)) {
   };
 }
 
-function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize, workerProfile, refactorPhase } = {}) {
+function nextForChange(state, { checks, candidateCommand, contractPatterns, knowledge, team, delivery, projectFiles, retract, delegation, workerFloor, diffSize, workerProfile, refactorPhase, automatic } = {}) {
   const pending = state.obligations
     .filter((obligation) => obligation.status === "pending")
     .sort(byWorkOrder)
@@ -557,6 +591,13 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     if (knowledge.fitness) result.fitness = knowledge.fitness;
   }
   const suggestions = [!state.pause_reason && adrSuggestion(state), FOUNDATION_STEPS.includes(nextStep.action) && foundationSuggestion(projectFiles)].filter(Boolean);
+  if (!automatic && diffSize?.paths?.length === 0 && splitCandidate(state, nextStep)) {
+    const split = planSplit(state.plan);
+    if (split) {
+      suggestions.unshift(split);
+      if (handOff) handOff.how = `present the plan-split suggestion first, then ${handOff.how}`;
+    }
+  }
   // How the change reaches the default branch, with its reasons and rules,
   // where it decides something (REQ-idd-023). A written delivery order
   // decides what an undeclared key would ask, so it suggests none.
@@ -699,6 +740,7 @@ module.exports = {
   reconcileNext,
   retractOffer,
   shellArg,
+  splitCandidate,
   statusOf,
   unoptionedWarnings,
 };

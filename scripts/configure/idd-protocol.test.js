@@ -303,6 +303,9 @@ for (const target of Object.keys(ROUTERS)) {
       // main session records and asks.
       /If the request depends on prior context, skip the explorer and read in the main session/,
       /a selected proposal or a previous CI failure/,
+      /If the request needs the content of a URL, skip the explorer/,
+      /If the page is unavailable and you cannot state acceptance, follow rule 3/,
+      /A URL used only as a value .*self-contained/,
       /with the user's request word for word as the whole task, and nothing else/,
       /in at most 80 lines/,
       /Its return is kept nowhere: what counts is what you record/,

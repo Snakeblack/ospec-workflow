@@ -15,6 +15,13 @@ may refer to a selected proposal or a previous CI failure. Use the context
 already available and keep the user's literal words in `--request`. If the
 referent is unclear, follow rule 3 when you cannot state acceptance.
 
+If the request needs the content of a URL, skip the explorer too. For
+“implement the rules on this page”, read in the main session and keep the
+literal request in `--request`. Do not forward the page or conversation.
+If the page is unavailable and you cannot state acceptance, follow rule 3.
+A URL used only as a value (“add this link to the footer”) leaves an
+otherwise self-contained request fit for delegation.
+
 For a self-contained request, launch the explorer, which the host may
 list with the plugin's prefix, with the user's request word for word as the
 whole task, and nothing else. It returns, in at most 80 lines, the candidate

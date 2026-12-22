@@ -1,0 +1,612 @@
+{
+  "schema": "idd-state/v1",
+  "change": "plan-split-before-build",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa E1.169 plan-split-before-build con propuesta antes de construir para planes sobre presupuesto, respetando el modo automático. Sigue y actualiza docs/roadmaps/harness-evolution.md, incluye pruebas y documentación. Solo este cambio IDD. Sin publicación ni actualización del plugin, se hará al final del lote.",
+    "requested_at": "2026-12-22T02:54:50.278Z",
+    "kind": "feature",
+    "summary": "Proponer en next una cadena de cambios antes de construir un plan que supere el presupuesto de revisión",
+    "acceptance": "En sesión interactiva, antes de editar, el plan de 20 rutas y tres unidades de E1.158 recibe en texto y JSON una propuesta de cambios ordenados con unidad y rutas. Dentro del presupuesto y en ospec auto se conserva el flujo sin propuesta."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cómo estimar las líneas antes de editar para comparar el plan con el presupuesto de revisión?"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Cómo asignar cada ruta una sola vez si el plan solo indica el número de unidades?"
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "path",
+          "path": "openspec/specs/idd/spec.md",
+          "line": 889,
+          "sha256": "d80b6984f264dd4474dba7a544b9cbb7564015ee1a06669a195dc61950423355"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "con propuesta antes de construir para planes sobre presupuesto"
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Debe la propuesta detener la construcción de un plan por encima del límite en una sesión interactiva?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/tdd-y-revision.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.output.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Estimar 25 líneas por ruta distinta y sugerir grupos equilibrados solo antes de construir en interactivo. El plan guarda el número de unidades, no sus dependencias. La propuesta requiere revisar la agrupación y no altera el flujo ni la cola automática."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1697
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1697
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, idd-engine: ADR 0003, 0004, 0005, 0010, 0011, 0013, 0014, 0015, 0016, 0018, 0019, 0020, 0021 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1697
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1699
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/idd-store.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1699
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI calcula la estimación y el reparto con el presupuesto común y pruebas deterministas."
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "La sugerencia conserva las obligaciones y los gates derivados de las señales del cambio."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "La estimación no cuenta como evidencia ni cambia los criterios de cierre."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El cálculo usa el perfil local, las rutas del plan y la lectura de Git ya disponible, sin nuevas dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "Solo se consulta el cambio IDD y su contexto de ejecución, sin leer estado SDD."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "Se omite la propuesta en las sesiones y cambios de una ejecución automática sin modificar las respuestas delegadas."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "conforms",
+      "reason": "Se anticipa la propuesta al relevo, manteniendo el worker, el perfil y las obligaciones del hilo principal."
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "La propuesta solo existe con plan declarado, después de la exploración."
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "conforms",
+      "reason": "Se reutiliza el tamaño del diff y la normalización del perfil, sin contar la estimación como líneas reales."
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "none",
+      "reason": "No cambian los límites ni la selección de modelo y esfuerzo."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles guardados se leen como antes para el agente delegado."
+    },
+    {
+      "kind": "adr",
+      "id": "0020",
+      "impact": "none",
+      "reason": "El contexto previo y las reglas de exploración quedan intactos."
+    },
+    {
+      "kind": "adr",
+      "id": "0021",
+      "impact": "none",
+      "reason": "La propuesta no se ofrece en el paso de revisión ni altera sus peticiones y registros."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El orden de las rutas normalizadas y el presupuesto producen los mismos grupos al reanudar con el mismo plan y árbol."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El cálculo usa únicamente datos locales de Git, el plan, el presupuesto y el modo de ejecución."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "scripts/lib/idd-next.test.js comprueba el límite, los grupos, las rutas repetidas, el gate y la pausa. scripts/ospec.output.test.js contrasta el CLI real con la salida de escritura. Ambas suites pasaron.",
+      "recorded_at": "2026-12-22T03:00:34.292Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisado el diff del CLI y ejecutadas ambas suites con repositorios locales temporales, sin red ni memoria. next reproduce la propuesta de la escritura y solo consulta estado local. check y close conservan las reglas de evidencia y cierre.",
+      "recorded_at": "2026-12-22T03:00:34.794Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo estimar las líneas antes de editar para comparar el plan con el presupuesto de revisión?",
+          "options": [
+            {
+              "label": "25 líneas por ruta distinta",
+              "why": "Es una aproximación reproducible cercana a la mediana reciente, con 400 líneas caben 16 ficheros y 20 superan el límite."
+            },
+            {
+              "label": "40 líneas por ruta distinta",
+              "why": "Detecta antes planes concentrados, a costa de más avisos en cambios pequeños."
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo asignar cada ruta una sola vez si el plan solo indica el número de unidades?",
+          "options": [
+            {
+              "label": "Grupos equilibrados por rutas afines",
+              "why": "Proponer unidades numeradas según el mayor entre las declaradas y las necesarias por presupuesto, sin grupos vacíos y para revisar sus dependencias."
+            },
+            {
+              "label": "Bloques por capacidad",
+              "why": "Llenar cada cambio en orden de ruta hasta el límite, aunque queden menos grupos que unidades declaradas."
+            }
+          ]
+        },
+        {
+          "question": "¿Debe la propuesta detener la construcción de un plan por encima del límite en una sesión interactiva?",
+          "options": [
+            {
+              "label": "Aviso sin bloqueo",
+              "why": "Presentar la propuesta antes del primer cambio o delegación sin alterar los gates ni crear cambios automáticamente, porque el tamaño es estimado."
+            },
+            {
+              "label": "Gate de decisión",
+              "why": "Esperar una elección explícita para evitar que se empiece un plan demasiado grande."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1697,
+      "recommendations": [
+        {
+          "question": "¿Cómo estimar las líneas antes de editar para comparar el plan con el presupuesto de revisión?",
+          "answer": "25 líneas por ruta distinta: Es una aproximación reproducible cercana a la mediana reciente, con 400 líneas caben 16 ficheros y 20 superan el límite."
+        },
+        {
+          "question": "¿Cómo asignar cada ruta una sola vez si el plan solo indica el número de unidades?",
+          "answer": "Grupos equilibrados por rutas afines: Proponer unidades numeradas según el mayor entre las declaradas y las necesarias por presupuesto, sin grupos vacíos y para revisar sus dependencias."
+        },
+        {
+          "question": "¿Debe la propuesta detener la construcción de un plan por encima del límite en una sesión interactiva?",
+          "answer": "Aviso sin bloqueo: Presentar la propuesta antes del primer cambio o delegación sin alterar los gates ni crear cambios automáticamente, porque el tamaño es estimado."
+        }
+      ],
+      "answer": "¿Cómo estimar las líneas antes de editar para comparar el plan con el presupuesto de revisión? → 25 líneas por ruta distinta: Es una aproximación reproducible cercana a la mediana reciente, con 400 líneas caben 16 ficheros y 20 superan el límite.\n¿Cómo asignar cada ruta una sola vez si el plan solo indica el número de unidades? → Grupos equilibrados por rutas afines: Proponer unidades numeradas según el mayor entre las declaradas y las necesarias por presupuesto, sin grupos vacíos y para revisar sus dependencias.\n¿Debe la propuesta detener la construcción de un plan por encima del límite en una sesión interactiva? → Aviso sin bloqueo: Presentar la propuesta antes del primer cambio o delegación sin alterar los gates ni crear cambios automáticamente, porque el tamaño es estimado.",
+      "source": "delegated",
+      "run": "auto-20261222-011533",
+      "resolved_at": "2026-12-22T02:55:15.349Z",
+      "resolved_turn": 1699
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "detail": {
+        "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "detail": {
+        "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.output.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0010 conforms",
+          "adr:0011 conforms",
+          "adr:0013 conforms",
+          "adr:0014 conforms",
+          "adr:0015 none",
+          "adr:0016 conforms",
+          "adr:0018 none",
+          "adr:0019 none",
+          "adr:0020 none",
+          "adr:0021 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-22T03:04:22.752Z",
+      "detail": {
+        "run": "run-16",
+        "tree": "sha256:26ec232397ce58bce7d1192fe34eb3970dab983c681015d2081e5019875d357d",
+        "plan": "Conservar idd-state/v1 sin migración. next calcula la propuesta al leer el plan y no la persiste. Verificar estados previos, escritura idempotente y lectura sin cambios. Al revertir, el CLI anterior lee las mismas rutas y unidades."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-22T03:04:37.858Z"
+    }
+  ],
+  "base": "32231a796d4b13c08cda0ff9f37570f76363f5e1",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d7253860d1a684e4e927a19a59a99dc571affae152e5031269be3e32ec85e188",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 5726,
+      "tests_passed": 5720,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d33bf3e78603349bb13ae43baa61ccdf58db0bb31a439ecb8018e3cd59c71238",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:530e3fcc9abe3c12883c78bc60469ecf3bed4939fc3da88cf3907b9b60f8a9e1",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c8f04a093660d7be83d832c0f71ffcba55c9d0e55a603eb1029021dfcfd91a61",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4a9dafee0617d6d41df531ee3a0847790657311ec1963a82ef3d3c2235d397fe",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8820ed9f982a6a03b63e247a3aa574021696f77caa6ce22ad3ee9e7c23c5b8ea",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:17d1d6fc4371d4465ebc9fc5e5bd8d04adeff64bfc083513e9299f7a65827061",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:05393003994fc0fb047e83132135748c7a8294cedf47165f9a64ae4d79697202",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c3ebc250c4e9bbb403c96e8026c8f4f7f109b8677fcf6fc18be972d3a61ab947",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 137,
+      "tests_passed": 137,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ee313f74d7902fb0272ee036dc42d41e024fb367fb29f873f6533af18f0a4b2c",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 148,
+      "tests_passed": 148,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bcbcf330df6d18dbfe2505641dbd8351fa8ceeb63cd99bea195533c4d5af72f9",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0020",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3861e6b1423323ddcfc7868f8c32960f75181d948afe45a791426def942ed1d5",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0021",
+      "command": "node --test scripts/lib/idd-review.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6581aac30c12bfb1f0b6fa9906ae30e00520f83640766181167baaf8dffe4917",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:723b58a12e428f1881ccef6c876615234fc98e7d51f7784ec8d9e39fa8e4acb0",
+      "tree": "sha256:1b6d125ba1dfed4ac5370298b44a2896cca23f41e09ee66c61d1b5e4beb7e672",
+      "recorded_at": "2026-12-22T03:04:01.553Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern='E1.169|a state written before|the CLI writes the declared plan|repeating a record|the state lives' scripts/lib/idd-store.test.js scripts/ospec.output.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:71c32cf78c3266bfb75bf7bda78eb84b22484c2c3c357a8d59b1c14a83a3c201",
+      "tree": "sha256:26ec232397ce58bce7d1192fe34eb3970dab983c681015d2081e5019875d357d",
+      "recorded_at": "2026-12-22T03:04:22.752Z",
+      "tests": 7,
+      "tests_passed": 7,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(idd): proponer la división de planes grandes antes de construir",
+    "body": "Una revisión puede desbordar el presupuesto antes de que exista un diff. Estima el tamaño por rutas y muestra en next una cadena de unidades y ficheros antes de editar o delegar. Mantiene el flujo de ospec auto y documenta y prueba los límites."
+  },
+  "closed_at": "2026-12-22T03:04:37.858Z"
+}
