@@ -28,12 +28,31 @@ It started from [Gentle-ai by Gentleman Programming](https://github.com/Gentlema
 
 ## IDD: Obligations From Impact, Evidence From Runs
 
-A one-line fix and a schema migration do not need the same ceremony. IDD has no phases and no documents to write first; the impact of the change decides what it owes:
+Describe the change in your own words. The agent uses the CLI to determine what the change must prove based on its impact and saves progress in the repository. [Follow a first change step by step (Spanish)](handbook/empezar/primer-cambio.md).
 
-1. **Impact decides the work**: `ospec signals` reads the files the change touches (and later the real diff) and raises signals; each signal adds one obligation.
-2. **Evidence over opinion**: an obligation is satisfied only by evidence the CLI records from a run it observes (`ospec run`, `ospec check`, `ospec review`). Saying that tests pass satisfies nothing.
-3. **Ask before deciding**: the agent stops only at eleven gates, and an explicit answer from you is the only thing that resolves one.
-4. **The repository is the memory**: each change lives in `idd/<change>/state.yaml` (owned by the CLI) and is archived under `idd/archive/` when `ospec close` succeeds.
+### From request to closure
+
+> “The listing accepts negative page numbers. Reject them without changing how the first page works.”
+
+1. **Agree on the outcome.** The agent checks the code and applicable decisions. If page zero is still undefined, it asks before editing. For a feature, it can reuse relevant answers recorded for the same component.
+2. **Demonstrate the bug.** The agent records intent and planned paths. For this bug the CLI requires a failing reproduction test before the fix and a passing run of the same command afterwards.
+3. **Check the actual change.** If the fix also changes a public contract, `ospec check` can require updates to the contract and its test. Changing the inputs to a check can invalidate its earlier result.
+4. **Close and deliver.** `ospec close` checks for outstanding obligations and decisions before archiving. Project delivery rules govern the subsequent commit, pull request and release.
+
+### Following the work
+
+| Goal | How |
+| --- | --- |
+| See what remains | Run `ospec status`, then `ospec next --change <id>`. The agent follows the step the CLI returns. |
+| Interrupt a change | Ask the agent to pause and later resume it. [On-disk state](handbook/idd/estado.md) survives sessions. |
+| Delegate implementation | With `delegation: auto` and subagents available, a [worker](handbook/agentes/catalogo.md) takes one unit. On return, the CLI detects edits outside its assigned paths and preserves the files for review. |
+| Queue requests | `ospec auto start --host codex --item "Fix pagination" --item "Document the limits"` opens a fresh headless session per request in order and commits each closed change. Start on a clean feature branch with no open change. Check `ospec auto status` before continuing with `ospec auto resume`. |
+
+IDD has eleven gates. In interactive mode you resolve pending decisions. Authorizing an automatic run delegates **only** unresolved behavior questions (`open-facts`). The conductor records the recommended options and stops at other gates. See the [full workflow](handbook/idd/flujo-idd.md) and [delegated answers decision](docs/architecture/decisions/0013-respuestas-delegadas.md) in Spanish.
+
+### What triggers each obligation
+
+The CLI records evidence through `ospec run`, `ospec check` and `ospec review`. State lives in `idd/<change>/state.yaml` and moves to `idd/archive/` at closure.
 
 | Signal | Raised when | Obligation |
 | --- | --- | --- |
@@ -47,9 +66,7 @@ A one-line fix and a schema migration do not need the same ceremony. IDD has no 
 | `multi-unit-or-decision` | Several work units or a recorded design decision | `living-doc`: `idd/<change>/change.md` keeps the plan and decisions current; the CLI writes them from `--path` and `--decision "<text>"` |
 | `adr-or-quality-attribute` | `ospec signals --adr <id>` or `--quality <id>` declares the ADRs or quality scenarios the change touches | `adr-impact-declaration`: `none`, `conforms`, `amends`, `supersedes` or `contradicts` for each; the last three stop at `adr-amend-or-contradict`, and an amendment brings a new ADR that passes the lint |
 
-The patterns adapt to the detected stack (Node, JVM, .NET, Python, Go) and extend under `impact:` in `idd/config.yaml`. The eleven gates are `abandon` (`ospec abandon` asks to give up a change that was replaced, discarded or opened by mistake; your answer archives it as abandoned, without evidence and without a changelog entry), `ambiguous-intent` (no acceptance can be stated yet), `kind-change` (a `bug` becomes a `feature`, which withdraws its reproduction test), `open-facts` (behaviors that neither the request nor the code settle, asked all at once before editing), `irreversible-operation`, `adr-amend-or-contradict`, `review-limit` (the trust reviews of the change are used up; your answer authorizes one more), `checks-changed` (the checks or the ceremony settings `strict_tdd`, `impact` and `contracts` of `idd/config.yaml` differ from the change's base; your answer approves them), `contract-removal` (a `refactor` removes documentation lines that only read like a contract, an HTTP route or a selector outside the contract documents; your answer keeps the kind for those lines), `base-moved` (`ospec record base` asks to move the base of the change to a later commit, so another change's commits that landed behind its opening leave its diff; your answer moves it) and `user-decision` (the agent asks you a question no other gate asks, so the end-of-turn reminder waits for your answer). What the agent declares cannot lower the ceremony: `ospec check` refuses a `docs` change that touches product code and a `refactor` that removes a line of a contract until the intent is recorded again with a higher kind, a feature cite must settle the behavior in the documentation or in a file the change works on, and `boundary-tests` needs code the diff adds to a test, not a comment or a fixture. Nor can `idd/config.yaml` lower it unseen: a change to its checks or ceremony settings waits for your answer in `checks-changed`. Every open gate is asked before the work it decides. The agent declares who answered (`--source user`, or `user-unverified` for a relayed answer); the CLI refuses any other source but cannot verify that the answer was yours. Only an automatic run you authorized may answer open facts itself, with the answer the model recommended for each question (`delegated`, [ADR 0013](docs/architecture/decisions/0013-respuestas-delegadas.md)): `ospec auto start --item "<request>"...` works a queue of requests in Claude Code, or in Cursor, OpenCode, Codex, GitHub Copilot or Antigravity with `--host`, one change each in a new headless session, commits each closed change and stops at any other gate. When `docs/roadmap.md` holds two or more pending phases, `ospec next` and `ospec close` return that queue with its command, and the agent asks whether to work it interactively, the default, or in an automatic run.
-
-The agent builds the smallest change that meets the acceptance and chooses tests by risk: business rules, validation, non-trivial transformations, algorithms and contracts, with their error and edge paths. Unit tests stay deterministic and offline; no coverage percentage replaces that choice.
+The patterns adapt to the detected stack (Node, JVM, .NET, Python, Go) and extend under `impact:` in `idd/config.yaml`.
 
 ### Foundation: architecture before the first change
 
@@ -58,6 +75,12 @@ A new project, or a request to define a system's architecture, starts with the `
 The repository's documentation comes from the `handbook` skill, also in any mode. It writes `handbook/`: a quickstart and one folder per group of pages, ordered by the `handbook/handbook.json` manifest (each group's label and audience). On request it also builds the Starlight website in `web-doc/` from it. The first run asks the language and whether you want the website; later runs update only the pages whose code changed.
 
 ---
+
+## Static review of ten projects · 22 December 2026
+
+In our review of 120 files, OpenSpec, GSD Core and ospec IDD (without SDD) tied at **87.5/100** with equal weights across six dimensions. The original weights gave them 86.82, 86.36 and 86.36 respectively. The order varied between readings by the same model. The review covers mechanisms visible in source code and instructions. It cannot establish task success, runtime security or cost per task.
+
+[See all ten scores, revisions and limitations (Spanish)](docs/analysis/2026-12-22-auditoria-estatica-idd.md).
 
 ## IDD vs gentle-ai: bench
 

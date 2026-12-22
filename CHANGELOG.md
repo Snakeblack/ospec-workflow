@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Explicar el flujo IDD actual y publicar la auditoría estática de diez proyectos con sus límites (idd-flujo-auditoria)
+
 ## [2.227.0] - 2026-12-22
 
 ### Added

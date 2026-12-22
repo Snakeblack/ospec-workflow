@@ -28,12 +28,31 @@ Nació a partir de [Gentle-ai de Gentleman Programming](https://github.com/Gentl
 
 ## IDD: obligaciones según el impacto, evidencia de ejecuciones reales
 
-Un arreglo de una línea y una migración de esquema no necesitan la misma ceremonia. IDD no tiene fases ni documentos que escribir antes; el impacto del cambio decide qué debe:
+Pide el cambio en lenguaje natural. El agente usa el CLI para determinar qué debe demostrar según el impacto y guarda el progreso en el repositorio. [Sigue tu primer cambio paso a paso](handbook/empezar/primer-cambio.md).
 
-1. **El impacto decide el trabajo**: `ospec signals` lee los ficheros que toca el cambio (y después el diff real) y activa señales; cada señal añade una obligación.
-2. **Evidencia sobre opinión**: una obligación solo se satisface con evidencia que el CLI registra de una ejecución que observa (`ospec run`, `ospec check`, `ospec review`). Decir que los tests pasan no satisface nada.
-3. **Preguntar antes de decidir**: el agente solo se detiene en once gates, y solo una respuesta explícita tuya resuelve uno.
-4. **El repositorio es la memoria**: cada cambio vive en `idd/<cambio>/state.yaml` (lo gestiona el CLI) y se archiva en `idd/archive/` cuando `ospec close` termina bien.
+### Del pedido al cierre
+
+> «El listado acepta páginas negativas. Haz que las rechace sin cambiar el comportamiento de la primera página».
+
+1. **Acordar el resultado.** El agente consulta el código y las decisiones aplicables. Si aún falta decidir qué pasa con la página cero, te pregunta antes de editar. En una funcionalidad puede reutilizar respuestas previas del mismo componente que sigan siendo aplicables.
+2. **Demostrar el fallo.** El agente registra la intención y las rutas previstas. Para este bug, el CLI exige que la prueba de reproducción falle antes de la corrección y pase después con el mismo comando.
+3. **Comprobar el cambio real.** Si al corregirlo cambia también un contrato público, `ospec check` puede exigir actualizar el contrato y su prueba. Si cambian las entradas de una comprobación, su resultado anterior puede dejar de valer.
+4. **Cerrar y entregar.** `ospec close` comprueba las obligaciones y las decisiones pendientes antes de archivar. Las reglas de entrega del proyecto determinan qué ocurre después con el commit, la PR y la publicación.
+
+### Cómo seguir el trabajo
+
+| Quieres… | Qué hacer |
+| --- | --- |
+| Ver qué falta | Usa `ospec status` y luego `ospec next --change <id>`. El agente sigue el paso que devuelve el CLI. |
+| Interrumpir un cambio | Pide que lo pause y luego que lo reanude. El [estado en disco](handbook/idd/estado.md) conserva el trabajo entre sesiones. |
+| Delegar la construcción | Con `delegation: auto` y subagentes disponibles, el [trabajador](handbook/agentes/catalogo.md) recibe una unidad. Al volver, el CLI detecta ediciones fuera de sus rutas y conserva los archivos para revisarlos. |
+| Encadenar peticiones | `ospec auto start --host codex --item "Corrige la paginación" --item "Documenta los límites"` abre una sesión sin interfaz por petición, en orden, y hace un commit por cambio cerrado. Empieza en una rama de trabajo limpia y sin cambios abiertos. Consulta `ospec auto status` antes de reanudar con `ospec auto resume`. |
+
+IDD tiene once gates. En modo interactivo, tú resuelves las decisiones pendientes. Al autorizar una cola automática delegas **solo** las preguntas de comportamiento abiertas (`open-facts`). El conductor registra las opciones recomendadas y se detiene ante los demás gates. Consulta el [flujo completo](handbook/idd/flujo-idd.md) y la [decisión sobre respuestas delegadas](docs/architecture/decisions/0013-respuestas-delegadas.md).
+
+### Qué activa cada obligación
+
+El CLI registra la evidencia con `ospec run`, `ospec check` y `ospec review`. El estado vive en `idd/<cambio>/state.yaml` y pasa a `idd/archive/` al cerrar.
 
 | Señal | Se activa cuando | Obligación |
 | --- | --- | --- |
@@ -47,9 +66,7 @@ Un arreglo de una línea y una migración de esquema no necesitan la misma cerem
 | `multi-unit-or-decision` | Varias unidades de trabajo o una decisión de diseño registrada | `living-doc`: `idd/<cambio>/change.md` mantiene al día el plan y las decisiones; el CLI los escribe desde `--path` y `--decision "<texto>"` |
 | `adr-or-quality-attribute` | `ospec signals --adr <id>` o `--quality <id>` declara los ADR o escenarios de calidad que toca el cambio | `adr-impact-declaration`: `none`, `conforms`, `amends`, `supersedes` o `contradicts` para cada uno; los tres últimos se detienen en `adr-amend-or-contradict`, y una enmienda trae un ADR nuevo que pasa el lint |
 
-Los patrones se adaptan al stack detectado (Node, JVM, .NET, Python, Go) y se amplían en `impact:` de `idd/config.yaml`. Los once gates son `abandon` (`ospec abandon` pide abandonar un cambio sustituido, descartado o abierto por error; tu respuesta lo archiva como abandonado, sin evidencia y sin entrada en el changelog), `ambiguous-intent` (aún no se puede enunciar la aceptación), `kind-change` (un `bug` pasa a `feature`, lo que retira su test de reproducción), `open-facts` (comportamientos que ni la petición ni el código fijan, preguntados todos juntos antes de editar), `irreversible-operation`, `adr-amend-or-contradict`, `review-limit` (se agotaron las trust reviews del cambio; tu respuesta autoriza una más), `checks-changed` (los checks o los ajustes de ceremonia `strict_tdd`, `impact` y `contracts` de `idd/config.yaml` difieren de los de la base del cambio; tu respuesta los aprueba), `contract-removal` (un `refactor` borra de la documentación líneas que solo parecen un contrato, una ruta HTTP o un selector fuera de los documentos de contrato; tu respuesta mantiene el kind para esas líneas), `base-moved` (`ospec record base` pide adelantar la base del cambio a un commit posterior, para que los commits de otro cambio que entraron detrás de su apertura salgan de su diff; tu respuesta la mueve) y `user-decision` (el agente te hace una pregunta que no hace ningún otro gate, y el aviso de fin de turno espera a tu respuesta). Lo que declara el agente no puede bajar la ceremonia: `ospec check` rechaza un cambio `docs` que toca código de producto y un `refactor` que borra una línea de un contrato hasta que la intención se vuelve a registrar con un kind mayor, una cita de una feature debe fijar el comportamiento en la documentación o en un fichero en el que trabaja el cambio, y `boundary-tests` exige código que el diff añade a un test, no un comentario ni un fixture. Tampoco `idd/config.yaml` puede bajarla sin que lo veas: un cambio en sus checks o en sus ajustes de ceremonia espera tu respuesta en `checks-changed`. Cada gate abierto se pregunta antes del trabajo que decide. El agente declara quién respondió (`--source user`, o `user-unverified` si la respuesta le llegó reenviada); el CLI rechaza cualquier otro valor, pero no puede comprobar que la respuesta fuera tuya. Solo una ejecución automática que hayas autorizado puede responder ella misma los hechos abiertos, con la respuesta que el modelo recomendó para cada pregunta (`delegated`, [ADR 0013](docs/architecture/decisions/0013-respuestas-delegadas.md)): `ospec auto start --item "<petición>"...` trabaja en Claude Code, o en Cursor, OpenCode, Codex, GitHub Copilot o Antigravity con `--host`, una cola de peticiones, un cambio por petición en una sesión nueva sin interfaz, hace el commit de cada cambio cerrado y para en cualquier otro gate. Con dos o más fases pendientes en `docs/roadmap.md`, `ospec next` y `ospec close` devuelven esa cola con su orden, y el agente pregunta si se trabaja en interactivo, el modo por defecto, o en automático.
-
-El agente construye el cambio mínimo que cumple la aceptación y elige los tests por riesgo: reglas de negocio, validación, transformaciones no triviales, algoritmos y contratos, con sus caminos de error y de borde. Los tests unitarios son deterministas y no usan red; ningún porcentaje de cobertura sustituye esa elección.
+Los patrones se adaptan al stack detectado (Node, JVM, .NET, Python, Go) y se amplían en `impact:` de `idd/config.yaml`.
 
 ### Foundation: arquitectura antes del primer cambio
 
@@ -58,6 +75,12 @@ Un proyecto nuevo, o una petición para definir la arquitectura de un sistema, e
 La documentación del repositorio sale de la skill `handbook`, también en cualquier modo. Escribe `handbook/`: una guía rápida y una carpeta por grupo de páginas, ordenadas por el manifiesto `handbook/handbook.json` (la etiqueta y el público de cada grupo). Si lo pides, construye también la web Starlight de `web-doc/` a partir de ella. La primera vez pregunta el idioma y si quieres la web; las siguientes actualizan solo las páginas cuyo código cambió.
 
 ---
+
+## Auditoría estática de diez proyectos · 22 de diciembre de 2026
+
+En nuestra revisión de 120 archivos, OpenSpec, GSD Core y ospec IDD (sin SDD) empataron con **87,5/100** al dar el mismo peso a seis dimensiones. Con los pesos iniciales obtuvieron 86,82, 86,36 y 86,36. El orden varió entre lecturas del mismo modelo. La auditoría compara mecanismos visibles en el código y las instrucciones. No mide aciertos, seguridad en ejecución ni coste por tarea.
+
+[Ver las diez puntuaciones, las versiones y los límites del método](docs/analysis/2026-12-22-auditoria-estatica-idd.md).
 
 ## IDD frente a gentle-ai: bench
 

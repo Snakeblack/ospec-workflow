@@ -1,0 +1,118 @@
+{
+  "schema": "idd-state/v1",
+  "change": "idd-flujo-auditoria",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ok, esto debe estar en un punto del readme o en algun apartado de la web, ademas la documentación creo que esta desactualizada y no explica bien el flujo actual y las cosas que tiene ospec (sin sdd)",
+    "requested_at": "2026-12-22T22:40:47.996Z",
+    "kind": "docs",
+    "summary": "Explicar el flujo IDD actual y publicar la auditoría estática de diez proyectos con sus límites",
+    "acceptance": "Los README inglés y español explican con un ejemplo cómo empezar y seguir un cambio, qué decide el usuario, qué verifica el CLI y cómo usar auto y delegación. Enlazan la comparativa estática fechada en docs/analysis con resultados, método y límites separados del bench anterior. El manual web refleja el flujo, las pausas, la delegación y las excepciones reales. Compila la web."
+  },
+  "facts": {
+    "basis": "El antecedente de esto es la auditoría estática local ya completada el 22 de diciembre. Se publica su síntesis en los README y el análisis en docs. Rigen el CLI, skills/idd y la evidencia de esa auditoría. Sin cambios de comportamiento ni del paquete SDD."
+  },
+  "plan": {
+    "paths": [
+      "README.es.md",
+      "README.md",
+      "docs/analysis/2026-12-22-auditoria-estatica-idd.md",
+      "handbook/agentes/catalogo.md",
+      "handbook/idd/estado.md",
+      "handbook/idd/flujo-idd.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1723
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "AGENTS.md exige parar ante un check fallido. En run-1 fallaron seis pruebas del contador de turnos en install-global-copilot.test.js y stop.test.js. El directorio temporal contiene un marcador .git que puede alterar la raíz detectada. ¿Cómo continuamos?",
+      "options": [
+        {
+          "question": "AGENTS.md exige parar ante un check fallido. En run-1 fallaron seis pruebas del contador de turnos en install-global-copilot.test.js y stop.test.js. El directorio temporal contiene un marcador .git que puede alterar la raíz detectada. ¿Cómo continuamos?",
+          "options": [
+            {
+              "label": "A. Repetir con TMPDIR privado en /var/tmp",
+              "why": "mantener todos los controles, usarlo también en el precommit y completar la entrega si pasa."
+            },
+            {
+              "label": "B. Detener la entrega",
+              "why": "investigar primero el contador de turnos sin repetir la batería."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1723,
+      "answer": "¿Cómo continuamos? → A. Repetir con TMPDIR privado en /var/tmp: mantener todos los controles, usarlo también en el precommit y completar la entrega si pasa.",
+      "source": "user",
+      "resolved_at": "2026-12-22T22:45:42.112Z",
+      "resolved_turn": 1724
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-22T22:48:35.463Z",
+      "detail": {
+        "tree": "sha256:6987c3f8d14c449c0036c862c2e65cac8e756f4ad159e64f04fd765c2ba72c4c",
+        "runs": [
+          "run-2"
+        ]
+      }
+    }
+  ],
+  "base": "8be23c7fb2e10cf26fbd7f9b6bce234789b9e8d6",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:abf64a474c7a5928e4d76a4701764ecd459fd935da2ae7d55e1d01d686e261af",
+      "tree": "sha256:6987c3f8d14c449c0036c862c2e65cac8e756f4ad159e64f04fd765c2ba72c4c",
+      "recorded_at": "2026-12-22T22:44:57.624Z",
+      "tests": 5171,
+      "tests_passed": 5161,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:77787ea3600a11163c5acfc3c43ac5e5534d44515f0698750874da9dabf26411",
+      "tree": "sha256:6987c3f8d14c449c0036c862c2e65cac8e756f4ad159e64f04fd765c2ba72c4c",
+      "recorded_at": "2026-12-22T22:48:35.463Z",
+      "tests": 5741,
+      "tests_passed": 5735,
+      "tests_skipped": 6
+    }
+  ],
+  "closed_at": "2026-12-22T22:48:43.074Z"
+}
