@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Corregir los defectos de flujo de E1.166 en intent, el diálogo de Claude, el guard de Bash y las opciones de user-decision (idd-flow-small-fixes)
+
 ## [2.226.2] - 2026-12-22
 
 ### Fixed
