@@ -357,7 +357,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E4.18** | `review-detection-bench` (corpus de defectos sembrados y controles limpios que mide la detección del revisor de ospec frente al de gentle-ai, con Haiku, junto con el escenario de sink de E4.17; en el bloque D) | medición |
 | `done` | **E4.19** | `harness-audit` (las auditorías de prompt y de harness que propone el artículo «Unhobbling agent harnesses», contrastadas con el código en el [análisis del 2026-12-10](../analysis/2026-12-10-harness-audit.md): salen E1.132 a E1.136, se amplían E1.131, E1.94, E1.99 y E4.13, y se corrige el Post-Archive Flow de `AGENTS.md`; sin versión) | medición |
 | `pending` | **E4.20** | `bench-token-remeasure` (vuelve a medir los tokens del banco frente a gentle-ai, cuya última cifra es la de v2.151.0, con el conteo que corrige E4.14; en el bloque D, detrás de E4.14) | medición |
-| `pending` | **E4.21** | `harness-resilience-bench` (medir interrupciones y recuperación con un corpus determinista tras E1.200) | medición |
+| `done` | **E4.21** | `harness-resilience-bench` (medir interrupciones y recuperación con un corpus determinista tras E1.200) | medición |
 | `pending` | **E4.6** | `open-facts-robustness` (las mejoras de IDD que salen de E4.5: que el gate `open-facts`, los tests y las señales no dependan de lo bueno que sea el modelo; validado también en un escenario reservado) | feature |
 | `pending` | **E4.10** | `greenfield-foundation-hint` (`ospec next` sugiere `foundation`, sin bloquear, en un proyecto sin código ni documentación de producto o arquitectura; el CLI y la skill en v2.160.0, falta medirlo en el banco) | feature |
 | `done` | **E4.3** | `context-budget-ratchet` (absorbe el techo de router más protocolo IDD del checkpoint de la Etapa 3; OSP-009 / #338 y OSP-028 / #405; `--update` no sube un techo sin `--allow-growth` y su motivo, que queda en `growth`, un techo con holgura falla, y un presupuesto absoluto en bytes LF fija router más protocolo IDD ≤ 16 000; la skill `idd` queda a 1 444 B de sus 12 KiB, en v2.164.0) | medición |
@@ -377,13 +377,13 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E4.21 `harness-resilience-bench`](#banco-de-resiliencia). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.161 `auto-claude-guard-check`](#auto-claude-guard-check). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
 4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.200 resueltos.
-5. **Medición** · [E4.21](#banco-de-resiliencia) y vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
+5. **Medición** · [E4.21](#banco-de-resiliencia) resuelto. Vuelta a E1.161. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
 
@@ -2880,6 +2880,8 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Hecho cuando:** `rm -r idd/archive/x`, `echo > .ospec/turns` o `mv .ospec/review-receipts/a b` se deniegan con el motivo del CLI, `cat idd/archive/x/change.md` pasa, y los casos compartidos dan lo mismo en Node y en Go.
 - **Hecho:** `shellWritesCliOwned` (`scripts/hooks/lib/shell-file-access.js`) y `shellWritesCLIOwned` (`internal/hooks/shellfileaccess.go`), conectados desde `writesCliOwnedFile`/`writesCLIOwnedFile` en `PreToolUse`, deniegan con el motivo del CLI las redirecciones de salida y las órdenes POSIX, `cmd` y PowerShell (`rm`/`rmdir`/`rd`/`unlink`/`del`/`erase`, `mv`/`move`/`ren`/`rename`, `cp`/`copy`/`install`/`ln` solo en destino, `sed -i`/`--in-place`, `tee`/`Tee-Object`, `touch`, `truncate`, `dd of=`, `git rm`/`mv`, `find -delete`/`-exec` y `Remove-Item`/`ri`, `Move-Item`/`mi`, `Copy-Item`/`ci`, `Rename-Item`/`rni`, `Set-Content`/`sc`, `Add-Content`/`ac`, `Out-File`, `Clear-Content`/`clc`, `New-Item`/`ni`) sobre rutas del CLI o borrados/movimientos de directorios ancestro (`idd`, `idd/<id>`, `idd/archive`, `.ospec`, `.ospec/review-receipts`), siguiendo `cd`/`Push-Location`/`Set-Location`/`Pop-Location`, `env -C`/`sudo -D`/`git -C`, `tool_input.cwd`/`Cwd`, shells anidados (`sh -c`, `bash -lc`, `pwsh -c`, `cmd /c`) y sustituciones `$(...)` hasta profundidad 2, con las lecturas libres y el corpus compartido `internal/testdata/cli-owned-shell/cases.json` pasando igual en Node y Go (REQ-hooks-029).
 
+<a id="auto-claude-guard-check"></a>
+
 ### E1.161 — `auto-claude-guard-check`
 
 - **Orden.** El bloque C se retoma aquí después de E4.21.
@@ -3947,6 +3949,7 @@ La foundation termina cuando todas las ranuras obligatorias que bloquean el prim
 - **Garantía.** Una interrupción no debe perder trabajo, duplicar una operación ni producir evidencia indebida. La calidad de detección se sigue midiendo en E4.18.
 - **Alcance.** Fijar el [corpus y los indicadores de resiliencia](../analysis/2026-12-20-resiliencia-del-harness.md#cómo-medir-el-resultado). Simular localmente el arranque, la terminación, la identidad y la reanudación. Reutilizar las herramientas de E4.18 donde proceda. Distinguir por host y versión los casos simulados, los observados en vivo y los pendientes.
 - **Hecho cuando** se publican entradas, resultados esperados y cifras reproducibles para el 100 % del corpus. Los contadores de evidencia parcial aceptada, revisiones duplicadas, reintentos indebidos, pérdida de trabajo, preguntas redundantes y bloqueos sin explicación deben estar a cero. Publicar por separado las causas desconocidas y las limitaciones de cada target.
+- **Hecho.** [58 simulaciones y seis contadores a cero](../analysis/2026-12-22-harness-resilience-bench.md). El banco se ejecuta en cada comprobación completa. Las observaciones en vivo se publican aparte.
 
 ## Etapa 5 — Plataforma por demanda
 
