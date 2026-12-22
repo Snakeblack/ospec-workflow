@@ -116,6 +116,25 @@ test("a path cite of a feature may keep the sha256 of its line, and only as 64 h
   }
 });
 
+test("[REQ-idd-018] una cita de hecho conserva su id y no cuenta como pregunta de riesgo alto", () => {
+  const { citedCoverage, recordedCoverageArgs } = require("./idd-facts.js");
+  const coverage = citedCoverage();
+  const id = "a".repeat(64);
+  coverage[0].cite = { kind: "fact", id };
+  const state = validState({
+    intent: { kind: "feature", summary: "Páginas", acceptance: "Dos páginas" },
+    facts: { coverage },
+    risk_raise: { level: "high", reason: "Datos personales" },
+  });
+  assert.deepStrictEqual(contract.validateState(state).errors, []);
+  assert.ok(contract.unaskedRisk(state));
+  assert.strictEqual(recordedCoverageArgs(coverage)[0], `--cite "inputs=fact:${id}"`);
+  for (const bad of [null, 1, "abc", id.toUpperCase(), id + "a"]) {
+    coverage[0].cite.id = bad;
+    assert.ok(!contract.validateState(state).ok);
+  }
+});
+
 test("a state keeps each move of its base, and base-moved names the move it asks about (REQ-idd-014)", () => {
   const from = "a".repeat(40);
   const to = "b".repeat(40);

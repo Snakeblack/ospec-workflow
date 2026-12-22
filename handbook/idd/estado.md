@@ -14,6 +14,7 @@ sidebar:
 ```text
 idd/
 ├── config.yaml                 # Configuración IDD: checks, strict_tdd, delegation, team, delivery, impact, contracts, mode
+├── facts.yaml                  # Índice de respuestas archivadas, cuando las hay
 ├── <cambio>/                   # Cambio abierto
 │   ├── state.yaml              # Estado del CLI: intención, señales, obligaciones, gates y evidencia
 │   └── change.md               # Plan y decisiones vivas (solo si el cambio tiene living-doc)
@@ -65,9 +66,17 @@ checks:
   test: npm test
 ```
 
+## Respuestas reutilizables en idd/facts.yaml
+
+Al cerrar una `feature`, el CLI guarda las respuestas identificables de `open-facts` con fuente `user` o `user-dialog`. Para varias preguntas, cada línea debe decir `pregunta exacta → respuesta`. Las respuestas de alcance, delegadas, sin verificar o sin componente asociado quedan en el cambio.
+
+El índice `idd-facts/v1` conserva la categoría, la pregunta, la respuesta, la fuente, el cambio, la fecha de cierre, la posición del gate y los componentes que el mapa v2 asigna al plan y al diff. Versiona el fichero junto al archivo del cambio. El CLI comprueba el origen en el estado archivado antes de ofrecer una cita. Si el índice está dañado, recupéralo de Git.
+
+Para retirar un hecho, usa `ospec facts retire <id> --reason "<motivo>"` con el identificador sin el prefijo `fact:`. El índice conserva la entrada, la fecha y el motivo. El retiro deja intacto el cambio original.
+
 ## Conocimiento del proyecto fuera de idd/
 
-- `idd/` guarda configuración y estado del cambio. Nunca guarda specs canónicas ni conocimiento del proyecto.
+- `idd/` guarda la configuración, el estado de los cambios y el índice de sus respuestas. Las especificaciones canónicas y los documentos de arquitectura viven fuera.
 - Las decisiones de arquitectura viven como ADR en `docs/architecture/decisions/`. Si un cambio enmienda o sustituye uno, se escribe un ADR nuevo con la plantilla de la skill `foundation`; un ADR aceptado no se reescribe. Cómo los usa IDD: [Foundation](/handbook/idd/foundation.md).
 - Los documentos de contrato se declaran en `contracts:` de `idd/config.yaml`.
 - Al cerrar, `ospec close` devuelve `records` con el conocimiento del cambio para una memoria entre sesiones, si el agente tiene una. El CLI no lee ni escribe esa memoria.

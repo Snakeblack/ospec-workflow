@@ -161,6 +161,7 @@ const SUCCESSOR_K2_EXACT = new Set([
   // Codex plugin tables shared by setup and Engram detection.
   "scripts/lib/codex-config.js",
   // E4.6 feature category coverage (roadmap harness-evolution).
+  "scripts/lib/idd-fact-ledger.js",
   "scripts/lib/idd-facts.js",
   "scripts/lib/idd-facts.test.js",
   "scripts/lib/idd-store.js",

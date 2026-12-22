@@ -32,6 +32,12 @@ category with one of the following forms.
 
 - `--open-fact <category>:"<question>"` asks a concrete question. Repeat it
   for each distinct question in that category. A category name alone is refused.
+- `--cite <category>=fact:<id>` reuses a direct answer. Before asking, run
+  `ospec next --path <file>` for the expected files (repeat `--path`). Read
+  the question and answer in `project_facts`. Cite one only if it settles the
+  whole category for this request. Declare the paths on `record intent`.
+  The CLI checks the category, shared component and archived answer. A fact
+  never grants approval. Ask if answers conflict or leave a choice open.
 - `--cite <category>=<path:line>`: a line that exists and holds a letter or a
   digit, and that settles the behavior. It never names a manifest or a
   lockfile. Outside the documentation, it names a file the plan declares
@@ -75,3 +81,16 @@ signal shows, raise it with `ospec record risk --change <id> --level high
 
 The questions open the `open-facts` gate: ask all of them at once, each with
 its options, before editing anything.
+
+## Keeping answers available
+
+For several answers record one `<exact question> → <answer>` per line.
+`ospec close` indexes identifiable category answers from `user` and
+`user-dialog` in `idd/facts.yaml` when a v2 component matches. Scope,
+delegated and unverified answers stay in the change. Never edit the index.
+
+Retire an obsolete answer with `ospec facts retire <id> --reason "<why>"`.
+The entry and reason remain on disk. If `check` or `close` reports
+`cite-unresolved`, repeat `record intent` replacing only the invalid citation
+with a valid citation, quote or question. Ask any new questions through
+`open-facts` and run the checks again.

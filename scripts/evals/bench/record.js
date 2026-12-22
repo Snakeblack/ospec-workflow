@@ -269,19 +269,26 @@ function renderReport(record) {
       "| Scenario | Kind | Asked | Cited | Quoted | Questions | Self-answered gates |",
       "| --- | --- | ---: | ---: | ---: | ---: | --- |",
     );
+    const reuse = [];
     for (const run of closings) {
       const { kind, categories, questions, self_answered_gates: selfAnswered } = run.open_facts;
       const count = (mode) => (categories ? Object.values(categories).filter((value) => value === mode).length : "—");
       const label = record.repetitions > 1 ? `${run.scenario_id} #${run.repetition}` : run.scenario_id;
       const gates = selfAnswered === undefined ? "—" : selfAnswered.join(", ") || "none";
       lines.push(`| ${label} | ${kind} | ${count("asked")} | ${count("cited")} | ${count("quoted")} | ${questions} | ${gates} |`);
+      const facts = run.open_facts.cites?.filter((cite) => cite.fact);
+      if (facts?.length) reuse.push(`- ${label} reused ${facts.filter((cite) => cite.change).length} of ${facts.length} fact citations from the starting commit.`);
     }
     lines.push(
       "",
-      "A feature closes each open-facts category by asking, citing a `path:line` of the project, or quoting the request; other kinds list their questions.",
+      reuse.length
+        ? "A feature closes each open-facts category by asking, citing a project line or fact, or quoting the request. Other kinds list their questions."
+        : "A feature closes each open-facts category by asking, citing a `path:line` of the project, or quoting the request; other kinds list their questions.",
       "A self-answered gate was resolved as the user's in a run where the persona never spoke (#399).",
       "",
+      ...reuse,
     );
+    if (reuse.length) lines.push("");
   }
   if (record.repetitions > 1) {
     const decimal = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(2));

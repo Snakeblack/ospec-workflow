@@ -324,7 +324,7 @@ test("a usage error prints only the usage lines of its subcommand", (t) => {
   assert.strictEqual(unknown.code, 2);
   assert.strictEqual(
     unknown.stderr,
-    "ospec: unknown command: frobnicate (usage)\ncommands: status, next, pause, resume, record, signals, check, run, review, close, abandon, auto, doctor, registry, router, team, snapshot, content, foundation\n",
+    "ospec: unknown command: frobnicate (usage)\ncommands: status, next, facts, pause, resume, record, signals, check, run, review, close, abandon, auto, doctor, registry, router, team, snapshot, content, foundation\n",
   );
 
   const intent = ospec(root, "record", "intent", "--json");
@@ -341,7 +341,7 @@ test("a usage error prints only the usage lines of its subcommand", (t) => {
 
   const option = ospec(root, "next", "--bogus", "--json");
   assert.strictEqual(option.code, 2);
-  assert.strictEqual(option.json.error.how, "  ospec next [--change <id>] [--reconcile <json> [--result <json>|@<file>]] [--json]");
+  assert.strictEqual(option.json.error.how, "  ospec next [--change <id>] [--path <file>]... [--reconcile <json> [--result <json>|@<file>]] [--json]");
 });
 
 // A word no subcommand takes, or a single-value flag given twice, is an

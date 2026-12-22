@@ -31,14 +31,20 @@ const UI_FILE = /\.(?:html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro|cshtml|r
 const MIN_QUOTE = 12;
 // The fingerprint a path cite keeps of its line (E1.118): sha256 in hex.
 const CITE_SHA256 = /^[0-9a-f]{64}$/;
+const FACTS_FILE = "idd/facts.yaml";
+
+function isFactId(id) {
+  return typeof id === "string" && CITE_SHA256.test(id);
+}
 const STOP = new Set(
   "el la los las un una de del al y o en se es son por para con sin que qué como cómo cual cuál cuando the a an of to and or is are for what how does do if when this that not".split(" "),
 );
 
 const COVERAGE_RULES = [
   "Cover each category with one or more distinct --open-fact questions naming a value, limit or format, one --cite <category>=<path:line> that exists and has a letter or digit,",
+  "one --cite <category>=fact:<id> offered by ospec next --path <file> for the same component,",
   'or one --quote <category>="<a literal fragment of --request, at least 12 characters>"; no two categories share a cite or a quote.',
-  "A cite never names a manifest or a lockfile, and one outside the documentation names a file of the plan or the diff.",
+  "A path cite never names a manifest or a lockfile, and one outside the documentation names a file of the plan or the diff.",
   "With public-contract, persistent-data or security-boundary among its signals, at least one category is an --open-fact, so the user sees that plan before it is built.",
   "A question that only names the category is refused. Add scope questions with --open-fact \"<question>\" or --open-fact scope:\"<question>\".",
   'Each --open-fact takes 2 to 4 options, --option <category>="<label>: <why>", the recommended one first.',
@@ -93,6 +99,7 @@ function recordedFeatureCommand({ change, intent }) {
 function recordedCoverageArgs(coverage) {
   return coverage.map(({ category, question, cite }) => {
     if (question != null) return `--open-fact ${shellArg(`${category}:${question}`)}`;
+    if (cite.kind === "fact") return `--cite ${shellArg(`${category}=fact:${cite.id}`)}`;
     return cite.kind === "path" ? `--cite ${shellArg(`${category}=${cite.path}:${cite.line}`)}` : `--quote ${shellArg(`${category}=${cite.text}`)}`;
   });
 }
@@ -229,6 +236,11 @@ function parseCite(raw, found, { readFile, classify, canonical }) {
   if (split === -1) return problem("facts-undeclared", `--cite needs category=path:line, got ${JSON.stringify(text)}`);
   const categoryId = text.slice(0, split).trim();
   const locator = text.slice(split + 1).trim();
+  if (locator.startsWith("fact:")) {
+    const id = locator.slice(5);
+    if (!isFactId(id)) return problem("cite-unresolved", `invalid fact id: ${locator}`);
+    return take(found, categoryId, { category: categoryId, cite: { kind: "fact", id } });
+  }
   const match = /^(.+):(\d+)$/.exec(locator);
   if (!match) return problem("facts-undeclared", `--cite ${categoryId || "category"} needs path:line`);
   const spelled = citePath(match[1]);
@@ -236,6 +248,7 @@ function parseCite(raw, found, { readFile, classify, canonical }) {
   if (!spelled || line < 1) return problem("cite-unresolved", `${locator} is not a path inside the project`);
   const file = canonical(spelled);
   if (file === null) return problem("cite-unresolved", `${spelled} does not exist inside the project`);
+  if (file === FACTS_FILE) return problem("cite-unresolved", `cite ${FACTS_FILE} by fact:<id>, not by line`);
   if (classify(file) === "manifest") {
     return problem("cite-unresolved", `${file} is a manifest: cite the documentation or the code that settles ${categoryId || "the category"}, or ask it`);
   }
@@ -276,7 +289,8 @@ function reusedFact(entries) {
       used.set(key, entry.category);
       continue;
     }
-    const key = entry.cite.kind === "path" ? `path:${entry.cite.path}:${entry.cite.line}` : `request:${entry.cite.text.trim()}`;
+    const key = entry.cite.kind === "fact" ? `fact:${entry.cite.id}`
+      : entry.cite.kind === "path" ? `path:${entry.cite.path}:${entry.cite.line}` : `request:${entry.cite.text.trim()}`;
     if (used.has(key)) {
       return problem("facts-undeclared", `${entry.category} reuses the cite of ${used.get(key)}; each category needs its own line, fragment or question`);
     }
@@ -363,8 +377,9 @@ function storedFacts(coverage) {
     const pathCite =
       cite?.kind === "path" && safeRelative(cite.path) === cite.path && Number.isInteger(cite.line) && cite.line >= 1 && (cite.sha256 === undefined || CITE_SHA256.test(cite.sha256));
     const requestCite = cite?.kind === "request" && typeof cite.text === "string" && cite.text.trim().length >= MIN_QUOTE;
-    if (!pathCite && !requestCite) return problem("facts-undeclared", `${entry.category || "a category"} needs a question or a resolved cite`);
-    const stored = pathCite
+    const factCite = cite?.kind === "fact" && isFactId(cite.id);
+    if (!pathCite && !requestCite && !factCite) return problem("facts-undeclared", `${entry.category || "a category"} needs a question or a resolved cite`);
+    const stored = factCite ? { category: entry.category, cite: { kind: "fact", id: cite.id } } : pathCite
       ? { category: entry.category, cite: { kind: "path", path: cite.path, line: cite.line, ...(cite.sha256 === undefined ? {} : { sha256: cite.sha256 }) } }
       : { category: entry.category, cite: { kind: "request", text: cite.text } };
     const failed = take(found, entry.category, stored);
@@ -487,6 +502,7 @@ module.exports = {
   CATEGORY_IDS,
   CORE_CATEGORY_IDS,
   COVERAGE_RULES,
+  FACTS_FILE,
   FEATURE_CATEGORIES,
   FEATURE_COVERAGE_HOW,
   MIN_QUOTE,
@@ -504,6 +520,7 @@ module.exports = {
   groupCoverage,
   hasLoadError,
   isConcrete,
+  isFactId,
   lineCount,
   missingUiCategories,
   projectCategories,

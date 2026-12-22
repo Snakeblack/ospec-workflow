@@ -313,7 +313,8 @@ function unoptionedWarnings(state, id) {
 function optionsIntentCommand(state, missing) {
   const { change, intent, facts } = state;
   const feature = Array.isArray(facts?.coverage);
-  const asked = feature ? featureQuestions(facts.coverage) : null;
+  const batch = state.gates.find((gate) => gate.id === "open-facts" && gate.status === "open")?.questions;
+  const asked = feature ? featureQuestions(facts.coverage).filter(({ question }) => !batch || batch.includes(question)) : null;
   const keys = missing.map((number) => (feature ? asked[number - 1].key : number));
   const head = feature
     ? [recordedFeatureCommand(state), ...recordedCoverageArgs(facts.coverage)]
@@ -549,6 +550,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   if (handOff) result.delegation = handOff;
   Object.assign(result, reviewView(state, request));
   if (knowledge) {
+    if (knowledge.project_facts?.length) result.project_facts = knowledge.project_facts;
     result.references = knowledge.references;
     result.warnings = knowledge.warnings;
     // The fitness functions of the change's references (E3.3, REQ-idd-022).
