@@ -232,6 +232,10 @@ function byGateOrder(left, right) {
   return GATES.indexOf(left.id) - GATES.indexOf(right.id);
 }
 
+function firstDecision(state, openGates) {
+  return state.status === "open" && !state.pause_reason && openGates.length > 0 ? pendingDecision(state, openGates[0]) : null;
+}
+
 function pendingDecision(state, gate) {
   const reason = gate.id === "ambiguous-intent" ? state.intent.request : gate.reason;
   const decision = { gate: gate.id, question: GATE_QUESTIONS[gate.id] };
@@ -573,7 +577,7 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
     // The level and what sustains it, computed on every read (E1.79).
     risk: riskOf(state),
     pending_obligations: pending,
-    pending_decision: state.status === "open" && !state.pause_reason && openGates.length > 0 ? pendingDecision(state, openGates[0]) : null,
+    pending_decision: firstDecision(state, openGates),
     next_step: nextStep,
     knowledge_refs: livingDoc ? [`${CHANGE_ROOT}/${state.change}/${LIVING_DOC_FILE}`] : [],
   };
@@ -696,7 +700,15 @@ function failingChecks(state) {
     .sort();
 }
 
-function statusOf(states) {
+function gateStatus(state, dialog) {
+  const gates = state.gates.filter((gate) => gate.status === "open").sort(byGateOrder);
+  const result = { open_gates: gates.map((gate) => gate.id) };
+  const decision = dialog && firstDecision(state, gates);
+  if (decision) Object.assign(result, { pending_decision: decision, dialog: dialog(state) });
+  return result;
+}
+
+function statusOf(states, { dialog } = {}) {
   const changes = [...states]
     .sort((left, right) => (left.change < right.change ? -1 : left.change > right.change ? 1 : 0))
     .map((state) => ({
@@ -713,10 +725,7 @@ function statusOf(states) {
         satisfied: idsWithStatus(state, "satisfied"),
         withdrawn: idsWithStatus(state, "withdrawn"),
       },
-      open_gates: state.gates
-        .filter((gate) => gate.status === "open")
-        .sort(byGateOrder)
-        .map((gate) => gate.id),
+      ...gateStatus(state, dialog),
       // Each answer an automatic run recorded (REQ-idd-030); compact JSON
       // leaves the empty list out.
       delegated_answers: delegatedAnswers(state),
