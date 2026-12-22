@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- E1.161 del roadmap docs/roadmaps/harness-evolution.md, auto-claude-guard-check. Impedir que ospec auto con Claude arranque o se reanude sin el guard de ospec. Actualizar la ficha, el estado y el siguiente E1.166. (auto-claude-guard-check)
+
 ## [2.226.1] - 2026-12-22
 
 ### Fixed

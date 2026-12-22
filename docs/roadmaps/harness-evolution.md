@@ -282,7 +282,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `done` | **E1.158** | `gate-dialog-options` (cada pregunta de `open-facts` y `user-decision` nace con sus opciones, de 2 a 4, la recomendada primero y cada una con su porqué; el chat, el diálogo de `ospec-workflow-mod` y `ospec auto` leen las mismas; el diálogo pregunta sin la frase fija en inglés del CLI, con los botones en el idioma de la sesión, y un sí o un no sueltos no resuelven una pregunta con opciones; sustituye a `ospec record recommendation`; detrás de E1.157) | feature |
 | `done` | **E1.159** | `gate-options-followups` (los cuatro hallazgos menores de la revisión de E1.158 y uno más: `bare-yes-no` rechaza también «claro», «de acuerdo» o «sí, claro»; `next` da la orden literal que da opciones a un `open-facts` abierto sin ellas; `ospec auto` da a la sesión un turno para darlas antes de pararse; el diálogo del mod pregunta una vez por el gate que `next` pone primero en el cambio que nombra la llamada, también el abierto al empezar la sesión o detrás de otro) | feature |
 | `done` | **E1.160** | `cli-owned-shell-guard` (el guard de los ficheros del CLI en `PreToolUse`, Node y Go, deniega también redirecciones y órdenes POSIX/cmd/PowerShell que escriben, mueven o borran `idd/<id>/state.yaml`, `idd/archive/**`, `.ospec/review-receipts/**`, `.ospec/turns` o sus directorios ancestro `idd`, `idd/<id>` y `.ospec`, con `cp`/`copy`/`Copy-Item` solo en destino, shells anidados, sustituciones y `cd`/`Push-Location` hasta profundidad 2; lecturas siguen libres; corpus compartido `internal/testdata/cli-owned-shell/cases.json`; REQ-hooks-029) | bugfix |
-| `pending` | **E1.161** | `auto-claude-guard-check` (`ospec auto` con Claude comprueba antes de lanzar que el guard de ospec está cargado, como ya hace con Cursor, OpenCode y Antigravity, tras E4.21) | bugfix |
+| `done` | **E1.161** | `auto-claude-guard-check` (Claude comprueba los ajustes y prueba el guard instalado antes de arrancar o reanudar, REQ-idd-031) | bugfix |
 | `pending` | **E1.162** | `check-surface-gate` (un gate como `checks-changed` cuando el cambio toca la superficie que comprueba: hooks, ajustes del host, `scripts/check.js`, workflows y tests; sin reglas `deny`; al final del bloque C, detrás de E1.154) | feature |
 | `pending` | **E1.163** | `auto-sandbox` (`ospec auto` corre en el sandbox del host donde lo hay; detrás de E1.162) | feature |
 | `pending` | **E1.164** | `settings-deny-backstop` (reglas `deny` en los ajustes del host como respaldo del guard, para cuando el hook falla o no carga; detrás de E1.163) | feature |
@@ -379,14 +379,14 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.161 `auto-claude-guard-check`](#auto-claude-guard-check). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.166 `idd-flow-small-fixes`](#e1166--idd-flow-small-fixes). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
 4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.200 resueltos.
 5. **Medición** · [E4.21](#banco-de-resiliencia) resuelto. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
-6. **Preguntas de Codex** · [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers). El lote del 2026-12-22 incluye también [E1.167](#e1167--open-facts-free-questions), [E3.7](#e37--fact-ledger), [E1.168](#e1168--explorer-full-brief) y [E1.169](#e1169--plan-split-before-build). Se retoma [E1.161](#auto-claude-guard-check).
+6. **Preguntas de Codex** · [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers). El lote del 2026-12-22 incluye también [E1.167](#e1167--open-facts-free-questions), [E3.7](#e37--fact-ledger), [E1.168](#e1168--explorer-full-brief) y [E1.169](#e1169--plan-split-before-build). Tras [E1.161](#auto-claude-guard-check) sigue [E1.166](#e1166--idd-flow-small-fixes).
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
 
@@ -2887,9 +2887,9 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.161 — `auto-claude-guard-check`
 
-- **Orden.** El bloque C se retoma aquí después de E4.21.
+- **Hecho el 2026-12-22.** E1.173 ya cubría fallos del lanzador, pero faltaba comprobar la activación del plugin antes de enviar el turno. El adaptador de Claude usa `requireHost` en `start` y `resume`. Cada instalación aplicable debe denegar una llamada crítica simulada y registrar su petición. `doctor` y el lanzador de SessionStart comparten el aviso de ajustes. Pruebas locales con configuración temporal y turnos simulados, sin inferencia de Claude. La observación de una sesión real queda en E1.183.
 - **Origen:** [análisis del 2026-12-18](../analysis/2026-12-18-rethinking-claude-code-best-practices.md), 4.2.
-- **Problema:** antes de lanzar, `scripts/lib/auto-conductor.js` pregunta al host si el guard de ospec está cargado. Cursor, OpenCode y Antigravity lo responden con `guardRefusal`; el host de Claude no lo define, así que una ejecución con el plugin desactivado corre con `--permission-mode auto` y sin el guard.
+- **Problema original.** El adaptador de Claude carecía de `guardRefusal` y permitía una ejecución con `--permission-mode auto` y el plugin desactivado.
 - **Garantía que protege:** una ejecución automática no corre sin el guard que la limita (E1.111).
 - **Alcance:** `guardRefusal` para el host de Claude: el plugin de ospec activo en los ajustes que Claude Code va a leer, y los hooks presentes; si falta, la ejecución no arranca y dice cómo activarlo.
 - **Desde la auditoría del 2026-12-19** ([auditoría](../analysis/2026-12-19-auditoria-harness-setup.md), 5.2 y 5.4): la comprobación cubre también `ospec auto resume`, y se comparte con `ospec doctor` y con SessionStart para avisar de unos ajustes que apagan ospec: `enabledPlugins` en `false`, `disableAllHooks` o un `env` con `DISABLE_AGENT_SHIELD` en cualquier `.claude/settings*.json`, también en `settings.local.json`, que no aparece en el diff. Codex y Copilot tampoco definen `guardRefusal` (`scripts/lib/auto-host-codex.js:77`, `scripts/lib/auto-host-copilot.js:71`): entra con sus tramos de E1.111.

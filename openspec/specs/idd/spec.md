@@ -3321,7 +3321,7 @@ The checks MUST cover at least:
   router of REQ-install-045 resolve it): `plugin` (`error` when an
   installation's directory or manifest is missing, `warn` when several
   installations exist), `guard-settings` (warn with the file and remedy for
-  each disabling or unreadable Claude settings file, including local
+  each disabling or unreadable settings file of REQ-idd-031, including local
   overrides, without printing environment values), `hooks` (`error` when
   `hooks/hooks.json` or its launcher is missing, `info` when no native binary
   ships for the platform), `hook-responds` (only when `hooks` found the
@@ -4944,7 +4944,17 @@ while another run is running with a live conductor, blocked or paused,
 `origin/HEAD` or, without it, on `init.defaultBranch`, `main` or `master`,
 `dirty-tree`, `host-not-found`, `host-guard` when ospec's guard in the host
 may not stop a critical call for the user, and `checks-failing` when a check of
-`idd/config.yaml` fails on `HEAD`. On Cursor, `host-guard` MUST refuse `start`
+`idd/config.yaml` fails on `HEAD`. On Claude Code, `host-guard` MUST refuse `start` and `resume`
+unless user or project `settings.json` or project `settings.local.json` enables
+`ospec-workflow@ospec-tools`. Any unreadable `settings*.json`, explicit plugin disablement,
+`disableAllHooks: true` or `env.DISABLE_AGENT_SHIELD=true` in the user configuration directory
+or project `.claude` MUST block the run and trigger a warning when SessionStart runs.
+An inherited `DISABLE_AGENT_SHIELD=true` MUST also block the run. The user's
+`plugins/installed_plugins.json` MUST list at least one applicable installation.
+Each user or matching project or local copy MUST have a manifest and an unconditional
+all-tool PreToolUse launcher that, run directly with Node, denies a synthetic critical
+Bash call and records it in a temporary marked session (REQ-hooks-035).
+On Cursor, `host-guard` MUST refuse `start`
 and `resume` when no hook file of the user (`~/.cursor/hooks.json`) or of the
 repository (`.cursor/hooks.json`), read only as a regular file, runs ospec's
 `preToolUse` hook, or when none of those hooks, run as Cursor runs a hook with
@@ -5271,6 +5281,12 @@ exit 0 only when the run is `done`.
 - AND `--effort turbo`, or `--effort high` with `--host cursor`, MUST be
   refused with `invalid-effort` before the run exists
 - AND without `--effort` no turn MUST carry one
+
+#### Scenario: Claude rechecks local overrides before resuming
+
+- GIVEN a paused run with ospec enabled for the user
+- WHEN `.claude/settings.local.json` disables the plugin
+- THEN `resume` MUST report `host-guard`, the file and remedy without sending a turn or changing the saved run
 
 #### Scenario: Cursor runs only with ospec's guard stopping critical calls
 
