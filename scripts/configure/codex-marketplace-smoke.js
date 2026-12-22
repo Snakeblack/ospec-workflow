@@ -15,22 +15,38 @@ function waitSync(ms) {
 
 function removeInstalled(plugin, installed, version, platform = process.platform, wait = waitSync) {
   const remove = () => plugin("remove", "ospec-workflow@ospec-tools");
-  try {
-    remove();
-  } catch (error) {
-    if (platform !== "win32" || !/failed to detach plugin cache entry\b.*\(os error 5\)/.test(error.stderr)) throw error;
-    wait(1000);
-    const entries = installed();
-    if (entries.length !== 1 || entries[0].enabled !== true || entries[0].version !== version) throw error;
-    remove();
+  for (let delay = 1000; ; delay *= 2) {
+    try {
+      remove();
+      return;
+    } catch (error) {
+      if (delay > 8000 || platform !== "win32" || !/failed to detach plugin cache entry\b.*\(os error 5\)/.test(error.stderr)) throw error;
+      wait(delay);
+      const entries = installed();
+      if (entries.length !== 1 || entries[0].enabled !== true || entries[0].version !== version) throw error;
+    }
   }
+}
+
+function withCleanup(run, cleanup) {
+  try {
+    run();
+  } catch (error) {
+    try {
+      cleanup();
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], "Smoke and cleanup failed");
+    }
+    throw error;
+  }
+  cleanup();
 }
 
 function smoke() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec codex ñ "));
   const out = path.join(temp, "marketplace");
   const source = path.resolve(__dirname, "../..");
-  try {
+  withCleanup(() => {
     buildCodexMarketplace({ out, localRuntime: process.execPath });
     const bin = findCodexBin();
     assert.ok(bin, "Missing Codex CLI");
@@ -93,9 +109,7 @@ function smoke() {
         assert.match(fs.readFileSync(config, "utf8"), /other@other/);
       }
     }
-  } finally {
-    fs.rmSync(temp, { recursive: true, force: true });
-  }
+  }, () => fs.rmSync(temp, { recursive: true, force: true }));
 }
 if (require.main === module) smoke();
-module.exports = { removeInstalled };
+module.exports = { removeInstalled, withCleanup };

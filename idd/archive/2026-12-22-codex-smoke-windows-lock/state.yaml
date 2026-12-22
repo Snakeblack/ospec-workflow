@@ -1,0 +1,549 @@
+{
+  "schema": "idd-state/v1",
+  "change": "codex-smoke-windows-lock",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "A",
+    "requested_at": "2026-12-22T15:03:05.256Z",
+    "kind": "bug",
+    "summary": "Corregir la retirada temporal de Codex en la prueba de Marketplace de Windows para bloqueos que persisten tras el primer segundo. Completa auto-claude-guard-check tras la CI de la PR 713.",
+    "acceptance": "En la prueba de Codex en Windows, tolerar la denegación de acceso transitoria al separar la caché incluso si falla el primer reintento. Antes de cada repetición comprobar que sigue instalada únicamente la misma versión activa. Conservar y propagar los fallos persistentes, sin que los oculte la limpieza del temporal. Otros errores, otras plataformas y éxito inmediato sin nuevas esperas. Cubrir de forma determinista con reloj inyectado. Mantener el instalador y el resto de la prueba intactos. Limitar el diff a 65 líneas entre ambos archivos para caber en la entrega de reemplazo."
+  },
+  "facts": {
+    "basis": "La opción A del usuario pide corregir el bloqueo de la prueba de Windows y comprobar fallos persistentes. El job 157748942394 acredita dos fallos de retirada y EBUSY de node.exe. El cambio codex-windows-cache-detach ya acota la condición transitoria, la comprobación de inventario y los casos que deben fallar."
+  },
+  "plan": {
+    "paths": [
+      "scripts/configure/codex-marketplace-smoke.js",
+      "scripts/configure/codex-plugin-runtime.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener el filtro de error exacto y el control de inventario de codex-windows-cache-detach. Ampliar solo el margen transitorio de la prueba temporal con esperas acotadas y progresivas. No ocultar fallos de desinstalación ni de limpieza.",
+      "Cuatro esperas de 1, 2, 4 y 8 segundos ante el error exacto de separación de caché en Windows; si fallan la prueba y la limpieza, AggregateError conserva ambos errores originales."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1704
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1704
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1704
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1704
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/codex-marketplace-smoke.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1704
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "none",
+      "reason": "La prueba temporal no modifica la fuente ni la generación de targets."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Las esperas y el manejo de errores usan solo la biblioteca estándar de Node."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No cambia la resolución ni el vocabulario de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "No cambia los perfiles de agentes."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El reintento local de la prueba no introduce llamadas de red."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "El reintento solo modifica la aceptación de Codex en Windows; los targets generados mantienen su comportamiento."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección de los dos archivos: el cambio afecta a la prueba local, sin cambios en CLI, hooks, skills, dependencias ni accesos de red.",
+      "recorded_at": "2026-12-22T15:05:34.716Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "AGENTS.md exige parar tras los seis fallos del contador de turnos. ¿Cómo seguimos con la verificación de la corrección de Windows?",
+      "options": [
+        {
+          "question": "AGENTS.md exige parar tras los seis fallos del contador de turnos. ¿Cómo seguimos con la verificación de la corrección de Windows?",
+          "options": [
+            {
+              "label": "A. Usar un temporal aislado en /var/tmp",
+              "why": "allí no hay un .git padre. Comprobar los seis casos, la compatibilidad y la batería completa y continuar la entrega si pasan, sin tocar los hooks."
+            },
+            {
+              "label": "B. Dejar la entrega en espera",
+              "why": "conservar la corrección y los registros para revisar primero el entorno de pruebas."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1704,
+      "answer": "AGENTS.md exige parar tras los seis fallos del contador de turnos. ¿Cómo seguimos con la verificación de la corrección de Windows? → A. Usar un temporal aislado en /var/tmp: allí no hay un .git padre. Comprobar los seis casos, la compatibilidad y la batería completa y continuar la entrega si pasan, sin tocar los hooks.",
+      "source": "user",
+      "resolved_at": "2026-12-22T15:09:33.573Z",
+      "resolved_turn": 1705
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-22T15:05:06.919Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/configure/codex-plugin-runtime.test.js": "sha256:6fbf50fa38874be3f4dd78ba1eff39e0ea07b71833dda6497a34b0a9d584d93d"
+        },
+        "counterproof_skipped": "the base 20ab28fd625e cannot be mounted: Preparing worktree (detached HEAD 20ab28fd)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-22T15:06:02.613Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/configure/codex-plugin-runtime.test.js": "sha256:8878ab16c4011947c5656ac4567fafc2c9ad6e595518049f9f8e724005e51ba0"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T15:07:33.001Z",
+      "detail": {
+        "refs": [
+          "adr:0001 none",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-22T15:10:17.350Z",
+      "detail": {
+        "run": "run-13",
+        "tree": "sha256:8b9c26d5f9431224c2c1f2a438d0f719653439863e415846a4cb3a29f2be5abe",
+        "plan": "La prueba conserva el perfil y las versiones de la instalación existente. Solo se reintenta para una única versión activa idéntica en la caché temporal. El formato de datos y el instalador no cambian. Revertir el cambio no requiere conversión."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-22T15:12:56.990Z",
+      "detail": {
+        "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T15:12:56.990Z",
+      "detail": {
+        "refs": [
+          "adr:0001 none",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-22T15:12:57.203Z"
+    }
+  ],
+  "base": "20ab28fd625e108e72ad35b3fa4986a1f8848909",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"Windows smoke removal|Smoke cleanup\" scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:164d5c6d6f459ccc4abc1d3fc88c8327ea341b798d698a7b0b9672ae6be46d4a",
+      "recorded_at": "2026-12-22T15:04:24.341Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"Windows smoke removal|Smoke cleanup\" scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:18853787133882cc394731819be2aaf86b032af5686305bf32fedd13c151e507",
+      "recorded_at": "2026-12-22T15:05:06.919Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"Windows smoke removal|Smoke cleanup\" scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c9d081e86706c114279b53cbdedab4b6d1cf16151ae80d80438e0d6f8e487e93",
+      "tree": "sha256:8b9c26d5f9431224c2c1f2a438d0f719653439863e415846a4cb3a29f2be5abe",
+      "recorded_at": "2026-12-22T15:06:02.613Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "20ab28fd625e108e72ad35b3fa4986a1f8848909",
+      "mount": "sha256:8878ab16c4011947c5656ac4567fafc2c9ad6e595518049f9f8e724005e51ba0",
+      "command": "node --test --test-name-pattern=\"Windows smoke removal|Smoke cleanup\" scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:557ea7a45fb19b99b54b49218e06c718be91c1cfc1bfcbf421aac19129d2c6d1",
+      "tree": "sha256:8b9c26d5f9431224c2c1f2a438d0f719653439863e415846a4cb3a29f2be5abe",
+      "recorded_at": "2026-12-22T15:06:02.613Z",
+      "tests": 2,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "20ab28fd625e108e72ad35b3fa4986a1f8848909",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=\"Windows smoke removal|Smoke cleanup\" scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3e5a351f4f27c62be4fb5d29a1d9c36393a92272d3b22122945299e6c94f6ac7",
+      "tree": "sha256:8b9c26d5f9431224c2c1f2a438d0f719653439863e415846a4cb3a29f2be5abe",
+      "recorded_at": "2026-12-22T15:06:02.613Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:97d3bbab875abfb5c658ff2bb5d428567c9b4335150b7520057e1d00bcc948ed",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:07:33.001Z",
+      "tests": 5166,
+      "tests_passed": 5156,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d85b39d1ac6ea581f07973fd8c4b2e298d21ae8bb1b39696d08bb162d63dcc81",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:07:33.001Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:07:33.001Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:82fee45f9b62fadd310b0c360bec71c825cf27ecd6e4b09bedf9834ea4d6e26c",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:07:33.001Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2d1d6ee6d77983e7b6c01fbb1c605366508d5fa1e72ed009320d8f3c31451580",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:07:33.001Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3ec20369ae0ced529af92366ab9e17f6d3d62a7b1a825221f7eea3f777d34626",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:07:33.001Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a721567f0e71b186fbb328038ba82368c0b0cd86eb72b47245fe711284ac3448",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:07:33.001Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-13",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-codex.test.js scripts/configure/install-codex-env-isolation.test.js scripts/configure/codex-plugin-runtime.test.js scripts/configure/codex-marketplace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3ce30ba34cb8e7808926668f04e471ef07439e5685f0b87092a5a4219d37aa6d",
+      "tree": "sha256:8b9c26d5f9431224c2c1f2a438d0f719653439863e415846a4cb3a29f2be5abe",
+      "recorded_at": "2026-12-22T15:10:17.350Z",
+      "tests": 111,
+      "tests_passed": 111,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:427a97e532cd2c0029b631e320349a68dc7e20d318ecfd86c598e412f8c009bb",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:12:56.990Z",
+      "tests": 5736,
+      "tests_passed": 5730,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f791c8961c3afc1417025c853a76c31d08d433df885afb9071d8f5c8efcaea0c",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:12:56.990Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:12:56.990Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f516216c7121272ef5cdb2b4300e4660d928fa00098e775a48ae4af892a0f21d",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:12:56.990Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e0e9a726bf67ba2430a6a39e7f2fc4f2aee5c637aa37df7640d3505f5af5acc4",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:12:56.990Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7ac445552e6045ec966b5bc1733b427866e675b7eebda9e82f4f64b869376574",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:12:56.990Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9b4703c393e7d4dc990fd3946ff37fcf1e81285de709a92cef7b8b46e87155d2",
+      "tree": "sha256:112e531b9824c5a1b4f6c107f3c09b957ac8fef8750a0793fd036532539d2dcd",
+      "recorded_at": "2026-12-22T15:12:56.990Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "completes": "auto-claude-guard-check",
+  "closed_at": "2026-12-22T15:12:57.203Z"
+}

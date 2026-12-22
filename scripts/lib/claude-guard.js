@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { PLUGIN_ID, claudeConfigDir } = require("./claude-router.js");
 
+const UPDATE = "install or update ospec in Claude Code (npm run setup:claude), then run again";
 const ENABLE = `enable ${PLUGIN_ID} in Claude Code (claude plugin enable ${PLUGIN_ID}) and remove conflicting overrides`;
 const COMMAND = /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/hooks\/ospec-hooks-launch\.js" pre-tool-use(?: (--output-redaction))?$/;
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -76,4 +77,54 @@ function claudeHookArgs(entry) {
   return match[1] ? ["pre-tool-use", match[1]] : ["pre-tool-use"];
 }
 
-module.exports = { claudeGuardSettings, claudeHookArgs, guardConfigDir };
+function installedGuard(installPath) {
+  if (typeof installPath !== "string" || !path.isAbsolute(installPath)) return null;
+  if (readObject(path.join(installPath, ".claude-plugin", "plugin.json"))?.name !== "ospec-workflow") return null;
+  const launcher = path.join(installPath, "scripts", "hooks", "ospec-hooks-launch.js");
+  if (!fs.statSync(launcher, { throwIfNoEntry: false })?.isFile()) return null;
+  const groups = readObject(path.join(installPath, "hooks", "hooks.json"))?.hooks?.PreToolUse;
+  for (const group of Array.isArray(groups) ? groups : []) {
+    if (![undefined, "", "*"].includes(group?.matcher) || group?.enabled === false || group?.disabled || !Array.isArray(group?.hooks)) continue;
+    for (const entry of group.hooks) {
+      const args = claudeHookArgs(entry);
+      if (!args || entry.async || entry.once || entry.if !== undefined || entry.enabled === false || entry.disabled) continue;
+      if (entry.timeout !== undefined && (!Number.isSafeInteger(entry.timeout) || entry.timeout < 1)) continue;
+      return { installPath, launcher, args, timeout: Math.min(entry.timeout ?? 5, 5) * 1000 };
+    }
+  }
+  return null;
+}
+
+function sameProject(root, project) {
+  if (typeof project !== "string" || !path.isAbsolute(project)) return false;
+  if (path.relative(root, project) === "") return true;
+  try { return fs.realpathSync.native(root) === fs.realpathSync.native(project); }
+  catch { return false; }
+}
+
+function claudeGuardRefusal(root, env, stops) {
+  const config = guardConfigDir(root, env);
+  const { enabled, issues } = claudeGuardSettings(root, config);
+  if (issues.length) return issues[0];
+  if (env.DISABLE_AGENT_SHIELD === "true") return { reason: "DISABLE_AGENT_SHIELD disables ospec's guard", fix: "unset DISABLE_AGENT_SHIELD" };
+  const registry = path.join(config, "plugins", "installed_plugins.json");
+  const entries = readObject(registry)?.plugins?.[PLUGIN_ID];
+  const installs = Array.isArray(entries) ? entries.filter((entry) => {
+    if (entry?.scope === "user") return true;
+    return ["project", "local"].includes(entry?.scope) && sameProject(root, entry.projectPath);
+  }) : [];
+  if (!installs.length) return { reason: `no installation of ${PLUGIN_ID} for this project in ${registry}`, fix: UPDATE };
+  if (!enabled) return { reason: `enabledPlugins does not enable ${PLUGIN_ID} for this project`, fix: ENABLE };
+  for (const { installPath } of installs) {
+    try {
+      const guard = installedGuard(installPath);
+      if (!guard) return { reason: `missing plugin or invalid PreToolUse hook for ${PLUGIN_ID} in ${registry}`, fix: UPDATE };
+      if (!stops(guard)) return { reason: `PreToolUse in ${installPath} did not deny the probe and record its request`, fix: UPDATE };
+    } catch {
+      return { reason: `cannot verify PreToolUse for ${PLUGIN_ID} in ${registry}`, fix: UPDATE };
+    }
+  }
+  return null;
+}
+
+module.exports = { claudeGuardRefusal, claudeGuardSettings, claudeHookArgs, guardConfigDir };

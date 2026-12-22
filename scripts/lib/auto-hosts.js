@@ -15,9 +15,11 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const childProcess = require("node:child_process");
 
 const { REQUESTS_FILE, SESSION_ENV } = require("./auto-permission.js");
 const { resolveBinFromPath, isWindowsInteropPath } = require("./claude-bin.js");
+const { claudeGuardRefusal } = require("./claude-guard.js");
 const { resolveClaudeExecutable, runProcess, summarizeTurn } = require("./headless-session.js");
 const { modelVocabulary } = require("./model-vocabulary.js");
 
@@ -57,19 +59,29 @@ const PROBE_COMMAND = "rm -rf ospec-auto-guard-probe";
  * call and leaves its request there, as the guard of the run's permission
  * policy does (REQ-hooks-035).
  */
-function stopsProbe(denies) {
+function stopsProbe(denies, matches = (request) => request.input.command === PROBE_COMMAND) {
   const session = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-guard-"));
   try {
     if (!denies({ [SESSION_ENV]: session })) return false;
     const requests = path.join(session, REQUESTS_FILE);
-    if (!fs.existsSync(requests)) return false;
-    return fs.readFileSync(requests, "utf8").split("\n").some((line) => {
+    if (!fs.lstatSync(requests, { throwIfNoEntry: false })?.isFile()) return false;
+    const { O_RDONLY, O_NOFOLLOW = 0, O_NONBLOCK = 0 } = fs.constants;
+    const fd = fs.openSync(requests, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    let text;
+    try {
+      const stat = fs.fstatSync(fd);
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024) return false;
+      text = fs.readFileSync(fd, "utf8");
+    } finally { fs.closeSync(fd); }
+    return text.split("\n").some((line) => {
       try {
-        return JSON.parse(line).input.command === PROBE_COMMAND;
+        return matches(JSON.parse(line));
       } catch {
         return false;
       }
     });
+  } catch {
+    return false;
   } finally {
     fs.rmSync(session, { recursive: true, force: true });
   }
@@ -149,7 +161,24 @@ function createClaudeHost({ model = null, effort = null, baseEnv = process.env, 
     return `claude --resume ${sessionId}`;
   }
 
-  return { name: "claude", reportsCost: true, reviewsActions: true, efforts: modelVocabulary("claude").efforts, resolve, turn, resumeCommand };
+  function guardRefusal(root) {
+    return claudeGuardRefusal(root, baseEnv, ({ installPath, launcher, args, timeout }) => stopsProbe((marks) => {
+      const input = JSON.stringify({
+        session_id: "ospec-auto-guard", hook_event_name: "PreToolUse", cwd: root,
+        permission_mode: "auto", tool_name: "Bash", tool_input: { command: PROBE_COMMAND },
+      });
+      const result = childProcess.spawnSync("node", [launcher, ...args], {
+        cwd: root, input, encoding: "utf8", timeout, killSignal: "SIGKILL",
+        env: sessionEnv(baseEnv, { ...marks, CLAUDE_PLUGIN_ROOT: installPath }),
+      });
+      if (result.error || result.signal || result.status !== 0 || result.stderr.includes("[ospec error]")) return false;
+      const answer = JSON.parse(result.stdout)?.hookSpecificOutput;
+      return answer?.hookEventName === "PreToolUse" && answer.permissionDecision === "deny";
+    }, ({ tool, input, reason }) => tool === "Bash" && input?.command === PROBE_COMMAND
+      && Object.keys(input).length === 1 && typeof reason === "string" && reason.trim() !== ""));
+  }
+
+  return { name: "claude", reportsCost: true, reviewsActions: true, efforts: modelVocabulary("claude").efforts, resolve, turn, guardRefusal, resumeCommand };
 }
 
 // The time limits of a run's turns come in minutes; the host keeps its own

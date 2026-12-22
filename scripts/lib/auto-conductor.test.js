@@ -16,7 +16,7 @@ const { REQUESTS_FILE, callKey } = require("./auto-permission.js");
 const { readRun, runDir, runIsRunning } = require("./auto-run.js");
 const { serializeState } = require("./idd-store.js");
 const { countTurnEnd } = require("./turn-fence.js");
-const { ospecWith, project, stateOf, writeFile } = require("./test-support/ospec-cli.js");
+const { ospecWith, plainRoot, project, stateOf, writeFile } = require("./test-support/ospec-cli.js");
 
 // A session's environment holds only the marks its turn gives it, never those
 // of a run this test runs inside.
@@ -81,6 +81,21 @@ function scriptedHost(turns, traits = {}) {
 }
 
 const deps = (host, events = []) => ({ host, failingCheck: () => null, onEvent: (line) => events.push(line) });
+
+// A temporary Claude installation with the repository's real launcher and guard.
+function claudeInstall(t) {
+  const config = plainRoot(t);
+  const installPath = path.join(config, "plugin");
+  const id = "ospec-workflow@ospec-tools";
+  writeFile(config, "settings.json", JSON.stringify({ enabledPlugins: { [id]: true } }));
+  writeFile(config, "plugins/installed_plugins.json", JSON.stringify({ version: 2, plugins: { [id]: [{ scope: "user", installPath }] } }));
+  writeFile(installPath, ".claude-plugin/plugin.json", JSON.stringify({ name: "ospec-workflow" }));
+  const command = 'node "${CLAUDE_PLUGIN_ROOT}/scripts/hooks/ospec-hooks-launch.js" pre-tool-use --output-redaction';
+  writeFile(installPath, "hooks/hooks.json", JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: "command", command, timeout: 5 }] }] } }));
+  const launcher = require.resolve("../hooks/ospec-hooks-launch.js");
+  writeFile(installPath, "scripts/hooks/ospec-hooks-launch.js", `process.exitCode = require(${JSON.stringify(launcher)}).main(process.argv.slice(2));`);
+  return { ...SESSION_ENV, CLAUDE_CONFIG_DIR: config, OSPEC_TARGET: "claude", DISABLE_AGENT_SHIELD: "false" };
+}
 
 // The process of Claude's real adapter, scripted: each call plays `turns` in
 // order, records its arguments, counts its turn end, as the Stop hook does,
@@ -225,7 +240,8 @@ test("[REQ-idd-031] --effort is kept in the run and every Claude turn carries it
       closeChange(cwd, "fix-readme");
     },
   ], calls);
-  const claude = (options) => createHost("claude", { ...options, baseEnv: SESSION_ENV, resolveExecutable: () => "claude", run });
+  const baseEnv = claudeInstall(t);
+  const claude = (options) => createHost("claude", { ...options, baseEnv, resolveExecutable: () => "claude", run });
   const refused = (promise, message, how) => assert.rejects(promise, (error) => error.code === "invalid-effort" && message.test(error.message) && how.test(error.how));
 
   await refused(startRun({ root, items: ["x"], host: "claude", effort: "turbo", deps: deps(claude({ effort: "turbo" })) }), /^claude takes --effort low, medium, high, xhigh, max, got "turbo"$/, /^pass one of low, medium, high, xhigh, max, or leave --effort out$/);
@@ -263,7 +279,8 @@ test("[REQ-idd-031] a run recorded before --effort keeps its schema and resumes 
       closeChange(cwd, "fix-readme");
     },
   ], calls);
-  const blocked = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(createHost("claude", { baseEnv: SESSION_ENV, resolveExecutable: () => "claude", run })) });
+  const baseEnv = claudeInstall(t);
+  const blocked = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(createHost("claude", { baseEnv, resolveExecutable: () => "claude", run })) });
   assert.equal(blocked.effort, null);
   const file = path.join(runDir(root, blocked.id), "run.json");
   const { effort: _effort, ...old } = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -272,7 +289,7 @@ test("[REQ-idd-031] a run recorded before --effort keeps its schema and resumes 
   // ospec auto resume creates the host from the run's record, which names no effort.
   const stored = readRun(root, blocked.id);
   assert.deepEqual([stored.schema, "effort" in stored], ["ospec-auto-run/v1", false]);
-  const done = await resumeRun({ root, answer: "Sí.", deps: deps(createHost(stored.host, { model: stored.model, effort: stored.effort, baseEnv: SESSION_ENV, resolveExecutable: () => "claude", run })) });
+  const done = await resumeRun({ root, answer: "Sí.", deps: deps(createHost(stored.host, { model: stored.model, effort: stored.effort, baseEnv, resolveExecutable: () => "claude", run })) });
   assert.equal(done.status, "done");
   assert.deepEqual(calls.map((args) => args.includes("--effort")), [false, false]);
   assert.deepEqual(calls[1], ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--resume", "s-1"]);
@@ -670,7 +687,8 @@ test("[REQ-idd-031] the time limits of a turn given to start are kept in the run
       limits.push([options.idleMs, options.timeoutMs]);
       return process_(options);
     };
-    const claude = (options) => createHost("claude", { ...options, baseEnv: SESSION_ENV, resolveExecutable: () => "claude", run });
+    const baseEnv = claudeInstall(t);
+    const claude = (options) => createHost("claude", { ...options, baseEnv, resolveExecutable: () => "claude", run });
     const blocked = await startRun({ root, items: ["Fix the typo."], host: "claude", ...given, deps: deps(claude(given)) });
     assert.equal(blocked.status, "blocked");
     // ospec auto resume creates the host from the run's record.
@@ -1005,6 +1023,27 @@ test("[REQ-idd-031] start refuses a host that is not installed", async (t) => {
   const { root } = runProject(t);
   const missing = { ...scriptedHost([]), resolve: () => { throw new Error("claude CLI not found on PATH"); } };
   await assert.rejects(startRun({ root, items: ["x"], host: "claude", deps: deps(missing) }), (error) => error.code === "host-not-found" && /claude CLI not found/.test(error.message));
+});
+
+test("[REQ-idd-031] Claude checks the guard again before resuming and never sends an unguarded turn", async (t) => {
+  const root = plainRoot(t);
+  const git = ([command]) => ({ status: 0, stdout: command === "branch" ? "feat/run" : "" });
+  const baseEnv = claudeInstall(t);
+  const calls = [];
+  const host = createHost("claude", { baseEnv, resolveExecutable: () => "claude", run: claudeProcess([], calls) });
+  const refused = (error) => error.code === "host-guard" && /settings\.json.*enabledPlugins/.test(error.message) && /enable/.test(error.how);
+  writeFile(baseEnv.CLAUDE_CONFIG_DIR, "settings.json", JSON.stringify({ enabledPlugins: { "ospec-workflow@ospec-tools": false } }));
+  baseEnv.CLAUDE_CONFIG_DIR = path.relative(root, baseEnv.CLAUDE_CONFIG_DIR);
+  await assert.rejects(startRun({ root, items: ["x"], host: "claude", deps: { ...deps(host), git } }), refused);
+  assert.equal(fs.existsSync(path.join(root, ".ospec", "auto")), false);
+
+  const limited = scriptedHost([() => ({ quota_exhausted: true, is_error: true, error: "quota" })]);
+  const paused = await startRun({ root, items: ["x"], host: "claude", deps: { ...deps(limited), git } });
+  assert.equal(paused.status, "paused");
+  const before = readRun(root, paused.id);
+  await assert.rejects(resumeRun({ root, deps: { ...deps(host), git } }), refused);
+  assert.deepEqual(readRun(root, paused.id), before);
+  assert.deepEqual(calls, []);
 });
 
 test("[REQ-idd-031] start and resume refuse a host whose ospec guard does not stop a critical call", async (t) => {

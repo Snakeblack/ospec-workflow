@@ -1,0 +1,1040 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-claude-guard-check",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua, cada change debe revisarse primero si hace falta o ya no, porque es posible que ya exista una solucion mekor que se haya hecho antes o ya no haga falta, tambien si es posible probarlo, por ejemplo actualmente solo tengo suscripcion de codex y antigravity, y uso grstuito en opencode y el limite gratuito en cursor",
+    "requested_at": "2026-12-22T13:54:37.629Z",
+    "kind": "bug",
+    "summary": "E1.161 del roadmap docs/roadmaps/harness-evolution.md, auto-claude-guard-check. Impedir que ospec auto con Claude arranque o se reanude sin el guard de ospec. Actualizar la ficha, el estado y el siguiente E1.166.",
+    "acceptance": "Con el plugin desactivado, ausente, sin PreToolUse operativo o con los ajustes de desactivación de E1.161, start y resume rechazan antes del turno con host-guard, motivo y remedio. Con ospec habilitado y funcional continúan. Doctor y SessionStart cuando se ejecuta avisan de los ajustes que lo apagan, incluidos los locales. Pruebas aisladas sin inferencia de Claude ni cambios en ajustes reales."
+  },
+  "facts": {
+    "basis": "E1.161 enumera ajustes, alcance y criterio de cierre. ADR 0008 fija el bloqueo ante incertidumbre y el aviso en diagnóstico. REQ-idd-031, REQ-hooks-035 y los otros adaptadores fijan el contrato y la sonda local. El conductor ya llama a requireHost para start y resume. E1.111 reserva Codex y Copilot."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/hooks/ospec-hooks-launch.js",
+      "scripts/hooks/ospec-hooks-launch.test.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/auto-hosts.js",
+      "scripts/lib/claude-guard.js",
+      "scripts/lib/claude-guard.test.js",
+      "scripts/lib/k1-scope-guard.test.js",
+      "scripts/lib/ospec-doctor.js"
+    ],
+    "work_units": 2,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Reutilizar requireHost y el diagnóstico compartido de los ajustes de Claude. Verificar de forma local la instalación aplicable al proyecto y su guard sin ejecutar texto de los ajustes ni enviar mensajes a proveedores. Mantener el aviso propio de Claude en la ruta común a Go y Node de SessionStart.",
+      "En start y resume, rechazar cualquier desactivación explícita de los ajustes de usuario o proyecto, aunque otra capa habilite el plugin. Exigir activación en settings.json o en el settings.local.json del proyecto y probar cada instalación aplicable con la orden crítica de E1.111. El diagnóstico no prueba que una sesión despache el hook."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1701
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1701
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1701
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/ospec-hooks-launch.js (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1701
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, hooks: ADR 0003, 0005, 0008, 0010, 0013 and quality scenario deterministic-resume, guard-fail-closed, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1701
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/hooks/ospec-hooks-launch.js imports scripts/lib/claude-router.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1701
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El adaptador del CLI comprueba la activación del plugin y el efecto de PreToolUse sobre una llamada marcada antes de iniciar o reanudar, con pruebas del conductor y del diagnóstico."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "La sonda local no se incorpora al cierre ni altera sus requisitos de evidencia."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "La ejecución se rechaza ante ajustes ilegibles, falta de activación o una sonda sin denegación y petición. Los avisos de diagnóstico se mantienen informativos."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La comprobación usa solo módulos locales y la biblioteca estándar de Node. El aviso de SessionStart acompaña tanto al binario como al respaldo de Node."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "La sonda usa sessionEnv y un directorio temporal propio, sin permisos heredados ni respuestas delegadas. Se conserva la política de gates."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Start y resume comprueban los ajustes vigentes con la misma función. Un rechazo al reanudar conserva el registro y no consume turnos."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Un fallo del proceso, una respuesta no válida y una denegación sin petición impiden arrancar o reanudar. Solo se reconstruyen los argumentos conocidos del lanzador."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La configuración, los manifiestos y la prueba de PreToolUse se resuelven localmente, sin enviar una petición al proveedor ni consultar memoria."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La decisión de host-guard sigue en requireHost. auto-conductor.test.js comprueba el rechazo sin turno ni mutación del registro y claude-guard.test.js cubre las capas de ajustes y la denegación con petición. Ninguna skill calcula esta regla.",
+      "recorded_at": "2026-12-22T14:03:20.314Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección de las rutas modificadas y pruebas con configuración temporal sin inferencia ni red. La comprobación de auto usa ficheros locales y el lanzador instalado. No cambia next, check, close ni su acceso a memoria.",
+      "recorded_at": "2026-12-22T14:03:30.510Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2",
+        "ev-3",
+        "ev-6"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "AGENTS.md exige parar tras el fallo del check. ¿Cómo corregimos los 10 fallos de E1.161 y repetimos la verificación?",
+      "options": [
+        {
+          "question": "AGENTS.md exige parar tras el fallo del check. ¿Cómo corregimos los 10 fallos de E1.161 y repetimos la verificación?",
+          "options": [
+            {
+              "label": "A. Conservar el módulo compartido",
+              "why": "Registrar solo sus dos rutas como posteriores a K1 y recuperar el patrón de validación que ya usaba doctor, sin modificar los validadores de OpenCode y Copilot."
+            },
+            {
+              "label": "B. Reutilizar los archivos existentes",
+              "why": "Integrar la lógica y las pruebas en los módulos actuales de Claude y recuperar el patrón de doctor. Evita ampliar el inventario, pero mezcla el guard con el router."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1701,
+      "answer": "AGENTS.md exige parar tras el fallo del check. ¿Cómo corregimos los 10 fallos de E1.161 y repetimos la verificación? → A. Conservar el módulo compartido: Registrar solo sus dos rutas como posteriores a K1 y recuperar el patrón de validación que ya usaba doctor, sin modificar los validadores de OpenCode y Copilot.",
+      "source": "user",
+      "resolved_at": "2026-12-22T14:17:58.725Z",
+      "resolved_turn": 1702
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-22T14:01:47.371Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/hooks/ospec-hooks-launch.test.js": "sha256:b56c16a8e928b387e68e8f20964d152fd03dc226f328638aba79dcc112a98c1c",
+          "scripts/lib/auto-conductor.test.js": "sha256:1d463a888528380e61855f285b760e36ff9f4e50e9fb4574593ad455d08385a4",
+          "scripts/lib/claude-guard.test.js": "sha256:41536b7f73b7ddd6c043e60940dd6cbbee16723dad0de176aec326fa08dc3a58"
+        },
+        "counterproof_skipped": "the base 2a7cf2384997 cannot be mounted: Preparing worktree (detached HEAD 2a7cf238)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-22T14:03:05.217Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/hooks/ospec-hooks-launch.test.js": "sha256:b56c16a8e928b387e68e8f20964d152fd03dc226f328638aba79dcc112a98c1c",
+          "scripts/lib/auto-conductor.test.js": "sha256:1d463a888528380e61855f285b760e36ff9f4e50e9fb4574593ad455d08385a4",
+          "scripts/lib/claude-guard.test.js": "sha256:41536b7f73b7ddd6c043e60940dd6cbbee16723dad0de176aec326fa08dc3a58"
+        },
+        "counterproof_skipped": "the base 2a7cf2384997 cannot be mounted: Preparing worktree (detached HEAD 2a7cf238)"
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-22T14:04:47.887Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-5",
+        "test_hashes": {
+          "scripts/hooks/ospec-hooks-launch.test.js": "sha256:b56c16a8e928b387e68e8f20964d152fd03dc226f328638aba79dcc112a98c1c",
+          "scripts/lib/auto-conductor.test.js": "sha256:1d463a888528380e61855f285b760e36ff9f4e50e9fb4574593ad455d08385a4",
+          "scripts/lib/claude-guard.test.js": "sha256:41536b7f73b7ddd6c043e60940dd6cbbee16723dad0de176aec326fa08dc3a58"
+        },
+        "counterproof": [
+          "run-6",
+          "run-7",
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T14:08:10.515Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:0dfc5b3b25cebb7884f381b964fb29af67d500a3312cddcdb5c845c364983081",
+        "fitness": [
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-22T14:18:42.673Z",
+      "detail": {
+        "run": "run-17",
+        "tree": "sha256:6c9b2b768704a39eb6c1b429f0754c3d2769f4b4eced5315dbb6e92233b70f0c",
+        "plan": "Se mantienen los formatos de run.json y del estado del router. Las ejecuciones anteriores sin effort se reanudan con la instalación activa. Si se rechaza la reanudación, el estado guardado no cambia. Volver a la versión anterior no requiere conversión."
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-22T14:26:08.200Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-18",
+        "test_hashes": {
+          "scripts/hooks/ospec-hooks-launch.test.js": "sha256:bc53e09a8118fec6913024e81421b35fc54654b10f8f5f80369114a7311ed232",
+          "scripts/lib/auto-conductor.test.js": "sha256:6bf31bb6910d02556eb532e06ab225246c602e727ec9ec9fb60f47aaefb4c4c5",
+          "scripts/lib/claude-guard.test.js": "sha256:57f26ed3d40c52eb3e3b5fc8c82e9ef84e7ab4653e3036fe11f3f79de30db472",
+          "scripts/lib/k1-scope-guard.test.js": "sha256:8fe37bc704b18ad11ab6c4147558ccd2b6adfe9963454eb2b1e103130719e186"
+        },
+        "counterproof": [
+          "run-19",
+          "run-7",
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-22T14:27:33.521Z",
+      "detail": {
+        "lineage_id": "sha256:45393da40dd3e8b7e3856f852c489ac92261832dc8a95274e368c97818a3d304",
+        "candidate_id": "sha256:19e97fba9a6dacbb2e83b93507bf37c4c6fdf34720990b6004c8c094ad25666a",
+        "candidate_tree": "5f1621785c979838747a4f85e23e5b8040b0499d",
+        "findings_digest": "sha256:861d5f8751974d023071a05d4be1f1b585ed36fe9eb63a65c9617ae6efdb022a",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-22T14:30:54.030Z",
+      "detail": {
+        "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+        "runs": [
+          "run-20"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T14:30:54.030Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+        "fitness": [
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-22T14:32:29.373Z",
+      "detail": {
+        "run": "run-28",
+        "tree": "sha256:370731fe5f96fc6abab3f7ebb5bd3f6b519541fd13bcc5fce7014e2bda2f4d91",
+        "plan": "Se mantienen los formatos de run.json y del estado del router. Las ejecuciones anteriores sin effort se reanudan con la instalación activa. Si se rechaza la reanudación, el estado guardado no cambia. Volver a la versión anterior no requiere conversión."
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-22T14:33:02.093Z"
+    }
+  ],
+  "base": "2a7cf23849977382117e8c5a788f2336e78b4e21",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/claude-guard.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:49af479c333e892d127dc9a15cb2982918b828775cfd291d4b749eb14d177a12",
+      "recorded_at": "2026-12-22T13:56:00.622Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node scripts/lib/claude-guard.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:49af479c333e892d127dc9a15cb2982918b828775cfd291d4b749eb14d177a12",
+      "recorded_at": "2026-12-22T13:56:19.035Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node scripts/lib/claude-guard.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:b29134857ee98b653fd3fdc12286f624a739a4e663f18d66c73ef5991355d9c9",
+      "recorded_at": "2026-12-22T14:01:47.371Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "node scripts/lib/claude-guard.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6c1acf9afb21374941eeec48a6a100e04e1ef6844c31503ddec1afbd6d054d84",
+      "recorded_at": "2026-12-22T14:03:05.217Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "repro-test",
+      "command": "node scripts/lib/claude-guard.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fe671e88ada12df4a0a932777664cf05f6afc64827d45236f54733ce9fafe513",
+      "tree": "sha256:c54376072b130e0e0c2172b743430585db6af67f184d66e8259fee946f53bc8e",
+      "recorded_at": "2026-12-22T14:04:47.887Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-6",
+        "run-7",
+        "run-8"
+      ]
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "2a7cf23849977382117e8c5a788f2336e78b4e21",
+      "mount": "sha256:ebb059e07448dc40e631825bc466292e44f009414d794181dc50b2e64abf906e",
+      "command": "node scripts/lib/claude-guard.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:d6d22504eafccae6ba2b1432159e0f61010ac50fbddaca11aeaa8ae454d938dd",
+      "tree": "sha256:c54376072b130e0e0c2172b743430585db6af67f184d66e8259fee946f53bc8e",
+      "recorded_at": "2026-12-22T14:04:47.887Z",
+      "tests": 4,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "2a7cf23849977382117e8c5a788f2336e78b4e21",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/lib/claude-guard.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:30ace287e1dc8c124038dc5d924c5d0826ae92c9240114de63ca11dbff2ee235",
+      "tree": "sha256:c54376072b130e0e0c2172b743430585db6af67f184d66e8259fee946f53bc8e",
+      "recorded_at": "2026-12-22T14:04:47.887Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "name": "test",
+      "base": "2a7cf23849977382117e8c5a788f2336e78b4e21",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7eb44edb115e7276fb815af101c4daf475474ca051d6e260d62c5a90825e1a4b",
+      "tree": "sha256:c54376072b130e0e0c2172b743430585db6af67f184d66e8259fee946f53bc8e",
+      "recorded_at": "2026-12-22T14:04:47.887Z",
+      "tests": 5726,
+      "tests_passed": 5720,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-9",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:624b3788fb1bf24b8bf1fe8fd07c17ee219b8a952222a1c8227a692f0bb59e15",
+      "tree": "sha256:0dfc5b3b25cebb7884f381b964fb29af67d500a3312cddcdb5c845c364983081",
+      "recorded_at": "2026-12-22T14:08:10.515Z",
+      "tests": 5163,
+      "tests_passed": 5149,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eb8bd3851d20471e00264fea95fc88fdcf117b24ecf072155cb74896fee4d8bd",
+      "tree": "sha256:0dfc5b3b25cebb7884f381b964fb29af67d500a3312cddcdb5c845c364983081",
+      "recorded_at": "2026-12-22T14:08:10.515Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8364dfbbb158264aec7076432b6688fdee66449faa4170ea1bf885af5e536525",
+      "tree": "sha256:0dfc5b3b25cebb7884f381b964fb29af67d500a3312cddcdb5c845c364983081",
+      "recorded_at": "2026-12-22T14:08:10.515Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:0dfc5b3b25cebb7884f381b964fb29af67d500a3312cddcdb5c845c364983081",
+      "recorded_at": "2026-12-22T14:08:10.515Z"
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ed0c9934d55114c9964cd1ff95d90c9cde040cae4bc824eff2670d174d32c982",
+      "tree": "sha256:0dfc5b3b25cebb7884f381b964fb29af67d500a3312cddcdb5c845c364983081",
+      "recorded_at": "2026-12-22T14:08:10.515Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1c33e5a3cbf1f50be819b155ff9485f8941fe465f4000c52f2ab733935dfc418",
+      "tree": "sha256:0dfc5b3b25cebb7884f381b964fb29af67d500a3312cddcdb5c845c364983081",
+      "recorded_at": "2026-12-22T14:08:10.515Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9e049dbd2a8e044d22e7ef903d1ff9f2655193952c315a27b0f22923d51ab942",
+      "tree": "sha256:0dfc5b3b25cebb7884f381b964fb29af67d500a3312cddcdb5c845c364983081",
+      "recorded_at": "2026-12-22T14:08:10.515Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7bc169a672d6d3b5c8bc300fd99a86e8f9b2da29cb75641f3d264bb3658b9cb9",
+      "tree": "sha256:0dfc5b3b25cebb7884f381b964fb29af67d500a3312cddcdb5c845c364983081",
+      "recorded_at": "2026-12-22T14:08:10.515Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/auto-conductor.test.js scripts/lib/claude-router.test.js scripts/hooks/ospec-hooks-launch.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1e8b6dc0fd72bb6de35d6723929d616c23d4d80eafd035fe3ff04b6e1dc4ecd2",
+      "tree": "sha256:6c9b2b768704a39eb6c1b429f0754c3d2769f4b4eced5315dbb6e92233b70f0c",
+      "recorded_at": "2026-12-22T14:18:42.673Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "repro-test",
+      "command": "node scripts/lib/claude-guard.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:38d72ad2d6fb1ee4dc018994e0ae9c904041b210b5bc5a0ef8fcc948b8e65592",
+      "tree": "sha256:370731fe5f96fc6abab3f7ebb5bd3f6b519541fd13bcc5fce7014e2bda2f4d91",
+      "recorded_at": "2026-12-22T14:26:08.200Z",
+      "tests": 7,
+      "tests_passed": 7,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-19",
+        "run-7",
+        "run-8"
+      ]
+    },
+    {
+      "id": "run-19",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "2a7cf23849977382117e8c5a788f2336e78b4e21",
+      "mount": "sha256:61e5eb5408f97d50051f298e3949f894735727fa898479942ed53f4a95ef82ae",
+      "load_error": true,
+      "command": "node scripts/lib/claude-guard.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ce546051a89abb40d1dfea90e7e13e7044339fab0c7849a6187cd296aa3604e1",
+      "tree": "sha256:370731fe5f96fc6abab3f7ebb5bd3f6b519541fd13bcc5fce7014e2bda2f4d91",
+      "recorded_at": "2026-12-22T14:26:08.200Z",
+      "tests": 7,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7395f9f3a26b4c7de21b648ebecbd7c78f593b89108d16bf55212494667d17c8",
+      "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+      "recorded_at": "2026-12-22T14:30:54.030Z",
+      "tests": 5735,
+      "tests_passed": 5729,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1babaf6c684dc38ab06b735a5fa04882a5a29b797c71d3b7b885967e88900aec",
+      "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+      "recorded_at": "2026-12-22T14:30:54.030Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9b32034b48a21bd635af5947eac6cb8dca4b1873bf22d447e3060c565c1dda3e",
+      "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+      "recorded_at": "2026-12-22T14:30:54.030Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+      "recorded_at": "2026-12-22T14:30:54.030Z"
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:10f940e469c3921df7dd936ec80b3649e538a282896d026045ca40cbc879ffde",
+      "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+      "recorded_at": "2026-12-22T14:30:54.030Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5614ff2f45a73a131c5b0ad64ac727b128b79d6ea45d950f074a7367323de4e9",
+      "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+      "recorded_at": "2026-12-22T14:30:54.030Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a31b3942c433e9308e23f537049aa6e701ecf3f0132a8e07ebb68bc4b147a9e8",
+      "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+      "recorded_at": "2026-12-22T14:30:54.030Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fdb4bb829700353e6a35d2338fa7d0fae7948d1dd3cef251d93e83a555df9914",
+      "tree": "sha256:9a27fcccae50571ff06f26faf3e6b3b8f650a3d8f1fcf5446f18476bbaf85a03",
+      "recorded_at": "2026-12-22T14:30:54.030Z",
+      "tests": 107,
+      "tests_passed": 107,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/auto-conductor.test.js scripts/lib/claude-router.test.js scripts/hooks/ospec-hooks-launch.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4763afcf9f9e78763783bd3ca3eacc7b91870f6e8c739a8c46409740ca23d6b",
+      "tree": "sha256:370731fe5f96fc6abab3f7ebb5bd3f6b519541fd13bcc5fce7014e2bda2f4d91",
+      "recorded_at": "2026-12-22T14:32:29.373Z",
+      "tests": 118,
+      "tests_passed": 118,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:45393da40dd3e8b7e3856f852c489ac92261832dc8a95274e368c97818a3d304",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "11b55bfd709bf94c8578d8c541d2a5e25b8d4081",
+          "candidate_tree": "9fde7249b446306135bbfaf77f9f6e23ad8f0d2e",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "openspec/specs/idd/spec.md",
+            "scripts/hooks/ospec-hooks-launch.js",
+            "scripts/hooks/ospec-hooks-launch.test.js",
+            "scripts/lib/auto-conductor.test.js",
+            "scripts/lib/auto-hosts.js",
+            "scripts/lib/claude-guard.js",
+            "scripts/lib/claude-guard.test.js",
+            "scripts/lib/k1-scope-guard.test.js",
+            "scripts/lib/ospec-doctor.js"
+          ],
+          "diff_hash": "sha256:ebab78892de97c46d6cd4bde529491b56c1bc75a3692275850152c012dfa7217",
+          "paths_digest": "sha256:8131bd4d0e867795792204856029c634f9ae649276dcd4cc71595b0cf03a6ca1",
+          "authored_lines": 363,
+          "original_changed_lines": 382
+        },
+        "candidate_id": "sha256:f220a5f2db77a554533c6e87cfc290c3cfea842debdfc9fdfb69cb96b6699734",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-hosts.js",
+          "scripts/lib/claude-guard.js",
+          "scripts/lib/claude-guard.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/ospec-doctor.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "9fde7249b446306135bbfaf77f9f6e23ad8f0d2e",
+        "original_changed_lines": 382,
+        "authored_lines": 363
+      },
+      "current_candidate_id": "sha256:19e97fba9a6dacbb2e83b93507bf37c4c6fdf34720990b6004c8c094ad25666a",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "11b55bfd709bf94c8578d8c541d2a5e25b8d4081",
+        "candidate_tree": "5f1621785c979838747a4f85e23e5b8040b0499d",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/hooks/ospec-hooks-launch.js",
+          "scripts/hooks/ospec-hooks-launch.test.js",
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-hosts.js",
+          "scripts/lib/claude-guard.js",
+          "scripts/lib/claude-guard.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/ospec-doctor.js"
+        ],
+        "diff_hash": "sha256:87a5ae2495fc8b8994ceff7bf7b14c25864708a845a26fc08b90c53bea57bd78",
+        "paths_digest": "sha256:8131bd4d0e867795792204856029c634f9ae649276dcd4cc71595b0cf03a6ca1",
+        "authored_lines": 363,
+        "original_changed_lines": 382
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "auto-claude-guard-check:lens-start:1:0",
+          "result_digest": "sha256:0bee28711034b0f67029055049f4f0054d136567acdf253c4cf212c10cdef905",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/claude-guard.js:85 resolves a relative CLAUDE_CONFIG_DIR against the conductor's working directory. With --root pointing elsewhere, scripts/lib/auto-hosts.js:145-162 passes the unchanged relative value to the probe and Claude running from the project root. A working installation in the conductor's configuration can therefore authorize a turn whose own configuration disables or lacks ospec.",
+                "acceptance_criteria": "With the conductor and project in different directories and a relative CLAUDE_CONFIG_DIR, start and resume verify the same effective configuration the Claude process receives. A disabled or missing guard in that effective configuration yields host-guard before any turn, even when the other directory contains a working installation. A valid effective configuration continues.",
+                "location": "scripts/lib/claude-guard.js:85"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/claude-guard.js:31 filters directory entries with case-sensitive startsWith and endsWith checks. On a case-insensitive filesystem, .claude/Settings.local.json can be the file opened as .claude/settings.local.json yet evade inspection entirely. With user enablement and a passing probe, a local disableAllHooks override in that file permits an unguarded turn and produces no settings warning.",
+                "acceptance_criteria": "When a differently cased directory entry resolves to the canonical user or project settings file, its disablement or unreadability blocks start and resume and produces the required diagnostics. A differently cased canonical enabling file works when it resolves to the actual settings path, and an unrelated backup cannot establish activation.",
+                "location": "scripts/lib/claude-guard.js:31"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/claude-guard.js:93-95 compares projectPath and root lexically. When --root uses a directory symlink and the registry identifies the same project by its physical path, the project or local installation is skipped. A healthy user installation then allows the check to succeed despite a broken registered copy for that project.",
+                "acceptance_criteria": "With a valid user installation and a broken project or local installation registered under the physical path of a symlinked project root, both start and resume refuse the run. Equivalent valid installations pass and genuinely unrelated projects remain excluded."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/auto-hosts.js:62-75 and 154-167 accept a denial accompanied by any JSON line whose input.command matches the probe. The successful fixture at scripts/lib/claude-guard.test.js:114-126 omits tool entirely, so it demonstrates acceptance of a request that the conductor discards. The probe also reads the request path without verifying that it is a regular file.",
+                "acceptance_criteria": "A deny with a missing or incorrect tool, mismatched input, incomplete request, symlink or FIFO is refused without blocking on the file. A regular request recording the complete synthetic Bash call and its reason together with a valid denial passes. The temporary session is removed after verification."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/ospec-doctor.js:1022-1037 collects the new unreadable-settings warning, then calls claudeRouterChecks when an installation is present. That check rereads the project's .claude/settings.json through a reader that propagates permission and directory errors. Consequently doctor can abort before returning the required guard-settings warning and remedy.",
+                "acceptance_criteria": "With a registered Claude installation and a project settings.json that raises EACCES or EISDIR, doctor completes its report and includes guard-settings with the affected path and remedy, without exposing settings contents. Other available checks remain visible."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/hooks/ospec-hooks-launch.js:871-877 discards already detected guard issues when sessionStartRouter throws. The early launcherFailure return at lines 936-938 also discards them when the SessionStart child fails. In either case the launcher runs but the required warning about disabling settings never reaches the user.",
+                "acceptance_criteria": "With a disabling local setting, a throwing router and a failed SessionStart child each independently preserve the file-specific guard warning and remedy alongside the applicable failure diagnostic. Successful child messages remain intact and unflagged hosts receive no Claude-specific warning."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "auto-claude-guard-check:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-da917d6f95334d50",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/claude-guard.js:85 resolves a relative CLAUDE_CONFIG_DIR against the conductor's working directory. With --root pointing elsewhere, scripts/lib/auto-hosts.js:145-162 passes the unchanged relative value to the probe and Claude running from the project root. A working installation in the conductor's configuration can therefore authorize a turn whose own configuration disables or lacks ospec.",
+          "acceptance_criteria": "With the conductor and project in different directories and a relative CLAUDE_CONFIG_DIR, start and resume verify the same effective configuration the Claude process receives. A disabled or missing guard in that effective configuration yields host-guard before any turn, even when the other directory contains a working installation. A valid effective configuration continues.",
+          "location": "scripts/lib/claude-guard.js:85",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-cf1c0066852cc316",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/claude-guard.js:31 filters directory entries with case-sensitive startsWith and endsWith checks. On a case-insensitive filesystem, .claude/Settings.local.json can be the file opened as .claude/settings.local.json yet evade inspection entirely. With user enablement and a passing probe, a local disableAllHooks override in that file permits an unguarded turn and produces no settings warning.",
+          "acceptance_criteria": "When a differently cased directory entry resolves to the canonical user or project settings file, its disablement or unreadability blocks start and resume and produces the required diagnostics. A differently cased canonical enabling file works when it resolves to the actual settings path, and an unrelated backup cannot establish activation.",
+          "location": "scripts/lib/claude-guard.js:31",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-491a6ae255e0ffe6",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/claude-guard.js:93-95 compares projectPath and root lexically. When --root uses a directory symlink and the registry identifies the same project by its physical path, the project or local installation is skipped. A healthy user installation then allows the check to succeed despite a broken registered copy for that project.",
+          "acceptance_criteria": "With a valid user installation and a broken project or local installation registered under the physical path of a symlinked project root, both start and resume refuse the run. Equivalent valid installations pass and genuinely unrelated projects remain excluded.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-03ede60ee6dc72dc",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/auto-hosts.js:62-75 and 154-167 accept a denial accompanied by any JSON line whose input.command matches the probe. The successful fixture at scripts/lib/claude-guard.test.js:114-126 omits tool entirely, so it demonstrates acceptance of a request that the conductor discards. The probe also reads the request path without verifying that it is a regular file.",
+          "acceptance_criteria": "A deny with a missing or incorrect tool, mismatched input, incomplete request, symlink or FIFO is refused without blocking on the file. A regular request recording the complete synthetic Bash call and its reason together with a valid denial passes. The temporary session is removed after verification.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-21b44895f48f0684",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/ospec-doctor.js:1022-1037 collects the new unreadable-settings warning, then calls claudeRouterChecks when an installation is present. That check rereads the project's .claude/settings.json through a reader that propagates permission and directory errors. Consequently doctor can abort before returning the required guard-settings warning and remedy.",
+          "acceptance_criteria": "With a registered Claude installation and a project settings.json that raises EACCES or EISDIR, doctor completes its report and includes guard-settings with the affected path and remedy, without exposing settings contents. Other available checks remain visible.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-6588ee9c2c97ecf2",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/hooks/ospec-hooks-launch.js:871-877 discards already detected guard issues when sessionStartRouter throws. The early launcherFailure return at lines 936-938 also discards them when the SessionStart child fails. In either case the launcher runs but the required warning about disabling settings never reaches the user.",
+          "acceptance_criteria": "With a disabling local setting, a throwing router and a failed SessionStart child each independently preserve the file-specific guard warning and remedy alongside the applicable failure diagnostic. Successful child messages remain intact and unflagged hosts receive no Claude-specific warning.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:861d5f8751974d023071a05d4be1f1b585ed36fe9eb63a65c9617ae6efdb022a",
+      "correction_budget": {
+        "limit_lines": 191,
+        "used_lines": 155,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "auto-claude-guard-check:correction-start:1:3",
+          "finding_ids": [
+            "F-cf1c0066852cc316",
+            "F-da917d6f95334d50"
+          ],
+          "paths": [
+            "scripts/hooks/ospec-hooks-launch.js",
+            "scripts/hooks/ospec-hooks-launch.test.js",
+            "scripts/lib/auto-conductor.test.js",
+            "scripts/lib/auto-hosts.js",
+            "scripts/lib/claude-guard.js",
+            "scripts/lib/claude-guard.test.js",
+            "scripts/lib/ospec-doctor.js"
+          ],
+          "base_candidate_id": "sha256:f220a5f2db77a554533c6e87cfc290c3cfea842debdfc9fdfb69cb96b6699734",
+          "forecast_lines": 155,
+          "record_request_id": "auto-claude-guard-check:correction-record:1:4",
+          "actual_changed_lines": 155,
+          "corrected_candidate_id": "sha256:19e97fba9a6dacbb2e83b93507bf37c4c6fdf34720990b6004c8c094ad25666a",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "auto-claude-guard-check:validation:1:5",
+          "request_digest": "sha256:8031e43b3399f4368bb92cafbac83c0a05d54fa6d1558485939aac01642f7534",
+          "outcomes": [
+            {
+              "id": "F-da917d6f95334d50",
+              "status": "resolved"
+            },
+            {
+              "id": "F-cf1c0066852cc316",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "claude-guard.js:25-28,105-127 resolves relative configuration against the physical project root and uses it for settings and registry checks. auto-hosts.js:155-178 preserves the configuration environment and project working directory.",
+              "auto-conductor.test.js:1028-1047 asserts host-guard on start and resume with relative configuration, unchanged paused state and zero Claude turns. claude-guard.test.js:85-103 verifies valid relative configuration and rejects backup-only activation.",
+              "claude-guard.js:35-67 checks canonical paths through filesystem lookup, reports unreadable settings and rejects disabling overrides. claude-guard.test.js:75-104 verifies unreadable diagnostics, differently cased directory entries, local disablement and canonical enablement.",
+              "ospec-doctor.js:1020-1042 and ospec-hooks-launch.js:866-879 preserve settings diagnostics across router failures. ospec-hooks-launch.test.js:294-312 asserts warnings on resume, child failure and router failure.",
+              "claude-guard.test.js:145-189 verifies rejection of malformed and symlinked probe records, unsuccessful denial and failed execution, alongside successful valid denial and request recording.",
+              "Supplied results report 164/164 and 7/7 tests passing, with zero failures, cancellations or skips. Validation was static and no tests were executed by this reviewer."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "closed_at": "2026-12-22T14:33:02.093Z"
+}
