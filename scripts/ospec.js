@@ -194,7 +194,7 @@ const USAGE = `Usage:
                          it passes its whole ceremony and adds no changelog entry of its own
   ospec record signal --change <id> --signal <id> --reason <text> [--source declaration|diff]
   ospec record gate --change <id> --gate <id> (--open [--reason <text>] | --resolve --answer <text> --source user|user-unverified)
-                    --gate user-decision --open --reason <question> (--option <label>: <why>)... asks the user a
+                    --gate user-decision --open --reason <question> (--option [1=]<label>: <why>)... asks the user a
                     question no other gate asks, with 2 to 4 options, the recommended one first; the answer to a
                     question with options is the option chosen, <question> → <label>: <why>, or the user's words,
                     never a bare yes or no;
@@ -2434,7 +2434,12 @@ async function run(command, positionals, values) {
   const root = values.root || process.cwd();
   if (command === "status") {
     const states = await listChanges(root);
-    return statusOf(values.change ? states.filter((s) => s.change === values.change) : states);
+    let key;
+    const dialog = "1" === process.env.OSPEC_GATE_DIALOG ? (state) => {
+      if (key === undefined) key = dialogKey();
+      return { binding: dialogBinding(root, state), key };
+    } : undefined;
+    return statusOf(values.change ? states.filter((s) => s.change === values.change) : states, { dialog });
   }
   if (command === "next") {
     requireWorkTree(root);

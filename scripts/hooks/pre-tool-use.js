@@ -194,11 +194,11 @@ const DENY_RULES = [
   // a gate answer with the source user-dialog, under OSPEC_GATE_DIALOG=1 in
   // the environment of its own ospec call. The automatic conductor alone
   // sets OSPEC_AUTO_RUN. Deny commands passing the source or assigning
-  // either mark, while allowing reads. The guard sees the command text
-  // only. The CLI must independently verify the dialog proof.
+  // either mark, while allowing reads. The POSIX reader keeps quoted
+  // source arguments visible. The CLI independently verifies the proof.
   {
     pattern:
-      /--source(?:=|[^\S\r\n]+)["']?user-dialog(?![\w-])|\bOSPEC_(?:GATE_DIALOG|AUTO_RUN)\b(?:["'\]]|[^\S\r\n])*:?\+?=|\b(?:export|declare|typeset|local|readonly|read|set|setenv|setx|printf[^\S\r\n]+-v|SetEnvironmentVariable)\b[^\r\n;&|]*\bOSPEC_(?:GATE_DIALOG|AUTO_RUN)\b|(?:^|[^\w$])env:\\?OSPEC_(?:GATE_DIALOG|AUTO_RUN)\b/i,
+      /--source["']?(?:=|(?:[^\S\r\n]|\\\r?\n)+)["']?user-dialog(?![\w-])|\bOSPEC_(?:GATE_DIALOG|AUTO_RUN)\b(?:["'\]]|[^\S\r\n])*:?\+?=|\b(?:export|declare|typeset|local|readonly|read|set|setenv|setx|printf[^\S\r\n]+-v|SetEnvironmentVariable)\b[^\r\n;&|]*\bOSPEC_(?:GATE_DIALOG|AUTO_RUN)\b|(?:^|[^\w$])env:\\?OSPEC_(?:GATE_DIALOG|AUTO_RUN)\b/i,
     reason: "Only the ospec-workflow-mod dialog records a gate answer as user-dialog or sets OSPEC_GATE_DIALOG: record the user's answer with --source user, or user-unverified when it reached you relayed. Only the automatic conductor sets OSPEC_AUTO_RUN.",
   },
 ];

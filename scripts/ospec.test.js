@@ -63,6 +63,53 @@ test("record intent opens the change, reports the next step and is idempotent", 
   assert.strictEqual(fs.readFileSync(file, "utf8"), before);
 });
 
+test("[E1.166] a refused intent leaves no new directory and preserves existing files and state", (t) => {
+  const root = tempRoot(t);
+  const dir = path.join(root, "idd", "fix-pagination");
+  const refuse = () => {
+    const result = ospec(root, ...OPEN_BUG, "--option", "1=One: first");
+    assert.strictEqual(result.json.error.code, "options-invalid");
+  };
+  refuse();
+  assert.ok(!fs.existsSync(dir));
+  writeFile(root, "idd/fix-pagination/notes.md", "keep");
+  refuse();
+  assert.strictEqual(fs.readFileSync(path.join(dir, "notes.md"), "utf8"), "keep");
+  assert.strictEqual(ospec(root, ...OPEN_BUG).code, 0);
+  const before = stateOf(root, "fix-pagination");
+  refuse();
+  assert.deepStrictEqual(stateOf(root, "fix-pagination"), before);
+});
+
+test("[E1.166] user-decision normalizes the optional 1= before validation, persistence and display", (t) => {
+  const root = tempRoot(t);
+  ospec(root, ...OPEN_DOCS);
+  const open = (a, b) => ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "user-decision",
+    "--open", "--reason", "When?", "--option", a, "--option", b, "--json").json;
+  assert.strictEqual(open("1=Now: ready", "now: also ready").error?.code, "options-invalid");
+  assert.strictEqual(open("1=: ready", "Later: wait").error?.code, "options-invalid");
+  const options = [{ question: "When?", options: [{ label: "Now", why: "ready" }, { label: "day=2", why: "wait" }] }];
+  assert.deepStrictEqual(open("1=Now: ready", "day=2: wait").next.pending_decision.options, options);
+  assert.deepStrictEqual(stateOf(root, "fix-readme").gates.at(-1).options, options);
+  assert.strictEqual(open("Now: ready", "1=day=2: wait").changed, false);
+});
+
+test("[E1.166] only the mod's status carries the same decision and binding as next", (t) => {
+  const root = tempRoot(t);
+  ospec(root, ...OPEN_DOCS);
+  ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "user-decision", "--open", "--reason", "When?");
+  const read = (command, mark) => ospecWith({ ...process.env, OSPEC_GATE_DIALOG: mark }, root, command, "--json").json;
+  const plain = read("status", "0").changes[0];
+  assert.strictEqual(plain.dialog, undefined);
+  assert.strictEqual(plain.pending_decision, undefined);
+  const first = read("status", "1").changes[0];
+  const next = read("next", "1");
+  assert.deepStrictEqual(first.pending_decision, next.pending_decision);
+  assert.deepStrictEqual(first.dialog, next.dialog);
+  ospec(root, "pause", "--change", "fix-readme", "--reason", "later");
+  assert.strictEqual(read("status", "1").changes[0].pending_decision, undefined);
+});
+
 test("pause persists across sessions and manual checks until explicit resume", (t) => {
   const { root } = project(t, { checks: "delegation: auto\nchecks:\n  test: node verify.js\n" });
   const change = "fix-pagination";

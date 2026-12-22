@@ -503,7 +503,9 @@ MUST show its question as the only one of `pending_decision.questions`, and
 `validateState` MUST refuse an entry without a reason. Since E1.158 the agent
 MAY give that question its options with `--option "<label>: <why>"`,
 repeatable, as an open fact takes them (REQ-idd-018): 2 to 4, the recommended
-one first, kept on the entry as `options`. The same question with other
+one first, kept on the entry as `options`. An optional leading `1=` MUST be stripped
+before checking, storing or showing a label (E1.166). Other equals signs remain.
+The same question with other
 options MUST replace them while it is open, and without `--option` change
 nothing. `--option` on the open of any other gate, or with `--resolve`, MUST
 be refused with `options-invalid`, and `record gate --open` MUST warn of the
@@ -618,6 +620,9 @@ wherever `user` does, and it adds no field to the gate. Since E1.174 the mark al
 For a marked call with a pending decision, `next` returns `dialog.binding`
 (SHA-256 of the UTF-8 JSON pair of canonical project path and current state,
 in lowercase hex) and `dialog.key` (the confirmed key or null).
+Since E1.166 marked `status --json` MUST include that same `pending_decision`
+and `dialog` on each open, unpaused change with a pending decision. Unmarked
+status MUST omit both. Neither read authorizes a record.
 The CLI MUST verify an Ed25519 signature over the UTF-8 JSON array
 `["ospec-dialog-v1", binding, change, gate, shown, answer]` within the locked
 write against the current state and the host key. Missing or invalid proof,
@@ -1094,6 +1099,8 @@ and the user's explicit approval at `checks-changed`. This prerequisite MUST NOT
 earlier obligations, change selection or a closed change.
 It MUST NOT write configuration, execute a candidate or satisfy evidence.
 
+A refused `record intent` MUST leave no new empty change directory after
+releasing its lock and MUST preserve existing files and state (E1.166).
 A change opens only inside a project, a git work tree (E4.8). Outside one,
 `record intent` and `next` MUST be refused with `not-a-git-repo`, or with
 `git-not-found` when git is not installed, before writing anything under

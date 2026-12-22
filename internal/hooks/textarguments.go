@@ -29,9 +29,13 @@ const (
 	// A command that carries no text but may share its line: it neither
 	// changes the shell nor runs a text or a file.
 	textCompanion
+	textReserved
 )
 
 var (
+	textDocPath        = regexp.MustCompile(`(?i)^[\w./-]+\.(?:md|mdx|rst|txt)$`)
+	textDialogPattern  = regexp.MustCompile(`(?i)^--source(?:=|[ \t]+)(?:user-dialog|"user-dialog"|'user-dialog')(?:[^\w-]|$)`)
+	textDialogCitation = regexp.MustCompile(`(?i)--source["']?(?:=|(?:[ \t]|\\\r?\n)+)["']?user-dialog\b`)
 	// The only programs a pipe of the line may feed: none runs what it reads.
 	textPipeReaders = shellSet("cat", "head", "tail", "wc", "cut", "tr", "grep", "jq")
 	textCompanions  = shellSet("cat", "head", "tail", "wc", "cut", "tr", "grep", "jq", "cd", "ls", "mkdir", "pwd", "sleep", "true")
@@ -112,6 +116,7 @@ type lineSegment struct {
 	words             []*lineWord
 	heredocs          []*lineHeredoc
 	piped, redirected bool
+	output, doc       bool
 	end               string
 }
 
@@ -348,6 +353,8 @@ func (r *lineReader) closeWord(at int) bool {
 		r.pending = append(r.pending, heredoc)
 		return textDelimiterRe.MatchString(value)
 	}
+	r.segment.doc = !r.segment.output && (operator == ">" || operator == ">>") && done.plain && textDocPath.MatchString(value)
+	r.segment.output = true
 	r.writesFile = r.writesFile || textWritesFile(operator, value)
 	return true
 }
@@ -548,7 +555,22 @@ func areKnown(words []*lineWord, options *regexp.Regexp) bool {
 // searchWords returns the words of a search (grep, rg or git grep); false when
 // one may be another option.
 func searchWords(words []*lineWord) ([]*lineWord, textKind, bool) {
-	return words, textPrintable, areKnown(words, textSearchOptionRe)
+	for i, word := range words {
+		if !word.isFixed() {
+			return nil, 0, false
+		}
+		if !word.isOption() || textSearchOptionRe.Match(word.value) {
+			continue
+		}
+		if i > 0 && textDialogPattern.Match(word.value) {
+			switch string(words[i-1].value) {
+			case "--", "-e", "--regexp":
+				continue
+			}
+		}
+		return nil, 0, false
+	}
+	return words, textPrintable, true
 }
 
 // textWords returns the words of a listed command that hold its text, and
@@ -582,6 +604,16 @@ func textWords(words []*lineWord, resolve func(word *lineWord, skippable bool) (
 		args := rest
 		if ospecScript {
 			args = rest[1:]
+		}
+		// The shell removes quotes before passing the option to ospec.
+		for i, word := range args {
+			value := string(word.value)
+			if strings.EqualFold(value, "--source="+"user-dialog") {
+				return args[i : i+1], textReserved, true
+			}
+			if strings.EqualFold(value, "--source") && i+1 < len(args) && strings.EqualFold(string(args[i+1].value), "user-dialog") {
+				return args[i : i+2], textReserved, true
+			}
 		}
 		// Its command comes first, or `run` might follow an option.
 		if len(args) == 0 || !args[0].plain || !textOspecCommands[string(args[0].value)] {
@@ -768,6 +800,38 @@ func diagnosticDecision(text string, segments []*lineSegment) string {
 	return text[:decision.start] + diagnosticShutdown.ReplaceAllString(raw(decision), "_") + text[decision.end:]
 }
 
+func withSource(text string, words []*lineWord) string {
+	source := string(words[0].value)
+	if len(words) == 2 {
+		source += " " + string(words[1].value)
+	}
+	return text + "\n" + source
+}
+
+// Only the source citation is inert in a standalone literal doc write.
+// Keep every other rule active, including those for environment marks.
+func docCitations(text string, segment *lineSegment, kind textKind, words []*lineWord) [][2]int {
+	for _, word := range segment.words {
+		if !word.plain {
+			return nil
+		}
+	}
+	var spans [][2]int
+	add := func(start, end int) {
+		for _, match := range textDialogCitation.FindAllStringIndex(text[start:end], -1) {
+			spans = append(spans, [2]int{start + match[0], start + match[1]})
+		}
+	}
+	docs := segment.heredocs
+	if kind == textPrinted && len(docs) == 0 && len(words) > 0 {
+		// A citation may span two separately quoted literal arguments.
+		add(words[0].start, words[len(words)-1].end)
+	} else if len(segment.words) == 1 && string(segment.words[0].value) == "cat" && len(docs) == 1 && docs[0].quoted {
+		add(docs[0].start, docs[0].end)
+	}
+	return spans
+}
+
 // withoutTextArguments returns a command line with each text it only carries
 // replaced by `_`, or as written when the reader is not sure about it, one of
 // its pipes feeds a program outside textPipeReaders, or it holds a command
@@ -776,6 +840,16 @@ func withoutTextArguments(text string) string {
 	segments, writesFile, ok := readCommandLine(text)
 	if !ok {
 		return text
+	}
+	// Redirections split the raw spelling. Inspect literal arguments before
+	// an unrelated command can force the fallback to the original text.
+	for _, segment := range segments {
+		if segment.redirected {
+			words, kind, _ := textWords(segment.words, func(w *lineWord, _ bool) (string, bool) { return string(w.value), w.plain })
+			if kind == textReserved {
+				return withSource(text, words)
+			}
+		}
 	}
 	pipes := false
 	for _, segment := range segments {
@@ -848,6 +922,12 @@ func withoutTextArguments(text string) string {
 		words, kind, listed := textWords(segment.words, resolve)
 		if !listed {
 			return diagnosticDecision(text, segments)
+		}
+		if kind == textReserved {
+			return withSource(text, words)
+		}
+		if segment.doc && len(segments) == 1 {
+			spans = append(spans, docCitations(text, segment, kind, words)...)
 		}
 		// What an agent writes, or its answer in a file, may be what a later
 		// command runs, and a command in the background may run after it.

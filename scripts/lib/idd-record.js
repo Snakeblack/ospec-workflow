@@ -237,6 +237,9 @@ function questionOptions(asks, raw, { keyed }) {
           ? "record intent asks no question: --option goes with the --open-fact it answers"
           : `--option names ${JSON.stringify(key)}, which no --open-fact asks: name ${asks.map((entry) => entry.key).join(", ")}`);
       }
+    } else {
+      // user-decision has just one question. Accept its explicit index too.
+      text = text.replace(/^[ \t]*1=/, "");
     }
     given.set(asked.question, [...(given.get(asked.question) || []), parseOption(text)]);
   }

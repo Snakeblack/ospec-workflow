@@ -229,7 +229,8 @@ async function ensureLivingDoc(root, state, writeFile) {
 
 async function mutateChange(root, changeId, reducer, { writeFile = writeFileAtomic } = {}) {
   const file = statePath(root, changeId);
-  await fs.mkdir(path.dirname(file), { recursive: true });
+  const dir = path.dirname(file);
+  const created = await fs.mkdir(dir, { recursive: true });
   return withFileLock(file, async (assertOwned) => {
     const current = await readChange(root, changeId);
     const result = reducer(current);
@@ -249,6 +250,11 @@ async function mutateChange(root, changeId, reducer, { writeFile = writeFileAtom
     }
     await ensureLivingDoc(root, result.state, writeFile);
     return result;
+  }).catch(async (error) => {
+    // The lock has been released. Only an empty directory we created
+    // can go away; a concurrent lock, state or any other file keeps it.
+    if (created) await fs.rmdir(dir).catch(() => {});
+    throw error;
   });
 }
 
