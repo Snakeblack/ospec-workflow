@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admitir varias preguntas por categoría y preguntas de alcance en open-facts de una feature (open-facts-free-questions)
 - Reutilizar respuestas de open-facts por componente entre cambios IDD (fact-ledger)
 - Distinguir las peticiones que necesitan el contenido de una URL antes de delegar la lectura (explorer-full-brief)
+- Proponer en next una cadena de cambios antes de construir un plan que supere el presupuesto de revisión (plan-split-before-build)
 
 ## [2.225.1] - 2026-12-21
 

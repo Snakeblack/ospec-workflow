@@ -913,6 +913,32 @@ keeps naming the living document. Every command that writes a change
 `intent` it has just recorded or already holds (E4.16), so `next` is needed
 only to resume.
 
+Before an interactive build, `next` MUST suggest `plan-split` when the
+declared plan exceeds the review budget (REQ-idd-023). Estimate 25 changed
+lines per distinct path using the same spelling rules as the worker profile.
+The suggestion MUST report `estimated_lines`, `budget_lines` and an ordered
+array of `changes`, each with a one-based `unit` and its `paths`. Divide sorted
+paths evenly, giving the first units any remainder. Use the larger of the
+declared unit count and the number of changes needed to fit the budget,
+capped at the number of paths. These are proposed units, subject to checking
+dependencies. The CLI MUST NOT create changes, open a gate or change the
+next obligation. Present the suggestion before handing the build to a worker.
+
+Offer it at check configuration or a build obligation, only with a known
+empty diff against the change base, no signals from the diff and no runs.
+Omit it during pauses, gates, review and close, inside an automatic session
+or its conductor, and for a change owned by an active automatic run.
+`delegation: auto` alone MUST NOT suppress the suggestion.
+
+#### Scenario: An interactive plan exceeds the budget before the first edit
+
+- GIVEN a 400-line budget and three work units
+- WHEN the plan declares 20 distinct files
+- THEN the write and `next` MUST suggest 7, 7 and 6 files in order, in text
+  and JSON, with a total estimate of 500 lines
+- AND a plan of 16 files or the same 20 files in `ospec auto` MUST receive
+  no such suggestion.
+
 For an open interactive change, `ospec pause --change <id> --reason "<why>"`
 MUST set only `pause_reason` to the trimmed nonblank reason in that work tree.
 `ospec resume --change <id>` MUST remove only that field. Both commands use

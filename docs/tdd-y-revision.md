@@ -116,7 +116,7 @@ La capa se elige por el comportamiento:
 
 Si una capa no existe, se degrada a la siguiente disponible. Lo que no se permite es saltarse la prueba.
 
-## Presupuesto de revision (común)
+## Presupuesto de revisión (común)
 
 El presupuesto base es:
 
@@ -126,7 +126,19 @@ El presupuesto base es:
 
 No es una ley fisica, es una barrera contra reviews imposibles. Una PR enorme fuerza al reviewer a elegir entre bloquear todo o mirar por encima. Eso no es colaboracion tecnica seria.
 
-El perfil `team:` fija este presupuesto en ambos modos (`scripts/lib/team-profile.js`, `REVIEW_BUDGET_LINES`). En SDD, `sdd-tasks` debe incluir cerca del principio:
+El perfil `team:` fija este presupuesto en ambos modos (`scripts/lib/team-profile.js`, `REVIEW_BUDGET_LINES`).
+
+### Antes de construir en IDD
+
+En una sesión interactiva, `ospec next` estima **25 líneas por fichero distinto** del plan. Con 16 ficheros se alcanza el presupuesto de 400 líneas. Con 20 se estiman 500 y aparece la sugerencia `plan-split` antes de editar o delegar. La orden que declara el plan también la muestra, una vez resueltas las preguntas pendientes.
+
+Con `--work-units 3`, esos 20 ficheros se reparten en una cadena de tres cambios de 7, 7 y 6 ficheros. El CLI ordena las rutas, distribuye los ficheros de forma equilibrada y añade unidades si hace falta para que cada grupo quepa en el presupuesto. En `--json`, la sugerencia incluye la estimación (`estimated_lines`), el presupuesto (`budget_lines`) y la lista `changes` con la unidad y las rutas de cada cambio.
+
+Revisa las dependencias de cada grupo y comprueba que sus pruebas acompañan al código. La cercanía de las rutas solo orienta. El aviso deja seguir con el plan original y no abre cambios ni exige aprobación. Desaparece al empezar a editar. Con `delegation: auto` se presenta antes de delegar. En `ospec auto` se conserva la cola acordada y se omite el aviso.
+
+### Antes de aplicar en SDD
+
+En SDD, `sdd-tasks` debe incluir cerca del principio:
 
 ```text
 Decision needed before apply: Yes|No

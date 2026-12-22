@@ -417,6 +417,54 @@ test("[REQ-idd-032] close offers the queue left once its own phase counts as don
   assert.match(ospec(root, "close", "--change", "a1-alpha").stdout, /^a1-alpha already archived in [\s\S]*\nqueue: 2 pending items in docs\/roadmap\.md: B2 Beta, C3 Gamma\nmode: ask the user: interactive \(default\) or automatic\n/);
 });
 
+test("[E1.169] propose a chain before handoff, never inside auto", t => {
+  const { root } = project(t, { checks: "delegation: auto\nchecks:\n  test: node verify.js\n" });
+  writeFile(root, ".git/info/exclude", ".ospec/\n");
+  const paths = Array.from({ length: 20 }, (_, i) => ["--path", `src/file-${i}.js`]).flat();
+  const args = ["next", "--change", "fix-pagination"];
+  const read = () => ospec(root, ...args, "--json").json;
+  const split = next => next.suggestions?.find(s => s.id === "plan-split");
+  const opened = ospec(root, ...OPEN_BUG, "--work-units", "3", ...paths).json.next;
+  const state = stateOf(root, "fix-pagination");
+  const next = read();
+  const proposal = split(next);
+  assert.strictEqual(proposal.changes.length, 3);
+  assert.deepStrictEqual(split(opened), proposal);
+  assert.strictEqual(next.next_step.obligation, "repro-test");
+  assert.strictEqual(next.delegation.agent, "idd-worker");
+  assert.match(next.delegation.how, /present the plan-split suggestion first/);
+  assert.strictEqual(next.pending_decision, undefined);
+  for (const text of [ospec(root, ...args).stdout, ospec(root, "signals", "--change", "fix-pagination", ...paths).stdout]) {
+    assert.match(text, /suggestion plan-split: .*500.*400[\s\S]*delegate: idd-worker/);
+    for (const { unit, paths } of proposal.changes) {
+      const line = text.split("\n").find(s => s.startsWith(`  unit ${unit}: `));
+      for (const file of paths) assert.ok(line.includes(file));
+    }
+  }
+  assert.deepStrictEqual(stateOf(root, "fix-pagination"), state);
+  const automatic = ospecWith({ ...process.env, OSPEC_AUTO_SESSION: path.join(root, ".ospec/auto/run-1") }, root, ...args, "--json").json;
+  assert.strictEqual(split(automatic), undefined);
+  assert.strictEqual(automatic.delegation.agent, "idd-worker");
+  assert.doesNotMatch(automatic.delegation.how, /plan-split/);
+  const run = { schema: "ospec-auto-run/v1", id: "run-1", status: "running", pid: process.pid, current: 0,
+    items: [{ text: "Fix pagination.", status: "running", change: "fix-pagination" }] };
+  writeFile(root, ".ospec/auto/run-1/run.json", JSON.stringify(run));
+  assert.strictEqual(split(read()), undefined);
+});
+
+test("[E1.169] a direct build gets the same advice only until its first edit", t => {
+  const { root } = project(t);
+  ospec(root, ...OPEN_BUG);
+  const paths = Array.from({ length: 17 }, (_, i) => ["--path", `src/${i}.js`]).flat();
+  const plan = ospec(root, "signals", "--change", "fix-pagination", ...paths, "--json").json.next;
+  assert.ok(plan.suggestions.some(s => s.id === "plan-split"));
+  assert.strictEqual(plan.delegation, undefined);
+  writeFile(root, "src/0.js", "first edit");
+  const edited = ospec(root, "next");
+  assert.strictEqual(edited.code, 0, edited.stderr);
+  assert.doesNotMatch(edited.stdout, /plan-split/);
+});
+
 // The build handed to the worker (REQ-idd-034): decided by `delegation` of
 // idd/config.yaml, on next and on the step every writing command returns.
 test("[REQ-idd-034] with delegation: auto next and the commands that write name the worker; without it the output is the same as before", (t) => {

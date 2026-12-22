@@ -122,6 +122,30 @@ function planned(input) {
   return recordPlan(recordIntent(null, input).state, { paths: ["src/a.js"] }).state;
 }
 
+test("[E1.169] estimate distinct planned paths and balance a chain without changing the next step", () => {
+  const open = recordIntent(null, { change: "options", kind: "bug", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }).state;
+  const files = Array.from({ length: 33 }, (_, i) => `src/${i % 3}/file-${i}.js`);
+  const plan = (n, workUnits) => recordPlan(open, { paths: [...files.slice(0, n).reverse(), "./src/0/file-0.js"], workUnits }).state;
+  const clean = { diffSize: { paths: [], lines: 0 } };
+  const split = (state, context = clean) => nextForChange(state, context).suggestions?.find(s => s.id === "plan-split");
+  assert.strictEqual(split(plan(16, 3)), undefined);
+  for (const [n, units, sizes] of [[17, 1, [9, 8]], [20, 3, [7, 7, 6]], [33, 2, [11, 11, 11]], [17, 1000, Array(17).fill(1)]]) {
+    const state = plan(n, units);
+    const result = split(state);
+    assert.strictEqual(result.estimated_lines, n * 25);
+    assert.strictEqual(result.budget_lines, 400);
+    assert.deepStrictEqual(result.changes.map(c => c.unit), sizes.map((_, i) => i + 1));
+    assert.deepStrictEqual(result.changes.map(c => c.paths.length), sizes);
+    assert.deepStrictEqual(result.changes.flatMap(c => c.paths), files.slice(0, n).sort());
+    assert.deepStrictEqual(nextForChange(state, clean).next_step, nextForChange(state).next_step);
+  }
+  const state = plan(20, 3);
+  assert.strictEqual(split({ ...state, pause_reason: "wait" }), undefined);
+  assert.strictEqual(split(recordGate(state, { id: "user-decision", action: "open", reason: "Wait?" }).state), undefined);
+  assert.strictEqual(split(recordSignal(state, { id: "public-contract", reason: "api", source: "diff" }).state), undefined);
+  assert.strictEqual(split({ ...state, runs: [{ purpose: "checks" }] }), undefined);
+});
+
 test("a review summary preserves the outcome without inventing a request or allowing dispatch", () => {
   const change = planned({ change: "policy", kind: "refactor", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
   const state = recordSignal(change, { id: "security-boundary", reason: "policy", source: "diff" }).state;

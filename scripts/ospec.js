@@ -66,7 +66,7 @@ const { CATEGORY_IDS, FACTS_FILE, UI_CATEGORY_IDS, changedCiteWarning, changedCi
 const { activeFacts, factCites, invalidCites, publishFacts, requireFacts, retireFact } = require("./lib/idd-fact-ledger.js");
 const { fitnessPlan } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
-const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, reconcileNext, retractOffer, statusOf, unoptionedWarnings } = require("./lib/idd-next.js");
+const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, reconcileNext, retractOffer, splitCandidate, statusOf, unoptionedWarnings } = require("./lib/idd-next.js");
 const { refusalHow } = require("./lib/idd-refusals.js");
 const {
   IddRecordError,
@@ -2142,19 +2142,28 @@ function describeDelegation(next) {
   return next.delegation ? [`delegate: ${next.delegation.agent}: ${next.delegation.how}${describeProfile(next.delegation.profile)}`] : [];
 }
 
-// What the worker's profile reads (E1.94, E1.171): its floor, the active saved
-// profile and the size of the working diff; a diff git cannot read leaves the
-// plan alone.
-function workerContext(root, state, agent) {
-  let diffSize = { paths: [], lines: 0 };
+function owningRun(root, change) {
+  const run = activeRun(root);
+  const item = run?.items[run.current];
+  return item && (item.change === change || (run.status === "running" && !item.change)) ? run : null;
+}
+
+// Share one diff between the worker profile and the pre-build suggestion.
+// An unreadable diff leaves the profile on the plan and proves no clean tree.
+function buildContext(root, state, bare) {
+  const agent = bare.delegation?.agent;
+  const candidate = splitCandidate(state, bare.next_step);
+  const automatic = candidate && Boolean(process.env[SESSION_ENV]?.trim() || process.env.OSPEC_AUTO_RUN || owningRun(root, state.change));
+  if (!agent && (!candidate || automatic)) return {};
+  const context = agent ? { workerFloor: agentFloor(agent), workerProfile: activeAgentProfile(agent) } : {};
   try {
     const diff = readGitDiff(root, { base: diffBase({}, state) });
     const lines = diff.paths.reduce((sum, file) => sum + (diff.addedLines[file]?.length || 0) + (diff.removedLines[file]?.length || 0), 0);
-    diffSize = { paths: diff.paths, lines };
+    context.diffSize = { paths: diff.paths, lines };
   } catch (error) {
     if (!(error instanceof IddWorkspaceError)) throw error;
   }
-  return { workerFloor: agentFloor(agent), diffSize, workerProfile: activeAgentProfile(agent) };
+  return { ...context, automatic };
 }
 
 // A refactor checks the unchanged base first. Its passing evidence stays
@@ -2189,9 +2198,7 @@ function changeNext(root, state, paths) {
   // The project's files feed the foundation suggestion, read only on the
   // steps that offer it (E4.10).
   const projectFiles = FOUNDATION_STEPS.includes(bare.next_step.action) ? readProjectFiles(root) : undefined;
-  // The worker's profile reads the diff only when the build is handed over.
-  const worker = bare.delegation ? workerContext(root, state, bare.delegation.agent) : {};
-  const context = { knowledge: changeKnowledge(root, state, paths), projectFiles, ...nextTeamContext(root), ...delegation, ...worker, refactorPhase: phase, ...answerRetract(root, state, bare.next_step) };
+  const context = { knowledge: changeKnowledge(root, state, paths), projectFiles, ...nextTeamContext(root), ...delegation, ...buildContext(root, state, bare), refactorPhase: phase, ...answerRetract(root, state, bare.next_step) };
   // Intent gates and change selection do not depend on configuration.
   if (bare.next_step.action !== "satisfy-obligation" || !CHECKS_REQUIRED.includes(bare.next_step.obligation)) return nextForChange(state, context);
   return nextForChange(state, { ...context, ...readProjectContext(root) });
@@ -2474,10 +2481,9 @@ async function run(command, positionals, values) {
     if (String(process.env[SESSION_ENV] || "").trim()) {
       throw new AutoError("run-active", `${SESSION_ENV} is set: interactive ${command} is refused inside an automatic run`, "use ospec auto stop or ospec auto status");
     }
-    const run = activeRun(root);
-    const currentItem = run?.items[run.current];
-    if (run && (currentItem?.change === values.change || (run.status === "running" && currentItem && !currentItem.change))) {
-      const detail = currentItem?.change === values.change
+    const run = owningRun(root, values.change);
+    if (run) {
+      const detail = run.items[run.current].change === values.change
         ? `automatic run ${run.id} owns ${values.change}`
         : `automatic run ${run.id} is running`;
       throw new AutoError("run-active", detail, "check ospec auto status");
@@ -2545,6 +2551,18 @@ function describeExecution(diagnostic) {
   return [`execution: ${operation} (${stage}), started ${started}, cause ${cause}. Kept ${preserved.join(", ")}. To continue, ${resume}.`];
 }
 
+function describeSuggestions(next, beforeDelegation = false) {
+  const lines = [];
+  for (const suggestion of next.suggestions || []) {
+    if ((suggestion.id === "plan-split") !== beforeDelegation) continue;
+    lines.push(`suggestion ${suggestion.id}: ${suggestion.reason}; ${suggestion.how}`);
+    for (const { unit, paths } of suggestion.changes || []) {
+      lines.push(`  unit ${unit}: ${paths.map(file => visible(JSON.stringify(file))).join(", ")}`);
+    }
+  }
+  return lines;
+}
+
 function describeNext(result) {
   const step = result.next_step;
   const lines = [];
@@ -2589,7 +2607,7 @@ function describeNext(result) {
     lines.push(`feature: ${step.feature.command}`, `  ${step.feature.how}`);
     if (step.feature.omitted) lines.push(`  left out: ${step.feature.omitted.join(", ")} (${step.feature.reason})`);
   }
-  lines.push(...describeDelegation(result));
+  lines.push(...describeSuggestions(result, true), ...describeDelegation(result));
   if (result.pending_obligations?.length) {
     lines.push(`pending: ${result.pending_obligations.map((o) => o.id).join(", ")}`);
   }
@@ -2603,7 +2621,7 @@ function describeNext(result) {
   }
   lines.push(...describeFitness(result.fitness));
   for (const warning of result.warnings || []) lines.push(`warning: ${warning}`);
-  for (const suggestion of result.suggestions || []) lines.push(`suggestion ${suggestion.id}: ${suggestion.reason}; ${suggestion.how}`);
+  lines.push(...describeSuggestions(result));
   if (result.team) {
     const strategy = result.team.delivery_strategy ? `; delivery ${result.team.delivery_strategy}` : "";
     lines.push(`team: ${result.team.size}${strategy}; mentorship ${result.team.mentorship}`);
@@ -2649,10 +2667,10 @@ function describeStep(next) {
   else if (step.action === "ask-open-facts") lines.push(`next (${step.action})${command}`, `  ${step.how}`);
   else if (step.action === "none") lines.push(`next: none, ${next.change} is ${next.status}`);
   else lines.push(`next (${step.action})${command}`);
-  lines.push(...describeDelegation(next));
+  lines.push(...describeSuggestions(next, true), ...describeDelegation(next));
   lines.push(...describeDecision(next.pending_decision));
   for (const warning of next.warnings || []) lines.push(`warning: ${warning}`);
-  for (const suggestion of next.suggestions || []) lines.push(`suggestion ${suggestion.id}: ${suggestion.reason}; ${suggestion.how}`);
+  lines.push(...describeSuggestions(next));
   if (next.language) lines.push(`language: ${next.language}`);
   return lines;
 }
