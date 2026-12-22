@@ -1133,7 +1133,7 @@ test("[REQ-idd-034] next hands the reading before a change to the explorer only 
   const result = nextForProject([], { projectFiles, delegation: "auto" });
   assert.deepStrictEqual(Object.keys(result.delegation), ["agent", "how"]);
   assert.strictEqual(result.delegation.agent, "idd-explorer");
-  for (const text of ["main session", "subagents", "references/delegation.md of the idd skill", "reading of rule 1", "if the request depends on prior context", "skip the explorer and read in the main session", "only the user's request, word for word", "without rereading what it cites"]) {
+  for (const text of ["main session", "subagents", "references/delegation.md of the idd skill", "reading of rule 1", "only the user's request, word for word", "without rereading what it cites"]) {
     assert.ok(result.delegation.how.includes(text), `how must say: ${text}`);
   }
   const { delegation, ...rest } = result;
@@ -1146,6 +1146,18 @@ test("[REQ-idd-034] next hands the reading before a change to the explorer only 
   const choose = nextForProject([open("a-change"), open("b-change")], { delegation: "auto" });
   assert.strictEqual(choose.next_step.action, "choose-change");
   assert.ok(!("delegation" in choose));
+});
+
+test("[REQ-idd-034] a reply that needs prior context stays in the main session", () => {
+  const { delegation } = nextForProject([], { delegation: "auto" });
+  assert.match(delegation.how, /If the request depends on prior context[^.]*skip the explorer and read in the main session/);
+  assert.ok(delegation.how.includes("keep the literal request in `--request`"));
+});
+
+test("[REQ-idd-034] reading a linked page differs from using the URL as a value", () => {
+  const { delegation } = nextForProject([], { delegation: "auto" });
+  assert.match(delegation.how, /needs the content of a URL, skip the explorer and read in the main session/);
+  assert.match(delegation.how, /Otherwise[^.]*only the user's request, word for word, even if a URL is just a value/);
 });
 
 test("[REQ-idd-034] the explorer agent asks for every category a feature covers", () => {

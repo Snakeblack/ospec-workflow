@@ -236,7 +236,7 @@ contracts:
 | `delivery` | Ramas, CHANGELOG y versiones. Ver [Entrega](/handbook/idd/entrega.md). |
 | `impact` | Las rutas de `public_contract`, `persistent_data` y `security_boundary`, además de `stack` (sustituye a los stacks detectados), `defaults: false` (quita los patrones base), `exclude` y `build_scripts` (los scripts de herramienta del proyecto, cuyas escrituras no activan `persistent-data`; sus rutas siguen contando para las demás señales). |
 | `contracts` | Dónde viven los documentos de contrato (`documents`). |
-| `delegation` | Quién lee antes del cambio y quién lo construye. Con `auto`, `ospec next` sin cambio abierto entrega la lectura del código al agente de solo lectura `idd-explorer`, y con el cambio abierto entrega la construcción al agente `idd-worker`; los dos gastan su propia ventana de contexto. La intención, los hechos abiertos, los gates, la revisión, el cierre y la entrega siguen en la sesión principal. Sin declarar vale `off` y todo se hace en la sesión principal. La construcción de un cambio `docs` no se delega. |
+| `delegation` | Quién lee antes del cambio y quién lo construye. Con `auto`, antes de abrir el cambio, `idd-explorer` recibe la petición literal si es autónoma. Si necesita la conversación previa o el contenido de una URL, la sesión principal lee el código. Con el cambio abierto, `ospec next` puede delegar la construcción en `idd-worker`. Cada agente usa su propia ventana de contexto. La intención, los hechos abiertos, los gates, la revisión, el cierre y la entrega siguen en la sesión principal. Sin declarar vale `off` y todo se hace en la sesión principal. La construcción de un cambio `docs` no se delega. |
 | `mode` | `sdd` apaga IDD en el proyecto. |
 
 ### La primera vez: los checks

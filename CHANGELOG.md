@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integrar el selector nativo de Codex en las preguntas interactivas de gates IDD respetando la procedencia de la respuesta (codex-gate-answers)
 - Admitir varias preguntas por categoría y preguntas de alcance en open-facts de una feature (open-facts-free-questions)
 - Reutilizar respuestas de open-facts por componente entre cambios IDD (fact-ledger)
+- Distinguir las peticiones que necesitan el contenido de una URL antes de delegar la lectura (explorer-full-brief)
 
 ## [2.225.1] - 2026-12-21
 

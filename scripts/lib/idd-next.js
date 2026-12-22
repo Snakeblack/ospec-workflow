@@ -396,8 +396,8 @@ function delegationOf(state, nextStep, { delegation, workerFloor, diffSize, work
 // The reading of rule 1 before a change opens, handed under the same
 // `delegation: auto` to a read-only explorer with its own context window: it
 // gets the user's request and returns the paths, cites and candidate open
-// facts record intent takes. Without a change there is no kind or risk level
-// yet, so the reading is handed over on every open-change step.
+// facts record intent takes. Only the main session sees the request and
+// can tell whether the explorer has enough context to read on its own.
 const EXPLORER_AGENT = "idd-explorer";
 
 function explorationOf(delegation, { explorerFloor, explorerProfile: userProfile } = {}) {
@@ -405,7 +405,7 @@ function explorationOf(delegation, { explorerFloor, explorerProfile: userProfile
   const profile = explorerProfile({ floor: explorerFloor, userProfile });
   return {
     agent: EXPLORER_AGENT,
-    how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill and, if the request depends on prior context, skip the explorer and read in the main session. Otherwise hand the reading of rule 1 to the ${EXPLORER_AGENT} agent with only the user's request, word for word. Open the change from its return, without rereading what it cites`,
+    how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill. If the request depends on prior context or needs the content of a URL, skip the explorer and read in the main session, then keep the literal request in \`--request\`. Otherwise hand the reading of rule 1 to the ${EXPLORER_AGENT} agent with only the user's request, word for word, even if a URL is just a value. Open the change from its return, without rereading what it cites`,
     ...(profile ? { profile } : {}),
   };
 }

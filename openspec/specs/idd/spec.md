@@ -5449,8 +5449,11 @@ whatever the request, since no kind or risk level exists yet. The block MUST hol
 `agent`, `idd-explorer`, and `how`, which MUST say that the main session,
 where the host has subagents, reads `references/delegation.md` of the `idd`
 skill and skips the explorer to do the reading itself if the request depends
-on prior context. Otherwise it hands that reading to the agent with only the user's request word for
-word, and opens the change from its return without rereading what it cites.
+on prior context or needs the content of a URL. In both cases the main
+session MUST preserve the literal request in `--request`. Otherwise, even
+when the request includes a URL as a value, it hands that reading to the
+agent with only the user's request word for word, and opens the change
+from its return without rereading what it cites.
 The explorer MUST be read-only: it reads and searches, and records, runs and
 edits nothing. It MUST return fixed sections in at most 80 lines (the
 candidate kind, the ambiguity, the paths, the cites per category, the
@@ -5492,6 +5495,19 @@ close with the same evidence whoever built it.
 - WHEN the main session follows the instructions in `delegation.how`
 - THEN it MUST read the code itself without launching the explorer
 - AND it MUST preserve the literal reply in `--request`
+
+#### Scenario: A request depends on a linked page
+
+- GIVEN `delegation: auto` and a request to implement the rules on a linked page
+- WHEN the main session follows `delegation.how`
+- THEN it MUST read the code itself without forwarding the page to the explorer
+- AND if the page is unavailable and acceptance cannot be stated, it MUST follow the ambiguous intent rule
+
+#### Scenario: A URL is a literal value
+
+- GIVEN `delegation: auto`, an available explorer and a self-contained request to add a specific URL to the footer
+- WHEN the main session follows `delegation.how`
+- THEN it MUST send only the literal request to the explorer
 
 #### Scenario: What the main session keeps
 
