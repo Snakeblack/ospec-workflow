@@ -28,7 +28,8 @@ const { gitHooksDir, GIT_HOOK_LINES } = require("./git-hooks-dir.js");
 const { TARGETS: ENGRAM_TARGETS, isConfigured, isUnknown, detectEngram, parseJsonc } = require("./engram-detect.js");
 const { missingAntigravityEngramAllowRules, missingEngramAllowRules } = require("./engram-claude-allow.js");
 const { binaryCandidates, hostBinarySuffix } = require("../hooks/ospec-hooks-launch.js");
-const { claudeConfigDir, status: routerStatus } = require("./claude-router.js");
+const { status: routerStatus } = require("./claude-router.js");
+const { claudeGuardSettings, claudeHookArgs, guardConfigDir } = require("./claude-guard.js");
 const { modelVocabulary } = require("./model-vocabulary.js");
 const hosts = require("./ospec-doctor-hosts.js");
 const { readUserModels } = require("./user-models.js");
@@ -223,15 +224,14 @@ function claudeHookProbe(launcher, entry, { spawn, env, execPath }, add) {
     killSignal: "SIGKILL",
   };
   // Only replay the two commands we ship. Never evaluate manifest text in a shell.
-  const command = /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/hooks\/ospec-hooks-launch\.js" pre-tool-use(?: (--output-redaction))?$/.exec(entry?.command);
+  const command = claudeHookArgs(entry);
   const args = [launcher, "pre-tool-use"];
   let failure = hookProbeFailure(spawn(execPath, args, options) || {});
   if (!failure) {
-    if (entry?.type !== "command" || !command) {
+    if (!command) {
       failure = "unrecognized PreToolUse command";
     } else {
-      const installed = command[1] ? [...args, command[1]] : args;
-      failure = hookProbeFailure(spawn("node", installed, options) || {});
+      failure = hookProbeFailure(spawn("node", [launcher, ...command], options) || {});
     }
   }
   add(failure === null
@@ -960,7 +960,7 @@ async function runDoctor({
   const version = runtimeVersion(runtimeRoot);
   adder("runtime")({ id: "runtime", status: "info", detail: `${version || "unknown version"} at ${runtimeRoot}` });
 
-  const claudeDir = claudeConfigDir({ env, homedir: () => home });
+  const claudeDir = guardConfigDir(root, env, () => home);
   const claude = detectClaude(claudeDir);
   const others = hosts.detectHosts({ home, env, platform, root, parseJsonc });
   const checkout = checkoutVersion(root);
@@ -1019,6 +1019,9 @@ async function runDoctor({
   }
   if (target ? target === "claude" : claude) {
     const add = adder("claude");
+    for (const { reason, fix } of claudeGuardSettings(root, claudeDir).issues) {
+      add({ id: "guard-settings", status: "warn", cause: reason, action: fix });
+    }
     if (!claude) {
       add({
         id: "plugin",
@@ -1031,7 +1034,11 @@ async function runDoctor({
       if (claude.primary) {
         const cli = resolveClaudeCli({ spawn: engramSpawn, env, platform });
         claudeHookChecks(claude.primary, { platform, arch, spawn, env, execPath, cli }, add);
-        claudeRouterChecks(claude.primary, { claudeDir, root }, add);
+        try {
+          claudeRouterChecks(claude.primary, { claudeDir, root }, add);
+        } catch {
+          add({ id: "router", status: "warn", cause: "Cannot read the Claude router or settings", action: "Check file types and read permissions." });
+        }
         claudeEngramCheck({ spawn: engramSpawn, home, env, platform, cli, claudeDir }, add);
       }
       hosts.modelsCheck("claude", { userModels }, add);
