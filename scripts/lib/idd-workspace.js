@@ -816,6 +816,14 @@ function readBaseMove(root, base, rev) {
   };
 }
 
+// Exact Git names, including both ends of a move and mode-only changes.
+function workerOutside(root, { groups, unit, tree }) {
+  const allowed = new Set(groups[unit - 1]);
+  const current = snapshotTree(root);
+  const names = git(root, ["diff", "--no-renames", "--name-only", "-z", tree, current, "--"]);
+  return nulList(names).filter(file => !allowed.has(file));
+}
+
 /** Path → blob id of every file in a tree. */
 function treeBlobs(root, tree) {
   const blobs = new Map();
@@ -1218,4 +1226,5 @@ module.exports = {
   treeBlobs,
   treeLineCounter,
   treeNumstat,
+  workerOutside,
 };

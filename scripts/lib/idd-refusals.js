@@ -19,6 +19,9 @@ const AUTO_STATUS = "ospec auto status names the run and its status";
 const NEW_BRANCH = "create a branch for the run first: git switch -c <type>/<name>";
 
 const REFUSALS = Object.freeze({
+  "no-worker": `${NEXT}. Start only when delegation names idd-worker. Return only an active worker`,
+  "worker-active": "wait for the worker to stop, then have the main session run ospec record worker-return --change <id>",
+  "worker-outside": "preserve all edits and show the listed paths to the user. Once the out-of-unit differences are resolved, retry ospec record worker-return --change <id>",
   "ambiguous-intent-open": `resolve the intent first: ask the question of ospec next --change <id> --json and record the answer with ospec record intent --change <id> ${ANSWER} and the kind, summary and acceptance`,
   "answer-incomplete": "confirmed and assumed need --source-kind and --source-ref, assumed also --review-trigger, n/a needs --reason and deferred needs --owner",
   "archive-conflict": "the archive already holds other content under that name: show both to the user, who decides; ospec close never overwrites an archive",

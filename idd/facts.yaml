@@ -1,0 +1,50 @@
+{
+  "schema": "idd-facts/v1",
+  "facts": [
+    {
+      "id": "d1d37f6168f75a51c509e653240a753107dfe2710366503bb779b6883d2eb78f",
+      "change": "worker-edit-surface",
+      "closed_at": "2026-12-22T21:15:51.577Z",
+      "gate": 1,
+      "category": "inputs",
+      "question": "¿Cómo asignar archivos a cada unidad cuando hay varias y el plan solo indica la cantidad?",
+      "answer": "Reparto explícito: el hilo principal agrupa código y pruebas antes de delegar y el CLI valida el reparto.",
+      "source": "user",
+      "components": [
+        "cli",
+        "idd-engine",
+        "skills"
+      ]
+    },
+    {
+      "id": "4d310819282f085dd81bc1c1a14a23a1f434268a6753f7aec8735954aff86004",
+      "change": "worker-edit-surface",
+      "closed_at": "2026-12-22T21:15:51.577Z",
+      "gate": 1,
+      "category": "persistence",
+      "question": "¿Cómo conservar el punto de partida y las rutas autorizadas si se interrumpe la sesión?",
+      "answer": "Guardar por unidad: registrar la referencia inicial y los permisos para comprobarlos al reanudar.",
+      "source": "user",
+      "components": [
+        "cli",
+        "idd-engine",
+        "skills"
+      ]
+    },
+    {
+      "id": "cb3d1afc873bcb31b9277c8fed8edcb3ee4f4e4857cb875c50cde40fe1f5d1ef",
+      "change": "worker-edit-surface",
+      "closed_at": "2026-12-22T21:15:51.577Z",
+      "gate": 1,
+      "category": "errors",
+      "question": "¿Qué hacer si el trabajador modifica un archivo fuera de su unidad?",
+      "answer": "Bloquear: listar las rutas y exigir resolución antes de continuar sin revertir archivos.",
+      "source": "user",
+      "components": [
+        "cli",
+        "idd-engine",
+        "skills"
+      ]
+    }
+  ]
+}

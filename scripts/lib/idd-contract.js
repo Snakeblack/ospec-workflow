@@ -39,6 +39,7 @@ const STATE_FIELDS = Object.freeze([
   "intent",
   "facts",
   "plan",
+  "worker",
   "signals",
   "retracted",
   "impacts",
@@ -443,6 +444,7 @@ function validateState(state) {
   }
   validateFacts(state, fail);
   validatePlan(state.plan, fail);
+  if (state.worker !== undefined && !validWorker(state.plan, state.worker)) fail("invalid worker unit, groups or tree");
   validateImpacts(state.impacts, fail);
   validateAttestations(state, fail);
 
@@ -1043,6 +1045,24 @@ function isSkippedChecks(value) {
 }
 
 // The declared plan (E1.11): what `ospec signals` was told the change touches.
+// The whole partition is fixed for the duration of a hand-off. A later
+// plan declaration must not grant the running worker extra files.
+function validWorker(plan, worker) {
+  if (!Array.isArray(plan?.paths) || !Array.isArray(worker?.groups)) return false;
+  const { groups, unit, tree } = worker;
+  if (Object.keys(worker).length !== 3 || typeof tree !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(tree) ||
+      groups.length !== plan.work_units || !Number.isInteger(unit) || unit < 1 || unit > groups.length) return false;
+  const remaining = new Set(plan.paths.map(citePath));
+  for (const files of groups) {
+    if (!Array.isArray(files) || !files.length) return false;
+    for (const file of files) {
+      if (typeof file !== "string" || !file || file !== citePath(file) || /^[a-z]:/i.test(file) ||
+          file.includes("\0") || !remaining.delete(file)) return false;
+    }
+  }
+  return remaining.size === 0;
+}
+
 // States recorded before the plan existed have none and stay valid. The texts
 // of --decision (E4.16) are kept only when there is one, so older plans keep
 // their four fields.
@@ -1293,6 +1313,7 @@ function signalGaps(state) {
 
 function canClose(state) {
   const blocking = [
+    ...(state.worker ? ["worker-return"] : []),
     ...state.obligations.filter((o) => o.status === "pending").map((o) => o.id),
     ...state.gates.filter((g) => g.status === "open").map((g) => `gate:${g.id}`),
   ];
@@ -1376,5 +1397,6 @@ module.exports = {
   unaskedRisk,
   userLog,
   validPartialCoverage,
+  validWorker,
   validateState,
 };

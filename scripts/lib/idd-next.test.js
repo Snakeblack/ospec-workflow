@@ -1040,7 +1040,7 @@ test("[REQ-idd-034] next hands a buildable obligation to the worker only under d
   assert.deepStrictEqual(nextForChange(state, { delegation: "off" }), plain);
 
   const result = nextForChange(state, { delegation: "auto" });
-  assert.deepStrictEqual(Object.keys(result.delegation), ["agent", "how", "profile"]);
+  assert.deepStrictEqual(Object.keys(result.delegation), ["agent", "how", "profile", "work_units", "paths"]);
   assert.strictEqual(result.delegation.agent, "idd-worker");
   for (const text of ["main session", "subagents", "references/delegation.md of the idd skill", "only the change id (bug)", "if you are that worker, build here"]) {
     assert.ok(result.delegation.how.includes(text), `how must say: ${text}`);

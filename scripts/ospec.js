@@ -60,7 +60,7 @@ const { classifyContractPaths } = require("./lib/idd-contracts.js");
 const { addEntry, changelogEntry, proposeRelease, replaceUnreleasedEntry, unreleasedEntry } = require("./lib/idd-changelog.js");
 const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./lib/idd-close.js");
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
-const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, changeSize, counterproofDetects, delegatedAnswers, executionProfile, isIntentAmbiguous, riskOf } = require("./lib/idd-contract.js");
+const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, changeSize, counterproofDetects, delegatedAnswers, executionProfile, isIntentAmbiguous, riskOf, validWorker } = require("./lib/idd-contract.js");
 const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, runCommand } = require("./lib/idd-exec.js");
 const { CATEGORY_IDS, FACTS_FILE, UI_CATEGORY_IDS, changedCiteWarning, changedCites, featureCoverageHow, hasLoadError, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { activeFacts, factCites, invalidCites, publishFacts, requireFacts, retireFact } = require("./lib/idd-fact-ledger.js");
@@ -156,6 +156,7 @@ const {
   treeBlobs,
   treeLineCounter,
   treeNumstat,
+  workerOutside,
 } = require("./lib/idd-workspace.js");
 
 const USAGE = `Usage:
@@ -166,6 +167,8 @@ const USAGE = `Usage:
               pause automatic continuation of this open change, keeping manual checks available
   ospec resume --change <id>
               restore automatic continuation and show the current step
+  ospec record worker-start --change <id> [--unit <n> --groups <json>]
+  ospec record worker-return --change <id>
   ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary <text> --acceptance <text>
                       ((--open-fact <question>)... (--option <n>=<label>: <why>)... | --no-open-facts --basis <text>)
                       [--request <text>] [--answer <text> --source user|user-unverified] [<plan>]
@@ -357,6 +360,7 @@ const OPTIONS = {
   base: { type: "string" },
   close: { type: "boolean" },
   command: { type: "string" },
+  groups: { type: "string" },
   unit: { type: "string" },
   plan: { type: "string" },
   result: { type: "string" },
@@ -401,6 +405,16 @@ class UsageError extends Error {
     super(message);
     this.code = "usage";
   }
+}
+
+function checkWorker(root, state) {
+  if (!state.worker) return;
+  const outside = workerOutside(root, state.worker);
+  if (outside.length) throw new IddRecordError("worker-outside", `outside worker unit ${state.worker.unit}: ${JSON.stringify(outside)}`);
+}
+
+function requireWorkerReturn(state) {
+  if (state.worker) throw new IddRecordError("worker-active", `run ospec record worker-return --change ${state.change} first`);
 }
 
 function reducerFor(type, values, root) {
@@ -464,6 +478,30 @@ function reducerFor(type, values, root) {
         return plan?.warnings.length ? { ...result, planWarnings: plan.warnings } : result;
       };
     }
+    case "worker-start":
+      return existing(state => {
+        requireWorkerReturn(state);
+        const handOff = changeNext(root, state).delegation;
+        if (handOff?.agent !== "idd-worker") throw new IddRecordError("no-worker", "no worker delegation is pending");
+        let groups;
+        try {
+          groups = values.groups === undefined ? [handOff.paths] : JSON.parse(values.groups);
+        } catch {
+          throw new UsageError("--groups needs a JSON array of path arrays");
+        }
+        if (values.unit !== undefined && !/^[1-9]\d*$/.test(values.unit)) throw new UsageError("--unit needs a positive integer");
+        const unit = values.unit === undefined && handOff.work_units === 1 ? 1 : Number(values.unit);
+        const worker = { groups, unit, tree: snapshotTree(root) };
+        if (!validWorker(state.plan, worker)) throw new UsageError("select --unit (from 1) and partition all planned paths exactly once in --groups");
+        return { changed: true, state: { ...state, worker } };
+      });
+    case "worker-return":
+      return existing(state => {
+        if (!state.worker) throw new IddRecordError("no-worker", "no active worker");
+        checkWorker(root, state);
+        const { worker, ...rest } = state;
+        return { changed: true, state: rest };
+      });
     case "assumption":
       if (!values.text) throw new UsageError("record assumption needs --text <text>");
       return existing((state) => recordAssumption(state, { text: values.text }));
@@ -1127,6 +1165,7 @@ async function check(root, values) {
   // The configuration comes before the change (E1.137).
   const context = readProjectContext(root);
   const current = await openChange(root, values.change);
+  checkWorker(root, current);
   if (isIntentAmbiguous(current)) {
     const verdict = checkVerdict(current);
     return { change: current.change, changed: false, added: { signals: [], gates: [] }, checks: [], ...verdict, next: nextForChange(current) };
@@ -1232,6 +1271,7 @@ async function runObligation(root, values) {
   // The configuration comes before the change (E1.137).
   const context = readProjectContext(root);
   const current = await openChange(root, values.change);
+  checkWorker(root, current);
   if (isIntentAmbiguous(current)) throw new IddRecordError("ambiguous-intent-open", "nothing runs while the intent is ambiguous");
   const target = current.obligations.find((entry) => entry.id === values.obligation);
   if (!target) throw new IddRecordError("unknown-obligation", `change ${current.change} has no obligation ${values.obligation}; derive its signals with ospec signals`);
@@ -1487,6 +1527,7 @@ async function close(root, values) {
     } else if (state.status === "abandoned") {
       throw new IddRecordError("change-abandoned", `change ${state.change} is abandoned`);
     } else if (state.status === "open") {
+      requireWorkerReturn(state);
       let closingDiff;
       const diff = () => (closingDiff ??= readGitDiff(root, { base: diffBase({}, state) }));
       if (factCites(state.facts?.coverage).length) {
@@ -1897,6 +1938,7 @@ async function review(root, positionals, values) {
   // The configuration comes before the change (E1.137).
   const context = readProjectContext(root);
   const current = await openChange(root, values.change);
+  requireWorkerReturn(current);
   if (isIntentAmbiguous(current)) throw new IddRecordError("ambiguous-intent-open", "no review runs while the intent is ambiguous");
   const recordedAt = new Date().toISOString();
   const trees = action === "start" || action === "correct" ? reviewTrees(root, values, current) : null;
@@ -2139,6 +2181,7 @@ function describeProfile(profile) {
 
 // Who works the step, when ospec next delegates it.
 function describeDelegation(next) {
+  if (next.worker) return [`worker unit ${next.worker.unit}: ${JSON.stringify(next.worker.paths)}; ${next.worker.command}`];
   return next.delegation ? [`delegate: ${next.delegation.agent}: ${next.delegation.how}${describeProfile(next.delegation.profile)}`] : [];
 }
 

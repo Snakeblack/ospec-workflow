@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Delimitar por unidad los archivos que puede modificar el trabajador de IDD (worker-edit-surface)
+
 ### Changed
 - Ordenar el roadmap vigente por dependencias y prioridad, con etiquetas de área y tema para cada pendiente (roadmap-prioridades)
 

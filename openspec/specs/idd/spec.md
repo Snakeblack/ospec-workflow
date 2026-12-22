@@ -74,7 +74,7 @@ artifacts there.
 ### Requirement: CLI-Owned Minimal State {#REQ-idd-003}
 
 `state.yaml` MUST declare `schema` as `idd-state/v1` and hold only `change`, `mode`,
-`status` (`open`, `closed` or `abandoned`, REQ-idd-028), optional `pause_reason` (nonblank text, REQ-idd-011), `intent` (`kind` in `bug`, `feature`,
+`status` (`open`, `closed` or `abandoned`, REQ-idd-028), optional `worker` (the active unit, path groups and initial Git tree, REQ-idd-034), optional `pause_reason` (nonblank text, REQ-idd-011), `intent` (`kind` in `bug`, `feature`,
 `refactor`, `docs`, plus `summary` and `acceptance`, and optionally the original
 `request` with `requested_at`, the time it was first recorded, E1.77), `facts` (the open-facts declaration of REQ-idd-018: either `open`,
 the list of open questions, `basis`, why none is open, or `coverage` for a
@@ -5492,6 +5492,19 @@ the build to that agent with only the change id, and that a session that
 already is that worker builds where it is, and `profile`, the execution
 profile the worker is launched within (REQ-idd-036). The text output MUST print
 it as a `delegate:` line that ends with that profile.
+
+The worker delegation MUST expose normalized `paths` and `work_units`.
+Before launch the main session MUST run `ospec record worker-start --change <id>`.
+For multiple units it MUST pass `--groups` (a JSON array of nonempty arrays
+partitioning the plan exactly once by canonical relative path) and `--unit`
+(one-based). One unit defaults to all planned files. The CLI MUST persist
+the groups, unit and initial working tree and expose the selected `worker.paths`
+on subsequent reads. A second start, review or close MUST fail while active.
+After each dispatch `ospec record worker-return --change <id>` MUST compare
+the actual project tree with the initial tree, including new files, deletions
+and both ends of moves, excluding the usual IDD bookkeeping. Outside changes
+MUST block checks and return, listing paths and retaining files and assignment.
+Only a successful return clears the assignment. No report supplies evidence.
 
 The reading of the code before a change opens (rule 1 of the protocol) is
 handed over under the same key. With `delegation: auto`, `ospec next` without
