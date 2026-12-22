@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.226.2] - 2026-12-22
+
 ### Fixed
-- E1.161 del roadmap docs/roadmaps/harness-evolution.md, auto-claude-guard-check. Impedir que ospec auto con Claude arranque o se reanude sin el guard de ospec. Actualizar la ficha, el estado y el siguiente E1.166. (auto-claude-guard-check)
+- **Protección de Claude Code** (auto-claude-guard-check). Antes de iniciar o reanudar, `ospec auto` comprueba que cada instalación aplicable al proyecto deniegue una llamada crítica simulada y registre la petición. Si falta protección, detiene el arranque con `host-guard` e indica cómo corregirlo.
+- **Diagnóstico de ajustes.** `ospec doctor` y el hook `SessionStart` identifican los archivos de usuario o del proyecto que desactivan el plugin, los hooks o la protección de ospec.
+
+**Verificación directa**: `node scripts/check.js` (5729 tests pasando, 0 fallos y 6 omitidos). Revisión de confianza aprobada, 118 pruebas de compatibilidad y cuatro escenarios locales con la CLI sin iniciar turnos.
 
 ## [2.226.1] - 2026-12-22
 
