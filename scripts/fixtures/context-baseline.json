@@ -94,11 +94,11 @@
         "idd-explorer": 2554,
         "idd-worker": 14365,
         "review-change": 4797,
-        "review-correction": 6197,
+        "review-correction": 6732,
         "review-efficiency": 14589,
         "review-evolution": 14795,
         "review-runtime": 14657,
-        "review-trust": 15256
+        "review-trust": 15956
       }
     },
     "cursor": {
@@ -1423,6 +1423,28 @@
         ]
       },
       "reason": "E1.208 cuenta la skill IDD que lee el worker de Codex aunque solo la sesión principal pregunta."
+    },
+    {
+      "version": "2.226.0",
+      "metric": "agent_read_bytes.review-correction",
+      "targets": {
+        "codex": [
+          6197,
+          6732
+        ]
+      },
+      "reason": "Codex completa cada ID congelado de confianza con su resultado y evidencia de regresión."
+    },
+    {
+      "version": "2.226.0",
+      "metric": "agent_read_bytes.review-trust",
+      "targets": {
+        "codex": [
+          15256,
+          15956
+        ]
+      },
+      "reason": "Codex delimita la evaluación estática por ruta y control y contrasta los límites con los contratos locales."
     }
   ]
 }

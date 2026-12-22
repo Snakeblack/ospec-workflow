@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Evitar que el revisor de confianza de Codex deje una revisión completa como parcial al añadir obligaciones ajenas al candidato. (codex-trust-completion)
+
 ## [2.226.0] - 2026-12-22
 
 ### Added

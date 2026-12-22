@@ -148,10 +148,26 @@ test("Codex trust coverage distinguishes partial checks in native and marketplac
   const root = buildCodexMarketplace({ out: folder(t), validate: false });
   const roles = json(path.join(root, "roles.json"));
   assert.equal(native.some(file => file.path.endsWith("/ospec-agent") || file.path.endsWith("codex-plugin-agent.js")), false);
-  const partial = /Incomplete trust review|Assess every obligation independently|cite file:line or identifiable supplied evidence/;
+  const partial = /Incomplete trust review|Assess every obligation independently|cite file:line or identifiable supplied evidence|static defensive assessment|external provenance/;
   for (const name of ["review-trust", "review-correction"]) {
     const toml = native.find(file => file.path === `.codex/agents/${name}.toml`).content;
+    assert.match(toml, /^sandbox_mode = "read-only"$/m);
     for (const guide of [toml, roles[name].instructions]) {
+      assert.match(guide, /Complete the static defensive assessment in one pass.*every requested path/);
+      assert.match(guide, /open-ended searches.*tests or scans.*external provenance.*hypothetical deployments/);
+      assert.match(guide, /same file.*each.*control/i);
+      assert.match(guide, /source, diff, test assertions and supplied results.*before declaring.*gap/);
+      assert.match(guide, /IDD.*result_contract.*JSON.*request_digest.*reviewed.*cites/);
+      assert.match(guide, /Only if.*essential evidence.*inaccessible.*required check.*undecidable/);
+      if (name === "review-trust") {
+        assert.match(guide, /request_log.*local contracts.*README.*exact boundaries/);
+        assert.match(guide, /Trace applicable controls.*predecessor findings/);
+        assert.match(guide, /complete even with blocking findings.*findings: \[\]/);
+        assert.doesNotMatch(guide, /Return one outcome per frozen ID/);
+      } else {
+        assert.match(guide, /Return one outcome per frozen ID.*unresolved.*regression evidence/);
+        assert.doesNotMatch(guide, /Trace applicable controls/);
+      }
       assert.match(guide, /Incomplete trust review/);
       assert.match(guide, /Assess every obligation independently.*reading all paths.*insufficient/);
       assert.match(guide, /Identify explicit defensive requirements without narrowing scope/);
@@ -160,7 +176,6 @@ test("Codex trust coverage distinguishes partial checks in native and marketplac
       assert.match(guide, /explicit defensive requirements/);
       assert.match(guide, /verified and pending/);
       assert.match(guide, /plain text.*no approval or JSON/);
-      assert.match(guide, /result contract unless host limits prevent full coverage/);
       assert.match(guide, /Include 'Show both lists to the user.*Leave the review pending/);
       assert.match(guide, /Never retry.*replace the reviewer.*review record.*review validate/);
       if (name === "review-correction") assert.match(guide, /only to IDD trust corrections.*owner.*trust.*frozen IDs and criteria/);
@@ -270,6 +285,7 @@ test("the launcher separates role diagnostics and rejects unusable results witho
     JSON.stringify({ ...coverage, findings: [null] })]) check("review-trust", bad, /malformed/i);
   for (const role of ["review-trust", "review-correction"]) {
     assert.ok(check(role, partial, /partial/i).stderr.includes(partial));
+    check(role, "Incomplete trust review\nLimit: candidate unavailable\nVerified: none\nPending: all paths", /partial/i);
   }
   for (const role of ["review-trust", "review-runtime", "review-efficiency", "review-evolution"]) {
     check(role, clean);
@@ -284,6 +300,11 @@ test("the launcher separates role diagnostics and rejects unusable results witho
   check("review-correction", clean, /malformed/i);
   check("review-correction", JSON.stringify({ ...coverage, outcomes: [{ id: "F1", status: "resolved" }],
     regression: { detected: false, evidence: ["a.js:1"] } }));
+  check("review-correction", JSON.stringify({ ...coverage,
+    outcomes: [{ id: "expiry", status: "resolved" }, { id: "revocation", status: "unresolved" }],
+    regression: { detected: true, evidence: ["a.js:1 now skips the revocation check"] } }));
+  check("review-correction", JSON.stringify({ ...coverage, outcomes: [{ id: "expiry", status: "resolved" }],
+    regression: { detected: false, evidence: [] } }), /malformed/i);
   check("idd-worker", "- **status:** `stuck`\n- next: check\n- files: none\n- risks: blocked");
   check("idd-worker", "status: built", /malformed/i);
   check("idd-explorer", "1. `kind`: bug — falla\n2. ambiguity: none\n3. paths:\n- a.js\n4. cites: a.js:1\n5. open facts: none\n6. out of scope: none");
