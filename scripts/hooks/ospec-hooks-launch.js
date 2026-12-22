@@ -150,7 +150,7 @@ function postToolUseFallback(rawInput, detail) {
   }
 }
 
-function launcherFailure(sub, detail, cursorHost = false, rawInput = "", summaryInstructions = false) {
+function launcherFailure(sub, detail, cursorHost = false, rawInput = "", summaryInstructions = false, guardWarning = "") {
   process.stderr.write(`[ospec error] Hook ${sub} failed: ${detail}\n`);
   if (sub === "pre-compact" && summaryInstructions) {
     // The general instructions still reach the summary; a systemMessage would not.
@@ -174,6 +174,7 @@ function launcherFailure(sub, detail, cursorHost = false, rawInput = "", summary
   let output = sub === "pre-tool-use"
     ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: autoSession ? "deny" : "ask", permissionDecisionReason: message } }
     : { continue: true, systemMessage: `[ospec error] Hook ${sub} failed: ${detail}` };
+  if (sub === "session-start" && guardWarning) output.systemMessage += `\n${guardWarning}`;
   try {
     // Native advisory adapters need ASK as input to preserve their context.
     if (sub === "pre-tool-use" && !autoSession && !cursorHost && !["codex", "antigravity"].includes(process.env.OSPEC_TARGET) && JSON.parse(rawInput).permission_mode === "bypassPermissions") {
@@ -863,13 +864,19 @@ function resolveInvocation(sub, scriptDir, suffix = hostBinarySuffix(), exists =
 // Refreshes the router ospec wrote and returns the notice for a session that
 // starts without one. A failure costs the notice, never the session start.
 function claudeRouterStep(rawInput, scriptDir, env = process.env) {
+  let guardWarning = "";
   try {
     const input = rawInput.trim() ? JSON.parse(rawInput) : {};
     const { sessionStartRouter } = require("../lib/claude-router.js");
-    return sessionStartRouter({ input: isPlainObject(input) ? input : {}, env, pluginRoot: path.resolve(scriptDir, "../..") });
+    const { claudeGuardSettings, guardConfigDir } = require("../lib/claude-guard.js");
+    const root = typeof input?.cwd === "string" && input.cwd ? input.cwd : process.cwd();
+    const { issues } = claudeGuardSettings(root, guardConfigDir(root, env));
+    guardWarning = issues.map(({ reason, fix }) => `[ospec warn] ${reason}. ${fix}.`).join("\n");
+    const router = sessionStartRouter({ input: isPlainObject(input) ? input : {}, env, pluginRoot: path.resolve(scriptDir, "../..") });
+    return { notice: [router.notice, guardWarning].filter(Boolean).join("\n"), guardWarning };
   } catch (error) {
     process.stderr.write(`[ospec warn] the Claude Code router step failed (${error.message}); the session starts without it\n`);
-    return null;
+    return { notice: guardWarning, guardWarning };
   }
 }
 
@@ -906,6 +913,7 @@ function launch(argv, scriptDir, seen = {}) {
     return launcherFailure(sub, "unrecognized agy tool call", cursorHost, rawInput);
   }
   const router = sub === "session-start" && argv.includes(CLAUDE_ROUTER_FLAG) ? claudeRouterStep(rawInput, scriptDir) : null;
+  seen.guardWarning = router?.guardWarning;
   const { command, args } = resolveInvocation(sub, scriptDir, undefined, undefined, undefined, undefined, adapted.cwd);
   const input = adapted.input;
   const pluginRoot = path.resolve(scriptDir, "../..");
@@ -930,7 +938,7 @@ function launch(argv, scriptDir, seen = {}) {
 
   if (result.error || result.signal || result.status !== 0) {
     // Never forward partial stdout from a failed child as a permission decision.
-    return launcherFailure(sub, childFailureDetail(result), cursorHost, rawInput, summaryInstructions);
+    return launcherFailure(sub, childFailureDetail(result), cursorHost, rawInput, summaryInstructions, seen.guardWarning);
   }
   if (result.stderr) {
     process.stderr.write(result.stderr);
@@ -974,7 +982,7 @@ function main(argv, scriptDir = __dirname) {
   try {
     return launch(argv, scriptDir, seen);
   } catch (error) {
-    return launcherFailure(argv[0], error.code || "launcher error", isCursorHost(scriptDir, process.env, seen.rawInput), seen.rawInput, argv[0] === "pre-compact" && argv.includes(SUMMARY_INSTRUCTIONS_FLAG));
+    return launcherFailure(argv[0], error.code || "launcher error", isCursorHost(scriptDir, process.env, seen.rawInput), seen.rawInput, argv[0] === "pre-compact" && argv.includes(SUMMARY_INSTRUCTIONS_FLAG), seen.guardWarning);
   }
 }
 

@@ -291,6 +291,27 @@ test("--claude-router adds the notice to the SessionStart answer of a session wi
   assert.equal(unreadable.written, outcome.stdout, "a failed step costs the notice, not the answer");
 });
 
+test("Claude SessionStart adds local guard warnings to the child message even on resume", (t) => {
+  const fs = require("node:fs");
+  const plugin = routerPlugin(t);
+  fs.mkdirSync(path.join(plugin.base, ".claude"));
+  fs.writeFileSync(path.join(plugin.base, ".claude", "settings.local.json"), JSON.stringify({ disableAllHooks: true, env: { DISABLE_AGENT_SHIELD: "true" } }));
+  const outcome = { status: 0, stdout: '{"systemMessage":"child"}', stderr: "" };
+  const stdin = JSON.stringify({ source: "resume", cwd: plugin.base });
+  const run = (...argv) => runLauncher(t, { argv, stdin, outcome, scriptDir: plugin.scriptDir });
+  const message = JSON.parse(run("session-start", "--claude-router").written).systemMessage;
+  assert.match(message, /^child\n.*settings\.local\.json.*disableAllHooks/);
+  assert.match(message, /DISABLE_AGENT_SHIELD/);
+  assert.equal(run("session-start").written, outcome.stdout);
+  outcome.status = 3;
+  const failed = JSON.parse(run("session-start", "--claude-router").written);
+  assert.equal(failed.continue, true);
+  assert.match(failed.systemMessage, /Hook session-start failed.*\n.*settings\.local\.json.*remove disableAllHooks/);
+  outcome.status = 0;
+  t.mock.method(require("../lib/claude-router.js"), "sessionStartRouter", () => { throw new Error("unavailable"); });
+  assert.match(JSON.parse(run("session-start", "--claude-router").written).systemMessage, /^child\n.*settings\.local\.json.*disableAllHooks/);
+});
+
 test("--claude-router runs before the child and still refreshes when the child fails", (t) => {
   const fs = require("node:fs");
   const router = require("../lib/claude-router.js");

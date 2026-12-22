@@ -3320,7 +3320,9 @@ The checks MUST cover at least:
   (`CLAUDE_CONFIG_DIR` when set, else `~/.claude`, as Claude Code and the
   router of REQ-install-045 resolve it): `plugin` (`error` when an
   installation's directory or manifest is missing, `warn` when several
-  installations exist), `hooks` (`error` when
+  installations exist), `guard-settings` (warn with the file and remedy for
+  each disabling or unreadable Claude settings file, including local
+  overrides, without printing environment values), `hooks` (`error` when
   `hooks/hooks.json` or its launcher is missing, `info` when no native binary
   ships for the platform), `hook-responds` (only when `hooks` found the
   launcher: it runs the installed launcher's `pre-tool-use` on a harmless

@@ -295,6 +295,8 @@ const SUCCESSOR_K2_EXACT = new Set([
   // step, with the router block helpers they share with the installers.
   "scripts/lib/claude-router.js",
   "scripts/lib/claude-router.test.js",
+  "scripts/lib/claude-guard.js",
+  "scripts/lib/claude-guard.test.js",
   "scripts/lib/router-block.js",
   // Quality Review Gate successor (live v2 post-verify).
   "scripts/lib/quality-review-kpis.js",
