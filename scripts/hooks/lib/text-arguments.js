@@ -15,6 +15,8 @@
 const PRINTED = "printed";
 const PRINTABLE = "printable";
 const KEPT = "kept";
+const DIALOG_PATTERN = /^--source(?:=|[ \t]+)(?:user-dialog|"user-dialog"|'user-dialog')(?:[^\w-]|$)/i;
+const DOC_PATH = /^[\w./-]+\.(?:md|mdx|rst|txt)$/i;
 // A command that carries no text but may share its line: it neither changes
 // the shell nor runs a text or a file.
 const COMPANION = "companion";
@@ -224,6 +226,7 @@ function readLine(text) {
       pending.push(heredoc);
       return /^\w+$/.test(done.value);
     }
+    segment.doc = segment.doc === undefined && (operator === ">" || operator === ">>") && done.plain && DOC_PATH.test(done.value);
     writesFile = writesFile || writes(operator, done.value);
     return true;
   };
@@ -357,7 +360,9 @@ function areKnown(words, options) {
 // The words of a search (grep, rg or git grep), or null when one may be
 // another option.
 function searchWords(words) {
-  return areKnown(words, SEARCH_OPTION) ? { kind: PRINTABLE, words } : null;
+  const known = words.every((word, i) => isFixed(word) && (!word.value.startsWith("-") || SEARCH_OPTION.test(word.value) ||
+    (DIALOG_PATTERN.test(word.value) && ["--", "-e", "--regexp"].includes(words[i - 1]?.value))));
+  return known ? { kind: PRINTABLE, words } : null;
 }
 
 // The words of a listed command that hold its text, and where its output may
@@ -374,6 +379,11 @@ function textWords(words, resolve) {
   const script = program === "node" && command ? resolve(command, true) : null;
   if (baseName(program) === "ospec" || (script !== null && baseName(script) === "ospec.js")) {
     const args = script === null ? rest : rest.slice(1);
+    // The shell removes quotes before passing the option to ospec.
+    for (const [i, { value }] of args.entries()) {
+      if (/^--source[=]user-dialog$/i.test(value)) return { source: value };
+      if (/^--source$/i.test(value) && /^user-dialog$/i.test(args[i + 1]?.value)) return { source: value + " " + args[i + 1].value };
+    }
     // Its command comes first, or `run` might follow an option.
     return args[0]?.plain && OSPEC_COMMANDS.has(args[0].value) ? { kind: PRINTABLE, words: args.slice(1) } : null;
   }
@@ -470,6 +480,13 @@ function diagnosticDecision(text, segments) {
 function withoutTextArguments(text) {
   const line = readLine(text);
   if (!line) return text;
+  // Redirections split the raw spelling. Inspect literal arguments before
+  // an unrelated command can force the fallback to the original text.
+  for (const { words, redirected } of line.segments) {
+    if (!redirected || !words.length) continue;
+    const found = textWords(words, word => word.plain ? word.value : null);
+    if (found?.source) return text + "\n" + found.source;
+  }
   const piped = line.segments.filter((segment) => segment.piped);
   if (piped.some(({ words }) => !words[0]?.plain || !PIPE_READERS.has(words[0].value))) return text;
 
@@ -492,7 +509,7 @@ function withoutTextArguments(text) {
   // Whether an earlier command may run in the background, and an agent before.
   let background = false;
   let agent = false;
-  for (const { words, heredocs, piped: fed, redirected, end } of line.segments) {
+  for (const { words, heredocs, piped: fed, redirected, end, doc } of line.segments) {
     const skippable = before === "&&" || before === "||";
     background = background || before === "&";
     before = end;
@@ -514,6 +531,22 @@ function withoutTextArguments(text) {
     }
     const found = textWords(words, resolve);
     if (!found) return diagnosticDecision(text, line.segments);
+    if (found.source) return text + "\n" + found.source;
+    // Only the source citation is inert in a standalone literal doc write.
+    // Keep every other rule active, including those for environment marks.
+    if (doc && line.segments.length === 1 && words.every(word => word.plain) &&
+      ((found.kind === PRINTED && !heredocs.length) ||
+       (words.length === 1 && words[0].value === "cat" && heredocs.length === 1 && heredocs[0].quoted))) {
+      // One citation can span two literal arguments, as in echo with a
+      // separately quoted option and value. Mask only the matched pair.
+      const ranges = found.kind === PRINTED && found.words.length ? [[found.words[0].start, found.words.at(-1).end]] : [];
+      for (const { start, end } of heredocs) ranges.push([start, end]);
+      for (const [start, end] of ranges) {
+        for (const match of text.slice(start, end).matchAll(/--source["']?(?:=|(?:[ \t]|\\\r?\n)+)["']?user-dialog\b/gi)) {
+          spans.push([start + match.index, start + match.index + match[0].length]);
+        }
+      }
+    }
     // What an agent writes, or its answer in a file, may be what a later
     // command runs, and a command in the background may run after it.
     if (agent && !(words[0].plain && AFTER_AGENT.has(words[0].value))) return text;

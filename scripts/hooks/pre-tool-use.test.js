@@ -2293,12 +2293,9 @@ test("[E1.82] a command that passes --source user-dialog or assigns OSPEC_GATE_D
   for (const command of passed) {
     for (const tool of ["Bash", "runTerminalCommand"]) assert.equal(decide(tool, command).permissionDecision, null, `${tool}: ${command}`);
   }
-  // The rules read a POSIX line without the text it only carries (E1.116):
-  // a quoted source among listed commands reaches the CLI, which refuses it
-  // without the mark (dialog-refused). On Windows, and from a terminal, they
-  // read the line as written and deny it.
+  // E1.166: quoting an option value does not turn it into a message.
   const quoted = "ospec record gate --change x --gate g --resolve --answer 'a' --source 'user-dialog'";
-  assert.equal(decide("Bash", quoted, {}, "linux").permissionDecision, null);
+  assert.equal(decide("Bash", quoted, {}, "linux").permissionDecision, "deny");
   assert.equal(decide("Bash", quoted, {}, "win32").permissionDecision, "deny");
   assert.equal(decide("runTerminalCommand", quoted, {}, "linux").permissionDecision, "deny");
 });
