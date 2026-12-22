@@ -38,6 +38,13 @@ return is not usable, do the reading of rule 1 yourself.
 
 ## During the change: hand over the build
 
+Before dispatch on any host, run `ospec record worker-start --change <id>`.
+For multiple units, group the files in `delegation.paths` by work, keeping
+tests with their code. Add e.g. `--groups '[["a","a.test"],["b"]]'`
+and `--unit 1` (one-based). Cover every file exactly once across
+`delegation.work_units` nonempty groups. Declare missing paths before launch.
+Dispatch one unit at a time. Never start over an active `worker`.
+
 Launch the agent `delegation.agent` names, which the host may list with the
 plugin's prefix, with the change id as the whole task: `Build the IDD change
 <id>`. Add nothing the state already holds: the worker runs `ospec next` and
@@ -242,6 +249,15 @@ memory hand-off. The worker never asks the user, resolves a gate, reviews,
 closes, commits or pushes. Do not edit the files of the change while it runs.
 
 ## Read the return
+
+Once the worker has stopped, including on failure or a confirmed non-launch,
+run `ospec record worker-return --change <id>` before proceeding. On resume,
+reconcile first. The CLI compares the working tree with its saved snapshot.
+On refusal preserve all work, surface the paths and stop for resolution.
+Retry the return after reconciliation. Never widen permissions retroactively.
+After a successful unit return, use the same groups for the next unit
+while delegation is pending. A completed intermediate unit is not a
+failed build and does not spend the retry below.
 
 The worker returns `status` (`built`, `gate`, `review` or `stuck`), its last
 `next_step`, the files it touched and the risks. Trust none of it as

@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.227.0] - 2026-12-22
+
+### Added
+- **Límites de edición por unidad** (worker-edit-surface). Antes de delegar, `ospec record worker-start` valida el reparto de archivos y guarda el árbol inicial. El trabajador consulta las rutas de su unidad en `ospec next`, incluso tras reanudar la sesión.
+- **Comprobación del retorno.** `ospec record worker-return` compara los archivos con el árbol inicial. Si hay cambios fuera de la unidad, enumera las rutas y bloquea el retorno sin borrar trabajo. La comprobación incluye altas, bajas y ambos extremos de los renombrados.
+
 ### Changed
-- Ordenar el roadmap vigente por dependencias y prioridad, con etiquetas de área y tema para cada pendiente (roadmap-prioridades)
+- **Hoja de ruta** (roadmap-prioridades). La cola de pendientes indica el orden de ejecución, las dependencias, la prioridad y las áreas afectadas. El siguiente paso es aplicar los límites durante la edición en Claude Code.
+
+**Verificación directa**: `node scripts/check.js` (5735 tests pasando, 0 fallos y 6 omitidos). Pasaron también las 104 pruebas de compatibilidad y las comprobaciones de contexto de los siete destinos.
 
 ## [2.226.3] - 2026-12-22
 

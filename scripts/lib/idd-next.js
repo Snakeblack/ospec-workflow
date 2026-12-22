@@ -426,7 +426,7 @@ function delegationOf(state, nextStep, { delegation, workerFloor, diffSize, work
   if (state.intent.kind === "docs" || level === "passive") return null;
   return {
     agent: WORKER_AGENT,
-    how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill and hand the build to the ${WORKER_AGENT} agent with only the change id (${state.change}); if you are that worker, build here`,
+    how: `in the main session, where the host has subagents, read references/delegation.md of the idd skill, ${state.worker ? "respect the active worker.paths" : "record worker-start before dispatch and worker-return on return"}, and hand the build to the ${WORKER_AGENT} agent with only the change id (${state.change}); if you are that worker, build here`,
     profile: executionProfile({ level, floor: workerFloor, ...changeSize(state, diffSize), userProfile: workerProfile }),
   };
 }
@@ -585,7 +585,16 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   // and a warning for each stale or absent one (E3.2, REQ-idd-021). The caller
   // resolves them from disk; knowledge_refs keeps its meaning.
   const handOff = delegationOf(state, nextStep, { delegation, workerFloor, diffSize, workerProfile });
-  if (handOff) result.delegation = handOff;
+  if (handOff) {
+    const { paths = [], work_units = 1 } = state.plan ?? {};
+    result.delegation = handOff;
+    handOff.work_units = work_units;
+    handOff.paths = [...new Set(paths.map(citePath))];
+  }
+  if (state.worker) {
+    const { groups, unit } = state.worker;
+    result.worker = { unit, paths: groups[unit - 1], command: `ospec record worker-return --change ${state.change}` };
+  }
   Object.assign(result, reviewView(state, request));
   if (knowledge) {
     if (knowledge.project_facts?.length) result.project_facts = knowledge.project_facts;

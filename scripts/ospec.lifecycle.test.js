@@ -821,3 +821,53 @@ test("[REQ-idd-028] an interrupted archive of an abandoned change is finished by
   assert.ok(!fs.existsSync(path.join(root, "idd/fix-readme")));
   assert.strictEqual(abandonOf(root, "fix-readme").json.archive.already_complete, true);
 });
+
+test("[REQ-idd-034] a worker owns one explicit unit until its actual diff is accepted", (t) => {
+  const { root } = project(t, { checks: "delegation: auto\nchecks:\n  test: node verify.js\n" });
+  const cli = (...args) => ospec(root, ...args, "--change", "fix-pagination", "--json");
+  ospec(root, ...OPEN_BUG);
+  const groups = [["src/pages.txt", "pages.test.js"], ["verify.js"]];
+  cli("signals", "--work-units", "2", ...groups.flatMap(files => files.flatMap(file => ["--path", file])));
+  const start = (units) => cli("record", "worker-start", "--unit", "1", "--groups", JSON.stringify(units));
+  for (const bad of [[groups.flat()], [[], groups.flat()], [["src/pages.txt"], groups[1]],
+    [groups[0], ["./src/pages.txt", "verify.js"]], [groups[0], ["outside"]]]) {
+    assert.notStrictEqual(start(bad).code, 0);
+  }
+  writeFile(root, "prior", "existing work");
+  const started = start(groups);
+  assert.strictEqual(started.code, 0, started.stderr);
+  assert.deepStrictEqual(cli("next").json.worker.paths, groups[0]);
+  writeFile(root, "src/pages.txt", "2");
+  writeFile(root, "pages.test.js", "test");
+  fs.renameSync(path.join(root, "verify.js"), path.join(root, "other.js"));
+  writeFile(root, "prior", "modified");
+  assert.notStrictEqual(start(groups).code, 0);
+  const finish = () => cli("record", "worker-return");
+  const blocked = finish();
+  assert.notStrictEqual(blocked.code, 0);
+  assert.match(blocked.stdout + blocked.stderr, /other\.js.*prior.*verify\.js/);
+  assert.strictEqual(fs.readFileSync(path.join(root, "prior"), "utf8"), "modified");
+  assert.notStrictEqual(cli("check").code, 0);
+  fs.renameSync(path.join(root, "other.js"), path.join(root, "verify.js"));
+  writeFile(root, "prior", "existing work");
+  assert.strictEqual(finish().code, 0);
+  assert.strictEqual(cli("next").json.worker, undefined);
+  assert.notStrictEqual(finish().code, 0);
+});
+
+test("[REQ-idd-034] a worker snapshot survives reads and cannot be widened through signals", (t) => {
+  const { root } = project(t, { checks: "delegation: auto\nchecks:\n  test: node verify.js\n" });
+  const cli = (...args) => ospec(root, ...args, "--change", "fix-pagination", "--json");
+  ospec(root, ...OPEN_BUG);
+  cli("signals", "--path", "./src/pages.txt");
+  const started = cli("record", "worker-start");
+  assert.deepStrictEqual(started.json.next.worker.paths, ["src/pages.txt"]);
+  const snapshot = stateOf(root, "fix-pagination").worker;
+  assert.notStrictEqual(cli("signals", "--path", "extra").code, 0);
+  assert.deepStrictEqual(stateOf(root, "fix-pagination").worker, snapshot);
+  for (const command of [["review", "start"], ["close"]]) {
+    assert.strictEqual(cli(...command).json.error.code, "worker-active");
+  }
+  writeFile(root, "src/pages.txt.bak", "not a prefix grant");
+  assert.strictEqual(cli("record", "worker-return").json.error.code, "worker-outside");
+});

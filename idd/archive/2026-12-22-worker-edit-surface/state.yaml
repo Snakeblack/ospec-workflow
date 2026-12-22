@@ -1,0 +1,918 @@
+{
+  "schema": "idd-state/v1",
+  "change": "worker-edit-surface",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-22T20:46:05.374Z",
+    "kind": "feature",
+    "summary": "Delimitar por unidad los archivos que puede modificar el trabajador de IDD",
+    "acceptance": "En los siete hosts el CLI indica las rutas permitidas por unidad y detecta al regreso del trabajador cualquier edición fuera de ellas sin atribuirle cambios previos ni borrar trabajo."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cómo asignar archivos a cada unidad cuando hay varias y el plan solo indica la cantidad?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/idd-next.js",
+          "line": 401,
+          "sha256": "6797018caf9d6dd40886c5d43fb0849f1306302edf15f0de212b7e3b24977599"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "¿Cómo conservar el punto de partida y las rutas autorizadas si se interrumpe la sesión?"
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/idd-next.js",
+          "line": 429,
+          "sha256": "ab4d3ce5c5ae51a98af90c18860e07d6beba5879f24d8369ba099720769835d1"
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué hacer si el trabajador modifica un archivo fuera de su unidad?"
+      }
+    ],
+    "components": [
+      "cli",
+      "idd-engine",
+      "skills"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "agents/idd-worker.agent.md",
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/idd-contract.js",
+      "scripts/lib/idd-facts.js",
+      "scripts/lib/idd-next.js",
+      "scripts/lib/idd-next.test.js",
+      "scripts/lib/idd-refusals.js",
+      "scripts/lib/idd-workspace.js",
+      "scripts/ospec.js",
+      "scripts/ospec.lifecycle.test.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Congelar en el estado del cambio las rutas de la unidad y el árbol Git inmediatamente anterior a cada encargo. Comparar ambos extremos de cada traslado y rechazar un retorno fuera del límite sin modificar los archivos."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1712
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components idd-engine, skills: ADR 0003, 0004, 0005, 0006, 0011, 0013, 0014, 0015, 0016, 0018, 0019, 0020, 0021 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1712
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1713
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1713
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/idd-exec.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1714
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI valida el reparto y calcula las diferencias con Git en lugar de confiar en el informe."
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "conforms",
+      "reason": "Se mantienen las señales y obligaciones del cambio en todas las unidades."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "El retorno no aporta evidencia y el cierre exige que se haya comprobado el encargo."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La autorización se lee del estado en disco y nunca de la memoria."
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "El reparto pertenece al cambio IDD y no depende del validador SDD."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "Los encargos no dan permiso para resolver preguntas."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "conforms",
+      "reason": "El agente recibe solo el identificador y lee sus rutas desde next. El hilo principal conserva el control del retorno."
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "conforms",
+      "reason": "El explorador de lectura no recibe permisos de edición."
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "conforms",
+      "reason": "Se conserva el cálculo de perfil del trabajador por el CLI."
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "conforms",
+      "reason": "El reparto no modifica los límites de modelo y esfuerzo."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "Los perfiles de usuario siguen fuera del estado del cambio."
+    },
+    {
+      "kind": "adr",
+      "id": "0020",
+      "impact": "conforms",
+      "reason": "Se conserva la excepción de exploración por contexto previo."
+    },
+    {
+      "kind": "adr",
+      "id": "0021",
+      "impact": "conforms",
+      "reason": "El retorno del trabajador no reemplaza ni altera la recuperación de una revisión incompleta."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La referencia Git y los grupos quedan en el estado para validar el regreso tras reanudar."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La comparación y el reparto funcionan con el repositorio local sin consultar servicios externos."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan Git y módulos existentes sin instalar dependencias."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo asignar archivos a cada unidad cuando hay varias y el plan solo indica la cantidad?",
+          "options": [
+            {
+              "label": "Reparto explícito",
+              "why": "el hilo principal agrupa código y pruebas antes de delegar y el CLI valida el reparto."
+            },
+            {
+              "label": "Reparto automático",
+              "why": "usar el orden alfabético de plan-split aunque separe código y pruebas."
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo conservar el punto de partida y las rutas autorizadas si se interrumpe la sesión?",
+          "options": [
+            {
+              "label": "Guardar por unidad",
+              "why": "registrar la referencia inicial y los permisos para comprobarlos al reanudar."
+            },
+            {
+              "label": "Solo durante la sesión",
+              "why": "si se pierde la referencia exigir conciliación manual."
+            }
+          ]
+        },
+        {
+          "question": "¿Qué hacer si el trabajador modifica un archivo fuera de su unidad?",
+          "options": [
+            {
+              "label": "Bloquear",
+              "why": "listar las rutas y exigir resolución antes de continuar sin revertir archivos."
+            },
+            {
+              "label": "Avisar",
+              "why": "mostrar las rutas y permitir continuar."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1712,
+      "answer": "¿Cómo asignar archivos a cada unidad cuando hay varias y el plan solo indica la cantidad? → Reparto explícito: el hilo principal agrupa código y pruebas antes de delegar y el CLI valida el reparto.\n¿Cómo conservar el punto de partida y las rutas autorizadas si se interrumpe la sesión? → Guardar por unidad: registrar la referencia inicial y los permisos para comprobarlos al reanudar.\n¿Qué hacer si el trabajador modifica un archivo fuera de su unidad? → Bloquear: listar las rutas y exigir resolución antes de continuar sin revertir archivos.",
+      "source": "user",
+      "questions": [
+        "¿Cómo asignar archivos a cada unidad cuando hay varias y el plan solo indica la cantidad?",
+        "¿Cómo conservar el punto de partida y las rutas autorizadas si se interrumpe la sesión?",
+        "¿Qué hacer si el trabajador modifica un archivo fuera de su unidad?"
+      ],
+      "resolved_at": "2026-12-22T20:51:24.436Z",
+      "resolved_turn": 1713
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "En la batería local de R5 pasaron 253 de 254 pruebas. scripts/ospec.output.test.js:516 exige que el perfil siga inmediatamente a la instrucción del trabajador. ¿Cómo conservar la compatibilidad de la salida?",
+      "options": [
+        {
+          "question": "En la batería local de R5 pasaron 253 de 254 pruebas. scripts/ospec.output.test.js:516 exige que el perfil siga inmediatamente a la instrucción del trabajador. ¿Cómo conservar la compatibilidad de la salida?",
+          "options": [
+            {
+              "label": "Conservar el formato",
+              "why": "colocar las instrucciones de inicio y retorno antes del tramo protegido, mantener la prueba existente y repetir la verificación."
+            },
+            {
+              "label": "Cambiar el formato",
+              "why": "actualizar el contrato y su prueba para permitir las instrucciones entre el encargo y el perfil."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1713,
+      "answer": "Conservar el formato: colocar las instrucciones de inicio y retorno antes del tramo protegido, mantener la prueba existente y repetir la verificación.",
+      "source": "user",
+      "resolved_at": "2026-12-22T21:00:49.244Z",
+      "resolved_turn": 1714
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "Falló ospec check de R5. El agente supera el presupuesto de contexto y faltan instrucciones para los tres errores nuevos. ¿Cómo ajustar las instrucciones del trabajador manteniendo los límites actuales?",
+      "options": [
+        {
+          "question": "Falló ospec check de R5. El agente supera el presupuesto de contexto y faltan instrucciones para los tres errores nuevos. ¿Cómo ajustar las instrucciones del trabajador manteniendo los límites actuales?",
+          "options": [
+            {
+              "label": "Compactar el agente",
+              "why": "conservar las reglas dentro del presupuesto, documentar los tres errores, corregir el enlace Siguiente y verificar compatibilidad y batería completa."
+            },
+            {
+              "label": "Trasladar el detalle al CLI",
+              "why": "dejar una indicación mínima en el agente, explicar las reglas en next, documentar los errores, corregir el enlace y repetir la verificación."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1714,
+      "answer": "Compactar el agente: conservar las reglas dentro del presupuesto, documentar los tres errores, corregir el enlace Siguiente y verificar compatibilidad y batería completa.",
+      "source": "user",
+      "resolved_at": "2026-12-22T21:10:25.867Z",
+      "resolved_turn": 1715
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0006 conforms",
+          "adr:0011 conforms",
+          "adr:0013 conforms",
+          "adr:0014 conforms",
+          "adr:0015 conforms",
+          "adr:0016 conforms",
+          "adr:0018 conforms",
+          "adr:0019 conforms",
+          "adr:0020 conforms",
+          "adr:0021 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "adr:0010 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-22T21:11:59.209Z",
+      "detail": {
+        "run": "run-17",
+        "tree": "sha256:58643179c498a433225c7c96070a3728e6542b2e1547ef9e34ab3dc4ff3321f2",
+        "plan": "El campo worker es opcional en idd-state/v1. Los estados anteriores siguen siendo válidos sin migración. Antes de volver a una versión previa, terminar la unidad con worker-return para retirar el campo."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "detail": {
+        "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+        "runs": [
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "detail": {
+        "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+        "check": "ev-3",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/idd-next.test.js",
+          "scripts/ospec.lifecycle.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 conforms",
+          "adr:0005 conforms",
+          "adr:0006 conforms",
+          "adr:0011 conforms",
+          "adr:0013 conforms",
+          "adr:0014 conforms",
+          "adr:0015 conforms",
+          "adr:0016 conforms",
+          "adr:0018 conforms",
+          "adr:0019 conforms",
+          "adr:0020 conforms",
+          "adr:0021 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "adr:0010 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+        "fitness": [
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-22T21:15:51.577Z"
+    }
+  ],
+  "base": "6b50323c3e67cd85de90cac04a3a4af4d2da29f3",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:04bf456f113ae62d51f7beb7814661041bd8d993958632d805f6617e57b160a0",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 5171,
+      "tests_passed": 5165,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:289ef1e92f5c31b7a7b25c6824ac03cc9531783fc1b44817f28bef249fb0902d",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eed8ddf0c0627c0c0f1d670541bc0f452a07234f5573243cbb2b71fb54f7e6e5",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:07ca1a77df26cc160185bd0dd8818b62f81dd7334e2e7b3f44c99b58d34b702d",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:945d24b0efc5762aa789644f7b299258e89c9cd2fc0facd809f4a79a4109c979",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dc8f65d49a15d844953747bd4d9913477a41aa505983eef8038883f2d8e1dd98",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9bc71e14dad47f569577bf8b1d858b37c2f2c04c2a9dfe477e083e7ace71d01e",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5231cd4348eb23ea33c7687fd50c374100b06d98cc77287c4d7c783a71b84a93",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c99dce65f4d6a8f76210a0cb9d9ec5a8daf7dc3c333b56373e9e7dfbdb75e7c7",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 137,
+      "tests_passed": 137,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:51cf0c829d8966ca9d3b89ae8ad32b425d6c89c69b08c022d5d35d8a790566ed",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 148,
+      "tests_passed": 148,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:23df49a256a875ffcf89145c1aee23c8249229c84d34dce248d82b6f8c70ac7b",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0020",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d59dad1d392b1761d39e5060a3b6871de055dc2d776bfd9e903ec7438b9603da",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0021",
+      "command": "node --test scripts/lib/idd-review.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:699e80d5e4742b01b094e010c72ee2e2c6096ba8f3b2f98a1d20cc44f5a9e2b6",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c199a681f80543bcfd55cd8c41a9ed02db9b5b89adaaa434211ad111058fca76",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:06f8df04d5caf771f7ab83bbc1845b01c73b04f74f1197937bf0b4b988f00e33",
+      "tree": "sha256:29bdb7e6036b58390010751ec1954fa14d00c8f59545beea059b6c572eb67b46",
+      "recorded_at": "2026-12-22T21:03:35.045Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/ospec.lifecycle.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d6efa3d42aaa80ceb423170d7006c43f4f745262a8bdd86cbf6ef858257666a4",
+      "tree": "sha256:58643179c498a433225c7c96070a3728e6542b2e1547ef9e34ab3dc4ff3321f2",
+      "recorded_at": "2026-12-22T21:11:59.209Z",
+      "tests": 104,
+      "tests_passed": 104,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cfdf76277fd1067047893c3cc9cf807b7351da75cfa96a18d923fc6b879ce86b",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 5741,
+      "tests_passed": 5735,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f34ef54b7cc671d34bd1cd0ff1efe1b7cdb182475faf5b3c2eb0231bcecf8657",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f338d8863b350caac53e91a7f95b0a1b6cdf1be63908307bf54c8b911bb611a1",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0d8a7b863c618a2d48c769f8d32a21a4c7de1eee74bd8ac4a9e7adef746588ca",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:608360acbb98fbb5eaef54285b572f2b47e580c085a3e0387aec4a30ea8083cc",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 101,
+      "tests_passed": 99,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:423dca0869050e78109a5f3fbd58f2ef0d1218ebb7aa66306156a276f868cb15",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:24d9446c5ea9ac9251dd68346e2fabf19a94b7748ef158096872b2ac8065a0e5",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e97caea37b5749d85b614e9336db6b05fbcd00163d216f84a8bd62fb680ab899",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:538b9d5e7606ed4d574330697af1561bfdf6566f7b02686f797e733871f75a02",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 137,
+      "tests_passed": 137,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c54609ac7cc79f39e3a78b628ef944f60fa9e79419e78946dbabe0847b9f83bc",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 148,
+      "tests_passed": 148,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bbdd0d591554cffb214a327cd087adc9057070b637a069c585ef0a8703b1ebba",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0020",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d7132109911f073d2aa63842be7e629bb87623529bbb50fa7c49415f8a05ae2a",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0021",
+      "command": "node --test scripts/lib/idd-review.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:491989d4209edbcf74b3585e9aa2f68be5daaaece1d339e7f10150fdc67750ca",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7fb71a5bcbfc34b727aa58fd7bedaf0ac01ca054961f56aa9422d9e7fe8cf5d0",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z"
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cf9f491c7cc60d4555b626728a13ffcc2b0e1f11f1d2d0034740571bbeca44de",
+      "tree": "sha256:4899a52c674091990226d472f7265e5986e6207a3a90a2c800ac66073d662ede",
+      "recorded_at": "2026-12-22T21:15:35.829Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-22T21:15:51.577Z"
+}
