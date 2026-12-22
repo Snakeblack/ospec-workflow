@@ -288,7 +288,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.164** | `settings-deny-backstop` (reglas `deny` en los ajustes del host como respaldo del guard, para cuando el hook falla o no carga; detrás de E1.163) | feature |
 | `pending` | **E1.165** | `smoke-check-proposal` (ospec propone un check que arranca la aplicación del proyecto, para que `checks-pass` no dependa solo de los tests; detrás de E1.164, cierra el bloque C) | feature |
 | `pending` | **E1.166** | `idd-flow-small-fixes` (los defectos pequeños del flujo del 2026-12-18 y de E1.159: un `record intent` rechazado no deja la carpeta del cambio vacía; el diálogo del mod pregunta una vez por sesión, no por carga del mod; sin el `ospec next` de más por cambio nombrado con gate abierto; el guard de Bash no bloquea una orden que solo cita la fuente del diálogo; `--option` de `user-decision` no deja el número de la pregunta dentro de la etiqueta; detrás de E1.161) | bugfix |
-| `pending` | **E1.167** | `open-facts-free-questions` (en una feature, una categoría de `open-facts` admite más de una pregunta, y una pregunta de alcance cabe sin categoría; tras E1.209) | feature |
+| `done` | **E1.167** | `open-facts-free-questions` (varias preguntas por categoría y preguntas de alcance con opciones independientes en una feature, REQ-idd-018) | feature |
 | `pending` | **E1.168** | `explorer-full-brief` (`idd-explorer` recibe, además de la petición literal, lo que la conversación ya fijó y las URL que cita, para que una petición que remite a la conversación o a una página no le llegue vacía; detrás de E1.167) | feature |
 | `pending` | **E1.169** | `plan-split-before-build` (un plan que supera el presupuesto de revisión se parte en cambios antes de construir, no después; detrás de E1.168) | feature |
 | `done` | **E1.170** | `session-picks-agent-profile` (el perfil de ejecución de E1.94 da límites en lugar de un effort: `tier`, el tier mínimo del agente, que solo el riesgo `high` sube a `premium`, y `effort_cap`, siempre `xhigh`; el tamaño del cambio solo queda en `reason`; la sesión principal elige el modelo y el effort de cada agente según la tarea dentro de esos límites, también por debajo del suyo, y dice al usuario en una línea cuáles y por qué; ningún perfil da `max`; las líneas `dispatch` y `delegate:` acaban en `; profile <tier>, effort up to xhigh`; la matriz de capacidades dice qué fija cada target al lanzar; ADR 0018 enmienda el 0016; REQ-idd-036) | feature |
@@ -379,14 +379,14 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.167 `open-facts-free-questions`](#e1167--open-facts-free-questions). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E3.7 `fact-ledger`](#e37--fact-ledger). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
 4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.200 resueltos.
 5. **Medición** · [E4.21](#banco-de-resiliencia) resuelto. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
-6. **Preguntas de Codex** · [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers). El lote del 2026-12-22 adelanta a continuación E1.167 → E3.7 → E1.168 → E1.169. Después se retoma [E1.161](#auto-claude-guard-check).
+6. **Preguntas de Codex** · [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers). Con [E1.167](#e1167--open-facts-free-questions) resuelto, el lote del 2026-12-22 sigue por E3.7 → E1.168 → E1.169. Después se retoma [E1.161](#auto-claude-guard-check).
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
 
@@ -2949,8 +2949,8 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 ### E1.167 — `open-facts-free-questions`
 
 - **Origen:** fricción del 2026-12-18 ([análisis del 2026-12-18](../analysis/2026-12-18-rethinking-claude-code-best-practices.md), 5).
-- **Problema:** en una feature, `scripts/lib/idd-facts.js` rechaza con `facts-undeclared` una segunda pregunta de la misma categoría y una pregunta sin categoría, así que una pregunta de alcance no cabe.
-- **Alcance:** varias preguntas por categoría y una categoría de alcance, sin perder la comprobación de que cada categoría declarada tiene respuesta o cita.
+- **Resultado del 2026-12-22.** Una feature admite varias preguntas distintas por categoría y preguntas de alcance sin prefijo o con `scope:`. El alcance es opcional y conserva las exigencias de cobertura y riesgo.
+- **Opciones.** Una pregunta mantiene la clave de su categoría. Si hay varias, el CLI las numera dentro de ella (`inputs.1`, `inputs.2`). La prueba de REQ-idd-018 en `scripts/ospec.output.test.js` comprueba las tres respuestas delegadas en el documento del cambio.
 - **Hecho cuando:** una feature abre `open-facts` con dos preguntas de una categoría y una de alcance, y las tres se responden y se registran en `change.md`.
 - **Orden.** Adelantado tras E1.209 por petición del usuario.
 

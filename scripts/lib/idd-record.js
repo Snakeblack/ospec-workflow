@@ -48,7 +48,7 @@ const {
 } = require("./idd-contract.js");
 const { foldLine } = require("./idd-changelog.js");
 const { findAttribution } = require("../hooks/commit-msg-hook.js");
-const { factsFromCoverage } = require("./idd-facts.js");
+const { UI_CATEGORY_IDS, factsFromCoverage, featureQuestions, groupCoverage } = require("./idd-facts.js");
 const { normalizePath } = require("./idd-impact.js");
 
 const SIGNAL_BY_ID = new Map(SIGNALS.map((signal) => [signal.id, signal]));
@@ -256,10 +256,10 @@ function questionOptions(asks, raw, { keyed }) {
 }
 
 // The questions of declared facts with the key --option names them by: the
-// category of a feature, or the number of an open fact from 1, as next lists
+// category (indexed when repeated), or the number of an open fact from 1, as next lists
 // them.
 function factKeys(facts) {
-  if (Array.isArray(facts?.coverage)) return facts.coverage.flatMap((entry) => (entry.question ? [{ key: entry.category, question: entry.question }] : []));
+  if (Array.isArray(facts?.coverage)) return featureQuestions(facts.coverage);
   return (facts?.open || []).map((question, at) => ({ key: String(at + 1), question }));
 }
 
@@ -312,10 +312,13 @@ function requireAskedRisk(state, how) {
 // category stays as recorded, and a new question opens open-facts.
 function extendCoverage(state, input, risk) {
   const facts = factsFor(input);
-  const stored = new Map(state.facts.coverage.map((entry) => [entry.category, entry]));
-  const given = new Set(facts.coverage.map((entry) => entry.category));
-  const kept = (entry) => !stored.has(entry.category) || sameJson(entry, stored.get(entry.category)) || (risk && entry.question != null);
-  const changed = facts.coverage.find((entry) => !kept(entry))?.category ?? [...stored.keys()].find((category) => !given.has(category));
+  const stored = groupCoverage(state.facts.coverage);
+  const given = groupCoverage(facts.coverage);
+  const changed = [...new Set([...given.keys(), ...stored.keys()])].find((id) => {
+    if (!stored.has(id)) return !UI_CATEGORY_IDS.includes(id);
+    if (risk && stored.get(id)[0].cite && given.get(id)?.[0].question) return false;
+    return !sameJson(stored.get(id), given.get(id));
+  });
   if (changed !== undefined) {
     refuse("intent-conflict", risk
       ? `change ${state.change} asks for ${risk.signal ?? `risk ${risk.level}`} by turning cited categories into --open-fact questions; the other categories keep their cites, and ${changed} does not`
@@ -323,7 +326,7 @@ function extendCoverage(state, input, risk) {
   }
   const next = structuredClone(state);
   next.facts = facts;
-  const asked = facts.coverage.filter((entry) => entry.question != null && stored.get(entry.category)?.question == null).map((entry) => entry.category);
+  const asked = [...given.keys()].filter((id) => given.get(id)[0].question && !stored.get(id)?.[0].question);
   if (asked.length > 0) {
     // An open entry may have been shown without the new question.
     if (state.gates.some((gate) => gate.id === "open-facts" && gate.status === "open")) {

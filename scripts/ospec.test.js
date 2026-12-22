@@ -34,6 +34,8 @@ test("the usage names the feature categories and the one-question rule (#400)", 
   assert.strictEqual(help.code, 0);
   assert.match(help.stdout, /categories: inputs, uniqueness, persistence, copy, url-state, accessibility, errors/);
   assert.match(help.stdout, /at least one is an --open-fact/);
+  assert.match(help.stdout, /scope:/);
+  assert.match(help.stdout, /inputs\.1, inputs\.2/);
   const bare = ospec(root, "record", "intent");
   assert.strictEqual(bare.code, 2);
   assert.match(bare.stderr, /at least one is an --open-fact/);
@@ -1472,6 +1474,9 @@ test("[E1.159] the command next prints to give open facts their options runs as 
   for (const [change, keys, intent] of [
     ["fix-sizes", ["1", "2"], ["--kind", "bug", "--summary", "Fix page sizes.", "--acceptance", "Sizes stay in range.", "--open-fact", "Is a page size above 100 refused?", "--open-fact", "Is a page size of 0 an error?"]],
     ["add-sizes", ["inputs", "errors"], ["--kind", "feature", "--summary", "Page sizes.", "--acceptance", "Sizes stay in range.", ...features]],
+    ["more-sizes", ["inputs.1", "inputs.2", "errors", "scope.1", "scope.2"],
+      ["--kind", "feature", "--summary", "Page sizes.", "--acceptance", "Sizes stay in range.", ...features,
+        "--open-fact", "Include exports?", "--open-fact", "inputs:Allow a size of 1?", "--open-fact", "scope:Reports: include PDF?"]],
   ]) {
     const asked = ospec(root, "record", "intent", "--change", change, ...intent, "--json");
     assert.strictEqual(asked.code, 0, asked.stdout);

@@ -28,12 +28,10 @@ those two and keeps the rest.
 ## How each one is covered
 
 Record the intent with `--request "<the user's words>"` and cover every
-category once, with one of:
+category with one of the following forms.
 
-- `--open-fact <category>:"<question>"`: a concrete question for the user;
-  one that only names the category is refused. Give it 2 to 4 options,
-  `--option <category>="<label>: <why>"` each, the one you recommend first
-  (`references/approvals.md`).
+- `--open-fact <category>:"<question>"` asks a concrete question. Repeat it
+  for each distinct question in that category. A category name alone is refused.
 - `--cite <category>=<path:line>`: a line that exists and holds a letter or a
   digit, and that settles the behavior. It never names a manifest or a
   lockfile. Outside the documentation, it names a file the plan declares
@@ -44,6 +42,19 @@ category once, with one of:
   settles the category, and ask the user if it does not.
 - `--quote <category>="<fragment>"`: a literal fragment of `--request`, at
   least 12 characters long.
+
+Add scope questions with `--open-fact "Include draft pages?"`. Use
+`--open-fact scope:"Exports: include CSV?"` when the text contains a colon.
+Scope is optional, takes questions only and never replaces a required category
+or the question owed for high risk. Keep question texts distinct across the
+batch. Use either questions or a single citation in each category.
+
+Give each question 2 to 4 options on `ospec record intent`, recommended first
+(`references/approvals.md`). Use `--option <category>="<label>: <why>"` for one
+question. When a category repeats, number its keys from 1 in declaration
+order. For example, two input questions and a scope question take
+`--option inputs.1=...`, `--option inputs.2=...` and `--option scope=...`.
+`ospec next` prints the keys for any missing options.
 
 No two categories share a cite or a quote. A refusal prints the full command:
 fix what it names and record again. A quote proves only that `--request` holds

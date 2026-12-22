@@ -167,8 +167,10 @@ const USAGE = `Usage:
                       ((--open-fact <question>)... (--option <n>=<label>: <why>)... | --no-open-facts --basis <text>)
                       [--request <text>] [--answer <text> --source user|user-unverified] [<plan>]
   ospec record intent --change <id> --kind feature --summary <text> --acceptance <text> --request <text>
-                      (--open-fact <category>:<question> | --cite <category>=<path:line> | --quote <category>=<fragment>)...
+                      (--open-fact [<category>:]<question> | --cite <category>=<path:line> | --quote <category>=<fragment>)...
                       (--option <category>=<label>: <why>)...
+                      repeat questions with distinct text; for scope use no prefix or scope: in addition to coverage
+                      when a category repeats, index every option key from 1 within it (inputs.1, inputs.2)
                       each question takes 2 to 4 options, the recommended one first, each its label and why;
                       <n> numbers the open facts from 1, in the order given
                       categories: ${CATEGORY_IDS.join(", ")}; at least one is an --open-fact with

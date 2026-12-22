@@ -7,7 +7,7 @@
 
 const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, OPTIONS_MAX, OPTIONS_MIN, OPTION_GATES, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, USER_DECISION_GATE, changeSize, currentOptions, delegatedAnswers, executionProfile, explorerProfile, gateQuestions, owedQuestion, riskOf } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
-const { COVERAGE_RULES, featureCommand, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
+const { COVERAGE_RULES, featureCommand, featureQuestions, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
 const { classifyPath } = require("./idd-signals.js");
 const { delegationOutcome, reconcileDelegation, recoveryDiagnostic } = require("./delegation-outcomes.js");
@@ -235,10 +235,7 @@ function pendingDecision(state, gate) {
   const reason = gate.id === "ambiguous-intent" ? state.intent.request : gate.reason;
   const decision = { gate: gate.id, question: GATE_QUESTIONS[gate.id] };
   if (reason) decision.reason = reason;
-  if (gate.id === "open-facts") {
-    const facts = state.facts || {};
-    decision.questions = facts.open || (facts.coverage || []).flatMap((entry) => (entry.question ? [entry.question] : []));
-  }
+  if (gate.id === "open-facts") decision.questions = gateQuestions(state, gate);
   // The removed lines the answer covers: each one is the user's to judge.
   if (gate.id === "contract-removal") decision.questions = [...gate.hits];
   // The agent's own question, as it asked it.
@@ -316,8 +313,8 @@ function unoptionedWarnings(state, id) {
 function optionsIntentCommand(state, missing) {
   const { change, intent, facts } = state;
   const feature = Array.isArray(facts?.coverage);
-  const asked = feature ? facts.coverage.filter((entry) => entry.question != null).map((entry) => entry.category) : null;
-  const keys = missing.map((number) => (feature ? asked[number - 1] : number));
+  const asked = feature ? featureQuestions(facts.coverage) : null;
+  const keys = missing.map((number) => (feature ? asked[number - 1].key : number));
   const head = feature
     ? [recordedFeatureCommand(state), ...recordedCoverageArgs(facts.coverage)]
     : [`ospec record intent --change ${change} --kind ${intent.kind} --summary ${shellArg(intent.summary)} --acceptance ${shellArg(intent.acceptance)}`];
