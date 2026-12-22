@@ -1,11 +1,12 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { OspecWorkflowModBand } from '../types'
+import type { OspecWorkflowModBand, Taken } from '../types'
 
 // The band above the prompt: one row per open IDD change, read from
 // `ospec status --json`. Kept in the session's state, so a reload of the mod
 // keeps it on screen.
 const BAND = { plugin: 'ospec-workflow-mod', key: 'band' } as const
+const TAKEN = { plugin: 'ospec-workflow-mod', key: 'taken' } as const
 // The folder of the ospec-workflow plugin the session loaded, kept in the
 // session's state, since a reload of this mod does not see it load again.
 const ROOT = { plugin: 'ospec-workflow-mod', key: 'root' } as const
@@ -32,7 +33,7 @@ const CHANGE_ARG = /(?:^|\s)--change(?:=|\s+)["']?([^\s"';&|()`]+)/g
 
 // The dialog on a gate (E1.82). The CLI takes the source user-dialog only
 // under OSPEC_GATE_DIALOG=1, which goes in the environment of the mod's own
-// record call alone: $.env.set would hand it to the agent's Bash too.
+// reads and write alone: $.env.set would hand it to the agent's Bash too.
 const DIALOG_SOURCE = 'user-dialog'
 const DIALOG_MARK = { OSPEC_GATE_DIALOG: '1' }
 // The mod runtime has no WebCrypto key generation. Use a fixed system
@@ -129,7 +130,7 @@ const UNOPTIONED = 'unoptioned'
 // with the repository, and the terminal would act on an escape sequence in it.
 const UNSHOWN = /(?![\t\n])[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u
 
-type Change = { change: string; risk?: string; pending: string[]; gates: string[]; failing: string[] }
+type Change = { change: string; risk?: string; pending: string[]; gates: string[]; failing: string[]; decision?: Decision | null }
 // A readable status: its open changes and the ids of those on which a gate
 // opened since the read before it.
 type Read = { changes: Change[]; opened: Set<string> }
@@ -178,7 +179,9 @@ function openChanges(stdout: string): Change[] | null {
     if (!isRecord(entry) || !isShown(entry.change) || entry.status !== 'open') continue
     const risk = isRecord(entry.risk) && isShown(entry.risk.level) ? entry.risk.level : undefined
     const pending = isRecord(entry.obligations) ? texts(entry.obligations.pending) : []
-    changes.push({ change: entry.change, risk, pending, gates: texts(entry.open_gates), failing: texts(entry.failing_checks) })
+    // Older versions supply the decision only through next.
+    const decision = entry.pause ? null : 'pending_decision' in entry || 'dialog' in entry ? decisionOf(entry) : undefined
+    changes.push({ change: entry.change, risk, pending, gates: texts(entry.open_gates), failing: texts(entry.failing_checks), decision })
   }
   return changes.sort((left, right) => (left.change < right.change ? -1 : left.change > right.change ? 1 : 0))
 }
@@ -207,16 +210,9 @@ function notices(changes: Change[]): Map<string, Notice> {
   return found
 }
 
-// The pending decision of `ospec next --json`, or null when it has none or
-// cannot be read.
-function decisionOf(stdout: string): Decision | null {
-  let next: unknown
-  try {
-    next = JSON.parse(stdout)
-  } catch {
-    return null
-  }
-  if (!isRecord(next) || next.ok !== true || !isRecord(next.pending_decision)) return null
+// The same decision and binding on a marked status entry and on next.
+function decisionOf(next: Record<string, unknown>): Decision | null {
+  if (!isRecord(next.pending_decision)) return null
   const { gate, question, reason, questions = [], superseded_by: supersededBy, options = [] } = next.pending_decision
   if (!isShown(gate) || typeof question !== 'string') return null
   if (reason !== undefined && typeof reason !== 'string') return null
@@ -270,6 +266,8 @@ function dialogsOf(change: string, decision: Decision, words: Words): Dialog[] |
     const dialogs = decision.questions.map(asked => {
       const options = offered.get(asked) ?? []
       const labels = options.map(({ label }, index) => (index === 0 ? `${label} ${words.recommended}` : label))
+      // The recommendation is presentation only. Never shadow a real choice.
+      while (labels.slice(1).includes(labels[0])) labels[0] = '1. ' + labels[0]
       const picked = new Map<string, Option>()
       options.forEach((option, index) => {
         picked.set(option.label, option)
@@ -340,7 +338,7 @@ const memory: {
   reading: Promise<Read | null> | null
   again: boolean
   interactive: boolean | null
-  taken: Map<string, { change: string; gate: string }>
+  taken: Map<string, Taken>
   asked: Map<string, { whys: Map<string, string>; byUser: boolean | null }>
 } = { known: null, reading: null, again: false, interactive: null, taken: new Map(), asked: new Map() }
 
@@ -390,7 +388,7 @@ async function runOspec($: EngineInterface, args: string[], extra: { env?: Recor
 async function read($: EngineInterface): Promise<Read | null> {
   let changes: Change[] | null = null
   try {
-    changes = openChanges((await runOspec($, STATUS)).stdout)
+    changes = openChanges((await runOspec($, STATUS, { env: DIALOG_MARK })).stdout)
   } catch {
     // No ospec to run, or one slower than the limit: no band.
   }
@@ -398,6 +396,18 @@ async function read($: EngineInterface): Promise<Read | null> {
   if (!changes) return null
   const found = notices(changes)
   const { known } = memory
+  if (!known) {
+    try {
+      const { value } = await $.state.get(TAKEN)
+      if (Array.isArray(value)) for (const item of value) {
+        if (item && isShown(item.change) && isShown(item.gate) && typeof item.shown === 'string') {
+          memory.taken.set(`gate\u0000${item.change}\u0000${item.gate}`, item)
+        }
+      }
+    } catch {
+      // Session state unavailable: keep the in-memory guard for this load.
+    }
+  }
   const opened = new Set<string>()
   if (known) {
     const fresh = [...found].filter(([key]) => !known.has(key)).map(([, notice]) => notice)
@@ -407,10 +417,15 @@ async function read($: EngineInterface): Promise<Read | null> {
     for (const { change, gate } of fresh) if (gate) opened.add(change)
   }
   memory.known = new Set(found.keys())
-  for (const [key, { change, gate }] of memory.taken) {
-    if (!found.has(`gate\u0000${change}\u0000${gate}`)) memory.taken.delete(key)
-  }
+  const before = memory.taken.size
+  for (const key of memory.taken.keys()) if (!found.has(key)) memory.taken.delete(key)
+  if (before !== memory.taken.size) await saveTaken($)
   return { changes, opened }
+}
+
+async function saveTaken($: EngineInterface) {
+  // Neither answers nor pairing material survive a reload.
+  await $.state.set(TAKEN, [...memory.taken.values()]).catch(() => {})
 }
 
 // One read at a time: a request while one runs reads once more after it. It
@@ -457,7 +472,8 @@ async function canAsk($: EngineInterface): Promise<boolean> {
 
 async function readDecision($: EngineInterface, change: string): Promise<Decision | null> {
   try {
-    return decisionOf((await runOspec($, ['next', '--change', change, '--json'], { env: DIALOG_MARK })).stdout)
+    const next: unknown = JSON.parse((await runOspec($, ['next', '--change', change, '--json'], { env: DIALOG_MARK })).stdout)
+    return isRecord(next) && next.ok === true ? decisionOf(next) : null
   } catch {
     return null
   }
@@ -508,11 +524,17 @@ async function askGate($: EngineInterface, change: string, decision: Decision): 
   const { gate } = decision
   if (gate === 'ambiguous-intent') return null
   const dialogs = dialogsOf(change, decision, await wordsOf($))
+  if (!dialogs) return null
+  // Claim only after pairing, rechecking after the asynchronous reads.
+  const key = `gate\u0000${change}\u0000${gate}`
+  const shown = shownOf(decision)
+  if (memory.taken.get(key)?.shown === shown) return null
   if (dialogs === UNOPTIONED) {
+    memory.taken.set(key, { change, gate, shown })
+    await saveTaken($)
     await notify($, `ospec: gate ${gate} on ${change} left for the chat: a question has no options`)
     return `ospec: gate ${gate} of ${change} asks a question without options, so the dialog of ospec-workflow-mod did not open: give each question its options, as ospec next --change ${change} says, and the dialog asks them; if it does not open, ask them in the chat.`
   }
-  if (!dialogs) return null
   if (!pairing) pairing = newPair($)
   const pair = await pairing
   if (!pair || pair.pin !== decision.pin) {
@@ -520,6 +542,9 @@ async function askGate($: EngineInterface, change: string, decision: Decision): 
     await notify($, `ospec: gate ${gate} on ${change} left for the chat: ${why}`)
     return null
   }
+  if (memory.taken.get(key)?.shown === shown) return null
+  memory.taken.set(key, { change, gate, shown })
+  await saveTaken($)
   const lines: string[] = []
   let why: string | null = null
   let declined: string | null = null
@@ -580,13 +605,10 @@ async function askGate($: EngineInterface, change: string, decision: Decision): 
 // gate is taken before it is asked, so two calls never ask it twice.
 async function askGates($: EngineInterface, read: Read | null, named: Set<string>): Promise<string[]> {
   const recorded: string[] = []
-  for (const { change, gates } of read?.changes ?? []) {
+  for (const { change, gates, decision: first } of read?.changes ?? []) {
     if (gates.length === 0 || !(named.size > 0 ? named : read!.opened).has(change)) continue
-    const decision = await readDecision($, change)
-    if (!decision) continue
-    const key = `${change}\u0000${decision.pin}\u0000${shownOf(decision)}`
-    if (memory.taken.has(key)) continue
-    memory.taken.set(key, { change, gate: decision.gate })
+    const decision = first === undefined ? await readDecision($, change) : first
+    if (!decision || decision.gate !== gates[0]) continue
     const said = await askGate($, change, decision)
     if (said) recorded.push(said)
   }

@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.226.2, 2026-12-22.
+> **Versión de referencia:** v2.226.3, 2026-12-22.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -287,7 +287,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E1.163** | `auto-sandbox` (`ospec auto` corre en el sandbox del host donde lo hay; detrás de E1.162) | feature |
 | `pending` | **E1.164** | `settings-deny-backstop` (reglas `deny` en los ajustes del host como respaldo del guard, para cuando el hook falla o no carga; detrás de E1.163) | feature |
 | `pending` | **E1.165** | `smoke-check-proposal` (ospec propone un check que arranca la aplicación del proyecto, para que `checks-pass` no dependa solo de los tests; detrás de E1.164, cierra el bloque C) | feature |
-| `pending` | **E1.166** | `idd-flow-small-fixes` (los defectos pequeños del flujo del 2026-12-18 y de E1.159: un `record intent` rechazado no deja la carpeta del cambio vacía; el diálogo del mod pregunta una vez por sesión, no por carga del mod; sin el `ospec next` de más por cambio nombrado con gate abierto; el guard de Bash no bloquea una orden que solo cita la fuente del diálogo; `--option` de `user-decision` no deja el número de la pregunta dentro de la etiqueta; detrás de E1.161) | bugfix |
+| `done` | **E1.166** | `idd-flow-small-fixes` (los defectos pequeños del flujo del 2026-12-18 y de E1.159: un `record intent` rechazado no deja la carpeta del cambio vacía; el diálogo del mod pregunta una vez por sesión, no por carga del mod; sin el `ospec next` de más por cambio nombrado con gate abierto; el guard de Bash no bloquea una orden que solo cita la fuente del diálogo; `--option` de `user-decision` no deja el número de la pregunta dentro de la etiqueta; detrás de E1.161) | bugfix |
 | `done` | **E1.167** | `open-facts-free-questions` (varias preguntas por categoría y preguntas de alcance con opciones independientes en una feature, REQ-idd-018) | feature |
 | `done` | **E1.168** | `explorer-full-brief` (la sesión principal lee las peticiones que necesitan la conversación o el contenido de una URL y delega las autónomas, REQ-idd-034) | feature |
 | `done` | **E1.169** | `plan-split-before-build` (`next` propone una cadena de cambios antes de construir en interactivo si el plan supera el presupuesto, REQ-idd-011) | feature |
@@ -379,14 +379,14 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 | `pending` | **E5.17** | `ci-evidence-verify` (el CI comprueba la evidencia que ospec registró para el cambio de la PR; por demanda, fuera del orden ▶) | feature |
 | `pending` | **E5.x** | Plataforma por demanda (cada ítem que llegue entra al final del bloque E, salvo que el usuario lo coloque) | según ítem |
 
-**▶ SIGUIENTE** · [E1.166 `idd-flow-small-fixes`](#e1166--idd-flow-small-fixes). Los números identifican las fichas. La prioridad la fija esta secuencia.
+**▶ SIGUIENTE** · [E1.83 `acceptance-verify`](#e183--acceptance-verify-r3). Los números identifican las fichas. La prioridad la fija esta secuencia.
 
 1. **Modo automático** · E1.206 y [E1.207](#auto-permission-diagnostics) resueltos.
 2. **Ejecución** · [E1.204](#worker-linux) → [E1.205](#evaluacion-bun). Delegación recuperada y evaluación terminada. Se mantiene Node.
 3. **Integridad de las pruebas** · [E1.176](#par-rojo-verde) resuelto.
 4. **[Bloque G, núcleo común](#resiliencia-de-las-delegaciones)** · E1.196 a E1.200 resueltos.
 5. **Medición** · [E4.21](#banco-de-resiliencia) resuelto. E3.10 conserva su puesto tras E3.7 y aprovechará los resultados del banco.
-6. **Preguntas de Codex** · [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers). El lote del 2026-12-22 incluye también [E1.167](#e1167--open-facts-free-questions), [E3.7](#e37--fact-ledger), [E1.168](#e1168--explorer-full-brief) y [E1.169](#e1169--plan-split-before-build). Tras [E1.161](#auto-claude-guard-check) sigue [E1.166](#e1166--idd-flow-small-fixes).
+6. **Preguntas de Codex** · [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers). El lote del 2026-12-22 incluye también [E1.167](#e1167--open-facts-free-questions), [E3.7](#e37--fact-ledger), [E1.168](#e1168--explorer-full-brief) y [E1.169](#e1169--plan-split-before-build). Resueltos [E1.161](#auto-claude-guard-check) y [E1.166](#e1166--idd-flow-small-fixes). Sigue E1.83.
 
 El orden completo parte de la [auditoría del harness frente a gentle-ai del 2026-10-25](../analysis/2026-10-25-auditoria-harness-frente-a-gentle-ai.md). Mantiene la decisión del usuario del 2026-10-23 (primero los defectos del harness, el banco después) y la del 2026-10-25: un change por sesión, y todo funciona en los 7 targets. Hasta la v2.151.0, la cola anterior dejó hechos E1.29, E1.31, E1.32 y E1.34–E1.41 y E4.12.
 
@@ -2939,10 +2939,11 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 - **Origen:** las fricciones del flujo del 2026-12-18 y los pendientes de E1.159 ([análisis del 2026-12-18](../analysis/2026-12-18-rethinking-claude-code-best-practices.md), 5). Van juntas porque cada una es pequeña, como en `idd-friction-fixes`.
 - **Alcance:**
-  1. Un `record intent` rechazado no deja `idd/<id>/` vacía; hoy queda `idd/agent-standing-approval/`, del 2026-12-11.
+  1. Un `record intent` rechazado retira la carpeta que creó si queda vacía al liberar el bloqueo.
   2. El diálogo del mod pregunta una vez por sesión, como dice, y no una vez por carga del mod.
-  3. El mod no lanza un `ospec next` de más por cada cambio nombrado con un gate abierto.
+  3. El mod recibe la decisión en `status` y la comprueba con `next` antes de firmar. Con un CLI anterior consulta `next` también al principio.
   4. El guard de Bash no bloquea una orden que solo cita el texto `--source user-dialog`, como un mensaje de commit, un `grep` o un script que escribe documentación, y sigue bloqueando la que lo usa.
+  5. `user-decision` acepta las opciones con o sin el prefijo `1=` y lo quita antes de validar y guardar cada etiqueta.
 - **Hecho cuando:** cada punto tiene su test, y la carpeta vacía del 2026-12-11 desaparece.
 - **Depende de:** E1.161.
 

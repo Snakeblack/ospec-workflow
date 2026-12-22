@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.226.3] - 2026-12-22
+
+### Fixed
+- **Registro de cambios** (idd-flow-small-fixes). Si `record intent` falla, retira la carpeta que acaba de crear solo si sigue vacía. Las opciones de `user-decision` admiten el prefijo `1=` y lo eliminan antes de validar y guardar las etiquetas.
+- **Diálogo de Claude Code.** Una pregunta abierta se recuerda al recargar el mod y vuelve a mostrarse si cambian las opciones. Confirmar la clave permite responder una pregunta pendiente. El mod obtiene la decisión en `status` y la comprueba con `next` antes de firmar.
+- **Protección de Bash.** Los hooks de Node y Go distinguen las citas literales de la fuente reservada en mensajes, búsquedas y documentación de su uso como argumento, incluso entre comillas o con redirecciones.
+
+**Verificación directa**: `node scripts/check.js` (5733 tests pasando, 0 fallos y 6 omitidos). Pasaron `go vet ./...`, `go test -count=1 ./...`, la revisión de confianza y la validación de las correcciones del guard.
+
 ## [2.226.2] - 2026-12-22
 
 ### Fixed
