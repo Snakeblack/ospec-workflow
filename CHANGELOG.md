@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- Quitar el servidor MCP Context7 de la configuracion por defecto y de la documentacion de ospec-workflow (quitar-mcp-context7)
+## [2.228.0] - 2026-12-23
+
+### Changed
+- **Perfil MCP predeterminado** (quitar-mcp-context7). El perfil MCP por defecto solo declara MarkItDown; se retira Context7 de `.mcp.json`, de los arboles generados, de los fixtures, de las especificaciones y de la documentacion vigente. Las instalaciones existentes no borran entradas MCP ajenas. Los fixtures de normalizacion usan un servidor generico `docs-api`.
+
+### Fixed
+- **Bateria en Windows** (quitar-mcp-context7). La bateria completa pasa en Windows sin Modo desarrollador: los tests de symlink se omiten solo con EPERM/EACCES, `findProjectRouter` compara rutas canonicas para no confundir la carpeta personal con un router de proyecto bajo nombres 8.3, y los tests sensibles a contencion o plazos corren en la fase serie.
+
+**Verificación directa**: `node scripts/check.js` (5688 tests pasando, 0 fallos y 57 omitidos).
 
 ## [2.227.1] - 2026-12-23
 
