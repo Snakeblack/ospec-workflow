@@ -77,7 +77,7 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('session.surfaces', () => (seen.surfaces ? { value: seen.surfaces } : { deny: 'refused by a mod above' }))
   on('fs.read', ($, e) =>
-    options.manifest !== undefined && e.path.endsWith('/.claude-plugin/plugin.json') ? { value: options.manifest } : { deny: `ENOENT: ${e.path}` })
+    options.manifest !== undefined && /[/\\]\.claude-plugin[/\\]plugin\.json$/.test(e.path) ? { value: options.manifest } : { deny: `ENOENT: ${e.path}` })
   on('env.set', ($, e) => {
     seen.writes.push({ name: e.name, value: e.value })
     return { value: {} }

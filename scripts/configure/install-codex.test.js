@@ -853,7 +853,7 @@ test("ensureCodexMcps skips equivalent pre-existing servers and adds only missin
   const calls = [];
   const stdout = [];
   const definitions = [
-    { name: "context7", command: "npx", args: ["@upstash/context7-mcp@1.0.31"] },
+    { name: "docs-api", command: "npx", args: ["docs-mcp@1.0.0"] },
     { name: "markitdown", command: "uvx", args: ["markitdown-mcp@0.0.1a4"] },
   ];
 
@@ -885,7 +885,7 @@ test("ensureCodexMcps skips equivalent pre-existing servers and adds only missin
   assert.equal(exitCode, 0);
   assert.deepEqual(calls, [
     ["codex", "mcp", "list", "--json"],
-    ["codex", "mcp", "add", "context7", "--", "npx", "@upstash/context7-mcp@1.0.31"],
+    ["codex", "mcp", "add", "docs-api", "--", "npx", "docs-mcp@1.0.0"],
   ]);
   assert.match(stdout.join(""), /se reutiliza el MCP existente 'my-existing-doc-converter'/);
 });
@@ -896,9 +896,9 @@ test("readCodexMcpDefinitions normalizes legacy slash-qualified names for Codex"
     path.join(sourceDir, ".mcp.json"),
     JSON.stringify({
       mcpServers: {
-        "io.github.upstash/context7": {
+        "io.github.vendor/docs-api": {
           command: "npx",
-          args: ["@upstash/context7-mcp@1.0.31"],
+          args: ["docs-mcp@1.0.0"],
         },
         "microsoft/markitdown": {
           command: "uvx",
@@ -909,7 +909,7 @@ test("readCodexMcpDefinitions normalizes legacy slash-qualified names for Codex"
   );
 
   assert.deepEqual(readCodexMcpDefinitions(sourceDir), [
-    { name: "context7", command: "npx", args: ["@upstash/context7-mcp@1.0.31"], env: {} },
+    { name: "docs-api", command: "npx", args: ["docs-mcp@1.0.0"], env: {} },
     { name: "markitdown", command: "uvx", args: ["markitdown-mcp@0.0.1a4"], env: {} },
   ]);
 });
@@ -965,7 +965,7 @@ test("ensureCodexMcps is idempotent when all required identities already exist",
 test("ensureCodexMcps removes only additions from the current attempt when a later add fails", () => {
   const calls = [];
   const definitions = [
-    { name: "context7", command: "npx", args: ["@upstash/context7-mcp@1.0.31"] },
+    { name: "docs-api", command: "npx", args: ["docs-mcp@1.0.0"] },
     { name: "markitdown", command: "uvx", args: ["markitdown-mcp@0.0.1a4"] },
   ];
   const exitCode = ensureCodexMcps("codex", definitions, {
@@ -993,9 +993,9 @@ test("ensureCodexMcps removes only additions from the current attempt when a lat
   assert.equal(exitCode, 9);
   assert.deepEqual(calls, [
     ["codex", "mcp", "list", "--json"],
-    ["codex", "mcp", "add", "context7", "--", "npx", "@upstash/context7-mcp@1.0.31"],
+    ["codex", "mcp", "add", "docs-api", "--", "npx", "docs-mcp@1.0.0"],
     ["codex", "mcp", "add", "markitdown", "--", "uvx", "markitdown-mcp@0.0.1a4"],
-    ["codex", "mcp", "remove", "context7"],
+    ["codex", "mcp", "remove", "docs-api"],
   ]);
   assert.ok(!calls.some((call) => call.slice(1).join(" ") === "mcp remove user-owned"));
 });
@@ -1003,7 +1003,7 @@ test("ensureCodexMcps removes only additions from the current attempt when a lat
 test("ensureCodexMcps compensates prior additions when a later CLI invocation throws", () => {
   const calls = [];
   assert.equal(ensureCodexMcps("codex", [
-    { name: "context7", command: "npx", args: ["@upstash/context7-mcp@1.0.31"] },
+    { name: "docs-api", command: "npx", args: ["docs-mcp@1.0.0"] },
     { name: "markitdown", command: "uvx", args: ["markitdown-mcp@0.0.1a4"] },
   ], {
     stdout: { write() {} },
@@ -1015,7 +1015,7 @@ test("ensureCodexMcps compensates prior additions when a later CLI invocation th
       return { status: 0, stdout: "", stderr: "" };
     },
   }), 1);
-  assert.deepEqual(calls.at(-1), ["codex", "mcp", "remove", "context7"]);
+  assert.deepEqual(calls.at(-1), ["codex", "mcp", "remove", "docs-api"]);
 });
 
 test("ensureCodexMcps rejects invalid direct definitions before invoking the CLI", () => {
@@ -1039,7 +1039,7 @@ test("ensureCodexMcps rejects invalid direct definitions before invoking the CLI
 });
 
 test("ensureCodexMcps fails closed on unusable list responses", () => {
-  const definition = [{ name: "context7", command: "npx", args: ["@upstash/context7-mcp@1.0.31"] }];
+  const definition = [{ name: "docs-api", command: "npx", args: ["docs-mcp@1.0.0"] }];
   const stderr = [];
   const responses = [
     { status: null, stdout: "[]", stderr: "list failed\n" },
@@ -1359,7 +1359,7 @@ test("main advises explicit --repair-config when Codex rejects legacy service_ti
   fs.writeFileSync(configPath, 'service_tier = "default"\n');
   fs.writeFileSync(authPath, '{"token":"user-owned"}\n');
   fs.writeFileSync(path.join(sourceDir, ".mcp.json"), JSON.stringify({
-    mcpServers: { context7: { command: "npx", args: ["context7"] } },
+    mcpServers: { "docs-api": { command: "npx", args: ["docs-mcp"] } },
   }));
   const stderr = [];
   const calls = [];
@@ -1823,7 +1823,7 @@ test("main compensates allowlisted MCP additions when later install stages fail"
     const homeDir = makeTempDir(t, `codex-mcp-file-rollback-home-${method}-`);
     fs.writeFileSync(path.join(sourceDir, ".mcp.json"), JSON.stringify({
       mcpServers: {
-        context7: { command: "npx", args: ["@upstash/context7-mcp@1.0.31"] },
+        "docs-api": { command: "npx", args: ["docs-mcp@1.0.0"] },
         markitdown: { command: "uvx", args: ["markitdown-mcp@0.0.1a4"] },
       },
     }));
@@ -1867,7 +1867,7 @@ test("main compensates allowlisted MCP additions when later install stages fail"
     assert.equal(exitCode, 1, `${method} ${pattern} must preserve the original install failure`);
     assert.deepEqual(calls.filter((call) => call[2] === "remove"), [
       ["codex", "mcp", "remove", "markitdown"],
-      ["codex", "mcp", "remove", "context7"],
+      ["codex", "mcp", "remove", "docs-api"],
     ]);
     assert.deepEqual(configured.map((server) => server.name), ["user-owned"]);
     assert.ok(!calls.some((call) => call.slice(1).join(" ") === "mcp remove user-owned"));
@@ -1879,7 +1879,7 @@ test("main reports MCP compensation failure generically without replacing the in
   const sourceDir = makeTempDir(t, "codex-mcp-remove-failure-source-");
   const homeDir = makeTempDir(t, "codex-mcp-remove-failure-home-");
   fs.writeFileSync(path.join(sourceDir, ".mcp.json"), JSON.stringify({
-    mcpServers: { context7: { command: "npx", args: ["@upstash/context7-mcp@1.0.31"] } },
+    mcpServers: { "docs-api": { command: "npx", args: ["docs-mcp@1.0.0"] } },
   }));
   const stderr = [];
   let removeCalls = 0;

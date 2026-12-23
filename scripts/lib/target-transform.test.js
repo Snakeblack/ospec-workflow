@@ -128,7 +128,7 @@ function makeSource() {
     },
     {
       path: ".mcp.json",
-      content: JSON.stringify({ mcpServers: { context7: { type: "stdio", command: "npx" } } }, null, 2),
+      content: JSON.stringify({ mcpServers: { "docs-api": { type: "stdio", command: "npx" } } }, null, 2),
     },
   ];
 }
@@ -550,7 +550,7 @@ test("github-copilot keeps .mcp.json unchanged (project-level MCP)", () => {
   const out = transform({ files: makeSource(), profile: githubCopilot, models: MODELS });
   const mcp = find(out, ".mcp.json");
   assert.ok(mcp, ".mcp.json must be kept at the repo root");
-  assert.deepEqual(JSON.parse(mcp.content), { mcpServers: { context7: { type: "stdio", command: "npx" } } });
+  assert.deepEqual(JSON.parse(mcp.content), { mcpServers: { "docs-api": { type: "stdio", command: "npx" } } });
 });
 
 test("github-copilot reshapes hooks into .github/hooks/hooks.json with the Copilot schema", () => {
@@ -665,7 +665,7 @@ test("opencode synthesizes opencode.json with V2 mcp.servers (from .mcp.json) an
   const out = transform({ files: makeSource(), profile: opencode, models: MODELS });
   const cfg = JSON.parse(find(out, "opencode.json").content);
   assert.equal(cfg.$schema, "https://opencode.ai/config.json");
-  assert.deepEqual(cfg.mcp.servers.context7, { type: "local", command: ["npx"] });
+  assert.deepEqual(cfg.mcp.servers["docs-api"], { type: "local", command: ["npx"] });
   assert.deepEqual(cfg.instructions, [".opencode/instructions/*.md"]);
   assert.equal(find(out, ".mcp.json"), undefined, ".mcp.json is consumed, not shipped");
 });
@@ -719,11 +719,11 @@ test("claude rewrites ${input:NAME} in .mcp.json env to ${NAME:-} (no ${input: r
       content: JSON.stringify(
         {
           mcpServers: {
-            context7: {
+            "docs-api": {
               type: "stdio",
               command: "npx",
-              args: ["@upstash/context7-mcp"],
-              env: { CONTEXT7_API_KEY: inputRef("CONTEXT7_API_KEY") },
+              args: ["docs-mcp@1.0.0"],
+              env: { DOCS_API_KEY: inputRef("DOCS_API_KEY") },
             },
           },
         },
@@ -736,7 +736,7 @@ test("claude rewrites ${input:NAME} in .mcp.json env to ${NAME:-} (no ${input: r
   const mcp = find(out, ".mcp.json");
   assert.ok(mcp, ".mcp.json must be present in claude output");
   const obj = JSON.parse(mcp.content);
-  assert.equal(obj.mcpServers.context7.env.CONTEXT7_API_KEY, "${CONTEXT7_API_KEY:-}");
+  assert.equal(obj.mcpServers["docs-api"].env.DOCS_API_KEY, "${DOCS_API_KEY:-}");
   assert.doesNotMatch(mcp.content, /\$\{input:/, "no ${input: residual in claude .mcp.json");
 });
 
@@ -747,11 +747,11 @@ test("github-copilot rewrites ${input:NAME} in .mcp.json env to ${NAME:-} (no ${
       content: JSON.stringify(
         {
           mcpServers: {
-            context7: {
+            "docs-api": {
               type: "stdio",
               command: "npx",
-              args: ["@upstash/context7-mcp"],
-              env: { CONTEXT7_API_KEY: inputRef("CONTEXT7_API_KEY") },
+              args: ["docs-mcp@1.0.0"],
+              env: { DOCS_API_KEY: inputRef("DOCS_API_KEY") },
             },
           },
         },
@@ -764,7 +764,7 @@ test("github-copilot rewrites ${input:NAME} in .mcp.json env to ${NAME:-} (no ${
   const mcp = find(out, ".mcp.json");
   assert.ok(mcp, ".mcp.json must be present in github-copilot output");
   const obj = JSON.parse(mcp.content);
-  assert.equal(obj.mcpServers.context7.env.CONTEXT7_API_KEY, "${CONTEXT7_API_KEY:-}");
+  assert.equal(obj.mcpServers["docs-api"].env.DOCS_API_KEY, "${DOCS_API_KEY:-}");
   assert.doesNotMatch(mcp.content, /\$\{input:/, "no ${input: residual in github-copilot .mcp.json");
 });
 
@@ -808,11 +808,11 @@ test("vscode preserves ${input:NAME} in .mcp.json verbatim — no normalization 
       content: JSON.stringify(
         {
           mcpServers: {
-            context7: {
+            "docs-api": {
               type: "stdio",
               command: "npx",
-              args: ["@upstash/context7-mcp"],
-              env: { CONTEXT7_API_KEY: inputRef("CONTEXT7_API_KEY") },
+              args: ["docs-mcp@1.0.0"],
+              env: { DOCS_API_KEY: inputRef("DOCS_API_KEY") },
             },
           },
         },
@@ -824,7 +824,7 @@ test("vscode preserves ${input:NAME} in .mcp.json verbatim — no normalization 
   const out = transform({ files, profile: vscode, models: MODELS });
   const mcp = find(out, ".mcp.json");
   assert.ok(mcp, ".mcp.json must be present in vscode output");
-  assert.match(mcp.content, /\$\{input:CONTEXT7_API_KEY\}/, "vscode must preserve ${input:NAME} verbatim");
+  assert.match(mcp.content, /\$\{input:DOCS_API_KEY\}/, "vscode must preserve ${input:NAME} verbatim");
 });
 
 test("opencode rewrites MCP env/header placeholders to {env:NAME}", () => {
@@ -896,11 +896,11 @@ test("normalization is idempotent: running transform twice on .mcp.json yields b
       content: JSON.stringify(
         {
           mcpServers: {
-            context7: {
+            "docs-api": {
               type: "stdio",
               command: "npx",
-              args: ["@upstash/context7-mcp", "--env=${input:CONTEXT7_API_KEY}"],
-              env: { CONTEXT7_API_KEY: inputRef("CONTEXT7_API_KEY") },
+              args: ["docs-mcp@1.0.0", "--env=${input:DOCS_API_KEY}"],
+              env: { DOCS_API_KEY: inputRef("DOCS_API_KEY") },
             },
           },
         },

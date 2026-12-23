@@ -210,7 +210,7 @@
     { "name": "namespaced opaque ids", "input": "authorityToken: \"opaque:model\",\nauthority_token: \"opaque:auth-1\"," },
     { "name": "cli argument as a value", "input": "arguments: [{ name: \"node_id\", token: \"--node-id=n1\" }]" },
     { "name": "hyphenated label", "input": "fs.writeFileSync(authPath, {{sq}}{\"token\":\"user-owned\"}\\n{{sq}});" },
-    { "name": "config reference in braces", "input": "\"CONTEXT7_API_KEY\": \"{env:CONTEXT7_API_KEY}\"" },
+    { "name": "config reference in braces", "input": "\"DOCS_API_KEY\": \"{env:DOCS_API_KEY}\"" },
     { "name": "values that name what they are", "input": "db_password = \"superSecretAdmin123\"\nownerToken: \"token-123\"\nhttps://username:password123@github.com/repo.git\nhttps://user:secret123@github.com/org/repo.git" },
     { "name": "env line embedded in a test string", "input": "fs.writeFileSync(file, \"API_KEY=secretvalue\\n\");\nconst x = {{sq}}SECRET=\"deploy-secret-value\"{{sq}};" },
     { "name": "truncated example token in docs", "input": "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..." },

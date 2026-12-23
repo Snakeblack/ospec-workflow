@@ -86,7 +86,7 @@ test("the identity covers both binaries and the assets a run reads, not Claude C
   const registry = JSON.parse(fs.readFileSync(path.join(home, ".claude.json"), "utf8"));
   fs.writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ ...registry, numStartups: 9 }));
   assert.equal(identifyGentleAi({ home, spawnSyncImpl }).digest, otherEngram, "Claude Code's own counters are not the install");
-  registry.mcpServers.context7 = { type: "stdio", command: "npx" };
+  registry.mcpServers["docs-api"] = { type: "stdio", command: "npx" };
   fs.writeFileSync(path.join(home, ".claude.json"), JSON.stringify(registry));
   assert.notEqual(identifyGentleAi({ home, spawnSyncImpl }).digest, otherEngram, "another MCP server is another install");
 });

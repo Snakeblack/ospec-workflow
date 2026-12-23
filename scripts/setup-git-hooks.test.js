@@ -24,7 +24,7 @@ function git(cwd, ...args) {
 }
 
 function repository(t) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ospec-git-hooks-")));
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "ospec-git-hooks-")));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   git(root, "init", "-q");
   return root;

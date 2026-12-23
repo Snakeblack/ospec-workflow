@@ -226,14 +226,24 @@ function status({ pluginRoot, configDir, root = null }) {
   };
 }
 
+function canonicalPath(target) {
+  let resolved = path.resolve(target);
+  try {
+    resolved = fs.realpathSync.native(resolved);
+  } catch {
+    // A path that does not exist yet keeps its resolved spelling.
+  }
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
 // A router file in the session directory or one of its parents below the
 // home directory: the team router of the project.
 function findProjectRouter(cwd, homedir = os.homedir) {
   if (typeof cwd !== "string" || cwd === "") return null;
-  const home = path.resolve(homedir());
+  const home = canonicalPath(homedir());
   let dir = path.resolve(cwd);
   for (;;) {
-    if (dir === home) return null;
+    if (canonicalPath(dir) === home) return null;
     const file = projectPaths(dir).rules;
     if (fs.existsSync(file)) return file;
     const parent = path.dirname(dir);

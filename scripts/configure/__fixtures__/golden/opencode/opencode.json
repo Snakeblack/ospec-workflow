@@ -2,14 +2,14 @@
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "io.github.upstash/context7": {
+      "docs-api": {
         "type": "local",
         "command": [
           "npx",
-          "@upstash/context7-mcp@1.0.31"
+          "docs-mcp@1.0.0"
         ],
         "environment": {
-          "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}"
+          "DOCS_API_KEY": "{env:DOCS_API_KEY}"
         }
       },
       "microsoft/markitdown": {

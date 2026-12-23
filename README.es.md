@@ -420,7 +420,6 @@ y la [guía de instalación](docs/plugin-installation.md).
 
 La configuración predeterminada se mantiene deliberadamente pequeña:
 
-- Context7 para documentación actualizada de librerías;
 - MarkItDown para conversión de documentos.
 
 Los servidores adicionales deben activarse explícitamente. Consulta [mcp-policy.md](docs/mcp-policy.md).

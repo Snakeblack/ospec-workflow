@@ -705,7 +705,7 @@ Antigravity MUST be a first-class compiler target defined in `scripts/lib/target
 `scripts/configure/install-cursor.js` and the Cursor target transformer MUST translate canonical `.mcp.json` into Cursor's configuration format, and MUST merge OSpec hooks into `~/.cursor/hooks.json` while preserving all user-defined hook events and commands.
 
 #### Scenario: Canonical MCP servers configured in Cursor
-- GIVEN canonical `.mcp.json` contains `context7` and `markitdown`
+- GIVEN canonical `.mcp.json` contains `markitdown`
 - WHEN `npm run setup:cursor` runs
 - THEN Cursor configuration MUST include equivalent MCP definitions
 
@@ -738,7 +738,7 @@ The OpenCode target plugin (`.opencode/plugins/ospec.js`) and installer (`instal
 Codex MCP installation in `scripts/configure/install-codex.js` MUST derive server definitions dynamically from canonical `.mcp.json` without hardcoded static tables, and MUST forward declared `env` variables to `codex mcp add` / configuration.
 
 #### Scenario: MCP server with environment variables registered in Codex
-- GIVEN `.mcp.json` defines `context7` with `env: { CONTEXT7_API_KEY: ... }`
+- GIVEN `.mcp.json` defines `docs-api` with `env: { DOCS_API_KEY: ... }`
 - WHEN `npm run setup:codex` runs
 - THEN the registered Codex MCP definition MUST preserve the environment variable mapping
 

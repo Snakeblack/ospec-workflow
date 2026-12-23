@@ -29,6 +29,19 @@ function write(root, file, text) {
   fs.writeFileSync(target, text);
 }
 
+function symlinkOrSkip(t, target, linkPath, type) {
+  try {
+    fs.symlinkSync(target, linkPath, type);
+    return true;
+  } catch (error) {
+    if (process.platform === "win32" && (error.code === "EPERM" || error.code === "EACCES")) {
+      t.skip("symbolic links require Developer Mode or administrator privileges on Windows");
+      return false;
+    }
+    throw error;
+  }
+}
+
 function adr(number, status, title = "Una decisión") {
   return `# ${number}. ${title}\n\n- Status: ${status}\n- Date: 2026-12-01\n\n## Context and drivers\n\nEl contexto.\n`;
 }
@@ -109,12 +122,10 @@ test("[REQ-idd-033] a figure reads a PNG or JPEG of the project, never one outsi
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-content-outside-"));
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   fs.writeFileSync(path.join(outside, "x.png"), PNG);
-  fs.symlinkSync(path.join(outside, "x.png"), path.join(root, "docs/client/enlace.png"));
   write(root, "docs/client/plano.svg", "<svg/>");
   write(root, "docs/client/grande.png", Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]));
   const cases = {
     "![a](../../../x.png)": "the image ../../../x.png is outside the project",
-    "![a](enlace.png)": "the image docs/client/enlace.png is reached through a symbolic link",
     "![a](plano.svg)": "the image docs/client/plano.svg is not a PNG or a JPEG",
     "![a](grande.png)": "the image docs/client/grande.png weighs more than 2 MiB",
     "![a](falta.png)": "the image docs/client/falta.png does not exist",
@@ -128,6 +139,19 @@ test("[REQ-idd-033] a figure reads a PNG or JPEG of the project, never one outsi
   }
   write(root, "docs/client/guia.md", page("![](/docs/client/img/pedidos%20hoy.png)"));
   assert.deepStrictEqual(refusal(root).lines, ["docs/client/guia.md:4: must be a text of 1 to 1000 characters, without control characters and not only spaces (/sections/guide.screens/blocks/0/alt)"]);
+});
+
+test("[REQ-idd-033] a figure is never read through a symbolic link", (t) => {
+  const page = (image) => `<!-- ospec:section guide.screens -->\n## Pantallas\n\n${image}\n`;
+  const root = project(t, { "docs/client/guia.md": page("![a](enlace.png)") });
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-content-outside-"));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(outside, "x.png"), PNG);
+  if (!symlinkOrSkip(t, path.join(outside, "x.png"), path.join(root, "docs/client/enlace.png"), "file")) return;
+  assert.deepStrictEqual(refusal(root), {
+    code: "content-invalid",
+    lines: ["docs/client/guia.md:4: the image docs/client/enlace.png is reached through a symbolic link"],
+  });
 });
 
 test("[REQ-idd-033] a wrong, misplaced, nested, repeated or reserved mark is refused with its file and line", (t) => {
@@ -209,7 +233,7 @@ test("[REQ-idd-033] a Markdown file or directory reached through a symbolic link
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   write(outside, "fuera.md", "<!-- ospec:section fuera -->\n## Fuera\n\nx\n");
   const root = project(t, { "docs/a.md": "<!-- ospec:section a -->\n## A\n\nx\n" });
-  fs.symlinkSync(path.join(outside, "fuera.md"), path.join(root, "docs", "fuera.md"));
-  fs.symlinkSync(outside, path.join(root, "docs", "carpeta"));
+  if (!symlinkOrSkip(t, path.join(outside, "fuera.md"), path.join(root, "docs", "fuera.md"), "file")) return;
+  if (!symlinkOrSkip(t, outside, path.join(root, "docs", "carpeta"), "dir")) return;
   assert.deepStrictEqual(Object.keys(buildContent({ root }).content.sections), ["a"]);
 });

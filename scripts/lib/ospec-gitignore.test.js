@@ -29,6 +29,19 @@ function tempDir(t) {
   return dir;
 }
 
+function symlinkOrSkip(t, target, linkPath, type) {
+  try {
+    fs.symlinkSync(target, linkPath, type);
+    return true;
+  } catch (error) {
+    if (process.platform === "win32" && (error.code === "EPERM" || error.code === "EACCES")) {
+      t.skip("symbolic links require Developer Mode or administrator privileges on Windows");
+      return false;
+    }
+    throw error;
+  }
+}
+
 test("ensureOspecGitignore appends .ospec/ once and keeps an existing ignore", (t) => {
   const root = tempDir(t);
   const file = path.join(root, ".gitignore");
@@ -48,14 +61,14 @@ test("a symlink gitignore is not followed", (t) => {
   const outside = tempDir(t);
   const target = path.join(outside, "ignored.txt");
   fs.writeFileSync(target, "keep\n");
-  fs.symlinkSync(target, path.join(root, ".gitignore"));
+  if (!symlinkOrSkip(t, target, path.join(root, ".gitignore"), "file")) return;
   assert.equal(ensureOspecGitignore(root).changed, false);
   assert.equal(fs.readFileSync(target, "utf8"), "keep\n");
   assert.equal(fs.lstatSync(path.join(root, ".gitignore")).isSymbolicLink(), true);
 
   const dangling = tempDir(t);
   const missing = path.join(outside, "missing-target");
-  fs.symlinkSync(missing, path.join(dangling, ".gitignore"));
+  if (!symlinkOrSkip(t, missing, path.join(dangling, ".gitignore"), "file")) return;
   assert.equal(ensureOspecGitignore(dangling).changed, false);
   assert.equal(fs.existsSync(missing), false);
 
@@ -91,7 +104,7 @@ test("mkdirOspec never follows a symlink .ospec/.gitignore and leaves other dire
   const outside = tempDir(t);
   const missing = path.join(outside, "missing-target");
   fs.mkdirSync(path.join(root, ".ospec"));
-  fs.symlinkSync(missing, path.join(root, ".ospec", ".gitignore"));
+  if (!symlinkOrSkip(t, missing, path.join(root, ".ospec", ".gitignore"), "file")) return;
   mkdirOspec(path.join(root, ".ospec", "session"));
   assert.equal(fs.existsSync(missing), false);
 
