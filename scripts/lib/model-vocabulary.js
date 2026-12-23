@@ -124,7 +124,7 @@ function findExecutable(bin, { env, platform }) {
 }
 
 function defaultSpawn(bin, args, options) {
-  return spawnSync(bin, args, { encoding: "utf8", shell: false, ...options });
+  return spawnSync(bin, args, { encoding: "utf8", shell: false, windowsHide: true, ...options });
 }
 
 // The models a host lists today: `{ models }` with each `<provider>/<model>`

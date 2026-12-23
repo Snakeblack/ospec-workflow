@@ -86,6 +86,7 @@ func runNudgeGit(root string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), nudgeGitTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", root, "-c", "core.quotePath=false"}, args...)...)
+	hideCommandWindow(cmd)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

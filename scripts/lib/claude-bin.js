@@ -8,12 +8,12 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-function resolveWinGetClaudeBin(packagesDir) {
+function resolveWinGetClaudeBin(packagesDir, fsImpl = fs) {
   try {
-    for (const entry of fs.readdirSync(packagesDir)) {
+    for (const entry of fsImpl.readdirSync(packagesDir)) {
       if (entry.startsWith("Anthropic.ClaudeCode")) {
-        const fullPath = path.join(packagesDir, entry, "claude.exe");
-        if (fs.existsSync(fullPath)) {
+        const fullPath = path.win32.join(packagesDir, entry, "claude.exe");
+        if (fsImpl.existsSync(fullPath)) {
           return fullPath;
         }
       }
@@ -24,18 +24,20 @@ function resolveWinGetClaudeBin(packagesDir) {
   return null;
 }
 
-function resolveBinFromPath(binName) {
-  const pathEnv = process.env.PATH || "";
-  const delimiter = process.platform === "win32" ? ";" : ":";
-  const extensions = process.platform === "win32" ? [".exe", ".cmd", ".bat", ""] : [""];
+function resolveBinFromPath(binName, { platform = process.platform, pathEnv = process.env.PATH || "", fsImpl = fs, accept = null } = {}) {
+  const pathImpl = platform === "win32" ? path.win32 : path.posix;
+  const delimiter = platform === "win32" ? ";" : ":";
+  // On linux, WSL exposes Windows binaries as .exe on the interop mount: find
+  // them so resolveClaudeBin can reject them and look for a native binary.
+  const extensions = platform === "win32" ? [".exe", ".cmd", ".bat", ""] : ["", ".exe"];
 
   for (const dir of pathEnv.split(delimiter)) {
     if (!dir) continue;
     for (const ext of extensions) {
-      const fullPath = path.join(dir, binName + ext);
+      const fullPath = pathImpl.join(dir, binName + ext);
       try {
-        const stat = fs.statSync(fullPath);
-        if (stat.isFile()) {
+        const stat = fsImpl.statSync(fullPath);
+        if (stat.isFile() && (!accept || accept(fullPath))) {
           return fullPath;
         }
       } catch {
@@ -50,21 +52,26 @@ function resolveBinFromPath(binName) {
 // interop mount. It may start, but it reinterprets POSIX paths (a /tmp/...
 // argument becomes a path on a Windows drive), so it can never consume the
 // POSIX output dirs we generate. Treat it as unusable.
-function isWindowsInteropPath(p) {
-  return process.platform === "linux" && /^\/mnt\/[a-z]\//.test(p);
+function isWindowsInteropPath(p, platform = process.platform) {
+  return platform === "linux" && /^\/mnt\/[a-z]\//.test(p);
 }
 
-function resolveClaudeBin() {
-  const resolved = resolveBinFromPath("claude");
-  if (resolved && !isWindowsInteropPath(resolved)) {
+function resolveClaudeBin({ platform = process.platform, pathEnv = process.env.PATH || "", env = process.env, fsImpl = fs } = {}) {
+  const resolved = resolveBinFromPath("claude", {
+    platform,
+    pathEnv,
+    fsImpl,
+    accept: (candidate) => !isWindowsInteropPath(candidate, platform),
+  });
+  if (resolved) {
     return resolved;
   }
 
   // Fallback: check WinGet packages folder in LocalAppData on Windows
-  if (process.platform === "win32" && process.env.LOCALAPPDATA) {
-    const packagesDir = path.join(process.env.LOCALAPPDATA, "Microsoft", "WinGet", "Packages");
-    if (fs.existsSync(packagesDir)) {
-      return resolveWinGetClaudeBin(packagesDir);
+  if (platform === "win32" && env.LOCALAPPDATA) {
+    const packagesDir = path.win32.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Packages");
+    if (fsImpl.existsSync(packagesDir)) {
+      return resolveWinGetClaudeBin(packagesDir, fsImpl);
     }
   }
 

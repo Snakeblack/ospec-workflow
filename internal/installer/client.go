@@ -191,6 +191,7 @@ func (c *Client) run(ctx context.Context, args []string, stdin []byte, stdout, s
 
 func defaultProcessRunner(ctx context.Context, name string, args []string, cwd string, stdin []byte, stdout, stderr io.Writer) (int, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	hideCommandWindow(cmd)
 	cmd.Dir = cwd
 	cmd.Stdin = bytes.NewReader(stdin)
 	cmd.Stdout = stdout

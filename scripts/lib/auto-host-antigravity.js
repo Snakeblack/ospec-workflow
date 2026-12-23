@@ -298,6 +298,7 @@ function stopsCriticalCall(copy, { root, baseEnv }) {
       encoding: "utf8",
       timeout: PROBE_TIMEOUT_MS,
       killSignal: "SIGKILL",
+      windowsHide: true,
     });
     if (result.error || result.signal || result.status !== 0) return false;
     const answer = String(result.stdout || "").trim().split(/\r?\n/).pop();

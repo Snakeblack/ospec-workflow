@@ -179,6 +179,7 @@ function deriveCandidateDeltaPaths(beforeCandidate, afterCandidate, options = {}
             cwd: rootDir,
             encoding: "utf8",
             stdio: ["pipe", "pipe", "ignore"],
+            windowsHide: true,
           })
           .trim();
       } catch {
@@ -194,6 +195,7 @@ function deriveCandidateDeltaPaths(beforeCandidate, afterCandidate, options = {}
             cwd: rootDir,
             encoding: "utf8",
             stdio: ["pipe", "pipe", "ignore"],
+            windowsHide: true,
           })
           .trim();
       } catch {
@@ -206,7 +208,7 @@ function deriveCandidateDeltaPaths(beforeCandidate, afterCandidate, options = {}
         const stdout = require("node:child_process").execFileSync(
           "git",
           ["diff-tree", "-r", "--name-only", bTree, aTree],
-          { cwd: rootDir, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] }
+          { cwd: rootDir, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"], windowsHide: true }
         );
         const paths = stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map(canonicalPath);
         return Array.from(new Set(paths)).sort();

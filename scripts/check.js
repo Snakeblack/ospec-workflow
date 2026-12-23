@@ -20,6 +20,7 @@ function runStep(name, args, deps = {}) {
     cwd: ROOT,
     stdio: "inherit",
     shell: false,
+    windowsHide: true,
   });
 
   if (result.error) {

@@ -131,7 +131,7 @@ function findCodexBin(deps = {}) {
   const resolved = resolveBin("codex");
   if (resolved) {
     const invocation = resolveInvocation(resolved, ["--version"], deps);
-    const probe = spawn(invocation.command, invocation.args, { stdio: "ignore", shell: false });
+    const probe = spawn(invocation.command, invocation.args, { stdio: "ignore", shell: false, windowsHide: true });
     if (!probe.error) {
       return resolved;
     }
@@ -560,7 +560,7 @@ function copyCodexAgents(outDir, destDir, deps = {}) {
 function defaultRunCodexCommand(bin, args, deps = {}) {
   const spawn = deps.spawnSync || spawnSync;
   const invocation = resolveCodexInvocation(bin, args, deps);
-  const result = spawn(invocation.command, invocation.args, { encoding: "utf8", shell: false });
+  const result = spawn(invocation.command, invocation.args, { encoding: "utf8", shell: false, windowsHide: true });
   if (result.error) {
     return {
       status: 1,

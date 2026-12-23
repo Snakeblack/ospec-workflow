@@ -20,10 +20,34 @@ const { parseEvents, runProcess } = require("./headless-session.js");
 
 const USAGE_KEYS = Object.freeze(["inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens"]);
 const QUOTA = /rate limit|usage limit|quota|out of (credits|requests)/i;
-// The command an ospec install writes for Cursor's preToolUse event.
-const OSPEC_GUARD = /ospec-hooks-launch\.js["']*\s+pre-tool-use$/;
+const OSPEC_HOOK_CMD = /^node(?:\.exe)?\s+(?:"((?:\\.|[^"\\])*)"|'([^']*)'|([^\s"'`$;&|<>()%\\]+))\s+pre-tool-use$/;
 const PROBE_TIMEOUT_MS = 30 * 1000;
 const UPDATE = "install or update ospec in Cursor (npm run setup:cursor), then run again";
+
+function unescapeDoubleQuoted(text) {
+  return text.replace(/\\(["\\$`])/g, "$1");
+}
+
+/**
+ * Resolves a Cursor preToolUse command into the launcher script path, or null
+ * when it is not the exact `node <ospec-hooks-launch.js> pre-tool-use` shape.
+ * Never executes a shell or returns raw command text.
+ */
+function parseCursorHookScript(command, { root = null, home = os.homedir(), platform = process.platform } = {}) {
+  if (typeof command !== "string") return null;
+  const match = OSPEC_HOOK_CMD.exec(command.trim());
+  if (!match) return null;
+  const quoted = match[1] !== undefined || match[2] !== undefined;
+  let script = match[1] !== undefined ? unescapeDoubleQuoted(match[1]) : match[2] !== undefined ? match[2] : match[3];
+  if (!script || /[\0\r\n]/.test(script)) return null;
+  if (path.basename(script.replace(/\\/g, "/")) !== "ospec-hooks-launch.js") return null;
+  if (/^~[\\/]/.test(script)) {
+    if (!quoted || platform === "win32" || !script.startsWith("~/")) return null;
+    script = path.join(home, script.slice(2));
+  }
+  if (root && !path.isAbsolute(script)) script = path.resolve(root, script);
+  return script;
+}
 
 function cursorTurnArgs({ model = null, sessionId = null } = {}) {
   return [
@@ -68,21 +92,24 @@ function ospecGuardCommands(files) {
       continue;
     }
     for (const entry of Array.isArray(hooks) ? hooks : []) {
-      if (typeof entry?.command === "string" && OSPEC_GUARD.test(entry.command.trim())) found.push({ file, command: entry.command });
+      if (typeof entry?.command === "string" && parseCursorHookScript(entry.command)) found.push({ file, command: entry.command });
     }
   }
   return found;
 }
 
 /**
- * True when `command`, run as Cursor runs a hook, denies a critical call of a
- * marked turn and leaves its request in the turn's directory, as the guard of
- * the run's permission policy does.
+ * True when the hook command, parsed to its launcher script and run with node
+ * without a shell, denies a critical call of a marked turn and leaves its
+ * request in the turn's directory, as the guard of the run's permission policy
+ * does.
  */
 function stopsCriticalCall(command, { root, baseEnv }) {
+  const script = parseCursorHookScript(command, { root });
+  if (!script) return false;
   return stopsProbe((marks) => {
     const input = JSON.stringify({ conversation_id: "ospec-auto-guard", generation_id: "ospec-auto-guard", hook_event_name: "preToolUse", cursor_version: "ospec-auto-guard", tool_name: "Shell", tool_input: { command: PROBE_COMMAND, cwd: "" }, cwd: "", workspace_roots: [root] });
-    const result = spawnSync(command, { shell: true, cwd: root, input, env: sessionEnv(baseEnv, marks), encoding: "utf8", timeout: PROBE_TIMEOUT_MS });
+    const result = spawnSync(process.execPath, [script, "pre-tool-use"], { shell: false, cwd: root, input, env: sessionEnv(baseEnv, marks), encoding: "utf8", timeout: PROBE_TIMEOUT_MS, windowsHide: true });
     const answer = String(result.stdout || "").trim().split(/\r?\n/).pop();
     try {
       return JSON.parse(answer).permission === "deny";

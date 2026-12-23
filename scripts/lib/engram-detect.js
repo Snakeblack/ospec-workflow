@@ -47,12 +47,12 @@ function targetSpec(target) {
 }
 
 function defaultSpawn(bin, args, options) {
-  return spawnSync(bin, args, { encoding: "utf8", shell: false, ...options });
+  return spawnSync(bin, args, { encoding: "utf8", shell: false, windowsHide: true, ...options });
 }
 
 function safeSpawn(spawn, bin, args, timeoutMs, options = {}) {
   try {
-    return spawn(bin, args, { encoding: "utf8", shell: false, timeout: timeoutMs, ...options }) || {};
+    return spawn(bin, args, { encoding: "utf8", shell: false, windowsHide: true, timeout: timeoutMs, ...options }) || {};
   } catch (error) {
     return { error };
   }

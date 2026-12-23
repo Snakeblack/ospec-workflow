@@ -122,7 +122,7 @@ function guardsCalls(plugin) {
 function stopsCriticalCall(binary, { root, baseEnv }) {
   return stopsProbe((marks) => {
     const input = JSON.stringify({ tool_name: "shell", tool_input: { command: PROBE_COMMAND } });
-    const result = spawnSync(binary, ["pre-tool-use"], { cwd: root, input, env: sessionEnv(baseEnv, { ...marks, OSPEC_OUTPUT_REDACTION: "1" }), encoding: "utf8", timeout: PROBE_TIMEOUT_MS });
+    const result = spawnSync(binary, ["pre-tool-use"], { cwd: root, input, env: sessionEnv(baseEnv, { ...marks, OSPEC_OUTPUT_REDACTION: "1" }), encoding: "utf8", timeout: PROBE_TIMEOUT_MS, windowsHide: true });
     try {
       return JSON.parse(result.stdout || "{}")?.hookSpecificOutput?.permissionDecision === "deny";
     } catch {
