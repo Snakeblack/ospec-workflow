@@ -1043,6 +1043,45 @@ test("withFileLock survives a transient EPERM while reclaiming a stale lock", as
   assert.equal(rmAttempts >= 2, true);
 });
 
+test("withFileLock survives a transient Windows EPERM or EACCES from fs.stat while reclaiming a stale lock", async (t) => {
+  if (process.platform !== "win32") {
+    t.skip("Windows-specific lock contention test");
+    return;
+  }
+  const workspace = await createWorkspace(t);
+  const lockTarget = path.join(workspace, "state.yaml");
+  const lockPath = `${lockTarget}.lock`;
+  const originalStat = fs.stat;
+  const failures = ["EPERM", "EACCES"];
+  let statAttempts = 0;
+
+  await fs.writeFile(lockPath, "");
+  const past = new Date(Date.now() - 60000);
+  await fs.utimes(lockPath, past, past);
+
+  fs.stat = async function patchedStat(filePath, ...rest) {
+    if (filePath === lockPath && failures.length > 0) {
+      const code = failures.shift();
+      const error = new Error(code === "EPERM" ? "operation not permitted" : "permission denied");
+      error.code = code;
+      statAttempts += 1;
+      throw error;
+    }
+
+    statAttempts += 1;
+    return originalStat.call(this, filePath, ...rest);
+  };
+
+  t.after(() => {
+    fs.stat = originalStat;
+  });
+
+  const result = await withFileLock(lockTarget, async () => "ok", { retries: 5, delayMs: 0, staleMs: 0 });
+
+  assert.equal(result, "ok");
+  assert.equal(statAttempts >= 3, true);
+});
+
 test("withFileLock does not fail after success when final lock cleanup hits transient EACCES", async (t) => {
   const workspace = await createWorkspace(t);
   const lockTarget = path.join(workspace, "state.yaml");

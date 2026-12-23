@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Evitar que un EPERM transitorio al inspeccionar el lock en Windows haga fallar la mutacion del estado (estabilizar-lock-windows)
+
 ## [2.228.1] - 2026-12-23
 
 ### Fixed

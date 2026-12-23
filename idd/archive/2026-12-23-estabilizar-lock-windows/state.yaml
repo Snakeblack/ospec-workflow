@@ -1,0 +1,372 @@
+{
+  "schema": "idd-state/v1",
+  "change": "estabilizar-lock-windows",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "lo que no quiero es que haga más de una sola ejecución (no de manera forzada) si no que funcione bien, sin fricciones, sin errores, como debe ser",
+    "requested_at": "2026-12-23T15:39:41.454Z",
+    "kind": "bug",
+    "summary": "Evitar que un EPERM transitorio al inspeccionar el lock en Windows haga fallar la mutacion del estado",
+    "acceptance": "withFileLock tolera un EPERM/EACCES transitorio de fs.stat al reclamar un lock en Windows, y la prueba de los dos procesos y la bateria completa pasan sin reintentos forzados"
+  },
+  "facts": {
+    "basis": "El fallo observado es un EPERM transitorio de stat sobre el lock en Windows durante reclaimStaleLock; tratarlo como contencion reintentable es la unica correction necesaria y no cambia el formato del lock"
+  },
+  "plan": {
+    "paths": [
+      "scripts/lib/ospec-state.js",
+      "scripts/lib/ospec-state.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "reclaimStaleLock trata un EPERM/EACCES transitorio de fs.stat en Windows como contencion y deja que withFileLock reintente, sin cambiar el formato del lock"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 49
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 49
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 49
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: touches scripts/lib/ospec-state.js (matches scripts/lib/ospec-state.js)",
+      "source": "declaration",
+      "recorded_turn": 49
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component change-state: ADR 0002, 0009, 0011 and quality scenario contract-compatibility, deterministic-resume",
+      "source": "declaration",
+      "recorded_turn": 49
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0002",
+      "impact": "conforms",
+      "reason": "El estado sigue escribiendose de forma atomica bajo lock; el cambio solo hace que el lock tolere un EPERM/EACCES transitorio de stat en Windows y reintente"
+    },
+    {
+      "kind": "adr",
+      "id": "0009",
+      "impact": "conforms",
+      "reason": "No cambia ningun contrato ni esquema versionado; el formato del fichero de lock y de state.yaml es identico",
+      "previous": [
+        {
+          "impact": "none",
+          "reason": "No cambia ningun contrato de maquina ni esquema persistente"
+        }
+      ]
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "El cambio solo afecta al reintento del lock en Windows y no altera la separacion entre modos SDD e IDD",
+      "previous": [
+        {
+          "impact": "none",
+          "reason": "No afecta a la separacion de los modos SDD e IDD en disco"
+        }
+      ]
+    },
+    {
+      "kind": "scenario",
+      "id": "contract-compatibility",
+      "impact": "conforms",
+      "reason": "El formato del lock y del estado no cambia; un estado o lock escrito por la version anterior se sigue leyendo"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El estado en disco sigue siendo la autoridad y el reintento del lock evita perder la mutacion por contencion transitoria en Windows"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-23T15:41:52.409Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/lib/ospec-state.test.js": "sha256:fcf2c292f44938cb094404a009e1de1d9d31addd2c6ca4bb7493070d563814ca"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-23T15:42:15.519Z",
+      "detail": {
+        "run": "run-5",
+        "tree": "sha256:36399e8ee0e59506188d3e10192ca25854a04438ce80b929e33538aa6d9c8507",
+        "plan": "No cambia ningun formato persistente ni esquema: el lock conserva su archivo y token y solo tolera un EPERM/EACCES transitorio de stat en Windows; el estado en disco no requiere migracion y el cambio se puede revertir sin migrar datos"
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-23T16:05:26.968Z",
+      "detail": {
+        "tree": "sha256:9e8d851ed38807119b16ff2f52e58bdc420aeab3eb5e82c1ad9c40552093dffd",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-23T16:05:26.968Z",
+      "detail": {
+        "refs": [
+          "adr:0002 conforms",
+          "adr:0009 conforms",
+          "adr:0011 conforms",
+          "scenario:contract-compatibility conforms",
+          "scenario:deterministic-resume conforms"
+        ],
+        "records": [],
+        "tree": "sha256:9e8d851ed38807119b16ff2f52e58bdc420aeab3eb5e82c1ad9c40552093dffd",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-23T16:05:30.978Z"
+    }
+  ],
+  "base": "724d246218f8063710edc9019acf354e769d687e",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=fs.stat scripts/lib/ospec-state.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:c114a9c72f26106396593606da30bb99ff55737ccd228673c342ea37235705c2",
+      "tree": "sha256:9b6593ca5307011528e7328e54f828ccbf35e7b3f5ecdb486ab83582602eeb12",
+      "recorded_at": "2026-12-23T15:41:41.228Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=fs.stat scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eba2963ad09c6cc597711281552af6e1ea8a3e37196f2e2d86b24edbf354236b",
+      "tree": "sha256:36399e8ee0e59506188d3e10192ca25854a04438ce80b929e33538aa6d9c8507",
+      "recorded_at": "2026-12-23T15:41:52.409Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "724d246218f8063710edc9019acf354e769d687e",
+      "mount": "sha256:fcf2c292f44938cb094404a009e1de1d9d31addd2c6ca4bb7493070d563814ca",
+      "command": "node --test --test-name-pattern=fs.stat scripts/lib/ospec-state.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:85f45b12facab2f7aa28d4d545c9d7f6ad464ba27520d2ea408b3a3b03747ccd",
+      "tree": "sha256:36399e8ee0e59506188d3e10192ca25854a04438ce80b929e33538aa6d9c8507",
+      "recorded_at": "2026-12-23T15:41:52.409Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "724d246218f8063710edc9019acf354e769d687e",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=fs.stat scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:63773e65507e0bd8bc43a54a5b61dc9e186da9cca1d613362a19f84f4e542a28",
+      "tree": "sha256:36399e8ee0e59506188d3e10192ca25854a04438ce80b929e33538aa6d9c8507",
+      "recorded_at": "2026-12-23T15:41:52.409Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern=two.processes scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:caaee285935ae1d5c22413e4c0336af83ac9d33eabba4bc2f8adfe503295f968",
+      "tree": "sha256:36399e8ee0e59506188d3e10192ca25854a04438ce80b929e33538aa6d9c8507",
+      "recorded_at": "2026-12-23T15:42:15.519Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:12f3ba303a3c999b09222912dec9411fbc24b2130f9cce8718c7b18e53b694e3",
+      "tree": "sha256:9e8d851ed38807119b16ff2f52e58bdc420aeab3eb5e82c1ad9c40552093dffd",
+      "recorded_at": "2026-12-23T16:05:26.968Z",
+      "tests": 5753,
+      "tests_passed": 5694,
+      "tests_skipped": 59
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0002",
+      "command": "node --test scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:07ac71bb2d7ff723023e31014aa4c87c974015a558ff47e2a09f958943de92a2",
+      "tree": "sha256:9e8d851ed38807119b16ff2f52e58bdc420aeab3eb5e82c1ad9c40552093dffd",
+      "recorded_at": "2026-12-23T16:05:26.968Z",
+      "tests": 19,
+      "tests_passed": 19,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0009",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5c6be752c0aeaedc296b611daaef49f4495e8ce327ccf5801b961f84e1671df9",
+      "tree": "sha256:9e8d851ed38807119b16ff2f52e58bdc420aeab3eb5e82c1ad9c40552093dffd",
+      "recorded_at": "2026-12-23T16:05:26.968Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d506f64c9792557544b7b42f9aa7333b9bc34198e291a39a19e2a34c8f8a96dd",
+      "tree": "sha256:9e8d851ed38807119b16ff2f52e58bdc420aeab3eb5e82c1ad9c40552093dffd",
+      "recorded_at": "2026-12-23T16:05:26.968Z",
+      "tests": 102,
+      "tests_passed": 102,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:contract-compatibility",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9ae87ebb598f82dd7ec98b93bd4d1ce179189264da7b62e2f28cd85af656ca11",
+      "tree": "sha256:9e8d851ed38807119b16ff2f52e58bdc420aeab3eb5e82c1ad9c40552093dffd",
+      "recorded_at": "2026-12-23T16:05:26.968Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:226276dda85a6641b82ace12176ede077545c0fe5a97ea4bc80c4ea8f864e94c",
+      "tree": "sha256:9e8d851ed38807119b16ff2f52e58bdc420aeab3eb5e82c1ad9c40552093dffd",
+      "recorded_at": "2026-12-23T16:05:26.968Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-23T16:05:30.978Z"
+}
