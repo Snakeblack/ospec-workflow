@@ -344,9 +344,18 @@ async function reclaimStaleLock(lockPath, staleMs) {
       await removeLockFile(lockPath);
     }
   } catch (error) {
-    if (error.code !== "ENOENT") {
-      throw error;
+    if (error.code === "ENOENT") {
+      return;
     }
+    // A transient EPERM/EACCES from stat on Windows is contention: the waiter
+    // retries instead of failing the mutation.
+    if (
+      process.platform === "win32" &&
+      (error.code === "EPERM" || error.code === "EACCES")
+    ) {
+      return;
+    }
+    throw error;
   }
 }
 

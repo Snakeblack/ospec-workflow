@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.228.2] - 2026-12-23
+
+### Fixed
+- **Lock en Windows** (estabilizar-lock-windows). `reclaimStaleLock` tolera un `EPERM` o `EACCES` transitorio de `fs.stat` al reclamar un lock en Windows y deja que `withFileLock` reintente, sin cambiar el formato del lock ni el comportamiento en Linux y macOS.
+
+**Verificación directa**: `node scripts/check.js` (5694 tests pasando, 0 fallos y 59 omitidos).
+
 ## [2.228.1] - 2026-12-23
 
 ### Fixed
