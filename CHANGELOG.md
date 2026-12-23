@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.227.1] - 2026-12-23
+
 ### Changed
-- Explicar el flujo IDD actual y publicar la auditoría estática de diez proyectos con sus límites (idd-flujo-auditoria)
+- **Flujo IDD documentado** (idd-flujo-auditoria). Los README en inglés y español explican con un ejemplo cómo empezar y seguir un cambio, qué decide el usuario, qué verifica el CLI y cómo usar `auto` y la delegación, y enlazan la auditoría estática en `docs/analysis`. El manual web refleja el flujo, las pausas, la delegación y las excepciones reales.
 
 ### Fixed
-- Evitar que los hooks del plugin de OpenCode abran una ventana de consola en Windows (ocultar-ventana-hooks-opencode)
+- **Ventana de consola en OpenCode** (ocultar-ventana-hooks-opencode). El plugin generado para OpenCode ejecuta `ospec-hooks` con `windowsHide: true`, de modo que Windows no abre una ventana de consola en cada hook. La opción se genera desde la fuente única y se refleja en el fixture golden.
+
+**Verificación directa**: `node scripts/check.js` (5726 tests pasando, 0 fallos y 16 omitidos).
 
 ## [2.227.0] - 2026-12-22
 
