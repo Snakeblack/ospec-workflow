@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.228.1] - 2026-12-23
+
 ### Fixed
-- Corregir fricciones restantes de Windows en la resolucion de Claude en WSL, el cierre del arbol de procesos, el manejo de CRLF, snapshotTree y la ocultacion de ventanas de procesos hijjos (fricciones-windows-runtime)
+- **Fricciones de Windows** (fricciones-windows-runtime). En WSL se detecta `claude.exe` interop y se descarta en favor de un binario nativo. En Windows se mata el arbol de procesos con `taskkill` al forzar `SIGKILL`, las transcripciones y las peticiones de parada se escriben sin seguir enlaces simbolicos, y los spawns de Node y Go ocultan ventanas de consola. `snapshotTree` tolera un gitignore que ignore `idd/`, se normalizan lineas CRLF en los parsers y el guard de Cursor ejecuta el hook sin shell.
+
+**Verificación directa**: `node scripts/check.js` (5693 tests pasando, 0 fallos y 59 omitidos).
 
 ## [2.228.0] - 2026-12-23
 
