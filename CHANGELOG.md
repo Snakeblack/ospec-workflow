@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Explicar el flujo IDD actual y publicar la auditoría estática de diez proyectos con sus límites (idd-flujo-auditoria)
 
+### Fixed
+- Evitar que los hooks del plugin de OpenCode abran una ventana de consola en Windows (ocultar-ventana-hooks-opencode)
+
 ## [2.227.0] - 2026-12-22
 
 ### Added

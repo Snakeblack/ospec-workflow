@@ -48,6 +48,7 @@ function runHook(subcommand, payload, { cwd, env } = {}) {
     input: JSON.stringify(payload),
     encoding: "utf8",
     shell: false,
+    windowsHide: true,
   };
   // Pin the child to the session workspace: the binary resolves relative bundle
   // paths and the git collaboration guard against its process cwd, which for a
