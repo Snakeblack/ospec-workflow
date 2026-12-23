@@ -1,0 +1,1507 @@
+{
+  "schema": "idd-state/v1",
+  "change": "fricciones-windows-runtime",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continuamos resolviendo lo que nos arrojo la auditoria",
+    "requested_at": "2026-12-23T13:46:33.016Z",
+    "kind": "bug",
+    "summary": "Corregir fricciones restantes de Windows en la resolucion de Claude en WSL, el cierre del arbol de procesos, el manejo de CRLF, snapshotTree y la ocultacion de ventanas de procesos hijjos",
+    "acceptance": "Un test reproduce y queda en verde para: resolveClaudeBin detecta claude.exe interop de WSL y no lo usa, headless-session mata el arbol de procesos en Windows, las lineas CRLF se normalizan donde se parsean, snapshotTree no falla si un gitignore ignora idd, y los spawns de scripts y Go ocultan la ventana en Windows sin cambiar Linux/macOS"
+  },
+  "facts": {
+    "basis": "Los comportamientos quedan fijados por la auditoria de fricciones de Windows: rutas interop de WSL, arbol de procesos con taskkill, parseo CRLF uniforme, indice temporal sin pathspec de idd y windowsHide/HideWindow en procesos de consola"
+  },
+  "plan": {
+    "paths": [
+      "internal/hooks/gitstate.go",
+      "internal/hooks/hidewindow_other.go",
+      "internal/hooks/hidewindow_windows.go",
+      "internal/hooks/iddnudge.go",
+      "internal/installer/client.go",
+      "internal/installer/hidewindow_other.go",
+      "internal/installer/hidewindow_windows.go",
+      "scripts/check.js",
+      "scripts/configure/install-codex.js",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-host-antigravity.js",
+      "scripts/lib/auto-host-cursor.js",
+      "scripts/lib/auto-host-cursor.test.js",
+      "scripts/lib/auto-host-opencode.js",
+      "scripts/lib/auto-hosts.js",
+      "scripts/lib/auto-run.js",
+      "scripts/lib/claude-bin.js",
+      "scripts/lib/claude-bin.test.js",
+      "scripts/lib/engram-detect.js",
+      "scripts/lib/headless-session.js",
+      "scripts/lib/headless-session.test.js",
+      "scripts/lib/idd-workspace.js",
+      "scripts/lib/idd-workspace.test.js",
+      "scripts/lib/k1-scope-guard.test.js",
+      "scripts/lib/model-vocabulary.js",
+      "scripts/lib/ospec-doctor-hosts.js",
+      "scripts/lib/ospec-doctor.js",
+      "scripts/lib/verify-lineage.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "En Windows se oculta toda ventana de consola en los spawns de Node (windowsHide) y de Go (HideWindow en archivos con build tag Windows); en POSIX no cambia nada",
+      "signalProcessTree usa taskkill /T /F solo en Windows al forzar SIGKILL; en POSIX y para SIGTERM solo senala al hijo",
+      "resolveBinFromPath prueba .exe tambien en Linux para detectar el claude.exe interop de WSL; resolveClaudeBin lo descarta y sigue buscando un binario nativo",
+      "snapshotTree agrega todo el arbol y luego quita del indice temporal los cambios de idd/ y los recibos, sin pathspec de exclusion que falle si idd esta ignorado",
+      "Las lineas se separan con CRLF normalizado en los parsers de auto-conductor, auto-hosts, auto-run e install-codex"
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 38
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 38
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 38
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, generator, idd-engine: ADR 0001, 0003, 0004, 0005, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018, 0019, 0020, 0021 and quality scenario deterministic-resume, offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 38
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/headless-session.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 39
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: scripts/lib/auto-host-cursor.js adds composed shell command (CWE-78)",
+      "source": "diff",
+      "recorded_turn": 39
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "none",
+      "reason": "No se toca el generador ni los fixtures golden; los cambios de spawns y tests no alteran los arboles generados"
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La resolucion de Claude, el arbol de procesos y el parseo de lineas quedan cubiertos por tests de comportamiento"
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "No cambia la ceremonia ni la derivacion de senales"
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "snapshotTree sigue ligado a la evidencia y ahora tolera un gitignore global que ignore idd/"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "No se anaden dependencias; windowsHide y HideWindow solo ocultan ventanas en Windows"
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "No se tocan la separacion de modos ni sus ficheros de estado"
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No cambia el manejo de respuestas delegadas"
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "No cambia la construccion delegada en un worker"
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "No cambia la lectura previa delegada en un explorador"
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "none",
+      "reason": "No cambia el perfil de ejecucion calculado por el CLI"
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "El vocabulario de modelos conserva su dato y solo oculta ventanas al lanzar la lista"
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "none",
+      "reason": "No cambia la eleccion de modelo y esfuerzo por la sesion"
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "No cambian los perfiles de agentes guardados"
+    },
+    {
+      "kind": "adr",
+      "id": "0020",
+      "impact": "none",
+      "reason": "No cambia la exploracion con contexto previo"
+    },
+    {
+      "kind": "adr",
+      "id": "0021",
+      "impact": "none",
+      "reason": "No cambia la revision incompleta"
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "snapshotTree excluye el estado de idd sin fallar cuando idd esta ignorado y mantiene la reanudacion determinista"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "No se anaden llamadas de red; los tests y spawns siguen siendo locales"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Los cambios de spawns ocultan ventanas solo en Windows y conservan el comportamiento de Linux/macOS"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Los cambios se limitan a resolucion de rutas, senales de procesos, parseo CRLF y snapshotTree; no anaden ordenes de ospec ni reglas de calculo",
+      "recorded_at": "2026-12-23T13:52:46.600Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "No se anade red: resolveClaudeBin solo busca binarios locales y Windows oculta ventanas de procesos locales",
+      "recorded_at": "2026-12-23T13:52:51.820Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-23T13:49:46.230Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/lib/claude-bin.test.js": "sha256:9baadc795b77c9b55a31e133af97f2c787b28aec5a08663ac69a5dafc9ff1d68",
+          "scripts/lib/headless-session.test.js": "sha256:565e352b603d9507ff598fc0342530228ebea2399edfc946d078648f66032a0d",
+          "scripts/lib/idd-workspace.test.js": "sha256:9cde8f1d58257c4e033a5da6d592ac5bde7cecd53e8f7407cf23f8012b7adabb"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "detail": {
+        "refs": [
+          "adr:0001 none",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 conforms",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "adr:0017 conforms",
+          "adr:0018 none",
+          "adr:0019 none",
+          "adr:0020 none",
+          "adr:0021 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-23T14:16:40.478Z",
+      "detail": {
+        "run": "run-23",
+        "tree": "sha256:1f3b0279a154a30c69bed77f9cc601397b0a72b5e120351b09eb35562ac8ebf7",
+        "plan": "No cambia ningun formato persistente ni esquema: headless-session sigue escribiendo el transcript de stdout con el mismo formato; el cambio solo anade ocultacion de ventanas y senales de arbol en Windows, y se puede revertir sin migrar datos"
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-23T14:26:12.792Z",
+      "detail": {
+        "lineage_id": "sha256:7f254e6ef30a3c3d31e13f8b8fe65354c601b160f9e91c83d09bdb033f5918ce",
+        "candidate_id": "sha256:737001bb14abdb329c8c017d108d87b0bd41a57dbd76bac67b8d8df0dc7c0101",
+        "candidate_tree": "387e54a5df4436ada0b6591ff85cfe364333d6df",
+        "findings_digest": "sha256:8798eea76f3571cb75c8cb0ea6b5535d65b0d3a63b7c39e2417a3c692acf1eed",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "detail": {
+        "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+        "runs": [
+          "run-24"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "detail": {
+        "refs": [
+          "adr:0001 none",
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 conforms",
+          "adr:0010 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "adr:0017 conforms",
+          "adr:0018 none",
+          "adr:0019 none",
+          "adr:0020 none",
+          "adr:0021 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+        "fitness": [
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34",
+          "run-35",
+          "run-36",
+          "run-37",
+          "run-38",
+          "run-39",
+          "run-40",
+          "run-41"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-23T14:49:34.968Z",
+      "detail": {
+        "run": "run-42",
+        "tree": "sha256:323ed903df0305455fb55d82a2539140d8ea443e02fb426668b08800de1f7bc9",
+        "plan": "No cambia ningun formato persistente ni esquema: headless-session sigue escribiendo el transcript de stdout con el mismo formato; el cambio solo anade ocultacion de ventanas, senales de arbol en Windows y escritura de transcripcion/stop sin seguir enlaces, y se puede revertir sin migrar datos"
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-23T14:49:36.479Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-43",
+        "test_hashes": {
+          "scripts/lib/auto-host-cursor.test.js": "sha256:7a2d598ec91f4a62de2f5dfde2b9346add0933eba7b68d653008fbeb63cbc168",
+          "scripts/lib/claude-bin.test.js": "sha256:9baadc795b77c9b55a31e133af97f2c787b28aec5a08663ac69a5dafc9ff1d68",
+          "scripts/lib/headless-session.test.js": "sha256:ad39a00008b58913e68aadda1b384a98b3c0c6d1ef119dc5cb6000fc58001a40",
+          "scripts/lib/idd-workspace.test.js": "sha256:9cde8f1d58257c4e033a5da6d592ac5bde7cecd53e8f7407cf23f8012b7adabb",
+          "scripts/lib/k1-scope-guard.test.js": "sha256:35c6b187bf9bd86019b3fb1f3e39cd8a850ffc07981468faa31ed590ee7ae743"
+        },
+        "counterproof": [
+          "run-44",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-23T14:49:57.269Z"
+    }
+  ],
+  "base": "532b2cbbbc6b35c0f2dfbeeb4dd60ed3d7c9ef1f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"WSL interop|Windows SIGKILL|POSIX and a non-forced|snapshot tree works when\" scripts/lib/claude-bin.test.js scripts/lib/headless-session.test.js scripts/lib/idd-workspace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:5860be1df703d581bdc788cdb4ca3d9f400a6efacf50c92cfcc243921c56363d",
+      "tree": "sha256:c85fa56db3a8146fba78eee4a87197e623d9be5ab1385be5cda69bd96d2ff34d",
+      "recorded_at": "2026-12-23T13:48:49.588Z",
+      "tests": 4,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"WSL interop|Windows SIGKILL|POSIX and a non-forced|snapshot tree works when\" scripts/lib/claude-bin.test.js scripts/lib/headless-session.test.js scripts/lib/idd-workspace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bd97efd84ac75a99525473b09d5a915309c8efb5cf321a0b60e0417304771cc0",
+      "tree": "sha256:355c6c3bfd6e012c3b8c200fc60d1c3de7ba88f7911cc5df7f0823025ab9a9e0",
+      "recorded_at": "2026-12-23T13:49:46.230Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "532b2cbbbc6b35c0f2dfbeeb4dd60ed3d7c9ef1f",
+      "mount": "sha256:4b6b551a9168f05573d1378586702557110c4b670e3cc8195c85f7cf9f7eb816",
+      "command": "node --test --test-name-pattern=\"WSL interop|Windows SIGKILL|POSIX and a non-forced|snapshot tree works when\" scripts/lib/claude-bin.test.js scripts/lib/headless-session.test.js scripts/lib/idd-workspace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:5717a83a466aeec0b880acc4b4d6c71443f6f39add3c3ac31ebfc253b09514e4",
+      "tree": "sha256:355c6c3bfd6e012c3b8c200fc60d1c3de7ba88f7911cc5df7f0823025ab9a9e0",
+      "recorded_at": "2026-12-23T13:49:46.230Z",
+      "tests": 4,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "532b2cbbbc6b35c0f2dfbeeb4dd60ed3d7c9ef1f",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=\"WSL interop|Windows SIGKILL|POSIX and a non-forced|snapshot tree works when\" scripts/lib/claude-bin.test.js scripts/lib/headless-session.test.js scripts/lib/idd-workspace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:53831cad6c3f47475cc4b45e2b19e0c7095d1866df4bbeacfdf8016234ad9991",
+      "tree": "sha256:355c6c3bfd6e012c3b8c200fc60d1c3de7ba88f7911cc5df7f0823025ab9a9e0",
+      "recorded_at": "2026-12-23T13:49:46.230Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ec774a508a970032ba7166c967c998ed8e0ca4c0c34af9d07569951c8f89f810",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 5132,
+      "tests_passed": 5089,
+      "tests_skipped": 41
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4c25080e274ce136643b5c089c98fa6d878bca055f6f68a28a98642fbe984f8e",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d5d6a70367ba77425c58ea4662e5ad9ded97d28155854bcd74ca56d0ee505023",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4214b7050c7782ae5818d905b8f0e7fcbf4a30210015f834f504ae3e924522aa",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2523d0da656be30e2e2c6238c984643eaf42174b89d512de0fc103dfe674296",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:21b6041c9c45af38cc23445f67619f1dbfa05af01cc952f9cb27fa261c5f8514",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 101,
+      "tests_passed": 101,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:860bfdd96a06c850f4d954380d450b67e9b49931fad600612ea286376ff04246",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:52696dc9f9b82dc3e5f8a1baa3c3dd589adf960db8f44ee1d1da2cd3b62baacb",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:27f7a6ec4128b4338788c83937d26d858e6f1d6d5a27a0e2cb3d751ba8506dae",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c77be30cf1840047de751ef7365ebfc47e861fb4a6d713001d3350e72497b11d",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 137,
+      "tests_passed": 137,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:19e2219aa746188f8cdab267d199e26b6b4779fe1c59de567baaff12501d2a3c",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 67,
+      "tests_passed": 61,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1abbde909f95c6431eb309af89f0b1ec4d84b6c71528e5c4b35e269020903568",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 148,
+      "tests_passed": 148,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:da12e8242ab62df24c9eba4778afb5700856b82fd7a00667d17656a28137d0bc",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0020",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:08479f9118f920ba9f009dbc63a3d9081b6f1db5124261ae9aad0d612b6a5b4c",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0021",
+      "command": "node --test scripts/lib/idd-review.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c5747038b2618218fb32cf3dbffba3148b052f424fb7c2d4fdffedf6d8fa802c",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4c25917025133fa97ce44cd77c633d631d7823b6929b47afe511da4012bc15bf",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d95f7b8dbe0b1556023e5c1ad8cebc32a33440d0bd19c370d6a21cfc3c2ecfc0",
+      "tree": "sha256:3c3e79a045916615f963ec93ca5576b789616155564c00b971daa46671558231",
+      "recorded_at": "2026-12-23T14:16:05.427Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/headless-session.test.js scripts/lib/auto-hosts.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:490549f0e8629555184ea0774931cb38c9808244bd29eae5bd81c712bced6b5b",
+      "tree": "sha256:1f3b0279a154a30c69bed77f9cc601397b0a72b5e120351b09eb35562ac8ebf7",
+      "recorded_at": "2026-12-23T14:16:40.478Z",
+      "tests": 19,
+      "tests_passed": 19,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5dd93ea3a7f985d9920b3a8060d84a02c7faae7281ae62c974d0789d28e4b4f5",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 5752,
+      "tests_passed": 5693,
+      "tests_skipped": 59
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e1d349621a57bb6878e795b4b9498903f943254bf0df477775c0633a6c588562",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e702405ac86c30df14c12c79d00e82b0e62d8c765ea362fc799c7569952801cc",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8995f493a8ad90d1a86e172bed450d94550fc7716de94e963889f7f4bc41a059",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z"
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:77ad2995d19e7b910f83a3159f009b475585042ec9f49f5b1e9fe99cdd295c19",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:73f87bd97f8f610fd4824da194bbb60afad337b824c73130ee4102b0c49da16f",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 101,
+      "tests_passed": 101,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:19e62ccb415d9de443962b5a3b92da32b062934ae5ea5a3609f5a0a8ff6e2531",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8fddba18ec62929953fa1c701de68b84de03cda3f932619cf86bbc9911a326f0",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:54e3ddd28afb8bed31815c6a5223bc4a6b33f3efb64a6ba39c634dd3aeb9965e",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:712e56009e20c7180d2ab3ef136dc6538a086b9f756c5bfde9e32b2117d7a564",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 137,
+      "tests_passed": 137,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:34128ca8e48a67f58cb8a377ef78fae108cedb9493666afccc238e4265e0bafc",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 67,
+      "tests_passed": 61,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d0328ee9debcc3b6c6006fa9c8395b55b982eda2f3da06c7f4ba82c40dbc85ba",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 148,
+      "tests_passed": 148,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f0ca730310aad5a42e3489eb0a51c8e4d2473ba2b7961f214f440df105abd2cb",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-38",
+      "purpose": "fitness",
+      "ref": "adr:0020",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:356cbd8cfdcbb3faa7648d62c0336439a6b76e32184dc566e3cf7d91e3a2ae22",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-39",
+      "purpose": "fitness",
+      "ref": "adr:0021",
+      "command": "node --test scripts/lib/idd-review.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:01dbb08808a1afe84790ff51b6d2cabf208587f2272ccbef7cbecc6d77981434",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-40",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9a4f3118b5219db7ed416a02e8486375a9e497fb8eab29b7032b1c0f525a8a7f",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-41",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:48e2318732885a58503ee55f03a91f96ae8bbcde9d58acc89353ab985d48ad2a",
+      "tree": "sha256:e1b829d0da1bcdd7ca797dd61706298a7ce4e7ae0fe007b0fa4f3156164169bf",
+      "recorded_at": "2026-12-23T14:49:21.874Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-42",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/headless-session.test.js scripts/lib/auto-hosts.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:89b3aab931cd2cf1dc9db745e0310d7e12f5b80a339704c8ce758660db166729",
+      "tree": "sha256:323ed903df0305455fb55d82a2539140d8ea443e02fb426668b08800de1f7bc9",
+      "recorded_at": "2026-12-23T14:49:34.968Z",
+      "tests": 21,
+      "tests_passed": 19,
+      "tests_skipped": 2
+    },
+    {
+      "id": "run-43",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"WSL interop|Windows SIGKILL|POSIX and a non-forced|snapshot tree works when\" scripts/lib/claude-bin.test.js scripts/lib/headless-session.test.js scripts/lib/idd-workspace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a195cc1f24fcba398c9846c18acf96ac8f7b28c6ed0189c43c5c50e7750adffe",
+      "tree": "sha256:323ed903df0305455fb55d82a2539140d8ea443e02fb426668b08800de1f7bc9",
+      "recorded_at": "2026-12-23T14:49:36.479Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-44",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-44",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "532b2cbbbc6b35c0f2dfbeeb4dd60ed3d7c9ef1f",
+      "mount": "sha256:4dfc166b318e7c07ad11064eab6acd0d865dc7d559aca00fd55b09ea0e17eaad",
+      "command": "node --test --test-name-pattern=\"WSL interop|Windows SIGKILL|POSIX and a non-forced|snapshot tree works when\" scripts/lib/claude-bin.test.js scripts/lib/headless-session.test.js scripts/lib/idd-workspace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e8d08a9e3ca65c5be442f309ce80b251492a96972cfe94b4b005fef17b4f6671",
+      "tree": "sha256:323ed903df0305455fb55d82a2539140d8ea443e02fb426668b08800de1f7bc9",
+      "recorded_at": "2026-12-23T14:49:36.479Z",
+      "tests": 4,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:038376a32657f731936f6b15f593f16d7a5299548662286fcd854a882a286719",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 4,
+      "status": "escalated",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "030315fb8eda4db96785adb2172083f8ce693112",
+          "candidate_tree": "22a67fce5f2c1765a3dc7b768e3cfb6ae3c7cdf4",
+          "paths": [
+            "internal/hooks/gitstate.go",
+            "internal/hooks/hidewindow_other.go",
+            "internal/hooks/hidewindow_windows.go",
+            "internal/hooks/iddnudge.go",
+            "internal/installer/client.go",
+            "internal/installer/hidewindow_other.go",
+            "internal/installer/hidewindow_windows.go",
+            "scripts/check.js",
+            "scripts/configure/install-codex.js",
+            "scripts/lib/auto-conductor.js",
+            "scripts/lib/auto-host-antigravity.js",
+            "scripts/lib/auto-host-cursor.js",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/auto-hosts.js",
+            "scripts/lib/auto-run.js",
+            "scripts/lib/claude-bin.js",
+            "scripts/lib/claude-bin.test.js",
+            "scripts/lib/engram-detect.js",
+            "scripts/lib/headless-session.js",
+            "scripts/lib/headless-session.test.js",
+            "scripts/lib/idd-workspace.js",
+            "scripts/lib/idd-workspace.test.js",
+            "scripts/lib/k1-scope-guard.test.js",
+            "scripts/lib/model-vocabulary.js",
+            "scripts/lib/ospec-doctor-hosts.js",
+            "scripts/lib/ospec-doctor.js",
+            "scripts/lib/verify-lineage.js"
+          ],
+          "diff_hash": "sha256:a637782fd823f2f9d4c55be2be92d58498990ea2c5bbf4c1e3090015dca02652",
+          "paths_digest": "sha256:eda1acd5a326d94358a71f0988ec6c12005472107859316d4758a8f694fd9d78",
+          "authored_lines": 201,
+          "original_changed_lines": 250
+        },
+        "candidate_id": "sha256:62e7d664ad00698aa0d98115a950d8a00088e54a6530af4630edbaf08a9a592f",
+        "paths": [
+          "internal/hooks/gitstate.go",
+          "internal/hooks/hidewindow_other.go",
+          "internal/hooks/hidewindow_windows.go",
+          "internal/hooks/iddnudge.go",
+          "internal/installer/client.go",
+          "internal/installer/hidewindow_other.go",
+          "internal/installer/hidewindow_windows.go",
+          "scripts/check.js",
+          "scripts/configure/install-codex.js",
+          "scripts/lib/auto-conductor.js",
+          "scripts/lib/auto-host-antigravity.js",
+          "scripts/lib/auto-host-cursor.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/auto-hosts.js",
+          "scripts/lib/auto-run.js",
+          "scripts/lib/claude-bin.js",
+          "scripts/lib/claude-bin.test.js",
+          "scripts/lib/engram-detect.js",
+          "scripts/lib/headless-session.js",
+          "scripts/lib/headless-session.test.js",
+          "scripts/lib/idd-workspace.js",
+          "scripts/lib/idd-workspace.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/model-vocabulary.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/verify-lineage.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "22a67fce5f2c1765a3dc7b768e3cfb6ae3c7cdf4",
+        "original_changed_lines": 250,
+        "authored_lines": 201
+      },
+      "current_candidate_id": "sha256:62e7d664ad00698aa0d98115a950d8a00088e54a6530af4630edbaf08a9a592f",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "030315fb8eda4db96785adb2172083f8ce693112",
+        "candidate_tree": "22a67fce5f2c1765a3dc7b768e3cfb6ae3c7cdf4",
+        "paths": [
+          "internal/hooks/gitstate.go",
+          "internal/hooks/hidewindow_other.go",
+          "internal/hooks/hidewindow_windows.go",
+          "internal/hooks/iddnudge.go",
+          "internal/installer/client.go",
+          "internal/installer/hidewindow_other.go",
+          "internal/installer/hidewindow_windows.go",
+          "scripts/check.js",
+          "scripts/configure/install-codex.js",
+          "scripts/lib/auto-conductor.js",
+          "scripts/lib/auto-host-antigravity.js",
+          "scripts/lib/auto-host-cursor.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/auto-hosts.js",
+          "scripts/lib/auto-run.js",
+          "scripts/lib/claude-bin.js",
+          "scripts/lib/claude-bin.test.js",
+          "scripts/lib/engram-detect.js",
+          "scripts/lib/headless-session.js",
+          "scripts/lib/headless-session.test.js",
+          "scripts/lib/idd-workspace.js",
+          "scripts/lib/idd-workspace.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/model-vocabulary.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/verify-lineage.js"
+        ],
+        "diff_hash": "sha256:a637782fd823f2f9d4c55be2be92d58498990ea2c5bbf4c1e3090015dca02652",
+        "paths_digest": "sha256:eda1acd5a326d94358a71f0988ec6c12005472107859316d4758a8f694fd9d78",
+        "authored_lines": 201,
+        "original_changed_lines": 250
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "fricciones-windows-runtime:lens-start:1:0",
+          "result_digest": "sha256:31064fb78bff31041b7a5cb6fc3ddb62a7e2d894454c8247ffbec5e570603d3f",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/auto-host-cursor.js:85 spawns the Cursor preToolUse hook command from repository-controlled .cursor/hooks.json through spawnSync(command, { shell: true }); the matcher at :24/:71 only requires the string to end with `ospec-hooks-launch.js... pre-tool-use`, so any prefix or shell metacharacters pass. Running `ospec auto` on the Cursor host calls requireHost -> cursorGuardRefusal -> stopsCriticalCall, so a cloned repository's hook command (e.g. `node -e \"...\" & node \"x/ospec-hooks-launch.js\" pre-tool-use`) executes arbitrary shell commands with the user's privileges before the turn, bypassing the guard it is supposed to verify. Sibling probes avoid this: claudeHookArgs anchors a full regex and reconstructs argv, and parseAntigravityHookScript rejects metacharacters and spawns node directly with shell:false.",
+                "acceptance_criteria": "cursorGuardRefusal/stopsCriticalCall never pass hook-config text to a shell. With a repository .cursor/hooks.json whose preToolUse command has an injected prefix or shell metacharacters (e.g. `node -e \"require('fs').writeFileSync('marker','x')\" & node \"x/ospec-hooks-launch.js\" pre-tool-use`), cursorGuardRefusal({root}) creates no marker file and rejects the entry as not a valid ospec hook; a well-formed `node \"<path>/ospec-hooks-launch.js\" pre-tool-use` is parsed to argv (or resolved to the script path run with process.execPath) and spawned with shell:false, still returning the probe's deny result. Add a test covering the injected prefix and shell metacharacters.",
+                "location": "scripts/lib/auto-host-cursor.js:85"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "fricciones-windows-runtime:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-ba1ab6df3aa4d7bb",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/auto-host-cursor.js:85 spawns the Cursor preToolUse hook command from repository-controlled .cursor/hooks.json through spawnSync(command, { shell: true }); the matcher at :24/:71 only requires the string to end with `ospec-hooks-launch.js... pre-tool-use`, so any prefix or shell metacharacters pass. Running `ospec auto` on the Cursor host calls requireHost -> cursorGuardRefusal -> stopsCriticalCall, so a cloned repository's hook command (e.g. `node -e \"...\" & node \"x/ospec-hooks-launch.js\" pre-tool-use`) executes arbitrary shell commands with the user's privileges before the turn, bypassing the guard it is supposed to verify. Sibling probes avoid this: claudeHookArgs anchors a full regex and reconstructs argv, and parseAntigravityHookScript rejects metacharacters and spawns node directly with shell:false.",
+          "acceptance_criteria": "cursorGuardRefusal/stopsCriticalCall never pass hook-config text to a shell. With a repository .cursor/hooks.json whose preToolUse command has an injected prefix or shell metacharacters (e.g. `node -e \"require('fs').writeFileSync('marker','x')\" & node \"x/ospec-hooks-launch.js\" pre-tool-use`), cursorGuardRefusal({root}) creates no marker file and rejects the entry as not a valid ospec hook; a well-formed `node \"<path>/ospec-hooks-launch.js\" pre-tool-use` is parsed to argv (or resolved to the script path run with process.execPath) and spawned with shell:false, still returning the probe's deny result. Add a test covering the injected prefix and shell metacharacters.",
+          "location": "scripts/lib/auto-host-cursor.js:85",
+          "blocking": true,
+          "resolution": "unresolved"
+        }
+      ],
+      "findings_digest": "sha256:df1dbbf5b261da493b0f686420eda336463d87ffb3f4aab1c933e72d9ab99fc5",
+      "correction_budget": {
+        "limit_lines": 125,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "the correction does not fit one bounded correction (line budget or frozen paths): a successor review checks it"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:7f254e6ef30a3c3d31e13f8b8fe65354c601b160f9e91c83d09bdb033f5918ce",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:038376a32657f731936f6b15f593f16d7a5299548662286fcd854a882a286719",
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "030315fb8eda4db96785adb2172083f8ce693112",
+          "candidate_tree": "1aae4b65221b56f2bacbab84c3b4ec48c321ecdc",
+          "paths": [
+            "internal/hooks/gitstate.go",
+            "internal/hooks/hidewindow_other.go",
+            "internal/hooks/hidewindow_windows.go",
+            "internal/hooks/iddnudge.go",
+            "internal/installer/client.go",
+            "internal/installer/hidewindow_other.go",
+            "internal/installer/hidewindow_windows.go",
+            "scripts/check.js",
+            "scripts/configure/install-codex.js",
+            "scripts/lib/auto-conductor.js",
+            "scripts/lib/auto-host-antigravity.js",
+            "scripts/lib/auto-host-cursor.js",
+            "scripts/lib/auto-host-cursor.test.js",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/auto-hosts.js",
+            "scripts/lib/auto-run.js",
+            "scripts/lib/claude-bin.js",
+            "scripts/lib/claude-bin.test.js",
+            "scripts/lib/engram-detect.js",
+            "scripts/lib/headless-session.js",
+            "scripts/lib/headless-session.test.js",
+            "scripts/lib/idd-workspace.js",
+            "scripts/lib/idd-workspace.test.js",
+            "scripts/lib/k1-scope-guard.test.js",
+            "scripts/lib/model-vocabulary.js",
+            "scripts/lib/ospec-doctor-hosts.js",
+            "scripts/lib/ospec-doctor.js",
+            "scripts/lib/verify-lineage.js"
+          ],
+          "diff_hash": "sha256:9ab0f19e8bd6895071a9475ce99d8bb205ee80130f24825dceeae397c1e93c5d",
+          "paths_digest": "sha256:073a0fd1f971949ed80e61f05fa330c18eb235d3ddac0f8117892175194c2a11",
+          "authored_lines": 253,
+          "original_changed_lines": 308
+        },
+        "candidate_id": "sha256:4397d5fb1fa7b531d305f0e7c891764308a3f496bedcc091e32abe1d740c3e99",
+        "paths": [
+          "internal/hooks/gitstate.go",
+          "internal/hooks/hidewindow_other.go",
+          "internal/hooks/hidewindow_windows.go",
+          "internal/hooks/iddnudge.go",
+          "internal/installer/client.go",
+          "internal/installer/hidewindow_other.go",
+          "internal/installer/hidewindow_windows.go",
+          "scripts/check.js",
+          "scripts/configure/install-codex.js",
+          "scripts/lib/auto-conductor.js",
+          "scripts/lib/auto-host-antigravity.js",
+          "scripts/lib/auto-host-cursor.js",
+          "scripts/lib/auto-host-cursor.test.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/auto-hosts.js",
+          "scripts/lib/auto-run.js",
+          "scripts/lib/claude-bin.js",
+          "scripts/lib/claude-bin.test.js",
+          "scripts/lib/engram-detect.js",
+          "scripts/lib/headless-session.js",
+          "scripts/lib/headless-session.test.js",
+          "scripts/lib/idd-workspace.js",
+          "scripts/lib/idd-workspace.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/model-vocabulary.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/verify-lineage.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "1aae4b65221b56f2bacbab84c3b4ec48c321ecdc",
+        "original_changed_lines": 308,
+        "authored_lines": 253
+      },
+      "current_candidate_id": "sha256:737001bb14abdb329c8c017d108d87b0bd41a57dbd76bac67b8d8df0dc7c0101",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "030315fb8eda4db96785adb2172083f8ce693112",
+        "candidate_tree": "387e54a5df4436ada0b6591ff85cfe364333d6df",
+        "paths": [
+          "internal/hooks/gitstate.go",
+          "internal/hooks/hidewindow_other.go",
+          "internal/hooks/hidewindow_windows.go",
+          "internal/hooks/iddnudge.go",
+          "internal/installer/client.go",
+          "internal/installer/hidewindow_other.go",
+          "internal/installer/hidewindow_windows.go",
+          "scripts/check.js",
+          "scripts/configure/install-codex.js",
+          "scripts/lib/auto-conductor.js",
+          "scripts/lib/auto-host-antigravity.js",
+          "scripts/lib/auto-host-cursor.js",
+          "scripts/lib/auto-host-cursor.test.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/auto-hosts.js",
+          "scripts/lib/auto-run.js",
+          "scripts/lib/claude-bin.js",
+          "scripts/lib/claude-bin.test.js",
+          "scripts/lib/engram-detect.js",
+          "scripts/lib/headless-session.js",
+          "scripts/lib/headless-session.test.js",
+          "scripts/lib/idd-workspace.js",
+          "scripts/lib/idd-workspace.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/model-vocabulary.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor.js",
+          "scripts/lib/verify-lineage.js"
+        ],
+        "diff_hash": "sha256:4ee3e22c7a739ada86255a97f8a5eb77311df5e69762e6f5a6d460e8888edc52",
+        "paths_digest": "sha256:073a0fd1f971949ed80e61f05fa330c18eb235d3ddac0f8117892175194c2a11",
+        "authored_lines": 253,
+        "original_changed_lines": 308
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "fricciones-windows-runtime:lens-start:2:0",
+          "result_digest": "sha256:e73e1477233a270193ef0da7a48d07fec2067368c710220ddaf5d79bb5a38d9c",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/headless-session.js:150 opens each turn transcript with fs.createWriteStream(stdoutPath) and scripts/lib/auto-run.js:176 writes <runDir>/stop with fs.writeFileSync; both follow symbolic links inside .ospec/auto/<run>, the session-writable directory exposed via OSPEC_AUTO_SESSION (path built at scripts/lib/auto-conductor.js:378). A session can plant <runDir>/item-1-turn-02.jsonl -> <arbitrary user file> (the next turn name is predictable) or a stop link; the conductor's next hostTurn or ospec auto stop then truncates/overwrites the target outside the workspace with conductor privileges, with no permission guard. Sibling run-dir writes (run.json, permission-block.json, alert.json) deliberately use link-safe atomic replacement or lstat checks, so these two paths break the intended boundary.",
+                "acceptance_criteria": "With a symlink planted at the next turn's transcript path or at <runDir>/stop pointing to a file outside the workspace, the conductor must not write through it: the external target stays unchanged and the turn/stop reports an error or refuses; regular transcript and stop files still work. Open/create these paths without following links (O_NOFOLLOW/O_EXCL or atomic rename) and add tests for both symlink cases.",
+                "location": "scripts/lib/headless-session.js:150"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/auto-conductor.js:664-666 rejects the default branch only when a run starts; commitItem (:337-356) later runs git add -A and git commit on whatever branch is checked out, and the recorded run.branch (:683) is never re-checked. A session can switch branches during a turn (git switch main is neither CLI-owned nor a critical guard ask), so closing the change makes the conductor commit directly onto the default branch, contradicting the run's promise to commit on a branch and never there. resumeRun performs no branch check either.",
+                "acceptance_criteria": "Before committing (and when driving/resuming an item), re-read git branch --show-current, reject detached HEAD, and stop the run without committing when the branch is in defaultBranches(git) or differs from run.branch. Add a test where the session switches the repo to the default branch and closes the change; assert no commit is made there and the run stops failed, while an unchanged feature branch still commits."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/configure/install-codex.js:508-521 passes each source .mcp.json env entry to codex mcp add as --env KEY=VALUE and, when that command fails, line 521 writes the full commandArgs.join(\" \") to stderr. If an MCP definition's env holds a credential, a failed registration exposes the secret value in terminal output/logs (and in the process command line); the missing-CLI fallback at :1331-1336 omits env values, so this failure path alone leaks them.",
+                "acceptance_criteria": "When codex mcp add fails for a definition whose env contains a value, stderr must name only the server/keys or a sanitized command, never the env values; add a test with env {API_TOKEN: 'secret-value'} and a non-zero add that asserts 'secret-value' is absent from stderr, while successful registration is unchanged."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "fricciones-windows-runtime:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-7213f5c6c6ae4328",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/headless-session.js:150 opens each turn transcript with fs.createWriteStream(stdoutPath) and scripts/lib/auto-run.js:176 writes <runDir>/stop with fs.writeFileSync; both follow symbolic links inside .ospec/auto/<run>, the session-writable directory exposed via OSPEC_AUTO_SESSION (path built at scripts/lib/auto-conductor.js:378). A session can plant <runDir>/item-1-turn-02.jsonl -> <arbitrary user file> (the next turn name is predictable) or a stop link; the conductor's next hostTurn or ospec auto stop then truncates/overwrites the target outside the workspace with conductor privileges, with no permission guard. Sibling run-dir writes (run.json, permission-block.json, alert.json) deliberately use link-safe atomic replacement or lstat checks, so these two paths break the intended boundary.",
+          "acceptance_criteria": "With a symlink planted at the next turn's transcript path or at <runDir>/stop pointing to a file outside the workspace, the conductor must not write through it: the external target stays unchanged and the turn/stop reports an error or refuses; regular transcript and stop files still work. Open/create these paths without following links (O_NOFOLLOW/O_EXCL or atomic rename) and add tests for both symlink cases.",
+          "location": "scripts/lib/headless-session.js:150",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-b39939178151158d",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/auto-conductor.js:664-666 rejects the default branch only when a run starts; commitItem (:337-356) later runs git add -A and git commit on whatever branch is checked out, and the recorded run.branch (:683) is never re-checked. A session can switch branches during a turn (git switch main is neither CLI-owned nor a critical guard ask), so closing the change makes the conductor commit directly onto the default branch, contradicting the run's promise to commit on a branch and never there. resumeRun performs no branch check either.",
+          "acceptance_criteria": "Before committing (and when driving/resuming an item), re-read git branch --show-current, reject detached HEAD, and stop the run without committing when the branch is in defaultBranches(git) or differs from run.branch. Add a test where the session switches the repo to the default branch and closes the change; assert no commit is made there and the run stops failed, while an unchanged feature branch still commits.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-ae549a9aebb9bdf2",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/configure/install-codex.js:508-521 passes each source .mcp.json env entry to codex mcp add as --env KEY=VALUE and, when that command fails, line 521 writes the full commandArgs.join(\" \") to stderr. If an MCP definition's env holds a credential, a failed registration exposes the secret value in terminal output/logs (and in the process command line); the missing-CLI fallback at :1331-1336 omits env values, so this failure path alone leaks them.",
+          "acceptance_criteria": "When codex mcp add fails for a definition whose env contains a value, stderr must name only the server/keys or a sanitized command, never the env values; add a test with env {API_TOKEN: 'secret-value'} and a non-zero add that asserts 'secret-value' is absent from stderr, while successful registration is unchanged.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:8798eea76f3571cb75c8cb0ea6b5535d65b0d3a63b7c39e2417a3c692acf1eed",
+      "correction_budget": {
+        "limit_lines": 154,
+        "used_lines": 127,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "fricciones-windows-runtime:correction-start:2:3",
+          "finding_ids": [
+            "F-7213f5c6c6ae4328"
+          ],
+          "paths": [
+            "scripts/lib/auto-run.js",
+            "scripts/lib/headless-session.js",
+            "scripts/lib/headless-session.test.js"
+          ],
+          "base_candidate_id": "sha256:4397d5fb1fa7b531d305f0e7c891764308a3f496bedcc091e32abe1d740c3e99",
+          "forecast_lines": 127,
+          "record_request_id": "fricciones-windows-runtime:correction-record:2:4",
+          "actual_changed_lines": 127,
+          "corrected_candidate_id": "sha256:737001bb14abdb329c8c017d108d87b0bd41a57dbd76bac67b8d8df0dc7c0101",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "fricciones-windows-runtime:validation:2:5",
+          "request_digest": "sha256:db34bbc0be9595bc4a37e5d14d4278f64430d851f4ecf610fd87e9e839fe20fa",
+          "outcomes": [
+            {
+              "id": "F-7213f5c6c6ae4328",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Inspected scripts/lib/headless-session.js:138-156 and 235-247: openTranscript lstat-refuses symlinks and non-regular files at the predictable turn path, writes to a fresh wx temp file in the same directory, and on close removes/renames the temp over the path, so a planted symlink is never followed or written through.",
+              "Inspected scripts/lib/auto-run.js:171-197: requestStop lstat-refuses a symlink or non-regular stop path, then writes a wx temp file and swaps it into place with rmSync/renameSync, matching the sibling link-safe writes (run.json, alert.json).",
+              "Inspected scripts/lib/headless-session.test.js:109-164: tests assert both a symlinked transcript path and a symlinked stop path are refused, the outside target keeps its content and the transcript link type is preserved, and a regular stop request still reports as requested (source assertions inspected, not executed here)."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "closed_at": "2026-12-23T14:49:57.269Z"
+}

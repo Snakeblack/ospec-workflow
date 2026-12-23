@@ -584,6 +584,21 @@ test("a snapshot tree holds tracked and untracked files, idd/config.yaml among t
   assert.strictEqual(snapshotTree(root), tree, "the same working tree gives the same tree");
 });
 
+test("a snapshot tree works when a gitignore ignores idd", (t) => {
+  const root = gitRepo(t);
+  write(root, "src/app.js", "one\n");
+  write(root, "idd/config.yaml", "strict_tdd: false\n");
+  commitAll(root, "base");
+  write(root, ".git/info/exclude", "idd/\n");
+  write(root, "src/new.js", "fresh\n");
+  write(root, "idd/fix/state.yaml", "{}\n");
+
+  const tree = snapshotTree(root);
+  const blobs = treeBlobs(root, tree);
+  assert.ok(blobs.has("src/new.js"));
+  assert.ok(!blobs.has("idd/fix/state.yaml"), "the change state stays out of the snapshot");
+});
+
 // ---------------------------------------------------------------------------
 // Architecture references and new ADRs (E3.1, REQ-idd-020)
 // ---------------------------------------------------------------------------

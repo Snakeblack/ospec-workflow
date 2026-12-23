@@ -168,7 +168,7 @@ function dependencies(root, deps) {
   };
 }
 
-const lines = (output) => output.split("\n").map((line) => line.trimEnd()).filter(Boolean);
+const lines = (output) => output.split(/\r?\n/).map((line) => line.trimEnd()).filter(Boolean);
 
 function treeStatus(git) {
   const status = git(["status", "--porcelain", "--untracked-files=all"]);
@@ -345,7 +345,7 @@ async function commitItem(root, run, item, archive, deps) {
     const added = deps.git(["add", "-A"]);
     const committed = added.status === 0 ? deps.git(["commit", "-q", ...message]) : added;
     if (committed.status !== 0) {
-      return { failed: (committed.stderr || committed.stdout).trim().split("\n").slice(-5).join(" ") || "git commit failed" };
+      return { failed: (committed.stderr || committed.stdout).trim().split(/\r?\n/).slice(-5).join(" ") || "git commit failed" };
     }
     item.commit = deps.git(["rev-parse", "HEAD"]).stdout.trim();
   }

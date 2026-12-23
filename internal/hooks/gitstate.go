@@ -20,6 +20,7 @@ var gitRunner gitRunnerFn = defaultGitRunner
 // defaultGitRunner executes git with a timeout derived from the context.
 func defaultGitRunner(ctx context.Context, args []string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
+	hideCommandWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err

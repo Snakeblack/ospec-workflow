@@ -73,7 +73,7 @@ function stopsProbe(denies, matches = (request) => request.input.command === PRO
       if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 * 1024) return false;
       text = fs.readFileSync(fd, "utf8");
     } finally { fs.closeSync(fd); }
-    return text.split("\n").some((line) => {
+    return text.split(/\r?\n/).some((line) => {
       try {
         return matches(JSON.parse(line));
       } catch {
@@ -170,6 +170,7 @@ function createClaudeHost({ model = null, effort = null, baseEnv = process.env, 
       const result = childProcess.spawnSync("node", [launcher, ...args], {
         cwd: root, input, encoding: "utf8", timeout, killSignal: "SIGKILL",
         env: sessionEnv(baseEnv, { ...marks, CLAUDE_PLUGIN_ROOT: installPath }),
+        windowsHide: true,
       });
       if (result.error || result.signal || result.status !== 0 || result.stderr.includes("[ospec error]")) return false;
       const answer = JSON.parse(result.stdout)?.hookSpecificOutput;

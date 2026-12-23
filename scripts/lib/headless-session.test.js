@@ -2,8 +2,12 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
-const { addUsage, emptyUsage, summarizeTurn, tokenTotal } = require("./headless-session.js");
+const { requestStop, stopRequested } = require("./auto-run.js");
+const { addUsage, emptyUsage, runProcess, signalProcessTree, summarizeTurn, tokenTotal } = require("./headless-session.js");
 
 const result = {
   type: "result",
@@ -71,4 +75,90 @@ test("[REQ-idd-031] a result of error_max_budget_usd means --max-budget-usd ende
 test("addUsage adds field by field", () => {
   assert.deepEqual(addUsage({ input: 1, output: 2, cache_read: 3, cache_creation: 4 }, { input: 1, output: 1, cache_read: 1, cache_creation: 1 }),
     { input: 2, output: 3, cache_read: 4, cache_creation: 5 });
+});
+
+test("[REQ-idd-031] on Windows SIGKILL kills the whole process tree with taskkill hidden", () => {
+  const calls = [];
+  const child = { pid: 4242, kill: (signal) => { calls.push(["kill", signal]); return true; } };
+  const taskkill = (command, args, options) => {
+    calls.push(["taskkill", command, args, options]);
+    return { status: 0 };
+  };
+
+  signalProcessTree(child, "SIGKILL", { platform: "win32", taskkill });
+
+  assert.deepEqual(calls, [
+    ["taskkill", "taskkill", ["/pid", "4242", "/t", "/f"], { stdio: "ignore", windowsHide: true }],
+    ["kill", "SIGKILL"],
+  ]);
+});
+
+test("POSIX and a non-forced Windows signal only signal the child", () => {
+  for (const { platform, signal } of [
+    { platform: "linux", signal: "SIGKILL" },
+    { platform: "darwin", signal: "SIGKILL" },
+    { platform: "win32", signal: "SIGTERM" },
+  ]) {
+    const calls = [];
+    const child = { pid: 4242, kill: (value) => { calls.push(["kill", value]); return true; } };
+    signalProcessTree(child, signal, { platform, taskkill: () => assert.fail("taskkill must not run") });
+    assert.deepEqual(calls, [["kill", signal]], `${platform} ${signal}`);
+  }
+});
+
+test("[REQ-idd-031] a transcript path that is a symbolic link is refused and the link target stays intact", async (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-transcript-link-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const outside = path.join(base, "outside.txt");
+  fs.writeFileSync(outside, "keep\n");
+  const transcript = path.join(base, "item-1-turn-01.jsonl");
+  try {
+    fs.symlinkSync(outside, transcript, "file");
+  } catch (error) {
+    if (process.platform === "win32" && (error.code === "EPERM" || error.code === "EACCES")) {
+      t.skip("symbolic links require Developer Mode or administrator privileges on Windows");
+      return;
+    }
+    throw error;
+  }
+
+  await assert.rejects(
+    runProcess({
+      executable: process.execPath,
+      args: ["-e", "process.stdout.write('new transcript\\n')"],
+      cwd: base,
+      env: process.env,
+      input: "",
+      stdoutPath: transcript,
+      timeoutMs: 10000,
+    }),
+    /symbolic link/,
+  );
+  assert.equal(fs.readFileSync(outside, "utf8"), "keep\n");
+  assert.equal(fs.lstatSync(transcript).isSymbolicLink(), true);
+});
+
+test("[REQ-idd-031] a stop request never writes through a symbolic link and regular stop requests still work", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-stop-link-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const outside = path.join(root, "outside.txt");
+  fs.writeFileSync(outside, "keep\n");
+  const dir = path.join(root, ".ospec", "auto", "auto-1");
+  fs.mkdirSync(dir, { recursive: true });
+  const stop = path.join(dir, "stop");
+  try {
+    fs.symlinkSync(outside, stop, "file");
+  } catch (error) {
+    if (process.platform === "win32" && (error.code === "EPERM" || error.code === "EACCES")) {
+      t.skip("symbolic links require Developer Mode or administrator privileges on Windows");
+      return;
+    }
+    throw error;
+  }
+
+  assert.throws(() => requestStop(root, "auto-1"), /symbolic link/);
+  assert.equal(fs.readFileSync(outside, "utf8"), "keep\n");
+  fs.rmSync(stop, { force: true });
+  requestStop(root, "auto-1");
+  assert.equal(stopRequested(root, "auto-1"), true);
 });

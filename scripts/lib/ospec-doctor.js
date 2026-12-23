@@ -90,7 +90,7 @@ function listDirs(dir) {
 }
 
 function defaultSpawn(bin, args, options = {}) {
-  return spawnSync(bin, args, { encoding: "utf8", shell: false, ...options });
+  return spawnSync(bin, args, { encoding: "utf8", shell: false, windowsHide: true, ...options });
 }
 
 // The version of the plugin or checkout the running CLI belongs to.
@@ -162,7 +162,7 @@ function resolveClaudeCli({ spawn, env, platform }) {
     }
   }
   for (const bin of candidates) {
-    const result = spawn(bin, ["--version"], { timeout: 10000 }) || {};
+    const result = spawn(bin, ["--version"], { timeout: 10000, windowsHide: true }) || {};
     if (!result.error && result.status === 0) {
       const match = /(\d+)\.(\d+)\.(\d+)/.exec(result.stdout || "");
       return { bin, version: match ? match.slice(1).map(Number) : null };
@@ -222,6 +222,7 @@ function claudeHookProbe(launcher, entry, { spawn, env, execPath }, add) {
     env: { ...env, OSPEC_TARGET: "" },
     timeout: HOOK_PROBE_TIMEOUT_MS,
     killSignal: "SIGKILL",
+    windowsHide: true,
   };
   // Only replay the two commands we ship. Never evaluate manifest text in a shell.
   const command = claudeHookArgs(entry);
@@ -583,7 +584,7 @@ function resolveCodexBin({ spawn, env, platform, execPath }) {
   }
   for (const bin of candidates) {
     const [command, prefix] = typeof bin === "string" ? [bin, []] : [bin.command, bin.args];
-    const result = spawn(command, [...prefix, "--version"], { timeout: 10000 }) || {};
+    const result = spawn(command, [...prefix, "--version"], { timeout: 10000, windowsHide: true }) || {};
     if (!result.error && result.status === 0) return bin;
   }
   return null;
@@ -852,7 +853,7 @@ function strictTddCheck(root, hooks, add) {
 // untracks what a commit already holds, so tracked files are named first.
 function sessionDirCheck(root, spawn, add) {
   if (!fs.existsSync(path.join(root, ".ospec"))) return;
-  const tracked = spawn("git", ["ls-files", "--", ".ospec"], { cwd: root, timeout: 10000 }) || {};
+  const tracked = spawn("git", ["ls-files", "--", ".ospec"], { cwd: root, timeout: 10000, windowsHide: true }) || {};
   if (tracked.error || tracked.status !== 0) return; // not a git work tree
   if (String(tracked.stdout || "").trim() !== "") {
     add({
@@ -863,7 +864,7 @@ function sessionDirCheck(root, spawn, add) {
     });
     return;
   }
-  const result = spawn("git", ["check-ignore", "-q", ".ospec/session/latest.md"], { cwd: root, timeout: 10000 }) || {};
+  const result = spawn("git", ["check-ignore", "-q", ".ospec/session/latest.md"], { cwd: root, timeout: 10000, windowsHide: true }) || {};
   if (result.error || (result.status !== 0 && result.status !== 1)) return;
   add(result.status === 0
     ? { id: "session-dir", status: "ok" }

@@ -6,6 +6,7 @@
 // `stop` and `resume` read the last step it took. A delegated answer is
 // recorded only while its run is registered here as running (REQ-idd-030).
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -172,8 +173,27 @@ function stopPath(root, id) {
 }
 
 function requestStop(root, id) {
+  const target = stopPath(root, id);
+  const existing = fs.lstatSync(target, { throwIfNoEntry: false });
+  if (existing?.isSymbolicLink()) {
+    const error = new Error(`the stop request path is a symbolic link: ${target}`);
+    error.code = "ELOOP";
+    throw error;
+  }
+  if (existing && !existing.isFile()) {
+    const error = new Error(`the stop request path is not a regular file: ${target}`);
+    error.code = existing.isDirectory() ? "EISDIR" : "EINVAL";
+    throw error;
+  }
   mkdirOspec(runDir(root, id));
-  fs.writeFileSync(stopPath(root, id), `${new Date().toISOString()}\n`);
+  const temp = `${target}.${process.pid}-${crypto.randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(temp, `${new Date().toISOString()}\n`, { flag: "wx" });
+    fs.rmSync(target, { force: true });
+    fs.renameSync(temp, target);
+  } finally {
+    fs.rmSync(temp, { force: true });
+  }
 }
 
 function stopRequested(root, id) {
@@ -201,7 +221,7 @@ function permissionRequests(root, id) {
     return [];
   }
   const requests = [];
-  for (const line of text.split("\n")) {
+  for (const line of text.split(/\r?\n/)) {
     let request;
     try {
       request = JSON.parse(line);

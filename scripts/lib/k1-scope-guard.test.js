@@ -352,6 +352,7 @@ const SUCCESSOR_K2_EXACT = new Set([
   "scripts/lib/auto-run.js",
   "scripts/lib/auto-run.test.js",
   "scripts/lib/claude-bin.js",
+  "scripts/lib/claude-bin.test.js",
   "scripts/lib/headless-session.js",
   "scripts/lib/headless-session.test.js",
   // E1.109 execution-mode-choice: the queue of the roadmap that next and

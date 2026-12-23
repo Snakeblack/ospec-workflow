@@ -9,7 +9,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 
 const { resolveClaudeBin } = require("./claude-bin.js");
 
@@ -120,9 +120,46 @@ function resolveClaudeExecutable(bin = resolveClaudeBin()) {
  * ends without its close, its pipes released. `spawn` and `timers` stand in
  * for Node's, so a test drives a simulated process on a simulated clock.
  */
-function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, idleMs = null, children = null, signal = null, spawn: spawnProcess = spawn, timers = TIMERS }) {
+function signalProcessTree(child, signal = "SIGTERM", { platform = process.platform, taskkill = spawnSync } = {}) {
+  if (platform === "win32" && signal === "SIGKILL" && Number.isInteger(child.pid) && child.pid > 0) {
+    try {
+      taskkill("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
+    } catch {
+      // The child signal below still runs.
+    }
+  }
+  try {
+    child.kill(signal);
+  } catch {
+    // The process is already gone.
+  }
+}
+
+// The transcript is written to a fresh temporary file and renamed over the
+// requested path on close: a symlink planted at the predictable turn path is
+// refused and never followed, so it cannot overwrite a file outside the run.
+function openTranscript(stdoutPath) {
+  const existing = fs.lstatSync(stdoutPath, { throwIfNoEntry: false });
+  if (existing?.isSymbolicLink()) {
+    const error = new Error(`the turn transcript path is a symbolic link: ${stdoutPath}`);
+    error.code = "ELOOP";
+    throw error;
+  }
+  if (existing && !existing.isFile()) {
+    const error = new Error(`the turn transcript path is not a regular file: ${stdoutPath}`);
+    error.code = existing.isDirectory() ? "EISDIR" : "EINVAL";
+    throw error;
+  }
+  const directory = path.dirname(stdoutPath);
+  const tempPath = path.join(directory, `.${path.basename(stdoutPath)}.${process.pid}-${crypto.randomBytes(6).toString("hex")}.tmp`);
+  return { out: fs.createWriteStream(tempPath, { flags: "wx" }), tempPath };
+}
+
+function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, idleMs = null, children = null, signal = null, spawn: spawnProcess = spawn, timers = TIMERS, platform = process.platform, taskkill = spawnSync }) {
   return new Promise((resolve) => {
     const started = Date.now();
+    const transcript = stdoutPath ? openTranscript(stdoutPath) : null;
+    const out = transcript ? transcript.out : null;
     const child = spawnProcess(executable, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     if (children) children.add(child);
     const chunks = [];
@@ -132,16 +169,15 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
     let aborted = false;
     let finished = false;
     let grace = null;
-    const out = stdoutPath ? fs.createWriteStream(stdoutPath) : null;
     // Each grace is armed before its signal, since a process may close at once.
     const kill = () => {
       if (grace === null) {
         grace = timers.setTimeout(() => {
           grace = timers.setTimeout(release, CLOSE_GRACE_MS);
-          child.kill("SIGKILL");
+          signalProcessTree(child, "SIGKILL", { platform, taskkill });
         }, KILL_GRACE_MS);
       }
-      child.kill();
+      signalProcessTree(child, "SIGTERM", { platform, taskkill });
     };
     const cutAfter = (ms, byIdle) => timers.setTimeout(() => {
       if (timedOut) return;
@@ -186,9 +222,9 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
       if (grace !== null) timers.clearTimeout(grace);
       if (signal) signal.removeEventListener("abort", abort);
       if (children) children.delete(child);
-      const done = () => resolve({
+      const done = (finalError = error) => resolve({
         code,
-        error,
+        error: finalError,
         timedOut,
         idle,
         aborted,
@@ -196,8 +232,19 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
         stdout: out ? null : Buffer.concat(chunks).toString("utf8"),
         wall_ms: Date.now() - started,
       });
-      if (out) out.end(done);
-      else done();
+      if (out) {
+        out.end(() => {
+          let finalError = error;
+          try {
+            fs.rmSync(stdoutPath, { force: true });
+            fs.renameSync(transcript.tempPath, stdoutPath);
+          } catch (renameError) {
+            finalError = finalError || renameError;
+            fs.rmSync(transcript.tempPath, { force: true });
+          }
+          done(finalError);
+        });
+      } else done();
     };
     child.on("error", (error) => finish(null, error));
     child.on("close", (code) => finish(code, null));
@@ -206,4 +253,4 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
   });
 }
 
-module.exports = { addUsage, emptyUsage, parseEvents, resolveClaudeExecutable, runProcess, summarizeTurn, tokenTotal };
+module.exports = { addUsage, emptyUsage, parseEvents, resolveClaudeExecutable, runProcess, signalProcessTree, summarizeTurn, tokenTotal };

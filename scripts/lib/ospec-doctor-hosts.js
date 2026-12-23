@@ -427,7 +427,7 @@ function antigravityHookProbe(host, context, add) {
   const cwd = os.tmpdir();
   const input = JSON.stringify({ hookEventName: "PreToolUse", cwd, toolCall: { name: "write_file", args: { Path: path.join(cwd, "idd", "ospec-doctor-probe", "state.yaml"), Content: "{}" } } });
   const started = Date.now();
-  const result = context.spawn(context.execPath, [wrapper, "pre-tool-use"], { input, cwd: host.root, env: { ...context.env, OSPEC_TARGET: "" }, timeout: HOOK_PROBE_TIMEOUT_MS, killSignal: "SIGKILL" }) || {};
+  const result = context.spawn(context.execPath, [wrapper, "pre-tool-use"], { input, cwd: host.root, env: { ...context.env, OSPEC_TARGET: "" }, timeout: HOOK_PROBE_TIMEOUT_MS, killSignal: "SIGKILL", windowsHide: true }) || {};
   let failure = result.error ? String(result.error.code || result.error.message)
     : result.signal ? result.signal
     : result.status !== 0 ? `exit ${result.status}${result.stderr ? `: ${result.stderr.trim().slice(0, 200)}` : ""}`

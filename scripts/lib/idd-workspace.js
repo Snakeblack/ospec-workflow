@@ -238,6 +238,7 @@ function git(root, args, { env, input, stdio = ["ignore", "pipe", "pipe"] } = {}
     input,
     stdio,
     env: env ? { ...process.env, ...env } : process.env,
+    windowsHide: true,
   });
 }
 
@@ -748,11 +749,11 @@ function snapshotTree(root, { state = false } = {}) {
   const env = { GIT_INDEX_FILE: path.join(dir, "index") };
   try {
     git(root, head ? ["read-tree", head] : ["read-tree", "--empty"], { env });
-    git(root, ["add", "-A", "--", ".", ...(state ? [] : [CHANGE_DIRS])], { env });
-    // git add refuses an exclude pathspec that names an ignored path, so the
-    // receipts and the turn count go back to their HEAD state in the
-    // throwaway index instead.
-    const own = [RECEIPTS_DIR, TURNS_FILE];
+    git(root, ["add", "-A", "--", "."], { env });
+    // The changes under idd/, the receipts and the turn count go back to their
+    // HEAD state in the throwaway index instead of with an exclude pathspec,
+    // which git refuses when a global gitignore ignores idd/.
+    const own = [...(state ? [] : [`:(glob)${CHANGE_ROOT}/*/**`]), RECEIPTS_DIR, TURNS_FILE];
     git(root, head ? ["reset", "-q", head, "--", ...own] : ["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", ...own], { env });
     return git(root, ["write-tree"], { env }).trim();
   } finally {

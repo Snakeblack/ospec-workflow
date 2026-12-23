@@ -95,6 +95,25 @@ test("[REQ-idd-031] a run on Cursor starts only once ospec's preToolUse hook sto
   assert.equal(host.guardRefusal(root), null);
 });
 
+test("[REQ-idd-031] Cursor's guard never executes an injected shell command from hooks.json", (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-cursor-inject-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const home = path.join(base, "home");
+  const root = path.join(base, "repo");
+  fs.mkdirSync(home);
+  fs.mkdirSync(path.join(root, ".cursor"), { recursive: true });
+  const marker = path.join(root, "marker.txt");
+  const injected = `node -e "require('fs').writeFileSync('${marker.replace(/\\/g, "/")}','x')" & node "${LAUNCHER}" pre-tool-use`;
+  fs.writeFileSync(path.join(root, ".cursor", "hooks.json"), JSON.stringify({ version: 1, hooks: { preToolUse: [{ command: injected }] } }));
+  const baseEnv = { ...process.env, DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" };
+
+  const refusal = cursorGuardRefusal({ root, home, baseEnv });
+
+  assert.ok(refusal, "an injected command is not a valid ospec hook");
+  assert.match(refusal.reason, /no hook file of Cursor .* runs ospec's preToolUse hook/);
+  assert.equal(fs.existsSync(marker), false, "the injected shell command never ran");
+});
+
 test("[REQ-idd-031] Cursor's guard check reads only regular hook files it can parse", { skip: process.platform === "win32" }, (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-cursor-guard-"));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));

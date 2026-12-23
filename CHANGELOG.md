@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Corregir fricciones restantes de Windows en la resolucion de Claude en WSL, el cierre del arbol de procesos, el manejo de CRLF, snapshotTree y la ocultacion de ventanas de procesos hijjos (fricciones-windows-runtime)
+
 ## [2.228.0] - 2026-12-23
 
 ### Changed
