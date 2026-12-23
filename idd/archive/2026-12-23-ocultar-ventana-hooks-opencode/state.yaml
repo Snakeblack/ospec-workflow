@@ -1,0 +1,570 @@
+{
+  "schema": "idd-state/v1",
+  "change": "ocultar-ventana-hooks-opencode",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "cuando opencode esta funcionando aparece una ventana de cmd o terminal que parpadea; haz ambos recomendados (windowsHide en el generador y plugin instalado)",
+    "requested_at": "2026-12-23T09:18:16.802Z",
+    "kind": "bug",
+    "summary": "Evitar que los hooks del plugin de OpenCode abran una ventana de consola en Windows",
+    "acceptance": "El plugin generado para OpenCode ejecuta ospec-hooks con windowsHide: true y un test cubre esa opción"
+  },
+  "facts": {
+    "basis": "El comportamiento está fijado: spawnSync de procesos de consola sin windowsHide abre una ventana visible en Windows y el arreglo es pasar windowsHide: true; no hay decisiones de producto abiertas."
+  },
+  "plan": {
+    "paths": [
+      "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+      "scripts/lib/target-profiles/opencode-plugin.js",
+      "scripts/lib/target-profiles/opencode-plugin.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Añadir windowsHide: true a las opciones de spawnSync en runHook del plugin generado de OpenCode."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 16
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 16
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 16
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 17
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El cambio sigue la generación multi-target desde la fuente única y actualiza su fixture golden."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "No cambia el runtime autocontenido ni sus dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No toca el vocabulario de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "No toca perfiles de agentes guardados."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "No afecta a la operación offline."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La opción windowsHide se genera desde la fuente y se refleja en el golden del target."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-23T09:20:35.686Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/lib/target-profiles/opencode-plugin.test.js": "sha256:06969a1a4014d009ea0fe45bcea7a2dd85e786411bbb01c8b34aa490cd5a9f9a"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-23T09:32:08.980Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-23T09:52:32.728Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-23T10:10:42.761Z",
+      "detail": {
+        "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+        "runs": [
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-23T10:10:42.761Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+        "fitness": [
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-23T10:11:05.492Z"
+    }
+  ],
+  "base": "5d8584cc5d2dd5b71ec7a69f1d76ebe827dff2f5",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=windowsHide scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f04ab0598e8a81f8b6841b9b656b576cf5d71f2365ad07b75556bcc330172c94",
+      "tree": "sha256:bec619750fbe7723602b145f40da2d286a08fe125320e77ccd3903ed2e31cb0b",
+      "recorded_at": "2026-12-23T09:20:26.783Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=windowsHide scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eeadbf5e6ac9cd7cb2a103f25748b3a3612b320deb629adf6b847917390296b2",
+      "tree": "sha256:3e825b0f7f32ef627266637659cb84caa6a477eba68baf2e6810cc6e99b21fcb",
+      "recorded_at": "2026-12-23T09:20:35.686Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "5d8584cc5d2dd5b71ec7a69f1d76ebe827dff2f5",
+      "mount": "sha256:06969a1a4014d009ea0fe45bcea7a2dd85e786411bbb01c8b34aa490cd5a9f9a",
+      "command": "node --test --test-name-pattern=windowsHide scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:8f027f70eae566adb83dc591232ae67fa6cad74c4887dc8ed98eb671167f40f3",
+      "tree": "sha256:3e825b0f7f32ef627266637659cb84caa6a477eba68baf2e6810cc6e99b21fcb",
+      "recorded_at": "2026-12-23T09:20:35.686Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "5d8584cc5d2dd5b71ec7a69f1d76ebe827dff2f5",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=windowsHide scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3059d95ccb12f5ad335e1ecb012082d631d3493e900c530c44c2758cbe253e6a",
+      "tree": "sha256:3e825b0f7f32ef627266637659cb84caa6a477eba68baf2e6810cc6e99b21fcb",
+      "recorded_at": "2026-12-23T09:20:35.686Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:10ac0756913dbce8bd57215f46c9e1ce2d47a7028b242c5c9f0fea3a297bf1ac",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:32:08.980Z",
+      "tests": 5173,
+      "tests_passed": 5130,
+      "tests_skipped": 35
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:051500595fe9b525b8d4a9adfaa39a12625353b4ceee51973490ebc7d610d766",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:32:08.980Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:32:08.980Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ed5f44d7f7b7bc0799d995431de0210abf608644c9114e423da51aef1cb8314d",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:32:08.980Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fbb12226d17678663f65ad5b9d77391c948ff50def41706cb76907db900163ec",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:32:08.980Z",
+      "tests": 67,
+      "tests_passed": 61,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e227cc22aa6008c457a41316427a307422974eab0fca71ee9aa1e8a1507585c9",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:32:08.980Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:432fa512b54875affe96eb339017d49c80d18cf723ea7a399d6480fff8a6306b",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:32:08.980Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ae4af571589a4e6b781063fbfce2765da16b7eb36e92f37fe837153089d46871",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:52:32.728Z",
+      "tests": 5172,
+      "tests_passed": 5162,
+      "tests_skipped": 8
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e61e98af5e5592e535175d80faf4c1b8b0ef1eabf30dbe8b0b3b8ea9ffaffe16",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:52:32.728Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:52:32.728Z"
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:06da52188f57968679ecc8411a81b59130b077627122f25f742c36fec7c1f490",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:52:32.728Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8e005d55442b5aff67482a4de2f6e1ed7ddb0a7448ac05d72117df84f5b2baa0",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:52:32.728Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d63cd51ef544281995e75567cb950cbdf7ff63cbc9eabcea7cf07ffc4a50da42",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:52:32.728Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5c447ddb2eaf902bf15762aa514a154cb6869c38ad559f3c313b2fe5714024bf",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T09:52:32.728Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-19",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:583128823a2d09b82a0fea5956363cc979468c17f25ee323bc944602f7f2f36c",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T10:10:42.761Z",
+      "tests": 5742,
+      "tests_passed": 5726,
+      "tests_skipped": 16
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0979e76650e92456831e1240fa0efa1c86a858e5fe0fa36b78a60e2b70ef25a7",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T10:10:42.761Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T10:10:42.761Z"
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:131cd9aeb1cfdbe173270e3d74c758855bf3febb9cb7157bf6d298b188a265c8",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T10:10:42.761Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:71b1dfc7eef95353c2a944ecc43449362bc3173cb03275fa90d5b203e0395484",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T10:10:42.761Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:07550f00c85257cb60997b607a7cb74fcf35d3225149dc611bf4824dd9ca128a",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T10:10:42.761Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:99860ee70c4a4190c87bc161e941c120fabfd6cca15addc5db8029f6e4aafad4",
+      "tree": "sha256:6ecbf7de20782f1128f98ce30cacadd1569a90c0089c096adc11acfe4febebcc",
+      "recorded_at": "2026-12-23T10:10:42.761Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-23T10:11:05.492Z"
+}

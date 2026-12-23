@@ -117,6 +117,29 @@ test("the plugin hands the binary the bundle root and the workspace cwd", () => 
   assert.match(PLUGIN_SOURCE, /redactedResult\(event\.tool, event\.input, event\.result, directory\)/);
 });
 
+test("the emitted plugin spawns ospec-hooks with windowsHide so Windows opens no console window", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-plugin-hide-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "ospec.mjs");
+  fs.writeFileSync(file, PLUGIN_SOURCE.replace(
+    "return spawnSync(resolveBinary(), [subcommand], options);",
+    "return globalThis.__ospecHideStub(options);",
+  ));
+  const seen = [];
+  globalThis.__ospecHideStub = (options) => {
+    seen.push(options.windowsHide);
+    return { status: 0, stdout: "{}" };
+  };
+  t.after(() => {
+    delete globalThis.__ospecHideStub;
+  });
+  const mod = await import(pathToFileURL(file).href);
+  const hooks = await mod.default.server({ directory: "/repo" });
+  await hooks["tool.execute.before"]({ tool: "bash" }, { args: { command: "pwd" } });
+
+  assert.deepEqual(seen, [true]);
+});
+
 test("emitted plugin loads as ESM and exercises both the v1 and v2 entrypoints", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-plugin-load-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
