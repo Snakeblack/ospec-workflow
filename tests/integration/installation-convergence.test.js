@@ -39,7 +39,7 @@ test("OpenCode installation engine: multi-version upgrade converges and preserve
   fs.writeFileSync(path.join(outDirV1, "skills", "test-skill", "SKILL.md"), "skill v1");
   fs.writeFileSync(
     path.join(outDirV1, "opencode.json"),
-    JSON.stringify({ mcp: { context7: { type: "local" } } })
+    JSON.stringify({ mcp: { "docs-api": { type: "local" } } })
   );
 
   // Run V1 setup
@@ -67,7 +67,7 @@ test("OpenCode installation engine: multi-version upgrade converges and preserve
   fs.writeFileSync(path.join(outDirV2, "skills", "test-skill", "SKILL.md"), "skill v2");
   fs.writeFileSync(
     path.join(outDirV2, "opencode.json"),
-    JSON.stringify({ mcp: { context7: { type: "local" } } })
+    JSON.stringify({ mcp: { "docs-api": { type: "local" } } })
   );
 
   // Run V2 setup

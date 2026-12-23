@@ -31,6 +31,22 @@ function changeRoot() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "vl-candidate-store-"));
 }
 
+function fileSymlinksAvailable(t, root) {
+  const probe = path.join(root, ".symlink-probe");
+  try {
+    fs.symlinkSync(probe, probe, "file");
+    fs.unlinkSync(probe);
+    return true;
+  } catch (error) {
+    if (process.platform === "win32" && (error.code === "EPERM" || error.code === "EACCES")) {
+      t.skip("symbolic links require Developer Mode or administrator privileges on Windows");
+      return false;
+    }
+    if (error.code === "EEXIST" || error.code === "ELOOP") return true;
+    throw error;
+  }
+}
+
 test("REQ-verify-lineage-010: persists canonical Candidate bytes at the digest-derived, change-local path", () => {
   const root = changeRoot();
   try {
@@ -77,6 +93,7 @@ test("REQ-verify-lineage-010: rejects incomplete Candidates and a symlinked dire
 
     const external = fs.mkdtempSync(path.join(os.tmpdir(), "vl-external-"));
     t.after(() => fs.rmSync(external, { recursive: true, force: true }));
+    if (!fileSymlinksAvailable(t, root)) return;
     const value = candidate();
     const bytes = Buffer.from(stableSerialize(value), "utf8");
     const digest = `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
@@ -111,6 +128,7 @@ test("F-e9ec0655ee53d886: a final-name replacement in the publication window is 
   const external = fs.mkdtempSync(path.join(os.tmpdir(), "vl-race-external-"));
   t.after(() => fs.rmSync(external, { recursive: true, force: true }));
   try {
+    if (!fileSymlinksAvailable(t, root)) return;
     const value = candidate();
     const bytes = Buffer.from(stableSerialize(value), "utf8");
     const digest = `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;

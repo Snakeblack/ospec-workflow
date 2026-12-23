@@ -4,7 +4,6 @@ El perfil MCP predeterminado debe mantenerse al mínimo.
 
 Incluidos de forma predeterminada:
 
-- Context7
 - MarkItDown
 
 En Codex se registran a nivel global mediante `codex mcp`, no dentro del

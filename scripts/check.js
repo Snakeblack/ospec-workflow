@@ -77,13 +77,17 @@ function generateTarget(target, validate, deps = {}) {
 // measures wall time is missing here.
 const SERIAL_TESTS = Object.freeze([
   "scripts/configure/codex-hook-shell.test.js",
+  "scripts/configure/install-codex-env-isolation.test.js",
   "scripts/evals/bench/checks-greenfield.test.js",
   "scripts/hooks/ospec-hooks-launch.test.js",
   "scripts/hooks/pre-compact.test.js",
   "scripts/hooks/pre-tool-use.test.js",
   "scripts/hooks/text-arguments.test.js",
+  "scripts/lib/auto-host-antigravity.test.js",
   "scripts/lib/capability-registry.test.js",
   "scripts/lib/idd-config.test.js",
+  "scripts/lib/idd-store.test.js",
+  "scripts/hooks/lib/idd-nudge.test.js",
   "scripts/lib/ospec-state.test.js",
   "scripts/lib/route-dispatcher.test.js",
   "scripts/lib/team-profile.test.js",

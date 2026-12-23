@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Quitar el servidor MCP Context7 de la configuracion por defecto y de la documentacion de ospec-workflow (quitar-mcp-context7)
+
 ## [2.227.1] - 2026-12-23
 
 ### Changed

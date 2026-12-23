@@ -156,6 +156,22 @@ test("the notice shows only on startup, with no router, no no, no team file and 
   assert.equal(router.findProjectRouter(team.home, team.homedir), null, "the home directory is not a project");
 });
 
+test("the home directory is not a project router under another Windows spelling of the same path", (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-claude-router-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const home = path.join(base, "home");
+  const project = path.join(home, "project");
+  write(path.join(home, ".claude", "rules", "ospec-workflow.md"), ROUTER);
+  fs.mkdirSync(project, { recursive: true });
+  const realHome = path.join(fs.realpathSync.native(base), "home");
+  const upperDrive = process.platform === "win32"
+    ? home[0].toUpperCase() + home.slice(1)
+    : home;
+  for (const spelling of new Set([realHome, upperDrive])) {
+    assert.equal(router.findProjectRouter(project, () => spelling), null, spelling);
+  }
+});
+
 test("CLAUDE_CONFIG_DIR moves the router and its state", (t) => {
   const f = fixture(t);
   const custom = path.join(f.base, "custom");

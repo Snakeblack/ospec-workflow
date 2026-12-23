@@ -17,7 +17,7 @@ El repositorio mantiene dos manifiestos sincronizados: `.plugin.json` es el mani
 | Archivos prompt | `commands/*.prompt.md` | Con el paquete SDD, los archivos prompt `/sdd-*`, como `/sdd-new`, `/sdd-apply` y `/sdd-verify`. |
 | Skills | `skills/` | Reglas reutilizables para IDD, revisiones, commits, documentacion y flujos relacionados; con el paquete SDD, las fases SDD. |
 | Instrucciones | `rules/` | Archivos de instrucciones incluidos en el plugin y generados por el flujo de creacion de plugins de VS Code. |
-| Servidores MCP | `.mcp.json` | Configuracion de los servidores MCP: Context7 (docs de librerias, usa `CONTEXT7_API_KEY`) y MarkItDown (conversion de documentos). |
+| Servidores MCP | `.mcp.json` | Configuracion del servidor MCP: MarkItDown (conversion de documentos). |
 | Hooks | `hooks/hooks.json` y `scripts/hooks/` | Scripts locales de Node.js para persistencia de sesion, validacion de uso de herramientas y comprobaciones de artefactos OpenSpec. |
 
 El directorio `.github/instructions/` es solo un espejo del workspace para archivos de instruccion. Las reglas incluidas en el plugin viven en `rules/`.
@@ -56,7 +56,6 @@ Lista de comprobación de confianza antes de habilitarlo:
 - Revisa `dist/vscode/hooks/hooks.json` porque inicia scripts locales de Node.js.
 - Revisa `dist/vscode/scripts/hooks/` porque esos scripts se ejecutan en eventos de hook.
 - Revisa `.mcp.json` porque puede iniciar procesos locales para servidores MCP.
-- Confirma que estás cómodo proporcionando `CONTEXT7_API_KEY` cuando necesites acceso a MCP.
 
 El soporte de plugins puede estar deshabilitado por la política de la organización. Si la UI de Agent Plugins o los ajustes no aparecen, revisa tu versión de VS Code y la configuración administrada por tu organización.
 
@@ -402,7 +401,7 @@ Este instalador idempotente realiza los siguientes pasos:
    - **Windows**: `C:\Users\<Usuario>\.codex\agents\`
    - **Linux/macOS**: `~/.codex/agents/`
 3. Fusiona los hooks nativos de OSpec en `~/.codex/hooks.json` sin sobrescribir hooks ajenos.
-4. Registra Context7 y MarkItDown una sola vez mediante el CLI nativo de Codex, sin sobrescribir entradas preexistentes.
+4. Registra MarkItDown una sola vez mediante el CLI nativo de Codex, sin sobrescribir entradas preexistentes.
 5. No instala ni registra plugins o marketplaces de Codex.
 
 Si el host define `CODEX_HOME`, `setup:codex` instala los agentes, el router y los hooks en ese directorio absoluto; las skills globales siguen en `~/.agents/skills/`. Esto permite usar homes gestionados, como los de Orca, sin modificar Orca. Ejecuta el setup con el mismo `CODEX_HOME` que usa la sesión.
@@ -441,7 +440,7 @@ Este instalador idempotente realiza los siguientes pasos:
 3. Copia todas las carpetas generadas (`agents/`, `commands/`, `instructions/`, `plugins/`, `skills/`, `scripts/`, y `release/`) al directorio global de configuración de OpenCode:
    - **Windows**: `C:\Users\<Usuario>\.config\opencode\`
    - **Linux/macOS**: `~/.config/opencode/`
-4. Fusiona dinámicamente las configuraciones del archivo `opencode.json` (incluyendo servidores MCP como `context7` y `markitdown`) con el archivo `opencode.json` global ya existente, y añade el patrón global `instructions/*.md` para registrar las instrucciones.
+4. Fusiona dinámicamente las configuraciones del archivo `opencode.json` (incluyendo el servidor MCP `markitdown`) con el archivo `opencode.json` global ya existente, y añade el patrón global `instructions/*.md` para registrar las instrucciones.
 
 El plugin resuelve `ospec-hooks` primero desde `release/dist/` junto a la instalación global, después desde el layout local del proyecto y solo como último recurso desde `PATH`. No hace falta añadir el directorio del binario a `PATH` para una instalación gestionada.
 
@@ -577,8 +576,7 @@ consulta modelos.
 | Falta `sdd-orchestrator` o `/sdd-*` | La instalación se construyó sin el paquete SDD, o no se cargaron los activos de agentes. | Reinstala con `--with-sdd`; si no, confirma que `.plugin.json` referencia `agents/` y que la vista de Agent Plugins no muestra errores. |
 | Los skills parecen no estar disponibles | No se cargaron los activos de skills o la peticion no activo un skill. | Confirma que `.plugin.json` referencia `skills/` y vuelve a probar con una peticion de cambio de código (IDD) o una peticion SDD. |
 | `ospec check` dice que no hay checks declarados | `idd/config.yaml` no tiene comandos de check. | Sigue el paso `configure-checks` de `ospec next`: aprueba el comando propuesto o indica uno antes de que la skill cree o actualice `checks:`. Conserva la configuración existente; después ejecuta los checks declarados. `ospec doctor` avisa mientras haya un cambio IDD abierto sin ellos. |
-| Falta el servidor MCP | MCP esta deshabilitado, bloqueado por la politica o no esta disponible en la version actual. | Revisa los ajustes de MCP/herramientas, la politica de la organizacion, Node.js/`npx` (Context7) y `uv`/`uvx` (MarkItDown). |
-| Context7 pide una clave | Hace falta `CONTEXT7_API_KEY`. | Proporcionala desde el prompt de VS Code cuando confies en la ejecucion del servidor. |
+| Falta el servidor MCP | MCP esta deshabilitado, bloqueado por la politica o no esta disponible en la version actual. | Revisa los ajustes de MCP/herramientas, la politica de la organizacion y `uv`/`uvx` (MarkItDown). |
 | Falla la ejecucion del hook | Problema con Node.js, resolucion de rutas o politica de scripts. | Confirma que Node.js esta en `PATH`, revisa `hooks/hooks.json`, la resolucion de `${PLUGIN_ROOT}` y los scripts de `scripts/hooks/`. |
 | No deben ejecutarse hooks | No se permite ejecucion local de codigo en este entorno. | Desactiva el plugin o usa una copia local sin hooks. |
 

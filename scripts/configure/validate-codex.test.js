@@ -163,7 +163,7 @@ test("validate-codex rejects bundled MCP configuration to prevent duplicate Code
   const root = makeValidCodexTree(t);
   fs.writeFileSync(
     path.join(root, ".mcp.json"),
-    JSON.stringify({ context7: { command: "npx" } }, null, 2)
+    JSON.stringify({ "docs-api": { command: "npx" } }, null, 2)
   );
 
   const result = validate(root);

@@ -6,8 +6,7 @@ This project is a VS Code Agent Plugin that ships **locally executing code**:
 
 - **Hooks** (`hooks/hooks.json` → `scripts/hooks/*.js`) run Node.js on session
   lifecycle events.
-- **MCP servers** (`.mcp.json`) launch local processes (`npx` for Context7,
-  `uvx` for MarkItDown).
+- **MCP servers** (`.mcp.json`) launch local processes (`uvx` for MarkItDown).
 
 Review these before enabling the plugin. The installation guide
 ([`docs/plugin-installation.md`](docs/plugin-installation.md)) documents how to
@@ -37,5 +36,3 @@ disclosure is appreciated: give us a chance to ship a fix before publishing.
 
 - Never put secrets, API keys, or credentials into prompts or
   `vscode/askQuestions` answers — they enter model context.
-- `CONTEXT7_API_KEY` should be provided only through the secure VS Code input
-  prompt, never in chat text or committed files.

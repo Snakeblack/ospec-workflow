@@ -200,8 +200,8 @@ Con `--native` el instalador realiza los siguientes pasos.
    validación durante una iteración local).
 2. Copia el runtime autocontenido a `~/.codex/ospec-workflow/` y sincroniza las skills de los agentes en `~/.agents/skills/` por contenido.
 3. Fusiona los cinco eventos de OSpec en `~/.codex/hooks.json`, conservando hooks ajenos.
-4. Consulta los MCP globales y registra solo Context7/MarkItDown ausentes con
-   nombres compatibles (`context7`, `markitdown`).
+4. Consulta los MCP globales y registra solo MarkItDown ausente con
+   nombre compatible (`markitdown`).
 5. Sincroniza los archivos `.codex/agents/*.toml` generados a `~/.codex/agents/` y el archivo `AGENTS.md` principal. Si `~/.codex/AGENTS.md` enlaza al archivo regular `~/.agents/AGENTS.md`, conserva el enlace y actualiza solo el bloque del router. También admite que un `CODEX_HOME` alternativo enlace a cualquiera de esos dos archivos regulares. Rechaza otros destinos.
 
 Re-ejecutar `npm run setup:codex -- --native` en cualquier momento es seguro: todos los canales convergen al mismo estado final (mismos archivos TOML, hooks registrados y una sola instancia por identidad MCP).

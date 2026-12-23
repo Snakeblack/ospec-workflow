@@ -687,11 +687,11 @@ const inputRef = (name) => `${"$"}{input:${name}}`;
 
 test("sanitizeCursorMcpServers resolves or strips ${input:...} placeholders", () => {
   const mcpServers = {
-    context7: {
+    "docs-api": {
       command: "npx",
-      args: ["-y", "@context7/mcp-server"],
+      args: ["-y", "docs-mcp"],
       env: {
-        CONTEXT7_API_KEY: inputRef("CONTEXT7_API_KEY"),
+        DOCS_API_KEY: inputRef("DOCS_API_KEY"),
         STATIC_VAR: "literal_value",
       },
     },
@@ -699,14 +699,14 @@ test("sanitizeCursorMcpServers resolves or strips ${input:...} placeholders", ()
 
   // When env variable is unset in environment: placeholder stripped
   const sanitizedUnset = sanitizeCursorMcpServers(mcpServers, {});
-  assert.equal(sanitizedUnset.context7.env.CONTEXT7_API_KEY, undefined);
-  assert.equal(sanitizedUnset.context7.env.STATIC_VAR, "literal_value");
+  assert.equal(sanitizedUnset["docs-api"].env.DOCS_API_KEY, undefined);
+  assert.equal(sanitizedUnset["docs-api"].env.STATIC_VAR, "literal_value");
 
   // When env variable is set: expanded with value
   const fakeValue = ["fake", "value", "123"].join("-");
-  const sanitizedSet = sanitizeCursorMcpServers(mcpServers, { CONTEXT7_API_KEY: fakeValue });
-  assert.equal(sanitizedSet.context7.env.CONTEXT7_API_KEY, fakeValue);
-  assert.equal(sanitizedSet.context7.env.STATIC_VAR, "literal_value");
+  const sanitizedSet = sanitizeCursorMcpServers(mcpServers, { DOCS_API_KEY: fakeValue });
+  assert.equal(sanitizedSet["docs-api"].env.DOCS_API_KEY, fakeValue);
+  assert.equal(sanitizedSet["docs-api"].env.STATIC_VAR, "literal_value");
 });
 
 test("pruneStaleFiles exhaustion diagnosis specifies target: cursor", (t) => {

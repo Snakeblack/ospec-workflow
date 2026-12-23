@@ -109,8 +109,8 @@ test("setup:opencode escribe ambas reglas globales en AGENTS.md, limpia instruct
   assert.equal(cfg.mcp.disabledSrv, undefined, "no deja entradas V1 desactivadas en el nivel superior de mcp");
   assert.deepEqual(cfg.mcp.servers.engram, { type: "local", command: ["engram", "mcp"] }, "migra V1 enabled:true a V2 sin enabled");
   assert.deepEqual(cfg.mcp.servers.disabledSrv, { type: "remote", url: "https://example.test/mcp", disabled: true }, "migra V1 enabled:false a V2 disabled:true");
-  assert.ok(cfg.mcp.servers.context7 && cfg.mcp.servers.markitdown, "fusiona los MCP de ospec bajo mcp.servers");
-  assert.equal(cfg.mcp.servers.context7.enabled, undefined, "los MCP de ospec no llevan enabled");
+  assert.ok(cfg.mcp.servers.markitdown, "fusiona los MCP de ospec bajo mcp.servers");
+  assert.equal(cfg.mcp.servers.markitdown.enabled, undefined, "los MCP de ospec no llevan enabled");
 });
 
 test("setup:opencode edita opencode.jsonc cuando ya existe y conserva $schema en instalaciones limpias", (t) => {
@@ -127,7 +127,7 @@ test("setup:opencode edita opencode.jsonc cuando ya existe y conserva $schema en
   const freshCfg = JSON.parse(fs.readFileSync(path.join(freshDest, "opencode.json"), "utf8"));
   assert.equal(freshCfg.$schema, "https://opencode.ai/config.json");
   assert.equal(freshCfg.instructions, undefined, "instalación limpia no escribe instructions vacío ni relativo");
-  assert.ok(freshCfg.mcp?.servers?.context7, "usa mcp.servers en instalación limpia");
+  assert.ok(freshCfg.mcp?.servers?.markitdown, "usa mcp.servers en instalación limpia");
 
   // Instalación con opencode.jsonc existente (con comentarios y coma final): edita jsonc sin crear opencode.json.
   writeFile(
@@ -141,7 +141,7 @@ test("setup:opencode edita opencode.jsonc cuando ya existe y conserva $schema en
   assert.equal(merged.theme, "nord");
   assert.deepEqual(merged.instructions, ["/keep.md"]);
   assert.deepEqual(merged.mcp.servers.custom, { type: "local", command: ["my-mcp"] });
-  assert.ok(merged.mcp.servers.context7);
+  assert.ok(merged.mcp.servers.markitdown);
 });
 
 test("dist/opencode y install:opencode colocan skills en .opencode/skills/ y fusionan opencode.json/jsonc sin sobrescribir", (t) => {
@@ -186,7 +186,7 @@ test("dist/opencode y install:opencode colocan skills en .opencode/skills/ y fus
   assert.equal(repoCfg.$schema, "https://opencode.ai/config.json");
   assert.deepEqual(repoCfg.instructions, ["docs/local-rules.md", ".opencode/instructions/*.md"]);
   assert.deepEqual(repoCfg.mcp.servers.legacy, { type: "local", command: ["legacy-mcp"] }, "migra MCP V1 del repo a mcp.servers");
-  assert.ok(repoCfg.mcp.servers.context7, "añade MCP de ospec bajo mcp.servers");
+  assert.ok(repoCfg.mcp.servers.markitdown, "añade MCP de ospec bajo mcp.servers");
 
   // Repo con opencode.jsonc preexistente: fusiona en opencode.jsonc sin crear opencode.json.
   writeFile(
@@ -207,7 +207,7 @@ test("dist/opencode y install:opencode colocan skills en .opencode/skills/ y fus
   const jsoncCfg = JSON.parse(fs.readFileSync(path.join(repoJsonc, "opencode.jsonc"), "utf8"));
   assert.equal(jsoncCfg.username, "dev");
   assert.deepEqual(jsoncCfg.instructions, [".opencode/instructions/*.md"]);
-  assert.ok(jsoncCfg.mcp.servers.context7);
+  assert.ok(jsoncCfg.mcp.servers.markitdown);
 });
 
 test("agentes de OpenCode omiten name: y tools:, emiten mapa permission: con \"*\": deny y validate-opencode lo exige", (t) => {
@@ -254,7 +254,7 @@ test("agentes de OpenCode omiten name: y tools:, emiten mapa permission: con \"*
   );
   writeFile(path.join(bad, "opencode.json"), {
     $schema: "https://opencode.ai/config.json",
-    mcp: { context7: { type: "local", command: ["npx"], enabled: true } },
+    mcp: { "docs-api": { type: "local", command: ["npx"], enabled: true } },
   });
   const check = validateOpencode(bad);
   assert.ok(check.errors.some((e) => /tools/i.test(e)), "validate-opencode rechaza tools:");

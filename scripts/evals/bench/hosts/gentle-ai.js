@@ -10,7 +10,7 @@
 // install is fixed by the user's decisions of 2026-10-12: Claude Code only;
 // the persona, engram, and skills components with the ecosystem-only skills;
 // the neutral persona; RDD at its default (on); telemetry and self-update off.
-// GGA (a global binary) and Context7 (a network MCP server) stay out. Both
+// GGA (a global binary) and network MCP servers stay out. Both
 // binaries are copied into <home>/bin, so the MCP server, the hooks, and the
 // identity use the same files. The agent gets exactly the MCP servers the
 // install registered (`mcpConfig`), never the account's claude.ai connectors.

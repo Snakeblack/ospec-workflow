@@ -94,7 +94,7 @@ const ENGRAM = { "engram version": ok("engram 3.0.0\n"), "engram doctor --json":
 const NO_ENGRAM = { "engram version": errored("ENOENT"), "engram.exe version": errored("ENOENT") };
 const CLAUDE_ABSENT = {
   "claude plugin list": ok("Installed plugins:\n\n  > ospec-workflow@ospec-tools\n"),
-  "claude mcp list": ok("context7: npx @upstash/context7-mcp - Connected\n"),
+  "claude mcp list": ok("docs-api: npx docs-mcp - Connected\n"),
 };
 
 function run(options) {
@@ -287,7 +287,7 @@ test("detect opencode: JSONC config with comments plus the engram.ts plugin, hon
   });
   const d = detectEngram({ target: "opencode", spawn: makeSpawn(ENGRAM), fs: files, homedir, env: { XDG_CONFIG_HOME: xdg } });
   assert.deepEqual([d.protocol, d.mcp], ["registered", "registered"]);
-  const plain = makeFs({ [home(".config", "opencode", "opencode.json")]: JSON.stringify({ mcp: { context7: {} } }) });
+  const plain = makeFs({ [home(".config", "opencode", "opencode.json")]: JSON.stringify({ mcp: { "docs-api": {} } }) });
   assert.equal(detectEngram({ target: "opencode", spawn: makeSpawn(ENGRAM), fs: plain, homedir, env: {} }).mcp, "absent");
 });
 
@@ -413,7 +413,7 @@ test("run: by default a found binary configures Claude and confirms the result",
   const spawn = makeSpawn({
     ...ENGRAM,
     "claude plugin list": () => ok(done ? "  > engram@engram\n" : ""),
-    "claude mcp list": () => ok(done ? "engram: /abs/engram mcp --tools=agent - Connected\n" : "context7: x\n"),
+    "claude mcp list": () => ok(done ? "engram: /abs/engram mcp --tools=agent - Connected\n" : "docs-api: x\n"),
     "engram setup claude-code": () => { done = true; return ok(); },
   });
   const { stdout, stderr } = run({ spawn, hostBin: CLAUDE });
@@ -522,10 +522,10 @@ test("run: Copilot CLI writes its entry into a blank mcp-config.json", () => {
 
 test("run: Copilot CLI merges the engram entry and keeps existing servers", () => {
   const file = home(".copilot", "mcp-config.json");
-  const files = makeFs({ [file]: JSON.stringify({ mcpServers: { context7: { command: "npx" } }, other: true }) });
+  const files = makeFs({ [file]: JSON.stringify({ mcpServers: { "docs-api": { command: "npx" } }, other: true }) });
   const { stdout, stderr } = run({ target: "github-copilot", spawn: makeSpawn(ENGRAM), fs: files });
   const doc = JSON.parse(files.store.get(path.resolve(file)));
-  assert.deepEqual(Object.keys(doc.mcpServers), ["context7", "engram"]);
+  assert.deepEqual(Object.keys(doc.mcpServers), ["docs-api", "engram"]);
   assert.equal(doc.other, true);
   assert.deepEqual(doc.mcpServers.engram.args, ["mcp", "--tools=agent"]);
   assert.match(stdout, /Engram configurado para Copilot CLI/);

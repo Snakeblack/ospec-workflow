@@ -216,9 +216,9 @@ A target profile MAY declare MCP placeholder normalization by setting `mcpPlaceh
 
 #### Scenario: github-copilot profile opts in
 - GIVEN the github-copilot profile has MCP placeholder normalization enabled
-- AND the source `.mcp.json` contains `${input:CONTEXT7_API_KEY}` in an `env` block
+- AND the source `.mcp.json` contains `${input:DOCS_API_KEY}` in an `env` block
 - WHEN the generator produces the github-copilot output
-- THEN the output `.mcp.json` MUST contain `${CONTEXT7_API_KEY:-}` and MUST NOT contain `${input:`
+- THEN the output `.mcp.json` MUST contain `${DOCS_API_KEY:-}` and MUST NOT contain `${input:`
 
 #### Scenario: No input placeholders in source — output unchanged
 - GIVEN a profile opts in but the source `.mcp.json` contains no `${input:` occurrences
@@ -251,9 +251,9 @@ After the generator writes the output tree, no `${input:` substring MUST remain 
 - AND the `opencode.json` MUST NOT contain any `${input:` substring
 
 #### Scenario: vscode output — input placeholders preserved
-- GIVEN the source `.mcp.json` contains `${input:CONTEXT7_API_KEY}` in an `env` block
+- GIVEN the source `.mcp.json` contains `${input:DOCS_API_KEY}` in an `env` block
 - WHEN the generator produces the vscode output
-- THEN the output `.mcp.json` MUST retain `${input:CONTEXT7_API_KEY}` unchanged
+- THEN the output `.mcp.json` MUST retain `${input:DOCS_API_KEY}` unchanged
 
 ### Scenario 15: Validator MCP Residual Placeholder Detection
 

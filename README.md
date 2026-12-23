@@ -419,7 +419,6 @@ and the [installation guide](docs/plugin-installation.md).
 
 The default configuration is kept deliberately small:
 
-- Context7 for up-to-date library documentation;
 - MarkItDown for document conversion.
 
 Additional servers must be activated explicitly. See [mcp-policy.md](docs/mcp-policy.md).
