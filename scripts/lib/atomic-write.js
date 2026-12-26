@@ -62,8 +62,8 @@ async function removeStaleTemps(targetPath, now = Date.now()) {
   }
 }
 
-async function writeDurably(file, content) {
-  const handle = await fs.open(file, "wx");
+async function writeDurably(file, content, mode) {
+  const handle = await fs.open(file, "wx", mode);
   try {
     await handle.writeFile(content, "utf8");
     await handle.sync();
@@ -109,8 +109,9 @@ async function renameOver(tempPath, targetPath) {
  * and the directory is synced.
  * @param {string} targetPath
  * @param {string} content
+ * @param {number} [mode] Creation mode before applying the process umask.
  */
-async function writeFileAtomic(targetPath, content) {
+async function writeFileAtomic(targetPath, content, mode = 0o666) {
   const tempPath = `${targetPath}.${process.pid}-${crypto.randomBytes(6).toString("hex")}.tmp`;
 
   // 1. Ensure the parent directory exists and drop what dead writers left
@@ -119,7 +120,7 @@ async function writeFileAtomic(targetPath, content) {
 
   // 2. Write and sync the new content to this writer's temp file
   try {
-    await writeDurably(tempPath, content);
+    await writeDurably(tempPath, content, mode);
   } catch (error) {
     // Clean up temp file on failure, ignore if doesn't exist
     try {

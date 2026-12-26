@@ -115,15 +115,14 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · **4d · Linajes de revisión y verificación**. Reproducir los fallos pendientes tras 4a–4c. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **Avisos · Control de atribución**. Reproducir los casos pendientes con tuberías y redirecciones. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
-Los lotes 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
+Los lotes Avisos y PR5–PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| **4d** | P2 | `SDD` `revisión` | Revisar los fallos pendientes en los linajes de revisión y verificación tras 4a–4c. |
 | **Avisos** | P3 | `hooks` `atribución` | Verificar grupos y `sh -c` alimentados por tubería y la redirección `<>` en el control de atribución. |
 | [E1.96](#e196--secret-guard-chdir-forms) | P3 | `hooks` `secretos` | Cubrir cambios de directorio dentro de funciones y ramas de `case` en Node y Go. |
 | **PR5** | P1 | `hooks` `paridad` | Contrastar Node y Go en eventos, recibos y lectura del estado antes de E1.52. |
@@ -244,6 +243,7 @@ Los lotes 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre. Ant
 
 | Estado | ID | Change | Tipo |
 | --- | --- | --- | --- |
+| `done` | **4d** | `sdd-lineage-guards` (REQ-agents-016, §7.8). El sucesor v2 exige otro candidato y una aprobación única de `state.yaml`. Las slices comparten líneas y tres fallos. Cambiar el contrato conserva `exhausted` y ambas escrituras de verificación comprueban el predecesor bajo bloqueo antes del reemplazo atómico. | bugfix |
 | `done` | **4c2** | `sdd-cli-operations` (REQ-routing-018). Los siete hosts ya resolvían el runtime. Quedaban cuatro ejecutables directos, la deriva vía `node -e` y funciones sin CLI. Ahora se invocan con `ospec sdd <op>`. | feature |
 | `done` | **E0.0** | `measure-context-baseline` | medición |
 | `done` | **E0.1** | `fix-phase-agent-skill-loading` | bugfix |

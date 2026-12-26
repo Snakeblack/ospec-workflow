@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- La revisión SDD v2 comprueba la aprobación del sucesor en el estado del cambio y comparte los límites entre slices. La verificación conserva el estado agotado aunque cambie el contrato y protege las escrituras concurrentes. (sdd-lineage-guards)
+
 ## [2.234.1] - 2026-12-26
 
 ### Fixed

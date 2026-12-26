@@ -11,6 +11,7 @@ const {
   startVerifyLineage,
   startReconciliationSuccessor,
   persistReconciliationSuccessorState,
+  persistRecheckResultState,
   getLineageNextAction,
 } = require("./verify-lineage.js");
 const { captureCandidateSnapshot } = require("./verify-lineage-candidate-store.js");
@@ -185,7 +186,29 @@ test("REQ-verify-lineage-017: completion is durable before the runner evaluates 
   } finally { fixture.cleanup(); }
 });
 
-test("REQ-verify-lineage-015..018: an audited successor closes durably and a restarted runtime uses the cached pass", () => {
+for (const writer of [persistReconciliationSuccessorState, persistRecheckResultState]) {
+  test(`${writer.name} compares the active state after acquiring the shared lock`, async (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-lock-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const file = path.join(dir, "state.yaml");
+    const before = { schema_version: 1, generation: 1, lineage_id: "sha256:a", status: "recheck-pending", max_remediation_attempts: 2 };
+    const after = writer === persistRecheckResultState ? { ...before, status: "exhausted" }
+      : { ...before, generation: 2, lineage_id: "sha256:b", predecessor_id: before.lineage_id };
+    const newer = `verify_lineage: ${JSON.stringify({ ...before, status: "superseded" })}\n`;
+    let pending;
+    await require("./ospec-state.js").withFileLock(file, async () => {
+      const original = `verify_lineage: ${JSON.stringify(before)}\n`;
+      fs.writeFileSync(file, original);
+      pending = Promise.resolve(writer(file, before, after));
+      assert.equal(fs.readFileSync(file, "utf8"), original);
+      fs.writeFileSync(file, newer);
+    });
+    await assert.rejects(pending, /changed/);
+    assert.equal(fs.readFileSync(file, "utf8"), newer);
+  });
+}
+
+test("REQ-verify-lineage-015..018: an audited successor closes durably and a restarted runtime uses the cached pass", async () => {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "vl-recheck-e2e-repo-"));
   const changeRoot = path.join(rootDir, "openspec", "changes", "directed-e2e");
   const statePath = path.join(changeRoot, "state.yaml");
@@ -228,7 +251,7 @@ test("REQ-verify-lineage-015..018: an audited successor closes durably and a res
       changeRoot, rootDir, snapshotRef: successorCapture.snapshot_ref, auditRef: audit.reference, approvals,
     });
     assert.equal(proposed.ok, true, proposed.error || proposed.reason_code);
-    persistReconciliationSuccessorState(statePath, predecessor, proposed.lineage);
+    await persistReconciliationSuccessorState(statePath, predecessor, proposed.lineage);
 
     const persistedSuccessor = JSON.parse(/^verify_lineage: (.+)$/m.exec(fs.readFileSync(statePath, "utf8"))[1]);
     const cli = (op, ...args) => childProcess.spawnSync(process.execPath, [path.join(__dirname, "../ospec.js"), "sdd", op],
@@ -243,6 +266,7 @@ test("REQ-verify-lineage-015..018: an audited successor closes durably and a res
     assert.match(persist(persistedSuccessor).stderr, /directed recheck result mismatch/);
     const saved = persist(result.lineage);
     assert.equal(saved.status, 0, saved.stderr);
+    if (process.platform !== "win32") assert.equal(fs.statSync(statePath).mode & 0o077, 0);
 
     const reloaded = JSON.parse(/^verify_lineage: (.+)$/m.exec(fs.readFileSync(statePath, "utf8"))[1]);
     const recovered = captureCandidateSnapshot(changeRoot, { rootDir, repository_id: "directed-e2e" });

@@ -3,6 +3,9 @@
 const crypto = require("node:crypto");
 const fsSync = require("node:fs");
 const path = require("node:path");
+const { withFileLock } = require("./ospec-state.js");
+const { writeFileAtomic } = require("./atomic-write.js");
+const { opaqueScalarLines } = require("./yaml-lite.js");
 const { validateCandidateV2, computeCandidateId } = require("./execution-identities/index.js");
 const {
   persistCandidateRecord,
@@ -550,22 +553,38 @@ function persistReconciliationSuccessorState(statePath, predecessor, successor) 
   if (successor?.predecessor_id !== predecessor?.lineage_id || successor?.generation !== predecessor?.generation + 1) {
     throw new Error('reconciliation successor does not bind the supplied predecessor');
   }
-  const original = fsSync.readFileSync(statePath, 'utf8');
-  const match = /^verify_lineage: (.+)$/m.exec(original);
-  if (!match) throw new Error('state.yaml has no active verify_lineage');
-  if (stableSerialize(JSON.parse(match[1])) !== stableSerialize(predecessor)) throw new Error('state.yaml active verify_lineage changed before successor installation');
-  const historyMatch = /^verify_lineage_history: (.+)$/m.exec(original);
-  const history = historyMatch ? JSON.parse(historyMatch[1]) : [];
-  if (!Array.isArray(history)) throw new Error('state.yaml verify_lineage_history is invalid');
-  const nextHistory = [...history, clone(predecessor)];
-  const replacement = `verify_lineage: ${JSON.stringify(successor)}\nverify_lineage_history: ${JSON.stringify(nextHistory)}`;
-  let next = original.replace(match[0], replacement);
-  if (historyMatch) next = next.replace(historyMatch[0], '');
-  const absolute = path.resolve(statePath);
-  const temporary = `${absolute}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fsSync.writeFileSync(temporary, next, 'utf8');
-  fsSync.renameSync(temporary, absolute);
-  return { active: clone(successor), history_count: nextHistory.length };
+  return replaceVerifyLineage(statePath, predecessor, successor, true);
+}
+
+function replaceVerifyLineage(file, predecessor, result, archive = false) {
+  const statePath = path.resolve(file);
+  const expected = stableSerialize(predecessor);
+  const active = clone(result);
+  return withFileLock(statePath, async (assertOwned) => {
+    const original = fsSync.readFileSync(statePath, "utf8");
+    const { lines, error } = opaqueScalarLines(original);
+    const entries = lines.filter(line => line.startsWith("verify_lineage:"));
+    if (error || entries.length !== 1 || stableSerialize(JSON.parse(entries[0].slice("verify_lineage:".length))) !== expected) {
+      throw new Error("state.yaml active verify_lineage changed or unreadable");
+    }
+    const output = original.split("\n");
+    const index = lines.indexOf(entries[0]);
+    const cr = output[index].endsWith("\r") ? "\r" : "";
+    output[index] = "verify_lineage: " + JSON.stringify(active) + cr;
+    const saved = { active };
+    if (archive) {
+      const prior = lines.filter(line => line.startsWith("verify_lineage_history:"));
+      const history = prior.length ? JSON.parse(prior[0].slice("verify_lineage_history:".length)) : [];
+      if (prior.length > 1 || !Array.isArray(history)) throw new Error("state.yaml verify_lineage_history is invalid");
+      saved.history_count = history.push(JSON.parse(expected));
+      const entry = "verify_lineage_history: " + JSON.stringify(history) + cr;
+      if (prior.length) output[lines.indexOf(prior[0])] = entry;
+      else output.splice(index + 1, 0, entry);
+    }
+    await assertOwned();
+    await writeFileAtomic(statePath, output.join("\n"), 0o600);
+    return saved;
+  });
 }
 
 function persistRecheckResultState(statePath, predecessor, result) {
@@ -587,28 +606,7 @@ function persistRecheckResultState(statePath, predecessor, result) {
   if (result.status === "closed" && result.verified_candidate_id !== predecessor.current_candidate_id) {
     throw new Error("closed recheck result must verify the active Candidate");
   }
-  const original = fsSync.readFileSync(statePath, "utf8");
-  const match = /^verify_lineage: (.+)$/m.exec(original);
-  if (!match) throw new Error("state.yaml has no active verify_lineage");
-  if (stableSerialize(JSON.parse(match[1])) !== stableSerialize(predecessor)) {
-    throw new Error("state.yaml active verify_lineage changed before recheck result installation");
-  }
-  const next = original.replace(match[0], `verify_lineage: ${JSON.stringify(result)}`);
-  const absolute = path.resolve(statePath);
-  const temporary = `${absolute}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  let descriptor;
-  try {
-    descriptor = fsSync.openSync(temporary, "wx", 0o600);
-    fsSync.writeFileSync(descriptor, next, "utf8");
-    fsSync.fsyncSync(descriptor);
-    fsSync.closeSync(descriptor);
-    descriptor = undefined;
-    fsSync.renameSync(temporary, absolute);
-  } finally {
-    if (descriptor !== undefined) fsSync.closeSync(descriptor);
-    try { fsSync.unlinkSync(temporary); } catch (error) { if (error.code !== "ENOENT") throw error; }
-  }
-  return { active: clone(result) };
+  return replaceVerifyLineage(statePath, predecessor, result);
 }
 
 function recordRemediationAttempt(state, candidateInput, options = {}) {
@@ -850,6 +848,7 @@ function getLineageNextAction(state, input = {}) {
     return { action: "run-discovery", reason: "no-active-lineage" };
   }
   assertVerifyLineage(state);
+  if (state.status === "exhausted") return { action: "require-user-intervention", reason: "remediation-attempts-exhausted" };
 
   const changeRoot = input.changeRoot;
   const mode = input.mode || "standard";
@@ -884,8 +883,6 @@ function getLineageNextAction(state, input = {}) {
         ? { action: "run-recovery-successor-recheck", reason: "snapshot-bound-directed-recheck" }
         : { action: "run-targeted-recheck", reason: "active-recheck-pending" };
     }
-    case "exhausted":
-      return { action: "require-user-intervention", reason: "remediation-attempts-exhausted" };
     case "superseded":
       return { action: "run-discovery", reason: "lineage-superseded" };
     default:

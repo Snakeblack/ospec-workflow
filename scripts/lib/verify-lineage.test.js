@@ -308,7 +308,7 @@ test("resolveTddMode relies solely on testing.tdd_mode and ignores strict_tdd le
 
 // --- Phase 8 — FSM and Recovery Contract Suite ---
 
-test("Full FSM lifecycle from start to exhausted with filesystem contract authority", () => {
+test("contract drift cannot restart verification after the full lifecycle reaches exhausted", () => {
   const changeRoot = setupContractDir();
   const gitRepo = setupGitRepoWithCandidates();
   try {
@@ -342,6 +342,9 @@ test("Full FSM lifecycle from start to exhausted with filesystem contract author
 
     const nextExhausted = getLineageNextAction(recheck2.lineage, { changeRoot, candidate: cB });
     assert.equal(nextExhausted.action, "require-user-intervention");
+    fs.appendFileSync(path.join(changeRoot, "tasks.md"), "!");
+    assert.equal(getLineageNextAction(l0, { changeRoot, candidate: cA }).reason, "contract-changed");
+    assert.deepEqual(getLineageNextAction(recheck2.lineage, { changeRoot, candidate: cB }), nextExhausted);
   } finally {
     fs.rmSync(changeRoot, { recursive: true, force: true });
     fs.rmSync(gitRepo.tmpDir, { recursive: true, force: true });
