@@ -504,7 +504,7 @@ function validateState(state) {
   for (const entry of state.evidence) {
     if (entry.kind === "contract-spec-and-test") validateContractEvidence(entry, evidenceById, fail);
     if (entry.kind === "frozen-review") validateReviewEvidence(entry, reviews, corrections, fail);
-    if (entry.kind === "adr-impact-declaration") validateImpactEvidence(entry, runs, runIndex, fail);
+    if (entry.kind === "adr-impact-declaration") validateImpactEvidence(entry, state, runIndex, fail);
   }
 
   for (const obligation of state.obligations) {
@@ -650,6 +650,16 @@ function validateRun(run, fail) {
   if (!RUN_PURPOSES.includes(run.purpose)) fail(`${label} has unknown purpose ${run.purpose}`);
   if (typeof run.command !== "string" || run.command === "") fail(`${label} needs a command`);
   if (!Number.isInteger(run.exit_code)) fail(`${label} needs an integer exit_code`);
+  if (run.baseline !== undefined) {
+    const prior = run.baseline;
+    const error = typeof prior?.error === "string" && prior.error.trim() && Object.keys(prior).length === 1;
+    const compared = isPlainObject(prior) && Object.keys(prior).length === 5 && prior.ref === run.ref &&
+      prior.command === run.command && typeof prior.base === "string" && prior.base.trim() &&
+      Number.isInteger(prior.exit_code) && SHA256.test(prior.output_sha256);
+    if (run.purpose !== "fitness" || !/^adr:.+/.test(run.ref) || run.exit_code === 0 || !(error || compared)) {
+      fail(`${label} needs a baseline result or comparison error for a failing ADR check`);
+    }
+  }
   if (run.load_error !== undefined && (run.load_error !== true || run.purpose !== "counterproof" || run.control || run.exit_code === 0)) {
     fail(`${label} load_error marks only a failing counterproof`);
   }
@@ -1120,19 +1130,37 @@ function validateImpacts(impacts, fail) {
   }
 }
 
-// adr-impact-declaration names the references it settles and, when the change
-// had executable fitness functions, the passing fitness runs on its tree.
-function validateImpactEvidence(entry, runs, runIndex, fail) {
+// The run keeps its failure. Only an identical observation on the change's
+// base permits closing with a warning (E1.70).
+function sameFitnessFailure(run, base) {
+  const prior = run.baseline;
+  return run.purpose === "fitness" && /^adr:.+/.test(run.ref) && run.exit_code > 0 && !run.timed_out &&
+    typeof base === "string" && base.length > 0 && prior?.base === base &&
+    prior.ref === run.ref && prior.command === run.command && prior.exit_code === run.exit_code &&
+    SHA256.test(run.output_sha256) && prior.output_sha256 === run.output_sha256 && !prior.error;
+}
+
+function validateImpactEvidence(entry, state, runIndex, fail) {
   const detail = entry.detail || {};
   if (!(Array.isArray(detail.refs) && detail.refs.length > 0)) fail(`evidence ${entry.id} must name the declared references it settles`);
-  if (detail.fitness === undefined) return;
-  const ids = Array.isArray(detail.fitness) ? detail.fitness : [];
-  const passing = (id) => {
-    const run = runIndex.has(id) ? runs[runIndex.get(id)] : null;
-    return run && run.purpose === "fitness" && run.exit_code === 0 && run.tree === detail.tree;
+  if (detail.fitness === undefined && detail.baseline_failures === undefined) {
+    if (detail.tree !== undefined) fail(`evidence ${entry.id} must name its fitness runs on that tree`);
+    return;
+  }
+  // Moving the base preserves historical evidence and reopens checks-pass.
+  const current = state.obligations.some((o) => o.id === entry.obligation && Array.isArray(o.evidence) && o.evidence.includes(entry.id));
+  const pending = state.obligations.some((o) => o.id === "checks-pass" && o.status === "pending");
+  const valid = (id, passed) => {
+    const run = runIndex.has(id) ? state.runs[runIndex.get(id)] : null;
+    if (!run || run.purpose !== "fitness" || run.tree !== detail.tree) return false;
+    if (passed) return run.exit_code === 0;
+    if (!Array.isArray(detail.refs) || !detail.refs.some((ref) => String(ref).startsWith(`${run.ref} `))) return false;
+    return sameFitnessFailure(run, state.base) || ((!current || pending) && Array.isArray(state.base_moves) &&
+      state.base_moves.some((move) => sameFitnessFailure(run, move?.from)));
   };
-  if (ids.length === 0 || !SHA256.test(detail.tree || "") || !ids.every(passing)) {
-    fail(`evidence ${entry.id} must name passing fitness runs on its tree`);
+  const matches = (ids, passed) => ids === undefined || (Array.isArray(ids) && ids.length > 0 && ids.every((id) => valid(id, passed)));
+  if (!SHA256.test(detail.tree || "") || !matches(detail.fitness, true) || !matches(detail.baseline_failures, false)) {
+    fail(`evidence ${entry.id} needs passing fitness runs or identical ADR failures on the base, all bound to its tree`);
   }
 }
 
@@ -1393,6 +1421,7 @@ module.exports = {
   riskLabel,
   riskOf,
   riskyFeature,
+  sameFitnessFailure,
   signalGaps,
   unaskedRisk,
   userLog,

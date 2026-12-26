@@ -136,7 +136,7 @@ flowchart TD
     G e11@-->|"amends / supersedes"| N["ADR nuevo con la plantilla\nde foundation (--record)"]
     N e12@--> C
     G -->|"contradicts"| C
-    C e13@-->|"todo en verde"| Z["ospec close"]
+    C e13@-->|"sin fallos bloqueantes"| Z["ospec close"]
     e1@{ animate: true }
     e2@{ animate: true }
     e3@{ animate: true }
@@ -189,7 +189,8 @@ Cada impacto se declara una sola vez: otro valor u otro motivo para la misma ref
 Mientras `adr-impact-declaration` está activa, `ospec check` ejecuta, después de los checks del proyecto, cada línea `- Check:` de los ADR del cambio y cada `fitness.checks` de sus escenarios de calidad.
 
 - **Se leen del commit base del cambio, no del árbol de trabajo.** Un cambio no puede debilitar ni borrar el check que lo vigila: aunque borre la línea `- Check:`, se ejecuta la de la base.
-- **Un fallo bloquea el cierre** y nombra el ADR o el escenario, el comando y el código de salida. La salida es arreglar el código, nunca el check.
+- **Si falla un ADR**, incluso con impacto `none`, se repite el comando en una copia aislada de la base. Si coinciden el código de error y la huella de toda la salida, `check` y `close` avisan con el ADR y el comando. Al comparar texto UTF-8 se sustituye la raíz de cada copia por la misma marca. El fallo queda registrado y permite cerrar.
+- **El cierre se bloquea** si el comando pasaba en la base, cambia el error o no se puede completar la comparación. El diagnóstico indica la causa. Los fallos de escenarios de calidad y de los checks del proyecto siguen bloqueando.
 - **Un punto manual no bloquea** (solo la evidencia observada satisface una obligación). `next` y `check` lo listan en `fitness.manual`. El agente lo verifica y deja constancia con `ospec record fitness --change <id> --adr <id> --evidence "<qué comprobó>"`.
 - Un ADR que el cambio enmienda, sustituye o contradice, una vez resuelto el gate, ya no aporta sus checks: la decisión que vale es la nueva.
 
@@ -263,6 +264,7 @@ Cuando el proyecto ya tiene código, foundation infiere su arquitectura antes de
 - Escribe `docs/architecture/component-map.yaml` con los componentes, sus fronteras, las dependencias entre ellos y las divergencias entre el código y la documentación. Cada afirmación cita una evidencia `ruta:línea` que existe en el repositorio. Lo que no puede señalar se queda como pregunta.
 - Da a cada componente sus rutas (`paths`, como globs) y, en `knowledge`, los ids de los ADR, escenarios de calidad, términos del glosario y restricciones que lo gobiernan. **Es lo que permite a IDD entregar a cada cambio solo el conocimiento de los componentes que toca.**
 - Propone cada decisión estructural que el código ya encarna como un ADR `inferred` con su `Evidence`. Te pregunta por cada uno: si lo confirmas o lo corriges, pasa a `accepted` y conserva su evidencia. Si lo rechazas, no se escribe y queda como divergencia.
+- Antes de registrar cada `- Check:`, ejecuta el comando en la raíz del proyecto. Si ya falla, te muestra el fallo y te ofrece limitar la regla a infracciones nuevas (*ratchet*) o describir una comprobación manual sin `- Check:`. Prueba también el comando que lo sustituya. Si trabaja sin shell, pide los resultados a quien lo invocó.
 - Guarda las pistas de calidad que encuentra en el código (timeouts, reintentos, cachés, trazas de auditoría) como huecos `assumed`, con su `ruta:línea` y lo que haría revisarlos.
 
 ---

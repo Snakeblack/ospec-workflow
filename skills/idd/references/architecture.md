@@ -23,9 +23,11 @@ Once the user approves an amendment or supersession, write the new ADR with
 the foundation template (never rewrite an accepted one) and attach it with
 `--record <path>`; `ospec check` lints it.
 
-`ospec check` also runs their fitness checks from the change's base; a failure
-names the ADR: fix the code, never the check. `fitness.manual` items never
-block: verify each, then
+`ospec check` runs their fitness checks from the change's base, even for
+`none`. Report any ADR failure that `check` and `close` flag as identical on
+the base. A new or different failure, an inconclusive comparison or a failed
+quality scenario blocks closure. For regressions, fix the code, never the
+check. `fitness.manual` items never block. Verify each, then run
 `ospec record fitness --change <id> --adr <id> --evidence "<what you verified>"`.
 
 ## What `next` adds

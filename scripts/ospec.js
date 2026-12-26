@@ -22,6 +22,7 @@
 // Exit codes: 0 ok, 1 refused by the IDD contract (or doctor found an error),
 // 2 usage error.
 
+const { isUtf8 } = require("node:buffer");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
@@ -37,6 +38,7 @@ const {
   checkVerdict,
   checksApproved,
   counterproofWarnings,
+  currentFitnessRuns,
   deferImpacts,
   missingDeclarations,
   pairRed,
@@ -61,10 +63,10 @@ const { addEntry, changelogEntry, proposeRelease, replaceUnreleasedEntry, unrele
 const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./lib/idd-close.js");
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
 const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, changeSize, counterproofDetects, delegatedAnswers, executionProfile, isIntentAmbiguous, riskOf, validWorker } = require("./lib/idd-contract.js");
-const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, runCommand } = require("./lib/idd-exec.js");
+const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, masked } = require("./lib/idd-exec.js");
 const { CATEGORY_IDS, FACTS_FILE, UI_CATEGORY_IDS, changedCiteWarning, changedCites, featureCoverageHow, hasLoadError, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { activeFacts, factCites, invalidCites, publishFacts, requireFacts, retireFact } = require("./lib/idd-fact-ledger.js");
-const { fitnessPlan } = require("./lib/idd-fitness.js");
+const { fitnessPlan, fitnessWarnings } = require("./lib/idd-fitness.js");
 const { memoryQuery, resolveReferences, touchedComponents } = require("./lib/idd-knowledge.js");
 const { CHECKS_REQUIRED, FOUNDATION_STEPS, answerSignalOf, dialogView, nextForChange, nextForProject, reconcileNext, retractOffer, splitCandidate, statusOf, unoptionedWarnings } = require("./lib/idd-next.js");
 const { refusalHow } = require("./lib/idd-refusals.js");
@@ -773,6 +775,48 @@ function fitnessView({ checks, manual }, runs = null) {
   };
 }
 
+// An execution failure is not evidence of an ADR violation (E1.70).
+function fitnessError({ result, output, interrupted }) {
+  if (interrupted) return interrupted;
+  if ([126, 127, 9009].includes(result.exit_code)) return "the shell could not run the command";
+  if (hasLoadError(checkLines(output))) return "load or import error";
+  return null;
+}
+
+// Compare the entire diagnostic, masking only the project root as in a
+// counterproof. Leave the displayed tail and non-UTF-8 bytes intact.
+function fitnessDigest({ output, result }, cwd) {
+  if (!isUtf8(output)) return result.output_sha256;
+  const comparable = masked(output, [path.resolve(cwd), fs.realpathSync(cwd)]);
+  return `sha256:${crypto.createHash("sha256").update(comparable).digest("hex")}`;
+}
+
+function runFitness(root, base, { kind, id, command }) {
+  const current = captureCommand(command, { cwd: root });
+  const ref = `${kind}:${id}`;
+  const run = { purpose: "fitness", ref, command, ...current.result };
+  if (kind !== "adr" || run.exit_code === 0) return run;
+  const inconclusive = (error) => ({ ...run, baseline: { error } });
+  const error = fitnessError(current);
+  if (error) return inconclusive(error);
+  if (!base) return inconclusive("the change has no base commit");
+
+  // No tests from the diff or side effects from earlier checks on the base.
+  let where;
+  try {
+    where = mountCounterproof(root, { base, paths: [] });
+    const prior = captureCommand(command, { cwd: where.cwd, env: where.env, timeoutMs: COUNTERPROOF_TIMEOUT_MS });
+    const failure = fitnessError(prior);
+    if (failure) return inconclusive(failure);
+    const baseline = { base, ref, command, exit_code: prior.result.exit_code, output_sha256: fitnessDigest(prior, where.cwd) };
+    return { ...run, output_sha256: fitnessDigest(current, root), baseline };
+  } catch (error) {
+    return inconclusive(error.message);
+  } finally {
+    where?.remove();
+  }
+}
+
 function readCiteFile(root, file) {
   const full = path.resolve(root, file);
   const relative = path.relative(root, full);
@@ -1106,7 +1150,8 @@ function settleCheck(stored, { context, inputs, outcome, checks, fitnessRuns, ch
   const gated = settleContractRemoval(settleChecksChange(derived.state, inputs.configChange), null);
   const runs = checks.map((result) => runRecord("checks", result.command, result, checkTreeBefore, recordedAt, { name: result.name }));
   const recorded = recordRuns(gated, runs);
-  const fitnessRecorded = recordRuns(recorded.state, fitnessRuns.map((result) => runRecord("fitness", result.command, result, checkTreeBefore, recordedAt, { ref: result.ref })));
+  const fitnessRecorded = recordRuns(recorded.state, fitnessRuns.map((result) =>
+    runRecord("fitness", result.command, result, checkTreeBefore, recordedAt, { ref: result.ref, ...(result.baseline ? { baseline: result.baseline } : {}) })));
   const counterproved = counterproof ? recordCounterproof(fitnessRecorded.state, counterproof, { obligation: "boundary-tests", tree, recordedAt }) : null;
   const settled = settleChecks(counterproved?.state ?? fitnessRecorded.state, { tree: checkTree, runIds: recorded.ids, recordedAt, skipped });
   const tested = settleBoundary(settled.state, { tree: checkTree, runIds: recorded.ids, recordedAt, tests: addedTests(inputs.diff), counterproof: counterproved?.proof ?? null });
@@ -1183,7 +1228,7 @@ async function check(root, values) {
     outputs.push(captured.output);
     return countedCheck(name, command, captured.result, captured.output);
   });
-  const fitnessRuns = inputs.fitness.checks.map(({ kind, id, command }) => ({ ref: `${kind}:${id}`, command, ...runCommand(command, { cwd: root }) }));
+  const fitnessRuns = inputs.fitness.checks.map((check) => runFitness(root, current.base, check));
   // A skipped check runs nowhere in this check, its counterproof included.
   const counterproof = settlesBoundary(current, inputs.diff, checks) ? runCounterproof(root, current, { diff: inputs.diff, commands: scoped, checks: scoped, context }) : null;
   const tree = readTreeFingerprint(root);
@@ -1216,7 +1261,7 @@ async function check(root, values) {
   const result = { change: state.change, changed, added: settled.added, checks: checks.map(({ counts, ...view }) => view), ...(skipped.length > 0 ? { skipped } : {}), tree: checkTree, ...verdict, next: nextAfterWrite(root, state) };
   const view = fitnessView(inputs.fitness, fitnessRuns);
   if (view) result.fitness = view;
-  const warnings = [...inputs.warnings];
+  const warnings = [...inputs.warnings, ...fitnessWarnings(fitnessRuns, state.base)];
   if (settled.counterproof) {
     const counterproved = counterproofView(settled.counterproof);
     result.counterproof = counterproved.view;
@@ -1575,6 +1620,7 @@ async function close(root, values) {
     cover = { state, verified, wrote: [archive.destination, ...(wroteFacts ? [FACTS_FILE] : []), ...(changelog?.written ? [changelog.path] : [])] };
     const queue = executionMode(root);
     const warnings = [...skippedCheckWarnings(state), ...testCountWarnings(state), ...counterproofWarnings(state), ...unverifiedGateWarnings(state), ...unverifiedRetractWarnings(state), ...queue.warnings];
+    warnings.push(...fitnessWarnings(currentFitnessRuns(state), state.base));
     return {
       change: state.change,
       status: state.status,

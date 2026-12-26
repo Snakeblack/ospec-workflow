@@ -51,11 +51,11 @@ The fact that would reopen this decision.
 Keep these headings and items as written: the decision-record lint parses
 this shape (`parseAdrMarkdown`). Only a backticked driver id counts as a
 driver. Each `- Check:` line of the Fitness function is a command `ospec
-check` runs for every IDD change that touches the ADR; a violation blocks the
-close and names the ADR. Write one when a command can detect the violation (a
-dependency rule, a test, a budget) and drop the line when only a person can,
-so the prose becomes a manual checklist item. Use the project's own tools;
-ospec adds none.
+check` runs when a change touches the ADR. For existing code, verify each
+command before recording it. If the project already violates the rule, offer
+a ratchet (for example, reject imports outside the current list of exceptions)
+and verify it passes, or describe a manual check without a `- Check:` line.
+Keep the user's choice. Use the project's own tools.
 
 ## Technology record template
 

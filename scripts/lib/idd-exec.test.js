@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { OUTPUT_TAIL_LINES, TIMED_OUT_EXIT, masked, runCommand } = require("./idd-exec.js");
+const { OUTPUT_TAIL_LINES, TIMED_OUT_EXIT, captureCommand, masked, runCommand } = require("./idd-exec.js");
 
 const node = JSON.stringify(process.execPath);
 
@@ -43,7 +43,8 @@ test("a command that cannot start fails instead of passing", () => {
 
 test("a command past its timeout is killed and fails, marked timed_out (E1.48)", () => {
   const started = Date.now();
-  const result = runCommand(`${node} -e "setTimeout(() => {}, 60000)"`, { cwd: process.cwd(), timeoutMs: 300 });
+  const { result, interrupted } = captureCommand(`${node} -e "setTimeout(() => {}, 60000)"`, { cwd: process.cwd(), timeoutMs: 300 });
+  assert.strictEqual(interrupted, "ETIMEDOUT");
   assert.ok(Date.now() - started < 30000, "it does not wait for the command");
   assert.deepStrictEqual([result.exit_code, result.timed_out], [TIMED_OUT_EXIT, true]);
   const quick = runCommand(`${node} -e 0`, { cwd: process.cwd(), timeoutMs: 30000 });

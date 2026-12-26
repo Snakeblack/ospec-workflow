@@ -50,7 +50,7 @@ function masked(output, mask) {
  * @param {string} command  shell command line
  * @param {{cwd: string, timeoutMs?: number, mask?: string[], env?: NodeJS.ProcessEnv}} options
  *   `env` replaces the inherited environment (a counterproof's, #523)
- * @returns {{result: {exit_code: number, output_sha256: string, output_tail: string[], timed_out?: true}, output: Buffer}}
+ * @returns {{result: {exit_code: number, output_sha256: string, output_tail: string[], timed_out?: true}, output: Buffer, interrupted?: string}}
  */
 function captureCommand(command, { cwd, timeoutMs, mask, env }) {
   const result = spawnSync(command, {
@@ -67,8 +67,9 @@ function captureCommand(command, { cwd, timeoutMs, mask, env }) {
   // counts as passing.
   const timedOut = result.error?.code === "ETIMEDOUT";
   let exitCode = result.status;
-  if (exitCode == null) exitCode = timedOut ? TIMED_OUT_EXIT : result.error ? 127 : 128;
+  if (exitCode == null || (result.error && exitCode === 0)) exitCode = timedOut ? TIMED_OUT_EXIT : result.error ? 127 : 128;
   return {
+    ...(result.error || result.signal ? { interrupted: result.error?.code || result.signal || "spawn failed" } : {}),
     result: {
       exit_code: exitCode,
       output_sha256: `sha256:${crypto.createHash("sha256").update(output).digest("hex")}`,

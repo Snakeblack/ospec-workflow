@@ -270,8 +270,8 @@ when the change declares the ADRs or quality scenarios it touches
   `contradicts` per declared ADR or quality scenario, with the user's answer
   to `adr-amend-or-contradict` for the last three and, for an ADR amended or
   superseded, a new ADR that passes the decision-record lint (REQ-idd-020),
-  plus every executable fitness function of those references passing on the
-  current tree (REQ-idd-022).
+  plus the fitness runs on the current tree with no blocking failure
+  (REQ-idd-022).
 
 #### Scenario: Obligations follow active signals only
 
@@ -3758,11 +3758,26 @@ While `adr-impact-declaration` is active, `ospec check` MUST run every
 executable check after the declared checks, in `impacts` order, through the
 shell in the project root, and record each as a run with purpose `fitness` and
 the `ref` it checks. `adr-impact-declaration` MUST then be satisfied only when,
-besides REQ-idd-020, every fitness run of that check passed on the current
-tree, and its evidence MUST name those runs and the tree. A failing run MUST
+besides REQ-idd-020, every fitness run on the current tree passed or reproduced
+an existing ADR failure as defined below. Its evidence MUST name those runs
+and the tree. Any other failure MUST
 return it to `pending` with a reason that names the ADR or scenario, the
 command and the exit code, so `ospec close` is refused with it. A base that
 cannot be read MUST be a warning and run no fitness check.
+
+For a failed ADR check, including impact `none`, `check` MUST compare the
+same command on an isolated checkout of the change's base without the diff.
+The fitness run keeps its actual result. Its `baseline` records the base
+commit, reference, command, exit code and full output digest, or an error
+explaining why comparison was impossible. Only identical nonzero exit codes
+and output digests from completed runs qualify. In UTF-8 output, mask the
+project root in each digest and keep the original diagnostic for display.
+Impact evidence lists
+passing run ids in `detail.fitness` and matching failures in
+`detail.baseline_failures`, omitting empty lists. Both `check` and `close` MUST
+warn with the ADR and command for each such failure in their current runs.
+An inconclusive comparison MUST explain the cause and block closure.
+Quality scenarios and project checks MUST still pass.
 
 A manual item MUST NOT block the close (ADR-0005: only observed evidence
 satisfies an obligation). `next` and `check` MUST list it in `fitness.manual`
@@ -3782,6 +3797,13 @@ refused.
 - THEN the fitness run MUST fail and `adr-impact-declaration` MUST stay
   `pending` with a reason naming ADR 0006
 - AND `ospec close` MUST be refused naming that obligation
+
+#### Scenario: An existing violation survives an unrelated edit
+
+- GIVEN a failing ADR check on the base and an impact of `none`
+- WHEN the same failure persists with identical output
+- THEN `check` and `close` MUST warn and permit closure with all other obligations settled
+- BUT a passing base, a different failure or an unavailable comparison MUST block it
 
 #### Scenario: The change cannot weaken its own check
 

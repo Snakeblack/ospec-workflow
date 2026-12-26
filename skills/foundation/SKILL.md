@@ -152,9 +152,14 @@ outside it.
 Every ADR holds its context and drivers, at least two considered options, the
 decision, its consequences (including what gets harder), a fitness function or
 check that would detect a violation, and a review trigger. When a command can
-detect the violation, add it as a `- Check:` line of the fitness function:
-`ospec check` runs it for every IDD change that touches the ADR and refuses
-the close while it fails. Cite at least one
+detect the violation, add it as a `- Check:` line of the fitness function.
+On an existing project, run each proposed `- Check:` from the project root
+before recording it. Without a shell, send the commands to the caller in
+`open_questions` and wait for results. If one fails, show the failure and
+offer a ratchet that rejects new violations or a manual check in prose.
+Confirm the choice and test any replacement command first. `ospec check`
+blocks regressions and warns about identical failures on the base.
+Cite at least one
 driver id: a quality scenario, a constraint or an assumption. Its decision names
 no product or library: technology choices go to the technology record, each
 implementing an ADR and justified by team context, maturity, license, cost and

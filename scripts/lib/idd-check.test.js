@@ -15,6 +15,7 @@ const {
   ceremonyConfig,
   checkVerdict,
   counterproofWarnings,
+  currentFitnessRuns,
   deferImpacts,
   missingDeclarations,
   priorControl,
@@ -788,6 +789,28 @@ function fitnessRun(overrides = {}) {
 function conforming() {
   return recordImpact(declaring(), { kind: "adr", id: "0002", impact: "conforms", reason: "keeps direct calls" }).state;
 }
+
+test("[E1.70] only a matching ADR failure on this base settles, on the tree that ran it", () => {
+  const baseline = { base: BASE, ref: "adr:0002", command: "node boundary.js", exit_code: 1, output_sha256: DIGEST };
+  const failure = fitnessRun({ command: baseline.command, exit_code: 1, baseline });
+  const settle = (runs, tree = TREE_A) => {
+    const { state, ids } = recordRuns({ ...conforming(), base: BASE }, runs);
+    return settleImpacts(state, { fitness: { tree, runIds: ids }, recordedAt: AT });
+  };
+  const { state } = settle([failure, fitnessRun()]);
+  assert.strictEqual(impactOf(state).status, "satisfied");
+  assert.deepStrictEqual(state.evidence.at(-1).detail.fitness, ["run-2"]);
+  assert.deepStrictEqual(state.evidence.at(-1).detail.baseline_failures, ["run-1"]);
+  assert.deepStrictEqual(validateState(state), { ok: true, errors: [] });
+  assert.deepStrictEqual(currentFitnessRuns(state).map((run) => run.exit_code), [1, 0]);
+  assert.match(settle([failure], TREE_B).reason, /tree changed/);
+  assert.match(settle([failure, fitnessRun({ exit_code: 1 })]).reason, /node --test boundary/);
+  const ref = "scenario:latency";
+  assert.match(settle([{ ...failure, ref, baseline: { ...baseline, ref } }]).reason, /quality scenario latency/);
+  assert.match(settle([{ ...failure, baseline: { error: "ETIMEDOUT" } }]).reason, /base.*ETIMEDOUT/);
+  const moved = { ...state, base: "d".repeat(40) };
+  assert.strictEqual(impactOf(deferImpacts(moved, { tree: TREE_A }).state).status, "pending");
+});
 
 test("[REQ-idd-022] passing fitness runs settle the declaration and are named in its evidence", () => {
   const { state, ids } = recordRuns(conforming(), [fitnessRun(), fitnessRun({ command: "npm run lint:deps" })]);

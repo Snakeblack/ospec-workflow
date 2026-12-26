@@ -8,7 +8,7 @@
 // function without one is a manual checklist item that never blocks the close
 // (ADR-0005). Pure: idd-workspace.js reads the base, ospec.js runs commands.
 
-const { GATED_IMPACTS } = require("./idd-contract.js");
+const { GATED_IMPACTS, sameFitnessFailure } = require("./idd-contract.js");
 
 const LABELS = Object.freeze({ adr: "ADR", scenario: "quality scenario" });
 
@@ -61,15 +61,22 @@ function fitnessPlan(state, sources) {
 }
 
 /** The reason the first failing fitness run blocks, citing its ADR or scenario, or null. */
-function fitnessReason(runs) {
-  const failed = runs.find((run) => run.exit_code !== 0);
+function fitnessReason(runs, base) {
+  const failed = runs.find((run) => run.exit_code !== 0 && !sameFitnessFailure(run, base));
   if (!failed) return null;
   const [kind, id] = failed.ref.split(":");
-  return `${referenceLabel({ kind, id })}: fitness check \`${failed.command}\` failed with exit code ${failed.exit_code}`;
+  const reason = `${referenceLabel({ kind, id })}: fitness check \`${failed.command}\` failed with exit code ${failed.exit_code}`;
+  return failed.baseline?.error ? `${reason}. Cannot compare with the base: ${failed.baseline.error}` : reason;
+}
+
+function fitnessWarnings(runs, base) {
+  return runs.filter((run) => sameFitnessFailure(run, base)).map((run) =>
+    `ADR ${run.ref.slice(4)}: fitness check \`${run.command}\` already failed on the base ${base.slice(0, 12)} with the same exit code (${run.exit_code}) and output`);
 }
 
 module.exports = {
   fitnessPlan,
   fitnessReason,
+  fitnessWarnings,
   referenceLabel,
 };

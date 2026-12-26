@@ -529,8 +529,8 @@ function missingDeclarations(state, { references = [], records = {} } = {}) {
 }
 
 // Why this check's fitness runs do not hold on `tree`, or null (E3.3).
-function fitnessRunsReason(runs, tree) {
-  const failed = fitnessReason(runs);
+function fitnessRunsReason(runs, tree, base) {
+  const failed = fitnessReason(runs, base);
   if (failed) return failed;
   if (runs.some((run) => run.tree !== tree)) return "the tree changed while the fitness checks ran: run ospec check again";
   return null;
@@ -541,7 +541,7 @@ function fitnessRunsReason(runs, tree) {
  * has its impact, the user answered any amendment, supersession or
  * contradiction, each ADR amended or superseded has a new ADR that exists,
  * passes the decision-record lint and cites it (E3.1, REQ-idd-005), and every
- * fitness run of this check passed on `fitness.tree` (E3.3, REQ-idd-022).
+ * fitness run on `fitness.tree` passed or reproduced an existing ADR failure.
  */
 function settleImpacts(state, { records = {}, fitness = null, recordedAt }) {
   requireOpen(state);
@@ -553,14 +553,24 @@ function settleImpacts(state, { records = {}, fitness = null, recordedAt }) {
   const reason =
     (next.impacts || []).length === 0
       ? "declare the ADRs or quality scenarios the change touches with ospec signals --adr <id> or --quality <id>"
-      : fitnessRunsReason(runs, fitness?.tree) || impactReason(next, records);
+      : runs.length !== runIds.length
+        ? "missing fitness runs: run ospec check again"
+        : fitnessRunsReason(runs, fitness?.tree, state.base) || impactReason(next, records);
   if (reason) {
     reopen(target);
     return { state: next, evidence: null, reason };
   }
   const refs = next.impacts.map((entry) => `${entry.kind}:${entry.id} ${entry.impact}`);
   const recorded = next.impacts.filter((entry) => entry.record).map((entry) => entry.record);
-  const detail = { refs, records: recorded, ...(runIds.length > 0 ? { tree: fitness.tree, fitness: [...runIds] } : {}) };
+  const detail = { refs, records: recorded };
+  if (runIds.length) {
+    detail.tree = fitness.tree;
+    // Older idd-state/v1 readers require every run in fitness to have passed.
+    for (const run of runs) {
+      const list = run.exit_code === 0 ? "fitness" : "baseline_failures";
+      (detail[list] ??= []).push(run.id);
+    }
+  }
   const current = next.evidence.find((entry) => entry.id === target.evidence.at(-1));
   if (target.status === "satisfied" && JSON.stringify(current?.detail) === JSON.stringify(detail)) {
     return { state: next, evidence: current.id, reason: null };
@@ -570,6 +580,13 @@ function settleImpacts(state, { records = {}, fitness = null, recordedAt }) {
   target.status = "satisfied";
   target.evidence = [id];
   return { state: next, evidence: id, reason: null };
+}
+
+// Only the latest satisfied declaration contributes warnings to close.
+function currentFitnessRuns(state) {
+  const target = state.obligations.find((entry) => entry.id === IMPACT && entry.status === "satisfied");
+  const detail = target && state.evidence.find((item) => item.id === target.evidence.at(-1))?.detail;
+  return (state.runs || []).filter((run) => detail?.fitness?.includes(run.id) || detail?.baseline_failures?.includes(run.id));
 }
 
 /**
@@ -583,7 +600,7 @@ function deferImpacts(state, { tree }) {
   const target = activeObligation(next, IMPACT);
   if (!target) return { state: next, reason: null };
   const current = next.evidence.find((entry) => entry.id === target.evidence.at(-1));
-  if (target.status === "satisfied" && current?.detail?.tree === tree) return { state: next, reason: null };
+  if (target.status === "satisfied" && current?.detail?.tree === tree && !fitnessReason(currentFitnessRuns(next), next.base)) return { state: next, reason: null };
   reopen(target);
   return { state: next, reason: `its fitness checks run only in ospec check: ospec check --change ${state.change}` };
 }
@@ -722,6 +739,7 @@ module.exports = {
   checkVerdict,
   checksApproved,
   counterproofWarnings,
+  currentFitnessRuns,
   deferImpacts,
   latestPairs,
   missingDeclarations,

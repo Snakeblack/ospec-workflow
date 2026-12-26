@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.234.0, 2026-12-26.
+> **Versión de referencia:** v2.234.1, 2026-12-26.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,7 +115,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · **E1.70 · Fitness de ADR**. Distinguir fallos previos de regresiones del cambio. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **4d · Linajes de revisión y verificación**. Reproducir los fallos pendientes tras 4a–4c. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
@@ -123,7 +123,6 @@ Los lotes 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre. Ant
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| [E1.70](#e170--fitness-baseline-failing-490) | P2 | `IDD` `ADR` `pruebas` | Distinguir el incumplimiento previo de un ADR de una regresión introducida por el cambio (#490). |
 | **4d** | P2 | `SDD` `revisión` | Revisar los fallos pendientes en los linajes de revisión y verificación tras 4a–4c. |
 | **Avisos** | P3 | `hooks` `atribución` | Verificar grupos y `sh -c` alimentados por tubería y la redirección `<>` en el control de atribución. |
 | [E1.96](#e196--secret-guard-chdir-forms) | P3 | `hooks` `secretos` | Cubrir cambios de directorio dentro de funciones y ramas de `case` en Node y Go. |
@@ -311,6 +310,7 @@ Los lotes 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre. Ant
 | `done` | **E1.67** | `check-path-scope` (#499: un check de `idd/config.yaml` puede declarar sus rutas con `run` y `paths`, y `ospec check` no lo ejecuta si el diff del cambio no toca ninguna, lo registra en la evidencia de `checks-pass` y `close` lo lista; al menos un check corre siempre, en v2.174.0) | feature |
 | `done` | **E1.68** | `build-scripts-declared` (#501: `impact.build_scripts` declara los scripts de herramienta cuyas escrituras no derivan `persistent-data`, sumados a los de por defecto y sin quitar las señales por ruta; adelantado a E1.67, en v2.173.1) | bugfix |
 | `done` | **E1.69** | `impact-raise` (#502: un impacto declarado se puede subir antes de `close`, de `none` a `conforms` o de cualquiera de los dos a `amends`, `supersedes` o `contradicts`, con el valor anterior en `previous`; la subida tras la respuesta abre otra entrada de `adr-amend-or-contradict`; adelantado a E1.67, en v2.173.1) | bugfix |
+| `done` | **E1.70** | [`fitness-baseline-failing`](#e170--fitness-baseline-failing-490) (#490). Un fallo de ADR idéntico en la base permite cerrar con aviso. | bugfix |
 | `done` | **E1.71** | `failed-run-visibility` (#510: un `ospec run` en verde que no cierra su par dice el motivo en su misma línea, el que ya daba `ospec check`, y una reproducción que nunca falló avisa de que una herramienta pudo reescribir un fichero generado, como un lockfile; con E1.72 en el mismo cambio, en v2.175.1) | bugfix |
 | `done` | **E1.72** | `failed-run-visibility` (#511: un check o un `ospec run` fallido guarda su salida completa en `.ospec/runs/<cambio>/<run>.log`, local y sin versionar, y la nombra bajo la cola; `state.yaml` no cambia y `close` borra las del cambio; en v2.175.1) | bugfix |
 | `done` | **E1.73** | `changelog-line` (#512: `ospec record changelog --change <id> --line` declara y corrige la línea que un cambio abierto publica en el changelog, y `--clear` vuelve al resumen; el intent, su aceptación y la sección que da el kind no cambian, no abre ningún gate y el remedio de `intent-conflict` la nombra; en v2.176.0) | feature |
@@ -1700,7 +1700,7 @@ Origen y evidencia: [auditoría del 2026-10-25](../analysis/2026-10-25-auditoria
 
 - **Problema:** en un proyecto brownfield, la foundation registra ADR cuyo `- Check:` describe el estado objetivo y ya falla el día en que se escribe. IDD ejecuta ese check en todo cambio que lleve el ADR entre sus impactos (`fitnessPlan` en `scripts/lib/idd-fitness.js`), y `close` se niega aunque el cambio no lo empeore.
 - **Garantía que protege:** las fitness functions de E3.3 bloquean lo que empeora un ADR, no lo que ya estaba incumplido.
-- **Alcance:** lo decide el cambio entre las salidas de #490: ejecutar el check también sobre la base y avisar sin bloquear cuando falla en los dos lados, o no ejecutar los checks de un impacto `none`. La skill `foundation` comprueba cada `- Check:` al registrarlo y ofrece un ratchet o un check manual si ya falla.
+- **Solución** · Si falla un check de ADR, incluso con impacto `none`, el CLI lo compara con la base aislada. Solo acepta el mismo código de error y la misma huella de salida. Si no puede comparar, explica la causa y bloquea. En proyectos con código, `foundation` prueba cada `- Check:` y ofrece un ratchet o una comprobación manual si ya falla.
 - **Targets:** los 7 (CLI y skill).
 - **Hecho cuando:** un cambio que no empeora un check que ya fallaba en la base cierra con un aviso que nombra el ADR; uno que hace fallar un check que pasaba sigue bloqueado.
 
