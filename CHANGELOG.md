@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.232.0] - 2026-12-26
+
 ### Added
-- Limitar en Claude Code las ediciones y órdenes del worker IDD a su unidad y a su función (E1.85) (claude-mod-edit-surface)
+- **Límites de edición en Claude Code** (claude-mod-edit-surface). El mod comprueba la unidad activa y la ruta real antes de permitir que el worker IDD edite o cree un archivo. El CLI sigue verificando los archivos modificados al regresar, incluso sin el mod.
+- Los hooks de Node y Go reservan al hilo principal las decisiones, la revisión, el cierre y la entrega cuando Claude Code identifica al worker. También le impiden cambiar su asignación o lanzar otros agentes.
 
 ### Changed
-- Registrar la certificación de E1.210, E1.211 y E1.212 con las evidencias nativas de la entrega (cierre-certificacion-multiplataforma)
+- **Certificación multiplataforma** (cierre-certificacion-multiplataforma). El roadmap recoge los resultados de Linux, macOS y Windows, la verificación del paquete publicado y las pruebas nativas en NTFS, ReFS y WSL2.
+
+**Verificación directa**: `node scripts/check.js` (5780 tests pasando, 0 fallos y 11 omitidos). Pruebas de Go y 89 pruebas del mod superadas. Revisión de confianza aprobada tras validar las cuatro correcciones.
 
 ## [2.231.1] - 2026-12-26
 
