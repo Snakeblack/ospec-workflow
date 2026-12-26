@@ -1,0 +1,74 @@
+{
+  "schema": "idd-state/v1",
+  "change": "certificacion-multiplataforma",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ok, hazlo",
+    "requested_at": "2026-12-26T07:59:53.776Z",
+    "kind": "docs",
+    "summary": "Incorporar al roadmap la certificación multiplataforma de ospec-workflow desde Linux",
+    "acceptance": "La cola y las fichas del roadmap concretan pruebas por PR, antes de publicar y periódicas, con criterios de bloqueo para el mismo artefacto en Linux, Windows y macOS y cobertura explícita de WSL2, NTFS, ReFS y los siete destinos sin inferencia."
+  },
+  "facts": {
+    "basis": "La propuesta aceptada pide planificar la iniciativa. Se mantiene la siguiente tarea vigente y se documentan capacidades que habrá que comprobar, sin modificar la CI en esta ficha."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1728
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T08:03:36.612Z",
+      "detail": {
+        "tree": "sha256:b78530761592ca1587536eeadf5c5a5b0e13dd9b3159c6989f2234ba842bc8d8",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "9eadd48208db204fd36b4375690b140514a979e3",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4b52147d32284aa7febd5e7493564e6193d7f6c89ad2f8687ee7889e5f112885",
+      "tree": "sha256:b78530761592ca1587536eeadf5c5a5b0e13dd9b3159c6989f2234ba842bc8d8",
+      "recorded_at": "2026-12-26T08:03:36.612Z",
+      "tests": 5763,
+      "tests_passed": 5755,
+      "tests_skipped": 8
+    }
+  ],
+  "closed_at": "2026-12-26T08:03:36.702Z"
+}
