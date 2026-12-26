@@ -1,0 +1,74 @@
+{
+  "schema": "idd-state/v1",
+  "change": "cierre-certificacion-multiplataforma",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "continua",
+    "requested_at": "2026-12-26T11:41:50.111Z",
+    "kind": "docs",
+    "summary": "Registrar la certificación de E1.210, E1.211 y E1.212 con las evidencias nativas de la entrega",
+    "acceptance": "Las tres fichas salen de pendientes, enlazan sus ejecuciones reales y conservan el fallo de Windows y la verificación de la corrección. E1.85 sigue como siguiente."
+  },
+  "facts": {
+    "basis": "El roadmap condiciona el cierre a los tres registros nativos. Los informes de GitHub Actions y la comparación con release ya acreditan los criterios de cierre."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1739
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T11:45:02.182Z",
+      "detail": {
+        "tree": "sha256:72640793333b3a2a5b1eebfdef983a284841b94804f08e949f68671d7e2f0280",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "c13e3eb666787a28a4a41d50d6d038471a47253c",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a91458c105b5c09f60cd496cf037d72f2c406504b67623fe224e4043f3a9e85e",
+      "tree": "sha256:72640793333b3a2a5b1eebfdef983a284841b94804f08e949f68671d7e2f0280",
+      "recorded_at": "2026-12-26T11:45:02.182Z",
+      "tests": 5789,
+      "tests_passed": 5778,
+      "tests_skipped": 11
+    }
+  ],
+  "closed_at": "2026-12-26T11:45:02.271Z"
+}

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Registrar la certificación de E1.210, E1.211 y E1.212 con las evidencias nativas de la entrega (cierre-certificacion-multiplataforma)
+
 ## [2.231.1] - 2026-12-26
 
 ### Fixed
