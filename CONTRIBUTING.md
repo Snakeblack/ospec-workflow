@@ -45,6 +45,15 @@ the time of its shard: split it by area into `<name>.<area>.test.js` beside
 the module, as `scripts/ospec.<area>.test.js` does. The pre-commit runs those
 files whenever `<name>.js` changes.
 
+The Validate Harness `coverage` job combines the eight `platform-*` artifacts.
+Its summary links each case to its job and shows the OS, architecture, target,
+result and skip reason. Look for `simulated` for generated adapters and `cli-*`
+for real CLIs. To require a new case, tag its top-level test `[platform:target/case]`
+and list it in `required` in `scripts/ci/platform-coverage.js`. Run
+`node --test scripts/ci/platform-coverage.test.js` to exercise missing shards
+and skipped cases in temporary copies. CI repeats this test on copies of the
+downloaded reports. Go jobs report native path and atomic write tests.
+
 A change to `cmd/` or `internal/` also runs the Go gate of the `build-hooks`
 workflow, which `ospec check` does not run. CI runs that gate on every pull
 request, because the Go tests also read JS and YAML sources:

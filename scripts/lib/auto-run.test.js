@@ -99,16 +99,38 @@ test("[REQ-idd-031] a stop request is a file beside the run record", (t) => {
   assert.equal(stopRequested(root, "auto-1"), false);
 });
 
-test("[REQ-idd-031] a failed replacement leaves the previous stop in force and removes the temporary file", (t) => {
+function checkStop(t, method) {
   const root = tempRoot(t);
   requestStop(root, "auto-1");
   const dir = path.join(root, ".ospec", "auto", "auto-1");
   const stop = path.join(dir, "stop");
+  fs.writeFileSync(stop, "2026-01-01T00:00:00.000Z\n");
   const previous = fs.readFileSync(stop, "utf8");
   const failure = new Error("cannot publish stop");
-  t.mock.method(fs, "renameSync", () => { throw failure; });
+  const write = fs.writeFileSync;
+  const interrupted = t.mock.method(fs, method, file => {
+    if (method === "writeFileSync") write(file, "partial");
+    assert.equal(fs.readFileSync(stop, "utf8"), previous);
+    throw failure;
+  });
   assert.throws(() => requestStop(root, "auto-1"), (error) => error === failure);
   assert.equal(stopRequested(root, "auto-1"), true);
   assert.equal(fs.readFileSync(stop, "utf8"), previous);
   assert.deepEqual(fs.readdirSync(dir), ["stop"]);
-});
+  if (method !== "renameSync") return;
+  interrupted.mock.restore();
+  const rename = fs.renameSync;
+  let next;
+  t.mock.method(fs, "renameSync", (from, to) => {
+    assert.equal(fs.readFileSync(stop, "utf8"), previous);
+    next = fs.readFileSync(from, "utf8");
+    rename(from, to);
+  });
+  requestStop(root, "auto-1");
+  assert.match(next, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\n$/);
+  assert.equal(fs.readFileSync(stop, "utf8"), next);
+  assert.deepEqual(fs.readdirSync(dir), ["stop"]);
+}
+
+test("[REQ-idd-031] [platform:auto/stop-rename] a failed replacement preserves the stop", t => checkStop(t, "renameSync"));
+test("[REQ-idd-031] [platform:auto/stop-write] a partial write preserves the stop", t => checkStop(t, "writeFileSync"));

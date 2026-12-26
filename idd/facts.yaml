@@ -45,6 +45,19 @@
         "idd-engine",
         "skills"
       ]
+    },
+    {
+      "id": "525eefb794b33171fa0eb297898ffb479ca48cd9036f5642f10e8deb892f0094",
+      "change": "platform-test-coverage",
+      "closed_at": "2026-12-26T08:53:56.573Z",
+      "gate": 1,
+      "category": "persistence",
+      "question": "¿Qué datos se conservan para reunir los resultados de cada partición?",
+      "answer": "Un platform.json por trabajo en los artefactos de la ejecución: permite reunir casos, motivos, recuentos y enlaces sin guardar la salida completa ni escribir en el proyecto",
+      "source": "user",
+      "components": [
+        "auto-conductor"
+      ]
     }
   ]
 }

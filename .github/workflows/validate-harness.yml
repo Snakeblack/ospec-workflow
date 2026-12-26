@@ -103,12 +103,45 @@ jobs:
           }
 
       - name: Run validation harness
-        run: node scripts/check.js ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
+        env:
+          COVERAGE_JOB: ${{ job.check_run_id }}
+        run: node scripts/check.js --platform-report ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
 
       # Run once per OS, after the harness so Codex cannot affect its CLI detection.
       - name: Codex marketplace smoke test
+        id: smoke
         if: matrix.codex
         shell: bash
         run: |
           npm install --global @openai/codex@0.179.0
           node scripts/configure/codex-marketplace-smoke.js
+
+      - if: "!cancelled() && matrix.codex"
+        run: node scripts/ci/platform-coverage.js smoke ${{ steps.smoke.outcome }}
+      - uses: actions/upload-artifact@v7
+        if: "!cancelled()"
+        with:
+          name: platform-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/platform.json
+          if-no-files-found: error
+          overwrite: true
+
+  coverage:
+    needs: validate
+    if: "!cancelled()"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: platform-*
+          path: ${{ runner.temp }}/parts
+      - run: node scripts/ci/platform-coverage.js report
+      - name: Counterproof on isolated copies
+        env:
+          PLATFORM_SOURCE: ${{ runner.temp }}/parts
+        run: node --test scripts/ci/platform-coverage.test.js
