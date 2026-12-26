@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { HOSTS, claudeTurnArgs, createClaudeHost, createHost, sessionEnv, unavailableReason } = require("./auto-hosts.js");
+const { HOSTS, claudeTurnArgs, createClaudeHost, createHost, resolveCli, sessionEnv, unavailableReason } = require("./auto-hosts.js");
 const { runProcess } = require("./headless-session.js");
 
 const MINUTE = 60 * 1000;
@@ -104,6 +104,17 @@ test("[REQ-idd-031] every host the run drives has an adapter that declares its c
   }
   assert.match(unavailableReason("vscode"), /no headless mode/);
   assert.match(unavailableReason("agy"), /not a host ospec knows \(claude, cursor/);
+});
+
+test("[REQ-idd-031] a host skips Windows interop on WSL and keeps searching PATH for its native CLI", () => {
+  const files = new Set(["/mnt/c/bin/codex.exe", "/opt/native/codex", "C:\\bin\\codex.exe", "C:\\bin\\agy.cmd"]);
+  const fsImpl = { statSync: (file) => ({ isFile: () => files.has(file) }) };
+  const linux = { platform: "linux", fsImpl, pathEnv: "/mnt/c/bin:/opt/native" };
+  assert.equal(resolveCli("codex", linux), "/opt/native/codex");
+  assert.throws(() => resolveCli("codex", { ...linux, pathEnv: "/mnt/c/bin" }), /not found on PATH/);
+  const windows = { platform: "win32", fsImpl, pathEnv: "C:\\bin" };
+  assert.equal(resolveCli("codex", windows), "C:\\bin\\codex.exe");
+  assert.throws(() => resolveCli("agy", windows), /shell shim/);
 });
 
 test("[REQ-idd-031] a host takes the effort levels its CLI lists and passes the run's effort into every turn; Cursor and OpenCode take none", async (t) => {

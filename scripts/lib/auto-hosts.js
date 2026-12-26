@@ -94,9 +94,12 @@ function unavailableReason(name) {
 }
 
 /** The host's CLI on the PATH; throws when it is missing or cannot be spawned without a shell. */
-function resolveCli(bin) {
-  const found = resolveBinFromPath(bin);
-  if (!found || isWindowsInteropPath(found)) throw new Error(`${bin} CLI not found on PATH`);
+function resolveCli(bin, { platform = process.platform, pathEnv, fsImpl } = {}) {
+  const found = resolveBinFromPath(bin, {
+    platform, pathEnv, fsImpl,
+    accept: (candidate) => !isWindowsInteropPath(candidate, platform),
+  });
+  if (!found) throw new Error(`${bin} CLI not found on PATH`);
   if (/\.(cmd|bat)$/i.test(found)) throw new Error(`${found} is a shell shim, which the run cannot start without a shell`);
   return found;
 }
