@@ -400,6 +400,28 @@ test("[REQ-idd-031] a turn whose process does not close on SIGTERM, or not even 
   }
 });
 
+test("[REQ-idd-031] a failed transcript replacement reports the original error without reading a stale or missing turn", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-host-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const previous = JSON.stringify({ type: "result", session_id: "old", result: "stale", total_cost_usd: 2 });
+  const prior = path.join(dir, "prior.jsonl");
+  fs.writeFileSync(prior, previous);
+  const failure = new Error("cannot publish transcript");
+  t.mock.method(fs, "renameSync", () => { throw failure; });
+  const processes = [];
+  const host = createClaudeHost({ resolveExecutable: () => "host", run: simulated(simulatedClock(), processes) });
+  for (const transcriptPath of [prior, path.join(dir, "missing.jsonl")]) {
+    const running = host.turn({ cwd: dir, prompt: "Fix it.", transcriptPath });
+    processes.at(-1).writes({ type: "result", session_id: "new", result: "done" });
+    processes.at(-1).exits(0);
+    const turn = await running;
+    assert.deepEqual([turn.is_error, turn.error], [true, failure.message]);
+    assert.ok(!turn.session_id && !turn.final_text && !turn.cost_usd);
+  }
+  assert.equal(fs.readFileSync(prior, "utf8"), previous);
+  assert.deepEqual(fs.readdirSync(dir), ["prior.jsonl"]);
+});
+
 test("[REQ-idd-031] a Claude turn reports its transcript, and a stopped or failed process as an error", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-host-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

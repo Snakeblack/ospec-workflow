@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Corregir la cancelación en Windows, la resolución de CLI en WSL y la conservación de paradas y transcripciones en auto (auto-windows-runtime)
+
 ## [2.228.2] - 2026-12-23
 
 ### Fixed

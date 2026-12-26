@@ -98,3 +98,17 @@ test("[REQ-idd-031] a stop request is a file beside the run record", (t) => {
   clearStop(root, "auto-1");
   assert.equal(stopRequested(root, "auto-1"), false);
 });
+
+test("[REQ-idd-031] a failed replacement leaves the previous stop in force and removes the temporary file", (t) => {
+  const root = tempRoot(t);
+  requestStop(root, "auto-1");
+  const dir = path.join(root, ".ospec", "auto", "auto-1");
+  const stop = path.join(dir, "stop");
+  const previous = fs.readFileSync(stop, "utf8");
+  const failure = new Error("cannot publish stop");
+  t.mock.method(fs, "renameSync", () => { throw failure; });
+  assert.throws(() => requestStop(root, "auto-1"), (error) => error === failure);
+  assert.equal(stopRequested(root, "auto-1"), true);
+  assert.equal(fs.readFileSync(stop, "utf8"), previous);
+  assert.deepEqual(fs.readdirSync(dir), ["stop"]);
+});

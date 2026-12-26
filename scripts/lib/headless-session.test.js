@@ -131,6 +131,45 @@ test("[REQ-idd-031] stopping a Windows turn terminates a real descendant with in
   assert.equal(processAlive(pid), false, "the descendant survived its parent");
 });
 
+test("[REQ-idd-031] a transcript replaces a regular file only after the output is complete", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-transcript-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const stdoutPath = path.join(dir, "turn.jsonl");
+  fs.writeFileSync(stdoutPath, "old");
+  const run = () => runProcess({
+    executable: process.execPath, args: ["-e", "require('node:fs').writeSync(1, 'new')"], input: "", stdoutPath, timeoutMs: 10000,
+  });
+  const failure = new Error("cannot rename transcript");
+  const rename = t.mock.method(fs, "renameSync", () => { throw failure; });
+  assert.equal((await run()).error, failure);
+  assert.equal(fs.readFileSync(stdoutPath, "utf8"), "old");
+  assert.deepEqual(fs.readdirSync(dir), ["turn.jsonl"]);
+  rename.mock.restore();
+  assert.equal((await run()).error, null);
+  assert.equal(fs.readFileSync(stdoutPath, "utf8"), "new");
+  assert.deepEqual(fs.readdirSync(dir), ["turn.jsonl"]);
+});
+
+test("[REQ-idd-031] a failed transcript write never publishes partial output", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-transcript-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const stdoutPath = path.join(dir, "turn.jsonl");
+  fs.writeFileSync(stdoutPath, "old");
+  const failure = new Error("disk full");
+  const create = fs.createWriteStream;
+  t.mock.method(fs, "createWriteStream", (file, options) => {
+    const stream = create(file, options);
+    stream.once("open", () => stream.destroy(failure));
+    return stream;
+  });
+  const result = await runProcess({
+    executable: process.execPath, args: ["-e", "require('node:fs').writeSync(1, 'new')"], input: "", stdoutPath, timeoutMs: 10000,
+  });
+  assert.equal(result.error, failure);
+  assert.equal(fs.readFileSync(stdoutPath, "utf8"), "old");
+  assert.deepEqual(fs.readdirSync(dir), ["turn.jsonl"]);
+});
+
 test("[REQ-idd-031] a transcript path that is a symbolic link is refused and the link target stays intact", async (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-transcript-link-"));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));

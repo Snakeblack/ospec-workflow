@@ -10,6 +10,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
+const { finished: streamFinished } = require("node:stream/promises");
 
 const { resolveClaudeBin } = require("./claude-bin.js");
 
@@ -146,7 +147,10 @@ function openTranscript(stdoutPath) {
   }
   const directory = path.dirname(stdoutPath);
   const tempPath = path.join(directory, `.${path.basename(stdoutPath)}.${process.pid}-${crypto.randomBytes(6).toString("hex")}.tmp`);
-  return { out: fs.createWriteStream(tempPath, { flags: "wx" }), tempPath };
+  const out = fs.createWriteStream(tempPath, { flags: "wx" });
+  // A write can fail before the child closes. Keep that error until then.
+  const closed = streamFinished(out).catch((error) => error);
+  return { out, tempPath, closed };
 }
 
 /**
@@ -215,7 +219,7 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
       aborted = true;
       kill();
     };
-    const finish = (code, error) => {
+    const finish = async (code, error) => {
       if (finished) return;
       finished = true;
       timers.clearTimeout(timer);
@@ -224,9 +228,20 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
       if (grace !== null) timers.clearTimeout(grace);
       if (signal) signal.removeEventListener("abort", abort);
       if (children) children.delete(child);
-      const done = (finalError = error) => resolve({
+      if (out) {
+        out.end();
+        const writeError = await transcript.closed;
+        try {
+          if (writeError) throw writeError;
+          fs.renameSync(transcript.tempPath, stdoutPath);
+        } catch (publicationError) {
+          error ||= publicationError;
+          try { fs.rmSync(transcript.tempPath, { force: true }); } catch { /* Keep the original error. */ }
+        }
+      }
+      resolve({
         code,
-        error: finalError,
+        error,
         timedOut,
         idle,
         aborted,
@@ -234,19 +249,6 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
         stdout: out ? null : Buffer.concat(chunks).toString("utf8"),
         wall_ms: Date.now() - started,
       });
-      if (out) {
-        out.end(() => {
-          let finalError = error;
-          try {
-            fs.rmSync(stdoutPath, { force: true });
-            fs.renameSync(transcript.tempPath, stdoutPath);
-          } catch (renameError) {
-            finalError = finalError || renameError;
-            fs.rmSync(transcript.tempPath, { force: true });
-          }
-          done(finalError);
-        });
-      } else done();
     };
     child.on("error", (error) => finish(null, error));
     child.on("close", (code) => finish(code, null));

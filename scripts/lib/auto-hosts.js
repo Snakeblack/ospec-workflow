@@ -116,11 +116,14 @@ const minutes = (ms) => `${ms / MINUTE_MS} ${ms === MINUTE_MS ? "minute" : "minu
 async function headlessTurn({ run, executable, args, cwd, env, input, transcriptPath, timeoutMs, idleMs = null, signal }, summarize) {
   fs.mkdirSync(path.dirname(transcriptPath), { recursive: true });
   const process_ = await run({ executable, args, cwd, env, input, stdoutPath: transcriptPath, timeoutMs, idleMs, signal });
-  const summary = await summarize(fs.readFileSync(transcriptPath));
+  // A failed publication can leave the previous turn at this path.
+  const summary = process_.error
+    ? { is_error: true, error: process_.error.message, session_id: null, final_text: "", cost_usd: 0 }
+    : await summarize(fs.readFileSync(transcriptPath));
   const stderr = process_.stderr.trim();
   const timedOut = !process_.aborted && process_.timedOut === true;
   const limit = process_.idle === true && idleMs ? `no output for ${minutes(idleMs)}` : `past the turn's limit of ${minutes(timeoutMs)}`;
-  const failure = process_.aborted ? "stopped" : timedOut ? limit : process_.error ? process_.error.message : process_.code !== 0 ? `exit ${process_.code}${stderr ? `: ${stderr}` : ""}` : null;
+  const failure = process_.aborted ? "stopped" : timedOut ? limit : !process_.error && process_.code !== 0 ? `exit ${process_.code}${stderr ? `: ${stderr}` : ""}` : null;
   return {
     ...summary,
     aborted: process_.aborted === true,
