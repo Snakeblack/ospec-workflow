@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.231.1] - 2026-12-26
+
+### Fixed
+- **Paradas concurrentes en Windows** (windows-stop-rename). Si Windows rechaza temporalmente el reemplazo de la señal de parada, `ospec auto` realiza hasta ocho intentos. Vuelve a comprobar el destino tras cada espera y conserva la señal anterior si el error persiste.
+
+**Verificación directa**: `node scripts/check.js` (5778 tests pasando, 0 fallos y 11 omitidos). Regresión reproducida en la base y 15 pruebas de parada y estado correctas con el cambio.
+
 ## [2.231.0] - 2026-12-26
 
 ### Added

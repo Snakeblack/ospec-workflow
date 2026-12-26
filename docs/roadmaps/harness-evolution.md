@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.231.0, 2026-12-26.
+> **Versión de referencia:** v2.231.1, 2026-12-26.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -3547,8 +3547,12 @@ se necesitan registros nativos de los tres entornos. Una simulación o dos ejecu
 volumen no acreditan esa cobertura.
 
 **En curso.** El [flujo semanal y manual](../../.github/workflows/windows-filesystems-wsl.yml)
-guarda los resultados en el resumen y en `windows-native`. Las pruebas locales validan el informe.
-Faltan los registros nativos de NTFS, ReFS y WSL2 para cerrar la ficha. Sigue E1.85.
+guarda los resultados en el resumen y en `windows-native`. En el
+[ensayo de Windows 2025](https://github.com/Snakeblack/ospec-workflow/actions/runs/51936384417)
+sobre `884f7920` pasaron los tres casos de WSL2 y seis de siete en cada volumen. En NTFS y ReFS
+falló `stop` con `EPERM` al reemplazar la señal bajo concurrencia. Ahora `requestStop` reintenta
+el reemplazo en Windows ante `EPERM` o `EEXIST` hasta completar ocho intentos, sin retirar la
+señal anterior. Falta confirmar la corrección en ambos volúmenes con la CI nativa. Sigue E1.85.
 
 <a id="resiliencia-de-las-delegaciones"></a>
 

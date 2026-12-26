@@ -134,3 +134,81 @@ function checkStop(t, method) {
 
 test("[REQ-idd-031] [platform:auto/stop-rename] a failed replacement preserves the stop", t => checkStop(t, "renameSync"));
 test("[REQ-idd-031] [platform:auto/stop-write] a partial write preserves the stop", t => checkStop(t, "writeFileSync"));
+
+function stopContention(t, errors, platform = "win32", duringWait = () => {}) {
+  const root = tempRoot(t);
+  const dir = path.join(root, ".ospec", "auto", "auto-1");
+  const stop = path.join(dir, "stop");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(stop, "previous");
+  const original = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { value: platform });
+  t.after(() => Object.defineProperty(process, "platform", original));
+  const delays = [];
+  t.mock.method(Atomics, "wait", (_array, _index, _value, ms) => {
+    assert.equal(fs.readFileSync(stop, "utf8"), "previous");
+    delays.push(ms);
+    duringWait(stop);
+  });
+  const rename = fs.renameSync;
+  let temp, content, attempts = 0;
+  t.mock.method(fs, "renameSync", (from, to) => {
+    temp ??= from;
+    content ??= fs.readFileSync(from, "utf8");
+    assert.equal(to, stop);
+    assert.equal(from, temp);
+    assert.equal(fs.readFileSync(from, "utf8"), content);
+    assert.equal(fs.readFileSync(stop, "utf8"), "previous");
+    const error = errors[attempts++];
+    if (error) throw error;
+    rename(from, to);
+  });
+  return {
+    publish: () => requestStop(root, "auto-1"),
+    verify(expectedDelays, success = false) {
+      assert.deepEqual(delays, expectedDelays);
+      assert.equal(attempts, errors.length + Number(success));
+      assert.equal(fs.readFileSync(stop, "utf8"), success ? content : "previous");
+      assert.deepEqual(fs.readdirSync(dir), ["stop"]);
+    },
+  };
+}
+
+const renameError = code => Object.assign(new Error(code), { code });
+
+test("[REQ-idd-031] Windows publishes the same stop after transient EPERM and EEXIST", t => {
+  const { publish, verify } = stopContention(t, [renameError("EPERM"), renameError("EEXIST")]);
+  assert.equal(publish(), undefined);
+  verify([10, 20], true);
+});
+
+test("[REQ-idd-031] Windows preserves the previous stop and reports the last refusal after eight attempts", t => {
+  const errors = Array.from({ length: 8 }, () => renameError("EPERM"));
+  const { publish, verify } = stopContention(t, errors);
+  assert.throws(publish, error => error === errors.at(-1));
+  verify([10, 20, 40, 80, 160, 320, 640]);
+});
+
+for (const [platform, codes, delays] of [
+  ["win32", ["EACCES"], []],
+  ["win32", ["EPERM", "EIO"], [10]],
+  ["linux", ["EPERM"], []],
+  ["darwin", ["EEXIST"], []],
+]) {
+  test(`[REQ-idd-031] ${platform} stops retrying immediately on ${codes.join(" then ")}`, t => {
+    const errors = codes.map(renameError);
+    const { publish, verify } = stopContention(t, errors, platform);
+    assert.throws(publish, error => error === errors.at(-1));
+    verify(delays);
+  });
+}
+
+test("[REQ-idd-031] Windows refuses a stop path that became a symlink during the wait", t => {
+  const lstat = fs.lstatSync;
+  const { publish, verify } = stopContention(t, [renameError("EPERM")], "win32", stop => {
+    t.mock.method(fs, "lstatSync", (file, options) =>
+      file === stop ? { isSymbolicLink: () => true } : lstat(file, options));
+  });
+  assert.throws(publish, { code: "ELOOP" });
+  verify([10]);
+});

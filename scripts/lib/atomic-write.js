@@ -87,14 +87,19 @@ async function syncDirectory(dir) {
   }
 }
 
+function renameRetryDelay(error, attempt) {
+  if (!RENAME_REFUSED.has(error.code) || attempt >= RENAME_ATTEMPTS) throw error;
+  return RENAME_BACKOFF_MS * 2 ** (attempt - 1);
+}
+
 async function renameOver(tempPath, targetPath) {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await fs.rename(tempPath, targetPath);
     } catch (error) {
-      if (!RENAME_REFUSED.has(error.code) || attempt === RENAME_ATTEMPTS) throw error;
+      const delay = renameRetryDelay(error, attempt);
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
-    await new Promise((resolve) => setTimeout(resolve, RENAME_BACKOFF_MS * 2 ** (attempt - 1)));
   }
 }
 
@@ -209,6 +214,7 @@ async function renameWithFallback(sourcePath, targetPath, options = {}) {
 
 module.exports = {
   RENAME_ATTEMPTS,
+  renameRetryDelay,
   STALE_TEMP_MS,
   writeFileAtomic,
   recoverOrphanBak,
