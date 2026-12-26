@@ -63,6 +63,7 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
     toasts: [] as string[],
     asks: [] as Array<{ question: string; header: string; options: string[]; descriptions: string[] }>,
     status: status() as Status,
+    truncated: false,
     next: next(null) as Status,
     recorded: RECORDED as Status,
     surfaces: ['terminal'] as string[] | null,
@@ -96,7 +97,7 @@ function world(on: On, options: { manifest?: string; isSent?: boolean | 'deny' }
     const answer = command === 'next' ? seen.next : command === 'record' ? seen.recorded : seen.status
     if (typeof answer !== 'string') return answer
     const exitCode = answer.startsWith('{"ok":false') ? 1 : 0
-    return { value: { exitCode, stdout: answer, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    return { value: { exitCode, stdout: answer, stderr: '', isStdoutTruncated: seen.truncated, isStderrTruncated: false } }
   })
   on('ui.notify', ($, e) => {
     if (options.isSent === 'deny') return { deny: 'refused' }
@@ -1159,8 +1160,10 @@ function workers(on: On) {
   const files = new Map<string, string>([['/work', '/work'], ['/work/src', '/work/src'], ['/work/src/a.ts', '/work/src/a.ts']])
   const calls: string[] = []
   const agents = new Map<string, string>()
+  const prompts: string[] = []
   let sequence = 0
   on('agent.spawn', ($, e) => {
+    prompts.push(e.prompt)
     const agentId = 'agent-' + ++sequence
     agents.set(agentId, e.subagentType)
     return { agentId, model: 'test' }
@@ -1179,7 +1182,7 @@ function workers(on: On) {
   })
   on('tool.call', { tool: 'Edit' }, ($, e) => { calls.push(e.file_path); return { result: {} } })
   on('tool.call', { tool: 'Write' }, ($, e) => { calls.push(e.file_path); return { result: {} } })
-  return { seen: world(on), files, calls, agents }
+  return { seen: world(on), files, calls, agents, prompts }
 }
 
 function assigned(change: string, paths: string[], unit = 1) {
@@ -1196,6 +1199,131 @@ function edit(file_path: string, agentId?: string) {
 function write(file_path: string, agentId?: string) {
   return { tool: 'Write', file_path, content: 'private', agentId } as const
 }
+
+const LOG = { path: 'idd/alpha/change.md', section: 'Request and answers', entries: 3 }
+const DIGEST = 'sha256:' + 'd'.repeat(64)
+const BRIEF = { has_request: true, request_log: LOG }
+
+test('E1.87: append the exact unit, pending obligations and literal references in one read', async ($, on) => {
+  const { seen, prompts } = workers(on)
+  seen.next = JSON.stringify({
+    ...JSON.parse(assigned('alpha', ['src/a.ts', 'tests/a "b".ts'], 2)),
+    delegation: { paths: ['other.ts'] }, intent: { request: 'private words' },
+    pending_obligations: [{ id: 'checks-pass' }, { id: 'living-doc' }], spawn_context: BRIEF,
+  })
+  for (const [type, prompt] of [['idd-worker', ' alpha '], ['ospec-workflow:idd-worker', '  Build the IDD change alpha.\r\n']]) {
+    await $.agent.spawn({ ...spawn('alpha', type), prompt })
+    expect(prompts.at(-1)).toBe(prompt + '\n\n' + [
+      'ospec IDD change alpha',
+      'Pending obligations: checks-pass, living-doc',
+      'R5 unit 2 (edit only these paths): ["src/a.ts","tests/a \\"b\\".ts"]',
+      'Literal references: idd/alpha/change.md, Request and answers (Request, Answer 1 to Answer 2)',
+    ].join('\n'))
+  }
+  expect(seen.runs.length).toBe(2)
+})
+
+test('E1.87: no invented log, no untrusted reference and no change to the worker guard', async ($, on) => {
+  const { seen, prompts, calls } = workers(on)
+  const info = JSON.parse(assigned('alpha', ['src/a.ts']))
+  seen.next = JSON.stringify({ ...info, spawn_context: { has_request: true } })
+  await $.agent.spawn(spawn('alpha'))
+  expect(prompts[0].includes('idd/alpha/state.yaml, intent.request')).toBe(true)
+  expect(prompts[0].includes('change.md')).toBe(false)
+  seen.next = JSON.stringify({ ...info, spawn_context: { ...BRIEF, request_log: { ...LOG, path: '../beta/change.md' } } })
+  const result = await $.agent.spawn(spawn('alpha'))
+  expect(prompts[1]).toBe(spawn('alpha').prompt)
+  await $.tool.call(edit('src/b.ts', result.agentId))
+  expect(calls).toEqual([])
+})
+
+test('E1.87: an answer-only log starts at Answer 1 and older CLIs leave the worker prompt alone', async ($, on) => {
+  const { seen, prompts } = workers(on)
+  const input = spawn('alpha')
+  const response = assigned('alpha', ['src/a.ts'])
+  seen.next = response
+  await $.agent.spawn(input)
+  expect(prompts[0]).toBe(input.prompt)
+  const context = { has_request: false, request_log: { ...LOG, entries: 1 } }
+  seen.next = JSON.stringify({ ...JSON.parse(response), spawn_context: context })
+  await $.agent.spawn(input)
+  expect(prompts[1].endsWith('idd/alpha/change.md, Request and answers (Answer 1)')).toBe(true)
+  await $.agent.spawn({ ...input, subagentType: 'idd-worker', provider: { plugin: 'other', tier: 'user' } })
+  expect(prompts[2]).toBe(input.prompt)
+})
+
+function reviewing(role: string) {
+  return change('alpha', {
+    execution_diagnostic: { operation: role, request_digest: DIGEST, pending: true },
+    obligations: { pending: ['trust-review', 'checks-pass'], satisfied: ['boundary-tests'] },
+    spawn_context: { ...BRIEF, paths: ['src/a.ts', 'tests/b.ts'] },
+  })
+}
+
+test('E1.87: trust and correction keep their request and get only the matching read-only context', async ($, on) => {
+  const { seen, prompts } = workers(on)
+  for (const role of ['review-trust', 'review-correction']) {
+    const request = { [role === 'review-trust' ? 'reviewer' : 'validator']: role, request_digest: DIGEST, paths: ['src/a.ts'] }
+    seen.status = status(change('beta'), reviewing(role))
+    for (const type of [role, 'ospec-workflow:' + role]) {
+      const prompt = 'Review this request.\n' + JSON.stringify(request, null, 2) + '\n'
+      await $.agent.spawn({ ...spawn('alpha', type), prompt })
+      expect(prompts.at(-1)).toBe(prompt + '\n\n' + [
+        'ospec IDD change alpha',
+        'Pending obligations: trust-review, checks-pass',
+        'R5 plan (read-only context, keep the original review scope): ["src/a.ts","tests/b.ts"]',
+        'Literal references: idd/alpha/change.md, Request and answers (Request, Answer 1 to Answer 2)',
+      ].join('\n'))
+    }
+  }
+  expect(seen.runs.map(run => run.argv)).toEqual(Array(4).fill(['ospec', 'status', '--json']))
+})
+
+test('E1.87: ambiguous, stale or unavailable review data leaves the prompt intact', async ($, on) => {
+  const { seen, prompts } = workers(on)
+  const review = reviewing('review-trust')
+  const prompt = 'request_digest ' + DIGEST
+  for (const reply of [
+    status(review, { ...review, change: 'beta' }), status(reviewing('review-correction')),
+    status({ ...review, status: 'closed' }), status({ ...review, spawn_context: undefined }),
+    status({ ...review, spawn_context: { ...BRIEF, paths: ['src/\u202ea.ts'] } }),
+    status({ ...review, execution_diagnostic: { operation: 'review-trust', request_digest: DIGEST, pending: false } }),
+    status(), '{', { deny: 'timeout' },
+  ]) {
+    seen.status = reply
+    await $.agent.spawn({ ...spawn('alpha', 'review-trust'), prompt })
+    expect(prompts.at(-1)).toBe(prompt)
+  }
+  seen.status = status(review)
+  for (const text of ['No digest', prompt + 'x', prompt + '-old', prompt + '\nrequest_digest sha256:' + 'a'.repeat(64), prompt.replace('d'.repeat(64), 'e'.repeat(64))]) {
+    await $.agent.spawn({ ...spawn('alpha', 'review-trust'), prompt: text })
+    expect(prompts.at(-1)).toBe(text)
+  }
+  await $.agent.spawn({ ...spawn('alpha', 'review-trust'), prompt })
+  expect(prompts.at(-1)?.startsWith(prompt + '\n\nospec IDD change alpha')).toBe(true)
+})
+
+test('E1.87: unrelated agents receive the original prompt without any lookup', async ($, on) => {
+  const { seen, prompts } = workers(on)
+  seen.status = status(reviewing('review-trust'))
+  const prompt = JSON.stringify({ request_digest: DIGEST })
+  for (const type of ['idd-explorer', 'review-runtime', 'other:review-trust', 'other:idd-worker', 'review-trust-extra']) {
+    await $.agent.spawn({ ...spawn('alpha', type), prompt })
+    expect(prompts.at(-1)).toBe(prompt)
+  }
+  await $.agent.spawn({ ...spawn('alpha', 'review-trust'), provider: { plugin: 'other', tier: 'user' }, prompt })
+  expect(prompts.at(-1)).toBe(prompt)
+  expect(seen.runs).toEqual([])
+})
+
+test('E1.87: even valid JSON in a truncated status cannot identify a unique review', async ($, on) => {
+  const { prompts, seen } = workers(on)
+  seen.status = status(reviewing('review-trust'))
+  seen.truncated = true
+  const prompt = JSON.stringify({ request_digest: DIGEST })
+  await $.agent.spawn({ ...spawn('alpha', 'review-trust'), prompt })
+  expect(prompts).toEqual([prompt])
+})
 
 test('E1.85: exact files only for the worker, main and other agents pass unchanged', async ($, on) => {
   const { seen, calls } = workers(on)

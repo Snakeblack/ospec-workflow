@@ -146,6 +146,32 @@ test("[E1.169] estimate distinct planned paths and balance a chain without chang
   assert.strictEqual(split({ ...state, runs: [{ purpose: "checks" }] }), undefined);
 });
 
+test("[E1.87] spawn context refers to the literal log and separates a unit from the read-only plan", () => {
+  const { buildCandidate, startTrustReview } = require("./idd-review.js");
+  const intent = recordIntent(null, { change: "policy", kind: "refactor", summary: "s", acceptance: "a",
+    request: "private request", ...NO_OPEN_FACTS }).state;
+  const plan = recordPlan(intent, { paths: ["src/a.js", "src/./b.js", "src/b.js"], workUnits: 2 }).state;
+  const logged = recordSignal(plan, { id: "multi-unit-or-decision", reason: "two units", source: "declaration" }).state;
+  const open = recordSignal(logged, { id: "security-boundary", reason: "policy", source: "diff" }).state;
+  const worker = { groups: [["src/a.js"], ["src/b.js"]], unit: 2, tree: "a".repeat(40) };
+  const log = { path: "idd/policy/change.md", section: "Request and answers", entries: 1 };
+  assert.strictEqual(nextForChange(open).spawn_context, undefined);
+  const building = nextForChange({ ...open, worker });
+  assert.deepStrictEqual(building.worker.paths, ["src/b.js"]);
+  assert.deepStrictEqual(building.spawn_context, { has_request: true, request_log: log });
+  assert.deepStrictEqual(nextForChange({ ...plan, worker }).spawn_context, { has_request: true });
+
+  const candidate = buildCandidate({ candidateTree: worker.tree, baseTree: "b".repeat(40), baseBlobs: new Map(),
+    candidateBlobs: new Map([["src/a.js", "c".repeat(40)]]), numstat: [{ path: "src/a.js", added: 2, deleted: 0 }] });
+  const { state, request } = startTrustReview(open, { candidate });
+  const [review] = statusOf([state]).changes;
+  assert.deepStrictEqual(review.spawn_context, { ...building.spawn_context, paths: ["src/b.js", "src/a.js"] });
+  assert.deepStrictEqual(request.paths, ["src/a.js"]);
+  assert.strictEqual(review.execution_diagnostic.request_digest, request.request_digest);
+  assert.doesNotMatch(JSON.stringify(review), /private request/);
+  assert.strictEqual(statusOf([{ ...state, pause_reason: "wait" }]).changes[0].spawn_context, undefined);
+});
+
 test("a review summary preserves the outcome without inventing a request or allowing dispatch", () => {
   const change = planned({ change: "policy", kind: "refactor", summary: "s", acceptance: "a", ...NO_OPEN_FACTS });
   const state = recordSignal(change, { id: "security-boundary", reason: "policy", source: "diff" }).state;
@@ -213,12 +239,15 @@ test("a partial validation keeps its consumed correction and exposes only safe i
   const result = { request_digest: request.request_digest, reviewed: [{ path: "src/a.js", cites: ["src/a.js:1"] }],
     findings: [{ severity: "BLOCKER", location: "src/a.js:1", summary: "private finding", acceptance_criteria: "private check" }] };
   const frozen = recordTrustFindings(state, { result, recordedAt, lineCount: () => 10 }).state;
+  assert.strictEqual(statusOf([frozen]).changes[0].spawn_context, undefined);
   const candidateTree = "d".repeat(40);
   const corrected = correctTrustReview(frozen, { changes: [{ path: "src/a.js", added: 1, deleted: 1 }],
     candidateTree, diffHash: "sha256:" + "9".repeat(64), recordedAt });
   const summary = { role: "review-correction", request_digest: corrected.validate.request_digest, verified: [],
     pending: ["private source"], cause: "private cause" };
+  assert.deepStrictEqual(statusOf([corrected.state]).changes[0].spawn_context, { has_request: false, paths: ["src/a.js"] });
   const partial = recordIncompleteReview(corrected.state, { result: summary, executionId: "private id", recordedAt }).state;
+  assert.strictEqual(statusOf([partial]).changes[0].spawn_context, undefined);
   const diagnostic = nextForChange(partial).execution_diagnostic;
   assert.deepStrictEqual(diagnostic, statusOf([structuredClone(partial)]).changes[0].execution_diagnostic);
   assert.strictEqual(diagnostic.operation, "review-correction");

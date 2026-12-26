@@ -289,6 +289,12 @@ Las cuatro últimas filas se probaron en una sesión interactiva conducida con t
 
 Comprobado con el motor de pruebas de Claude Code 2.1.353 en Linux, con eventos de prueba y respuestas simuladas del CLI y del sistema de archivos. Las pruebas de Go y Node inyectan el tipo de agente. La prueba de retorno sin mod ejecuta una escritura por shell y el CLI reales. Queda sin verificar en vivo la recepción del tipo en una sesión interactiva con este worker.
 
+**E1.87 · Contexto del encargo.** En `agent.spawn`, el mod de Claude Code conserva el encargo completo, incluidos espacios y saltos de línea. Para `idd-worker` usa la misma lectura de `ospec next` que E1.85. Para `review-trust` y `review-correction` busca en `ospec status --json` un único cambio abierto con ese rol y `request_digest` pendientes. El worker recibe las rutas de su unidad y el revisor ve el plan completo en solo lectura. El alcance de la revisión sigue en la petición original.
+
+El añadido indica el cambio, las obligaciones pendientes y dónde leer la petición literal y las respuestas numeradas de `Request and answers` en `idd/<cambio>/change.md`. Si la petición solo figura en `state.yaml`, cita `intent.request`. Si falta el contexto opcional o la identidad es ambigua, el encargo se conserva tal cual. E1.85 sigue denegando el arranque de un worker sin unidad válida.
+
+Comprobado con `claude plugin test` en Claude Code 2.1.353 para Linux, con eventos del motor de pruebas y respuestas simuladas del CLI. Las [pruebas del CLI](../scripts/lib/idd-next.test.js) comprueban por separado la referencia, las rutas y la identidad de la revisión.
+
 Pruebas en vivo de E1.81, del 2026-12-17 en Linux x64, con `claude -p`, Haiku y el mod cargado con `--plugin-dir`:
 
 | Prueba | Resultado | Claude Code |

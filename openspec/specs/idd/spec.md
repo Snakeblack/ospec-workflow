@@ -918,6 +918,16 @@ keeps naming the living document. Every command that writes a change
 `intent` it has just recorded or already holds (E4.16), so `next` is needed
 only to resume.
 
+For an active worker, `next` MUST return `spawn_context` beside `worker`
+(E1.87). For a pending trust review or correction on an open change with
+no pause, open gate or incomplete report, `status` and `next` MUST return
+`spawn_context` beside the request's `execution_diagnostic`. It MUST include
+`has_request` and the `request_log` reference of REQ-idd-016 when the log
+has entries. Only the review context MUST include the normalized, distinct
+`paths` of the full plan (omitted when empty in compact JSON). This context
+MUST contain no request or answer text and MUST leave the review digest,
+frozen paths and active worker assignment unchanged.
+
 Before an interactive build, `next` MUST suggest `plan-split` when the
 declared plan exceeds the review budget (REQ-idd-023). Estimate 25 changed
 lines per distinct path using the same spelling rules as the worker profile.

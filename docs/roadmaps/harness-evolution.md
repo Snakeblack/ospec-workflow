@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.232.0, 2026-12-26.
+> **Versión de referencia:** v2.233.0, 2026-12-26.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,7 +115,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · [E1.87 · Encargo del subagente en Claude](#e187--claude-mod-spawn-brief-m5). Incluir el cambio, las obligaciones, las rutas de la unidad y la referencia a la petición original. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **4c2 · Operaciones SDD en el CLI**. Comprobar qué instrucciones aún invocan scripts y exponer esas operaciones con `ospec sdd <op>`. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
@@ -123,7 +123,6 @@ Los lotes 4c2, 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| [E1.87](#e187--claude-mod-spawn-brief-m5) | P2 | `Claude` `delegación` | Incluir cambio, obligaciones, rutas de R5 y petición original en el encargo del subagente. |
 | **4c2** | P2 | `SDD` `CLI` | Exponer con `ospec sdd <op>` las operaciones que las instrucciones aún invocan por script. |
 | [E1.70](#e170--fitness-baseline-failing-490) | P2 | `IDD` `ADR` `pruebas` | Distinguir el incumplimiento previo de un ADR de una regresión introducida por el cambio (#490). |
 | **4d** | P2 | `SDD` `revisión` | Revisar los fallos pendientes en los linajes de revisión y verificación tras 4a–4c. |
@@ -325,6 +324,7 @@ Los lotes 4c2, 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre
 | `done` | **E1.81** | `claude-mod-change-band` (M1: banda sobre el prompt con una fila por cambio abierto, su nivel, lo pendiente, el gate abierto y los checks que fallan, leída de `ospec status --json`, que gana `failing_checks`; avisos al abrirse un gate o empezar a fallar un check, por `$.ui.notify` o un toast; el mod ejecuta el `ospec` del PATH o, si no puede, el del plugin `ospec-workflow` que le da `plugin.register`; el resumen de sesión de PreCompact gana el nivel de riesgo; sustituye a R8; REQ-install-048, REQ-idd-011 y REQ-idd-035) | feature |
 | `done` | **E1.82** | `gate-dialog-provenance` (M2: con `ospec-workflow-mod` en una sesión de Claude Code con interfaz, el gate que abre una llamada a `ospec` se pregunta en el diálogo nativo antes de que el modelo lea el resultado, y la respuesta queda con la fuente `user-dialog` sin terminar el turno; el CLI solo la acepta en `record gate --resolve` con `OSPEC_GATE_DIALOG=1`, que el mod pone en el entorno de su propia llamada, y la rechaza sin ella con `dialog-refused`; una regla del guard deniega al agente pasar la fuente o asignar la marca; sustituye a R7; REQ-idd-008, REQ-hooks-038 y REQ-install-048) | feature |
 | `done` | **E1.85** | [`claude-mod-edit-surface`](#e185--claude-mod-edit-surface-m3) (M3, limitar las ediciones y órdenes del worker de Claude y conservar la comprobación del diff) | feature |
+| `done` | **E1.87** | [`claude-mod-spawn-brief`](#e187--claude-mod-spawn-brief-m5) (M5, añadir el contexto de IDD al encargo de workers y revisores en Claude Code) | feature |
 | `done` | **E1.90** | `counterproof-failure-log` (#522: una contraprueba o un control que falla guarda su salida entera, con el worktree como `<worktree>`, en `.ospec/runs/<cambio>/<run>.log`; `run` y `check` la citan en `output_file` de `counterproof.runs` y en una línea `  full output:` bajo la del run, una reutilizada cita el fichero mientras siga en disco, y un `check --close` que cierra no cita lo que su `close` borra; con tests de la contraprueba, y REQ-idd-014 y el handbook lo dicen; cierra las fricciones del harness) | feature |
 | `done` | **E1.91** | `refactor-contract-warning` (#520: un `refactor` cuyo plan grabado declara un documento de contrato recibe en los `warnings` de `record intent` y `signals` un aviso, no un rechazo, con esos documentos en orden, la regla B9, `kind-mismatch` y la misma orden de `record intent` que sube el kind del `how` de `kind-mismatch`; avisa en cada escritura, también en la repetición, en un `signals` que no nombra la ruta y en un `record intent` que sube de `docs` a `refactor` con el plan ya grabado; las rutas del diff, otro kind y un plan sin documento de contrato no avisan; `record intent` con plan devuelve además los avisos del mapa de componentes o de conocimiento que ya daba `signals`; `check` y `close` siguen rechazando con `kind-mismatch`) | feature |
 | `done` | **E1.92** | `secret-guard-alignment` (el escáner de secretos del commit y la censura de salida comparten la clasificación de nombres y la forma de secreto; el pre-commit bloquea, línea a línea, lo que cualquiera de los dos ve, da la línea y respeta el marcador `ospec:allow-secret`; un fichero denegado por nombre se deniega por cualquier vía de shell que lo lea (más lectores, envoltorios, shells anidados, sustituciones, código de un intérprete), y una clave SSH, como argumento de cualquier comando; la censura gana las cadenas de conexión; en v2.180.1) | bugfix |
@@ -1896,6 +1896,10 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 - **Targets:** solo Claude Code.
 - **Hecho cuando:** el encargo de un worker o de un revisor de ospec lleva esos datos sin que el agente principal los copie, y los subagentes ajenos a ospec no cambian.
 - **Probado en E1.80:** los mods cargan desde Claude Code 2.1.286 y nunca con `--safe-mode`; sin el mod, el encargo lo copia el agente principal, como hoy.
+
+**Hecho el 2026-12-26.** El mod conserva el texto original y añade el cambio, las obligaciones pendientes y la referencia a la petición literal y las respuestas. El worker recibe solo las rutas de su unidad. Para `review-trust` y `review-correction`, el mod identifica una única petición pendiente por rol y `request_digest`. El plan completo de R5 se muestra en solo lectura y la revisión conserva sus rutas congeladas.
+
+[Pruebas con el motor de Claude Code](../target-capabilities.md#10-mods-de-claude-code-e180) · [Encargos y aislamiento de otros agentes](../../mods/claude/ospec-workflow-mod/tests/register.test.ts) · [Datos del CLI](../../scripts/lib/idd-next.test.js).
 
 ### E1.88 — `js-typecheck` (R13)
 
