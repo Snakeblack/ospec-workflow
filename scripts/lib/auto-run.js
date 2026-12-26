@@ -10,7 +10,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { writeFileAtomic } = require("./atomic-write.js");
+const { renameRetryDelay, writeFileAtomic } = require("./atomic-write.js");
 const { REQUESTS_FILE, SESSION_ENV } = require("./auto-permission.js");
 const { isAutoRunId } = require("./idd-contract.js");
 const { mkdirOspec } = require("./ospec-gitignore.js");
@@ -172,8 +172,7 @@ function stopPath(root, id) {
   return path.join(runDir(root, id), STOP_FILE);
 }
 
-function requestStop(root, id) {
-  const target = stopPath(root, id);
+function checkStopTarget(target) {
   const existing = fs.lstatSync(target, { throwIfNoEntry: false });
   if (existing?.isSymbolicLink()) {
     const error = new Error(`the stop request path is a symbolic link: ${target}`);
@@ -185,11 +184,29 @@ function requestStop(root, id) {
     error.code = existing.isDirectory() ? "EISDIR" : "EINVAL";
     throw error;
   }
+}
+
+function publishStop(temp, target) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return fs.renameSync(temp, target);
+    } catch (error) {
+      if (process.platform !== "win32") throw error;
+      const delay = renameRetryDelay(error, attempt);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+      checkStopTarget(target);
+    }
+  }
+}
+
+function requestStop(root, id) {
+  const target = stopPath(root, id);
+  checkStopTarget(target);
   mkdirOspec(runDir(root, id));
   const temp = `${target}.${process.pid}-${crypto.randomUUID()}.tmp`;
   try {
     fs.writeFileSync(temp, `${new Date().toISOString()}\n`, { flag: "wx" });
-    fs.renameSync(temp, target);
+    publishStop(temp, target);
   } catch (error) {
     try { fs.rmSync(temp, { force: true }); } catch { /* Keep the original error. */ }
     throw error;

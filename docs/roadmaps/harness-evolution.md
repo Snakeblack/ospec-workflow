@@ -3547,8 +3547,12 @@ se necesitan registros nativos de los tres entornos. Una simulación o dos ejecu
 volumen no acreditan esa cobertura.
 
 **En curso.** El [flujo semanal y manual](../../.github/workflows/windows-filesystems-wsl.yml)
-guarda los resultados en el resumen y en `windows-native`. Las pruebas locales validan el informe.
-Faltan los registros nativos de NTFS, ReFS y WSL2 para cerrar la ficha. Sigue E1.85.
+guarda los resultados en el resumen y en `windows-native`. En el
+[ensayo de Windows 2025](https://github.com/Snakeblack/ospec-workflow/actions/runs/51936384417)
+sobre `884f7920` pasaron los tres casos de WSL2 y seis de siete en cada volumen. En NTFS y ReFS
+falló `stop` con `EPERM` al reemplazar la señal bajo concurrencia. Ahora `requestStop` reintenta
+el reemplazo en Windows ante `EPERM` o `EEXIST` hasta completar ocho intentos, sin retirar la
+señal anterior. Falta confirmar la corrección en ambos volúmenes con la CI nativa. Sigue E1.85.
 
 <a id="resiliencia-de-las-delegaciones"></a>
 

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Reintentar el reemplazo atómico de la señal de parada ante contención en Windows (windows-stop-rename)
+
 ## [2.231.0] - 2026-12-26
 
 ### Added

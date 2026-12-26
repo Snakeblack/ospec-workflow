@@ -1,0 +1,402 @@
+{
+  "schema": "idd-state/v1",
+  "change": "windows-stop-rename",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Corrige como bug windows-stop-rename el EPERM de requestStop observado en Windows 2025, ejecución 51936384417 del ensayo E1.212 en main 884f7920. Ambos volúmenes NTFS y ReFS fallaron solo en stop por fs.renameSync(temp,target) en scripts/lib/auto-run.js:192, con escritores y lector concurrentes. Los otros seis casos por volumen y WSL2 3/3 pasaron. Usa como referencia el reintento acotado de renameOver en scripts/lib/atomic-write.js, mantén la API síncrona y el reemplazo atómico sin borrar el destino, el rechazo a enlaces, la limpieza del temporal, los errores definitivos y el comportamiento POSIX. Probar rojo y verde la contención transitoria, agotamiento y errores no reintentables sin esperas reales en las pruebas unitarias. No rebajar ni modificar el ensayo nativo ni los workflows. No actualizar plugin, caché ni marketplace local. No cerrar la ficha E1.212 del roadmap sin registros de CI verdes. El usuario indicó continuar tras la parada por el fallo. Implementa únicamente la corrección de esta regresión con pruebas y documentación. Preserva los controles existentes, evita inferencia y credenciales de proveedores en pruebas, respeta AGENTS.md. Mantén el cambio revisable, objetivo máximo 370 líneas sin generados para dejar margen a la versión. La sesión principal gestiona la PR, comprobaciones remotas y entrega. No publiques ni manipules la rama release. Actualiza el avance real de la ficha, conserva E1.85 como siguiente, sin atribuir pruebas nativas pendientes. Si la sonda de Linux falla, la sesión principal del cambio hace ospec check con permisos del host y un TMPDIR privado creado por mktemp -d en /var/tmp sin .git. Usa el CLI local bin/ospec si se renueva la caché del plugin.",
+    "requested_at": "2026-12-26T11:02:40.343Z",
+    "kind": "bug",
+    "summary": "Reintentar el reemplazo atómico de la señal de parada ante contención en Windows",
+    "acceptance": "En Windows requestStop reintenta solo el rename de su temporal ante EPERM o EEXIST con el límite de renameOver. Mantiene visible el destino anterior, rechaza enlaces y propaga el error final tras intentar limpiar el temporal. En POSIX y ante otros errores falla de inmediato. Pruebas sin espera real y E1.212 abierta hasta CI verde."
+  },
+  "facts": {
+    "basis": "El fallo de la ejecución 51936384417 y el alcance los especifica la petición. renameOver fija los códigos, 8 intentos y las pausas de 10 a 640 ms. requestStop y sus pruebas fijan los demás comportamientos."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/lib/atomic-write.js",
+      "scripts/lib/auto-run.js",
+      "scripts/lib/auto-run.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Compartir con renameOver el cálculo de las pausas y su límite sin cambiar el camino asíncrono. Solo en Windows, reintentar el mismo rename síncrono de stop y volver a comprobar el destino tras cada pausa."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1738
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1738
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1738
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1738
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/auto-run.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1738
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI comparte el cálculo de las pausas de rename y las pruebas de requestStop fijan los errores y el máximo de intentos."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El reemplazo de stop no cambia las obligaciones ni la validación de evidencias de cierre."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La espera síncrona usa Atomics.wait y SharedArrayBuffer del runtime sin dependencias externas."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "La señal de parada no escribe respuestas delegadas ni modifica su autorización."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Cada intento conserva la señal previa hasta el reemplazo atómico. El formato en disco y la decisión del siguiente paso siguen iguales."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Los reintentos solo usan el sistema de archivos local y la espera del runtime."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Revisado el diff del CLI y sus pruebas en auto-run.test.js. El cálculo de los reintentos reside en atomic-write.js y las pruebas cubren la secuencia completa sin modificar órdenes ni skills.",
+      "recorded_at": "2026-12-26T11:06:13.497Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff. Solo se añade una espera local y se vuelve a consultar el destino. No hay acceso a red ni memoria entre sesiones ni cambios en la lógica de next, check o close.",
+      "recorded_at": "2026-12-26T11:06:13.816Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-26T11:05:49.469Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/lib/auto-run.test.js": "sha256:357404cb6ec47cdd4c3f196d84b3cfcfe089c02bc8c508608b618257e03e92cf"
+        },
+        "counterproof": [
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T11:09:30.128Z",
+      "detail": {
+        "tree": "sha256:b4aca94f33369cfbc0be3e5a5f592342fd6dd9663c8b0c57fe2f21b300c761d9",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-26T11:09:30.128Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:b4aca94f33369cfbc0be3e5a5f592342fd6dd9663c8b0c57fe2f21b300c761d9",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-26T11:10:14.253Z",
+      "detail": {
+        "run": "run-13",
+        "tree": "sha256:9b99ab8f8d44f42bed6ebb68d3ded182bdab3e6dee3a175f9476ea7a5f76d6bc",
+        "plan": "Se conserva .ospec/auto/<id>/stop con su fecha ISO y salto de línea. La presencia de la señal sigue bastando para detener el turno. Comprobar la sustitución de una señal previa, la conservación de sus bytes al fallar, el rechazo a enlaces y la reanudación. La versión anterior puede leer y borrar la misma señal sin convertir datos."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-26T11:10:28.603Z"
+    }
+  ],
+  "base": "884f792022de67e2f5f051d69890a6cba3387096",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/auto-run.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:187d7bdcd97916063332dfe9cdce34706c636bba8e82828273dec891a19be297",
+      "recorded_at": "2026-12-26T11:04:41.399Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node scripts/lib/auto-run.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:187d7bdcd97916063332dfe9cdce34706c636bba8e82828273dec891a19be297",
+      "recorded_at": "2026-12-26T11:05:00.234Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node scripts/lib/auto-run.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:3d14f0464f92919e1725fe00f4ef57c4c267d0b21c53a020cd581b1d89a6ddae",
+      "tree": "sha256:187d7bdcd97916063332dfe9cdce34706c636bba8e82828273dec891a19be297",
+      "recorded_at": "2026-12-26T11:05:32.297Z",
+      "tests": 15,
+      "tests_passed": 11,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node scripts/lib/auto-run.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:c21204fcc8999b0e42cfac7a2d7d1264e856ccb69284ac7bf5342b5a1374ea36",
+      "tree": "sha256:e4899304494fa04d7c7ad818a51c124a315cc2bb5122e536aedeae2cd8f206d8",
+      "recorded_at": "2026-12-26T11:05:49.469Z",
+      "tests": 15,
+      "tests_passed": 15,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-5",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "884f792022de67e2f5f051d69890a6cba3387096",
+      "mount": "sha256:357404cb6ec47cdd4c3f196d84b3cfcfe089c02bc8c508608b618257e03e92cf",
+      "command": "bash -o pipefail -c 'node scripts/lib/auto-run.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:2ffc5c7c9a85673ff2f27eddcdc44f1e42eeafb55f544e4be662d03e28905cd5",
+      "tree": "sha256:e4899304494fa04d7c7ad818a51c124a315cc2bb5122e536aedeae2cd8f206d8",
+      "recorded_at": "2026-12-26T11:05:49.469Z",
+      "tests": 15,
+      "tests_passed": 11,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "884f792022de67e2f5f051d69890a6cba3387096",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -o pipefail -c 'node scripts/lib/auto-run.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:95562e5d107fae0051c51c1019e5eeac4309e444f7f876fe17772de08b7e524d",
+      "tree": "sha256:e4899304494fa04d7c7ad818a51c124a315cc2bb5122e536aedeae2cd8f206d8",
+      "recorded_at": "2026-12-26T11:05:49.469Z",
+      "tests": 8,
+      "tests_passed": 8,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:261698b1c256733da8c58ad5ce209d5602293cd1e07f181adf18fb4d39ab2e21",
+      "tree": "sha256:b4aca94f33369cfbc0be3e5a5f592342fd6dd9663c8b0c57fe2f21b300c761d9",
+      "recorded_at": "2026-12-26T11:09:30.128Z",
+      "tests": 5789,
+      "tests_passed": 5778,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:72995f02bd9f663af015b334adb344350c94b96b660b3bf002a1a07378ef55b6",
+      "tree": "sha256:b4aca94f33369cfbc0be3e5a5f592342fd6dd9663c8b0c57fe2f21b300c761d9",
+      "recorded_at": "2026-12-26T11:09:30.128Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:b4aca94f33369cfbc0be3e5a5f592342fd6dd9663c8b0c57fe2f21b300c761d9",
+      "recorded_at": "2026-12-26T11:09:30.128Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cf38a8f0e5f0791198fc6937020ef2fb0c166c832864286e4828b276c646972f",
+      "tree": "sha256:b4aca94f33369cfbc0be3e5a5f592342fd6dd9663c8b0c57fe2f21b300c761d9",
+      "recorded_at": "2026-12-26T11:09:30.128Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:46fe7023dcf9b8735c24d6a78dcc8dead2c0ad02cad251fdd3a8f58b7f0dd5df",
+      "tree": "sha256:b4aca94f33369cfbc0be3e5a5f592342fd6dd9663c8b0c57fe2f21b300c761d9",
+      "recorded_at": "2026-12-26T11:09:30.128Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f019c01ae7ac0cf78a0879be7057cc18a2b48cd43c105e0e37ae65b432501246",
+      "tree": "sha256:b4aca94f33369cfbc0be3e5a5f592342fd6dd9663c8b0c57fe2f21b300c761d9",
+      "recorded_at": "2026-12-26T11:09:30.128Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/auto-run.test.js scripts/lib/auto-conductor.test.js scripts/lib/headless-session.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bd362b21f709d8e448d474b24126cb7c6199e3c75ddee7e6490804af9b5041e1",
+      "tree": "sha256:9b99ab8f8d44f42bed6ebb68d3ded182bdab3e6dee3a175f9476ea7a5f76d6bc",
+      "recorded_at": "2026-12-26T11:10:14.253Z",
+      "tests": 66,
+      "tests_passed": 62,
+      "tests_skipped": 4
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(auto): reintentar el reemplazo de la señal de parada en Windows",
+    "body": "La contención entre lectores y escritores podía interrumpir requestStop con EPERM en NTFS y ReFS. Reintenta el mismo renombrado atómico con el límite de renameOver, comprueba el destino tras cada pausa y conserva el error definitivo. Añade pruebas sin esperas reales y documenta la validación nativa pendiente."
+  },
+  "closed_at": "2026-12-26T11:10:28.603Z"
+}
