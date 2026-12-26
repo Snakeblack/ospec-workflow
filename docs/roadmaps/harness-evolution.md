@@ -141,6 +141,9 @@ Los lotes 4c2, 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre
 | [E1.62](#e162--sdd-review-adoption) | P2 | `SDD` `revisión` | Llevar a SDD las garantías de E1.50, E1.52, E1.59 y E1.60. |
 | [E1.83](#e183--acceptance-verify-r3) | P1 | `IDD` `aceptación` `pruebas` | Verificar por separado el pedido en cambios de riesgo alto. Necesita el árbol de E1.52 y la línea base de E4.18. |
 | [E1.84](#e184--preservation-test-r6) | P2 | `IDD` `regresión` `pruebas` | Probar en base y candidato el comportamiento que se debe conservar. Ya puede reutilizar la contraprueba de E1.48. |
+| [E1.210](#e1210--platform-test-coverage) | P1 | `CI` `pruebas` | Exigir en cada PR las pruebas críticas de Linux, Windows y macOS. Detectar omisiones por plataforma. |
+| [E1.211](#e1211--marketplace-artifact-verification) | P1 | `CI` `publicación` | Probar el mismo paquete en los tres sistemas antes de mover `release`. Requiere E1.210. |
+| [E1.212](#e1212--windows-filesystems-wsl) | P2 | `Windows` `WSL2` | Comprobar semanalmente y bajo demanda WSL2 real, NTFS y ReFS. Reutilizar los casos de E1.210. |
 | [E3.10](#e310--archive-retro) | P2 | `IDD` `archivo` `PR` | Buscar fricciones repetidas en cambios y PR. E3.7 y el banco de resiliencia E4.21 ya están entregados. |
 | [E1.54](#e154--lock-reclaim-rename-residuo-de-e146) | P3 | `CLI` `concurrencia` | Reclamar un bloqueo caducado sin borrar el de otro proceso. |
 | [E1.88](#e188--js-typecheck-r13) | P3 | `CI` `JavaScript` `tipos` | Comprobar tipos por módulo con JSDoc y `tsc`, empezando por `idd-*.js`. |
@@ -456,7 +459,7 @@ E3.9 `delivery-release-changelog`, que el usuario pidió el 2026-10-25 por delan
 1. **A. Corrección del harness.** E1.42 `idd-catalog-single-source` → E1.43 `close-revalidates-state` → E1.44 `ceremony-only-rises` → E1.53 `config-only-rises` → E1.45 `cli-one-word-invocation` → E1.46 `state-durability` → E1.47 `memory-loop-visible` → E1.56 `bench-browser-keyring` → E1.55 `atomic-write-concurrent-rename` → E4.10 `greenfield-foundation-hint`.
 2. **B. Economía**, antes que C porque C añade una ejecución de la suite: E4.15 `cli-chaining` → E4.16 `cli-terse-output` → E4.3 `context-budget-ratchet`, que fija los techos por target después de B.
 3. **E4.17** `bench-knowledge-scenarios`: escribe y congela escenarios sin correrlos. Es una excepción acotada a «banco después», decidida por el usuario el 2026-10-25 para que C no se ajuste sobre ellos.
-4. **C. Superioridad en defectos.** E1.48 `base-counterproof` → E1.49 `gate-turn-fence` → E1.58 `contract-content-retract` → E1.61 `turn-fence-worktree` → E1.50 `content-security-signal` → E1.52 `review-frozen-tree` → E4.18 `review-detection-bench`, con el escenario de sink de E4.17 (adelantado el 2026-12-10, para medir la línea base antes de las capas de revisión) → E1.59 `idd-runtime-review` → E1.60 `review-refuter` → E1.82 `gate-dialog-provenance` → E1.157 `auto-turn-idle-cap` → E1.158 `gate-dialog-options` → E1.159 `gate-options-followups` → E1.160 `cli-owned-shell-guard` → E1.173 `hook-launch-fail-closed` → E1.174 `dialog-provenance-proof` → [C1–C3 de Codex](#codex-c1) → E1.175 `empty-check-not-evidence` → [E1.207](#auto-permission-diagnostics) → [E1.204](#worker-linux) → [E1.205](#evaluacion-bun) → E1.176 `pair-evidence-tree-bound` → [bloque G y E4.21](#resiliencia-de-las-delegaciones) → [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers) → E1.167 `open-facts-free-questions` → E3.7 `fact-ledger` → E1.168 `explorer-full-brief` → E1.169 `plan-split-before-build` → E1.161 `auto-claude-guard-check` → E1.166 `idd-flow-small-fixes` → la superficie de edición de R5, sacada de E4.13 como ítem propio el 2026-12-17 → E1.85 `claude-mod-edit-surface` → E1.87 `claude-mod-spawn-brief` → E1.83 `acceptance-verify` → E1.84 `preservation-test` → E3.10 `archive-retro`. Detrás de E1.54, E1.88 y E1.154, cierran el bloque C E1.162 `check-surface-gate` → E1.163 `auto-sandbox` → E1.164 `settings-deny-backstop` → E1.165 `smoke-check-proposal`. E1.57 `idd-change-abandon` quedó hecho por delante, en v2.178.0, y E1.51 `open-change-nudge` pasó el 2026-11-16 al grupo de la comparativa. Entre E1.50 y E1.52 van los lotes que quedan de la review general del 2026-10-29 (PR4c2, PR4d y PR5 a PR8; PR4c quedó hecho en v2.174.1, los lectores de `state.yaml` ante un CR y la paridad de blancos del escáner en v2.172.1, los huecos del guard de atribución en v2.171.1, PR3b en v2.171.2, PR4a en v2.171.3, PR4b en v2.171.4, los lectores de `state.yaml` en v2.171.5 y los de `config.yaml` en v2.171.6), porque PR4 y PR5 tocan la base de los recibos de E1.52. Por delante de esos lotes van, desde el 2026-11-11, los ítems de las fricciones de proyectos reales: E1.63 `review-advisory-correction` → E1.64 `idd-config-in-diff` → E1.65 `counterproof-declared-docs` → E1.66 `first-gate-turn-fence` → E1.67 `check-path-scope` → E1.68 `build-scripts-declared` → E1.69 `impact-raise` → E1.70 `fitness-baseline-failing`. Desde el 2026-11-16, por delante de 4c2, E1.70 y los lotes que quedan, van los ítems de la comparativa con gentle-ai: E1.75 `open-facts-by-risk` → E1.76 `counterproof-editable-install` → E1.51 `open-change-nudge` → E1.77 `change-request-log` → E1.78 `docs-figures-drift` → E1.98 `own-skills` → E1.79 `risk-level` → E1.80 `claude-mod-companion` → E1.81 `claude-mod-change-band`.
+4. **C. Superioridad en defectos.** E1.48 `base-counterproof` → E1.49 `gate-turn-fence` → E1.58 `contract-content-retract` → E1.61 `turn-fence-worktree` → E1.50 `content-security-signal` → E1.52 `review-frozen-tree` → E4.18 `review-detection-bench`, con el escenario de sink de E4.17 (adelantado el 2026-12-10, para medir la línea base antes de las capas de revisión) → E1.59 `idd-runtime-review` → E1.60 `review-refuter` → E1.82 `gate-dialog-provenance` → E1.157 `auto-turn-idle-cap` → E1.158 `gate-dialog-options` → E1.159 `gate-options-followups` → E1.160 `cli-owned-shell-guard` → E1.173 `hook-launch-fail-closed` → E1.174 `dialog-provenance-proof` → [C1–C3 de Codex](#codex-c1) → E1.175 `empty-check-not-evidence` → [E1.207](#auto-permission-diagnostics) → [E1.204](#worker-linux) → [E1.205](#evaluacion-bun) → E1.176 `pair-evidence-tree-bound` → [bloque G y E4.21](#resiliencia-de-las-delegaciones) → [E1.208](#codex-native-questions) → [E1.209](#codex-gate-answers) → E1.167 `open-facts-free-questions` → E3.7 `fact-ledger` → E1.168 `explorer-full-brief` → E1.169 `plan-split-before-build` → E1.161 `auto-claude-guard-check` → E1.166 `idd-flow-small-fixes` → la superficie de edición de R5, sacada de E4.13 como ítem propio el 2026-12-17 → E1.85 `claude-mod-edit-surface` → E1.87 `claude-mod-spawn-brief` → E1.83 `acceptance-verify` → E1.84 `preservation-test` → [certificación multiplataforma](#certificación-multiplataforma) (E1.210–E1.212) → E3.10 `archive-retro`. Detrás de E1.54, E1.88 y E1.154, cierran el bloque C E1.162 `check-surface-gate` → E1.163 `auto-sandbox` → E1.164 `settings-deny-backstop` → E1.165 `smoke-check-proposal`. E1.57 `idd-change-abandon` quedó hecho por delante, en v2.178.0, y E1.51 `open-change-nudge` pasó el 2026-11-16 al grupo de la comparativa. Entre E1.50 y E1.52 van los lotes que quedan de la review general del 2026-10-29 (PR4c2, PR4d y PR5 a PR8; PR4c quedó hecho en v2.174.1, los lectores de `state.yaml` ante un CR y la paridad de blancos del escáner en v2.172.1, los huecos del guard de atribución en v2.171.1, PR3b en v2.171.2, PR4a en v2.171.3, PR4b en v2.171.4, los lectores de `state.yaml` en v2.171.5 y los de `config.yaml` en v2.171.6), porque PR4 y PR5 tocan la base de los recibos de E1.52. Por delante de esos lotes van, desde el 2026-11-11, los ítems de las fricciones de proyectos reales: E1.63 `review-advisory-correction` → E1.64 `idd-config-in-diff` → E1.65 `counterproof-declared-docs` → E1.66 `first-gate-turn-fence` → E1.67 `check-path-scope` → E1.68 `build-scripts-declared` → E1.69 `impact-raise` → E1.70 `fitness-baseline-failing`. Desde el 2026-11-16, por delante de 4c2, E1.70 y los lotes que quedan, van los ítems de la comparativa con gentle-ai: E1.75 `open-facts-by-risk` → E1.76 `counterproof-editable-install` → E1.51 `open-change-nudge` → E1.77 `change-request-log` → E1.78 `docs-figures-drift` → E1.98 `own-skills` → E1.79 `risk-level` → E1.80 `claude-mod-companion` → E1.81 `claude-mod-change-band`.
 5. **F. Setup sin supervisión**, detrás del bloque C y antes del banco, porque son defectos y huecos del harness: E1.177 `inspection-failure-deny` → E1.178 `redaction-fail-closed` → E1.179 `hook-git-hardening` → E1.180 `irreversible-command-rules` → E1.181 `project-destructive-commands` → E1.182 `secret-guard-readers-names` → E1.183 `hooks-observed-evidence` → E1.184 `cloud-session-probe` → E1.185 `cloud-session-readiness` → E1.186 `auto-host-denials` → E1.187 `auto-brief-and-queue` → E1.188 `review-project-guidance` → E1.189 `check-duration-and-quality` → E1.190 `pr-body-from-state` → E1.191 `plain-rules-outside-sdd` → E1.192 `rule-reasons` → E1.193 `context-budget-listings` → E1.194 `guard-small-fixes` → E1.195 `repo-own-setup`. Sus cuatro primeros ítems, E1.173 a E1.176, van en la cabeza del bloque C.
 6. **D. Banco, todo junto.** E4.14 `bench-validation-readiness` (con el doble conteo) → E4.20 `bench-token-remeasure` → corrida de validación de E4.6 en Claude y agy → medición de E4.10 en `todo-spa` y `receta-spa` → E4.4, recalculando antes su premisa → lo que queda de E4.13 `worker-delegation` (el worker que construye se adelantó el 2026-12-08, con el modelo de la sesión y sin depender de E4.4): la oferta de tiers, solo si E4.4 da evidencia (decisión del usuario del 2026-10-22); la superficie de edición de R5, E1.85 y E1.87 pasaron al bloque C el 2026-12-17 → E1.86 `claude-mod-context-brake`, aparcado hasta que E4.13 decida el umbral de contexto para delegar → E4.11 `workspace-root-resolution`, al final de la cola.
 
@@ -742,7 +745,7 @@ C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 �
    ─ E1.201 (C1) ─ E1.202 (C2) ─ E1.203 (C3) ─ E1.175 ─ E1.207 ─ E1.204 ─ E1.205 ─ E1.176
 G: E1.196 ─ E1.197 ─ E1.198 ─ E1.199 ─ E1.200 ─ E4.21
 C: E1.208 ─ E1.209 ─ E1.167 ─ E3.7 ─ E1.168 ─ E1.169 ─ E1.161 ─ E1.166
-   ─ E1.83 ─ E1.84 ─ E3.10 ─ E1.54 ─ E1.88 ─ E1.154 ─ E1.162 ─ E1.163 ─ E1.164 ─ E1.165
+   ─ E1.83 ─ E1.84 ─ E1.210 ─ E1.211 ─ E1.212 ─ E3.10 ─ E1.54 ─ E1.88 ─ E1.154 ─ E1.162 ─ E1.163 ─ E1.164 ─ E1.165
 F: E1.177 ─ E1.178 ─ E1.179 ─ E1.180 ─ E1.181 ─ E1.182 ─ E1.183 ─ E1.184 (sonda) ─ E1.185 ─ E1.186 ─ E1.187 ─ E1.188 ─ E1.189 ─ E1.190 ─ E1.191 ─ E1.192 ─ E1.193 ─ E1.194 ─ E1.195
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.85 ─ E1.86 ─ E1.87 ─ E4.11
 E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
@@ -3463,6 +3466,73 @@ La [guía de Codex](targets/target-codex.md) explica cuándo volver al chat.
 Las pruebas cubren la generación para los siete destinos, Marketplace y
 la procedencia que conserva el CLI con y sin fin de turno. Las aprobaciones
 y `ospec auto` mantienen su flujo.
+
+### Certificación multiplataforma
+
+El mantenedor debe poder verificar una versión desde Linux con los registros de GitHub Actions.
+La [PR #724](https://github.com/Snakeblack/ospec-workflow/pull/724) ya comprueba que al cancelar un turno
+en Windows termina un descendiente real. La búsqueda en WSL usa un sistema de archivos simulado.
+Además, la [prueba de instalación de Codex](../../scripts/configure/codex-marketplace-smoke.js)
+construye su propio catálogo y [Publish Marketplace](../../.github/workflows/publish-marketplace.yml)
+vuelve a empaquetarlo después de la validación. Quedan tres entregas en el bloque C.
+
+### E1.210 — `platform-test-coverage`
+
+**Cada PR.** Aprovechar las particiones actuales de [Validate Harness](../../.github/workflows/validate-harness.yml)
+y las pruebas nativas de [Go](../../.github/workflows/build-hooks.yml). Recoger una sola vez por sistema
+los resultados de todas sus particiones y compararlos con una lista de casos obligatorios.
+
+| Entorno | Resultado observable |
+| --- | --- |
+| Linux, Windows y macOS | Al reemplazar una parada o transcripción, un lector ve el contenido anterior o el nuevo completo. Un fallo de escritura o renombrado conserva el original, comunica la causa y limpia los temporales. |
+| Windows | Cancelar y agotar el plazo de un turno con tuberías heredadas e independientes. Tras confirmar que el descendiente está activo, comprobar que su PID desaparece y que deja de escribir. |
+| Linux y macOS | Verificar el cierre voluntario tras `SIGTERM` y el forzado al agotar el plazo. En Linux, probar además un `PATH` mixto en ambos órdenes y con solo ejecutables de Windows. |
+
+Para los siete destinos, generar la configuración y comprobar el comportamiento de cada adaptador
+con proveedores simulados, sin credenciales ni inferencia. Distinguir estas pruebas de las que usan
+un CLI real. Registrar sistema, arquitectura, destino, caso, resultado y motivo de cada omisión.
+
+**Cierre.** Una PR de prueba que omita el caso del descendiente en Windows o pierda una partición
+debe fallar e identificar el caso o trabajo ausente. La omisión de ese caso en macOS y Linux es válida.
+Con el caso restaurado, el informe enlaza a su ejecución real.
+
+### E1.211 — `marketplace-artifact-verification`
+
+**Antes de publicar, tras E1.210.** Construir una vez los catálogos de Claude y Codex con el Node
+incluido y los binarios Go correspondientes. Asociar el paquete al commit y registrar su SHA-256.
+Transferirlo conservando permisos y rutas. Cada sistema verifica la huella antes de extraerlo en un
+directorio aislado. Las pruebas trabajan en copias y carecen de permisos para publicar.
+
+1. Instalar desde cero, comprobar la versión y ejecutar el CLI y un hook. Verificar por separado el
+   binario Go y la alternativa JavaScript. Probar Codex sin un Node externo en el `PATH`.
+2. Instalar la versión publicada anterior y actualizar al candidato. Comprobar que conserva la
+   configuración del usuario y que se ejecuta la versión nueva.
+3. Desinstalar y comparar con el inventario inicial. Deben desaparecer los archivos y registros
+   del plugin y permanecer intactas las entradas ajenas.
+
+**Cierre.** Solo el trabajo de publicación puede actualizar `release`. Conserva las comprobaciones
+actuales del mismo commit, exige un informe por sistema para esa misma huella y publica su contenido
+sin reconstruirlo. Un ensayo con un paquete alterado, un informe ausente o una instalación fallida
+debe dejar `release` intacta. En el ensayo correcto coinciden rutas, contenido y modos ejecutables
+del árbol publicado y del verificado. La protección de ramas y la firma siguen en E1.28 y E1.89.
+
+### E1.212 — `windows-filesystems-wsl`
+
+**Cada semana y bajo demanda, tras E1.210.** Separar estas pruebas de la ruta habitual de las PR.
+Ejecutar desde GitHub Actions y guardar la versión del sistema, el tipo de volumen y los resultados.
+
+- En NTFS y ReFS, comprobar primero el sistema de archivos real de cada directorio. Repetir con
+  concurrencia acotada la adquisición y liberación de bloqueos y el reemplazo de paradas y
+  transcripciones. Verificar que ningún escritor pierde su bloqueo ni quedan archivos parciales.
+- En una distribución que `wsl --list --verbose` identifique como versión 2, ejecutar los casos de
+  `PATH` de E1.210 con rutas con espacios. Comprobar qué ejecutable se inició y que el de Windows
+  nunca recibió la petición. Si el runner es una máquina virtual, comprobar primero la
+  [virtualización anidada](https://learn.microsoft.com/en-us/windows/wsl/faq).
+
+**Cierre.** El informe distingue aprobado, fallido y entorno no disponible. Si falta WSL2 o un
+volumen, identificar el requisito pendiente y mantener abierta esa cobertura. Para cerrar la ficha
+se necesitan registros nativos de los tres entornos. Una simulación o dos ejecuciones en el mismo
+volumen no acreditan esa cobertura.
 
 <a id="resiliencia-de-las-delegaciones"></a>
 

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Incorporar al roadmap la certificación multiplataforma de ospec-workflow desde Linux (certificacion-multiplataforma)
+
 ## [2.228.3] - 2026-12-26
 
 ### Fixed
