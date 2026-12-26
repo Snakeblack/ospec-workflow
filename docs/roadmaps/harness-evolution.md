@@ -141,9 +141,6 @@ Los lotes 4c2, 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre
 | [E1.62](#e162--sdd-review-adoption) | P2 | `SDD` `revisión` | Llevar a SDD las garantías de E1.50, E1.52, E1.59 y E1.60. |
 | [E1.83](#e183--acceptance-verify-r3) | P1 | `IDD` `aceptación` `pruebas` | Verificar por separado el pedido en cambios de riesgo alto. Necesita el árbol de E1.52 y la línea base de E4.18. |
 | [E1.84](#e184--preservation-test-r6) | P2 | `IDD` `regresión` `pruebas` | Probar en base y candidato el comportamiento que se debe conservar. Ya puede reutilizar la contraprueba de E1.48. |
-| [E1.210](#e1210--platform-test-coverage) | P1 | `CI` `pruebas` | Exigir en cada PR las pruebas críticas de Linux, Windows y macOS. Detectar omisiones por plataforma. |
-| [E1.211](#e1211--marketplace-artifact-verification) | P1 | `CI` `publicación` | Probar el mismo paquete en los tres sistemas antes de mover `release`. Requiere E1.210. |
-| [E1.212](#e1212--windows-filesystems-wsl) | P2 | `Windows` `WSL2` | Comprobar semanalmente y bajo demanda WSL2 real, NTFS y ReFS. Reutilizar los casos de E1.210. |
 | [E3.10](#e310--archive-retro) | P2 | `IDD` `archivo` `PR` | Buscar fricciones repetidas en cambios y PR. E3.7 y el banco de resiliencia E4.21 ya están entregados. |
 | [E1.54](#e154--lock-reclaim-rename-residuo-de-e146) | P3 | `CLI` `concurrencia` | Reclamar un bloqueo caducado sin borrar el de otro proceso. |
 | [E1.88](#e188--js-typecheck-r13) | P3 | `CI` `JavaScript` `tipos` | Comprobar tipos por módulo con JSDoc y `tsc`, empezando por `idd-*.js`. |
@@ -406,6 +403,9 @@ Los lotes 4c2, 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre
 | `done` | **E1.207** | [`auto-permission-diagnostics`](#auto-permission-diagnostics) (distinguir texto de órdenes de apagado y diagnosticar el aviso de credenciales al consultar logs) | bugfix |
 | `done` | **E1.208** | [`codex-native-questions`](#codex-native-questions) (preferir el selector de Codex para aclaraciones interactivas de IDD) | feature |
 | `done` | **E1.209** | [`codex-gate-answers`](#codex-gate-answers) (usar el selector de Codex en los gates con opciones y conservar la procedencia de la respuesta) | feature |
+| `done` | **E1.210** | [`platform-test-coverage`](#e1210--platform-test-coverage) (detectar casos críticos omitidos y particiones ausentes) | CI |
+| `done` | **E1.211** | [`marketplace-artifact-verification`](#e1211--marketplace-artifact-verification) (publicar el paquete verificado en los tres sistemas) | CI |
+| `done` | **E1.212** | [`windows-filesystems-wsl`](#e1212--windows-filesystems-wsl) (verificar NTFS, ReFS y WSL2 cada semana y bajo demanda) | CI |
 | `done` | **E2.1** | `knowledge-map-contract` (mapa en `docs/architecture/knowledge-map.yaml`; contrato `ospec-knowledge-map/v1`) | contrato |
 | `done` | **E2.2** | `decision-gap-engine` (`ospec foundation next` elige la ronda; `record` persiste la respuesta) | feature |
 | `done` | **E2.3** | `foundation-discovery-rounds` (escenarios de aceptación en la skill `foundation`; `cncf-landscape` en la instalación por defecto) | feature |
@@ -3469,12 +3469,10 @@ y `ospec auto` mantienen su flujo.
 
 ### Certificación multiplataforma
 
-El mantenedor debe poder verificar una versión desde Linux con los registros de GitHub Actions.
-La [PR #724](https://github.com/Snakeblack/ospec-workflow/pull/724) ya comprueba que al cancelar un turno
-en Windows termina un descendiente real. La búsqueda en WSL usa un sistema de archivos simulado.
-Además, la [prueba de instalación de Codex](../../scripts/configure/codex-marketplace-smoke.js)
-construye su propio catálogo y [Publish Marketplace](../../.github/workflows/publish-marketplace.yml)
-ensaya ambos clientes con el paquete que publicará.
+El mantenedor puede comprobar una entrega desde Linux con los informes de GitHub Actions.
+Cada PR verifica los casos obligatorios por sistema. Cada versión se instala en los tres sistemas
+antes de publicarse. El ensayo semanal de Windows comprueba además dos volúmenes distintos y
+una distribución WSL2 real. Se puede lanzar a mano desde la pestaña Actions.
 
 ### E1.210 — `platform-test-coverage`
 
@@ -3496,12 +3494,13 @@ un CLI real. Registrar sistema, arquitectura, destino, caso, resultado y motivo 
 debe fallar e identificar el caso o trabajo ausente. La omisión de ese caso en macOS y Linux es válida.
 Con el caso restaurado, el informe enlaza a su ejecución real.
 
-**Entregado y validado en las PR #726 y #727.** El [informe](../../scripts/ci/platform-coverage.js) reúne los
+**Entregado en [#726](https://github.com/Snakeblack/ospec-workflow/pull/726) y [#727](https://github.com/Snakeblack/ospec-workflow/pull/727).** El [informe](../../scripts/ci/platform-coverage.js) reúne los
 resultados de Linux, las tres particiones de macOS y las cuatro de Windows. Cada trabajo de Go
 comprueba las rutas nativas y la escritura atómica. El [banco de resiliencia](../../scripts/evals/resilience/resilience.test.js)
 simula los siete destinos, VS Code solo en modo interactivo. Las pruebas con CLI real cubren Claude y Codex.
 El `PATH` usa un sistema de archivos simulado. WSL2 corresponde a E1.212. La [contraprueba](../../scripts/ci/platform-coverage.test.js)
-inyecta ambos fallos por separado en copias temporales y comprueba la restauración.
+[detectó la falta de la partición 4/4 de Windows y la omisión de `descendant-timeout-inherit`](https://github.com/Snakeblack/ospec-workflow/actions/runs/51924919576/job/160543189703)
+en copias independientes. Con los ocho informes originales pasó la validación.
 
 ### E1.211 — `marketplace-artifact-verification`
 
@@ -3523,10 +3522,12 @@ sin reconstruirlo. Un ensayo con un paquete alterado, un informe ausente o una i
 debe dejar `release` intacta. En el ensayo correcto coinciden rutas, contenido y modos ejecutables
 del árbol publicado y del verificado. La protección de ramas y la firma siguen en E1.28 y E1.89.
 
-**Implementado, pendiente del ensayo nativo y la publicación.** Las PR que cambian la versión de
-`package.json` ensayan [el mismo paquete](../../scripts/ci/marketplace-artifact.js) hasta preparar
-el commit sin publicarlo. Queda comprobar en CI los tres informes y, tras la entrega, el árbol
-de `release`. Sigue E1.85.
+**Entregado en [#728](https://github.com/Snakeblack/ospec-workflow/pull/728).** Las PR que cambian
+la versión de `package.json` ensayan [el paquete](../../scripts/ci/marketplace-artifact.js) hasta preparar
+el commit sin publicarlo. En la [publicación de v2.231.1](https://github.com/Snakeblack/ospec-workflow/actions/runs/51941148107)
+los informes de Linux, Windows y macOS identificaron el mismo commit `c13e3eb6` y la misma huella
+SHA-256 `edfca5ac7c24fe26f037935536b3e508a1701af548610f83392f1fe15c1c4652`.
+El árbol Git publicado en `release` coincidió con el verificado, `cd0986b7490a2f025cd7209662064b00aca33c56`.
 
 ### E1.212 — `windows-filesystems-wsl`
 
@@ -3546,13 +3547,19 @@ volumen, identificar el requisito pendiente y mantener abierta esa cobertura. Pa
 se necesitan registros nativos de los tres entornos. Una simulación o dos ejecuciones en el mismo
 volumen no acreditan esa cobertura.
 
-**En curso.** El [flujo semanal y manual](../../.github/workflows/windows-filesystems-wsl.yml)
+**Entregado en [#729](https://github.com/Snakeblack/ospec-workflow/pull/729) y [#730](https://github.com/Snakeblack/ospec-workflow/pull/730).** El [flujo semanal y manual](../../.github/workflows/windows-filesystems-wsl.yml)
 guarda los resultados en el resumen y en `windows-native`. En el
 [ensayo de Windows 2025](https://github.com/Snakeblack/ospec-workflow/actions/runs/51936384417)
 sobre `884f7920` pasaron los tres casos de WSL2 y seis de siete en cada volumen. En NTFS y ReFS
 falló `stop` con `EPERM` al reemplazar la señal bajo concurrencia. Ahora `requestStop` reintenta
 el reemplazo en Windows ante `EPERM` o `EEXIST` hasta completar ocho intentos, sin retirar la
-señal anterior. Falta confirmar la corrección en ambos volúmenes con la CI nativa. Sigue E1.85.
+señal anterior.
+
+El [candidato `aa1796f4`](https://github.com/Snakeblack/ospec-workflow/actions/runs/51940209670)
+y el [merge `c13e3eb6`](https://github.com/Snakeblack/ospec-workflow/actions/runs/51941173657)
+pasaron el mismo ensayo sin modificarlo. En ambas ejecuciones pasaron los siete casos de NTFS,
+los siete de ReFS y los tres de WSL2 con Ubuntu 24.04, incluidos los dos órdenes del `PATH` mixto
+y el caso con solo el ejecutable de Windows.
 
 <a id="resiliencia-de-las-delegaciones"></a>
 
