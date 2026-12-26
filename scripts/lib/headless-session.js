@@ -110,18 +110,12 @@ function resolveClaudeExecutable(bin = resolveClaudeBin()) {
   return native;
 }
 
-/**
- * Runs one host process to its end, feeding `input` on stdin. Its stdout goes
- * to `stdoutPath` when given, else into the result; its stderr keeps a tail.
- * The process is killed once `timeoutMs` passes, or `idleMs` passes without
- * output on its stdout (`timedOut` in the result, and `idle` for the latter),
- * or when `signal` aborts (`aborted`). A killed process that has not closed
- * KILL_GRACE_MS later gets SIGKILL, and CLOSE_GRACE_MS after that the run
- * ends without its close, its pipes released. `spawn` and `timers` stand in
- * for Node's, so a test drives a simulated process on a simulated clock.
- */
+function canKillTree(child, platform) {
+  return platform === "win32" && Number.isInteger(child.pid) && child.pid > 0;
+}
+
 function signalProcessTree(child, signal = "SIGTERM", { platform = process.platform, taskkill = spawnSync } = {}) {
-  if (platform === "win32" && signal === "SIGKILL" && Number.isInteger(child.pid) && child.pid > 0) {
+  if (signal === "SIGKILL" && canKillTree(child, platform)) {
     try {
       taskkill("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
     } catch {
@@ -155,6 +149,14 @@ function openTranscript(stdoutPath) {
   return { out: fs.createWriteStream(tempPath, { flags: "wx" }), tempPath };
 }
 
+/**
+ * Runs one host process to its end, feeding `input` on stdin. Its stdout goes
+ * to `stdoutPath` when given, else into the result; its stderr keeps a tail.
+ * The process is killed once `timeoutMs` passes, or `idleMs` passes without
+ * output on its stdout (`timedOut` in the result, and `idle` for the latter),
+ * or when `signal` aborts (`aborted`). POSIX allows KILL_GRACE_MS to close
+ * on SIGTERM. After SIGKILL the run waits CLOSE_GRACE_MS for the pipes.
+ */
 function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, idleMs = null, children = null, signal = null, spawn: spawnProcess = spawn, timers = TIMERS, platform = process.platform, taskkill = spawnSync }) {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -170,13 +172,17 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
     let finished = false;
     let grace = null;
     // Each grace is armed before its signal, since a process may close at once.
+    const force = () => {
+      grace = timers.setTimeout(release, CLOSE_GRACE_MS);
+      signalProcessTree(child, "SIGKILL", { platform, taskkill });
+    };
     const kill = () => {
-      if (grace === null) {
-        grace = timers.setTimeout(() => {
-          grace = timers.setTimeout(release, CLOSE_GRACE_MS);
-          signalProcessTree(child, "SIGKILL", { platform, taskkill });
-        }, KILL_GRACE_MS);
+      // Windows terminates the parent even on SIGTERM. taskkill /t needs it alive.
+      if (canKillTree(child, platform)) {
+        if (grace === null) force();
+        return;
       }
+      if (grace === null) grace = timers.setTimeout(force, KILL_GRACE_MS);
       signalProcessTree(child, "SIGTERM", { platform, taskkill });
     };
     const cutAfter = (ms, byIdle) => timers.setTimeout(() => {
@@ -209,10 +215,6 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
       aborted = true;
       kill();
     };
-    if (signal) {
-      if (signal.aborted) abort();
-      else signal.addEventListener("abort", abort, { once: true });
-    }
     const finish = (code, error) => {
       if (finished) return;
       finished = true;
@@ -249,6 +251,10 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
     child.on("error", (error) => finish(null, error));
     child.on("close", (code) => finish(code, null));
     child.stdin.on("error", () => {});
+    if (signal) {
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    }
     child.stdin.end(input);
   });
 }

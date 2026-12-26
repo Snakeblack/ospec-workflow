@@ -292,6 +292,31 @@ test("[REQ-idd-031] by default only Claude Code cuts a turn whose transcript sto
   }
 });
 
+test("[REQ-idd-031] Windows stops the tree while the parent is still alive even when it closes on the first signal", async (t) => {
+  for (const cause of ["stop", "timeout", "idle", "already stopped"]) {
+    await t.test(cause, async () => {
+      const clock = simulatedClock();
+      const child = simulatedProcess();
+      child.pid = 4242;
+      const events = [];
+      child.on("close", () => events.push("closed"));
+      const controller = new AbortController();
+      if (cause === "already stopped") controller.abort();
+      const running = runProcess({
+        executable: "host", args: [], input: "", timeoutMs: MINUTE, idleMs: cause === "idle" ? 100 : null,
+        signal: controller.signal, spawn: () => child, timers: clock, platform: "win32",
+        taskkill: (command, args) => events.push([command, ...args]),
+      });
+      if (cause === "stop") controller.abort();
+      clock.advance(2 * MINUTE);
+      const result = await running;
+      const timeout = cause === "timeout" || cause === "idle";
+      assert.deepEqual([result.aborted, result.timedOut, result.idle], [!timeout, timeout, cause === "idle"]);
+      assert.deepEqual(events, [["taskkill", "/pid", "4242", "/t", "/f"], "closed"]);
+    });
+  }
+});
+
 test("[REQ-idd-031] a process cut or stopped that has not closed 5 seconds after SIGTERM gets SIGKILL, its run ends without close 2 seconds after that, and one that closes on SIGTERM gets nothing more", async () => {
   const SECOND = 1000;
   for (const cause of ["cut", "stop"]) {
