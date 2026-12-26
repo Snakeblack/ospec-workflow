@@ -1592,6 +1592,23 @@ OpenCode resolves relative `instructions` globs against the active project works
   loop and unrelated agents retain normal permissions. REQ-hooks-039 applies
   independently and REQ-idd-034 MUST still check the tree at worker return.
 
+- **IDD assignments** (E1.87). For the `ospec-workflow` plugin's `idd-worker`,
+  `review-trust` and `review-correction`, with or without the plugin prefix,
+  `agent.spawn` MUST append the change id, pending obligations, R5 paths
+  and a reference to the literal request and numbered answers when available.
+  It MUST preserve the entire original prompt and use `spawn_context`
+  (REQ-idd-011). A request without a living document is referenced by
+  `intent.request` in the change's `state.yaml`. The worker MUST receive only
+  its active `worker.paths` from the assignment read. For a reviewer, the
+  role and `request_digest` MUST match exactly one pending request in
+  `ospec status --json`. Its complete plan is read-only context and MUST
+  leave the frozen review scope intact. Other prompts MUST pass unchanged.
+
+#### Scenario: Missing or ambiguous assignment context
+
+- GIVEN a truncated status or two open changes matching the same request WHEN a reviewer starts THEN the original prompt MUST pass unchanged.
+- GIVEN an older CLI without `spawn_context` WHEN the worker starts THEN a valid assignment MUST keep its original prompt and an unverifiable unit MUST still be denied.
+
 #### Scenario: Two workers in one session
 
 - GIVEN agents with distinct assignments WHEN both request the same file THEN only the one assigned that exact file MAY pass the guard.

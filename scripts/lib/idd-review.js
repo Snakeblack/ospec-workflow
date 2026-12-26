@@ -922,6 +922,7 @@ module.exports = {
   incompleteReview,
   recordIncompleteReview,
   recordTrustFindings,
+  requestLog,
   reviewDelegation,
   reviewedTree,
   settleReviewFreshness,

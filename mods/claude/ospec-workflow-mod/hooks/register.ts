@@ -384,6 +384,7 @@ async function runOspec($: EngineInterface, args: string[], extra: { cwd?: strin
 // A finished worker keeps a refusal, never a reusable grant.
 const WORKER = { plugin: 'ospec-workflow-mod', key: 'worker' } as const
 const WORKER_TYPES = ['idd-worker', 'ospec-workflow:idd-worker']
+const REVIEW_TYPES = ['review-trust', 'review-correction', 'ospec-workflow:review-trust', 'ospec-workflow:review-correction']
 const NO_UNIT = 'ospec: cannot verify this idd-worker unit. Return control to the main thread to check the assignment.'
 const OUTSIDE = 'ospec: file outside this idd-worker unit. Check worker.paths or return control to the main thread.'
 const CHANGE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -393,7 +394,9 @@ function canonicalFile(file: unknown): file is string {
     && file.split('/').every(part => part !== '' && part !== '.' && part !== '..')
 }
 
-async function assignment($: EngineInterface, change: string, cwd: string): Promise<Assignment | null> {
+// The same read supplies the worker's grant and the optional context. Only
+// the grant is kept in session state.
+async function assignment($: EngineInterface, change: string, cwd: string) {
   if (typeof change !== 'string' || !CHANGE_ID.test(change) || !cwd) return null
   const result = await runOspec($, ['next', '--change', change, '--json'], { cwd })
   if (result.exitCode !== 0 || result.isStdoutTruncated) return null
@@ -403,7 +406,61 @@ async function assignment($: EngineInterface, change: string, cwd: string): Prom
   const { unit, paths } = next.worker
   if (typeof unit !== 'number' || !Number.isSafeInteger(unit) || unit < 1
       || !Array.isArray(paths) || !paths.length || !paths.every(canonicalFile) || new Set(paths).size !== paths.length) return null
-  return { change, cwd, unit, paths }
+  return { held: { change, cwd, unit, paths }, view: next }
+}
+
+// Keep the request and all answers at their source. A change without a
+// living document can still have an original request in its IDD state.
+function reference(change: string, context: Record<string, unknown>): string | null {
+  const { has_request: request, request_log: log } = context
+  if (typeof request !== 'boolean') return null
+  if (log === undefined) return request ? `idd/${change}/state.yaml, intent.request` : ''
+  if (!isRecord(log) || log.path !== `idd/${change}/change.md` || log.section !== 'Request and answers'
+      || typeof log.entries !== 'number' || !Number.isSafeInteger(log.entries) || log.entries < 1) return null
+  const count = log.entries - Number(request)
+  const entries = request ? ['Request'] : []
+  if (count) entries.push(count === 1 ? 'Answer 1' : `Answer 1 to Answer ${count}`)
+  return `${log.path}, ${log.section} (${entries.join(', ')})`
+}
+
+function brief(view: Record<string, unknown>, held?: Assignment): string {
+  const { change, spawn_context: context } = view
+  if (typeof change !== 'string' || !CHANGE_ID.test(change) || !isRecord(context)) return ''
+  const ref = reference(change, context)
+  const { paths = [] } = held ?? context
+  if (ref === null || !Array.isArray(paths) || !paths.every(path => canonicalFile(path) && !UNSHOWN.test(path))) return ''
+  const { pending_obligations: pending = [], obligations } = view
+  const ids = held
+    ? Array.isArray(pending) && pending.map(item => isRecord(item) && item.id)
+    : isRecord(obligations) && obligations.pending
+  if (!Array.isArray(ids) || !ids.every(isShown)) return ''
+  const scope = held ? `unit ${held.unit} (edit only these paths)` : 'plan (read-only context, keep the original review scope)'
+  return [
+    '', '', `ospec IDD change ${change}`,
+    `Pending obligations: ${ids.join(', ') || 'none'}`,
+    `R5 ${scope}: ${JSON.stringify(paths)}`,
+    ...(ref ? [`Literal references: ${ref}`] : []),
+  ].join('\n')
+}
+
+// The IDD request can be embedded in a longer prompt. Resolve its digest
+// against all open changes in one snapshot, never by order or a path hint.
+async function reviewBrief($: EngineInterface, role: string, prompt: string, directory?: string): Promise<string> {
+  const field = /\brequest_digest["']?(?:\s*[:=]\s*|\s+)["']?(sha256:[a-f0-9]{64})(?=$|["'\s,}])/g
+  const digests = new Set([...prompt.matchAll(field)].map(match => match[1]))
+  if (digests.size !== 1) return ''
+  const cwd = directory ?? await $.session.cwd()
+  if (!cwd) return ''
+  const result = await runOspec($, STATUS, { cwd })
+  if (result.exitCode !== 0 || result.isStdoutTruncated) return ''
+  const status: unknown = JSON.parse(result.stdout)
+  if (!isRecord(status) || status.ok !== true || status.command !== 'status' || !Array.isArray(status.changes)) return ''
+  const matches = status.changes.filter(entry => {
+    if (!isRecord(entry) || entry.status !== 'open' || !isRecord(entry.execution_diagnostic)) return false
+    const { operation, request_digest, pending } = entry.execution_diagnostic
+    return operation === role && pending === true && typeof request_digest === 'string' && digests.has(request_digest)
+  })
+  return matches.length === 1 ? brief(matches[0]) : ''
 }
 
 // Match the spelling AND the filesystem destination. For a new Write only
@@ -419,7 +476,7 @@ async function insideUnit($: EngineInterface, held: Assignment, path: string, cr
   const name = slash(path)
   const file = (name.startsWith(folder) ? name.slice(folder.length) : name).replace(/^\.\//, '')
   if (!canonicalFile(file) || !paths.includes(file)) return false
-  const active = await assignment($, change, cwd)
+  const active = (await assignment($, change, cwd))?.held
   if (!active || active.unit !== unit || active.paths.length !== paths.length
       || !active.paths.every((path, i) => path === paths[i])) return false
   const root = await $.fs.stat(cwd, { resolve: true })
@@ -732,11 +789,13 @@ export const register: Register = on => {
   // Read before starting. The engine supplies the id only after next(e).
   on('agent.spawn', { subagentType: WORKER_TYPES }, async ($, e, next) => {
     const change = e.prompt.trim().replace(/^Build the IDD change /, '').replace(/\.$/, '')
-    const held = await assignment($, change, e.cwd ?? await $.session.cwd())
-    if (!held) return { deny: NO_UNIT }
+    const current = await assignment($, change, e.cwd ?? await $.session.cwd())
+    if (!current) return { deny: NO_UNIT }
+    const { held, view } = current
+    const extra = e.provider?.plugin === MAIN_PLUGIN ? brief(view, held) : ''
     starting++
     try {
-      const result = await next(e)
+      const result = await next(extra ? { ...e, prompt: e.prompt + extra } : e)
       const id = result.agentId
       if (id) {
         workers.add(id)
@@ -750,6 +809,13 @@ export const register: Register = on => {
       starting--
     }
   }).catch(($, e, next) => next.called ? next(e) : { deny: NO_UNIT })
+
+  on('agent.spawn', { subagentType: REVIEW_TYPES }, async ($, e, next) => {
+    if (e.provider?.plugin !== MAIN_PLUGIN) return next(e)
+    const role = e.subagentType.replace(/^ospec-workflow:/, '')
+    const extra = await reviewBrief($, role, e.prompt, e.cwd).catch(() => '')
+    return next(extra ? { ...e, prompt: e.prompt + extra } : e)
+  })
 
   on('tool.call', { tool: ['Edit', 'Write'] }, async ($, e, next) => {
     if (e.agentId === undefined) return next(e)

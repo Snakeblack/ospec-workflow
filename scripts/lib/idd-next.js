@@ -12,7 +12,7 @@ const { REVIEW_BUDGET_LINES } = require("./team-profile.js");
 const { ANSWER_CONFIRMS } = require("./idd-record.js");
 const { classifyPath } = require("./idd-signals.js");
 const { delegationOutcome, reconcileDelegation, recoveryDiagnostic } = require("./delegation-outcomes.js");
-const { incompleteReview, reviewDelegation, trustReason } = require("./idd-review.js");
+const { incompleteReview, requestLog, reviewDelegation, trustReason } = require("./idd-review.js");
 
 // Order in which pending obligations are worked: evidence produced while
 // building comes first, checks run on the finished diff, and the living
@@ -458,6 +458,15 @@ const REFACTOR_CHECK = {
   recheck: "Run this check on the edited tree before closing.",
 };
 
+function plannedPaths(state) {
+  return [...new Set((state.plan?.paths ?? []).map(citePath))];
+}
+
+// E1.77 counts the request, when present, as an entry before Answer 1.
+function spawnContext(state) {
+  return { has_request: state.intent.request != null, ...requestLog(state) };
+}
+
 // A saved request identifies the operation, never the host process. Keep
 // the diagnostic independent of report text, gate reasons and answers.
 function reviewView(state, request = reviewDelegation(state)) {
@@ -488,6 +497,9 @@ function reviewView(state, request = reviewDelegation(state)) {
     else resume = successor;
   }
   return {
+    // The full plan is read-only context. The frozen review paths and digest stay intact.
+    ...(pending && request.pending && !state.pause_reason && !gate && !incomplete
+      ? { spawn_context: { ...spawnContext(state), paths: plannedPaths(state) } } : {}),
     review_outcome: incomplete ? { ...outcome, incomplete } : outcome,
     execution_diagnostic: {
       operation: request.role, request_digest: request.digest,
@@ -586,14 +598,14 @@ function nextForChange(state, { checks, candidateCommand, contractPatterns, know
   // resolves them from disk; knowledge_refs keeps its meaning.
   const handOff = delegationOf(state, nextStep, { delegation, workerFloor, diffSize, workerProfile });
   if (handOff) {
-    const { paths = [], work_units = 1 } = state.plan ?? {};
     result.delegation = handOff;
-    handOff.work_units = work_units;
-    handOff.paths = [...new Set(paths.map(citePath))];
+    handOff.work_units = state.plan?.work_units ?? 1;
+    handOff.paths = plannedPaths(state);
   }
   if (state.worker) {
     const { groups, unit } = state.worker;
     result.worker = { unit, paths: groups[unit - 1], command: `ospec record worker-return --change ${state.change}` };
+    result.spawn_context = spawnContext(state);
   }
   Object.assign(result, reviewView(state, request));
   if (knowledge) {

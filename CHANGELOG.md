@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Añadir al encargo de workers y revisores IDD en Claude Code las obligaciones, las rutas R5 y la referencia al pedido (E1.87) (claude-mod-spawn-brief)
+
 ## [2.232.0] - 2026-12-26
 
 ### Added
