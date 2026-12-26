@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.233.0] - 2026-12-26
+
 ### Added
-- Añadir al encargo de workers y revisores IDD en Claude Code las obligaciones, las rutas R5 y la referencia al pedido (E1.87) (claude-mod-spawn-brief)
+- **Contexto de los encargos en Claude Code** (claude-mod-spawn-brief). El mod conserva el texto original y añade al worker IDD el cambio, las obligaciones pendientes, las rutas de su unidad y las referencias al pedido y a las respuestas. Los revisores reciben el plan en solo lectura cuando el rol y la huella identifican una única solicitud pendiente.
+
+**Verificación directa**: `node scripts/check.js` (5781 tests pasando, 0 fallos y 11 omitidos). Pasaron 96 pruebas del mod y tres pruebas adicionales de integración.
 
 ## [2.232.0] - 2026-12-26
 
