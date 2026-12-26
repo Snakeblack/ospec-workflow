@@ -312,8 +312,8 @@ from it:
 }
 ```
 
-The rows under `## Final Derived Markdown Table` are what `renderEvidenceTable`
-of `{{ospec-runtime}}/scripts/lib/strict-tdd-evidence-remediation.js` derives
+The rows under `## Final Derived Markdown Table` are what
+`{{ospec-runtime}}/bin/ospec sdd renderEvidenceTable` derives
 from the block, and its validation rejects cycle markers outside the set it
 knows. Provenance and tests are recorded only when they exist: never made up.
 

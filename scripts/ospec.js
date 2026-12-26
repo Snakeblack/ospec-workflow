@@ -275,6 +275,7 @@ const USAGE = `Usage:
                           [--source-kind <user|document|repository>] [--source-ref <text>]
                           [--review-trigger <text>] [--reason <text>] [--owner <text>]
                           [--map <path>] [--json]
+  ospec sdd <op> [runner arguments | @file]  function arguments default to a JSON array on stdin
 
 Options:
   --root <dir>  project root (default: current directory)
@@ -3178,6 +3179,7 @@ function lenientArgs(argv) {
 }
 
 async function main(argv = process.argv.slice(2)) {
+  if (argv[0] === "sdd") return require("./lib/sdd-cli.js").sdd(argv.slice(1));
   const wantsJson = argv.includes("--json");
   let command;
   try {

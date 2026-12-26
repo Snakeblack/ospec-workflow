@@ -21,7 +21,7 @@ or one asked to return its work inline only: it then writes no project file.
 > **Prompt-layer mode vs. harness backend.** This `artifact_store.mode`
 > (`openspec | none`) is a *prompt-layer* decision: it tells a phase agent
 > whether to persist to files or return inline. It is distinct from the
-> *harness* backend adapter in `{{ospec-runtime}}/scripts/lib/artifact-store.js`, whose modes
+> *harness* backend adapter behind `{{ospec-runtime}}/bin/ospec sdd findActiveChanges`, whose modes
 > (`openspec | workspace-federated`) decide **where and how** the runtime
 > resolves the on-disk layout for hooks. The two are aligned on `openspec` but
 > answer different questions. `workspace-federated` (multi-repo) is implemented
@@ -64,7 +64,7 @@ C1 inverts the federation source-of-truth contract. The distributed markers
 cache is gitignored and MUST NOT be committed as a canonical artifact — it is rebuilt from
 the markers on demand.
 
-Atlas load contract (realized in `{{ospec-runtime}}/scripts/lib/artifact-store.js` `loadAtlas`):
+Atlas load contract (internal `loadAtlas` during federated reads):
 
 - **Valid cache is trusted.** A `workspace.yaml` that parses to a usable atlas is used as-is
   (the federated happy path is unchanged); `sdd-workspace explore` is responsible for
@@ -95,7 +95,7 @@ even after the conversation is compacted. Who writes it:
 - **The runtime** projects each phase result into it: `phases.*`, the top-level
   `status`, `last_updated` and `blocking_questions`, a blocked result included.
   It reads the phase's `json:result-envelope` through `SubagentStop` where the
-  host has that hook, and through the orchestrator's `phase-completion-run.js`
+  host has that hook, and through the orchestrator's `ospec sdd phase-completion`
   on every host.
 - **The orchestrator** writes what it decides or runs: `route` and `owner`,
   `approvals`, `assumptions`, `baseline_fingerprints`, the audit of the gates

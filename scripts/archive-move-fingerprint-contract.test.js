@@ -36,8 +36,8 @@ test("archive-move contract: orchestrator invokes runtime receipt; executor neve
 
   assert.match(
     gateText,
-    /archive-transaction-run\.js/,
-    "gate-archive-quality.md must document invoking archive-transaction-run.js"
+    /sdd archive-transaction/,
+    "gate-archive-quality.md must document invoking sdd archive-transaction"
   );
   assert.match(
     gateText,

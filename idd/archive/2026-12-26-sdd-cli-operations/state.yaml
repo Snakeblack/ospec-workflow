@@ -1,0 +1,717 @@
+{
+  "schema": "idd-state/v1",
+  "change": "sdd-cli-operations",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa el lote 4c2 sdd-cli-operations. Antes de programar reproduce qué sigue vigente de la revisión del 29 de octubre. Expón mediante ospec sdd <op> las operaciones que las instrucciones SDD aún invocan por script y migra sus invocaciones, conservando compatibilidad y las garantías actuales. No adelantes 4d. Procura mantener la entrega dentro del presupuesto de 400 líneas sin omitir pruebas. Sigue docs/roadmaps/harness-evolution.md, verifica los criterios, actualiza el roadmap y cierra con IDD. Usa TMPDIR=/tmp para pruebas porque el temporal del host contiene .git. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No actualices ni reinstales el plugin ni el marketplace local, tampoco modifiques la configuración de hooks local. No toques versiones ni publiques.",
+    "requested_at": "2026-12-26T15:04:03.366Z",
+    "kind": "feature",
+    "summary": "Exponer con ospec sdd las operaciones del runtime que usan las instrucciones SDD y migrar las invocaciones en los siete hosts",
+    "acceptance": "Los cuatro ejecutables conservan argumentos, salida y código. Los agentes, skills y handlers acceden desde el proyecto al CLI instalado, incluida la detección de deriva y las funciones sin CLI. Solo se admiten operaciones enumeradas. Las pruebas verifican compatibilidad, errores y distribución. Se actualiza el roadmap sin cambiar las reglas de los linajes."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cómo pasar los argumentos estructurados de las funciones sin CLI, incluidos textos multilínea y evidencias grandes?"
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Qué nombres acepta ospec sdd para distinguir operaciones sin duplicar la API?"
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "conservando compatibilidad y las garantías actuales"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "Expón mediante ospec sdd <op>"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/ospec.js",
+          "line": 23,
+          "sha256": "3106b8ca5231b48c4f03fdc5b2fc1b4baf1ad89aea6049e58e1d4c34452bba2a"
+        }
+      }
+    ],
+    "components": [
+      "cli",
+      "generator",
+      "review-lineage",
+      "skills"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "agents/sdd-archive.agent.md",
+      "agents/sdd-orchestrator.agent.md",
+      "agents/sdd-reconcile.agent.md",
+      "agents/sdd-workspace.agent.md",
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/routing/spec.md",
+      "rules/sdd-common.instructions.md",
+      "scripts/archive-move-fingerprint-contract.test.js",
+      "scripts/clarify-signal-contract.test.js",
+      "scripts/configure/real-repo.test.js",
+      "scripts/configure/sdd-runtime-prose.test.js",
+      "scripts/eje-b-contract.test.js",
+      "scripts/lib/k1-scope-guard.test.js",
+      "scripts/lib/sdd-cli.js",
+      "scripts/lib/verify-lineage-recheck.js",
+      "scripts/lib/verify-lineage-recheck.test.js",
+      "scripts/ospec.js",
+      "scripts/ospec.test.js",
+      "scripts/sdd-cli.test.js",
+      "skills/_shared/clarify-routing.md",
+      "skills/_shared/dispatch-lifecycle-hooks.md",
+      "skills/_shared/gate-4r-review.md",
+      "skills/_shared/gate-archive-quality.md",
+      "skills/_shared/gate-change-collision.md",
+      "skills/_shared/openspec-convention.md",
+      "skills/_shared/persistence-contract.md",
+      "skills/_shared/route-federation.md",
+      "skills/_shared/sdd-phase-common.md",
+      "skills/sdd-apply/SKILL.md",
+      "skills/sdd-apply/strict-tdd.md",
+      "skills/sdd-archive/SKILL.md",
+      "skills/sdd-init/SKILL.md",
+      "skills/sdd-reconcile/SKILL.md",
+      "skills/sdd-spec/SKILL.md",
+      "skills/sdd-tasks/SKILL.md",
+      "skills/sdd-verify/SKILL.md",
+      "skills/sdd-verify/strict-tdd-verify.md",
+      "skills/sdd-workspace/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Prior decision (memory): PR4c sdd-runtime-prose -> idd/archive/2026-11-12-sdd-runtime-prose/state.yaml: current. La generación con SDD en los siete hosts ya resuelve el runtime. Siguen cuatro ejecutables directos, node -e para la deriva y referencias a 17 módulos sin CLI. team y registry ya son órdenes de ospec.",
+      "Delegar los cuatro ejecutables en sus main antes de interpretar las opciones de IDD. Para las funciones, admitir solo nombres enumerados, leer el array JSON y esperar el resultado. Conservar el acceso al almacén configurado y las sondas de disco para federación.",
+      "Al exponer persistRecheckResultState, contrastar el resultado dirigido con el diario en solo lectura antes de persistirlo. Así un argumento JSON no sustituye la ejecución de las recetas. Se reutilizan las reglas vigentes de verificación sin cambiar intentos ni sucesores."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1756
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1756
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1756
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, generator, review-lineage, skills: ADR 0001, 0003, 0006, 0007, 0010, 0017, 0019 and quality scenario deterministic-resume, offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1756
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/sdd-cli.js imports scripts/lib/ospec-state.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1759
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La fuente canónica genera las invocaciones y las pruebas comprueban las siete distribuciones con SDD."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "ospec sdd invoca las funciones de decisión existentes y mantiene en código la detección de deriva y la selección por sondas de disco."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "El CLI solo toma los argumentos y el estado del proyecto. Ninguna decisión depende de recuerdos."
+    },
+    {
+      "kind": "adr",
+      "id": "0007",
+      "impact": "conforms",
+      "reason": "Los reductores siguen controlando los presupuestos. La reevaluación dirigida usa el linaje en disco y el ejecutor del diario."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La nueva entrada se distribuye con el runtime y usa únicamente módulos locales y la biblioteca estándar de Node."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Las operaciones SDD no cambian la elección de modelos ni el vocabulario de host."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "La generación mantiene los perfiles de agentes y su resolución."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Se conservan los lectores de estado, los reductores y la proyección de fases existentes. IDD mantiene su despacho."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La adaptación al CLI no incorpora red, dependencias externas ni consultas de memoria."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Se generan las siete distribuciones desde la misma fuente, con las rutas del runtime que resuelve cada host."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "scripts/sdd-cli.test.js cubre REQ-routing-018. Comparé directamente las salidas y códigos de los cuatro main, el orden del array y la sonda de candidatos. La prosa delega las decisiones en el runtime.",
+      "recorded_at": "2026-12-26T17:56:49.025Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección de scripts/ospec.js y scripts/lib/sdd-cli.js y ejecución local de los siete CLI generados sin red ni memoria. No cambia el camino de next, check ni close.",
+      "recorded_at": "2026-12-26T17:56:49.489Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo pasar los argumentos estructurados de las funciones sin CLI, incluidos textos multilínea y evidencias grandes?",
+          "options": [
+            {
+              "label": "Array JSON por stdin o @archivo",
+              "why": "conserva el orden de los argumentos, evita límites y comillas del shell y deja intactas las opciones de los cuatro ejecutables."
+            },
+            {
+              "label": "Objeto JSON con campos por operación",
+              "why": "facilita leer cada petición pero exige adaptar y mantener las firmas por separado."
+            }
+          ]
+        },
+        {
+          "question": "¿Qué nombres acepta ospec sdd para distinguir operaciones sin duplicar la API?",
+          "options": [
+            {
+              "label": "Nombres exactos",
+              "why": "mantener el nombre de cada función y el de cada ejecutable sin .js ni el sufijo -run, con una lista cerrada y sin alias."
+            },
+            {
+              "label": "Todos en kebab-case",
+              "why": "sigue la grafía de otras órdenes del CLI y requiere una correspondencia para cada función."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1756,
+      "answer": "¿Cómo pasar los argumentos estructurados de las funciones sin CLI, incluidos textos multilínea y evidencias grandes? → Array JSON por stdin o @archivo: conserva el orden de los argumentos, evita límites y comillas del shell y deja intactas las opciones de los cuatro ejecutables.\n¿Qué nombres acepta ospec sdd para distinguir operaciones sin duplicar la API? → Nombres exactos: mantener el nombre de cada función y el de cada ejecutable sin .js ni el sufijo -run, con una lista cerrada y sin alias.",
+      "source": "user",
+      "questions": [
+        "¿Cómo pasar los argumentos estructurados de las funciones sin CLI, incluidos textos multilínea y evidencias grandes?",
+        "¿Qué nombres acepta ospec sdd para distinguir operaciones sin duplicar la API?"
+      ],
+      "resolved_at": "2026-12-26T15:14:06.082Z",
+      "resolved_turn": 1759
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "AGENTS.md exige parar tras el fallo del check. K1 no reconoce el nuevo módulo scripts/lib/sdd-cli.js y falla también la prueba que ejecuta ese control. ¿Cómo integramos el módulo y repetimos la verificación?",
+      "options": [
+        {
+          "question": "AGENTS.md exige parar tras el fallo del check. K1 no reconoce el nuevo módulo scripts/lib/sdd-cli.js y falla también la prueba que ejecuta ese control. ¿Cómo integramos el módulo y repetimos la verificación?",
+          "options": [
+            {
+              "label": "Registrar solo scripts/lib/sdd-cli.js en SUCCESSOR_K2_EXACT",
+              "why": "sigue el precedente de scripts/ospec.js, conserva el inventario congelado de K1 y mantiene aislado el código SDD."
+            },
+            {
+              "label": "Integrar el adaptador en scripts/ospec.js",
+              "why": "evita añadir una ruta al inventario de sucesores, pero amplía el archivo principal del CLI."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1759,
+      "answer": "¿Cómo integramos el módulo y repetimos la verificación? → Registrar solo scripts/lib/sdd-cli.js en SUCCESSOR_K2_EXACT: sigue el precedente de scripts/ospec.js, conserva el inventario congelado de K1 y mantiene aislado el código SDD.",
+      "source": "user",
+      "resolved_at": "2026-12-26T18:10:25.698Z",
+      "resolved_turn": 1762
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0007 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-26T18:11:11.885Z",
+      "detail": {
+        "run": "run-11",
+        "tree": "sha256:c1d57af5ba747f2d9bde1059dd2a7f3051d1fc4d6d2655dd433e14179796690e",
+        "plan": "Se conserva el formato de state.yaml, de los planes de archivo y del diario. Los cuatro ejecutables siguen disponibles con los mismos argumentos, salidas y códigos para instalaciones anteriores. El CLI reanuda el estado existente y contrasta el diario sin repetir recetas. Se puede volver a invocar los ejecutables originales sin migrar archivos."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "detail": {
+        "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "detail": {
+        "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+        "check": "ev-3",
+        "documents": [
+          "openspec/specs/routing/spec.md"
+        ],
+        "tests": [
+          "scripts/archive-move-fingerprint-contract.test.js",
+          "scripts/clarify-signal-contract.test.js",
+          "scripts/configure/real-repo.test.js",
+          "scripts/configure/sdd-runtime-prose.test.js",
+          "scripts/eje-b-contract.test.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/verify-lineage-recheck.test.js",
+          "scripts/ospec.test.js",
+          "scripts/sdd-cli.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0007 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-26T18:14:05.864Z"
+    }
+  ],
+  "base": "ca333f92721fe15dabf93c716d6279a9505093d7",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:9a74620789f5b7949c6efe74d63ee6ce1a8748c5b514379e17f64804073de6bd",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "tests": 5160,
+      "tests_passed": 5154,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:261272fd3731ad17ebe28d0970c50575eaa991a1a0833df9c413f13f2e826498",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6368bed96a829efc2e55c5c3bea2c7be2fa4ff1ac42ecf13fbf91a37be1c3d88",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0de422263d4b88a0652dd008d49f0984c2e2fc0b8e4c4fd7869a64328c6d1e3a",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9094727bd381a3244889e65979af4a5b5be7cf972f2f3e4a96ff8aff10c01402",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e5693cf8dcfae651becf09e6678f32d175245e411bf30a78ff32d6d79a2c1486",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b8732e44e4ae58db473ad6d736edb12000832cc4b91505246b268e3e305d1c57",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:980b38d26da3d8e68be7ac03a6a980038b1acd80e6ecc0f1ce11833fad9f8121",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bb9b8633fc5967f19f2f24c7ccc6e9cf001b674393e917e0934187c545d94af5",
+      "tree": "sha256:6493a1fdfd5ace24e142617804a58ba3bca6c204edc01bb7ed6a43834ecb35e3",
+      "recorded_at": "2026-12-26T18:03:19.603Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-11",
+      "purpose": "migration-test",
+      "command": "node --test scripts/sdd-cli.test.js scripts/phase-completion-run.test.js scripts/archive-transaction-run.test.js scripts/lib/verify-lineage-recheck.test.js scripts/lib/k1-scope-guard.test.js scripts/test-repo-writes.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a1f40410100077e646697ead3a594b8da48f8ab1ffd05c94b012e363e47eeabb",
+      "tree": "sha256:c1d57af5ba747f2d9bde1059dd2a7f3051d1fc4d6d2655dd433e14179796690e",
+      "recorded_at": "2026-12-26T18:11:11.885Z",
+      "tests": 30,
+      "tests_passed": 30,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d59c607ea245f0fe43c4fbe7b3ab752b2862dc0f00cdb9ff12a584885810ceda",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "tests": 5797,
+      "tests_passed": 5786,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ceee51ec5c57157fa73c26eb65cff22a7228dd973d5fed4b45a259f228de31a9",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2cf8b9119cf759a90e991b19ced11e947d3b7b2a21c2a1290089b4dd9f785804",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:32a07004e8d756b402fb050baa97644119c083705bc5024766454905763e1a65",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fee9af78b2d9131687dbb96a65ad407ea82210825a28d43f615000cfbac94726",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:02f75d11385cda2834cd94a4ba70ee876024f2eaa93b434018668e748ccf0528",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ba0f70e71bdbc0085590f7843e98a2b5557e89b965badbd898c7ad85262e67c4",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c9ad5d5dcfc4a1f3c85e01d70cc47ec6d4e309e65618014a28fd98c739a22f0d",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:82926ab9f19cd693fe389761cb60fff2980d82e40611e22b8544a08af0ef1a9a",
+      "tree": "sha256:1ba9cff0839ef2fd425df0c06bbe6cece93797f8ccd0a3715265383a4f5c61d1",
+      "recorded_at": "2026-12-26T18:13:46.293Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(sdd): exponer las operaciones del runtime con ospec sdd",
+    "body": "Las instrucciones de los siete hosts dependían de scripts y llamadas a módulos desde el proyecto. El CLI instalado delega en los cuatro ejecutables y en una lista cerrada de funciones con argumentos JSON. Las pruebas cubren la compatibilidad, la distribución y la comprobación del diario al guardar resultados."
+  },
+  "closed_at": "2026-12-26T18:14:05.864Z"
+}

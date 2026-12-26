@@ -115,15 +115,14 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · **4c2 · Operaciones SDD en el CLI**. Comprobar qué instrucciones aún invocan scripts y exponer esas operaciones con `ospec sdd <op>`. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **E1.70 · Fitness de ADR**. Distinguir fallos previos de regresiones del cambio. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
-Los lotes 4c2, 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
+Los lotes 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| **4c2** | P2 | `SDD` `CLI` | Exponer con `ospec sdd <op>` las operaciones que las instrucciones aún invocan por script. |
 | [E1.70](#e170--fitness-baseline-failing-490) | P2 | `IDD` `ADR` `pruebas` | Distinguir el incumplimiento previo de un ADR de una regresión introducida por el cambio (#490). |
 | **4d** | P2 | `SDD` `revisión` | Revisar los fallos pendientes en los linajes de revisión y verificación tras 4a–4c. |
 | **Avisos** | P3 | `hooks` `atribución` | Verificar grupos y `sh -c` alimentados por tubería y la redirección `<>` en el control de atribución. |
@@ -246,6 +245,7 @@ Los lotes 4c2, 4d, Avisos y PR5–PR8 proceden de la revisión del 29 de octubre
 
 | Estado | ID | Change | Tipo |
 | --- | --- | --- | --- |
+| `done` | **4c2** | `sdd-cli-operations` (REQ-routing-018). Los siete hosts ya resolvían el runtime. Quedaban cuatro ejecutables directos, la deriva vía `node -e` y funciones sin CLI. Ahora se invocan con `ospec sdd <op>`. | feature |
 | `done` | **E0.0** | `measure-context-baseline` | medición |
 | `done` | **E0.1** | `fix-phase-agent-skill-loading` | bugfix |
 | `done` | **E0.2** | `scope-always-on-instructions` | refactor |
@@ -741,7 +741,7 @@ B: E4.15 ─ E4.16 ─ E4.3
    E4.17 (escenarios congelados, sin correr)
 C: E1.48 ─ E1.49 ─ E1.58 ─ E1.61 ─ E1.50 ─ E1.63 ─ E1.64 ─ E1.65 ─ E1.66 ─ E1.67 ─ E1.68 ─ E1.69 ─ E1.57
    ─ E1.75 ─ E1.76 ─ E1.51 ─ E1.92 ─ E1.93 ─ E1.95 ─ E1.77 ─ E1.78 ─ E1.98 ─ E1.100 ─ E1.102 ─ E1.101 ─ E1.105 ─ E1.106 ─ E1.107 ─ E1.108 ─ E1.109 ─ E1.110 ─ E1.111 (tramos 1 a 5, con E1.116 como tramo 2) ─ E1.121 ─ E1.112 ─ E1.128 ─ E1.129 ─ E1.113 ─ E1.114 ─ E1.130 ─ E1.127 ─ E1.115 ─ E1.103 ─ E4.19 ─ E1.132 ─ E1.133 ─ E1.134 ─ E1.135 ─ E1.136 ─ E1.117 ─ E1.137 ─ E1.138 ─ E1.104 ─ E1.118 ─ E1.91 ─ E1.97 ─ E1.119 ─ E1.120 ─ E1.90 ─ E1.139 ─ E1.131 ─ E1.140 ─ E1.141 ─ E1.142 ─ E1.143 ─ E1.79 ─ E1.94 ─ E1.156 ─ E1.80 ─ E1.81
-   ─ 4c2 ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.157 ─ E1.158 ─ E1.159 ─ E1.160 ─ E1.173 ─ E1.174
+   ─ E1.70 ─ 4d ─ (avisos del guard) ─ E1.96 ─ PR5…PR8 ─ E1.52 ─ E4.18 ─ E1.59 ─ E1.60 ─ E1.62 ─ E1.82 ─ E1.157 ─ E1.158 ─ E1.159 ─ E1.160 ─ E1.173 ─ E1.174
    ─ E1.201 (C1) ─ E1.202 (C2) ─ E1.203 (C3) ─ E1.175 ─ E1.207 ─ E1.204 ─ E1.205 ─ E1.176
 G: E1.196 ─ E1.197 ─ E1.198 ─ E1.199 ─ E1.200 ─ E4.21
 C: E1.208 ─ E1.209 ─ E1.167 ─ E3.7 ─ E1.168 ─ E1.169 ─ E1.161 ─ E1.166 ─ E1.85 ─ E1.87

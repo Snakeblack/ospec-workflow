@@ -466,4 +466,4 @@ hooks:                              # OPTIONAL top-level map; absent = no-op
 
 **Valid event keys** (7 total): `before-change`, `before-implementation`, `before-task`, `before-commit`, `before-verify`, `after-verify`, `after-archive`.
 
-Use `validateHooksBlock(parseHooksBlock(hooksValue))` from `{{ospec-runtime}}/scripts/lib/lifecycle-hooks.js` for advisory validation.
+Pass the result of `{{ospec-runtime}}/bin/ospec sdd parseHooksBlock` to `{{ospec-runtime}}/bin/ospec sdd validateHooksBlock` for advisory validation.

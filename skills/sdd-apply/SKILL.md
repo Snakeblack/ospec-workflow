@@ -68,7 +68,7 @@ This path runs when the orchestrator asks for remediation or `state.yaml`
 holds `verify_lineage.status: remediation-pending`, and it needs that status.
 
 1. `prepareRemediation(verify_lineage, { changeRoot })`, from
-   `{{ospec-runtime}}/scripts/lib/verify-lineage.js`, restores the frozen
+   `{{ospec-runtime}}/bin/ospec sdd prepareRemediation`, restores the frozen
    baseline from `verify_lineage.candidate_recovery.current` and nowhere else,
    and checks its blob digest and canonical `candidate_id`. A Candidate held in
    memory never stands in for it. When recovery blocks or reports
@@ -80,7 +80,7 @@ holds `verify_lineage.status: remediation-pending`, and it needs that status.
 3. Fix each finding by editing only the files in its `allowed_paths`. No task
    or feature joins the fix.
 4. Take the successor with `captureCandidateSnapshot(changeRoot, { rootDir })`,
-   from `{{ospec-runtime}}/scripts/lib/verify-lineage-candidate-store.js`, read
+   via `{{ospec-runtime}}/bin/ospec sdd captureCandidateSnapshot`, read
    it back with `verifyLiveWorkspace: true`, and pass it to
    `recordRemediationAttempt(verify_lineage, { changeRoot, candidate, candidate_snapshot, rootDir })`.
    The changed paths come from the persisted baseline and successor Git trees
@@ -100,7 +100,7 @@ still being reconciled, follow the last two sections of this skill instead.
    mode in the prompt that disagrees with it blocks the run.
 2. `tasks.md`, and `apply-progress.md` when it exists.
    `resolveRemainingTasks(tasksContent, applyProgressContent)`, from
-   `{{ospec-runtime}}/scripts/lib/apply-resume.js`, gives the tasks still open,
+   `{{ospec-runtime}}/bin/ospec sdd resolveRemainingTasks`, gives the tasks still open,
    so work already marked `[x]` is not repeated. Task ids are dotted numbers
    (`1.2.3`); every line in its `unparsed` list goes back to the orchestrator
    rather than getting a guessed state.
@@ -288,7 +288,7 @@ The `json:strict-tdd-evidence` block of `apply-progress.md` (schema v1,
 described in `skills/sdd-apply/strict-tdd.md`) may disagree with the table
 derived from it while the work itself is right. Only that disagreement has a
 repair narrower than ordinary remediation, and
-`{{ospec-runtime}}/scripts/lib/strict-tdd-evidence-remediation.js` decides it:
+`{{ospec-runtime}}/bin/ospec sdd reduce` decides it:
 
 1. `reduce(null, { type: "classify", ... })` runs `classifyRemediation`. It
    needs a real `rootDir`, the digests of the candidate, the finding and the
@@ -318,8 +318,7 @@ remediation, as does any other state or a failure at any step.
 An approved recovery successor in `recheck-pending` enters neither ordinary
 remediation nor full discovery. It needs its persisted Candidate snapshot and
 runs only the frozen recipes of its findings through
-`runRecoverySuccessorRecheck`, from
-`{{ospec-runtime}}/scripts/lib/verify-lineage-recheck.js`; a result supplied
+`{{ospec-runtime}}/bin/ospec sdd runRecoverySuccessorRecheck`; a result supplied
 by the caller is never authority.
 
 A directed operation whose reconciliation is pending, unknown or preserved as

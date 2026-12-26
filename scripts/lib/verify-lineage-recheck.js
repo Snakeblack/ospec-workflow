@@ -5,6 +5,7 @@ const { computeContractDigestFromArtifacts, evaluateRecheck } = require("./verif
 const { recoverCandidateSnapshot } = require("./verify-lineage-candidate-store.js");
 const {
   persistRecoveryOperation,
+  recoveryOperationRecord,
   readDirectedRecheckOperation,
   completeDirectedRecheckOperation,
   readImmutable,
@@ -44,7 +45,7 @@ function createDirectedRecheckJournal(lineage, options = {}) {
   const journalId = sha256(Buffer.from(stableSerialize(identity), "utf8"));
   const manifest = { kind: JOURNAL_KIND, schema_version: 1, journal_id: journalId, ...identity };
   const reference = journalReference(manifest);
-  writeImmutable(options.changeRoot, reference.relative_path, manifest);
+  if (!options.readOnly) writeImmutable(options.changeRoot, reference.relative_path, manifest);
   const stored = readImmutable(options.changeRoot, reference, JOURNAL_KIND);
   if (stableSerialize(stored) !== stableSerialize(manifest)) throw new Error("directed recheck journal readback mismatch");
   return { manifest, reference };
@@ -86,16 +87,17 @@ function runRecoverySuccessorRecheck(lineage, options = {}) {
   });
   if (!snapshot.ok) throw new Error(`successor snapshot invalid: ${snapshot.reason_code}`);
   if (hasUnreconciledLegacyOperation(changeRoot, lineage.lineage_id)) throw new Error("directed recheck reconciliation required before command execution: legacy operation");
-  const journal = createDirectedRecheckJournal(lineage, { changeRoot });
+  const journal = createDirectedRecheckJournal(lineage, options);
   const recipes = frozenRecipeEntries(lineage).map((recipe) => {
-    const persisted = persistRecoveryOperation(changeRoot, {
+    const operation = {
       type: "directed-recheck-command",
       input: {
         lineage_id: lineage.lineage_id, journal_id: journal.manifest.journal_id, manifest_digest: journal.reference.content_digest,
         finding_id: recipe.finding.id, command: recipe.command, index: recipe.index,
       },
       expected_output: { command: recipe.command },
-    });
+    };
+    const persisted = options.readOnly ? recoveryOperationRecord(operation) : persistRecoveryOperation(changeRoot, operation);
     const recovered = readDirectedRecheckOperation(changeRoot, persisted.reference);
     return { ...recipe, persisted, completed: recovered.completed };
   });

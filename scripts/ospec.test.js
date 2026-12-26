@@ -371,7 +371,7 @@ test("a usage error prints only the usage lines of its subcommand", (t) => {
   assert.strictEqual(unknown.code, 2);
   assert.strictEqual(
     unknown.stderr,
-    "ospec: unknown command: frobnicate (usage)\ncommands: status, next, facts, pause, resume, record, signals, check, run, review, close, abandon, auto, doctor, registry, router, team, snapshot, content, foundation\n",
+    "ospec: unknown command: frobnicate (usage)\ncommands: status, next, facts, pause, resume, record, signals, check, run, review, close, abandon, auto, doctor, registry, router, team, snapshot, content, foundation, sdd\n",
   );
 
   const intent = ospec(root, "record", "intent", "--json");

@@ -184,7 +184,7 @@ Chain strategy: <stacked-to-main|feature-branch-chain|size-exception|pending>
 ```
 
 Each task line is a checkbox followed by a dotted id (`1.2`, `1.2.3`):
-`resolveRemainingTasks`, from `{{ospec-runtime}}/scripts/lib/apply-resume.js`,
+`{{ospec-runtime}}/bin/ospec sdd resolveRemainingTasks`
 reads that form to know what `sdd-apply` still has to do, and hands any
 checkbox line without an id back to the orchestrator instead of guessing it.
 

@@ -77,11 +77,11 @@ test("real repo: generated phase validator executes in every target", (t) => {
     assert.ok(!instructions.includes("node scripts/configure/validate-phase.js"), `${target} must not reference excluded validator`);
     assert.match(
       instructions,
-      /node "(?:\$\{CLAUDE_PLUGIN_ROOT\}|__OSPEC_RUNTIME_DIR__)\/scripts\/validate-phase\.js" PHASE_NAME ACTUAL_ROUTE_NAME CHANGE_NAME --workspace <projectRoot>/,
+      /(?:\$\{CLAUDE_PLUGIN_ROOT\}|__OSPEC_RUNTIME_DIR__)\/bin\/ospec sdd validate-phase PHASE_NAME ACTUAL_ROUTE_NAME CHANGE_NAME --workspace <projectRoot>/,
     );
     assert.doesNotMatch(
       instructions,
-      /node scripts\/validate-phase\.js PHASE_NAME ACTUAL_ROUTE_NAME CHANGE_NAME(?!\s+--workspace)/,
+      /(?:node scripts\/validate-phase\.js|sdd validate-phase) PHASE_NAME ACTUAL_ROUTE_NAME CHANGE_NAME(?!\s+--workspace)/,
     );
     const change = `generated-validator-${process.pid}`;
     const changeDir = path.join(out, "openspec/changes", change);
@@ -105,7 +105,7 @@ test("real repo: generated phase validator executes in every target", (t) => {
     assert.throws(() => execFileSync(process.execPath, [validator, "sdd-tasks", "standard", change], { cwd: out, stdio: "pipe" }),
       (error) => error.status === 1, `${target} must reject missing design`);
     fs.writeFileSync(path.join(changeDir, "design.md"), "# Design\n");
-    assert.match(execFileSync(process.execPath, [validator, "sdd-tasks", "standard", change], { cwd: out, encoding: "utf8" }), /\[OK\]/);
+    assert.match(execFileSync(process.execPath, [path.join(out, "scripts/ospec.js"), "sdd", "validate-phase", "sdd-tasks", "standard", change, "--workspace", out], { cwd: out, encoding: "utf8" }), /\[OK\]/);
   }
 });
 
@@ -484,7 +484,7 @@ test("real repo: all six targets preserve the signal-driven clarify gate", (t) =
       /dispatch neither `sdd-clarify` nor `sdd-design`/i,
       `${target}: downstream halt missing`,
     );
-    assert.doesNotMatch(orchestrator, /validate-phase\.js[^\n]*sdd-clarify/i);
+    assert.doesNotMatch(orchestrator, /validate-phase[^\n]*sdd-clarify/i);
 
     const skillsBase = target === "opencode" ? path.join(out, ".opencode", "skills") : path.join(out, "skills");
     const handler = fs.readFileSync(
@@ -882,7 +882,7 @@ test(
     const text = fs.readFileSync(orchestratorPath, "utf8");
 
     assert.match(text, /selectRoute\(routes, ctx, \{ persistedRoute \}\)/, "must reference selectRoute canonical dispatch");
-    assert.match(text, /scripts\/route-dispatch-run\.js/, "must reference route-dispatch-run.js CLI");
+    assert.match(text, /sdd route-dispatch/, "must reference the dispatch CLI");
     assert.doesNotMatch(text, /Walk the route table top-to-bottom/i, "legacy walk-the-table algorithm must be absent");
   }
 );
@@ -933,7 +933,7 @@ test("real repo: orchestrator pointer-table refs resolve and handler sentinels a
   assert.doesNotMatch(text, /Intercept the block/, "gaps-resolution handler steps must not be inline in orchestrator body");
   assert.doesNotMatch(text, /questions_asked/, "clarify gate handling steps must not be inline in orchestrator body");
   assert.doesNotMatch(text, /Acknowledge and close the route anyway/, "handbook-route boundary halt gate wording must not be inline in orchestrator body");
-  assert.doesNotMatch(text, /archive-transaction-run\.js/, "archive move-completion sentinel 'archive-transaction-run.js' must not be inline in orchestrator body");
+  assert.doesNotMatch(text, /archive-transaction-run\.js|sdd archive-transaction/, "archive move-completion sentinel must not be inline in orchestrator body");
   assert.doesNotMatch(text, /halt with the source directory left intact/, "archive move-completion sentinel 'halt with the source directory left intact' must not be inline in orchestrator body");
 
   // Pointer table: extract skills/_shared/*.md refs and verify each resolves to an existing file
@@ -956,7 +956,7 @@ test("real repo: orchestrator pointer-table refs resolve and handler sentinels a
     { sentinel: "before-task.occurrences", file: "skills/_shared/dispatch-lifecycle-hooks.md" },
     { sentinel: "Two-place override", file: "skills/_shared/gate-archive-quality.md" },
     { sentinel: "parseQualityGates", file: "skills/_shared/gate-archive-quality.md" },
-    { sentinel: "archive-transaction-run.js", file: "skills/_shared/gate-archive-quality.md" },
+    { sentinel: "sdd archive-transaction", file: "skills/_shared/gate-archive-quality.md" },
     { sentinel: "halt with the source directory left intact", file: "skills/_shared/gate-archive-quality.md" },
     { sentinel: '"label": "ask-on-risk"', file: "skills/_shared/question-shapes.md" },
     { sentinel: '"label": "Chained PRs"', file: "skills/_shared/question-shapes.md" },

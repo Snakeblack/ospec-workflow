@@ -11,7 +11,6 @@ const {
   startVerifyLineage,
   startReconciliationSuccessor,
   persistReconciliationSuccessorState,
-  persistRecheckResultState,
   getLineageNextAction,
 } = require("./verify-lineage.js");
 const { captureCandidateSnapshot } = require("./verify-lineage-candidate-store.js");
@@ -232,10 +231,18 @@ test("REQ-verify-lineage-015..018: an audited successor closes durably and a res
     persistReconciliationSuccessorState(statePath, predecessor, proposed.lineage);
 
     const persistedSuccessor = JSON.parse(/^verify_lineage: (.+)$/m.exec(fs.readFileSync(statePath, "utf8"))[1]);
-    const result = runRecoverySuccessorRecheck(persistedSuccessor, { changeRoot, rootDir });
+    const cli = (op, ...args) => childProcess.spawnSync(process.execPath, [path.join(__dirname, "../ospec.js"), "sdd", op],
+      { cwd: rootDir, input: JSON.stringify(args), encoding: "utf8" });
+    const persist = (next) => cli("persistRecheckResultState", statePath, persistedSuccessor, next);
+    const before = fs.readdirSync(changeRoot);
+    assert.equal(persist(persistedSuccessor).status, 1);
+    assert.deepEqual(fs.readdirSync(changeRoot), before);
+    const result = JSON.parse(cli("runRecoverySuccessorRecheck", persistedSuccessor, { changeRoot, rootDir }).stdout);
     assert.equal(result.action, "close");
     assert.equal(result.lineage.status, "closed");
-    persistRecheckResultState(statePath, persistedSuccessor, result.lineage);
+    assert.match(persist(persistedSuccessor).stderr, /directed recheck result mismatch/);
+    const saved = persist(result.lineage);
+    assert.equal(saved.status, 0, saved.stderr);
 
     const reloaded = JSON.parse(/^verify_lineage: (.+)$/m.exec(fs.readFileSync(statePath, "utf8"))[1]);
     const recovered = captureCandidateSnapshot(changeRoot, { rootDir, repository_id: "directed-e2e" });

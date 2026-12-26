@@ -19,7 +19,7 @@ const { RUNTIME_DIR_MARKER } = require("./shared-dir.js");
 const ROOT = path.resolve(__dirname, "..", "..");
 const CLAUDE_RUNTIME = "${CLAUDE_PLUGIN_ROOT}";
 const ON_DEMAND_DIR = "<ospec-runtime>";
-const RECHECK = "scripts/lib/verify-lineage-recheck.js";
+const RUNNERS = ["archive-transaction", "route-dispatch", "validate-phase", "phase-completion"];
 
 function generate(t, target) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-sdd-runtime-"));
@@ -57,20 +57,18 @@ for (const target of Object.keys(PROFILES)) {
     for (const [, content] of prose) {
       for (const match of content.matchAll(new RegExp(`${dirPattern}/(scripts/[\\w./-]+?\\.js)`, "g"))) cited.add(match[1]);
     }
-    for (const script of ["scripts/archive-transaction-run.js", "scripts/route-dispatch-run.js", "scripts/validate-phase.js", "scripts/phase-completion-run.js", "scripts/lib/ospec-state.js", RECHECK]) {
-      assert.ok(cited.has(script), `${target}: the SDD prose must name ${script} under the runtime directory`);
-    }
+    for (const op of RUNNERS) cited.add("scripts/" + op + (op === "validate-phase" ? ".js" : "-run.js"));
+    for (const file of ["bin/ospec", "bin/ospec.cmd", "scripts/lib/sdd-cli.js", "scripts/lib/ospec-state.js", "scripts/lib/verify-lineage-recheck.js"]) cited.add(file);
     const missing = [...cited].filter((script) => !fs.existsSync(path.join(out, ...script.split("/"))));
     assert.deepEqual(missing, [], `${target}: cited runtime scripts that do not ship`);
   });
 
   test(`${target}: the runners run from the runtime directory`, (t) => {
     const { prose } = generate(t, target);
-    const runs = (script) => new RegExp(`node "${dirPattern}/scripts/${escape(script)}"`);
-    for (const script of ["archive-transaction-run.js", "route-dispatch-run.js", "validate-phase.js", "phase-completion-run.js"]) {
-      assert.notDeepEqual(find(prose, runs(script)), [], `${target}: no prose runs node "<runtime>/scripts/${script}"`);
+    for (const op of [...RUNNERS, "detectSpecDrift", "runRecoverySuccessorRecheck", "selectCandidates", "parseHooksBlock"]) {
+      assert.notDeepEqual(find(prose, new RegExp(dirPattern + "/bin/ospec sdd " + op)), [], target + ": " + op);
     }
-    assert.notDeepEqual(find(prose, new RegExp(`require\\('${dirPattern}/scripts/lib/ospec-state\\.js'\\)`)), [], `${target}: sdd-reconcile requires ospec-state from the runtime`);
+    assert.deepEqual(find(prose, new RegExp(dirPattern + "/scripts/[\\w./-]+\\.js")), []);
   });
 
   if (target === "claude") {
@@ -82,7 +80,7 @@ for (const target of Object.keys(PROFILES)) {
       assert.ok(onDemandCarriers.includes("skills/_shared/gate-archive-quality.md"), "the archive handler is read on demand");
       assert.deepEqual(find(prose, new RegExp(escape(CLAUDE_RUNTIME))).filter((file) => !claudeLoadsBody(file)), [], "Claude does not substitute in a file it only reads");
       assert.match(byPath.get(orchestrator), /`<ospec-runtime>`[^\n]*`\$\{CLAUDE_PLUGIN_ROOT\}`/, "the orchestrator defines <ospec-runtime>");
-      assert.match(byPath.get("agents/sdd-archive.md"), /node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/archive-transaction-run\.js/, "an embedded handler resolves to the substituted root");
+      assert.match(byPath.get("agents/sdd-archive.md"), /\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/ospec sdd archive-transaction/, "an embedded handler resolves to the substituted root");
     });
   } else {
     test(`${target}: only the installer's runtime marker names the runtime`, (t) => {

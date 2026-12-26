@@ -48,7 +48,7 @@ cache and `openspec/workspace-map.md`. A per-member enroll failure is recorded a
 
 When orchestrating baseline federation, the agent executes the loop using the `federation-baseline-orchestrator` library (which acts as the decision core, while the agent serves as the effect layer):
 
-1. **Candidate Selection**: Derive the candidates using `selectCandidates` with a probe of `brownfield && !initDone` verified directly on the filesystem (never from the cached marker).
+1. **Candidate Selection**: Derive the candidates using `{{ospec-runtime}}/bin/ospec sdd selectCandidates` with `[atlas]` on stdin and a live probe of `brownfield && !initDone` verified directly on the filesystem (never from the cached marker).
 2. **Unified Gate**: Scan the fresh domain-maps of all candidates. If `unified_gate.status` is not `'approved'`, present a single unified gate to the user via the active host question protocol. Once approved, record the approval atomically in `federation-baseline-status.yaml`.
 3. **Sequential Iteration**: Iterate candidates in deterministic order (atlas order, tie-broken by `member.id` ascending):
    - If `done` -> skip.

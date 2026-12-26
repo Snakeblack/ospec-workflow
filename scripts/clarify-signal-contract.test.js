@@ -75,7 +75,7 @@ test("orchestrator fails closed before clarify or design on an invalid successfu
   assert.match(orchestrator, /status: blocked/);
   assert.match(orchestrator, /skills\/_shared\/clarify-routing\.md/);
   assert.match(orchestrator, /residual_ambiguity/);
-  assert.doesNotMatch(orchestrator, /validate-phase\.js[^\n]*sdd-clarify/i);
+  assert.doesNotMatch(orchestrator, /validate-phase[^\n]*sdd-clarify/i);
   assert.doesNotMatch(orchestrator, /Active route is `lite`/);
 });
 
@@ -83,7 +83,7 @@ test("clarify handler owns skipped state and phase-validation bypass", () => {
   const handler = read("skills/_shared/clarify-routing.md");
 
   assert.match(handler, /phases\.clarify\.status: skipped/);
-  assert.match(handler, /MUST NOT[\s\S]*?validate-phase\.js/i);
+  assert.match(handler, /MUST NOT[\s\S]*?ospec sdd validate-phase/i);
   assert.match(handler, /status: blocked/);
   assert.match(handler, /questions_asked/);
 });

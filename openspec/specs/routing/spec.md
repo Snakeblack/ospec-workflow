@@ -1443,3 +1443,15 @@ When `openspec/config.yaml` declares no routing table (the `routing:` key is abs
 - WHEN `validate-phase` checks `handbook` for route `handbook`
 - THEN it MUST pass
 - AND any other phase for route `handbook` MUST fail because it is not one of the route's phases
+
+### Requirement: Installed SDD operations {#REQ-routing-018}
+
+Every host MUST run the installed `ospec sdd <op>` from the project root. Only listed, case-sensitive names are valid.
+
+#### Scenario: Dispatch from a consumer project
+
+- WHEN calling `route-dispatch`, `validate-phase`, `phase-completion` or `archive-transaction`
+- THEN the standalone runners MUST remain available with identical arguments, output streams and exit codes
+- WHEN calling a listed function with a positional JSON array on stdin or in one `@file`
+- THEN return its awaited JSON result (null for no return), preserving runtime validation and journal authority
+- AND reject unknown operations, extra sources and malformed arrays before dispatch
