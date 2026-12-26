@@ -1,0 +1,217 @@
+{
+  "schema": "idd-state/v1",
+  "change": "windows-filesystems-wsl",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "E1.212 windows-filesystems-wsl. E1.210 y E1.211 entregadas. Implementa el workflow semanal y bajo demanda en GitHub Actions con informes y pruebas para los tres entornos nativos. Evita permisos de escritura, mantén los controles ante omisiones, no ocultes falta de entorno y diferencia WSL2 real de la simulación. Reutiliza y comprueba la capacidad de runners alojados disponibles sin aprovisionar servicios externos ni tocar máquinas del usuario. Mantén la ficha abierta hasta contar con registros nativos. No actualices el plugin local ni su marketplace. La sesión principal disparará workflow_dispatch tras el merge. Implementa íntegramente esa ficha de docs/roadmaps/harness-evolution.md, incluidos pruebas y documentación. Preserva los controles existentes, evita inferencia y credenciales de proveedores en pruebas, respeta AGENTS.md. Mantén el cambio revisable, objetivo máximo 370 líneas sin generados para dejar margen a la versión. La sesión principal gestiona la PR, comprobaciones remotas y entrega. No publiques ni manipules la rama release. Actualiza el avance real de la ficha, conserva E1.85 como siguiente, sin atribuir pruebas nativas pendientes. Si la sonda de Linux falla, la sesión principal del cambio hace ospec check con permisos del host y un TMPDIR privado creado por mktemp -d en /var/tmp sin .git. Usa el CLI local bin/ospec si se renueva la caché del plugin.",
+    "requested_at": "2026-12-26T10:17:46.321Z",
+    "kind": "feature",
+    "summary": "Verificar NTFS, ReFS y WSL2 en GitHub Actions cada semana y bajo demanda",
+    "acceptance": "Fuera de las PR, un workflow de solo lectura guarda por entorno la versión, volumen y resultados. Comprueba directorios y volúmenes distintos, propiedad y liberación bajo contención y lectores de paradas y transcripciones completas. Verifica virtualización anidada, distribución v2 y ejecución con PATH mixto en ambos órdenes y solo Windows, rutas con espacios y testigos sin proveedores. Falla si hay omisiones, duplicados, fallos o falta de entorno, distinguiendo cada motivo. Las pruebas locales no acreditan cobertura nativa. E1.212 sigue abierta y E1.85 es la siguiente."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué distribución usar si el runner aloja WSL2 sin una distribución Linux registrada?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 3546,
+          "sha256": "b3b327e0087d5c42c43f43a54f810c2722feabfb305a8d146018189b16e21908"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 3534,
+          "sha256": "73fac618d21b2a5c4ecfe86a6cd13558a8faa97f0529fef57361f8436f2a8358"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 3544,
+          "sha256": "74f098844b75439f74bf03eaea7503f376fb55c31d4fe0509b32b209f912fe3a"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "mantén los controles ante omisiones, no ocultes falta de entorno"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      ".github/workflows/windows-filesystems-wsl.yml",
+      "CONTRIBUTING.md",
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/ci/windows-filesystems-wsl.js",
+      "scripts/ci/windows-filesystems-wsl.test.js",
+      "scripts/ci/windows-native.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener un inventario obligatorio de entornos y casos independiente de los resultados. Publicar resumen y artefacto con los diagnósticos aun si falta un requisito, sin acreditar un entorno por simulación o por sustitución de volumen.",
+      "Usar solo la VM hospedada windows-2025. Buscar primero volúmenes existentes y comprobar con Get-Volume la ruta y el identificador real. Acreditar la virtualización anidada con un arranque del kernel WSL2 antes de los casos, además de wsl --list --verbose. Usar ejecutables testigo locales sin invocar proveedores.",
+      "Ejecutar los tres entornos en una sola VM para comparar identificadores de volumen. Si falta ReFS, crear y formatear únicamente una partición nueva en un VHDX temporal de esa VM. Comprobar la interop de WSL con un control positivo del testigo Windows antes de medir las peticiones.",
+      "Ejecutar en cada volumen las cuatro pruebas de escritura y renombrado de E1.210 con temporales en el directorio comprobado. Añadir lectores y escritores en competencia. Comparar el ejecutable observado en WSL con la ruta nativa y comprobar el testigo de interop antes y después de cada petición."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1736
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1736
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ci/windows-filesystems-wsl.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1737
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué distribución usar si el runner aloja WSL2 sin una distribución Linux registrada?",
+          "options": [
+            {
+              "label": "Preparar Ubuntu 24.04 en la VM efímera con wsl --install",
+              "why": "permite ensayar en la imagen alojada sin servicios adicionales y comprobar la versión antes de las pruebas."
+            },
+            {
+              "label": "Exigir una distribución ya registrada",
+              "why": "evita descargarla pero deja WSL2 sin cobertura en imágenes que solo incluyen el motor."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1736,
+      "recommendations": [
+        {
+          "question": "¿Qué distribución usar si el runner aloja WSL2 sin una distribución Linux registrada?",
+          "answer": "Preparar Ubuntu 24.04 en la VM efímera con wsl --install: permite ensayar en la imagen alojada sin servicios adicionales y comprobar la versión antes de las pruebas."
+        }
+      ],
+      "answer": "¿Qué distribución usar si el runner aloja WSL2 sin una distribución Linux registrada? → Preparar Ubuntu 24.04 en la VM efímera con wsl --install: permite ensayar en la imagen alojada sin servicios adicionales y comprobar la versión antes de las pruebas.",
+      "source": "delegated",
+      "run": "auto-20261226-101609",
+      "resolved_at": "2026-12-26T10:17:59.121Z",
+      "resolved_turn": 1737
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T10:31:28.852Z",
+      "detail": {
+        "tree": "sha256:b9e0916e9db9ad4066d9349b57e72717ca1d3b08e682df1493f069cc666ad8bb",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-26T10:32:01.063Z",
+      "detail": {
+        "run": "run-2",
+        "tree": "sha256:802d2071429be0c17656718e6df16ffec62b6aa04e4f324a34a21eb5312fbe44",
+        "plan": "El informe windows-native.json es independiente de platform.json. Las pruebas comprueban omisiones y duplicados en ambos informes y conservan los contratos de bloqueo y reemplazo. Los testigos y los datos de ensayo se crean en directorios nuevos del runner efímero. Retirar el flujo y sus scripts no requiere migrar datos ni releer artefactos anteriores."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-26T10:32:34.138Z"
+    }
+  ],
+  "base": "b05978f7e0ef8e156d8758d90a958afb1c1f6f23",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7f8a1613987d101e21383023ad257e3a234318f16528ceb930487cefd185f0f5",
+      "tree": "sha256:b9e0916e9db9ad4066d9349b57e72717ca1d3b08e682df1493f069cc666ad8bb",
+      "recorded_at": "2026-12-26T10:31:28.852Z",
+      "tests": 5782,
+      "tests_passed": 5771,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "migration-test",
+      "command": "node --test --test-concurrency=1 scripts/ci/windows-filesystems-wsl.test.js scripts/ci/platform-coverage.test.js scripts/lib/auto-run.test.js scripts/lib/headless-session.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:65c9d433a973300d64286b3048d924e6c9a3f118579378ca406afc6a143274d2",
+      "tree": "sha256:802d2071429be0c17656718e6df16ffec62b6aa04e4f324a34a21eb5312fbe44",
+      "recorded_at": "2026-12-26T10:32:01.063Z",
+      "tests": 113,
+      "tests_passed": 106,
+      "tests_skipped": 7
+    }
+  ],
+  "commit_message": {
+    "subject": "ci(windows): comprobar NTFS, ReFS y WSL2 en runners alojados",
+    "body": "Separar las pruebas nativas del ciclo de las PR. Verificar los volúmenes y el arranque de WSL2 antes de ensayar la concurrencia y la selección del ejecutable. Conservar los informes y señalar omisiones y entornos no disponibles."
+  },
+  "closed_at": "2026-12-26T10:32:34.138Z"
+}

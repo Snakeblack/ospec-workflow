@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Verificar NTFS, ReFS y WSL2 en GitHub Actions cada semana y bajo demanda (windows-filesystems-wsl)
+
 ## [2.230.0] - 2026-12-26
 
 ### Added

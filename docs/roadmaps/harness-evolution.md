@@ -3546,6 +3546,10 @@ volumen, identificar el requisito pendiente y mantener abierta esa cobertura. Pa
 se necesitan registros nativos de los tres entornos. Una simulación o dos ejecuciones en el mismo
 volumen no acreditan esa cobertura.
 
+**En curso.** El [flujo semanal y manual](../../.github/workflows/windows-filesystems-wsl.yml)
+guarda los resultados en el resumen y en `windows-native`. Las pruebas locales validan el informe.
+Faltan los registros nativos de NTFS, ReFS y WSL2 para cerrar la ficha. Sigue E1.85.
+
 <a id="resiliencia-de-las-delegaciones"></a>
 
 ### Bloque G. Resiliencia de ejecución y recuperación
