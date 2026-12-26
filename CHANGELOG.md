@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.234.0] - 2026-12-26
+
 ### Added
-- Exponer con ospec sdd las operaciones del runtime que usan las instrucciones SDD y migrar las invocaciones en los siete hosts (sdd-cli-operations)
+- **Operaciones SDD desde el CLI** (sdd-cli-operations). Las instrucciones de los siete entornos usan `ospec sdd <op>` para 52 operaciones. Los cuatro ejecutables conservan sus argumentos y las funciones aceptan una lista JSON por entrada estándar o mediante `@archivo`.
+
+**Verificación directa**: `node scripts/check.js` (5786 tests pasando, 0 fallos y 11 omitidos). Pasaron 30 pruebas de compatibilidad y las pruebas de instalación en los siete entornos.
 
 ## [2.233.0] - 2026-12-26
 
