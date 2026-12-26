@@ -1651,6 +1651,17 @@ The skill reads text and Markdown sources directly. For binary documents it call
 
 Foundation records structural decisions as ADRs under `docs/architecture/decisions/` (context and drivers with at least one cited driver id — a quality scenario, a constraint or an assumption — at least two options, decision without product names, consequences, fitness function, review trigger) and quality drivers as scenarios with a measure only when the user gives one. A development decision stays in the change's living document. On a project with code it recovers components, boundaries, dependencies and divergences into `docs/architecture/component-map.yaml` and proposes ADRs with `status: inferred`, each with `path:line` evidence, that the user confirms or rejects (openspec/specs/component-map/spec.md). It proposes `idd/config.yaml` (`checks`, `strict_tdd`, `impact`, `contracts.documents`) and writes it only after the user's explicit approval, preserving existing keys; it never writes application code, manifests or scaffolds.
 
+On a project with code, foundation MUST run each proposed ADR `- Check:` at
+the project root before recording it. Without a shell it MUST request the
+results through the caller and wait. For a failure it MUST offer a ratchet
+against new violations or a manual check in prose and confirm the choice.
+
+#### Scenario: An existing dependency violates the proposed rule
+- GIVEN a proposed ADR check that rejects a dependency already in use
+- WHEN foundation observes the failure
+- THEN it MUST show it and offer both alternatives
+- AND it MUST verify a replacement command before recording it
+
 #### Scenario: The first change derives the obligations foundation planned
 - GIVEN foundation recorded `impact.public_contract` for the planned API paths with the user's approval
 - WHEN the first IDD change plans a path under them

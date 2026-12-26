@@ -250,10 +250,12 @@ test("[REQ-idd-022] attestations name a declared reference once, with their evid
 
 test("[REQ-idd-022] impact evidence with fitness names passing fitness runs on its tree", () => {
   const tree = `sha256:${"a".repeat(64)}`;
+  const base = "c".repeat(40);
   const run = (id, exit, purpose = "fitness") => ({ id, purpose, ref: "adr:0006", command: "node --test b.test.js", exit_code: exit, output_sha256: tree, tree, recorded_at: "t" });
   const withEvidence = (runs, detail) =>
     contract.validateState(
       validState({
+        base,
         signals: [{ id: "adr-or-quality-attribute", reason: "ADR 0006", source: "declaration" }],
         obligations: [{ id: "adr-impact-declaration", signal: "adr-or-quality-attribute", status: "satisfied", evidence: ["ev-1"] }],
         impacts: [{ kind: "adr", id: "0006", impact: "conforms", reason: "r" }],
@@ -267,6 +269,15 @@ test("[REQ-idd-022] impact evidence with fitness names passing fitness runs on i
   assert.strictEqual(withEvidence([run("run-1", 0, "checks")], { tree, fitness: ["run-1"] }).ok, false);
   assert.strictEqual(withEvidence([run("run-1", 0)], { tree: `sha256:${"b".repeat(64)}`, fitness: ["run-1"] }).ok, false);
   assert.strictEqual(withEvidence([run("run-1", 0)], { tree, fitness: [] }).ok, false);
+  const failed = run("run-1", 1);
+  const prior = { base, ref: failed.ref, command: failed.command, exit_code: 1, output_sha256: tree };
+  const accepts = (baseline) => withEvidence([{ ...failed, baseline }], { tree, baseline_failures: ["run-1"] }).ok;
+  assert.ok(accepts(prior));
+  assert.strictEqual(withEvidence([{ ...failed, baseline: prior }], { tree, fitness: ["run-1"] }).ok, false);
+  for (const change of [{ base: "d".repeat(40) }, { command: "other" }, { ref: "adr:0007" }, { exit_code: 0 },
+    { exit_code: 2 }, { output_sha256: `sha256:${"b".repeat(64)}` }, { error: "ETIMEDOUT" }]) {
+    assert.strictEqual(accepts({ ...prior, ...change }), false, JSON.stringify(change));
+  }
 });
 
 test("state schema, layout and living-doc template named in the spec match the module", () => {

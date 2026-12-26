@@ -20,7 +20,7 @@ sidebar:
 | `migration-compat-and-test` | Un plan de compatibilidad o de vuelta atrás y un test de migración en verde | `ospec run --obligation migration-compat-and-test --command "<test>" --plan "<plan>"` |
 | `contract-spec-and-test` | El documento de contrato y su test tocados, con los checks en verde | `ospec check` |
 | `trust-review` | Una revisión independiente aprobada | `ospec review` ([Revisión en IDD](/handbook/idd/revision.md)) |
-| `adr-impact-declaration` | El impacto declarado sobre cada ADR y sus fitness checks en verde | `ospec record impact` y `ospec check` ([Foundation](/handbook/idd/foundation.md)) |
+| `adr-impact-declaration` | El impacto de cada referencia y sus comprobaciones. Un fallo de ADR idéntico en la base solo genera un aviso | `ospec record impact` y `ospec check` ([Foundation](/handbook/idd/foundation.md)) |
 
 Reglas que se aplican siempre:
 

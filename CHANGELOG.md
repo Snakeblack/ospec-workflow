@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- IDD permite cerrar con aviso si el mismo check de ADR ya fallaba en la base y bloquea las regresiones. Foundation comprueba los comandos antes de registrarlos en proyectos existentes (#490). (fitness-baseline-failing)
+
 ## [2.234.0] - 2026-12-26
 
 ### Added

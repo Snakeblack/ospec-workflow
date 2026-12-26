@@ -308,6 +308,85 @@ test("[REQ-idd-024] the memory query names the ADRs and components of the cited 
 // E3.3: fitness functions in check (REQ-idd-022)
 // ---------------------------------------------------------------------------
 
+function baselineProject(t, initial) {
+  const { root, git } = architectureProject(t);
+  const adr = adrText("0002", "Integración").replace("## Fitness function", "## Fitness function\n- Check: `node boundary.js`");
+  writeFile(root, "docs/architecture/decisions/0002-integracion-sincrona.md", adr);
+  writeFile(root, "boundary.js", [
+    "const [code, ...errors] = require('fs').readFileSync('imports.txt', 'utf8').split(' ');",
+    "console.error(...errors.map(text => text.replace('$root', process.cwd())));",
+    "process.exitCode = Number(code);",
+  ].join("\n"));
+  writeFile(root, "imports.txt", initial);
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "ADR check");
+  ospec(root, ...OPEN_DOCS, "--adr", "0002");
+  ospec(root, "record", "impact", "--change", "fix-readme", "--adr", "0002", "--impact", "none", "--reason", "Only the guide changes.");
+  writeFile(root, "README.md", "# Pages\n");
+  return root;
+}
+
+test("[E1.70] check and close warn about the same pre-existing ADR failure", (t) => {
+  const root = baselineProject(t, "1 core");
+  const checked = ospec(root, "check", "--change", "fix-readme", "--json");
+  const state = stateOf(root, "fix-readme");
+  const run = state.runs.find((entry) => entry.purpose === "fitness");
+  const closed = ospec(root, "close", "--change", "fix-readme", "--json");
+  assert.strictEqual(closed.code, 0, closed.stdout);
+  assert.strictEqual(checked.json.verdict, "ready");
+  assert.deepStrictEqual(run.baseline, { base: state.base, ref: "adr:0002", command: "node boundary.js", exit_code: 1, output_sha256: run.output_sha256 });
+  assert.strictEqual(checked.json.fitness.checks[0].exit_code, 1);
+  assert.deepStrictEqual(checked.json.fitness.checks[0].output_tail, ["core"]);
+  for (const result of [checked, closed]) assert.match(result.json.warnings.join("\n"), /ADR 0002.*node boundary\.js.*base/);
+});
+
+test("[E1.70] compare paths relative to each checkout but show the actual diagnostic", (t) => {
+  const root = baselineProject(t, "1 $root/src/core.js");
+  const result = ospec(root, "check", "--change", "fix-readme", "--close", "--json");
+  assert.strictEqual(result.code, 0, result.stdout);
+  assert.match(result.json.close.warnings.join("\n"), /ADR 0002/);
+  assert.deepStrictEqual(result.json.fitness.checks[0].output_tail, [fs.realpathSync(root) + "/src/core.js"]);
+});
+
+test("[E1.70] none still blocks a new ADR failure, a different exit or a change outside the output tail", (t) => {
+  const tail = "\nline".repeat(25);
+  for (const [before, after] of [["0 core", "1 core"], ["1 core", "2 core"], ["1 core" + tail, "1 adapter" + tail], ["1 $root/a", "1 $root/b"]]) {
+    const root = baselineProject(t, before);
+    writeFile(root, "imports.txt", after);
+    const checked = ospec(root, "check", "--change", "fix-readme", "--json");
+    const missing = checked.json.missing.find((entry) => entry.obligation === "adr-impact-declaration");
+    assert.match(missing.reason, /^ADR 0002: fitness check .* failed/);
+    assert.doesNotMatch((checked.json.warnings || []).join(" "), /already failed/);
+    const closed = ospec(root, "close", "--change", "fix-readme", "--json");
+    assert.strictEqual(closed.json.error.code, "close-refused");
+    assert.match(closed.json.error.message, /adr-impact-declaration/);
+  }
+});
+
+test("[E1.70] a base that cannot be mounted leaves the failure blocking with a diagnostic", (t) => {
+  const root = baselineProject(t, "1 core");
+  writeFile(root, ".git/worktrees", "cannot create worktrees here");
+  const checked = ospec(root, "check", "--change", "fix-readme", "--json");
+  const missing = checked.json.missing.find((entry) => entry.obligation === "adr-impact-declaration");
+  assert.match(missing.reason, /ADR 0002.*base.*cannot be mounted/);
+  assert.strictEqual(ospec(root, "close", "--change", "fix-readme", "--json").json.error.code, "close-refused");
+});
+
+test("[E1.70] a failed import does not establish a pre-existing violation", (t) => {
+  const root = baselineProject(t, "1 ModuleNotFoundError: missing");
+  const checked = ospec(root, "check", "--change", "fix-readme", "--json");
+  assert.match(checked.json.missing.find((item) => item.obligation === "adr-impact-declaration").reason, /ADR 0002.*import error/);
+});
+
+test("[E1.70] a later passing check closes without the earlier warning", (t) => {
+  const root = baselineProject(t, "1 core");
+  assert.match(ospec(root, "check", "--change", "fix-readme").stdout, /warning: ADR 0002.*base/);
+  writeFile(root, "imports.txt", "0 fixed");
+  const result = ospec(root, "check", "--change", "fix-readme", "--close", "--json");
+  assert.strictEqual(result.code, 0, result.stdout);
+  for (const part of [result.json, result.json.close]) assert.doesNotMatch((part.warnings || []).join(" "), /ADR 0002/);
+});
+
 test("[REQ-idd-022] a boundary violation declared in an ADR blocks the close and names the ADR", (t) => {
   const { root } = fitnessProject(t);
   writeFile(root, "src/core.js", "module.exports = require('./adapter');\n");

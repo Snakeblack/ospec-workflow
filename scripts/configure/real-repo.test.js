@@ -65,6 +65,26 @@ test("real repo: all seven targets ship the engineering and review references", 
   }
 });
 
+test("[E1.70] all seven targets compare ADR failures and offer brownfield alternatives", (t) => {
+  assert.equal(Object.keys(PROFILES).length, 7);
+  for (const target of Object.keys(PROFILES)) {
+    const out = tmpOut(t);
+    const { files } = runConfigure({ sourceDir: ROOT, target, outDir: out, validate: false });
+    const skill = files.find((file) => file.path.endsWith("foundation/SKILL.md"));
+    assert.ok(skill, target);
+    const text = fs.readFileSync(path.join(out, skill.path), "utf8").replace(/\s+/g, " ");
+    assert.match(text, /existing project, run each proposed `- Check:` .*before recording it/, target);
+    assert.match(text, /open_questions.*wait for results.*offer a ratchet .*or a manual check/, target);
+    const { fitnessReason, fitnessWarnings } = require(path.join(out, "scripts/lib/idd-fitness.js"));
+    const base = "a".repeat(40);
+    const baseline = { base, ref: "adr:0002", command: "node boundary.js", exit_code: 1, output_sha256: `sha256:${"f".repeat(64)}` };
+    const run = { purpose: "fitness", ...baseline, baseline };
+    assert.equal(fitnessReason([run], base), null, target);
+    assert.match(fitnessWarnings([run], base)[0], /ADR 0002.*base/, target);
+    assert.match(fitnessReason([{ ...run, exit_code: 2 }], base), /ADR 0002.*failed/, target);
+  }
+});
+
 test("real repo: generated phase validator executes in every target", (t) => {
   for (const target of Object.keys(PROFILES)) {
     const out = tmpOut(t);
