@@ -54,6 +54,20 @@ and list it in `required` in `scripts/ci/platform-coverage.js`. Run
 and skipped cases in temporary copies. CI repeats this test on copies of the
 downloaded reports. Go jobs report native path and atomic write tests.
 
+[Windows filesystems and WSL2](.github/workflows/windows-filesystems-wsl.yml)
+runs on Mondays at 05:17 UTC and from **Actions → Run workflow** on a hosted
+Windows VM. It reuses mounted volumes and creates a temporary VHDX if ReFS
+is missing. Each volume runs the stop and transcript failure tests alongside
+concurrent writers and readers. If no v2 distribution is found, it tries Ubuntu
+24.04. A WSL2 kernel boot checks nested virtualization before the PATH tests
+run with the same Node version and local stand-ins. No provider credentials are needed.
+
+Check the job summary and `windows-native` artifact for the commit, system,
+volumes, cases and missing prerequisites. A failed or unavailable environment
+keeps the job red. Run `node --test scripts/ci/windows-filesystems-wsl.test.js`
+to check report validation locally. Native coverage requires all three results
+from the hosted job.
+
 Publish Marketplace rehearses delivery on PRs that change the version in
 `package.json`. Its three `verified-*` reports must identify the same commit,
 SHA-256, Git tree and previous package from `release`. Each runner uses local
