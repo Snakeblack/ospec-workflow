@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.234.2] - 2026-12-26
+
 ### Fixed
-- La revisión SDD v2 comprueba la aprobación del sucesor en el estado del cambio y comparte los límites entre slices. La verificación conserva el estado agotado aunque cambie el contrato y protege las escrituras concurrentes. (sdd-lineage-guards)
+- **Revisión SDD v2** (sdd-lineage-guards). Cada sucesor contrasta la aprobación con el estado del cambio e impide reutilizarla. Las correcciones parciales comparten el presupuesto de líneas e intentos.
+- **Verificación SDD**. Cambiar el contrato ya no reinicia una verificación agotada. Las escrituras del estado toman un bloqueo, comprueban el predecesor y conservan los permisos privados al reemplazar el archivo.
+
+**Verificación directa**: `node scripts/check.js` (5802 tests pasando, 0 fallos y 11 omitidos). Pasaron 177 pruebas de compatibilidad y 77 de generación y paridad.
 
 ## [2.234.1] - 2026-12-26
 
