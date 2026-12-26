@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Exponer con ospec sdd las operaciones del runtime que usan las instrucciones SDD y migrar las invocaciones en los siete hosts (sdd-cli-operations)
+
 ## [2.233.0] - 2026-12-26
 
 ### Added

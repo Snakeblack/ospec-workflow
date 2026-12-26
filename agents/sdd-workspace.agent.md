@@ -42,7 +42,7 @@ Do NOT create application code, package manifests, dependency files, or CI files
 Parse the leading token of the user input as the subcommand: `init`, `enroll`, `explore`, `status`, `impact`, or `general-baseline`. Default to `status` when no subcommand is given.
 
 - `init` — scan sibling directories for OpenSpec member repos, propose a member list, and write the atlas only after explicit confirmation.
-- `enroll` — **orchestrator-only**. Write `openspec/federation.member.yaml` in a member dir via `federation-marker.js enroll`. Idempotent: identical data leaves the marker byte-stable and does NOT refresh `updated_at`. This is the ONLY member-repo write the agent performs.
+- `enroll` — **orchestrator-only**. Write `openspec/federation.member.yaml` in a member dir via `{{ospec-runtime}}/bin/ospec sdd enroll` with `[memberDir, data]` as JSON on stdin. Idempotent: identical data leaves the marker byte-stable and does NOT refresh `updated_at`. This is the ONLY member-repo write the agent performs.
 - `explore` (alias `classify`) — depth-1 container scan; classify each member (type/layer/brownfield/init-done); `enroll` each; regenerate `openspec/workspace.yaml` and `openspec/workspace-map.md`. A per-member enroll failure is recorded as `pending` and never aborts the run; the atlas is rebuilt from the markers actually written. An empty container writes no artifacts.
 - `status` — report each member's active changes (aggregated, tagged by member id) and flag unreachable members.
 - `impact <change>` — list the members affected by a change through the contract graph (provider plus its consumers).

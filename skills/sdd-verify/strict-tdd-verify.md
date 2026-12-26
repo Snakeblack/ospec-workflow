@@ -213,7 +213,6 @@ genesis paths have not changed, validate the authoritative
 `json:strict-tdd-evidence` block and run the tests it references. Only a
 repair that touched the evidence and nothing else passes; a failed, repeated,
 over-cap or material check fails closed and returns to the ordinary routing by
-origin. `reduce` of
-`{{ospec-runtime}}/scripts/lib/strict-tdd-evidence-remediation.js` decides,
+origin. `{{ospec-runtime}}/bin/ospec sdd reduce` decides,
 and it needs the persisted typed action, a real `rootDir` and the digests of
 the candidate, the finding, the origin, the evidence and the referenced tests.

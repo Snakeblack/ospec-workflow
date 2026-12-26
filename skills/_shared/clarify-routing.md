@@ -25,7 +25,7 @@ function shouldRunClarify(signals) {
   `sdd-clarify`.
 - When the predicate is `true`, run the existing handler below. Because clarify
   is a gate rather than a declared route phase, the orchestrator MUST NOT call
-  `validate-phase.js` for `sdd-clarify`.
+  `ospec sdd validate-phase` for `sdd-clarify`.
 
 When the gate runs:
 

@@ -58,6 +58,38 @@
       "components": [
         "auto-conductor"
       ]
+    },
+    {
+      "id": "6610f38126ca010bb60630159173f6ae3e5f359db6bfafc084bf3ad51a834ac6",
+      "change": "sdd-cli-operations",
+      "closed_at": "2026-12-26T18:14:05.864Z",
+      "gate": 1,
+      "category": "inputs",
+      "question": "¿Cómo pasar los argumentos estructurados de las funciones sin CLI, incluidos textos multilínea y evidencias grandes?",
+      "answer": "Array JSON por stdin o @archivo: conserva el orden de los argumentos, evita límites y comillas del shell y deja intactas las opciones de los cuatro ejecutables.",
+      "source": "user",
+      "components": [
+        "cli",
+        "generator",
+        "review-lineage",
+        "skills"
+      ]
+    },
+    {
+      "id": "cc5bdb2718f80885f59dcc463d106a35092ff5781f1867539d3a39e004dc9f93",
+      "change": "sdd-cli-operations",
+      "closed_at": "2026-12-26T18:14:05.864Z",
+      "gate": 1,
+      "category": "uniqueness",
+      "question": "¿Qué nombres acepta ospec sdd para distinguir operaciones sin duplicar la API?",
+      "answer": "Nombres exactos: mantener el nombre de cada función y el de cada ejecutable sin .js ni el sufijo -run, con una lista cerrada y sin alias.",
+      "source": "user",
+      "components": [
+        "cli",
+        "generator",
+        "review-lineage",
+        "skills"
+      ]
     }
   ]
 }

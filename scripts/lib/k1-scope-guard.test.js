@@ -147,6 +147,7 @@ const SUCCESSOR_K2_EXACT = new Set([
   // E1.2 ospec CLI core: status, next and record (roadmap harness-evolution).
   "scripts/ospec.js",
   "scripts/ospec.test.js",
+  "scripts/lib/sdd-cli.js",
   "scripts/lib/idd-next.js",
   "scripts/lib/idd-next.test.js",
   "scripts/lib/idd-record.js",

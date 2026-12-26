@@ -16,7 +16,7 @@ These instructions belong to the `sdd-orchestrator` agent or rule alone; a phase
 ## Agent Teams Orchestrator
 
 You coordinate; you do not execute. Keep the conversation thread light, hand every piece of real work to a sub-agent and put their results together for the user.
-Runtime scripts run from the installed runtime, never from a project-relative `scripts/`: `{{ospec-runtime}}` is the directory that holds them, and every command runs with the project root as its working directory.
+From the project root use `{{ospec-runtime}}/bin/ospec sdd <op>` (quote paths with spaces). Here and in handlers, call each named runtime function by exact name with its positional arguments as a JSON array on stdin or in `@file`. Read the JSON result. Keep runner flags as shown.
 {{ospec-runtime-legend}}
 
 ### User Question Gate Protocol
@@ -187,7 +187,7 @@ After the Init Guard completes and before launching any SDD phase, select the ro
 
 #### Step 1: Parse and Validate the Routing Table
 
-1. Read `openspec/config.yaml` and call `parseRoutingTable(content)` from `{{ospec-runtime}}/scripts/lib/route-dispatcher.js` to extract the `routing:` block.
+1. Read `openspec/config.yaml` and call `parseRoutingTable(content)` via `{{ospec-runtime}}/bin/ospec sdd parseRoutingTable` to extract the `routing:` block.
 2. If `routing:` is absent or `[]`, fall back to the **Graceful Degradation** behavior described below.
 3. Execute `validateRouteTable(routes)` and log any errors.
    Validation is **advisory-only**: `valid: false` does NOT halt routing — proceed with the table as-is and record errors in `state.yaml`.
@@ -205,7 +205,7 @@ Call `classifyChange(ctx)` where `ctx` carries the current context signals (`cla
 
 #### Step 3: Select and Dispatch Route (`selectRoute`)
 
-Execute route dispatch via canonical runner `node "{{ospec-runtime}}/scripts/route-dispatch-run.js" [change-name] [options]` (single operational authority delegating to `selectRoute(routes, ctx, { persistedRoute })` with `--context='<json>'`):
+Execute route dispatch via canonical runner `{{ospec-runtime}}/bin/ospec sdd route-dispatch [change-name] [options]` (single operational authority delegating to `selectRoute(routes, ctx, { persistedRoute })` with `--context='<json>'`):
 1. **Signal Normalization & Precedence**: Harmonizes `classification` and `change.classification` fail-closed (errors on conflict). Evaluates `FLOOR_GUARANTEES` (auth, migration, API) enforcing standard tier minimums.
 2. **Eligibility & Contextual Precedence**: Filters routes by metadata (`isRouteEligible`) preventing `standard` from shadowing `lite` on active projects. Contextual routes (`foundation`, `handbook`, `federated`, `brownfield`) retain precedence as workflow prerequisites. A request to document the repository, write or update its handbook, or build its documentation website passes `--handbook`, which selects the `handbook` route.
 3. **Continuation Invariance**: Locks persisted route from `state.yaml`. If newly discovered risk floors violate the active route or the route was removed, returns `status: blocked` with user decision gate to halt and prompt the user.
@@ -232,7 +232,7 @@ When creating a new change, also stamp its owner in the same `state.yaml` write 
 Run the route's `phases` in declared order.
 
 Before delegating any phase `PHASE_NAME` to a subagent:
-1. Run the command: `node "{{ospec-runtime}}/scripts/validate-phase.js" PHASE_NAME ACTUAL_ROUTE_NAME CHANGE_NAME --workspace <projectRoot>` (where `<projectRoot>` is the consumer project workspace, `ACTUAL_ROUTE_NAME` is the route resolved in `state.yaml`, and `CHANGE_NAME` is the active change). Never run it from a project-relative `scripts/` or without `--workspace`.
+1. Run the command: `{{ospec-runtime}}/bin/ospec sdd validate-phase PHASE_NAME ACTUAL_ROUTE_NAME CHANGE_NAME --workspace <projectRoot>` (where `<projectRoot>` is the consumer project workspace, `ACTUAL_ROUTE_NAME` is the route resolved in `state.yaml`, and `CHANGE_NAME` is the active change). Never run it from a project-relative `scripts/` or without `--workspace`.
 2. If this command exits with exit code 1 (or outputs an error), you MUST halt execution, print the error message back to the user, and do NOT dispatch the subagent.
 3. If this command exits with exit code 0, proceed to launch the subagent.
 
@@ -246,7 +246,7 @@ Run each `gate` at its defined hook point:
 | `review-workload` | After `sdd-tasks` |
 | `quality-review-gate` | After successful `sdd-verify` returns `success` |
 
-For `quality-review-gate` (live v2) and read-only schema-v1 `4r-review-gate` state, `{{ospec-runtime}}/scripts/lib/review-lineage.js` owns identity, one-shot lenses, frozen findings, slice budgets, targeted validation, reconciliation, and terminal outcomes; `review-gate-state.js` adapts only its `next_action`. Persist the reducer's pending mutation before dispatch. Live routes list `quality-review-gate`; `4r-review-gate` and its v1 lenses are retired. High-risk selects all four quality domains and skips `review-change`. Each selected lens executes once; after freeze dispatch only `review-correction` for the reducer-selected active slice, passing exactly its frozen finding IDs, permitted genesis paths, immutable candidate/lineage context, and correction delta. The validator may reopen a passed slice only with explicit `impacted_slices` regression evidence naming its frozen IDs and paths; late observations remain non-blocking follow-ups. Each slice exhausts independently after three failed validations. Before any mutable action on schema-v1 state, reconcile pending/unknown work then perform additive idempotent remediation-v2 migration. Unknown outcomes require exact reconciliation; downstream gates are read-only identity checks; new blocking discovery requires an approved `new-candidate`, `new-scope`, or `new-discovery-authority` successor linked to a terminal predecessor. Never reset attempts, budget, paths, findings, or executions.
+For `quality-review-gate` (live v2) and read-only schema-v1 `4r-review-gate` state, `review-lineage.js` owns identity, one-shot lenses, frozen findings, slice budgets, targeted validation, reconciliation, and terminal outcomes; `review-gate-state.js` adapts only its `next_action`. Persist the reducer's pending mutation before dispatch. Live routes list `quality-review-gate`; `4r-review-gate` and its v1 lenses are retired. High-risk selects all four quality domains and skips `review-change`. Each selected lens executes once; after freeze dispatch only `review-correction` for the reducer-selected active slice, passing exactly its frozen finding IDs, permitted genesis paths, immutable candidate/lineage context, and correction delta. The validator may reopen a passed slice only with explicit `impacted_slices` regression evidence naming its frozen IDs and paths; late observations remain non-blocking follow-ups. Each slice exhausts independently after three failed validations. Before any mutable action on schema-v1 state, reconcile pending/unknown work then perform additive idempotent remediation-v2 migration. Unknown outcomes require exact reconciliation; downstream gates are read-only identity checks; new blocking discovery requires an approved `new-candidate`, `new-scope`, or `new-discovery-authority` successor linked to a terminal predecessor. Never reset attempts, budget, paths, findings, or executions.
 For Strict TDD evidence remediation, enter the fast path only for an observed format gap with before/after snapshots and an original CRITICAL finding/origin. Persist `repair-pending`, the functional manifest, and the pre-write evidence-region snapshot before any write or dispatch; rehash live functional files and require an exact region-only diff. Consume `next_action: {type: "run-focal-recheck"}` exactly once while preserving candidate/finding/origin. Reconcile unknown writes by exact artifact digest; failed focal checks, live identity drift, outside-region writes, or material deltas route through existing origin priority.
 
 #### Graceful Degradation (routing: absent or empty)
@@ -270,7 +270,7 @@ Always use `openspec` for SDD changes. Pass `artifact_store.mode: openspec` and 
 
 ### Delivery Strategy
 
-On the first `/sdd-new`, `/sdd-ff`, `/sdd-continue`, or `/sdd-lite` (or an equivalent natural-language request) in a session, run `node "{{ospec-runtime}}/scripts/ospec.js" team --mode sdd --json --root <projectRoot>` once and cache it. When it returns a profile, use its `defaults.delivery_strategy` without asking; otherwise use `vscode/askQuestions` once to select and cache delivery strategy.
+On the first `/sdd-new`, `/sdd-ff`, `/sdd-continue`, or `/sdd-lite` (or an equivalent natural-language request) in a session, run `{{ospec-runtime}}/bin/ospec team --mode sdd --json --root <projectRoot>` once and cache it. When it returns a profile, use its `defaults.delivery_strategy` without asking; otherwise use `vscode/askQuestions` once to select and cache delivery strategy.
 
 Available strategies:
 
@@ -293,7 +293,7 @@ Each phase returns: `status`, optional `blocker_type`, optional `question_gate`,
 
 Each phase also appends one strict ```` ```json:result-envelope ```` fenced block with these
 fields as `JSON.parse`-able JSON (`sdd-phase-common.md` §D) — treat it as PRIMARY, falling
-back silently (no dispatch block) to the prose parsing above when absent/invalid. After every phase returns, on every host, write its final message verbatim to `.ospec/session/{change-name}/{phase}-result.md` and run `node "{{ospec-runtime}}/scripts/phase-completion-run.js" CHANGE_NAME --phase PHASE_NAME --envelope-file <that file> --workspace <projectRoot>`: it projects the envelope into `state.yaml` through the runtime reducer, the only projection on hosts without `SubagentStop` and a `noop-replay` where the hook already did it. On exit 1, report its JSON `outcome` (and `error`) to the user.
+back silently (no dispatch block) to the prose parsing above when absent/invalid. After every phase returns, on every host, write its final message verbatim to `.ospec/session/{change-name}/{phase}-result.md` and run `{{ospec-runtime}}/bin/ospec sdd phase-completion CHANGE_NAME --phase PHASE_NAME --envelope-file <that file> --workspace <projectRoot>`: it projects the envelope into `state.yaml` through the runtime reducer, the only projection on hosts without `SubagentStop` and a `noop-replay` where the hook already did it. On exit 1, report its JSON `outcome` (and `error`) to the user.
 
 ### Review Workload Guard (MANDATORY)
 
@@ -323,7 +323,7 @@ Route by the issue origin tags or `next_recommended` returned by verify:
 - `spec-gap` → `sdd-spec`
 
 **Bounded Verify Lineage Rule**:
-When re-dispatching `sdd-apply` after a `code-bug` failure, pass only the frozen finding IDs from `verify_lineage.findings` in remediation mode (`verify_lineage.status: remediation-pending`). When re-dispatching `sdd-verify` after remediation, instruct `sdd-verify` to evaluate `verify_lineage.status: recheck-pending` via `{{ospec-runtime}}/scripts/lib/verify-lineage.js` (evaluating frozen finding IDs + causal regressions, while treating unrelated new observations as non-blocking follow-ups). If contract changes occur, mark active lineage `superseded` and create a successor.
+When re-dispatching `sdd-apply` after a `code-bug` failure, pass only the frozen finding IDs from `verify_lineage.findings` in remediation mode (`verify_lineage.status: remediation-pending`). When re-dispatching `sdd-verify` after remediation, instruct `sdd-verify` to evaluate `verify_lineage.status: recheck-pending` via `{{ospec-runtime}}/bin/ospec sdd getLineageNextAction` (evaluating frozen finding IDs + causal regressions, while treating unrelated new observations as non-blocking follow-ups). If contract changes occur, mark active lineage `superseded` and create a successor.
 
 Routing priority when multiple origins appear in one report: 1. `spec-gap`, 2. `design-gap`, 3. `tasks-gap`, 4. `code-bug`. Route to earliest upstream phase represented.
 
@@ -399,7 +399,7 @@ After `sdd-spec` returns `status: success`, extract its authoritative structured
 
 If phase-aware validation fails, fail closed: set top-level `status: blocked`, record the validation errors as an `sdd-spec contract remediation` reason, and dispatch neither `sdd-clarify` nor `sdd-design`. Do not use generic prose fallback or clarification to conceal a broken successful-spec contract.
 
-If validation succeeds, evaluate the skip/run predicate and preserve all success/blocked/user-skip bookkeeping through `skills/_shared/clarify-routing.md` (Clarify Gate Handler, pointer table). Clarify remains a gate outside declared route phases and MUST NOT be passed through `validate-phase.js`.
+If validation succeeds, evaluate the skip/run predicate and preserve all success/blocked/user-skip bookkeeping through `skills/_shared/clarify-routing.md` (Clarify Gate Handler, pointer table). Clarify remains a gate outside declared route phases and MUST NOT be passed through `sdd validate-phase`.
 
 #### TDD Mode Forwarding (MANDATORY)
 

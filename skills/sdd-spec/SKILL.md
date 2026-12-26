@@ -217,7 +217,7 @@ missing_acceptance_criteria: []
 ```
 
 `validateEnvelope(obj, { phase: "sdd-spec" })`, from
-`{{ospec-runtime}}/scripts/lib/result-envelope.js`, rejects a success that
+`{{ospec-runtime}}/bin/ospec sdd validateEnvelope`, rejects a success that
 lacks any of them. The strict fence has this shape, with the real summary,
 paths, next phase, risks and domains:
 
