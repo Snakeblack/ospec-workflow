@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Documentar la entrega conjunta de dos cambios pequeños relacionados y de bajo riesgo. (batch-related-deliveries)
+
 ## [2.234.2] - 2026-12-26
 
 ### Fixed

@@ -1,0 +1,79 @@
+{
+  "schema": "idd-state/v1",
+  "change": "batch-related-deliveries",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa batch-related-deliveries como docs. En AGENTS.md y la guía de contribución del repositorio concreta la estrategia pedida por el usuario: agrupar por defecto dos cambios pequeños relacionados de bajo riesgo en una sola entrega auto con un commit por cambio, una PR y como máximo una versión. Mantener independientes los grandes, sensibles y sin relación. Aplicar el límite de 400 al trabajo revisable conjunto antes del commit de versión, excluyendo solo generados y lockfiles según la skill y el incremento exclusivamente mecánico del commit de release permitido por el control --release. Sin size:exception ni cadena cuando solo la versión lo supera. No relajar pruebas, autorizaciones, serialización ni reglas para excesos funcionales. No alterar otros proyectos ni el plugin. Usa IDD y TMPDIR=/tmp. El conductor hace el commit. La sesión principal gestiona PR y entrega. No actualices ni reinstales el plugin ni el marketplace local, no modifiques configuración local, versiones ni publiques. Es una entrega agrupada de dos cambios en 400 líneas, mantén tu parte concisa. No cambies el orden del roadmap.",
+    "requested_at": "2026-12-26T21:17:29.232Z",
+    "kind": "docs",
+    "summary": "Documentar la entrega conjunta de dos cambios pequeños relacionados y de bajo riesgo.",
+    "acceptance": "Ambas guías fijan una PR por lote, un commit por cambio y como máximo una versión. Las 400 líneas se miden en conjunto contra la base, sin generados ni lockfiles. Solo el incremento mecánico validado con --release puede superar el límite sin cadena ni excepción. Se conservan las comprobaciones, las autorizaciones y la entrega en serie."
+  },
+  "facts": {
+    "basis": "El encargo fija el alcance y las exclusiones. ospec team indica single-pr y 400 líneas, chained-pr define el cómputo y las autorizaciones, y AGENTS.md y scripts/check.js delimitan el commit de versión."
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md",
+      "CONTRIBUTING.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1773
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T21:21:04.208Z",
+      "detail": {
+        "tree": "sha256:65a86b36a1bcaeec7d2f8daa2d7fa5edf78510a05172f238dd669649c40f5e66",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "7f6fd8ffecaccc92170f253f0c4ab7b043a19d9c",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:539cfe3d9d63c37a3c32ea2191b4f925d2208a7a306e2ccd4180a0fb6bfa29e2",
+      "tree": "sha256:65a86b36a1bcaeec7d2f8daa2d7fa5edf78510a05172f238dd669649c40f5e66",
+      "recorded_at": "2026-12-26T21:21:04.208Z",
+      "tests": 5813,
+      "tests_passed": 5802,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "docs(entrega): agrupar dos cambios pequeños relacionados por defecto",
+    "body": "Una sola PR evita duplicar la entrega sin perder los controles de cada cambio. Las dos guías aplican las 400 líneas al trabajo conjunto y separan únicamente el incremento mecánico de versión validado con --release."
+  },
+  "closed_at": "2026-12-26T21:21:08.075Z"
+}
