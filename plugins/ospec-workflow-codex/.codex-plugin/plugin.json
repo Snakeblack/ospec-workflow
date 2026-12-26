@@ -1,0 +1,7 @@
+{
+  "name": "ospec-workflow",
+  "version": "2.233.0",
+  "description": "Impact-driven development (IDD) for Codex with the ospec CLI, skills, hooks and isolated review roles.",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json"
+}

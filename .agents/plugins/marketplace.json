@@ -1,0 +1,16 @@
+{
+  "name": "ospec-tools",
+  "plugins": [
+    {
+      "name": "ospec-workflow",
+      "category": "Productivity",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ospec-workflow-codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      }
+    }
+  ]
+}
