@@ -3496,6 +3496,14 @@ un CLI real. Registrar sistema, arquitectura, destino, caso, resultado y motivo 
 debe fallar e identificar el caso o trabajo ausente. La omisión de ese caso en macOS y Linux es válida.
 Con el caso restaurado, el informe enlaza a su ejecución real.
 
+**Implementado, pendiente de CI nativa.** El [informe](../../scripts/ci/platform-coverage.js) reúne los
+resultados de Linux, las tres particiones de macOS y las cuatro de Windows. Cada trabajo de Go
+comprueba las rutas nativas y la escritura atómica. El [banco de resiliencia](../../scripts/evals/resilience/resilience.test.js)
+simula los siete destinos, VS Code solo en modo interactivo. Las pruebas con CLI real cubren Claude y Codex.
+El `PATH` usa un sistema de archivos simulado. WSL2 corresponde a E1.212. La [contraprueba](../../scripts/ci/platform-coverage.test.js)
+inyecta ambos fallos por separado en copias temporales y comprueba la restauración. Queda verificar
+en la PR los resultados nativos, sus enlaces y la contraprueba con los informes reales. Sigue E1.85.
+
 ### E1.211 — `marketplace-artifact-verification`
 
 **Antes de publicar, tras E1.210.** Construir una vez los catálogos de Claude y Codex con el Node

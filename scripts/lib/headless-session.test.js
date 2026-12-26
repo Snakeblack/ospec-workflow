@@ -108,30 +108,76 @@ test("POSIX and a non-forced Windows signal only signal the child", () => {
   }
 });
 
-test("[REQ-idd-031] stopping a Windows turn terminates a real descendant with independent pipes", { skip: process.platform !== "win32" }, async (t) => {
+// El proceso anuncia su PID y escribe dos veces antes de vencer el plazo.
+// Solo adelantamos el reloj del turno. Las señales y los plazos de cierre son reales.
+async function activeTurn(t, code) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-turn-"));
+  const pulse = path.join(cwd, "pulse");
   const controller = new AbortController();
-  const parent = `
-    const child = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"],
-      { stdio: "ignore", windowsHide: true });
-    console.log(child.pid);
-  `;
-  const result = await runProcess({
-    executable: process.execPath, args: ["-e", parent], input: "", timeoutMs: 15000, signal: controller.signal,
-    spawn(...args) {
-      const child = spawn(...args);
-      child.stdout.once("data", () => controller.abort());
-      return child;
-    },
+  let expire, child;
+  const running = runProcess({
+    executable: process.execPath, args: ["-e", code], cwd, input: "", timeoutMs: 30000, signal: controller.signal,
+    spawn: (...args) => (child = spawn(...args)),
+    timers: { clearTimeout, setTimeout(fn, ms) {
+      if (ms === 30000) expire = fn;
+      return setTimeout(fn, ms);
+    } },
   });
-  const pid = Number(result.stdout);
-  assert.ok(Number.isSafeInteger(pid) && pid > 0, result.stderr);
+  t.after(async () => {
+    controller.abort();
+    await running;
+    fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });
+  });
+  for (let i = 0; i < 300 && !(fs.statSync(pulse, { throwIfNoEntry: false })?.size >= 2); i++) {
+    if (child.exitCode !== null) assert.fail((await running).stderr);
+    await delay(50);
+  }
+  const pid = Number(fs.readFileSync(path.join(cwd, "pid"), "utf8"));
+  assert.ok(processAlive(pid));
   t.after(() => { if (processAlive(pid)) process.kill(pid, "SIGKILL"); });
-  assert.equal(result.aborted, true);
-  for (let i = 0; i < 40 && processAlive(pid); i++) await delay(50);
-  assert.equal(processAlive(pid), false, "the descendant survived its parent");
-});
+  assert.ok(fs.statSync(pulse).size >= 2);
+  return { running, child, expire, controller, pid, pulse };
+}
 
-test("[REQ-idd-031] a transcript replaces a regular file only after the output is complete", async (t) => {
+const writer = `
+  const fs = require("node:fs");
+  fs.writeFileSync("pid", String(process.pid));
+  setInterval(() => fs.appendFileSync("pulse", "."), 30);
+  setTimeout(() => process.exit(1), 60000);
+`;
+for (const cause of ["abort", "timeout"]) {
+  for (const pipes of ["ignore", "inherit"]) {
+    test(`[REQ-idd-031] [platform:auto/descendant-${cause}-${pipes}]`, { skip: process.platform !== "win32" && "requiere Windows" }, async (t) => {
+      const parent = `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(writer)}],
+        { stdio: "${pipes}", windowsHide: true })`;
+      const { running, child, expire, controller, pid, pulse } = await activeTurn(t, parent);
+      assert.notEqual(child.pid, pid);
+      if (cause === "abort") controller.abort();
+      else expire();
+      const result = await running;
+      assert.deepEqual([result.aborted, result.timedOut], [cause === "abort", cause === "timeout"]);
+      for (let i = 0; i < 40 && processAlive(pid); i++) await delay(50);
+      assert.equal(processAlive(pid), false, "the descendant survived its parent");
+      const size = fs.statSync(pulse).size;
+      await delay(150);
+      assert.equal(fs.statSync(pulse).size, size);
+    });
+  }
+}
+
+for (const mode of ["graceful", "forced"]) {
+  test(`[REQ-idd-031] [platform:auto/posix-${mode}]`, { skip: process.platform === "win32" && "requiere POSIX" }, async (t) => {
+    const handler = `process.on("SIGTERM", () => { fs.writeFileSync("term", "yes"); if (${mode === "graceful"}) process.exit(0); });`;
+    const { running, expire, child, pulse } = await activeTurn(t, handler + writer);
+    expire();
+    const result = await running;
+    assert.equal(result.timedOut, true);
+    assert.equal(fs.readFileSync(path.join(path.dirname(pulse), "term"), "utf8"), "yes");
+    assert.deepEqual([result.code, child.signalCode], mode === "graceful" ? [0, null] : [null, "SIGKILL"]);
+  });
+}
+
+test("[REQ-idd-031] [platform:auto/transcript-rename] a transcript replaces a regular file only after the output is complete", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-transcript-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const stdoutPath = path.join(dir, "turn.jsonl");
@@ -145,12 +191,18 @@ test("[REQ-idd-031] a transcript replaces a regular file only after the output i
   assert.equal(fs.readFileSync(stdoutPath, "utf8"), "old");
   assert.deepEqual(fs.readdirSync(dir), ["turn.jsonl"]);
   rename.mock.restore();
+  const publish = fs.renameSync;
+  t.mock.method(fs, "renameSync", (from, to) => {
+    assert.equal(fs.readFileSync(stdoutPath, "utf8"), "old");
+    assert.equal(fs.readFileSync(from, "utf8"), "new");
+    publish(from, to);
+  });
   assert.equal((await run()).error, null);
   assert.equal(fs.readFileSync(stdoutPath, "utf8"), "new");
   assert.deepEqual(fs.readdirSync(dir), ["turn.jsonl"]);
 });
 
-test("[REQ-idd-031] a failed transcript write never publishes partial output", async (t) => {
+test("[REQ-idd-031] [platform:auto/transcript-write] a failed transcript write never publishes partial output", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-transcript-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const stdoutPath = path.join(dir, "turn.jsonl");
@@ -159,7 +211,7 @@ test("[REQ-idd-031] a failed transcript write never publishes partial output", a
   const create = fs.createWriteStream;
   t.mock.method(fs, "createWriteStream", (file, options) => {
     const stream = create(file, options);
-    stream.once("open", () => stream.destroy(failure));
+    stream.once("open", fd => { fs.writeSync(fd, "partial"); stream.destroy(failure); });
     return stream;
   });
   const result = await runProcess({

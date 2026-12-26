@@ -1,0 +1,374 @@
+{
+  "schema": "idd-state/v1",
+  "change": "platform-test-coverage",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa E1.210 platform-test-coverage de la certificación multiplataforma. Reutiliza la matriz de Validate Harness para recoger resultados por partición, detectar casos críticos omitidos y producir informes enlazados. Incluye la contraprueba de partición perdida y de omisión del descendiente en una ejecución de prueba aislada sin hacer fallar la CI de entrega. Trabaja solo esta ficha de docs/roadmaps/harness-evolution.md, con sus criterios verificables, pruebas de regresión y documentación. Preserva los checks existentes y E1.85 como siguiente. Actualiza la ficha con el alcance real y deja explícita la comprobación nativa pendiente de CI. Mantén el cambio revisable (presupuesto 400 líneas sin generados), sin sacrificar cobertura. La sesión principal gestiona PR, pruebas remotas y entrega. Usa un TMPDIR privado creado por mktemp -d en /var/tmp sin .git para las comprobaciones con permisos del host si falla la sonda de Linux según AGENTS.md. No publiques ni manipules release ni uses credenciales de inferencia en los tests.",
+    "requested_at": "2026-12-26T08:29:24.089Z",
+    "kind": "feature",
+    "summary": "Detectar en CI particiones perdidas y pruebas críticas omitidas por plataforma (E1.210)",
+    "acceptance": "Las ocho particiones actuales informan por sistema, arquitectura, destino, caso, resultado, motivo y enlace al trabajo. Se exigen las pruebas de parada y transcripción, las cuatro combinaciones de descendientes en Windows, ambos cierres POSIX, PATH en Linux y los siete destinos generados con proveedores simulados, distinguiendo CLI real. Go conserva sus pruebas nativas. Una ejecución aislada falla con diagnóstico al retirar una partición o saltar el descendiente en Windows, acepta la omisión fuera de Windows y pasa restaurada. La ficha deja pendiente la CI nativa y mantiene E1.85."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "Reutiliza la matriz de Validate Harness"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 3482,
+          "sha256": "f1adb41168ca5564581e7362ee2d11b2fe28b5e2be0b9647cf1bea05283bd2f2"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "¿Qué datos se conservan para reunir los resultados de cada partición?"
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 3493,
+          "sha256": "43ff11fbcae38e8a013d67eacb68009cef57f7de453c6bc2f40947d02c7ecf8a"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 3496,
+          "sha256": "e540843d91498bd1a759fc089ee3f0ad210463b9554eb4a653b78a8ee1e1db63"
+        }
+      }
+    ],
+    "components": [
+      "auto-conductor"
+    ]
+  },
+  "plan": {
+    "paths": [
+      ".github/workflows/build-hooks.yml",
+      ".github/workflows/validate-harness.yml",
+      "CONTRIBUTING.md",
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/check.js",
+      "scripts/ci/platform-coverage.js",
+      "scripts/ci/platform-coverage.test.js",
+      "scripts/evals/resilience/resilience.test.js",
+      "scripts/lib/auto-hosts.test.js",
+      "scripts/lib/auto-run.test.js",
+      "scripts/lib/headless-session.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Recoger los resultados de las pruebas existentes sin repetirlas. Unir las particiones en Validate Harness, verificar en su propio trabajo los casos nativos de Go y enlazar los trabajos que los ejecutaron. Reutilizar el banco de resiliencia para los siete destinos. Comprobar ambos fallos sobre copias aisladas y conservar los controles actuales de entrega.",
+      "Identificar cada caso crítico en el TAP que ya genera check.js y exigirlo una vez por sistema en una lista independiente de la matriz. Enlazar cada partición por el identificador de su trabajo. En Go leer los eventos JSON de la misma batería nativa.",
+      "Disparar el temporizador del turno tras observar actividad real del proceso. Comprobar la terminación nativa y la escritura del descendiente con ficheros temporales, sin depender de cuánto tarde en arrancar el runner."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1729
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1729
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1729
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ci/platform-coverage.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1729
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La comparación de resultados con la lista de casos se ejecuta en Node con regresiones."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "CI recoge resultados del ejecutor de pruebas. Los informes no cambian la evidencia que exige el cierre."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se usa la biblioteca estándar de Node y se conservan las pruebas nativas de Go."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Medir las pruebas del conductor no modifica la delegación ni las respuestas."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "Los informes quedan en CI y no intervienen en el estado ni en el siguiente paso de los cambios."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La agregación lee ficheros locales y los adaptadores se prueban con simulaciones sin credenciales."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff no toca órdenes de ospec ni skills. La lista obligatoria y su comparación están en scripts/ci/platform-coverage.js y la contraprueba usa esa misma orden.",
+      "recorded_at": "2026-12-26T08:40:06.922Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El CLI, los hooks y las skills no cambian. Sin --platform-report el check local mantiene sus fases y sus salidas. Solo Actions transporta los informes y el banco de resiliencia usa proveedores simulados.",
+      "recorded_at": "2026-12-26T08:40:07.251Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "reason": "persistent data: scripts/ci/platform-coverage.js adds writeFile: a feature with a public contract, persistent data or a security boundary asks at least one category",
+      "options": [
+        {
+          "question": "¿Qué datos se conservan para reunir los resultados de cada partición?",
+          "options": [
+            {
+              "label": "Un platform.json por trabajo en los artefactos de la ejecución",
+              "why": "permite reunir casos, motivos, recuentos y enlaces sin guardar la salida completa ni escribir en el proyecto"
+            },
+            {
+              "label": "Conservar además los TAP completos como artefactos",
+              "why": "permite examinar cada prueba después de la ejecución a costa de más almacenamiento y más registros expuestos"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1729,
+      "answer": "¿Qué datos se conservan para reunir los resultados de cada partición? → Un platform.json por trabajo en los artefactos de la ejecución: permite reunir casos, motivos, recuentos y enlaces sin guardar la salida completa ni escribir en el proyecto",
+      "source": "user",
+      "questions": [
+        "¿Qué datos se conservan para reunir los resultados de cada partición?"
+      ],
+      "resolved_at": "2026-12-26T08:53:21.028Z",
+      "resolved_turn": 1732
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T08:47:22.768Z",
+      "detail": {
+        "tree": "sha256:472a33b0a1a8a0d5dc4ec03538e1bd047eb26cdef09e8344a4a5cb2843fec263",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-26T08:47:22.768Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:472a33b0a1a8a0d5dc4ec03538e1bd047eb26cdef09e8344a4a5cb2843fec263",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-26T08:53:40.819Z",
+      "detail": {
+        "run": "run-7",
+        "tree": "sha256:084a331bc9ab699eb3a53923e7c70c005cb6b5da62219b62071e9c4b7152c9f7",
+        "plan": "Cada partición crea platform.json en el temporal del runner y solo lo consume el informe de esa ejecución. No hay datos anteriores que migrar. La prueba detecta archivos ausentes y casos omitidos en copias aisladas, acepta las omisiones permitidas y comprueba la restauración y el enlace. Para revertir se retira la recogida y se mantiene la batería previa."
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-26T08:53:56.573Z"
+    }
+  ],
+  "base": "44a4941327ebdb3181149c6af2168e637fde8e40",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:afe181bffa94119ea9fe31294d423a344ad3b5bf184f04aa8e478d481baf57c7",
+      "tree": "sha256:472a33b0a1a8a0d5dc4ec03538e1bd047eb26cdef09e8344a4a5cb2843fec263",
+      "recorded_at": "2026-12-26T08:47:22.768Z",
+      "tests": 5778,
+      "tests_passed": 5767,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0b017dad87e57ef0b75c0e39ec0822b0957d58243f08f346cd9ba563487fd4c6",
+      "tree": "sha256:472a33b0a1a8a0d5dc4ec03538e1bd047eb26cdef09e8344a4a5cb2843fec263",
+      "recorded_at": "2026-12-26T08:47:22.768Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:472a33b0a1a8a0d5dc4ec03538e1bd047eb26cdef09e8344a4a5cb2843fec263",
+      "recorded_at": "2026-12-26T08:47:22.768Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:edf934b3a86df1e768c9205dc3b7eda4cad95d9c8a63528c3f9d37d9ef8acadb",
+      "tree": "sha256:472a33b0a1a8a0d5dc4ec03538e1bd047eb26cdef09e8344a4a5cb2843fec263",
+      "recorded_at": "2026-12-26T08:47:22.768Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d66a0aebe5142333465a28f9b8b8e8038ce003bba41638591ad278c96447835e",
+      "tree": "sha256:472a33b0a1a8a0d5dc4ec03538e1bd047eb26cdef09e8344a4a5cb2843fec263",
+      "recorded_at": "2026-12-26T08:47:22.768Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f735bae2fd7e7978961325845851a06fc92d07f867589870427d760600b6f7b6",
+      "tree": "sha256:472a33b0a1a8a0d5dc4ec03538e1bd047eb26cdef09e8344a4a5cb2843fec263",
+      "recorded_at": "2026-12-26T08:47:22.768Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ci/platform-coverage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:90e87a22cadc98bc9c87afbdc1c735958134eeda107576914a9d7448f266f787",
+      "tree": "sha256:084a331bc9ab699eb3a53923e7c70c005cb6b5da62219b62071e9c4b7152c9f7",
+      "recorded_at": "2026-12-26T08:53:40.819Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "ci(harness): detectar pruebas críticas omitidas por plataforma",
+    "body": "Una partición perdida o un caso omitido podían dejar una plataforma sin comprobar. Reunir los informes de Validate Harness, exigir los casos nativos y simulados por sistema y verificar ambos fallos en copias aisladas de los resultados."
+  },
+  "closed_at": "2026-12-26T08:53:56.573Z"
+}

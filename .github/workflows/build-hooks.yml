@@ -55,7 +55,10 @@ jobs:
         run: go vet ./...
 
       - name: go test
-        run: go test ./...
+        env:
+          COVERAGE_JOB: ${{ job.check_run_id }}
+        shell: bash
+        run: go test -json ./... | node scripts/ci/platform-coverage.js go
 
       # Fails only on a vulnerability the code can reach.
       - name: govulncheck

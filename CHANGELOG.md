@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Detectar en CI particiones perdidas y pruebas críticas omitidas por plataforma (E1.210) (platform-test-coverage)
+
 ### Changed
 - Incorporar al roadmap la certificación multiplataforma de ospec-workflow desde Linux (certificacion-multiplataforma)
 

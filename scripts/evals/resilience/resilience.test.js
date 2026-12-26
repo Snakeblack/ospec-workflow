@@ -3,9 +3,18 @@
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { measure, score } = require("./resilience.js");
+const { cases } = require("./corpus.js");
 
 let rows;
 before(async () => { rows = await measure(); });
+
+const compatibility = cases.filter(scenario => scenario.family === "compatibility");
+for (const host of new Set(compatibility.map(scenario => scenario.host))) {
+  test(`[platform:${host}/simulated] el adaptador generado recupera el turno con y sin hooks`, () => {
+    const ids = compatibility.filter(scenario => scenario.host === host).map(scenario => scenario.id);
+    assert.deepEqual(score(rows).failures.filter(failure => ids.includes(failure.id)), []);
+  });
+}
 
 test("cada paquete recupera las interrupciones del corpus v1", () => {
   const report = score(rows);

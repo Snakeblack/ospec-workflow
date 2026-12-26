@@ -106,11 +106,12 @@ test("[REQ-idd-031] every host the run drives has an adapter that declares its c
   assert.match(unavailableReason("agy"), /not a host ospec knows \(claude, cursor/);
 });
 
-test("[REQ-idd-031] a host skips Windows interop on WSL and keeps searching PATH for its native CLI", () => {
+test("[REQ-idd-031] [platform:codex/mixed-path] a host skips Windows interop on WSL and keeps searching PATH for its native CLI", () => {
   const files = new Set(["/mnt/c/bin/codex.exe", "/opt/native/codex", "C:\\bin\\codex.exe", "C:\\bin\\agy.cmd"]);
   const fsImpl = { statSync: (file) => ({ isFile: () => files.has(file) }) };
   const linux = { platform: "linux", fsImpl, pathEnv: "/mnt/c/bin:/opt/native" };
   assert.equal(resolveCli("codex", linux), "/opt/native/codex");
+  assert.equal(resolveCli("codex", { ...linux, pathEnv: "/opt/native:/mnt/c/bin" }), "/opt/native/codex");
   assert.throws(() => resolveCli("codex", { ...linux, pathEnv: "/mnt/c/bin" }), /not found on PATH/);
   const windows = { platform: "win32", fsImpl, pathEnv: "C:\\bin" };
   assert.equal(resolveCli("codex", windows), "C:\\bin\\codex.exe");
