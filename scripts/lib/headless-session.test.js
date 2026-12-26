@@ -2,11 +2,13 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 
-const { requestStop, stopRequested } = require("./auto-run.js");
+const { processAlive, requestStop, stopRequested } = require("./auto-run.js");
 const { addUsage, emptyUsage, runProcess, signalProcessTree, summarizeTurn, tokenTotal } = require("./headless-session.js");
 
 const result = {
@@ -104,6 +106,68 @@ test("POSIX and a non-forced Windows signal only signal the child", () => {
     signalProcessTree(child, signal, { platform, taskkill: () => assert.fail("taskkill must not run") });
     assert.deepEqual(calls, [["kill", signal]], `${platform} ${signal}`);
   }
+});
+
+test("[REQ-idd-031] stopping a Windows turn terminates a real descendant with independent pipes", { skip: process.platform !== "win32" }, async (t) => {
+  const controller = new AbortController();
+  const parent = `
+    const child = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"],
+      { stdio: "ignore", windowsHide: true });
+    console.log(child.pid);
+  `;
+  const result = await runProcess({
+    executable: process.execPath, args: ["-e", parent], input: "", timeoutMs: 15000, signal: controller.signal,
+    spawn(...args) {
+      const child = spawn(...args);
+      child.stdout.once("data", () => controller.abort());
+      return child;
+    },
+  });
+  const pid = Number(result.stdout);
+  assert.ok(Number.isSafeInteger(pid) && pid > 0, result.stderr);
+  t.after(() => { if (processAlive(pid)) process.kill(pid, "SIGKILL"); });
+  assert.equal(result.aborted, true);
+  for (let i = 0; i < 40 && processAlive(pid); i++) await delay(50);
+  assert.equal(processAlive(pid), false, "the descendant survived its parent");
+});
+
+test("[REQ-idd-031] a transcript replaces a regular file only after the output is complete", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-transcript-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const stdoutPath = path.join(dir, "turn.jsonl");
+  fs.writeFileSync(stdoutPath, "old");
+  const run = () => runProcess({
+    executable: process.execPath, args: ["-e", "require('node:fs').writeSync(1, 'new')"], input: "", stdoutPath, timeoutMs: 10000,
+  });
+  const failure = new Error("cannot rename transcript");
+  const rename = t.mock.method(fs, "renameSync", () => { throw failure; });
+  assert.equal((await run()).error, failure);
+  assert.equal(fs.readFileSync(stdoutPath, "utf8"), "old");
+  assert.deepEqual(fs.readdirSync(dir), ["turn.jsonl"]);
+  rename.mock.restore();
+  assert.equal((await run()).error, null);
+  assert.equal(fs.readFileSync(stdoutPath, "utf8"), "new");
+  assert.deepEqual(fs.readdirSync(dir), ["turn.jsonl"]);
+});
+
+test("[REQ-idd-031] a failed transcript write never publishes partial output", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-transcript-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const stdoutPath = path.join(dir, "turn.jsonl");
+  fs.writeFileSync(stdoutPath, "old");
+  const failure = new Error("disk full");
+  const create = fs.createWriteStream;
+  t.mock.method(fs, "createWriteStream", (file, options) => {
+    const stream = create(file, options);
+    stream.once("open", () => stream.destroy(failure));
+    return stream;
+  });
+  const result = await runProcess({
+    executable: process.execPath, args: ["-e", "require('node:fs').writeSync(1, 'new')"], input: "", stdoutPath, timeoutMs: 10000,
+  });
+  assert.equal(result.error, failure);
+  assert.equal(fs.readFileSync(stdoutPath, "utf8"), "old");
+  assert.deepEqual(fs.readdirSync(dir), ["turn.jsonl"]);
 });
 
 test("[REQ-idd-031] a transcript path that is a symbolic link is refused and the link target stays intact", async (t) => {

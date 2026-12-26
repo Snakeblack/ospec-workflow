@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.228.3] - 2026-12-26
+
+### Fixed
+- **Cancelación en Windows** (auto-windows-runtime). Al detener un turno o agotar su plazo, `ospec auto` pide a `taskkill /T /F` que cierre el árbol completo mientras el proceso padre sigue activo. En Linux y macOS se mantiene el plazo de cierre tras `SIGTERM`.
+- **Ejecutables en WSL**. Si aparece primero un ejecutable de Windows bajo `/mnt/<unidad>/`, la búsqueda continúa hasta encontrar el CLI nativo.
+- **Paradas y transcripciones**. Si falla la escritura o el reemplazo, se conserva el archivo anterior y se informa del error original sin leer una transcripción de otro turno.
+
+**Verificación directa**: `node scripts/check.js` (5755 tests pasando, 0 fallos y 8 omitidos). Pruebas de regresión con contraprueba y de compatibilidad con archivos existentes.
+
 ## [2.228.2] - 2026-12-23
 
 ### Fixed

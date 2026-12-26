@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { HOSTS, claudeTurnArgs, createClaudeHost, createHost, sessionEnv, unavailableReason } = require("./auto-hosts.js");
+const { HOSTS, claudeTurnArgs, createClaudeHost, createHost, resolveCli, sessionEnv, unavailableReason } = require("./auto-hosts.js");
 const { runProcess } = require("./headless-session.js");
 
 const MINUTE = 60 * 1000;
@@ -104,6 +104,17 @@ test("[REQ-idd-031] every host the run drives has an adapter that declares its c
   }
   assert.match(unavailableReason("vscode"), /no headless mode/);
   assert.match(unavailableReason("agy"), /not a host ospec knows \(claude, cursor/);
+});
+
+test("[REQ-idd-031] a host skips Windows interop on WSL and keeps searching PATH for its native CLI", () => {
+  const files = new Set(["/mnt/c/bin/codex.exe", "/opt/native/codex", "C:\\bin\\codex.exe", "C:\\bin\\agy.cmd"]);
+  const fsImpl = { statSync: (file) => ({ isFile: () => files.has(file) }) };
+  const linux = { platform: "linux", fsImpl, pathEnv: "/mnt/c/bin:/opt/native" };
+  assert.equal(resolveCli("codex", linux), "/opt/native/codex");
+  assert.throws(() => resolveCli("codex", { ...linux, pathEnv: "/mnt/c/bin" }), /not found on PATH/);
+  const windows = { platform: "win32", fsImpl, pathEnv: "C:\\bin" };
+  assert.equal(resolveCli("codex", windows), "C:\\bin\\codex.exe");
+  assert.throws(() => resolveCli("agy", windows), /shell shim/);
 });
 
 test("[REQ-idd-031] a host takes the effort levels its CLI lists and passes the run's effort into every turn; Cursor and OpenCode take none", async (t) => {
@@ -281,6 +292,31 @@ test("[REQ-idd-031] by default only Claude Code cuts a turn whose transcript sto
   }
 });
 
+test("[REQ-idd-031] Windows stops the tree while the parent is still alive even when it closes on the first signal", async (t) => {
+  for (const cause of ["stop", "timeout", "idle", "already stopped"]) {
+    await t.test(cause, async () => {
+      const clock = simulatedClock();
+      const child = simulatedProcess();
+      child.pid = 4242;
+      const events = [];
+      child.on("close", () => events.push("closed"));
+      const controller = new AbortController();
+      if (cause === "already stopped") controller.abort();
+      const running = runProcess({
+        executable: "host", args: [], input: "", timeoutMs: MINUTE, idleMs: cause === "idle" ? 100 : null,
+        signal: controller.signal, spawn: () => child, timers: clock, platform: "win32",
+        taskkill: (command, args) => events.push([command, ...args]),
+      });
+      if (cause === "stop") controller.abort();
+      clock.advance(2 * MINUTE);
+      const result = await running;
+      const timeout = cause === "timeout" || cause === "idle";
+      assert.deepEqual([result.aborted, result.timedOut, result.idle], [!timeout, timeout, cause === "idle"]);
+      assert.deepEqual(events, [["taskkill", "/pid", "4242", "/t", "/f"], "closed"]);
+    });
+  }
+});
+
 test("[REQ-idd-031] a process cut or stopped that has not closed 5 seconds after SIGTERM gets SIGKILL, its run ends without close 2 seconds after that, and one that closes on SIGTERM gets nothing more", async () => {
   const SECOND = 1000;
   for (const cause of ["cut", "stop"]) {
@@ -362,6 +398,28 @@ test("[REQ-idd-031] a turn whose process does not close on SIGTERM, or not even 
       assert.equal(fs.readFileSync(transcriptPath, "utf8"), `${JSON.stringify(init)}\n`, label);
     }
   }
+});
+
+test("[REQ-idd-031] a failed transcript replacement reports the original error without reading a stale or missing turn", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-auto-host-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const previous = JSON.stringify({ type: "result", session_id: "old", result: "stale", total_cost_usd: 2 });
+  const prior = path.join(dir, "prior.jsonl");
+  fs.writeFileSync(prior, previous);
+  const failure = new Error("cannot publish transcript");
+  t.mock.method(fs, "renameSync", () => { throw failure; });
+  const processes = [];
+  const host = createClaudeHost({ resolveExecutable: () => "host", run: simulated(simulatedClock(), processes) });
+  for (const transcriptPath of [prior, path.join(dir, "missing.jsonl")]) {
+    const running = host.turn({ cwd: dir, prompt: "Fix it.", transcriptPath });
+    processes.at(-1).writes({ type: "result", session_id: "new", result: "done" });
+    processes.at(-1).exits(0);
+    const turn = await running;
+    assert.deepEqual([turn.is_error, turn.error], [true, failure.message]);
+    assert.ok(!turn.session_id && !turn.final_text && !turn.cost_usd);
+  }
+  assert.equal(fs.readFileSync(prior, "utf8"), previous);
+  assert.deepEqual(fs.readdirSync(dir), ["prior.jsonl"]);
 });
 
 test("[REQ-idd-031] a Claude turn reports its transcript, and a stopped or failed process as an error", async (t) => {

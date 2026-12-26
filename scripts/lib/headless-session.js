@@ -10,6 +10,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
+const { finished: streamFinished } = require("node:stream/promises");
 
 const { resolveClaudeBin } = require("./claude-bin.js");
 
@@ -110,18 +111,12 @@ function resolveClaudeExecutable(bin = resolveClaudeBin()) {
   return native;
 }
 
-/**
- * Runs one host process to its end, feeding `input` on stdin. Its stdout goes
- * to `stdoutPath` when given, else into the result; its stderr keeps a tail.
- * The process is killed once `timeoutMs` passes, or `idleMs` passes without
- * output on its stdout (`timedOut` in the result, and `idle` for the latter),
- * or when `signal` aborts (`aborted`). A killed process that has not closed
- * KILL_GRACE_MS later gets SIGKILL, and CLOSE_GRACE_MS after that the run
- * ends without its close, its pipes released. `spawn` and `timers` stand in
- * for Node's, so a test drives a simulated process on a simulated clock.
- */
+function canKillTree(child, platform) {
+  return platform === "win32" && Number.isInteger(child.pid) && child.pid > 0;
+}
+
 function signalProcessTree(child, signal = "SIGTERM", { platform = process.platform, taskkill = spawnSync } = {}) {
-  if (platform === "win32" && signal === "SIGKILL" && Number.isInteger(child.pid) && child.pid > 0) {
+  if (signal === "SIGKILL" && canKillTree(child, platform)) {
     try {
       taskkill("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
     } catch {
@@ -152,9 +147,20 @@ function openTranscript(stdoutPath) {
   }
   const directory = path.dirname(stdoutPath);
   const tempPath = path.join(directory, `.${path.basename(stdoutPath)}.${process.pid}-${crypto.randomBytes(6).toString("hex")}.tmp`);
-  return { out: fs.createWriteStream(tempPath, { flags: "wx" }), tempPath };
+  const out = fs.createWriteStream(tempPath, { flags: "wx" });
+  // A write can fail before the child closes. Keep that error until then.
+  const closed = streamFinished(out).catch((error) => error);
+  return { out, tempPath, closed };
 }
 
+/**
+ * Runs one host process to its end, feeding `input` on stdin. Its stdout goes
+ * to `stdoutPath` when given, else into the result; its stderr keeps a tail.
+ * The process is killed once `timeoutMs` passes, or `idleMs` passes without
+ * output on its stdout (`timedOut` in the result, and `idle` for the latter),
+ * or when `signal` aborts (`aborted`). POSIX allows KILL_GRACE_MS to close
+ * on SIGTERM. After SIGKILL the run waits CLOSE_GRACE_MS for the pipes.
+ */
 function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, idleMs = null, children = null, signal = null, spawn: spawnProcess = spawn, timers = TIMERS, platform = process.platform, taskkill = spawnSync }) {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -170,13 +176,17 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
     let finished = false;
     let grace = null;
     // Each grace is armed before its signal, since a process may close at once.
+    const force = () => {
+      grace = timers.setTimeout(release, CLOSE_GRACE_MS);
+      signalProcessTree(child, "SIGKILL", { platform, taskkill });
+    };
     const kill = () => {
-      if (grace === null) {
-        grace = timers.setTimeout(() => {
-          grace = timers.setTimeout(release, CLOSE_GRACE_MS);
-          signalProcessTree(child, "SIGKILL", { platform, taskkill });
-        }, KILL_GRACE_MS);
+      // Windows terminates the parent even on SIGTERM. taskkill /t needs it alive.
+      if (canKillTree(child, platform)) {
+        if (grace === null) force();
+        return;
       }
+      if (grace === null) grace = timers.setTimeout(force, KILL_GRACE_MS);
       signalProcessTree(child, "SIGTERM", { platform, taskkill });
     };
     const cutAfter = (ms, byIdle) => timers.setTimeout(() => {
@@ -209,11 +219,7 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
       aborted = true;
       kill();
     };
-    if (signal) {
-      if (signal.aborted) abort();
-      else signal.addEventListener("abort", abort, { once: true });
-    }
-    const finish = (code, error) => {
+    const finish = async (code, error) => {
       if (finished) return;
       finished = true;
       timers.clearTimeout(timer);
@@ -222,9 +228,20 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
       if (grace !== null) timers.clearTimeout(grace);
       if (signal) signal.removeEventListener("abort", abort);
       if (children) children.delete(child);
-      const done = (finalError = error) => resolve({
+      if (out) {
+        out.end();
+        const writeError = await transcript.closed;
+        try {
+          if (writeError) throw writeError;
+          fs.renameSync(transcript.tempPath, stdoutPath);
+        } catch (publicationError) {
+          error ||= publicationError;
+          try { fs.rmSync(transcript.tempPath, { force: true }); } catch { /* Keep the original error. */ }
+        }
+      }
+      resolve({
         code,
-        error: finalError,
+        error,
         timedOut,
         idle,
         aborted,
@@ -232,23 +249,14 @@ function runProcess({ executable, args, cwd, env, input, stdoutPath, timeoutMs, 
         stdout: out ? null : Buffer.concat(chunks).toString("utf8"),
         wall_ms: Date.now() - started,
       });
-      if (out) {
-        out.end(() => {
-          let finalError = error;
-          try {
-            fs.rmSync(stdoutPath, { force: true });
-            fs.renameSync(transcript.tempPath, stdoutPath);
-          } catch (renameError) {
-            finalError = finalError || renameError;
-            fs.rmSync(transcript.tempPath, { force: true });
-          }
-          done(finalError);
-        });
-      } else done();
     };
     child.on("error", (error) => finish(null, error));
     child.on("close", (code) => finish(code, null));
     child.stdin.on("error", () => {});
+    if (signal) {
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    }
     child.stdin.end(input);
   });
 }

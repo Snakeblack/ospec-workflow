@@ -1,0 +1,394 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-windows-runtime",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "claro, haz la correccion, y en paralelo con un subagente xhigh dime la mejor estrategia para comprobar que todo funciona correctamente en linux, windows y mac",
+    "requested_at": "2026-12-26T01:29:17.759Z",
+    "kind": "bug",
+    "summary": "Corregir la cancelación en Windows, la resolución de CLI en WSL y la conservación de paradas y transcripciones en auto",
+    "acceptance": "Al cancelar o expirar un turno Windows se alcanza a los descendientes incluso con cierre inmediato del padre. En WSL se elige el CLI nativo aunque lo preceda un .exe de Windows. Al fallar el reemplazo se conserva la parada y la transcripción previas y se comunica el error original sin leer datos antiguos o inexistentes. Mantener el rechazo de enlaces y la semántica POSIX."
+  },
+  "facts": {
+    "basis": "Los tres casos de la revisión de #722 concretan la petición. runProcess, resolveCli y stopRequested definen los resultados y mantienen los formatos existentes."
+  },
+  "plan": {
+    "paths": [
+      "scripts/lib/auto-hosts.js",
+      "scripts/lib/auto-hosts.test.js",
+      "scripts/lib/auto-run.js",
+      "scripts/lib/auto-run.test.js",
+      "scripts/lib/headless-session.js",
+      "scripts/lib/headless-session.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Probar la cancelación desde runProcess con cierre inmediato y añadir una prueba de integración con un proceso descendiente real en Windows. Filtrar interop durante la búsqueda y reemplazar los archivos sin borrar antes el destino.",
+      "En Windows, forzar el árbol en el primer corte, antes de señalizar al padre, y limitar la espera de sus tuberías. Mantener el plazo de SIGTERM en POSIX. Si falla la escritura o la publicación, omitir la lectura del destino y conservar el error aunque falle la limpieza."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1726
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1726
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1726
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1726
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/headless-session.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1726
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La selección del ejecutable, la cancelación y el reemplazo de archivos siguen en el runtime del CLI, con pruebas de regresión en los módulos de auto."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "La gestión de turnos no altera qué ejecuciones constituyen evidencia ni las condiciones de cierre."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan el resolvedor de ejecutables y taskkill de Windows. La espera del cierre usa la biblioteca estándar de Node, sin dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Se mantienen los permisos de la sesión, la exclusión de OSPEC_AUTO_RUN y las condiciones para responder hechos abiertos."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Un reemplazo fallido mantiene la parada anterior y evita atribuir al turno la sesión o el coste de otra transcripción. Se conservan formatos y reglas de reanudación."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La selección por PATH, las señales de proceso y la publicación de archivos se resuelven localmente, sin consultar servicios ni memoria."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Comprobé que no se añade ninguna orden ni se modifican skills. Las reglas de auto se ejecutan en auto-hosts.js, auto-run.js y headless-session.js y cada módulo tiene su prueba de regresión.",
+      "recorded_at": "2026-12-26T01:37:40.929Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "La inspección de los seis archivos confirma que la única importación nueva en producción es node:stream/promises. No hay acceso nuevo a red ni a memoria, ni cambios en los cálculos de next, check o close.",
+      "recorded_at": "2026-12-26T01:37:41.271Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-26T01:35:46.657Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/lib/auto-hosts.test.js": "sha256:7c7e2607012719f05e0b1a60a89908466ae6b22ee74f480d35d3ccaffe27c72f",
+          "scripts/lib/auto-run.test.js": "sha256:1e0be5cfc72bf2dc3508c90953624a3f00fb4c21d9aae3fadde23d8ee33de15c",
+          "scripts/lib/headless-session.test.js": "sha256:99e2d79b75bcb3a83aac858b4026ed75ae1c1645bfed5aa7e6fa4b7c5d4408b4"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T01:42:23.162Z",
+      "detail": {
+        "tree": "sha256:6b453e7f611f1aad9bc269d477f361cbe2559c2af0ea10a3e01f7607b634a991",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-26T01:42:23.162Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:6b453e7f611f1aad9bc269d477f361cbe2559c2af0ea10a3e01f7607b634a991",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-26T01:42:37.615Z",
+      "detail": {
+        "run": "run-12",
+        "tree": "sha256:aa9b760fb52fb2c7f6c27be84945ab016968be159e0a4a2dbea58d83790d1f08",
+        "plan": "Las rutas y formatos de stop y las transcripciones no cambian. Probar lectura y reemplazo de archivos existentes, conservación ante fallos de escritura o renombrado y rechazo de enlaces. Una reversión puede leer los mismos archivos sin migración."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-26T01:42:48.355Z"
+    }
+  ],
+  "base": "dfd5d13ea4c916511ae2a8f64c4140331a8b664e",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/auto-hosts.test.js scripts/lib/auto-run.test.js scripts/lib/headless-session.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:a5ed3c511888708042b1d3a2e65cc3576976ad343da0fd727fdc483af6a56e03",
+      "recorded_at": "2026-12-26T01:32:49.153Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none scripts/lib/auto-hosts.test.js scripts/lib/auto-run.test.js scripts/lib/headless-session.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:21aca0d4915c1c3e9c8723965b8ecabc3114e924fdc35f526d55f60173983ff5",
+      "tree": "sha256:a8bb6490b6195037d7f1b3f86f87a9010ad1aba8cd14d42c93e369e2273b69e8",
+      "recorded_at": "2026-12-26T01:34:37.911Z",
+      "tests": 38,
+      "tests_passed": 27,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none scripts/lib/auto-hosts.test.js scripts/lib/auto-run.test.js scripts/lib/headless-session.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:82f88ab2f85929380cdc41ad29ee75a63902c2d468eb1ac6e6cbaf7339da624b",
+      "tree": "sha256:aa9b760fb52fb2c7f6c27be84945ab016968be159e0a4a2dbea58d83790d1f08",
+      "recorded_at": "2026-12-26T01:35:46.657Z",
+      "tests": 38,
+      "tests_passed": 37,
+      "tests_skipped": 1,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "dfd5d13ea4c916511ae2a8f64c4140331a8b664e",
+      "mount": "sha256:a13e0d0bb1227f60ea345e3f8f41604f2250a6fb996a54181edeb53e91b6c6f4",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none scripts/lib/auto-hosts.test.js scripts/lib/auto-run.test.js scripts/lib/headless-session.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:3f5d8a655d61ccc27bf1de4f57fc787503b0efeb2b32cf1d41362a1fdf0eee7f",
+      "tree": "sha256:aa9b760fb52fb2c7f6c27be84945ab016968be159e0a4a2dbea58d83790d1f08",
+      "recorded_at": "2026-12-26T01:35:46.657Z",
+      "tests": 38,
+      "tests_passed": 27,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "dfd5d13ea4c916511ae2a8f64c4140331a8b664e",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none scripts/lib/auto-hosts.test.js scripts/lib/auto-run.test.js scripts/lib/headless-session.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:e110a862e6577c20fcf91ec3ef7adb73bf2793c0d48cd7697cc2c65a945caf26",
+      "tree": "sha256:aa9b760fb52fb2c7f6c27be84945ab016968be159e0a4a2dbea58d83790d1f08",
+      "recorded_at": "2026-12-26T01:35:46.657Z",
+      "tests": 27,
+      "tests_passed": 27,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:20c19695622c5c26fcd47e4576430d854547b17ad36f4af568263f24d655521e",
+      "tree": "sha256:6b453e7f611f1aad9bc269d477f361cbe2559c2af0ea10a3e01f7607b634a991",
+      "recorded_at": "2026-12-26T01:42:23.162Z",
+      "tests": 5763,
+      "tests_passed": 5755,
+      "tests_skipped": 8
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0f396813d300930823b9b57afceb1bf29c0985c339557bbc90320c5254f6bf27",
+      "tree": "sha256:6b453e7f611f1aad9bc269d477f361cbe2559c2af0ea10a3e01f7607b634a991",
+      "recorded_at": "2026-12-26T01:42:23.162Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:6b453e7f611f1aad9bc269d477f361cbe2559c2af0ea10a3e01f7607b634a991",
+      "recorded_at": "2026-12-26T01:42:23.162Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:789da725b9209a21ab2c072af28af277f6de2873eeaa409f6bfcefec189e4168",
+      "tree": "sha256:6b453e7f611f1aad9bc269d477f361cbe2559c2af0ea10a3e01f7607b634a991",
+      "recorded_at": "2026-12-26T01:42:23.162Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b58e04c807300c10f840b57f621a2b3f546337c98babce6af0cbe6f0ca1fce47",
+      "tree": "sha256:6b453e7f611f1aad9bc269d477f361cbe2559c2af0ea10a3e01f7607b634a991",
+      "recorded_at": "2026-12-26T01:42:23.162Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1cad63c44656a090483b779abcae0353cf8de07b8ca421556d4c02d0ed0f4d88",
+      "tree": "sha256:6b453e7f611f1aad9bc269d477f361cbe2559c2af0ea10a3e01f7607b634a991",
+      "recorded_at": "2026-12-26T01:42:23.162Z",
+      "tests": 83,
+      "tests_passed": 83,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/auto-hosts.test.js scripts/lib/auto-run.test.js scripts/lib/headless-session.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ef49d58d82fee487d5088959e97c0bc65bb98bfc63d6256ebcd1484a1c95da76",
+      "tree": "sha256:aa9b760fb52fb2c7f6c27be84945ab016968be159e0a4a2dbea58d83790d1f08",
+      "recorded_at": "2026-12-26T01:42:37.615Z",
+      "tests": 38,
+      "tests_passed": 37,
+      "tests_skipped": 1
+    }
+  ],
+  "closed_at": "2026-12-26T01:42:48.355Z"
+}

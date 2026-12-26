@@ -189,10 +189,10 @@ function requestStop(root, id) {
   const temp = `${target}.${process.pid}-${crypto.randomUUID()}.tmp`;
   try {
     fs.writeFileSync(temp, `${new Date().toISOString()}\n`, { flag: "wx" });
-    fs.rmSync(target, { force: true });
     fs.renameSync(temp, target);
-  } finally {
-    fs.rmSync(temp, { force: true });
+  } catch (error) {
+    try { fs.rmSync(temp, { force: true }); } catch { /* Keep the original error. */ }
+    throw error;
   }
 }
 
