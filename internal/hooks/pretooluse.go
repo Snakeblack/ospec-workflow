@@ -762,6 +762,7 @@ type toolInput struct {
 }
 
 type preToolUseInput struct {
+	AgentType      string    `json:"agent_type"`
 	ToolName       string    `json:"tool_name"`
 	PermissionMode string    `json:"permission_mode"`
 	ToolInput      toolInput `json:"tool_input"`
@@ -794,6 +795,184 @@ func extractCommands(input *preToolUseInput) []string {
 		}
 	}
 	return cmds
+}
+
+// The same worker boundary as scripts/hooks/pre-tool-use.js. The launcher
+// gives OSPEC_TARGET priority over a reused Claude plugin layout.
+const workerReason = "Bloqueado para idd-worker. Devuelve el control al hilo principal para gestionar la unidad, las decisiones o la entrega."
+
+func claudeWorker(agent string) bool {
+	if agent != "idd-worker" && agent != "ospec-workflow:idd-worker" {
+		return false
+	}
+	target := os.Getenv("OSPEC_TARGET")
+	return target == "claude" || (target == "" && os.Getenv("CLAUDE_PLUGIN_ROOT") != "")
+}
+
+func ospecProgram(name string) bool {
+	return name == "ospec" || name == "ospec.cmd" || name == "ospec.js" || name == "$ospec"
+}
+
+var workerWrapperValues = map[string]*regexp.Regexp{
+	"xargs":  regexp.MustCompile("^-(?:[0oprtx]*[aEdILnPs]|-(?:arg-file|delimiter|max-lines|max-args|max-procs|max-chars|process-slot-var))$"),
+	"stdbuf": regexp.MustCompile("^-(?:[ioe]|-(?:input|output|error))$"),
+	"ionice": regexp.MustCompile("^-(?:[cnPpu]|-(?:class|classdata|pgid|pid|uid))$"),
+}
+
+func reservedCommand(name string, args []string, depth int) bool {
+	nested := func(text string) bool { return depth >= maxShellDepth || reservedShell(text, depth+1) }
+	// Re-enter the command walker without interpreting data as shell syntax.
+	executes := func(argv []string) bool {
+		quoted := make([]string, len(argv))
+		for i, word := range argv {
+			quoted[i] = "'" + strings.ReplaceAll(word, "'", "'\\''") + "'"
+		}
+		return len(argv) > 0 && nested(strings.Join(quoted, " "))
+	}
+	switch {
+	case name == "eval":
+		return nested(strings.Join(args, " "))
+	case shellPrograms[name]:
+		for i, arg := range args {
+			if shellOptionRE.MatchString(arg) && strings.Contains(arg, "c") {
+				return slices.ContainsFunc(args[i+1:], nested)
+			}
+		}
+		return false
+	case name == "cmd" || pwshShells[name]:
+		for i, arg := range args {
+			if name == "cmd" {
+				switch strings.ToLower(arg) {
+				case "/c", "//c", "/k", "//k":
+					return nested(strings.Join(args[i+1:], " "))
+				}
+			} else if pwshCodeOptRe.MatchString(arg) {
+				return nested(strings.Join(args[i+1:], " "))
+			}
+		}
+		return false
+	case name == "find":
+		for i := 0; i < len(args); i++ {
+			switch args[i] {
+			case "-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex", "-lname", "-ilname", "-printf", "-fprint", "-fprint0":
+				i++
+			case "-fprintf":
+				i += 2
+			case "-exec", "-execdir", "-ok", "-okdir":
+				start := i + 1
+				for i = start; i < len(args) && args[i] != ";" && !(args[i] == "+" && args[i-1] == "{}"); i++ {
+				}
+				if executes(args[start:i]) {
+					return true
+				}
+			}
+		}
+		return false
+	case workerWrapperValues[name] != nil:
+		i := 0
+		for i < len(args) && strings.HasPrefix(args[i], "-") {
+			opt := args[i]
+			i++
+			if opt == "--" {
+				break
+			}
+			if workerWrapperValues[name].MatchString(opt) && i < len(args) {
+				i++
+			}
+		}
+		return executes(args[i:])
+	case name == "git" || name == "gh":
+		i := 0
+		for i < len(args) && strings.HasPrefix(args[i], "-") {
+			if (name == "git" && (args[i] == "-C" || gitValueOptions[args[i]])) || (name == "gh" && ghPRValueOptions[args[i]]) {
+				i++
+			}
+			i++
+		}
+		if i >= len(args) {
+			return false
+		}
+		if name == "gh" {
+			return args[i] == "pr"
+		}
+		return args[i] == "commit" || args[i] == "push"
+	case name == "node" || name == "nodejs":
+		script := slices.IndexFunc(args, func(arg string) bool { return programName(arg) == "ospec.js" })
+		if script < 0 {
+			return false
+		}
+		args = args[script+1:]
+	case !ospecProgram(name):
+		return false
+	}
+
+	// Skip option values, even before or between ospec positionals.
+	var words []string
+	var run string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--command" && i+1 < len(args) {
+			run = args[i+1]
+		}
+		if strings.HasPrefix(arg, "--command=") {
+			run = strings.TrimPrefix(arg, "--command=")
+		}
+		switch arg {
+		case "--", "--json", "--close", "--resolve", "--open", "--stdin", "--cancel":
+		default:
+			if !strings.HasPrefix(arg, "-") {
+				words = append(words, arg)
+			} else if !strings.Contains(arg, "=") {
+				i++
+			}
+		}
+	}
+	if len(words) == 0 {
+		return false
+	}
+	switch words[0] {
+	case "abandon", "close", "review":
+		return true
+	case "check":
+		return slices.Contains(args, "--close")
+	case "record":
+		return len(words) > 1 && (words[1] == "worker-start" || words[1] == "worker-return" || (words[1] == "gate" && slices.Contains(args, "--resolve")))
+	case "run":
+		return run != "" && nested(run)
+	}
+	return false
+}
+
+var workerQuoted = regexp.MustCompile(quotedStringRE.String() + "|\\\\[\\s\\S]")
+var workerEscape = regexp.MustCompile("^\\\\[\\w./-]$")
+
+func reservedShell(command string, depth int) bool {
+	// Keep Windows paths and check the POSIX reading of unquoted escapes too.
+	posix := workerQuoted.ReplaceAllStringFunc(command, func(word string) string {
+		if workerEscape.MatchString(word) {
+			return word[1:]
+		}
+		return word
+	})
+	return reservedLine(command, depth) || (posix != command && reservedLine(posix, depth))
+}
+
+func reservedLine(command string, depth int) bool {
+	var program string
+	var args []string
+	denied := false
+	walkShellCommands(command, shellVisitor{
+		input:   func(shellToken) {},
+		command: func(name string, _ shellToken) { program = name },
+		word:    func(_ string, token shellToken) { args = append(args, stripUnmatchedClosing(token)) },
+		end: func(string) {
+			if program != "" && !denied {
+				denied = reservedCommand(program, args, depth)
+			}
+			program, args = "", nil
+		},
+	})
+	return denied || slices.ContainsFunc(shellSubstitutions(command), func(body string) bool { return depth >= maxShellDepth || reservedShell(body, depth+1) })
 }
 
 const markerOverwriteReason = "Bloqueado: el contenido lleva el marcador [REDACTED:…] de ospec y el fichero destino guarda secretos reales; escribirlo los destruiría. Edita solo las líneas sin secretos, o pide al usuario que cambie el valor."
@@ -1411,6 +1590,10 @@ func (h *preToolUseHandler) Run(stdin []byte) ([]byte, int) {
 // other ask guards something critical.
 func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, int, bool) {
 	cmds := extractCommands(input)
+	if claudeWorker(input.AgentType) && (input.ToolName == "Agent" || input.ToolName == "Task" || input.ToolName == "Workflow" ||
+		slices.ContainsFunc(cmds, func(cmd string) bool { return reservedShell(cmd, 0) })) {
+		return makeDecision("deny", workerReason), 0, false
+	}
 	posix := readByPosixShell(input.ToolName)
 	var texts []string
 	// The first advisory ask, answered only when no later step asks for

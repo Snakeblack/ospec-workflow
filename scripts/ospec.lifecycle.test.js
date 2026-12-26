@@ -871,3 +871,23 @@ test("[REQ-idd-034] a worker snapshot survives reads and cannot be widened throu
   writeFile(root, "src/pages.txt.bak", "not a prefix grant");
   assert.strictEqual(cli("record", "worker-return").json.error.code, "worker-outside");
 });
+
+test("[E1.85] without a mod the real worker diff still catches a shell write", (t) => {
+  const { root } = project(t, { checks: "delegation: auto\nchecks:\n  test: node verify.js\n" });
+  const env = { ...process.env };
+  for (const key of ["OSPEC_AUTO_RUN", "OSPEC_AUTO_SESSION", "OSPEC_AUTO_ALLOW", "OSPEC_CLAUDE_MOD"]) delete env[key];
+  const cli = (...args) => ospecWith(env, root, ...args, "--change", "fix-pagination", "--json");
+  assert.equal(ospecWith(env, root, ...OPEN_BUG).code, 0);
+  assert.equal(cli("signals", "--path", "src/pages.txt").code, 0);
+  assert.equal(cli("record", "worker-start").code, 0);
+  const worker = cli("next").json.worker;
+  assert.deepEqual(worker.paths, ["src/pages.txt"]);
+  require("node:child_process").execSync("echo outside > unplanned.txt", { cwd: root, env });
+  for (const args of [["check"], ["record", "worker-return"]]) {
+    const { error } = cli(...args).json;
+    assert.equal(error.code, "worker-outside");
+    assert.match(error.message, /unplanned\.txt/);
+    assert.deepEqual(cli("next").json.worker, worker);
+    assert.equal(fs.readFileSync(path.join(root, "unplanned.txt"), "utf8").trim(), "outside");
+  }
+});

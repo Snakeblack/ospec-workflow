@@ -2114,3 +2114,29 @@ In POSIX shell tools the reader (REQ-hooks-036) MUST distinguish actual argument
 - GIVEN `ospec record gate … --source user-dialog`, `node scripts/ospec.js record gate … --source=user-dialog`, `OSPEC_GATE_DIALOG=1 ospec record gate …`, `export OSPEC_GATE_DIALOG=1`, `env OSPEC_GATE_DIALOG=1 node scripts/ospec.js record gate`, `set -gx OSPEC_GATE_DIALOG 1`, `setenv OSPEC_GATE_DIALOG 1`, `setx OSPEC_GATE_DIALOG 1`, `$env:OSPEC_GATE_DIALOG = "1"`, `printf -v OSPEC_GATE_DIALOG 1` or `: ${OSPEC_GATE_DIALOG:=1}`, in `Bash` or `runTerminalCommand`, in `default` or `bypassPermissions` or from a subagent, THEN the decision MUST be `deny`, with a reason that names `--source user` and `user-unverified`.
 - GIVEN `echo $OSPEC_GATE_DIALOG`, `grep -rn OSPEC_GATE_DIALOG scripts/`, `unset OSPEC_GATE_DIALOG`, `OSPEC_GATE_DIALOG_SEEN=1 ls`, or `ospec record gate` with `--source user`, `user-unverified` or `user-dialogs` THEN the rule MUST make no decision.
 - GIVEN `ospec record gate … --answer 'a' --source 'user-dialog'` THEN in both `Bash` and `runTerminalCommand` the decision MUST be `deny`.
+
+### Requirement: Claude reserves IDD decisions and delivery for the main thread {#REQ-hooks-039}
+
+For Claude Code (`OSPEC_TARGET=claude`, or `CLAUDE_PLUGIN_ROOT` when the target is unset),
+PreToolUse MUST recognize the host's top-level `agent_type` of `idd-worker` or
+`ospec-workflow:idd-worker`. Both the native Go hook and its Node fallback MUST deny
+that worker these operations even without the optional mod, in bypass mode and in an automatic run.
+
+- Resolve a gate (`ospec record gate --resolve`), start or return a unit
+  (`ospec record worker-start` or `worker-return`), close (`ospec close` or
+  `ospec check --close`), review (`ospec review`) or abandon (`ospec abandon`).
+- Run `git commit`, `git push` or any `gh pr` subcommand.
+- Dispatch another agent through `Agent`, `Task` or `Workflow`.
+
+The denial MUST direct the worker back to the main thread without quoting its input.
+Existing permission checks continue for the main thread, other agent types and other hosts.
+The command reader covers literal commands, including command arrays, lists, paths,
+wrappers, substitutions and nested shell commands in the shared
+`internal/testdata/worker-commands/cases.json` corpus. It cannot inspect arbitrary code,
+scripts or runtime expansion. REQ-idd-034 remains the final check on actual edits.
+
+#### Scenario: Role and command both matter
+
+- GIVEN a worker using Bash WHEN it runs `git -C repo push` after another command THEN the decision MUST be deny.
+- GIVEN the main thread or a different plugin's worker WHEN it runs the same command THEN this restriction MUST leave the normal policy intact.
+- GIVEN a worker WHEN it opens a decision with `--open`, runs `ospec check` without `--close` or searches for the text `git push` THEN this restriction MUST leave the normal policy intact.

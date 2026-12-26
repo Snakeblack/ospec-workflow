@@ -1152,3 +1152,183 @@ for (const [language, marker] of [['English', '(Recommended)'], ['es-ES', '(reco
     expect(seen.inputs).toEqual([recordInput('When? → Now: ready', decision)])
   })
 }
+
+// E1.85. The test engine supplies only the agent, CLI and filesystem
+// boundaries. A rejected call must not reach the tool underneath the mod.
+function workers(on: On) {
+  const files = new Map<string, string>([['/work', '/work'], ['/work/src', '/work/src'], ['/work/src/a.ts', '/work/src/a.ts']])
+  const calls: string[] = []
+  const agents = new Map<string, string>()
+  let sequence = 0
+  on('agent.spawn', ($, e) => {
+    const agentId = 'agent-' + ++sequence
+    agents.set(agentId, e.subagentType)
+    return { agentId, model: 'test' }
+  })
+  on('agent.list', () => ({ value: [...agents].map(([id, type]) => ({
+    id, type, status: 'running', description: 'build',
+    kind: 'local_agent', taskStatus: 'running', label: id, startTime: 1, cwd: '/work',
+    tokenCount: 0, tokenSamples: [], hasRow: false,
+  })) }))
+  on('session.cwd', () => ({ value: '/work' }))
+  on('fs.stat', ($, e) => {
+    const realPath = files.get(e.path)
+    if (!realPath) return { deny: 'stat failed: ENOENT' }
+    if (realPath === 'denied') return { deny: 'permission denied' }
+    return { value: { kind: e.path.endsWith('.ts') ? 'file' : 'dir', size: 0, mtimeMs: 1, isLink: false, ...(e.resolve ? { realPath } : {}) } }
+  })
+  on('tool.call', { tool: 'Edit' }, ($, e) => { calls.push(e.file_path); return { result: {} } })
+  on('tool.call', { tool: 'Write' }, ($, e) => { calls.push(e.file_path); return { result: {} } })
+  return { seen: world(on), files, calls, agents }
+}
+
+function assigned(change: string, paths: string[], unit = 1) {
+  return JSON.stringify({ ok: true, command: 'next', change, status: 'open', worker: { unit, paths } })
+}
+
+const spawn = (change: string, subagentType = 'ospec-workflow:idd-worker') => ({
+  subagentType, prompt: 'Build the IDD change ' + change, tool_use_id: change, description: 'build', parentModel: 'test', background: true, fork: false, provider: { plugin: 'ospec-workflow', tier: 'user' as const },
+})
+
+function edit(file_path: string, agentId?: string) {
+  return { tool: 'Edit', file_path, old_string: 'old', new_string: 'new', agentId } as const
+}
+function write(file_path: string, agentId?: string) {
+  return { tool: 'Write', file_path, content: 'private', agentId } as const
+}
+
+test('E1.85: exact files only for the worker, main and other agents pass unchanged', async ($, on) => {
+  const { seen, calls } = workers(on)
+  seen.next = assigned('alpha', ['src/a.ts', 'src/new.ts'])
+  const { agentId } = await $.agent.spawn(spawn('alpha'))
+  expect(agentId).toBe('agent-1')
+  expect(seen.runs[0].argv).toEqual(['ospec', 'next', '--change', 'alpha', '--json'])
+  expect((await $.tool.call(edit('/work/src/a.ts', agentId))).deny).toBe(undefined)
+  expect((await $.tool.call(write('src/new.ts', agentId))).deny).toBe(undefined)
+  for (const path of ['src/a.ts.bak', 'src', '../work/src/a.ts', '/work2/src/a.ts', '/work/src/../b.ts', '/outside', '', '~/.env']) {
+    expect(Boolean((await $.tool.call(edit(path, agentId))).deny)).toBe(true)
+    expect(Boolean((await $.tool.call(write(path, agentId))).deny)).toBe(true)
+  }
+  expect(calls).toEqual(['/work/src/a.ts', 'src/new.ts'])
+  expect((await $.tool.call(write('outside'))).deny).toBe(undefined)
+  const other = await $.agent.spawn(spawn('foreign', 'other:idd-worker'))
+  expect((await $.tool.call(edit('outside', other.agentId))).deny).toBe(undefined)
+  expect(calls).toEqual(['/work/src/a.ts', 'src/new.ts', 'outside', 'outside'])
+})
+
+test('E1.85: simultaneous workers retain separate assignments and recheck their own unit', async ($, on) => {
+  const { seen, calls } = workers(on)
+  seen.next = assigned('alpha', ['src/a.ts'])
+  const first = await $.agent.spawn(spawn('alpha', 'idd-worker'))
+  seen.next = assigned('beta', ['src/b.ts'])
+  const second = await $.agent.spawn(spawn('beta'))
+  expect((await $.tool.call(write('/work/src/b.ts', second.agentId))).deny).toBe(undefined)
+  expect(Boolean((await $.tool.call(write('/work/src/b.ts', first.agentId))).deny)).toBe(true)
+  seen.next = assigned('alpha', ['src/a.ts'])
+  expect((await $.tool.call(edit('src/a.ts', first.agentId))).deny).toBe(undefined)
+  expect(Boolean((await $.tool.call(edit('src/a.ts', second.agentId))).deny)).toBe(true)
+  seen.next = assigned('alpha', ['src/a.ts'], 2)
+  expect(Boolean((await $.tool.call(edit('src/a.ts', first.agentId))).deny)).toBe(true)
+  seen.next = assigned('alpha', ['src/a.ts', 'src/b.ts'])
+  expect(Boolean((await $.tool.call(write('src/b.ts', first.agentId))).deny)).toBe(true)
+  expect(calls).toEqual(['/work/src/b.ts', 'src/a.ts'])
+})
+
+test('E1.85: unreadable or stale grants never reach the tool, including after a completed worker', async ($, on) => {
+  const { seen, agents, calls } = workers(on)
+  const current = assigned('alpha', ['src/a.ts'])
+  const bad = ['{', next(null), assigned('beta', ['src/a.ts']), assigned('alpha', []), assigned('alpha', ['../src/a.ts']), { deny: 'unavailable' }]
+  for (const answer of bad) {
+    seen.next = answer
+    expect(Boolean((await $.agent.spawn(spawn('alpha'))).deny)).toBe(true)
+  }
+  seen.next = current
+  expect(Boolean((await $.agent.spawn(spawn('alpha;private'))).deny)).toBe(true)
+  agents.set('unbound', 'idd-worker')
+  expect(Boolean((await $.tool.call(edit('src/a.ts', 'unbound'))).deny)).toBe(true)
+  const { agentId } = await $.agent.spawn(spawn('alpha'))
+  for (const answer of bad) {
+    seen.next = answer
+    expect(Boolean((await $.tool.call(edit('src/a.ts', agentId))).deny)).toBe(true)
+  }
+  seen.next = current
+  await $.turn.complete({ ...TURN, agentId })
+  expect(Boolean((await $.tool.call(write('src/a.ts', agentId))).deny)).toBe(true)
+  expect(calls).toEqual([])
+})
+
+test('E1.85: the resolved file or parent must still land at the planned name', async ($, on) => {
+  const { seen, files, calls } = workers(on)
+  seen.next = assigned('alpha', ['src/a.ts', 'src/new.ts'])
+  const { agentId } = await $.agent.spawn(spawn('alpha'))
+  files.set('/work/src/a.ts', '/outside/a.ts')
+  files.set('/work/src', '/outside')
+  expect(Boolean((await $.tool.call(edit('src/a.ts', agentId))).deny)).toBe(true)
+  expect(Boolean((await $.tool.call(write('src/new.ts', agentId))).deny)).toBe(true)
+  files.set('/work/src', '/work/src')
+  files.set('/work/src/new.ts', 'denied')
+  expect(Boolean((await $.tool.call(write('src/new.ts', agentId))).deny)).toBe(true)
+  expect(calls).toEqual([])
+})
+
+test('E1.85: a reload uses the session assignment and the current CLI reply, never the prompt as a grant', async ($, on) => {
+  const { seen, calls, agents } = workers(on)
+  agents.set('resumed', 'idd-worker')
+  const { values } = stateWith(on, '/plugins/ospec-workflow')
+  values.set('worker', { change: 'alpha', unit: 1, paths: ['src/a.ts'], cwd: '/work' })
+  seen.next = assigned('alpha', ['src/a.ts'])
+  expect((await $.tool.call(edit('./src/a.ts', 'resumed'))).deny).toBe(undefined)
+  seen.next = assigned('alpha', ['src/b.ts'])
+  expect(Boolean((await $.tool.call(edit('src/a.ts', 'resumed'))).deny)).toBe(true)
+  expect(Boolean((await $.tool.call(write('src/b.ts', 'resumed'))).deny)).toBe(true)
+  expect(calls).toEqual(['./src/a.ts'])
+})
+
+test('E1.85: a worker whose assignment cannot be saved never edits', async ($, on) => {
+  const { seen, calls, agents } = workers(on)
+  on('state.set', { plugin: PLUGIN, key: 'worker' }, () => ({ deny: 'state unavailable' }))
+  seen.next = assigned('alpha', ['src/a.ts'])
+  const result = await $.agent.spawn(spawn('alpha'))
+  expect(result.agentId).toBe('agent-1')
+  agents.clear()
+  expect(Boolean((await $.tool.call(write('src/a.ts', result.agentId))).deny)).toBe(true)
+  expect(Boolean((await $.tool.call(edit('src/a.ts', result.agentId))).deny)).toBe(true)
+  expect(calls).toEqual([])
+})
+
+test('E1.85: a denial below the mod is passed back unchanged', async ($, on) => {
+  on('tool.call', { tool: 'Write' }, () => ({ deny: 'denied by another guard' }))
+  const { seen, calls } = workers(on)
+  seen.next = assigned('alpha', ['src/new.ts'])
+  const result = await $.agent.spawn(spawn('alpha'))
+  expect((await $.tool.call(write('src/new.ts', result.agentId))).deny).toBe('denied by another guard')
+  expect(calls).toEqual([])
+})
+
+test('E1.85: no grant while spawn is pending or when completion beats the spawn reply', async ($, on) => {
+  on('agent.spawn', { subagentType: 'idd-worker' }, async () => {
+    await $.tool.call(edit('src/a.ts', 'early'))
+    await $.tool.call(write('src/a.ts', 'early'))
+    await $.turn.complete({ ...TURN, agentId: 'early' })
+    return { agentId: 'early', model: 'test' }
+  })
+  const { seen, calls } = workers(on)
+  seen.next = assigned('alpha', ['src/a.ts'])
+  expect((await $.agent.spawn(spawn('alpha', 'idd-worker'))).agentId).toBe('early')
+  await $.tool.call(edit('src/a.ts', 'early'))
+  await $.tool.call(write('src/a.ts', 'early'))
+  expect(calls).toEqual([])
+})
+
+test('E1.85: a failed retirement write never reopens a completed worker or stops its peer', async ($, on) => {
+  on('state.set', { plugin: PLUGIN, key: 'worker' }, ($, e, next) => e.value === null ? { deny: 'unavailable' } : next(e))
+  const { seen, calls } = workers(on)
+  seen.next = assigned('alpha', ['src/a.ts'])
+  const first = await $.agent.spawn(spawn('alpha'))
+  const peer = await $.agent.spawn(spawn('alpha'))
+  await $.turn.complete({ ...TURN, agentId: first.agentId })
+  await $.tool.call(edit('src/a.ts', first.agentId))
+  await $.tool.call(write('src/a.ts', first.agentId))
+  await $.tool.call(edit('src/a.ts', peer.agentId))
+  expect(calls).toEqual(['src/a.ts'])
+})

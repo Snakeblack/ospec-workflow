@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Limitar en Claude Code las ediciones y órdenes del worker IDD a su unidad y a su función (E1.85) (claude-mod-edit-surface)
+
 ### Changed
 - Registrar la certificación de E1.210, E1.211 y E1.212 con las evidencias nativas de la entrega (cierre-certificacion-multiplataforma)
 

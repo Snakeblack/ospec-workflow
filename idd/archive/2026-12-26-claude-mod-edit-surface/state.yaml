@@ -1,0 +1,815 @@
+{
+  "schema": "idd-state/v1",
+  "change": "claude-mod-edit-surface",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa E1.85 claude-mod-edit-surface completo para Claude Code, incluidos los límites del worker de la auditoría y conservar la comprobación final del CLI. Usa TMPDIR=/tmp en las pruebas, el directorio temporal predeterminado contiene .git. Sigue la ficha de docs/roadmaps/harness-evolution.md, verifica los criterios, actualiza el roadmap y cierra con IDD. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No actualices ni reinstales el plugin ni el marketplace local, tampoco modifiques la configuración de hooks local. No toques versiones ni publiques.",
+    "requested_at": "2026-12-26T12:16:24.182Z",
+    "kind": "feature",
+    "summary": "Limitar en Claude Code las ediciones y órdenes del worker IDD a su unidad y a su función (E1.85)",
+    "acceptance": "El mod asocia cada idd-worker a las rutas exactas de su unidad y deniega Edit y Write fuera de ellas o ante un fallo. PreToolUse de Claude en Go y Node impide al worker resolver gates, cerrar, revisar, abandonar, hacer commit, push o gh pr sin restringir al hilo principal ni a otros agentes. Sin mod y tras escrituras por Bash el CLI sigue rechazando el diff ajeno y conserva los archivos. Pruebas con TMPDIR=/tmp y roadmap actualizado."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 1874,
+          "sha256": "b3817807a6895bf2b571b9fe6fb336350ee29396b4279a42db25fdfe2a12ea33"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "path",
+          "path": "openspec/specs/idd/spec.md",
+          "line": 5499,
+          "sha256": "16aa44d452a9c8a9150b4f778984acc23ff03b6b4ecab43588006efe3979e8a6"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "¿Cómo debe mantener el mod la asignación del worker entre su arranque, una recarga y el fin de su unidad?"
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué debe indicar una denegación del worker?"
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "path",
+          "path": "docs/roadmaps/harness-evolution.md",
+          "line": 1872,
+          "sha256": "df2eb41fa18c54d23cf86feed7e765d83baa4486ef802a896a7e675b20f8f8ab"
+        }
+      },
+      {
+        "category": "scope",
+        "question": "Además de las siete órdenes de la ficha, ¿qué otros límites explícitos del worker debe aplicar el hook de Claude?"
+      }
+    ],
+    "components": [
+      "hooks"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/pretooluse_test.go",
+      "internal/testdata/worker-commands/cases.json",
+      "mods/claude/ospec-workflow-mod/hooks/register.ts",
+      "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+      "mods/claude/ospec-workflow-mod/types/index.d.ts",
+      "openspec/specs/hooks/spec.md",
+      "openspec/specs/install/spec.md",
+      "scripts/hooks/lib/shell-file-access.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/pre-tool-use.test.js",
+      "scripts/ospec.lifecycle.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Prior decision (memory): E1.80: pruebas en vivo de los mods de Claude Code (2.1.200 a 2.1.346) -> docs/target-capabilities.md: current. En 2.1.346, cada subagente en segundo plano conservó su agentId y el hilo principal carecía de él.",
+      "Aplicar en Claude el mismo veto en PreToolUse nativo y en su respaldo Node, antes de los avisos. Reutilizar el análisis de órdenes del guard y compartir casos de prueba para distinguir órdenes de argumentos de texto.",
+      "Mantener la identidad y el fin del turno del worker en memoria además de la asignación de sesión. Denegar mientras no se pueda confirmar el permiso, incluso si termina antes de que se guarde o falla la escritura. Al recargar, comprobar que el worker sigue activo."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1742
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/pre-tool-use.js and 1 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1742
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0003, 0014",
+      "source": "declaration",
+      "recorded_turn": 1742
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1742
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI sigue calculando las rutas y comparando el árbol real. El mod consume next y no modifica la decisión de retorno."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "El mod deniega las ediciones del worker que no pueda verificar y el hook mantiene los vetos en bypass."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El mod usa la API local del host y ambos hooks reutilizan los analizadores sin añadir dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "conforms",
+      "reason": "El CLI decide la delegación y la unidad. Las decisiones y la entrega siguen a cargo del hilo principal."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Bloquear en el hook del mod ante fallos de lectura o rutas sin verificar y denegar las órdenes reservadas al hilo principal en los dos runtimes."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El CLI conserva next, check y record worker-return sin cambios. En scripts/ospec.lifecycle.test.js pasaron los dos escenarios REQ-idd-034 y E1.85 con escritura externa real. El mod toma worker.paths de next y no duplica el cálculo de las unidades.",
+      "recorded_at": "2026-12-26T12:33:41.559Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo debe mantener el mod la asignación del worker entre su arranque, una recarga y el fin de su unidad?",
+          "options": [
+            {
+              "label": "Por agentId en la sesión, revalidando la unidad activa con el CLI antes de editar",
+              "why": "evita heredar permisos de otra unidad o de un worker que ya terminó."
+            },
+            {
+              "label": "Solo en memoria hasta la recarga, deteniendo entonces las ediciones del worker hasta relanzarlo",
+              "why": "reduce el estado guardado a costa de interrumpir trabajo activo."
+            }
+          ]
+        },
+        {
+          "question": "¿Qué debe indicar una denegación del worker?",
+          "options": [
+            {
+              "label": "Motivo breve y siguiente paso sin copiar la orden ni el contenido",
+              "why": "permite corregir la ruta o devolver el control al hilo principal sin revelar datos."
+            },
+            {
+              "label": "Mensaje fijo de operación no permitida",
+              "why": "minimiza la información expuesta pero dificulta el diagnóstico."
+            }
+          ]
+        },
+        {
+          "question": "Además de las siete órdenes de la ficha, ¿qué otros límites explícitos del worker debe aplicar el hook de Claude?",
+          "options": [
+            {
+              "label": "Cubrir también check --close, worker-start, worker-return y lanzar subagentes",
+              "why": "impide que el worker cierre por otra vía, cambie su asignación o delegue lo que tiene prohibido."
+            },
+            {
+              "label": "Cubrir las siete órdenes y el cierre por check --close",
+              "why": "reduce el alcance del hook y deja la gestión de la unidad y la delegación a las instrucciones."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1742,
+      "recommendations": [
+        {
+          "question": "¿Cómo debe mantener el mod la asignación del worker entre su arranque, una recarga y el fin de su unidad?",
+          "answer": "Por agentId en la sesión, revalidando la unidad activa con el CLI antes de editar: evita heredar permisos de otra unidad o de un worker que ya terminó."
+        },
+        {
+          "question": "¿Qué debe indicar una denegación del worker?",
+          "answer": "Motivo breve y siguiente paso sin copiar la orden ni el contenido: permite corregir la ruta o devolver el control al hilo principal sin revelar datos."
+        },
+        {
+          "question": "Además de las siete órdenes de la ficha, ¿qué otros límites explícitos del worker debe aplicar el hook de Claude?",
+          "answer": "Cubrir también check --close, worker-start, worker-return y lanzar subagentes: impide que el worker cierre por otra vía, cambie su asignación o delegue lo que tiene prohibido."
+        }
+      ],
+      "answer": "¿Cómo debe mantener el mod la asignación del worker entre su arranque, una recarga y el fin de su unidad? → Por agentId en la sesión, revalidando la unidad activa con el CLI antes de editar: evita heredar permisos de otra unidad o de un worker que ya terminó.\n¿Qué debe indicar una denegación del worker? → Motivo breve y siguiente paso sin copiar la orden ni el contenido: permite corregir la ruta o devolver el control al hilo principal sin revelar datos.\nAdemás de las siete órdenes de la ficha, ¿qué otros límites explícitos del worker debe aplicar el hook de Claude? → Cubrir también check --close, worker-start, worker-return y lanzar subagentes: impide que el worker cierre por otra vía, cambie su asignación o delegue lo que tiene prohibido.",
+      "source": "delegated",
+      "run": "auto-20261226-121353",
+      "resolved_at": "2026-12-26T12:19:50.482Z",
+      "resolved_turn": 1746
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La revisión automática de permisos bloqueó review-trust antes del lanzamiento (permission-denied). ¿Autorizas expresamente que la revisión de solo lectura de E1.85 pueda enviar contenido privado de los 16 archivos de la solicitud al proveedor externo de Codex?",
+      "options": [
+        {
+          "question": "La revisión automática de permisos bloqueó review-trust antes del lanzamiento (permission-denied). ¿Autorizas expresamente que la revisión de solo lectura de E1.85 pueda enviar contenido privado de los 16 archivos de la solicitud al proveedor externo de Codex?",
+          "options": [
+            {
+              "label": "Autorizar la revisión de E1.85",
+              "why": "permite comprobar los permisos y continuar el cierre cuando el host autorice el primer lanzamiento de la solicitud pendiente."
+            },
+            {
+              "label": "Mantener el bloqueo",
+              "why": "evita ese envío y conserva el cambio abierto con las pruebas ya registradas."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1746,
+      "answer": "autorizo",
+      "source": "user",
+      "resolved_at": "2026-12-26T13:11:44.328Z",
+      "resolved_turn": 1749
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T12:36:25.702Z",
+      "detail": {
+        "tree": "sha256:9b6b4b7dbf3998f914c90a4d84e35d0d3a6a732637eedd888485224b1e6ae799",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-26T12:36:25.702Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0014 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:9b6b4b7dbf3998f914c90a4d84e35d0d3a6a732637eedd888485224b1e6ae799",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-26T13:25:00.127Z",
+      "detail": {
+        "lineage_id": "sha256:7c47de18bf0d87e4901c00b39d459714bb9a0fd8b45439ef80df4dcb50181d89",
+        "candidate_id": "sha256:0a5a6bc08558f7afa1caa52169f1c8d327dbd679cc286981051d7a7d1c8bb5b8",
+        "candidate_tree": "6597d8f0261eafb7822dff2533df00c2683cf1fe",
+        "findings_digest": "sha256:3f60f71478b0616651a3ba9ff78c5a82dd2466fafb15d164beb0d272e077b1b4",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T13:27:34.660Z",
+      "detail": {
+        "tree": "sha256:97e3f80ca697ac03a029b4b697001dff7f2bf687c58a3a21259a80aee8c1eace",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-26T13:27:34.660Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0014 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:97e3f80ca697ac03a029b4b697001dff7f2bf687c58a3a21259a80aee8c1eace",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-26T13:27:45.087Z"
+    }
+  ],
+  "base": "37de55e4da4f6002478365330b38a78ccef4cb00",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7846c5c1b76e2a37085cf70099e51a277c840006d195f57512a0ef9b326f4b8a",
+      "tree": "sha256:9b6b4b7dbf3998f914c90a4d84e35d0d3a6a732637eedd888485224b1e6ae799",
+      "recorded_at": "2026-12-26T12:36:25.702Z",
+      "tests": 5791,
+      "tests_passed": 5780,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c9c04f3d55ed4bc4d678388b5f97d74b1353ccbd7f0ace0021d98f7bfdd9105f",
+      "tree": "sha256:9b6b4b7dbf3998f914c90a4d84e35d0d3a6a732637eedd888485224b1e6ae799",
+      "recorded_at": "2026-12-26T12:36:25.702Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:9b6b4b7dbf3998f914c90a4d84e35d0d3a6a732637eedd888485224b1e6ae799",
+      "recorded_at": "2026-12-26T12:36:25.702Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5b2909b204e5568fa60199016f079fd6e9a051e71e7e64a598a47acfd6a65811",
+      "tree": "sha256:9b6b4b7dbf3998f914c90a4d84e35d0d3a6a732637eedd888485224b1e6ae799",
+      "recorded_at": "2026-12-26T12:36:25.702Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7e39c94918684e70a71f122fc4c8be279efc0c5fa08d7a32033f7cc7c0ad0413",
+      "tree": "sha256:9b6b4b7dbf3998f914c90a4d84e35d0d3a6a732637eedd888485224b1e6ae799",
+      "recorded_at": "2026-12-26T12:36:25.702Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0681dde1a2234817c1264088f0bd71341a212bced11ae7902710d1af74bf9980",
+      "tree": "sha256:9b6b4b7dbf3998f914c90a4d84e35d0d3a6a732637eedd888485224b1e6ae799",
+      "recorded_at": "2026-12-26T12:36:25.702Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d748557cce74a815a2b3021c9963182ea8d6d508208d94f3ad38c9ab4942ba5c",
+      "tree": "sha256:97e3f80ca697ac03a029b4b697001dff7f2bf687c58a3a21259a80aee8c1eace",
+      "recorded_at": "2026-12-26T13:27:34.660Z",
+      "tests": 5791,
+      "tests_passed": 5780,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0e0a0d5cd61eaa9521daa4dd034a7b57f7a752a2c2670255789475556155dcdb",
+      "tree": "sha256:97e3f80ca697ac03a029b4b697001dff7f2bf687c58a3a21259a80aee8c1eace",
+      "recorded_at": "2026-12-26T13:27:34.660Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:97e3f80ca697ac03a029b4b697001dff7f2bf687c58a3a21259a80aee8c1eace",
+      "recorded_at": "2026-12-26T13:27:34.660Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8d65cf53997ea1bfe3b9e6bded286e23ff25be3311ba168428291f2ada3ca2cf",
+      "tree": "sha256:97e3f80ca697ac03a029b4b697001dff7f2bf687c58a3a21259a80aee8c1eace",
+      "recorded_at": "2026-12-26T13:27:34.660Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:be9e688bf652cd6ddc66b9df8b4084c1c56eeab341f89fff0c2d5217748017ce",
+      "tree": "sha256:97e3f80ca697ac03a029b4b697001dff7f2bf687c58a3a21259a80aee8c1eace",
+      "recorded_at": "2026-12-26T13:27:34.660Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:23b7809170065416ee6144dcaf18f365a35a346cdf8ba63185e5126362b6b5d9",
+      "tree": "sha256:97e3f80ca697ac03a029b4b697001dff7f2bf687c58a3a21259a80aee8c1eace",
+      "recorded_at": "2026-12-26T13:27:34.660Z",
+      "tests": 108,
+      "tests_passed": 108,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:7c47de18bf0d87e4901c00b39d459714bb9a0fd8b45439ef80df4dcb50181d89",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "c889594c42233b7e6e3d78cef4aff6b8e36bb803",
+          "candidate_tree": "ecdc852566fcfc75eb54bdeae94ee4c691923c3f",
+          "paths": [
+            "docs/plugin-installation.es.md",
+            "docs/plugin-installation.md",
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/pretooluse_test.go",
+            "internal/testdata/worker-commands/cases.json",
+            "mods/claude/ospec-workflow-mod/hooks/register.ts",
+            "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+            "mods/claude/ospec-workflow-mod/types/index.d.ts",
+            "openspec/specs/hooks/spec.md",
+            "openspec/specs/install/spec.md",
+            "scripts/hooks/lib/shell-file-access.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js",
+            "scripts/ospec.lifecycle.test.js"
+          ],
+          "diff_hash": "sha256:99eee9725c8b20ee9e026cc6128d9d461330fabe9117082fb7f28df2fd9dfede",
+          "paths_digest": "sha256:871f685ef6c72464f62c8a1cee0a560c78396378edcceea63018b219a4eb6439",
+          "authored_lines": 683,
+          "original_changed_lines": 696
+        },
+        "candidate_id": "sha256:5bba5bf4b28a3cc5c3c24767b8ee49ba2a61bd84e6e02cfb6b79df3e0b072fcc",
+        "paths": [
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/testdata/worker-commands/cases.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "mods/claude/ospec-workflow-mod/types/index.d.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/hooks/lib/shell-file-access.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/ospec.lifecycle.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "ecdc852566fcfc75eb54bdeae94ee4c691923c3f",
+        "original_changed_lines": 696,
+        "authored_lines": 683
+      },
+      "current_candidate_id": "sha256:0a5a6bc08558f7afa1caa52169f1c8d327dbd679cc286981051d7a7d1c8bb5b8",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "c889594c42233b7e6e3d78cef4aff6b8e36bb803",
+        "candidate_tree": "6597d8f0261eafb7822dff2533df00c2683cf1fe",
+        "paths": [
+          "docs/plugin-installation.es.md",
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/pretooluse_test.go",
+          "internal/testdata/worker-commands/cases.json",
+          "mods/claude/ospec-workflow-mod/hooks/register.ts",
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+          "mods/claude/ospec-workflow-mod/types/index.d.ts",
+          "openspec/specs/hooks/spec.md",
+          "openspec/specs/install/spec.md",
+          "scripts/hooks/lib/shell-file-access.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js",
+          "scripts/ospec.lifecycle.test.js"
+        ],
+        "diff_hash": "sha256:5d088a8da1edd5f14fed278ad98046ae4fc667500ebbaae66d0d2e691ed0dd6e",
+        "paths_digest": "sha256:871f685ef6c72464f62c8a1cee0a560c78396378edcceea63018b219a4eb6439",
+        "authored_lines": 683,
+        "original_changed_lines": 696
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "claude-mod-edit-surface:lens-start:1:0",
+          "result_digest": "sha256:6e038883f9e843416b85716db5a3a521dd37f5950e3a4965f616c935b636d5d8",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "register.ts:732-744 passes Edit and Write to the underlying tool when the assignment is missing and agent.list has no matching entry. A worker whose grant failed to persist or whose call races registration can therefore receive unrestricted editing if its identity is also absent from that snapshot. The registration catch does not cover this successful lookup with no match.",
+                "acceptance_criteria": "For a known worker whose assignment cannot be saved or is still pending, Edit and Write must never reach the underlying tool even when the agent-list snapshot omits its ID. Verify that main-thread calls and positively identified unrelated agents retain their existing permissions.",
+                "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:744"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "register.ts:802-808 relies entirely on a successful conditional state write to retire a completed worker. A refused write leaves the old grant usable at lines 739-747 while the CLI still reports the unit active. Completion before the spawn handler saves its grant also leaves no retirement marker, allowing the late save at line 733 to restore authority.",
+                "acceptance_criteria": "After turn.complete, subsequent Edit and Write calls for that worker must be denied even when the CLI still reports the original unit, retirement persistence fails, or the spawn result arrives after completion. A different active worker must remain unaffected.",
+                "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:806"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "Both worker command readers compare shell words before fully applying POSIX literal quoting. scripts/hooks/lib/shell-file-access.js:104-112 preserves an unquoted backslash before ordinary letters, while Bash removes that quoting character. The exact comparisons at pre-tool-use.js:635-664 and pretooluse.go:848-905 consequently miss reserved literal program or subcommand words written with that quoting.",
+                "acceptance_criteria": "The shared Go and Node cases must demonstrate equivalent denial for reserved literal program and subcommand words expressed through ordinary POSIX quoting forms, including unquoted escaped letters, while retaining legitimate quoted text, Windows paths and the existing main-thread behavior.",
+                "location": "scripts/hooks/pre-tool-use.js:671"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "pre-tool-use.js:628-647 and pretooluse.go:840-871 do not inspect literal commands dispatched by find's execution actions. The walker reports find as the program, and the reserved-command checks return false without visiting its executable operands. This leaves main-thread operations reachable through a literal command wrapper already recognized elsewhere in the guard.",
+                "acceptance_criteria": "Both hook implementations must deny literal reserved operations supplied as executable operands of find execution actions for either worker type, including in bypass and automatic modes. Ordinary find searches, literal search text and unaffected agent types must retain normal policy.",
+                "location": "scripts/hooks/pre-tool-use.js:628"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "pre-tool-use.js:628-633 and pretooluse.go:840-847 select the first recognized program name anywhere in the arguments of xargs, stdbuf or ionice. This treats ordinary text operands as executable programs and can select an option value instead of the actual executable.",
+                "acceptance_criteria": "Shared cases must distinguish an actual reserved executable from the same words supplied as data to a harmless wrapped program and from program-like wrapper option values. Go and Node must agree on each decision."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "claude-mod-edit-surface:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-a84c58c1376f73b1",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "register.ts:732-744 passes Edit and Write to the underlying tool when the assignment is missing and agent.list has no matching entry. A worker whose grant failed to persist or whose call races registration can therefore receive unrestricted editing if its identity is also absent from that snapshot. The registration catch does not cover this successful lookup with no match.",
+          "acceptance_criteria": "For a known worker whose assignment cannot be saved or is still pending, Edit and Write must never reach the underlying tool even when the agent-list snapshot omits its ID. Verify that main-thread calls and positively identified unrelated agents retain their existing permissions.",
+          "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:744",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-2bb4702a74fb9d35",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "register.ts:802-808 relies entirely on a successful conditional state write to retire a completed worker. A refused write leaves the old grant usable at lines 739-747 while the CLI still reports the unit active. Completion before the spawn handler saves its grant also leaves no retirement marker, allowing the late save at line 733 to restore authority.",
+          "acceptance_criteria": "After turn.complete, subsequent Edit and Write calls for that worker must be denied even when the CLI still reports the original unit, retirement persistence fails, or the spawn result arrives after completion. A different active worker must remain unaffected.",
+          "location": "mods/claude/ospec-workflow-mod/hooks/register.ts:806",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-f75aa2786cb2d343",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "Both worker command readers compare shell words before fully applying POSIX literal quoting. scripts/hooks/lib/shell-file-access.js:104-112 preserves an unquoted backslash before ordinary letters, while Bash removes that quoting character. The exact comparisons at pre-tool-use.js:635-664 and pretooluse.go:848-905 consequently miss reserved literal program or subcommand words written with that quoting.",
+          "acceptance_criteria": "The shared Go and Node cases must demonstrate equivalent denial for reserved literal program and subcommand words expressed through ordinary POSIX quoting forms, including unquoted escaped letters, while retaining legitimate quoted text, Windows paths and the existing main-thread behavior.",
+          "location": "scripts/hooks/pre-tool-use.js:671",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-eb77669efd425188",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "pre-tool-use.js:628-647 and pretooluse.go:840-871 do not inspect literal commands dispatched by find's execution actions. The walker reports find as the program, and the reserved-command checks return false without visiting its executable operands. This leaves main-thread operations reachable through a literal command wrapper already recognized elsewhere in the guard.",
+          "acceptance_criteria": "Both hook implementations must deny literal reserved operations supplied as executable operands of find execution actions for either worker type, including in bypass and automatic modes. Ordinary find searches, literal search text and unaffected agent types must retain normal policy.",
+          "location": "scripts/hooks/pre-tool-use.js:628",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-22990d0c8f1f7140",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "pre-tool-use.js:628-633 and pretooluse.go:840-847 select the first recognized program name anywhere in the arguments of xargs, stdbuf or ionice. This treats ordinary text operands as executable programs and can select an option value instead of the actual executable.",
+          "acceptance_criteria": "Shared cases must distinguish an actual reserved executable from the same words supplied as data to a harmless wrapped program and from program-like wrapper option values. Go and Node must agree on each decision.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:3f60f71478b0616651a3ba9ff78c5a82dd2466fafb15d164beb0d272e077b1b4",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 199,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "claude-mod-edit-surface:correction-start:1:3",
+          "finding_ids": [
+            "F-2bb4702a74fb9d35",
+            "F-a84c58c1376f73b1",
+            "F-eb77669efd425188",
+            "F-f75aa2786cb2d343"
+          ],
+          "paths": [
+            "internal/hooks/pretooluse.go",
+            "internal/testdata/worker-commands/cases.json",
+            "mods/claude/ospec-workflow-mod/hooks/register.ts",
+            "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+            "scripts/hooks/pre-tool-use.js"
+          ],
+          "base_candidate_id": "sha256:5bba5bf4b28a3cc5c3c24767b8ee49ba2a61bd84e6e02cfb6b79df3e0b072fcc",
+          "forecast_lines": 199,
+          "record_request_id": "claude-mod-edit-surface:correction-record:1:4",
+          "actual_changed_lines": 199,
+          "corrected_candidate_id": "sha256:0a5a6bc08558f7afa1caa52169f1c8d327dbd679cc286981051d7a7d1c8bb5b8",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "claude-mod-edit-surface:validation:1:5",
+          "request_digest": "sha256:ee59b3103cd42d8f9f29223f2802abbaf08f357b7a2bb4f57ee914203872fe61",
+          "outcomes": [
+            {
+              "id": "F-a84c58c1376f73b1",
+              "status": "resolved"
+            },
+            {
+              "id": "F-2bb4702a74fb9d35",
+              "status": "resolved"
+            },
+            {
+              "id": "F-f75aa2786cb2d343",
+              "status": "resolved"
+            },
+            {
+              "id": "F-eb77669efd425188",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "The spawn counter and worker identity set deny pending and unsaved assignments even with an empty agent snapshot. Assertions verify zero underlying calls and preserve main-thread and unrelated-agent permissions.",
+              "Completion records retirement before asynchronous persistence. The spawn handler checks retirement before saving, and tool calls recheck it after assignment validation. Assertions cover early completion, failed retirement and an unaffected active peer.",
+              "Supplied claude plugin test results report 89 passes and zero failures, including all three previously failing lifecycle cases.",
+              "Both command readers preserve the original command and additionally inspect POSIX unquoted escapes. Shared cases cover escaped program and subcommand letters, mixed quoting, quoted literal text and Windows executable paths. Supplied Node and Go results report 51 denial and 27 passing cases.",
+              "Both hooks inspect find execution operands with preserved argument boundaries and skip literal search operands. Worker denials precede permission-mode handling. Supplied simulations report all 20 calls denied across both implementations and worker types with bypassPermissions and automatic mode enabled."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(claude): limitar las ediciones y órdenes del worker IDD",
+    "body": "El worker podía escribir fuera de su unidad hasta el control de retorno y asumir tareas de la sesión principal. El mod comprueba la asignación del CLI antes de editar. PreToolUse reserva las decisiones y la entrega al hilo principal en Go y Node. Las pruebas conservan la comprobación del diff incluso sin mod."
+  },
+  "closed_at": "2026-12-26T13:27:45.087Z"
+}

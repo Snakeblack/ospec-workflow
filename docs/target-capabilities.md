@@ -281,8 +281,13 @@ Las cuatro últimas filas se probaron en una sesión interactiva conducida con t
 - El hilo principal no trae `agentId` en `tool.call`: E1.85 solo puede asociar una superficie a los subagentes, y el hilo principal queda con la comprobación del diff.
 - Desde E1.174 el diálogo requiere [vincular una sesión aislada en Linux](plugin-installation.es.md#mod-opcional-de-claude-code-ospec-workflow-mod). El CLI contrasta el identificador de montaje del descriptor con las opciones del montaje y comprueba la firma. Los demás entornos mantienen la pregunta en el chat.
 - E1.82 puede dar `user-dialog` a una respuesta del diálogo. Las `answers` que escribe el modelo no se saltan el diálogo, y el resultado trae las del usuario. Un resultado con `afkTimeoutMs` no es del usuario. `$.ui.ask` no se resuelve por inactividad.
-- E1.85 puede asociar la superficie de cada subagente, también en segundo plano, por el `agentId` de su `agent.spawn`.
 - Un proceso largo del mod (E1.86, E1.87) va con `$.process.spawn`, que no tiene el tope de 10 minutos de `$.process.run`.
+
+**E1.85 · Permisos de edición y órdenes del worker.** El mod lee `worker.paths` de `ospec next --change <id> --json`. El encargo lleva el identificador del cambio, solo o en la forma `Build the IDD change <id>`. El mod guarda la unidad por `agentId` en la sesión. Al recibir `Edit` o `Write` comprueba el directorio, la unidad vigente y la ruta exacta, incluida la ruta real del archivo o del directorio existente más próximo si va a crearlo. Una recarga conserva la asignación y `turn.complete` la retira. Los dos hooks deniegan ante un error previo a la ejecución mediante `.catch`.
+
+[Claude Code documenta](https://code.claude.com/docs/en/hooks#common-input-fields) los campos `agent_id` y `agent_type` de las llamadas de subagentes a `PreToolUse`. El hook del plugin principal usa el tipo exacto `idd-worker` u `ospec-workflow:idd-worker`. En Go y Node deniega resolver gates, gestionar la unidad, revisar, cerrar, abandonar, lanzar otros agentes, hacer commit, empujar y usar `gh pr`. Sin el tipo, la restricción por rol no se aplica. El análisis cubre órdenes literales y tiene los límites del [corpus de pruebas](../internal/testdata/worker-commands/cases.json). Un script o Bash puede escribir fuera de la unidad. El CLI sigue comparando el árbol real en los siete hosts.
+
+Comprobado con el motor de pruebas de Claude Code 2.1.353 en Linux, con eventos de prueba y respuestas simuladas del CLI y del sistema de archivos. Las pruebas de Go y Node inyectan el tipo de agente. La prueba de retorno sin mod ejecuta una escritura por shell y el CLI reales. Queda sin verificar en vivo la recepción del tipo en una sesión interactiva con este worker.
 
 Pruebas en vivo de E1.81, del 2026-12-17 en Linux x64, con `claude -p`, Haiku y el mod cargado con `--plugin-dir`:
 

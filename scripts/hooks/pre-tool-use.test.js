@@ -2308,3 +2308,29 @@ test("E1.173: git status must finish before the launcher deadline", () => {
   });
   assert.ok(timeout > 0 && timeout < 4000, String(timeout));
 });
+
+test("E1.85: only Claude's IDD worker is denied the main thread's operations", () => {
+  const cases = require("../../internal/testdata/worker-commands/cases.json");
+  const check = (agent_type, command, tool_name = "Bash", permission_mode = "default") =>
+    evaluateToolUse({ agent_type, tool_name, permission_mode, tool_input: typeof command === "string" ? { command } : command })?.hookSpecificOutput;
+  withEnvVars({ CLAUDE_PLUGIN_ROOT: "/plugin", OSPEC_TARGET: undefined, DISABLE_AGENT_SHIELD: "true", DISABLE_GIT_COLLABORATION_GUARD: "true", DISABLE_SPEC_DRIFT_GUARD: "true" }, () => {
+    for (const worker of ["idd-worker", "ospec-workflow:idd-worker"]) {
+      for (const command of cases.deny) {
+        const out = check(worker, command);
+        assert.equal(out?.permissionDecision, "deny", command);
+        assert.match(out.permissionDecisionReason, /idd-worker/);
+        assert.doesNotMatch(out.permissionDecisionReason, /private/);
+      }
+      for (const command of cases.pass) assert.notEqual(check(worker, command)?.permissionDecision, "deny", command);
+      for (const tool of ["Agent", "Task", "Workflow"]) assert.equal(check(worker, {}, tool)?.permissionDecision, "deny", tool);
+      assert.equal(check(worker, { commands: ["git status", { command: "git push" }] }, "Bash", "bypassPermissions").permissionDecision, "deny");
+    }
+    for (const agent of [undefined, "other:idd-worker", "idd-worker-extra", "review-trust"]) {
+      for (const command of cases.deny) assert.notEqual(check(agent, command)?.permissionDecision, "deny", command);
+      assert.equal(check(agent, {}, "Agent"), undefined);
+    }
+    withEnvVars({ OSPEC_TARGET: "codex" }, () => assert.equal(check("idd-worker", "ospec close"), undefined));
+    withEnvVars({ OSPEC_TARGET: "claude", OSPEC_AUTO_SESSION: os.tmpdir() }, () =>
+      assert.equal(check("idd-worker", "ospec close", "Bash", "bypassPermissions").permissionDecision, "deny"));
+  });
+});
