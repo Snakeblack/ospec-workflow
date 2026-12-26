@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.231.0] - 2026-12-26
+
 ### Added
-- Verificar NTFS, ReFS y WSL2 en GitHub Actions cada semana y bajo demanda (windows-filesystems-wsl)
+- **Pruebas nativas de Windows** (E1.212). GitHub Actions comprueba semanalmente y bajo demanda los bloqueos y reemplazos concurrentes en NTFS y ReFS y la selección del ejecutable nativo en WSL2. El informe identifica los volúmenes y distingue un fallo de un entorno no disponible.
+
+**Verificación directa**: `node scripts/check.js` (5771 tests pasando, 0 fallos y 11 omitidos). Compatibilidad con 106 pruebas correctas y 7 omitidas. La acreditación nativa requiere el informe del nuevo flujo.
 
 ## [2.230.0] - 2026-12-26
 
