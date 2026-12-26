@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.229.0, 2026-12-26.
+> **Versión de referencia:** v2.230.0, 2026-12-26.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -3474,7 +3474,7 @@ La [PR #724](https://github.com/Snakeblack/ospec-workflow/pull/724) ya comprueba
 en Windows termina un descendiente real. La búsqueda en WSL usa un sistema de archivos simulado.
 Además, la [prueba de instalación de Codex](../../scripts/configure/codex-marketplace-smoke.js)
 construye su propio catálogo y [Publish Marketplace](../../.github/workflows/publish-marketplace.yml)
-vuelve a empaquetarlo después de la validación. Quedan tres entregas en el bloque C.
+ensaya ambos clientes con el paquete que publicará.
 
 ### E1.210 — `platform-test-coverage`
 
@@ -3496,13 +3496,12 @@ un CLI real. Registrar sistema, arquitectura, destino, caso, resultado y motivo 
 debe fallar e identificar el caso o trabajo ausente. La omisión de ese caso en macOS y Linux es válida.
 Con el caso restaurado, el informe enlaza a su ejecución real.
 
-**Implementado, pendiente de CI nativa.** El [informe](../../scripts/ci/platform-coverage.js) reúne los
+**Entregado y validado en las PR #726 y #727.** El [informe](../../scripts/ci/platform-coverage.js) reúne los
 resultados de Linux, las tres particiones de macOS y las cuatro de Windows. Cada trabajo de Go
 comprueba las rutas nativas y la escritura atómica. El [banco de resiliencia](../../scripts/evals/resilience/resilience.test.js)
 simula los siete destinos, VS Code solo en modo interactivo. Las pruebas con CLI real cubren Claude y Codex.
 El `PATH` usa un sistema de archivos simulado. WSL2 corresponde a E1.212. La [contraprueba](../../scripts/ci/platform-coverage.test.js)
-inyecta ambos fallos por separado en copias temporales y comprueba la restauración. Queda verificar
-en la PR los resultados nativos, sus enlaces y la contraprueba con los informes reales. Sigue E1.85.
+inyecta ambos fallos por separado en copias temporales y comprueba la restauración.
 
 ### E1.211 — `marketplace-artifact-verification`
 
@@ -3523,6 +3522,11 @@ actuales del mismo commit, exige un informe por sistema para esa misma huella y 
 sin reconstruirlo. Un ensayo con un paquete alterado, un informe ausente o una instalación fallida
 debe dejar `release` intacta. En el ensayo correcto coinciden rutas, contenido y modos ejecutables
 del árbol publicado y del verificado. La protección de ramas y la firma siguen en E1.28 y E1.89.
+
+**Implementado, pendiente del ensayo nativo y la publicación.** Las PR que cambian la versión de
+`package.json` ensayan [el mismo paquete](../../scripts/ci/marketplace-artifact.js) hasta preparar
+el commit sin publicarlo. Queda comprobar en CI los tres informes y, tras la entrega, el árbol
+de `release`. Sigue E1.85.
 
 ### E1.212 — `windows-filesystems-wsl`
 

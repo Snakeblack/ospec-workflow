@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.230.0] - 2026-12-26
+
+### Added
+- **Verificación del paquete de Marketplace** (E1.211). Cada PR de versión ensaya la instalación, actualización y desinstalación de Claude y Codex en Linux, Windows y macOS. Los tres trabajos verifican la misma copia del paquete y su SHA-256.
+- **Publicación**. Solo el trabajo final puede actualizar `release`. Recibe el árbol preparado tras cotejar los tres informes con el commit, la huella y los modos de los archivos.
+
+**Verificación directa**: `node scripts/check.js` (5769 tests pasando, 0 fallos y 11 omitidos). Pasaron 33 pruebas de compatibilidad, `actionlint` y el ensayo de actualización en Linux con 2.228.3 y 2.229.0.
+
 ## [2.229.0] - 2026-12-26
 
 ### Added

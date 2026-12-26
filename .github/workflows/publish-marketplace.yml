@@ -17,24 +17,33 @@ on:
   release:
     types: [released]
   workflow_dispatch:
+  pull_request:
+    paths: [package.json]
 
-# Needs write to push the release branch and read to inspect Validate Harness.
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 concurrency:
-  group: publish-marketplace
+  group: publish-marketplace-${{ github.event_name == 'pull_request' && github.ref || 'delivery' }}
   cancel-in-progress: true
 
 jobs:
-  publish:
-    name: Build and publish marketplace
+  preflight:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      skip: ${{ steps.version.outputs.skip }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with: {fetch-depth: 2, persist-credentials: false}
+
+      - id: version
+        if: github.event_name == 'pull_request'
+        run: |
+          base=$(git show HEAD^1:package.json | jq -er .version)
+          if [[ "$base" == "$(jq -er .version package.json)" ]]; then echo skip=true >> "$GITHUB_OUTPUT"; fi
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -42,12 +51,24 @@ jobs:
           node-version: 22
 
       - name: Wait for Validate Harness and Build ospec-hooks
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           VALIDATE_SHA: ${{ github.sha }}
           VALIDATE_BRANCH: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.ref_name }}
         run: node scripts/ci/wait-for-ci.js
 
+  build:
+    needs: preflight
+    if: needs.preflight.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      identity: ${{ steps.pack.outputs.identity }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
       - name: Build marketplaces
         run: |
           node scripts/configure/claude-marketplace.js --no-validate
@@ -79,15 +100,83 @@ jobs:
           done
           ls -la "$hooks_dir"
 
+      - uses: actions/checkout@v7
+        with: {ref: refs/heads/release, path: previous, persist-credentials: false}
+      - id: pack
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C previous archive HEAD > previous.tar
+          node scripts/ci/marketplace-artifact.js pack | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with: {name: packages, path: '*.tar', if-no-files-found: error, overwrite: true}
+
+  verify:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - uses: actions/download-artifact@v8
+        with: {name: packages}
+      - run: npm install --global @anthropic-ai/claude-code@2.1.337 @openai/codex@0.179.0
+        shell: bash
+      - run: node scripts/ci/marketplace-artifact.js verify
+        env:
+          IDENTITY: ${{ needs.build.outputs.identity }}
+      - uses: actions/upload-artifact@v7
+        with: {name: 'verified-${{ runner.os }}', path: report.json, if-no-files-found: error, overwrite: true}
+
+  stage:
+    needs: [build, verify]
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.stage.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - uses: actions/download-artifact@v8
+        with: {path: artifacts}
+      - id: stage
+        env:
+          IDENTITY: ${{ needs.build.outputs.identity }}
+        run: |
+          node --test scripts/ci/marketplace-artifact.test.js
+          node scripts/ci/marketplace-artifact.js stage
+          cd artifacts/candidate
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "publish marketplace from ${GITHUB_SHA}"
+          git bundle create ../../candidate.bundle --all
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
+        with: {name: staged, path: candidate.bundle, if-no-files-found: error, overwrite: true}
+
+  publish:
+    needs: stage
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {name: staged}
       - name: Publish to release branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED: ${{ needs.stage.outputs.commit }}
         run: |
-          cd dist/claude-marketplace
-          git init -q
-          git checkout -q -b release
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "publish marketplace from ${GITHUB_SHA}"
-          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" release
+          git clone --bare candidate.bundle candidate
+          cd candidate
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/release
