@@ -1,0 +1,140 @@
+{
+  "schema": "idd-state/v1",
+  "change": "parallel-marketplace-checks",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa parallel-marketplace-checks como mejora CI. En .github/workflows/publish-marketplace.yml preparar, verificar y dejar listo el paquete en paralelo con la espera de Validate Harness y Build ospec-hooks de main para el mismo SHA y rama. Solo publicar cuando ambos caminos hayan terminado en verde, sin saltarse la espera en despacho manual, errores ni cancelaciones. Conservar ensayos de PR, filtro de versión, permisos mínimos, identidad y validaciones actuales. Añadir pruebas de regresión del grafo y documentación pertinente. Limita la implementación a CI, pruebas y documentación. Usa IDD y TMPDIR=/tmp. El conductor hace el commit. La sesión principal gestiona PR y entrega. No actualices ni reinstales el plugin ni el marketplace local, no modifiques configuración local, versiones ni publiques. Es una entrega agrupada de dos cambios en 400 líneas, mantén tu parte concisa. No cambies el orden del roadmap.",
+    "requested_at": "2026-12-26T21:23:04.139Z",
+    "kind": "feature",
+    "summary": "Preparar y verificar el paquete de Marketplace en paralelo con la espera de CI.",
+    "acceptance": "El filtro de versión de PR sigue antes de build, verify y stage. La espera independiente ejecuta wait-for-ci.js con el mismo SHA y la rama actual (main en releases, la seleccionada en despacho manual). Solo publish puede escribir y exige ambos caminos en verde. Conservar la identidad y las validaciones. Probar el grafo sin publicar y actualizar CONTRIBUTING.md."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "ensayos de PR, filtro de versión"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "para el mismo SHA y rama"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "Solo publicar cuando ambos caminos hayan terminado en verde"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "Añadir pruebas de regresión del grafo y documentación pertinente"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "sin saltarse la espera en despacho manual, errores ni cancelaciones"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      ".github/workflows/publish-marketplace.yml",
+      "CONTRIBUTING.md",
+      "scripts/ci/wait-for-ci.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Prior decision (memory): publish espera a Validate Harness y a Build ospec-hooks con wait-for-ci.js -> idd/archive/2026-11-01-ci-coverage-gaps/change.md: current. La espera conserva su plazo y sus filtros en un trabajo de lectura independiente. Solo publish reúne la espera y stage, con éxito obligatorio de ambos incluso en despacho manual.",
+      "Mantener preflight como filtro de versión y ejecutar wait en paralelo desde el inicio, con actions: read solo en wait. Exigir success() de las dos dependencias de publish y excluir las PR de wait y publish."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1775
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1775
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T21:28:05.895Z",
+      "detail": {
+        "tree": "sha256:0c408cfce9fa04c7532266c8c1de5467e0cb1b8c05e7bffe0450a981874c540d",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-26T21:28:19.575Z"
+    }
+  ],
+  "base": "47889e79ada45c619fd54ff067ac35189987cd04",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4dc487bde5af6e7dcb4387ce98bf2e2348ca1c033daabae3c9174762710a843d",
+      "tree": "sha256:0c408cfce9fa04c7532266c8c1de5467e0cb1b8c05e7bffe0450a981874c540d",
+      "recorded_at": "2026-12-26T21:28:05.895Z",
+      "tests": 5814,
+      "tests_passed": 5803,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "ci(marketplace): preparar el paquete en paralelo con la espera de CI",
+    "body": "La espera bloqueaba la preparación del paquete. Separarla del filtro de versión permite verificar y dejar listo el candidato mientras termina la CI del mismo SHA y rama. Solo se publica cuando ambos trabajos pasan, también en el despacho manual."
+  },
+  "closed_at": "2026-12-26T21:28:19.575Z"
+}

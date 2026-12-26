@@ -76,8 +76,11 @@ without signing in. The test isolates Codex runtime data and collects only
 cache entries Claude has marked as orphaned. Run
 `node --test scripts/ci/marketplace-artifact.test.js` for offline failure cases.
 The `stage` job compares paths, bytes and executable bits before bundling the
-commit. Only `publish` can push it, on release or manual dispatch after both
-CI workflows pass for the source commit.
+commit. On releases and manual runs, `wait` runs in parallel with `build`,
+`verify` and `stage`. It waits for Validate Harness and Build ospec-hooks on
+the same SHA and branch (`main` for releases, the selected branch for manual
+runs). Only `publish` can push the staged commit, and only after both `stage`
+and `wait` succeed. PRs skip `wait` and `publish`.
 
 A change to `cmd/` or `internal/` also runs the Go gate of the `build-hooks`
 workflow, which `ospec check` does not run. CI runs that gate on every pull
@@ -118,12 +121,20 @@ third-party runtime dependencies.
   keeps them equal) per [SemVer](https://semver.org/): patch for non-behavioral fixes, minor for
   backward-compatible capability, major for breaking the trust surface or phase
   contracts. Record the change in `CHANGELOG.md`.
-- **One change in flight.** Branch, commits, PR, merge and release follow the
-  delivery order in [AGENTS.md](AGENTS.md): one open PR at a time, since every
-  PR touches the changelog.
-- **One commit per work unit.** A unit is the smallest part of a change that
-  reverts alone and passes the checks. Most changes are one commit; add another
-  only for a second unit, never per file or per step.
+- **One delivery at a time.** By default, group two small, related, low-risk
+  changes in one `ospec auto` run with one commit per change, one PR and at
+  most one version. Keep each change's checks and approvals. Deliver large,
+  sensitive or unrelated changes separately, following [AGENTS.md](AGENTS.md).
+- **400 lines per delivery.** Before the release commit, add up the additions
+  and deletions in the combined diff against the base. Exclude only generated
+  files and lockfiles and list them in the PR. If the work exceeds 400 lines,
+  ask the user to choose a split or a documented `size:exception` per
+  `chained-pr`. If only a purely mechanical release commit pushes it over 400
+  and `node scripts/check.js --release <tree>` passes, keep one PR without
+  `size:exception` or a chain. Substantive edits always count.
+- **Outside a run, one commit per work unit.** A unit is the smallest part of
+  a change that reverts alone and passes the checks. Add another commit only
+  for a second unit, never per file or per step.
 - **Not every PR publishes a version.** Only a PR that changes what the plugin
   delivers carries the release commit, and its version includes every change
   merged since the previous one. A PR of documentation, roadmap, CI, tests or

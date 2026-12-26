@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { readYamlScalar } = require("../lib/yaml-lite.js");
 const { WORKFLOWS, decide, waitForCi, waitForWorkflow } = require("./wait-for-ci.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
@@ -81,7 +82,31 @@ test("publish waits for Validate Harness and Build ospec-hooks of the same SHA",
     () => waitForCi({ ...options, list: runsOf({ "validate-harness.yml": "success", "build-hooks.yml": "failure" }) }),
     /Build ospec-hooks for main finished without success/,
   );
-  const publish = fs.readFileSync(path.join(ROOT, ".github", "workflows", "publish-marketplace.yml"), "utf8");
-  // A Windows checkout may carry CRLF.
-  assert.match(publish, /run: node scripts\/ci\/wait-for-ci\.js\r?$/m);
+});
+
+test("marketplace stages in parallel with CI and only publishes after both succeed", () => {
+  const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "publish-marketplace.yml"), "utf8");
+  const job = (name, ...keys) => readYamlScalar(workflow, ["jobs", name, ...keys]);
+  assert.equal(job("preflight", "needs"), null);
+  assert.equal(job("preflight", "outputs", "skip"), "${{ steps.version.outputs.skip }}");
+  assert.equal(job("build", "needs"), "preflight");
+  assert.equal(job("build", "if"), "needs.preflight.outputs.skip != 'true'");
+  assert.equal(job("verify", "needs"), "build");
+  assert.equal(job("stage", "needs"), "[build, verify]");
+
+  assert.equal(job("wait", "needs"), null);
+  assert.equal(job("wait", "if"), "github.event_name != 'pull_request'");
+  assert.equal(job("wait", "permissions", "actions"), "read");
+  assert.equal(job("wait", "permissions", "contents"), "read");
+  const wait = workflow.split(/^  wait:\r?$/m)[1].split(/^  \S/m)[0];
+  assert.doesNotMatch(wait, /^        if:|continue-on-error:/m);
+  assert.match(wait, /^        run: node scripts\/ci\/wait-for-ci\.js\r?$/m);
+  assert.equal(workflow.match(/wait-for-ci\.js/g).length, 1);
+  assert.ok(wait.includes("VALIDATE_SHA: ${{ github.sha }}"));
+  assert.ok(wait.includes("VALIDATE_BRANCH: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.ref_name }}"));
+
+  assert.equal(job("publish", "needs"), "[stage, wait]");
+  assert.equal(job("publish", "if"), "success() && github.event_name != 'pull_request'");
+  assert.equal(job("publish", "permissions", "contents"), "write");
+  assert.equal(workflow.match(/contents: write/g).length, 1);
 });

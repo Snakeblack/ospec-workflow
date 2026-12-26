@@ -21,7 +21,6 @@ on:
     paths: [package.json]
 
 permissions:
-  actions: read
   contents: read
 
 concurrency:
@@ -45,13 +44,20 @@ jobs:
           base=$(git show HEAD^1:package.json | jq -er .version)
           if [[ "$base" == "$(jq -er .version package.json)" ]]; then echo skip=true >> "$GITHUB_OUTPUT"; fi
 
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
+  wait:
+    if: github.event_name != 'pull_request'
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
 
       - name: Wait for Validate Harness and Build ospec-hooks
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           VALIDATE_SHA: ${{ github.sha }}
@@ -163,8 +169,8 @@ jobs:
         with: {name: staged, path: candidate.bundle, if-no-files-found: error, overwrite: true}
 
   publish:
-    needs: stage
-    if: github.event_name != 'pull_request'
+    needs: [stage, wait]
+    if: success() && github.event_name != 'pull_request'
     permissions:
       contents: write
     runs-on: ubuntu-latest
