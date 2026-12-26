@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.234.1] - 2026-12-26
+
 ### Fixed
-- IDD permite cerrar con aviso si el mismo check de ADR ya fallaba en la base y bloquea las regresiones. Foundation comprueba los comandos antes de registrarlos en proyectos existentes (#490). (fitness-baseline-failing)
+- **Fallos previos de un ADR** (fitness-baseline-failing, #490). IDD permite cerrar con un aviso si la misma comprobación ya fallaba en la base con igual código y huella de salida. Las regresiones y las comparaciones inconclusas siguen bloqueando el cierre. En proyectos existentes, Foundation prueba cada comando y ofrece un límite progresivo o una comprobación manual si falla.
+
+**Verificación directa**: `node scripts/check.js` (5794 tests pasando, 0 fallos y 11 omitidos). Pasaron 143 pruebas de compatibilidad y 20 comprobaciones de arquitectura.
 
 ## [2.234.0] - 2026-12-26
 
