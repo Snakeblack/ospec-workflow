@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Preparar y verificar el paquete de Marketplace en paralelo con la espera de CI. (parallel-marketplace-checks)
+
 ### Changed
 - Documentar la entrega conjunta de dos cambios pequeños relacionados y de bajo riesgo. (batch-related-deliveries)
 

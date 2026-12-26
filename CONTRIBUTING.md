@@ -76,8 +76,11 @@ without signing in. The test isolates Codex runtime data and collects only
 cache entries Claude has marked as orphaned. Run
 `node --test scripts/ci/marketplace-artifact.test.js` for offline failure cases.
 The `stage` job compares paths, bytes and executable bits before bundling the
-commit. Only `publish` can push it, on release or manual dispatch after both
-CI workflows pass for the source commit.
+commit. On releases and manual runs, `wait` runs in parallel with `build`,
+`verify` and `stage`. It waits for Validate Harness and Build ospec-hooks on
+the same SHA and branch (`main` for releases, the selected branch for manual
+runs). Only `publish` can push the staged commit, and only after both `stage`
+and `wait` succeed. PRs skip `wait` and `publish`.
 
 A change to `cmd/` or `internal/` also runs the Go gate of the `build-hooks`
 workflow, which `ospec check` does not run. CI runs that gate on every pull
