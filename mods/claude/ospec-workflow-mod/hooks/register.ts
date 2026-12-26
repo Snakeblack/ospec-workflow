@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { OspecWorkflowModBand, Taken } from '../types'
+import type { Assignment, OspecWorkflowModBand, Taken } from '../types'
 
 // The band above the prompt: one row per open IDD change, read from
 // `ospec status --json`. Kept in the session's state, so a reload of the mod
@@ -369,7 +369,7 @@ async function isLoaded($: EngineInterface): Promise<boolean> {
 // run, on any platform, and the error of the ospec of the PATH stands. `env`
 // goes on top of the environment of the process, and `stdin` to its standard
 // input.
-async function runOspec($: EngineInterface, args: string[], extra: { env?: Record<string, string>; stdin?: string } = {}): Promise<{ exitCode: number; stdout: string }> {
+async function runOspec($: EngineInterface, args: string[], extra: { cwd?: string; env?: Record<string, string>; stdin?: string } = {}): Promise<{ exitCode: number; stdout: string; isStdoutTruncated?: boolean }> {
   const init = { ...extra, timeoutMs: OSPEC_TIMEOUT_MS }
   try {
     return await $.process.run(['ospec', ...args], init)
@@ -377,6 +377,65 @@ async function runOspec($: EngineInterface, args: string[], extra: { env?: Recor
     const { value: root } = await $.state.get(ROOT)
     if (!root || REREAD.test(root) || !(await isLoaded($))) throw error
     return await $.process.run(['node', `${root}/scripts/ospec.js`, ...args], init)
+  }
+}
+
+// One entry per agent, independent of concurrent spawns and mod reloads.
+// A finished worker keeps a refusal, never a reusable grant.
+const WORKER = { plugin: 'ospec-workflow-mod', key: 'worker' } as const
+const WORKER_TYPES = ['idd-worker', 'ospec-workflow:idd-worker']
+const NO_UNIT = 'ospec: cannot verify this idd-worker unit. Return control to the main thread to check the assignment.'
+const OUTSIDE = 'ospec: file outside this idd-worker unit. Check worker.paths or return control to the main thread.'
+const CHANGE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+function canonicalFile(file: unknown): file is string {
+  return typeof file === 'string' && !/[\\:\p{Cc}]/u.test(file)
+    && file.split('/').every(part => part !== '' && part !== '.' && part !== '..')
+}
+
+async function assignment($: EngineInterface, change: string, cwd: string): Promise<Assignment | null> {
+  if (typeof change !== 'string' || !CHANGE_ID.test(change) || !cwd) return null
+  const result = await runOspec($, ['next', '--change', change, '--json'], { cwd })
+  if (result.exitCode !== 0 || result.isStdoutTruncated) return null
+  const next: unknown = JSON.parse(result.stdout)
+  if (!isRecord(next) || next.ok !== true || next.command !== 'next' || next.change !== change
+      || next.status !== 'open' || !isRecord(next.worker)) return null
+  const { unit, paths } = next.worker
+  if (typeof unit !== 'number' || !Number.isSafeInteger(unit) || unit < 1
+      || !Array.isArray(paths) || !paths.length || !paths.every(canonicalFile) || new Set(paths).size !== paths.length) return null
+  return { change, cwd, unit, paths }
+}
+
+// Match the spelling AND the filesystem destination. For a new Write only
+// ENOENT lets us try the parent. A dangling link, an unreadable directory or
+// a missing realPath is not a missing file.
+async function insideUnit($: EngineInterface, held: Assignment, path: string, create: boolean): Promise<boolean> {
+  if (!path || path.startsWith('~') || /[\p{Cc}]/u.test(path)) return false
+  const { cwd, change, paths, unit } = held
+  if (await $.session.cwd() !== cwd) return false
+  const windows = /^[A-Za-z]:[\\/]/.test(cwd)
+  const slash = (value: string) => windows ? value.replace(/\\/g, '/') : value
+  const folder = slash(cwd).replace(/\/$/, '') + '/'
+  const name = slash(path)
+  const file = (name.startsWith(folder) ? name.slice(folder.length) : name).replace(/^\.\//, '')
+  if (!canonicalFile(file) || !paths.includes(file)) return false
+  const active = await assignment($, change, cwd)
+  if (!active || active.unit !== unit || active.paths.length !== paths.length
+      || !active.paths.every((path, i) => path === paths[i])) return false
+  const root = await $.fs.stat(cwd, { resolve: true })
+  if (!root.realPath || root.kind !== 'dir') return false
+  const real = slash(root.realPath).replace(/\/$/, '') + '/'
+  let relative = file
+  for (;;) {
+    const stat = await $.fs.stat(folder + relative, { resolve: true }).catch(error => {
+      if (create && / failed: ENOENT$/.test(error.message)) return null
+      throw error
+    })
+    if (stat) return !stat.isLink && stat.kind === (relative === file ? 'file' : 'dir')
+      && !!stat.realPath && slash(stat.realPath) === real + relative
+    const cut = relative.lastIndexOf('/')
+    if (cut < 0) return true
+    relative = relative.slice(0, cut)
   }
 }
 
@@ -664,6 +723,53 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Keep identity and retirement independent of asynchronous session writes.
+  const workers = new Set<string>()
+  const finished = new Set<string>()
+  let starting = 0
+
+  // The IDD delegation contract gives the change id, never a list of grants.
+  // Read before starting. The engine supplies the id only after next(e).
+  on('agent.spawn', { subagentType: WORKER_TYPES }, async ($, e, next) => {
+    const change = e.prompt.trim().replace(/^Build the IDD change /, '').replace(/\.$/, '')
+    const held = await assignment($, change, e.cwd ?? await $.session.cwd())
+    if (!held) return { deny: NO_UNIT }
+    starting++
+    try {
+      const result = await next(e)
+      const id = result.agentId
+      if (id) {
+        workers.add(id)
+        if (!finished.has(id)) {
+          const saved = await $.state.set({ ...WORKER, id }, held, { ifVersion: 0 }).catch(() => null)
+          if (!saved?.isSet) finished.add(id)
+        }
+      }
+      return result
+    } finally {
+      starting--
+    }
+  }).catch(($, e, next) => next.called ? next(e) : { deny: NO_UNIT })
+
+  on('tool.call', { tool: ['Edit', 'Write'] }, async ($, e, next) => {
+    if (e.agentId === undefined) return next(e)
+    const { value } = await $.state.get({ ...WORKER, id: e.agentId })
+    const id = e.agentId
+    if (!workers.has(id)) {
+      const agent = (await $.agent.list()).find(item => item.id === id)
+      if (value === undefined) {
+        // Workflow loops have no list entry. During a spawn an unknown id may be its worker.
+        return (agent ? WORKER_TYPES.includes(agent.type) : starting > 0) || workers.has(id) ? { deny: NO_UNIT } : next(e)
+      }
+      // On reload an old grant alone cannot prove the worker is still running.
+      if (agent?.status !== 'running' || !WORKER_TYPES.includes(agent.type)) return { deny: NO_UNIT }
+      workers.add(id)
+    }
+    if (!value || !Array.isArray(value.paths)) return { deny: NO_UNIT }
+    if (finished.has(id) || !await insideUnit($, value, e.file_path, e.tool === 'Write')) return { deny: OUTSIDE }
+    return finished.has(id) ? { deny: NO_UNIT } : next(e)
+  }).catch(($, e, next) => next.called ? next(e) : { deny: NO_UNIT })
+
   // After a Bash call that runs the CLI, in the main thread or a subagent.
   // With a surface to ask on, the hook waits for the read and, before the
   // result goes back, asks the user about the gate next puts first on each
@@ -718,6 +824,13 @@ export const register: Register = on => {
   // At the end of every turn, for the commands the mod does not see.
   on('turn.complete', async ($, e, next) => {
     void refresh($)
+    if (e.agentId) {
+      const id = e.agentId
+      finished.add(id)
+      if (workers.has(id) || (await $.state.get({ ...WORKER, id })).value) {
+        await $.state.set({ ...WORKER, id }, null).catch(() => {})
+      }
+    }
     return next(e)
   })
 

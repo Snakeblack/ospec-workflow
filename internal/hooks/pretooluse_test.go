@@ -1698,3 +1698,51 @@ func TestPreToolUse_GitDeadline(t *testing.T) {
 		t.Fatal("git status was not checked")
 	}
 }
+
+func TestClaudeWorkerBoundary(t *testing.T) {
+	t.Setenv("CLAUDE_PLUGIN_ROOT", "/plugin")
+	t.Setenv("OSPEC_TARGET", "")
+	for _, guard := range []string{"DISABLE_AGENT_SHIELD", "DISABLE_GIT_COLLABORATION_GUARD", "DISABLE_SPEC_DRIFT_GUARD"} {
+		t.Setenv(guard, "true")
+	}
+	data, err := os.ReadFile("../testdata/worker-commands/cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases struct{ Deny, Pass []string }
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	check := func(agent, tool string, input any, deny bool) {
+		t.Helper()
+		if cmd, ok := input.(string); ok {
+			input = map[string]string{"command": cmd}
+		}
+		raw, err := json.Marshal(map[string]any{"tool_name": tool, "agent_type": agent, "permission_mode": "bypassPermissions", "tool_input": input})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, code := runPreToolUse(t, raw)
+		if code != 0 || (out.PermissionDecision == "deny") != deny || (deny && (!strings.Contains(out.PermissionDecisionReason, "idd-worker") || strings.Contains(out.PermissionDecisionReason, "private"))) {
+			t.Errorf("%s %s %v: got %+v (exit %d), want deny %t", agent, tool, input, out, code, deny)
+		}
+	}
+	for _, agent := range []string{"idd-worker", "ospec-workflow:idd-worker", "", "other:idd-worker", "idd-worker-extra", "review-trust"} {
+		worker := agent == "idd-worker" || agent == "ospec-workflow:idd-worker"
+		for _, command := range cases.Deny {
+			check(agent, "Bash", command, worker)
+		}
+		for _, command := range cases.Pass {
+			check(agent, "Bash", command, false)
+		}
+		for _, tool := range []string{"Agent", "Task", "Workflow"} {
+			check(agent, tool, map[string]string{}, worker)
+		}
+		check(agent, "Bash", map[string]any{"commands": []any{"git status", map[string]string{"command": "git push"}}}, worker)
+	}
+	t.Setenv("OSPEC_TARGET", "codex")
+	check("idd-worker", "Bash", "ospec close", false)
+	t.Setenv("OSPEC_TARGET", "claude")
+	t.Setenv("OSPEC_AUTO_SESSION", t.TempDir())
+	check("idd-worker", "Bash", "ospec close", true)
+}

@@ -1455,4 +1455,6 @@ module.exports = {
   shellSubstitutions,
   shellTokens,
   shellWritesCliOwned,
+  stripUnmatchedClosing,
+  walkCommands,
 };

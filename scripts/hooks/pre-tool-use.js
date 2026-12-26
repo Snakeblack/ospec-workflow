@@ -23,7 +23,7 @@ const {
   MAX_SCAN_SIZE_BYTES,
 } = require("./lib/secret-scan.js");
 const { REDACTION_PATH_KEYS, containsRedactionMarker, isCoveredByRedaction, redactSecrets, redactionOptionsFor } = require("./lib/secret-redact.js");
-const { directoryExistsIn, expandHome, extractShellReadPaths, fileExistsIn, namesDeniedFile, resolveShellPath, shellReadFiles, shellTokens, shellWritesCliOwned } = require("./lib/shell-file-access.js");
+const { directoryExistsIn, expandHome, extractShellReadPaths, fileExistsIn, namesDeniedFile, resolveShellPath, shellReadFiles, shellSubstitutions, shellTokens, shellWritesCliOwned, stripUnmatchedClosing, walkCommands } = require("./lib/shell-file-access.js");
 const { withoutTextArguments } = require("./lib/text-arguments.js");
 
 /**
@@ -606,10 +606,113 @@ function evaluateToolUse(input, opts) {
   return applyPermissionMode(result, input && input.permission_mode);
 }
 
+// Claude's worker can build and report a gate, but only the main thread
+// manages the assignment, decisions and delivery. Keep these argv checks
+// in step with internal/hooks/pretooluse.go (shared worker-commands cases).
+const WORKER_REASON = "Bloqueado para idd-worker. Devuelve el control al hilo principal para gestionar la unidad, las decisiones o la entrega.";
+const OSPEC_PROGRAMS = new Set(["ospec", "ospec.cmd", "ospec.js", "$ospec"]);
+const WORKER_SPAWNS = new Set(["Agent", "Task", "Workflow"]);
+
+const WRAPPER_VALUES = new Map([
+  ["xargs", /^-(?:[0oprtx]*[aEdILnPs]|-(?:arg-file|delimiter|max-lines|max-args|max-procs|max-chars|process-slot-var))$/],
+  ["stdbuf", /^-(?:[ioe]|-(?:input|output|error))$/],
+  ["ionice", /^-(?:[cnPpu]|-(?:class|classdata|pgid|pid|uid))$/],
+]);
+
+function reservedCommand(name, args, depth) {
+  const nested = (text) => depth >= MAX_SHELL_DEPTH || reservedShell(text, depth + 1);
+  if (name === "eval") return nested(args.join(" "));
+  if (SHELLS.has(name)) {
+    const index = args.findIndex((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg));
+    return index >= 0 && args.slice(index + 1).some(nested);
+  }
+  if (name === "cmd" || name === "powershell" || name === "pwsh") {
+    const option = name === "cmd" ? /^\/\/?[ck]$/i : /^-(?:c|co|com|comm|comma|comman|command)$/i;
+    const index = args.findIndex((arg) => option.test(arg));
+    return index >= 0 && nested(args.slice(index + 1).join(" "));
+  }
+  // Preserve argv boundaries when a wrapper runs another program.
+  const executes = (argv) => argv.length > 0 && nested(argv.map(word => "'" + word.replaceAll("'", "'\\''") + "'").join(" "));
+  if (name === "find") {
+    for (let i = 0; i < args.length; i++) {
+      if (/^-(?:i?(?:name|path|wholename|regex|lname)|printf|fprintf|fprint|fprint0)$/.test(args[i])) { i += args[i] === "-fprintf" ? 2 : 1; continue; }
+      if (!/^-(?:exec|ok)(?:dir)?$/.test(args[i])) continue;
+      const start = ++i;
+      while (i < args.length && args[i] !== ";" && !(args[i] === "+" && args[i - 1] === "{}")) i++;
+      if (executes(args.slice(start, i))) return true;
+    }
+    return false;
+  }
+  const valued = WRAPPER_VALUES.get(name);
+  if (valued) {
+    let i = 0;
+    while (args[i]?.startsWith("-") && args[i] !== "--") i += valued.test(args[i]) ? 2 : 1;
+    return executes(args.slice(args[i] === "--" ? i + 1 : i));
+  }
+  if (name === "git" || name === "gh") {
+    let i = 0;
+    while (args[i]?.startsWith("-")) {
+      const takesValue = name === "git" ? args[i] === "-C" || GIT_VALUE_OPTIONS.has(args[i]) : GH_PR_VALUE_OPTIONS.has(args[i]);
+      i += takesValue ? 2 : 1;
+    }
+    return name === "git" ? ["commit", "push"].includes(args[i]) : args[i] === "pr";
+  }
+  if (name === "node" || name === "nodejs") {
+    const script = args.findIndex((arg) => programName(arg) === "ospec.js");
+    if (script < 0) return false;
+    args = args.slice(script + 1);
+  } else if (!OSPEC_PROGRAMS.has(name)) return false;
+
+  // parseArgs allows --change and the other options before or between
+  // positionals. Skip their values, including literal text about a command.
+  const words = [];
+  let run;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--command") run = args[i + 1];
+    if (arg.startsWith("--command=")) run = arg.slice(10);
+    if (!arg.startsWith("-")) words.push(arg);
+    else if (!arg.includes("=") && !["--", "--json", "--close", "--resolve", "--open", "--stdin", "--cancel"].includes(arg)) i++;
+  }
+  const [command, sub] = words;
+  return ["abandon", "close", "review"].includes(command)
+    || (command === "check" && args.includes("--close"))
+    || (command === "record" && (["worker-start", "worker-return"].includes(sub) || (sub === "gate" && args.includes("--resolve"))))
+    || (command === "run" && Boolean(run) && nested(run));
+}
+
+function reservedShell(command, depth = 0) {
+  // Check both Windows paths and POSIX unquoted escapes. Keep quoted text intact.
+  const posix = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'|\\./gs, word => /^\\[\w./-]$/.test(word) ? word.slice(1) : word);
+  return reservedLine(command, depth) || (posix !== command && reservedLine(posix, depth));
+}
+
+function reservedLine(command, depth) {
+  let denied = false;
+  let program;
+  let args = [];
+  walkCommands(command, {
+    input() {},
+    command(name) { program = name; },
+    word(_name, token) { args.push(stripUnmatchedClosing(token)); },
+    end() {
+      if (program && !denied) denied = reservedCommand(program, args, depth);
+      program = undefined;
+      args = [];
+    },
+  });
+  return denied || shellSubstitutions(command).some((body) => depth >= MAX_SHELL_DEPTH || reservedShell(body, depth + 1));
+}
+
 function evaluateToolUseCore(input, opts) {
   const injectedGitRunner = opts && opts.gitRunner ? opts.gitRunner : undefined;
   const workspace = (opts && opts.workspace) || process.cwd();
   const commands = extractCommands(input?.tool_input);
+  if (["idd-worker", "ospec-workflow:idd-worker"].includes(input?.agent_type)
+      && require("./ospec-hooks-launch.js").isClaudeCodeHost()
+      && (WORKER_SPAWNS.has(input.tool_name) || commands.some((command) => reservedShell(command)))) {
+    return makeDecision("deny", WORKER_REASON);
+  }
   const posix = readByPosixShell(input?.tool_name, opts?.platform || process.platform);
   const texts = [];
   // The first advisory ask, answered only when no later step asks for

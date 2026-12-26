@@ -11,7 +11,7 @@ context: |
 
 project:
   name: ospec-workflow
-  version: 2.231.1
+  version: 2.232.0
   status: active
 
 artifact_store:
