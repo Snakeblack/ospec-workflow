@@ -790,7 +790,41 @@ function validateLineageForGate(state, input) {
     }
   }
   if (state.status !== "approved") return { valid: false, code: TERMINAL.has(state.status) ? `lineage-${state.status}` : "lineage-not-terminal" };
+  if (state.schema_version !== 1 && isRemediationV2(state) && exhausted(sliceBudget(state))) return { valid: false, code: "lineage-exhausted" };
   return { valid: true, code: "lineage-approved" };
+}
+
+// El registro histórico de Claude usa tanto kebab-case como PascalCase.
+const claudeTool = "ask-user-question".replace(/(?:^|-)(\w)/g, (_, letter) => letter.toUpperCase());
+const REVIEW_SOURCES = new Set([
+  "ask-user-question", claudeTool, "question", "ask_user", "ask_question", "user-chat", "user-numbered-chat", "plain-chat",
+  ...Object.entries({ vscode: "askQuestions", "claude-code": claudeTool, cursor: "AskQuestion", antigravity: "ask_question" })
+    .map(([host, tool]) => host + "/" + tool),
+  ...["request_user_input", "request_user_input_async"].flatMap(tool => [tool, "functions." + tool]),
+  "codex/plain-chat-numbered-gate", "cursor/plain-chat-numbered-gate",
+  ...["codex", "claude", "cursor", "opencode", "antigravity", "github-copilot", "vscode"].map(host => host + "/plain-chat"),
+]);
+
+function successorRecovery(predecessor, input) {
+  const { approval_reference: ref, authority_kind, approvals } = input;
+  const matches = Array.isArray(approvals) ? approvals.filter(entry => entry?.id === ref) : [];
+  const [entry] = matches;
+  const scopes = ["quality-review-gate", "4r-review-gate", "sdd-verify"];
+  if (matches.length !== 1 || !REVIEW_SOURCES.has(entry.source) || entry.decision !== authority_kind ||
+      !Array.isArray(entry.applies_to) || !entry.applies_to.some(scope => scopes.includes(scope))) {
+    throw new Error("expected one explicit in-scope successor approval for the requested authority");
+  }
+  const { recovery, generation } = predecessor;
+  const used = recovery?.approval_references ?? (recovery ? [recovery.approval_reference] : []);
+  if (!Array.isArray(used) || used.length !== generation - 1 || used.at(-1) !== recovery?.approval_reference ||
+      new Set(used).size !== used.length || used.some(id => typeof id !== "string" || !id.trim())) throw new Error("incomplete approval history");
+  if (used.includes(ref)) throw new Error("successor approval already used");
+  const candidateId = correctionCandidateId(predecessor, normalizeCandidate(input.candidate));
+  if (candidateId === predecessor.current_candidate_id || candidateId === predecessor.genesis.candidate_id ||
+      predecessor.current_candidate_id !== correctionCandidateId(predecessor, normalizeCandidate(predecessor.current_candidate))) {
+    throw new Error("successor requires a distinct candidate");
+  }
+  return { reason: input.reason.trim(), approval_reference: ref, authority_kind, approval_references: [...used, ref] };
 }
 
 function createSuccessor(predecessor, input) {
@@ -802,9 +836,10 @@ function createSuccessor(predecessor, input) {
     throw new TypeError("slice exhaustion or retry is not successor authority");
   }
   
-  const ref = input.approval_reference.trim();
+  const quality = predecessor.schema_version === 2;
+  const ref = quality ? input.approval_reference : input.approval_reference.trim();
   const refRegex = /^[a-z0-9-]+-bounded-review-[0-9]{3,}$/;
-  if (!refRegex.test(ref)) {
+  if (!quality && !refRegex.test(ref)) {
     throw new TypeError(`invalid approval_reference format: ${ref}`);
   }
   
@@ -816,7 +851,7 @@ function createSuccessor(predecessor, input) {
   if (!matching) {
     throw new Error(`approval reference ${ref} does not resolve to any persisted ledger entry`);
   }
-  if (matching.applies_to && Array.isArray(matching.applies_to)) {
+  if (!quality && matching.applies_to && Array.isArray(matching.applies_to)) {
     const hasScope = matching.applies_to.some(phase => ["sdd-design", "sdd-tasks", "sdd-apply", "sdd-verify"].includes(phase));
     if (!hasScope) throw new Error(`approval reference ${ref} is out of scope for lineage successor`);
   }
@@ -872,7 +907,7 @@ function createSuccessor(predecessor, input) {
     }, undefined, {
       generation: predecessor.generation + 1,
       predecessor_lineage_id: predecessor.lineage_id,
-      recovery: { reason: input.reason.trim(), approval_reference: ref },
+      recovery: successorRecovery(predecessor, input),
     });
   }
   // E0.3 (d): the v1 lenses are retired, so a v1 predecessor yields a v2
@@ -1111,6 +1146,29 @@ function terminalAfterSliceValidation(next) {
   return next;
 }
 
+// El historial anterior a la migración es común. Sus referencias en varias
+// slices describen el impacto de una misma validación.
+function sliceBudget(state) {
+  const { correction_budget: budget, remediation_migration: migration } = state;
+  const lines = part => part.correction_history.reduce((sum, entry) => {
+    assertCount(entry.actual_changed_lines, "actual_changed_lines");
+    return sum + entry.actual_changed_lines;
+  }, 0);
+  const failures = part => part.validation_history.filter(entry => entry.result === "failed").length;
+  let used = Math.max(migration.legacy_used_lines, lines(state));
+  let failed = Math.max(migration.legacy_failed_attempts, failures(state));
+  for (const slice of Object.values(state.correction_slices)) {
+    used += Math.max(slice.used_lines, lines(slice));
+    failed += Math.max(slice.failed_attempts - slice.legacy_validation_refs.length, failures(slice));
+  }
+  return { ...budget, used_lines: Math.max(budget.used_lines ?? 0, used),
+    failed_attempts: Math.max(budget.failed_attempts ?? 0, failed) };
+}
+
+function exhausted(budget) {
+  return budget.failed_attempts >= MAX_FAILED_ATTEMPTS || budget.used_lines > budget.limit_lines;
+}
+
 function beginSliceCorrection(state, input) {
   assertLineage(state);
   assertExpectedRevision(state, input && input.expected_revision);
@@ -1125,10 +1183,12 @@ function beginSliceCorrection(state, input) {
   if (input.base_candidate_id !== state.current_candidate_id) throw new Error("correction base candidate mismatch");
   assertCount(input.forecast_lines, "forecast_lines");
   if (input.forecast_lines > slice.limit_lines - slice.used_lines) throw new Error("slice correction forecast exceeds fixed budget");
-  if (state.schema_version === 3 && input.forecast_lines > state.correction_budget.limit_lines - state.correction_budget.used_lines) {
-    throw new Error("K7 global correction forecast exceeds fixed budget");
+  const budget = sliceBudget(state);
+  if (exhausted(budget) || input.forecast_lines > budget.limit_lines - budget.used_lines) {
+    throw new Error("global correction forecast exceeds fixed budget or attempts");
   }
   const next = clone(state);
+  next.correction_budget = budget;
   next.active_slice_id = id;
   next.correction_slices[id].status = "correcting";
   next.pending_correction = {
@@ -1169,11 +1229,12 @@ function recordSliceCorrection(state, input) {
     throw new Error("K7 corrected Candidate must be an explicit successor of the current Candidate");
   }
   const corrected_candidate_id = correctionCandidateId(next, corrected);
-  if (next.schema_version === 3 && next.correction_budget.used_lines + input.actual_changed_lines > next.correction_budget.limit_lines) {
-    throw new Error("K7 global correction budget exceeded");
+  next.correction_budget = sliceBudget(next);
+  if (exhausted(next.correction_budget) || next.correction_budget.used_lines + input.actual_changed_lines > next.correction_budget.limit_lines) {
+    throw new Error("global correction budget exceeded");
   }
   slice.used_lines += input.actual_changed_lines;
-  if (next.schema_version === 3) next.correction_budget.used_lines += input.actual_changed_lines;
+  next.correction_budget.used_lines += input.actual_changed_lines;
   slice.correction_history.push({
     ...pending,
     actual_changed_lines: input.actual_changed_lines,
@@ -1194,6 +1255,8 @@ function validateSliceCorrection(state, input) {
   if (state.status !== "validating") throw new Error("slice validation is not actionable");
   const next = clone(state);
   const [, slice] = activeSlice(next, input);
+  next.correction_budget = sliceBudget(next);
+  if (exhausted(next.correction_budget)) throw new Error("global correction budget exhausted");
   const outcomes = normalizeValidationOutcomes(input.outcomes, slice.finding_ids);
   const regression = assertCorrectionRegression(input.regression);
   const followUps = normalizeFollowUps(input.follow_ups || [], state.schema_version);
@@ -1214,6 +1277,7 @@ function validateSliceCorrection(state, input) {
     ? (slice.failed_attempts + 1 >= slice.max_failed_attempts ? "exhausted" : "ready")
     : "passed";
   if (failed) slice.failed_attempts += 1;
+  if (failed) next.correction_budget.failed_attempts += 1;
   reopenImpactedSlices(next, input.request_id, regression.impacted_slices);
   return commit(terminalAfterSliceValidation(next));
 }
@@ -1222,6 +1286,8 @@ function nextSliceAction(state) {
   if (state.status === "reconciliation-required") {
     return { type: "reconcile", request_id: state.pending_operation && state.pending_operation.request_id || null };
   }
+  if (TERMINAL.has(state.status)) return { type: "stop", reason: state.terminal_reason || state.status };
+  if (exhausted(sliceBudget(state))) return { type: "stop", reason: "global-correction-budget-exhausted" };
   if (state.status === "reviewing") {
     const pending = state.genesis.selected_dimensions.filter((d) => state.lenses[d].status === "pending");
     return pending.length ? { type: "run-lenses", dimensions: pending } : { type: "freeze-findings" };
@@ -1417,6 +1483,12 @@ function assertLineageV2(state) {
   if (state.migration) payload.migration = state.migration;
   const expectedLineageId = digest("review-lineage-v2", payload);
   if (state.lineage_id !== expectedLineageId) throw new TypeError("lineage_id integrity check failed");
+  const budget = state.correction_budget;
+  if (budget.limit_lines !== Math.min(MAX_BUDGET_LINES, Math.ceil(state.genesis.candidate.original_changed_lines / 2))) throw new Error("global correction budget mismatch");
+  for (const key of ["used_lines", "failed_attempts"]) {
+    if (!isRemediationV2(state) || Object.hasOwn(budget, key)) assertCount(budget[key], `correction_budget.${key}`);
+  }
+  if (isRemediationV2(state)) assertRemediationV2(state);
 }
 
 function assertLineageV3(state) {
@@ -1619,6 +1691,7 @@ function verifyLineageInvariants(pre, post) {
   if (post.lineage_id !== pre.lineage_id) throw new Error("lineage_id mismatch");
   if (post.generation !== pre.generation) throw new Error("generation mismatch");
   if (post.predecessor_lineage_id !== pre.predecessor_lineage_id) throw new Error("predecessor_lineage_id mismatch");
+  if (stableSerialize(post.recovery) !== stableSerialize(pre.recovery)) throw new Error("successor recovery mismatch");
   if (stableSerialize(post.genesis) !== stableSerialize(pre.genesis)) throw new Error("genesis mismatch");
   if (post.correction_budget.limit_lines !== pre.correction_budget.limit_lines) throw new Error("correction_budget.limit_lines mismatch");
   if (post.correction_budget.max_failed_attempts !== pre.correction_budget.max_failed_attempts) throw new Error("correction_budget.max_failed_attempts mismatch");

@@ -1,0 +1,583 @@
+{
+  "schema": "idd-state/v1",
+  "change": "sdd-lineage-guards",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Corrige el lote 4d sdd-lineage-guards de linajes SDD tras 4a–4c y 4c2. Reproduce primero los hallazgos vigentes del 29 de octubre (Engram #1480 y #1484, 9, 10 y parte de 13). En review-lineage v2 contrasta sucesor new-candidate con candidato idéntico, reutilización de aprobaciones entre generaciones, vinculación y fuente del ledger de aprobaciones desde state.yaml y límites globales de intentos y líneas entre slices según AGENTS.md. En verify-lineage comprueba que un cambio de contrato no reinicie exhausted y protege escrituras de state.yaml con bloqueo y escritura atómica. Conserva garantías de IDD y compatibilidad, cubre regresiones. No adelantes Avisos. Sigue docs/roadmaps/harness-evolution.md, verifica los criterios, actualiza el roadmap y cierra con IDD. Respeta el presupuesto de 400 líneas sin omitir pruebas. Usa TMPDIR=/tmp para pruebas porque el temporal del host contiene .git. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No actualices ni reinstales el plugin ni el marketplace local, tampoco modifiques la configuración de hooks local. No toques versiones ni publiques.",
+    "requested_at": "2026-12-26T19:55:03.840Z",
+    "kind": "bug",
+    "summary": "Impedir que los linajes SDD recuperen intentos, presupuesto o autoridad y proteger las escrituras de verificación.",
+    "acceptance": "En v2 el sucesor exige un candidato distinto y aprobación explícita, única y pertinente del estado del cambio. Las slices comparten las líneas y tres fallos incluso sin delta. El contrato modificado no reabre exhausted. Ambos escritores verifican el predecesor bajo bloqueo y sustituyen el estado atómicamente. Pasan regresiones, compatibilidad e IDD y se actualiza 4d dentro de 400 líneas."
+  },
+  "facts": {
+    "open": [
+      "¿Cómo se acredita ante el reductor puro la aprobación de un sucesor v2?",
+      "¿Qué decisión y alcance acreditan la operación cuando el registro contiene aprobaciones de varias fases?",
+      "¿Cómo se reanudan linajes v2 antiguos que carecen de totales globales o de la cadena completa de aprobaciones?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "agents/sdd-orchestrator.agent.md",
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/lib/atomic-write.js",
+      "scripts/lib/review-lineage.js",
+      "scripts/lib/sdd-cli.js",
+      "scripts/lib/verify-lineage-recheck.test.js",
+      "scripts/lib/verify-lineage.js",
+      "scripts/lib/verify-lineage.test.js",
+      "scripts/review-lineage.test.js",
+      "skills/_shared/gate-4r-review.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Prior decision (memory): Review general PR4, hallazgos 9, 10 y parte de 13 -> scripts/lib/review-lineage.js y scripts/lib/verify-lineage.js: current. La reproducción sobre 46bd0610 aceptó el mismo candidato, una aprobación denegada sin alcance y 001 en generaciones 2 y 4. Aprobó 40 líneas con límite 20, dejó continuar tras fallos 2+1 sin delta, reinició discovery al añadir un byte a tasks.md en exhausted y ambos escritores ignoraron el bloqueo.",
+      "Aplicar REQ-agents-016 y ADR 0007 en SDD v2. El adaptador lee el estado, el reductor resuelve el identificador exacto sin imponer un patrón y conserva la autoridad. Los límites son del linaje y la resolución sigue siendo por slice. Conservar la vía propia de IDD, la migración v1 y K7. Para las dos escrituras de verificación, usar withFileLock y writeFileAtomic y esperar su resultado.",
+      "Mantener legibles los recibos v1 ya cerrados de O4.2 y aplicar la comprobación de gasto agregado en los gates v2. Un contador ilegible nunca permite exceder el límite. Las listas de alcance en una línea se validan por elementos para impedir que una coma dentro de una cadena conceda autorización.",
+      "Mantener 0600 para el resultado de verificación. Con umask 0022 el reemplazo atómico sin modo explícito ampliaba el acceso a 0644. El modo opcional al crear el temporal conserva el comportamiento de los demás consumidores."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1768
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1768
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components review-lineage, skills: ADR 0003, 0006, 0007 and quality scenario offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1768
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1770
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/verify-lineage.js removes writeFile",
+      "source": "diff",
+      "recorded_turn": 1770
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI lee el estado y delega en los reductores la aprobación, el gasto agregado y la transición tras cambios de contrato. La guía invoca esas operaciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La aprobación se contrasta con el estado local del cambio. Ningún recuerdo otorga autoridad al sucesor ni modifica los contadores."
+    },
+    {
+      "kind": "adr",
+      "id": "0007",
+      "impact": "conforms",
+      "reason": "Las slices comparten límite de líneas y tres fallos incluso sin delta. El sucesor v2 exige predecesor terminal, candidato distinto y aprobación explícita sin reutilizar."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La lectura, el bloqueo y la sustitución atómica del estado se hacen en disco. No se añaden llamadas de red ni dependencias de memoria entre sesiones."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Comprobé que gate-4r-review remite a ospec sdd planLineageGate y createSuccessor. Las pruebas del reductor y del CLI cubren el presupuesto y contrastan la aprobación con el estado del cambio.",
+      "recorded_at": "2026-12-26T20:11:31.208Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisé el diff y la carga de sdd-cli solo para sdd. Sin llamadas de red ni memoria externa, pasaron los 134 tests unitarios de idd-next, idd-check e idd-close y los dos de memory-boundary.",
+      "recorded_at": "2026-12-26T20:11:31.542Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2",
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo se acredita ante el reductor puro la aprobación de un sucesor v2?",
+          "options": [
+            {
+              "label": "Leer state.yaml en ospec sdd createSuccessor con changeRoot y cotejar el predecesor activo",
+              "why": "mantiene el reductor puro y evita que los argumentos JSON suplanten el registro."
+            },
+            {
+              "label": "Resolver el cambio por nombre dentro de openspec/changes y cargar allí el estado",
+              "why": "restringe la ruta a la estructura estándar a costa de los directorios alternativos."
+            }
+          ]
+        },
+        {
+          "question": "¿Qué decisión y alcance acreditan la operación cuando el registro contiene aprobaciones de varias fases?",
+          "options": [
+            {
+              "label": "Exigir decision igual a authority_kind, fuente explícita admitida y applies_to de revisión o sdd-verify",
+              "why": "sigue el formato histórico de decisión exacta y excluye permisos ajenos."
+            },
+            {
+              "label": "Exigir además campos explícitos de identificador de predecesor y candidato en cada entrada",
+              "why": "refuerza el vínculo pero obliga a renovar aprobaciones históricas que carecen de esos campos."
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo se reanudan linajes v2 antiguos que carecen de totales globales o de la cadena completa de aprobaciones?",
+          "options": [
+            {
+              "label": "Reconstruir el gasto desde la migración y los historiales sin contar dos veces, conservar referencias consumidas y bloquear sucesores si falta trazabilidad",
+              "why": "respeta el trabajo verificable sin regalar presupuesto."
+            },
+            {
+              "label": "Bloquear toda continuación mutable hasta una migración explícita",
+              "why": "simplifica el cálculo pero interrumpe también los linajes recuperables."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1768,
+      "recommendations": [
+        {
+          "question": "¿Cómo se acredita ante el reductor puro la aprobación de un sucesor v2?",
+          "answer": "Leer state.yaml en ospec sdd createSuccessor con changeRoot y cotejar el predecesor activo: mantiene el reductor puro y evita que los argumentos JSON suplanten el registro."
+        },
+        {
+          "question": "¿Qué decisión y alcance acreditan la operación cuando el registro contiene aprobaciones de varias fases?",
+          "answer": "Exigir decision igual a authority_kind, fuente explícita admitida y applies_to de revisión o sdd-verify: sigue el formato histórico de decisión exacta y excluye permisos ajenos."
+        },
+        {
+          "question": "¿Cómo se reanudan linajes v2 antiguos que carecen de totales globales o de la cadena completa de aprobaciones?",
+          "answer": "Reconstruir el gasto desde la migración y los historiales sin contar dos veces, conservar referencias consumidas y bloquear sucesores si falta trazabilidad: respeta el trabajo verificable sin regalar presupuesto."
+        }
+      ],
+      "answer": "¿Cómo se acredita ante el reductor puro la aprobación de un sucesor v2? → Leer state.yaml en ospec sdd createSuccessor con changeRoot y cotejar el predecesor activo: mantiene el reductor puro y evita que los argumentos JSON suplanten el registro.\n¿Qué decisión y alcance acreditan la operación cuando el registro contiene aprobaciones de varias fases? → Exigir decision igual a authority_kind, fuente explícita admitida y applies_to de revisión o sdd-verify: sigue el formato histórico de decisión exacta y excluye permisos ajenos.\n¿Cómo se reanudan linajes v2 antiguos que carecen de totales globales o de la cadena completa de aprobaciones? → Reconstruir el gasto desde la migración y los historiales sin contar dos veces, conservar referencias consumidas y bloquear sucesores si falta trazabilidad: respeta el trabajo verificable sin regalar presupuesto.",
+      "source": "delegated",
+      "run": "auto-20261226-195234",
+      "resolved_at": "2026-12-26T19:55:26.388Z",
+      "resolved_turn": 1770
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-26T20:07:48.771Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/lib/verify-lineage-recheck.test.js": "sha256:7875da943608d0209457e8521e0a20949197ed7e412bcf3c093ce46f914e84d2",
+          "scripts/lib/verify-lineage.test.js": "sha256:00f783886bb62d625a9f0b748ce308705c632345f79393c02b278cb847e6dabd",
+          "scripts/review-lineage.test.js": "sha256:8cc3025aeb154513ec61ab057839f3a79e1e78c63e2f172c562162c18d4014b3"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-26T20:13:58.689Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-6",
+        "test_hashes": {
+          "scripts/lib/verify-lineage-recheck.test.js": "sha256:f91838f99adf3f916f5154f180a509769f3f39f01183223a091e1257ac490bf9",
+          "scripts/lib/verify-lineage.test.js": "sha256:9937ea6b353bcc58980c50eb0b769408bba70f6885a5ee83a9a0ad4ed57ca909",
+          "scripts/review-lineage.test.js": "sha256:240083f14381274799ac6db4b75f6de72ad42b907118e36cb9045f85bf634d2a"
+        },
+        "counterproof": [
+          "run-7",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-26T20:14:58.211Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0007 conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:2fc7b18e15e5157668208e7cfa50815f9a0ee8ad620306fe0392ae0ba9e1fab5",
+        "fitness": [
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-26T20:17:31.036Z",
+      "detail": {
+        "run": "run-11",
+        "tree": "sha256:f4f69343efc3db1f05b83cfcaa9c2ce5ff6e4416257493eea7b4bd1474cfc4e5",
+        "plan": "Conservar el formato y los identificadores. Leer los archivos v1 aprobados sin alterar sus recibos, reconstruir el consumo de v2 con historiales y contadores previos y bloquear sucesores si faltan referencias. Mantener K7 e IDD, verificar que una escritura obsoleta no reemplace el estado y que el recheck se recupere tras reinicio."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-26T20:17:31.891Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-12",
+        "test_hashes": {
+          "scripts/lib/verify-lineage-recheck.test.js": "sha256:f91838f99adf3f916f5154f180a509769f3f39f01183223a091e1257ac490bf9",
+          "scripts/lib/verify-lineage.test.js": "sha256:9937ea6b353bcc58980c50eb0b769408bba70f6885a5ee83a9a0ad4ed57ca909",
+          "scripts/review-lineage.test.js": "sha256:443ff9aeffd54a95bd0757d69953a5a48d3327ab922b12888f9b6f956a939965"
+        },
+        "counterproof": [
+          "run-13",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-26T20:20:08.414Z",
+      "detail": {
+        "tree": "sha256:b5bc1feaa3e14467c41d498e99ef945b046d75b578ad92e524daa463f47015af",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-26T20:20:08.414Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "adr:0007 conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:b5bc1feaa3e14467c41d498e99ef945b046d75b578ad92e524daa463f47015af",
+        "fitness": [
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-26T20:20:26.922Z"
+    }
+  ],
+  "base": "46bd0610f322fd51f7d9b196bf8d475cdfc8bfa3",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --experimental-test-isolation=none --test --test-name-pattern='^v2 |^ospec sdd createSuccessor|compares the active state|^contract drift|^QRAR-004' scripts/review-lineage.test.js scripts/lib/verify-lineage.test.js scripts/lib/verify-lineage-recheck.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:c180057ca556d22fc69bd281640251888939d3a773107b90c5abfa0cccd4eafb",
+      "recorded_at": "2026-12-26T20:01:48.725Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "set -o pipefail; node --experimental-test-isolation=none --test --test-name-pattern='^v2 |^ospec sdd createSuccessor|compares the active state|^contract drift|^QRAR-004' scripts/review-lineage.test.js scripts/lib/verify-lineage.test.js scripts/lib/verify-lineage-recheck.test.js 2>&1 | cat",
+      "exit_code": 1,
+      "output_sha256": "sha256:985874a3497f9203518a72fa162c2f3c673f6eb61ad6ed5ea9310cb3ce6edc22",
+      "tree": "sha256:d75e12c01a73e999397830502c561547ab6e15f0fda0cd1ef7735701bc403573",
+      "recorded_at": "2026-12-26T20:02:33.281Z",
+      "tests": 15,
+      "tests_passed": 5,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "set -o pipefail; node --experimental-test-isolation=none --test --test-name-pattern='^v2 |^ospec sdd createSuccessor|compares the active state|^contract drift|^QRAR-004' scripts/review-lineage.test.js scripts/lib/verify-lineage.test.js scripts/lib/verify-lineage-recheck.test.js 2>&1 | cat",
+      "exit_code": 0,
+      "output_sha256": "sha256:1389b84770f904fd8ae354bd417ec83973a1ff7fcab9aa0147c300cf6ae19849",
+      "tree": "sha256:84d54290355af28d403d6b02073cc7fe721dc08be972aa8a78a234b0abbba88a",
+      "recorded_at": "2026-12-26T20:07:48.771Z",
+      "tests": 15,
+      "tests_passed": 15,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "46bd0610f322fd51f7d9b196bf8d475cdfc8bfa3",
+      "mount": "sha256:055a14a18a4f226a0167e61a3bcb4b9c6091afc07d2d4b752825a537d5ba1a0e",
+      "command": "set -o pipefail; node --experimental-test-isolation=none --test --test-name-pattern='^v2 |^ospec sdd createSuccessor|compares the active state|^contract drift|^QRAR-004' scripts/review-lineage.test.js scripts/lib/verify-lineage.test.js scripts/lib/verify-lineage-recheck.test.js 2>&1 | cat",
+      "exit_code": 1,
+      "output_sha256": "sha256:bde0c21422f602951b9446a96d4edcc2ad31d1b2fd4109b0bff2c2bb874cd3cc",
+      "tree": "sha256:84d54290355af28d403d6b02073cc7fe721dc08be972aa8a78a234b0abbba88a",
+      "recorded_at": "2026-12-26T20:07:48.771Z",
+      "tests": 15,
+      "tests_passed": 5,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "46bd0610f322fd51f7d9b196bf8d475cdfc8bfa3",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "set -o pipefail; node --experimental-test-isolation=none --test --test-name-pattern='^v2 |^ospec sdd createSuccessor|compares the active state|^contract drift|^QRAR-004' scripts/review-lineage.test.js scripts/lib/verify-lineage.test.js scripts/lib/verify-lineage-recheck.test.js 2>&1 | cat",
+      "exit_code": 0,
+      "output_sha256": "sha256:6aeab962b59cb104a8bb0da10a8c52696d5b26674f2862d53d460ace1d9ff8f5",
+      "tree": "sha256:84d54290355af28d403d6b02073cc7fe721dc08be972aa8a78a234b0abbba88a",
+      "recorded_at": "2026-12-26T20:07:48.771Z",
+      "tests": 6,
+      "tests_passed": 6,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "repro-test",
+      "command": "set -o pipefail; node --experimental-test-isolation=none --test --test-name-pattern='^v2 |^ospec sdd createSuccessor|compares the active state|^contract drift|^QRAR-004' scripts/review-lineage.test.js scripts/lib/verify-lineage.test.js scripts/lib/verify-lineage-recheck.test.js 2>&1 | cat",
+      "exit_code": 0,
+      "output_sha256": "sha256:5d841233e47922a8be972d46bc0970a4c8b112c0ed6e27312f7de4faa95a4be4",
+      "tree": "sha256:f7091d22158d01df59b8eddab73a249ec98e756e6f62bd527ea79d4812a071a1",
+      "recorded_at": "2026-12-26T20:13:58.689Z",
+      "tests": 15,
+      "tests_passed": 15,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-7",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-7",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "46bd0610f322fd51f7d9b196bf8d475cdfc8bfa3",
+      "mount": "sha256:7a8379336495f57f37fe2c624182eab367cf07baa89718476b24c909eb48ba73",
+      "command": "set -o pipefail; node --experimental-test-isolation=none --test --test-name-pattern='^v2 |^ospec sdd createSuccessor|compares the active state|^contract drift|^QRAR-004' scripts/review-lineage.test.js scripts/lib/verify-lineage.test.js scripts/lib/verify-lineage-recheck.test.js 2>&1 | cat",
+      "exit_code": 1,
+      "output_sha256": "sha256:ff8b7b7ad17126b2b4f7f30a6ef3fe742b08918abe1e746084e457a5d870ddfc",
+      "tree": "sha256:f7091d22158d01df59b8eddab73a249ec98e756e6f62bd527ea79d4812a071a1",
+      "recorded_at": "2026-12-26T20:13:58.689Z",
+      "tests": 15,
+      "tests_passed": 5,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:3f6f2292b03cd61d21ee67518052da7287fa9cbf4b100525d4ff5451f0e9179c",
+      "tree": "sha256:2fc7b18e15e5157668208e7cfa50815f9a0ee8ad620306fe0392ae0ba9e1fab5",
+      "recorded_at": "2026-12-26T20:14:58.211Z",
+      "tests": 5176,
+      "tests_passed": 5160,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f4ca236754d6a9d9ade27cb30cedd3eb41abc64c270415e3af83551ba305a863",
+      "tree": "sha256:2fc7b18e15e5157668208e7cfa50815f9a0ee8ad620306fe0392ae0ba9e1fab5",
+      "recorded_at": "2026-12-26T20:14:58.211Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d281b73c84b4666272679b72dc665e483ba30465d849ada10e6f5ed1c2b1e935",
+      "tree": "sha256:2fc7b18e15e5157668208e7cfa50815f9a0ee8ad620306fe0392ae0ba9e1fab5",
+      "recorded_at": "2026-12-26T20:14:58.211Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "migration-test",
+      "command": "node --test scripts/review-lineage*.test.js scripts/lib/review-k7-binding.test.js scripts/lib/idd-review.test.js scripts/lib/verify-lineage*.test.js scripts/review-correction-contract.test.js scripts/lib/atomic-write.test.js scripts/lib/review-taxonomy.test.js scripts/review-gate-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6946e2c59796d19ca1ca83c1241efe2ef2831df9af35a6bb561ae53c0eaa5e4f",
+      "tree": "sha256:f4f69343efc3db1f05b83cfcaa9c2ce5ff6e4416257493eea7b4bd1474cfc4e5",
+      "recorded_at": "2026-12-26T20:17:31.036Z",
+      "tests": 177,
+      "tests_passed": 177,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "repro-test",
+      "command": "set -o pipefail; node --experimental-test-isolation=none --test --test-name-pattern='^v2 |^ospec sdd createSuccessor|compares the active state|^contract drift|^QRAR-004' scripts/review-lineage.test.js scripts/lib/verify-lineage.test.js scripts/lib/verify-lineage-recheck.test.js 2>&1 | cat",
+      "exit_code": 0,
+      "output_sha256": "sha256:1a2f6261fefce305a48042d08a154d825ba0ff59e3fbdcaaf25a7e1141d42152",
+      "tree": "sha256:f4f69343efc3db1f05b83cfcaa9c2ce5ff6e4416257493eea7b4bd1474cfc4e5",
+      "recorded_at": "2026-12-26T20:17:31.891Z",
+      "tests": 15,
+      "tests_passed": 15,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-13",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-13",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "46bd0610f322fd51f7d9b196bf8d475cdfc8bfa3",
+      "mount": "sha256:1f24f43da28fc54ca6a4e6e75b4435bfa39a5ce5a83f7f485b7632668f1b158e",
+      "command": "set -o pipefail; node --experimental-test-isolation=none --test --test-name-pattern='^v2 |^ospec sdd createSuccessor|compares the active state|^contract drift|^QRAR-004' scripts/review-lineage.test.js scripts/lib/verify-lineage.test.js scripts/lib/verify-lineage-recheck.test.js 2>&1 | cat",
+      "exit_code": 1,
+      "output_sha256": "sha256:1f8b536cb4112e0d5b8633d30f367e080a6f045cb2cfe20261fcc2500a85185b",
+      "tree": "sha256:f4f69343efc3db1f05b83cfcaa9c2ce5ff6e4416257493eea7b4bd1474cfc4e5",
+      "recorded_at": "2026-12-26T20:17:31.891Z",
+      "tests": 15,
+      "tests_passed": 5,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3836a704b30f2a5a7fd435f8ca76bf03934e90efacfc28a787920f218d9c70e8",
+      "tree": "sha256:b5bc1feaa3e14467c41d498e99ef945b046d75b578ad92e524daa463f47015af",
+      "recorded_at": "2026-12-26T20:20:08.414Z",
+      "tests": 5813,
+      "tests_passed": 5802,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5fa33b73d580ec8a15b4eac9212ef66bd0b5a70e7970dfa4965c6bff23b31096",
+      "tree": "sha256:b5bc1feaa3e14467c41d498e99ef945b046d75b578ad92e524daa463f47015af",
+      "recorded_at": "2026-12-26T20:20:08.414Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d55ce3d69befe4358bfa525f1f7102ab4043f61da81161db73885a819e5f9ce8",
+      "tree": "sha256:b5bc1feaa3e14467c41d498e99ef945b046d75b578ad92e524daa463f47015af",
+      "recorded_at": "2026-12-26T20:20:08.414Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    }
+  ],
+  "changelog_line": "La revisión SDD v2 comprueba la aprobación del sucesor en el estado del cambio y comparte los límites entre slices. La verificación conserva el estado agotado aunque cambie el contrato y protege las escrituras concurrentes.",
+  "commit_message": {
+    "subject": "fix(sdd): proteger las aprobaciones y los límites de los linajes",
+    "body": "Evita que un sucesor con el mismo candidato, una aprobación reutilizada o el cambio de slice renueven el presupuesto de revisión. Contrasta el registro con el predecesor activo y reconstruye el gasto global. Mantiene el agotamiento de la verificación ante cambios del contrato y actualiza el estado bajo bloqueo con reemplazo atómico."
+  },
+  "closed_at": "2026-12-26T20:20:26.922Z"
+}

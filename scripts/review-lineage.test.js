@@ -635,11 +635,116 @@ function approvedQualityLineage(selectedDomains = []) {
   return freezeFindings(state, { expected_revision: state.revision, request_id: "freeze-v2-successor" });
 }
 
+const approval = (id, source = "vscode/askQuestions") => ({ id, decision: "new-candidate", source, applies_to: ["sdd-verify"] });
+const request = (id, lines) => ({ candidate: candidate(lines), reason: "follow-up", authority_kind: "new-candidate",
+  approval_reference: id, approvals: [approval(id)] });
+const firstId = "quality-bounded-review-001";
+
+test("v2 rejects an unchanged candidate for each successor authority", () => {
+  for (const authority_kind of ["new-candidate", "new-scope", "new-discovery-authority"]) {
+    assert.throws(() => createSuccessor(approvedQualityLineage(), { ...request(firstId, 9), authority_kind,
+      approvals: [{ ...approval(firstId), decision: authority_kind }] }), /candidate/i);
+  }
+});
+
+test("v2 requires one explicit, applicable decision with the exact id", () => {
+  const input = request(firstId, 10);
+  for (const patch of [{ decision: "denied" }, { decision: "new-scope" }, { source: "summary" }, { source: undefined },
+    { applies_to: undefined }, { applies_to: ["sdd-apply"] }]) {
+    assert.throws(() => createSuccessor(approvedQualityLineage(), { ...input, approvals: [{ ...approval(firstId), ...patch }] }), /approval/i);
+  }
+  assert.throws(() => createSuccessor(approvedQualityLineage(), { ...input, approvals: [approval(firstId), approval(firstId)] }), /approval/i);
+  assert.throws(() => createSuccessor(approvedQualityLineage(), { ...input, approval_reference: " " + firstId }), /approval/i);
+  assert.equal(createSuccessor(approvedQualityLineage(), request("release.scope.v1", 10)).recovery.authority_kind, "new-candidate");
+});
+
+test("v2 rejects an approval reused across generations or an incomplete history", () => {
+  let state = approvedQualityLineage();
+  for (const input of [request(firstId, 10), request("quality-bounded-review-002", 11)]) {
+    state = freezeFindings(createSuccessor(state, input), { expected_revision: 0, request_id: "freeze" });
+  }
+  assert.throws(() => createSuccessor(state, request(firstId, 12)), /used/);
+  state.recovery = { approval_reference: state.recovery.approval_reference };
+  assert.throws(() => createSuccessor(state, request("quality-bounded-review-003", 12)), /history/);
+});
+
+test("ospec sdd createSuccessor binds v2 to the active gate and the change ledger", (t) => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const changeRoot = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "successor-"));
+  t.after(() => fs.rmSync(changeRoot, { recursive: true, force: true }));
+  const state = approvedQualityLineage();
+  const input = JSON.stringify([state, { ...request(firstId, 10), changeRoot }]);
+  const run = (ledger, active = state) => {
+    fs.writeFileSync(path.join(changeRoot, "state.yaml"), `gates:\n  quality-review-gate:\n    lineage: ${JSON.stringify(active)}\napprovals:\n${ledger}\n`);
+    return require("node:child_process").spawnSync(process.execPath, [path.join(__dirname, "ospec.js"), "sdd", "createSuccessor"],
+      { input, encoding: "utf8" });
+  };
+  const ledger = `  - id: ${firstId}\n    source: codex/plain-chat\n    decision: new-candidate\n    applies_to:\n      - quality-review-gate`;
+  assert.equal(run(ledger.replace("new-candidate", "denied")).status, 1);
+  assert.equal(run(ledger.replace("\n      - quality-review-gate", ' ["unrelated, sdd-verify, other"]')).status, 1);
+  assert.equal(run(ledger, { ...state, revision: 99 }).status, 1);
+  assert.equal(run(`  - id: unrelated\n    note: |\n    ${ledger.replaceAll("\n", "\n    ")}`).status, 1);
+  const result = run(ledger);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).predecessor_lineage_id, state.lineage_id);
+});
+
+function twoSlices() {
+  let state = startQualityReviewLineage({ ...genesis(40), selected_domains: ["trust"] });
+  state = beginLens(state, { dimension: "trust", expected_revision: 0, request_id: "start" });
+  const findings = ["one", "two"].map(summary => ({ summary, severity: "CRITICAL", acceptance_criteria: "fixed" }));
+  state = recordLensResult(state, { dimension: "trust", expected_revision: 1, request_id: "results", result: { findings } });
+  return freezeFindings(state, { expected_revision: 2, request_id: "freeze", remediation_v2: true });
+}
+
+function correctSlice(state, index, lines, status) {
+  const slice_id = state.slice_order[index];
+  const { finding_ids, permitted_paths: paths } = state.correction_slices[slice_id];
+  const base_candidate_id = state.current_candidate_id;
+  state = beginCorrection(state, { slice_id, finding_ids, paths, base_candidate_id, forecast_lines: lines,
+    expected_revision: state.revision, request_id: "begin-" + state.revision });
+  state = recordCorrection(state, { paths, base_candidate_id, actual_changed_lines: lines, corrected_candidate: state.current_candidate,
+    expected_revision: state.revision, request_id: "record-" + state.revision });
+  return applyTargetedValidation(state, { slice_id, outcomes: finding_ids.map(id => ({ id, status })),
+    regression: { detected: false, evidence: ["clean"] }, expected_revision: state.revision, request_id: "validate-" + state.revision });
+}
+
+test("v2 slices share the frozen line limit even when resuming old counters", () => {
+  const state = correctSlice(twoSlices(), 0, 20, "resolved");
+  assert.throws(() => correctSlice(state, 1, 20, "resolved"), /budget/);
+  assert.equal(state.correction_budget.used_lines, 20);
+  state.correction_budget.used_lines = 0;
+  assert.throws(() => correctSlice(state, 1, 1, "resolved"), /budget/);
+  for (const key of ["used_lines", "failed_attempts"]) {
+    state.correction_budget[key] = "NaN";
+    assert.throws(() => correctSlice(state, 1, 0, "resolved"), /correction_budget/);
+    delete state.correction_budget[key];
+  }
+  const approved = correctSlice(state, 1, 0, "resolved");
+  assert.equal(approved.correction_budget.used_lines, 20);
+  const gate = { gate: "archive", candidate_id: approved.current_candidate_id };
+  assert.equal(validateLineageForGate(approved, gate).valid, true);
+  approved.correction_slices[approved.slice_order[1]].used_lines = 1;
+  assert.equal(validateLineageForGate(approved, gate).code, "lineage-exhausted");
+});
+
+test("v2 exhausts the whole lineage on the third zero-delta failure across slices", () => {
+  let state = correctSlice(twoSlices(), 0, 0, "unresolved");
+  state = correctSlice(state, 0, 0, "unresolved");
+  state.correction_budget.failed_attempts = 0;
+  state = correctSlice(state, 1, 0, "unresolved");
+  assert.equal(state.status, "exhausted");
+  assert.equal(state.correction_budget.failed_attempts, 3);
+  assert.equal(nextLineageAction(state).type, "stop");
+  assert.throws(() => correctSlice(state, 0, 0, "resolved"));
+});
+
 test("QRAR-004/ROUTING-012: createSuccessor from terminal v2 yields a v2 successor natively", () => {
   const approved = approvedQualityLineage(["trust", "runtime"]);
   assert.equal(approved.status, "approved");
   const before = structuredClone(approved);
-  const approvals = [{ id: "quality-bounded-review-001", applies_to: ["sdd-verify"] }];
+  const approvals = [approval(firstId, "AskUserQuestion")];
   const successor = createSuccessor(approved, {
     candidate: candidate(11),
     classification: "normal",
@@ -655,14 +760,15 @@ test("QRAR-004/ROUTING-012: createSuccessor from terminal v2 yields a v2 success
   assert.deepEqual(successor.genesis.selected_domains, ["trust", "runtime", "evolution", "efficiency"]);
   assert.equal(successor.generation, approved.generation + 1);
   assert.equal(successor.predecessor_lineage_id, approved.lineage_id);
-  assert.deepEqual(successor.recovery, { reason: "approved successor candidate", approval_reference: "quality-bounded-review-001" });
+  assert.deepEqual(successor.recovery, { reason: "approved successor candidate", approval_reference: firstId,
+    authority_kind: "new-candidate", approval_references: [firstId] });
   assert.notEqual(successor.lineage_id, approved.lineage_id);
   assert.deepEqual(approved, before, "predecessor record remains complete and unmodified");
 });
 
 test("QRAR-004/ROUTING-012: createSuccessor inherits predecessor genesis domains when not overridden", () => {
   const approved = approvedQualityLineage(["trust", "evolution"]);
-  const approvals = [{ id: "quality-bounded-review-002", applies_to: ["sdd-verify"] }];
+  const approvals = [approval("quality-bounded-review-002", "ask_user")];
   const successor = createSuccessor(approved, {
     candidate: candidate(7),
     reason: "same scope new candidate",
@@ -677,7 +783,7 @@ test("QRAR-004/ROUTING-012: createSuccessor inherits predecessor genesis domains
 
 test("QRAR-004/ROUTING-012: taxonomy-mixed successor request fails closed before any state is created", () => {
   const approved = approvedQualityLineage([]);
-  const approvals = [{ id: "quality-bounded-review-003", applies_to: ["sdd-apply"] }];
+  const approvals = [approval("quality-bounded-review-003")];
   const base = {
     candidate: candidate(11),
     classification: "normal",
