@@ -54,6 +54,17 @@ and list it in `required` in `scripts/ci/platform-coverage.js`. Run
 and skipped cases in temporary copies. CI repeats this test on copies of the
 downloaded reports. Go jobs report native path and atomic write tests.
 
+Publish Marketplace rehearses delivery on PRs that change the version in
+`package.json`. Its three `verified-*` reports must identify the same commit,
+SHA-256, Git tree and previous package from `release`. Each runner uses local
+catalogs and temporary homes to install, upgrade and remove both plugins
+without signing in. The test isolates Codex runtime data and collects only
+cache entries Claude has marked as orphaned. Run
+`node --test scripts/ci/marketplace-artifact.test.js` for offline failure cases.
+The `stage` job compares paths, bytes and executable bits before bundling the
+commit. Only `publish` can push it, on release or manual dispatch after both
+CI workflows pass for the source commit.
+
 A change to `cmd/` or `internal/` also runs the Go gate of the `build-hooks`
 workflow, which `ospec check` does not run. CI runs that gate on every pull
 request, because the Go tests also read JS and YAML sources:
