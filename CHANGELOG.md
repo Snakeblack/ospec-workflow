@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.9] - 2026-12-27
+
+### Fixed
+- **Recuperación tras interrupciones** (configure-orphan-lock). Antes de recuperar un bloqueo de destino, `configure` comprueba que el proceso propietario ya no existe. Restaura el original si quedó apartado antes de publicar y conserva los bloqueos dudosos, los archivos temporales ajenos y las personalizaciones.
+
+**Verificación directa**: `node scripts/check.js` (5850 tests pasando, 0 fallos y 11 omitidos). Revisión independiente aprobada tras validar las dos correcciones críticas.
+
 ## [2.235.8] - 2026-12-27
 
 ### Fixed

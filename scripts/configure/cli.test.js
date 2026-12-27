@@ -693,6 +693,164 @@ function configureSiblings(parent, name) {
   return fs.readdirSync(parent).filter(entry => entry.startsWith(`.${name}.configure`));
 }
 
+function lockFixture(t) {
+  const parent = tmpOut(t);
+  const outDir = path.join(parent, "vscode");
+  const lock = path.join(parent, ".vscode.configure.lock");
+  const options = { sourceDir: SOURCE, target: "vscode", outDir, validate: false };
+  const run = extra => runConfigure({ ...options, ...extra });
+  const interrupt = phase => {
+    const child = spawnSync(process.execPath, ["-e", `
+      require("./cli.js").runConfigure({
+        ...JSON.parse(process.argv[1]),
+        prepareTree() { if (process.argv[2] === "prepare") process.exit(79); },
+        operationObserver(event) { if (event.phase === process.argv[2]) process.exit(79); },
+      });
+    `, JSON.stringify(options), phase], {
+      cwd: __dirname, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, HOME: parent, USERPROFILE: parent, XDG_CONFIG_HOME: parent },
+    });
+    assert.equal(child.status, 79, child.stderr);
+    assert.equal(JSON.parse(fs.readFileSync(lock)).pid, child.pid);
+  };
+  return { parent, outDir, lock, run, interrupt };
+}
+
+for (const phase of ["prepare", "publish"]) {
+  test(`configure lock resumes after interruption at ${phase} and preserves personal files`, t => {
+    const { parent, outDir, run, interrupt } = lockFixture(t);
+    fs.mkdirSync(outDir);
+    const custom = path.join(outDir, "custom.txt");
+    fs.writeFileSync(custom, "personal");
+    const foreign = [".vscode.configure-backup-ABC123", ".vscode.configure-stage-ABC123"];
+    for (const name of foreign) fs.mkdirSync(path.join(parent, name));
+    interrupt(phase);
+    assert.equal(fs.existsSync(custom), phase === "prepare");
+    assert.throws(() => run({ prepareTree() {
+      assert.equal(fs.readFileSync(custom, "utf8"), "personal");
+      assert.throws(() => run(), /is locked/);
+      throw new Error("failed retry");
+    } }), /failed retry/);
+    assert.equal(run().exitCode, 0);
+    assert.equal(fs.readFileSync(custom, "utf8"), "personal");
+    assert.deepEqual(configureSiblings(parent, "vscode").sort(), foreign);
+  });
+}
+
+test("configure lock requires a matching dead owner, even for legacy records", t => {
+  const { outDir, lock, run } = lockFixture(t);
+  const owner = { pid: process.pid + 1, destination: outDir, started_at: "2020-01-01T00:00:00.000Z" };
+  let code = "EPERM";
+  t.mock.method(process, "kill", (pid, signal) => {
+    if (signal !== 0) return true;
+    if (pid === process.pid) return true;
+    throw Object.assign(new Error(code), { code });
+  });
+  for (const change of [{}, { pid: process.pid }, { pid: -1 }, { pid: "12345" }, { pid: 1.5 },
+    { destination: outDir + "2" }, { started_at: "bad" }, { started_at: "2999-01-01T00:00:00.000Z" },
+    { host: "elsewhere" }, { stage: "../other" }]) {
+    const data = JSON.stringify({ ...owner, ...change });
+    fs.writeFileSync(lock, data);
+    assert.throws(() => run(), /is locked/);
+    assert.equal(fs.readFileSync(lock, "utf8"), data);
+    assert.equal(fs.existsSync(outDir), false);
+    code = "ESRCH";
+  }
+  fs.writeFileSync(lock, JSON.stringify(owner));
+  fs.linkSync(lock, lock + ".other");
+  assert.throws(() => run(), /is locked/);
+  assert.equal(fs.readFileSync(lock, "utf8"), JSON.stringify(owner));
+  fs.unlinkSync(lock + ".other");
+  assert.equal(run().exitCode, 0);
+  assert.equal(fs.existsSync(lock), false);
+});
+
+test("configure lock serializes recovery and skips a replaced stage", t => {
+  const { parent, lock, run, interrupt } = lockFixture(t);
+  interrupt("prepare");
+  const stage = path.join(parent, configureSiblings(parent, "vscode").find(name => name.includes("-stage-")));
+  fs.renameSync(stage, stage + ".saved");
+  fs.mkdirSync(stage);
+  const rename = fs.renameSync;
+  let competed = false;
+  t.mock.method(fs, "renameSync", (name, to) => {
+    if (name === lock && !competed) {
+      competed = true;
+      assert.throws(() => run(), /is locked/);
+    }
+    return rename(name, to);
+  });
+  assert.equal(run().exitCode, 0);
+  assert.ok(competed);
+  assert.ok(fs.existsSync(stage));
+});
+
+test("configure lock retains an unrecognized backup and lets the owner restore it", t => {
+  const { parent, outDir, lock, run, interrupt } = lockFixture(t);
+  fs.mkdirSync(outDir);
+  interrupt("publish");
+  const backup = path.join(parent, configureSiblings(parent, "vscode").find(name => name.includes("-backup-")));
+  fs.renameSync(backup, backup + ".saved");
+  fs.mkdirSync(backup);
+  assert.throws(() => run(), error => error.message.includes(backup));
+  assert.ok(fs.existsSync(backup) && fs.existsSync(lock));
+  assert.equal(fs.existsSync(outDir), false);
+  fs.renameSync(backup + ".saved", outDir);
+  assert.equal(run().exitCode, 0);
+  assert.ok(fs.existsSync(backup));
+});
+
+test("configure lock write failure leaves no empty lock or stage", t => {
+  const { parent, run } = lockFixture(t);
+  const write = fs.writeFileSync;
+  const fail = t.mock.method(fs, "writeFileSync", (file, ...args) => {
+    if (typeof file === "number") throw new Error("lock write failure");
+    return write(file, ...args);
+  });
+  assert.throws(() => run(), /lock write failure/);
+  assert.deepEqual(configureSiblings(parent, "vscode"), []);
+  fail.mock.restore();
+  assert.equal(run().exitCode, 0);
+});
+
+test("configure lock must still authorize in-place fallback and rollback", t => {
+  const { outDir, lock, run, parent } = lockFixture(t);
+  fs.mkdirSync(outDir);
+  const read = fs.readFileSync;
+  const denied = t.mock.method(fs, "readFileSync", (file, ...args) => {
+    if (file === lock) throw Object.assign(new Error("denied"), { code: "EPERM" });
+    return read(file, ...args);
+  });
+  assert.throws(() => run({ retryOptions: { maxRetries: 0 } }), /EPERM/);
+  assert.deepEqual(fs.readdirSync(outDir), []);
+  denied.mock.restore();
+  fs.unlinkSync(lock);
+  assert.throws(() => run({ operationObserver(event) {
+    if (event.phase === "publish") fs.writeFileSync(lock, "successor");
+  } }), /configure-backup-/);
+  assert.equal(fs.readFileSync(lock, "utf8"), "successor");
+  assert.ok(!fs.existsSync(outDir) && configureSiblings(parent, "vscode").some(n => n.includes("-backup-")));
+});
+
+test("configure lock preserves a successor during recovery and release", t => {
+  const { lock, run, interrupt, outDir } = lockFixture(t);
+  interrupt("prepare");
+  const successor = JSON.stringify({ pid: process.pid, destination: outDir, started_at: new Date().toISOString() });
+  const replace = () => { fs.unlinkSync(lock); fs.writeFileSync(lock, successor); };
+  const probe = t.mock.method(process, "kill", () => {
+    replace();
+    throw Object.assign(new Error("gone"), { code: "ESRCH" });
+  });
+  assert.throws(() => run(), /is locked/);
+  assert.equal(fs.readFileSync(lock, "utf8"), successor);
+  probe.mock.restore();
+  fs.unlinkSync(lock);
+  assert.throws(() => run({ operationObserver(event) {
+    if (event.phase === "cleanup" && event.path === lock) replace();
+  } }), /cleanup failed/);
+  assert.equal(fs.readFileSync(lock, "utf8"), successor);
+});
+
 test("Codex regeneration preserves user files in a Unicode destination", t => {
   const parent = path.join(tmpOut(t), "perfil ñ");
   const outDir = path.join(parent, "codex");
