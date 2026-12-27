@@ -1,0 +1,633 @@
+{
+  "schema": "idd-state/v1",
+  "change": "precompact-advisory-parity",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo PR5 3/4 precompact-advisory-parity como bug. Reproduce el diagnóstico PR5 de PreCompact y avisos PreToolUse sobre v2.235.3. Compara resolución de fase lite y standard, último artefacto y bloqueos, tratamiento de command no textual y avisos de Codex al transformarse ask sin alterar los permisos ni emitir allow inválido. Usa fixtures de comandos simulados ya disponibles, sin ejecutar acciones destructivas. Prueba los caminos reales del lanzador y documenta los límites de cada host. No adelantes PR5 4/4 (SessionStart y deriva en commit con Git) ni E1.52. Mantén abierta la ficha global hasta el cuarto tramo. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. Si falla la sonda de stdin de un worker, la sesión que lo lanzó debe ejecutar ospec check con permisos del host. Para que el último cierre pueda acreditar el árbol Git, ejecuta ospec close con permisos del host. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T12:35:47.151Z",
+    "kind": "bug",
+    "summary": "Recuperar la fase y los bloqueos de PreCompact en Go y conservar los avisos de PreToolUse en Codex",
+    "acceptance": "Lanzador con Go y Node coincide en fase, artefacto y bloqueos lite y standard, omite command no textual sin ocultar commands y comunica el motivo de ask en Codex sin decidir permisos. PR5 sigue abierta."
+  },
+  "facts": {
+    "basis": "hooks §3.1–3.2 exige silencio sin comandos y conservar los válidos. El adaptador de ask directo ya usa additionalContext. pre-compact.js define rutas y prioridad del bloqueo."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "internal/hooks/launcher_parity_test.go",
+      "internal/hooks/precompact.go",
+      "internal/hooks/pretooluse.go",
+      "scripts/hooks/ospec-hooks-launch.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Sondas v2.235.3 en /var/tmp con los dos procesos. Con proposal y tasks completos en lite, Node da apply y tasks.md, Go unknown y apply-progress.md. En standard con proposal y spec completos y verify declarado, Node da design y proposal.md, Go verify y apply-progress.md. Resolver antes de inferir el artefacto. Ambos conservan question sobre id, solo Go pierde el bloqueo {detail: D} sin campos conocidos.",
+      "La fixture pre-tool-use-ask.json da ask en ambos, pero {} en el lanzador Codex con wrapper porque descarta systemMessage al recibir allow. Con command lista solo Go pide aprobación por deserialización. Ambos callan ante null. Conservar deny, silencio y el flujo de permisos del host.",
+      "En 07d36801 una lista en command ocultó incluso un deny válido en commands en Go. Leer command solo si es texto sin cambiar el rechazo de JSON roto. En Codex, el adaptador ya conserva ask directo y deny, pero devuelve {} ante el aviso de bypass y ante un aviso sin decisión. Enviar el motivo como additionalContext solo para ask o un aviso identificado, manteniendo el silencio de allow ordinario.",
+      "El lector de fases usa las líneas con escalares opacos de yamllite. El proyector exige campos y revisiones que el resumen no requiere. En standard con spec verificado y verify declarado se reprodujo además la pérdida en Go de mapas de bloqueo sin campo preferido. Conservar sus campos en JSON."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1803
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1803
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1803
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/ospec-hooks-launch.js (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1803
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1803
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Se mantienen las denegaciones y el tratamiento de JSON ilegible. Un command no textual ya no oculta una orden denegada en commands. El aviso de Codex deja la aprobación al host y el resumen sigue siendo informativo."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan el lector YAML local y las bibliotecas estándar de Go y Node. El lanzador conserva la selección de binario y respaldo sin añadir dependencias de instalación."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "La prueba del lanzador exige que Go y Node denieguen la orden destructiva simulada en commands aunque command sea un objeto. En Codex, deny conserva su motivo y tiene prioridad sobre los avisos. Se mantienen los bloqueos ante fallos del lanzador y del validador del índice."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-4"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T12:46:01.002Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "internal/hooks/launcher_parity_test.go": "sha256:f5ab92ecdf60f037121ba21735df96b237fa3f4ec67b5fe5afc325c0a22aee07"
+        },
+        "counterproof_skipped": "the base 07d36801f743 cannot be mounted: Preparing worktree (detached HEAD 07d36801)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T12:52:12.257Z",
+      "detail": {
+        "tree": "sha256:ec3e40aad5da703d8174a6dbc86c120a329a190ea0b7260a4aec855f7cd6e039",
+        "runs": [
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T12:52:12.257Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ec3e40aad5da703d8174a6dbc86c120a329a190ea0b7260a4aec855f7cd6e039",
+        "fitness": [
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T12:56:45.396Z",
+      "detail": {
+        "red": "run-9",
+        "green": "run-10",
+        "test_hashes": {
+          "internal/hooks/launcher_parity_test.go": "sha256:dfdba79af389ce963832441b56d5bea82de2082c96f25f56374e513fae594f2f"
+        },
+        "counterproof": [
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-27T12:58:11.691Z",
+      "detail": {
+        "lineage_id": "sha256:a3963933dd1089b3b73b64cff8de0cea076b8f350270083eb78a6c70d02fb5d0",
+        "candidate_id": "sha256:3ae9f87781851dc6f98c8368b3a45b478151f69c975a74cbef47f7a79961930e",
+        "candidate_tree": "cdf3c97349a899ad369f5c90d169f8c3e9cd4575",
+        "findings_digest": "sha256:c32140832319a5c90ca97ffd60a3e0263794a58cecec1ca3154ef1908d087cf6",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T13:02:10.846Z",
+      "detail": {
+        "tree": "sha256:41dfd16db512756369c724fa493a4fd5fddcc1c3cbd0799cfdb766d709bbe840",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T13:02:10.846Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:41dfd16db512756369c724fa493a4fd5fddcc1c3cbd0799cfdb766d709bbe840",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T13:02:22.296Z"
+    }
+  ],
+  "base": "07d36801f74317a9d1c0a933fb8341885510fb9d",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "go test -count=1 -run TestHookParity/./direct ./internal/hooks",
+      "exit_code": 1,
+      "output_sha256": "sha256:45677cea1bb98df8b954420b8a15496fe5cc3a430d2bac2450e29e6d27f5a34b",
+      "tree": "sha256:0ef0d383989d788db9dee14ef0c9768f5cad0ffee944a8dc98439703757f661d",
+      "recorded_at": "2026-12-27T12:41:03.910Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "go test -count=1 -run TestPreCompactAdvisoryParity/./direct ./internal/hooks",
+      "exit_code": 1,
+      "output_sha256": "sha256:b8404f681a4933e3a265438bb8a530d678af0938133825fe041c2c6d721b0886",
+      "tree": "sha256:f89dee1cdb65b07f86b10ffed07f93bda7c737be575f2c90791f91bf4f21c494",
+      "recorded_at": "2026-12-27T12:42:56.388Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "go test -count=1 -run TestPreCompactAdvisoryParity/./direct ./internal/hooks",
+      "exit_code": 0,
+      "output_sha256": "sha256:ea945d2f4c898b2291456bc0f6a289618036296b348b35261753592402693643",
+      "tree": "sha256:f9203c53e8e45b4c3e61c818e87950792c19f2769c74ba2cedfc3989642aed19",
+      "recorded_at": "2026-12-27T12:46:01.002Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c9de5d07ab1c34f8d459603a2fc0c7de2fa9afd8bc0f6b38e1f88621b0e971cc",
+      "tree": "sha256:ec3e40aad5da703d8174a6dbc86c120a329a190ea0b7260a4aec855f7cd6e039",
+      "recorded_at": "2026-12-27T12:52:12.257Z",
+      "tests": 5843,
+      "tests_passed": 5832,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:41cba92f1c6376e46be0959298b15bb9e1ed8bfe201eb7474abfd89f10bac706",
+      "tree": "sha256:ec3e40aad5da703d8174a6dbc86c120a329a190ea0b7260a4aec855f7cd6e039",
+      "recorded_at": "2026-12-27T12:52:12.257Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ec3e40aad5da703d8174a6dbc86c120a329a190ea0b7260a4aec855f7cd6e039",
+      "recorded_at": "2026-12-27T12:52:12.257Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:40a886a8ec362aa0e7b11a9296d3383aee3591da62a8c036ebad771467bc150a",
+      "tree": "sha256:ec3e40aad5da703d8174a6dbc86c120a329a190ea0b7260a4aec855f7cd6e039",
+      "recorded_at": "2026-12-27T12:52:12.257Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b60520c496e92d102d625bee40e6f511bd5e8c7197d65c4260a08d70d0789a92",
+      "tree": "sha256:ec3e40aad5da703d8174a6dbc86c120a329a190ea0b7260a4aec855f7cd6e039",
+      "recorded_at": "2026-12-27T12:52:12.257Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "repro-test",
+      "command": "go test -count=1 -run TestPreCompactAdvisoryParity ./internal/hooks",
+      "exit_code": 1,
+      "output_sha256": "sha256:e07f361c8a6837ebdb81e78b1a72090821d23541fd44f6a27e537e11b789609a",
+      "tree": "sha256:c24e3ccaab97744bc81e04bb77e5acd878e030249561491b367fd583aa070a7b",
+      "recorded_at": "2026-12-27T12:56:17.062Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "repro-test",
+      "command": "go test -count=1 -run TestPreCompactAdvisoryParity ./internal/hooks",
+      "exit_code": 0,
+      "output_sha256": "sha256:f79ec076a0849e0e04504b9205c492c377b04f0fa8ea5fbd2347d5230de52956",
+      "tree": "sha256:de957f883f542c2636174331126006457bcc8cef653cd9642d1d5d55e1a510b4",
+      "recorded_at": "2026-12-27T12:56:45.396Z",
+      "counterproof": [
+        "run-11",
+        "run-12"
+      ]
+    },
+    {
+      "id": "run-11",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "07d36801f74317a9d1c0a933fb8341885510fb9d",
+      "mount": "sha256:dfdba79af389ce963832441b56d5bea82de2082c96f25f56374e513fae594f2f",
+      "command": "go test -count=1 -run TestPreCompactAdvisoryParity ./internal/hooks",
+      "exit_code": 1,
+      "output_sha256": "sha256:ec4cfbb6d19ec82c11642d82d4bca7affe1fae5d74065605eece80818d9cbf96",
+      "tree": "sha256:de957f883f542c2636174331126006457bcc8cef653cd9642d1d5d55e1a510b4",
+      "recorded_at": "2026-12-27T12:56:45.396Z"
+    },
+    {
+      "id": "run-12",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "07d36801f74317a9d1c0a933fb8341885510fb9d",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "go test -count=1 -run TestPreCompactAdvisoryParity ./internal/hooks",
+      "exit_code": 0,
+      "output_sha256": "sha256:cc8999544446b65dcb32a802b8169664814cc58f6380a3b93dd721d0abe57e8b",
+      "tree": "sha256:de957f883f542c2636174331126006457bcc8cef653cd9642d1d5d55e1a510b4",
+      "recorded_at": "2026-12-27T12:56:45.396Z",
+      "tests": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8f486b178e574e76138ff1d72ce83e069efd1e244006cbf5d5924775d5c6b068",
+      "tree": "sha256:41dfd16db512756369c724fa493a4fd5fddcc1c3cbd0799cfdb766d709bbe840",
+      "recorded_at": "2026-12-27T13:02:10.846Z",
+      "tests": 5843,
+      "tests_passed": 5832,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b58619c04d26940fdd6fbce206751e5358f69daa3b56fac3c4be87e7f8b8e46b",
+      "tree": "sha256:41dfd16db512756369c724fa493a4fd5fddcc1c3cbd0799cfdb766d709bbe840",
+      "recorded_at": "2026-12-27T13:02:10.846Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:41dfd16db512756369c724fa493a4fd5fddcc1c3cbd0799cfdb766d709bbe840",
+      "recorded_at": "2026-12-27T13:02:10.846Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1aa8fbf5f2a0695f44ed36bc05026d76264c7e1bb71fcab84c0f4b5e297ddc10",
+      "tree": "sha256:41dfd16db512756369c724fa493a4fd5fddcc1c3cbd0799cfdb766d709bbe840",
+      "recorded_at": "2026-12-27T13:02:10.846Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2254ca30152baf15e732c33b205247dc5b27dc65d35786d802a093c934e7be4",
+      "tree": "sha256:41dfd16db512756369c724fa493a4fd5fddcc1c3cbd0799cfdb766d709bbe840",
+      "recorded_at": "2026-12-27T13:02:10.846Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:a3963933dd1089b3b73b64cff8de0cea076b8f350270083eb78a6c70d02fb5d0",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "68fe01e1258531bf35c638f4fd38553e5bc36076",
+          "candidate_tree": "04cc108e52b6a61d521cd6b525016166278d7ddb",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "internal/hooks/launcher_parity_test.go",
+            "internal/hooks/precompact.go",
+            "internal/hooks/pretooluse.go",
+            "scripts/hooks/ospec-hooks-launch.js"
+          ],
+          "diff_hash": "sha256:73fff26e6c2d67b0bbbefa1e419b195ae60cf592cf9d734a1176e08110054325",
+          "paths_digest": "sha256:93c82c1b63eb51d8527fd55537e65741e2fb3fa059a40e2127e6a94576ae0d70",
+          "authored_lines": 264,
+          "original_changed_lines": 296
+        },
+        "candidate_id": "sha256:0208a016c25269c128aaec1c38b2ffce0724d22e0beb925e081eaea98f351a87",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/launcher_parity_test.go",
+          "internal/hooks/precompact.go",
+          "internal/hooks/pretooluse.go",
+          "scripts/hooks/ospec-hooks-launch.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "04cc108e52b6a61d521cd6b525016166278d7ddb",
+        "original_changed_lines": 296,
+        "authored_lines": 264
+      },
+      "current_candidate_id": "sha256:3ae9f87781851dc6f98c8368b3a45b478151f69c975a74cbef47f7a79961930e",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "68fe01e1258531bf35c638f4fd38553e5bc36076",
+        "candidate_tree": "cdf3c97349a899ad369f5c90d169f8c3e9cd4575",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/launcher_parity_test.go",
+          "internal/hooks/precompact.go",
+          "internal/hooks/pretooluse.go",
+          "scripts/hooks/ospec-hooks-launch.js"
+        ],
+        "diff_hash": "sha256:d3f8838fc9c93bfdc91b1c59e1ec5066296f3aa8e65ef78763f6ba034017ee4d",
+        "paths_digest": "sha256:93c82c1b63eb51d8527fd55537e65741e2fb3fa059a40e2127e6a94576ae0d70",
+        "authored_lines": 264,
+        "original_changed_lines": 296
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "precompact-advisory-parity:lens-start:1:0",
+          "result_digest": "sha256:7e2dad4f39a8af7c0a2a5fde075b449d33adc8c246c821248c5cd1b1815404c2",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "En internal/hooks/pretooluse.go:861-883, el nuevo json.RawMessage acepta una propiedad Command no textual que aparece después de command. encoding/json asigna ambas al mismo campo sin distinguir mayúsculas. El segundo valor sustituye la orden válida y extractCommands la descarta. Así, la orden de la fixture deny puede quedar sin decisión incluso en una ejecución automática, donde antes el error de deserialización producía deny. Node conserva la orden original.",
+                "acceptance_criteria": "Con las fixtures simuladas de ask y deny, añadir una propiedad Command no textual antes o después del command textual conserva la decisión correspondiente en Go y Node, tanto directamente como mediante el lanzador. La denegación sigue siendo efectiva en modo automático y en Codex. Las variantes de capitalización tampoco ocultan órdenes válidas de commands. Se mantiene el silencio para command no textual aislado y el tratamiento restrictivo del JSON inválido.",
+                "location": "internal/hooks/pretooluse.go:861"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "precompact-advisory-parity:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-dce4ca87c3cd7474",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "En internal/hooks/pretooluse.go:861-883, el nuevo json.RawMessage acepta una propiedad Command no textual que aparece después de command. encoding/json asigna ambas al mismo campo sin distinguir mayúsculas. El segundo valor sustituye la orden válida y extractCommands la descarta. Así, la orden de la fixture deny puede quedar sin decisión incluso en una ejecución automática, donde antes el error de deserialización producía deny. Node conserva la orden original.",
+          "acceptance_criteria": "Con las fixtures simuladas de ask y deny, añadir una propiedad Command no textual antes o después del command textual conserva la decisión correspondiente en Go y Node, tanto directamente como mediante el lanzador. La denegación sigue siendo efectiva en modo automático y en Codex. Las variantes de capitalización tampoco ocultan órdenes válidas de commands. Se mantiene el silencio para command no textual aislado y el tratamiento restrictivo del JSON inválido.",
+          "location": "internal/hooks/pretooluse.go:861",
+          "blocking": true,
+          "resolution": "resolved"
+        }
+      ],
+      "findings_digest": "sha256:c32140832319a5c90ca97ffd60a3e0263794a58cecec1ca3154ef1908d087cf6",
+      "correction_budget": {
+        "limit_lines": 148,
+        "used_lines": 54,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "precompact-advisory-parity:correction-start:1:3",
+          "finding_ids": [
+            "F-dce4ca87c3cd7474"
+          ],
+          "paths": [
+            "internal/hooks/launcher_parity_test.go",
+            "internal/hooks/pretooluse.go"
+          ],
+          "base_candidate_id": "sha256:0208a016c25269c128aaec1c38b2ffce0724d22e0beb925e081eaea98f351a87",
+          "forecast_lines": 54,
+          "record_request_id": "precompact-advisory-parity:correction-record:1:4",
+          "actual_changed_lines": 54,
+          "corrected_candidate_id": "sha256:3ae9f87781851dc6f98c8368b3a45b478151f69c975a74cbef47f7a79961930e",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "precompact-advisory-parity:validation:1:5",
+          "request_digest": "sha256:84b8287a894072267245688ea508029be7e28a8883a8ddd3b95f5f0e3cc599c2",
+          "outcomes": [
+            {
+              "id": "F-dce4ca87c3cd7474",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Los dos archivos coinciden con el árbol corregido cdf3c97349a899ad369f5c90d169f8c3e9cd4575.",
+              "pretooluse.go:865-912 selecciona las claves exactas command y commands, también dentro de los objetos de la lista. Las variantes de capitalización ya no sustituyen las órdenes válidas.",
+              "launcher_parity_test.go:84-103 y 147-178 compara las salidas exactas de ask y deny en Go y Node, directamente y mediante el lanzador, con Command antes y después, Commands y objetos anidados. Comprueba también deny automático y Codex.",
+              "pretooluse.go:1650-1654,1683-1699,1717-1729,1861-1874 conserva las denegaciones, el silencio ante command no textual aislado y la respuesta restrictiva ante JSON inválido, con ask interactivo y deny automático.",
+              "Validación estática de código y aserciones. No se ejecutaron pruebas ni se atribuyeron al árbol corregido los resultados anteriores."
+            ]
+          },
+          "follow_up_count": 1,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [
+        {
+          "owner": "trust",
+          "summary": "Observación no bloqueante fuera del disparador congelado. En pretooluse.go:870,881-885, la clave exterior tool_input todavía admite variantes de capitalización mediante encoding/json. Un segundo Tool_Input vacío puede reiniciar el objeto y borrar las órdenes del primero.",
+          "blocking": false
+        }
+      ],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(hooks): igualar los resúmenes de PreCompact y conservar avisos en Codex",
+    "body": "Resuelve la fase antes de inferir el artefacto y conserva los bloqueos en Go. Lee las claves de comando exactas para que los valores no textuales no oculten denegaciones. Entrega los avisos a Codex sin decidir permisos."
+  },
+  "closed_at": "2026-12-27T13:02:22.296Z"
+}

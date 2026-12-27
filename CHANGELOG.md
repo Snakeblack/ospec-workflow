@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Recuperar la fase y los bloqueos de PreCompact en Go y conservar los avisos de PreToolUse en Codex (precompact-advisory-parity)
+
 ## [2.235.3] - 2026-12-27
 
 ### Fixed

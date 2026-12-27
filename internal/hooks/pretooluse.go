@@ -855,11 +855,27 @@ type preToolUseHandler struct{}
 
 func (h *preToolUseHandler) Name() string { return "pre-tool-use" }
 
-// toolInput is the shape of the tool_input JSON object.
-// command and commands can be mixed types so we use json.RawMessage.
 type toolInput struct {
-	Command  *string           `json:"command"`
-	Commands []json.RawMessage `json:"commands"`
+	Command  *string
+	Commands []json.RawMessage
+}
+
+// Match exact keys as Node does. Decoding into a struct would let Command
+// overwrite command, potentially hiding a denial even in automatic runs.
+func (in *toolInput) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	*in = toolInput{}
+	var command string
+	if raw := fields["command"]; len(raw) > 0 && raw[0] == '"' && json.Unmarshal(raw, &command) == nil {
+		in.Command = &command
+	}
+	if raw := fields["commands"]; raw != nil {
+		return json.Unmarshal(raw, &in.Commands)
+	}
+	return nil
 }
 
 type preToolUseInput struct {
@@ -888,11 +904,9 @@ func extractCommands(input *preToolUseInput) []string {
 			continue
 		}
 		// Try {command: string} object.
-		var obj struct {
-			Command string `json:"command"`
-		}
-		if err := json.Unmarshal(raw, &obj); err == nil && obj.Command != "" {
-			cmds = append(cmds, obj.Command)
+		var obj map[string]json.RawMessage
+		if json.Unmarshal(raw, &obj) == nil && json.Unmarshal(obj["command"], &s) == nil && s != "" {
+			cmds = append(cmds, s)
 		}
 	}
 	return cmds

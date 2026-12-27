@@ -6,10 +6,12 @@
 package hooks
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -199,12 +201,7 @@ func writeSddSummaryPC(s *store.Store, workspace string, activeChange *store.Act
 		changeName = activeChange.DirectoryName
 	}
 
-	currentPhase := yamllite.ExtractFirstScalar(activeChange.Content, [][]string{
-		{"change", "current_phase"},
-		{"current_phase"},
-		{"phase"},
-	})
-
+	currentPhase := resolveCurrentPhasePC(activeChange.Content)
 	lastArtifact, walkWarning, err := inferLastCompletedArtifact(workspace, activeChange, currentPhase)
 	if err != nil {
 		return "", err
@@ -231,8 +228,61 @@ func writeSddSummaryPC(s *store.Store, workspace string, activeChange *store.Act
 // ── last-artifact inference ────────────────────────────────────────────────────
 
 func normalizePhase(v string) string {
-	v = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(v)), "sdd-")
-	return v
+	return strings.ToLower(strings.TrimSpace(strings.TrimPrefix(v, "sdd-")))
+}
+
+var routePhasesPC = map[string][]string{
+	"lite":     {"proposal", "tasks", "apply", "verify", "archive"},
+	"standard": {"proposal", "spec", "design", "tasks", "apply", "verify", "archive"},
+}
+
+// As in pre-compact.js, the first incomplete phase takes precedence over
+// a stale declaration. Without progress on a known route, keep the declaration.
+func resolveCurrentPhasePC(content string) string {
+	route := normalizePhase(yamllite.ExtractFirstScalar(content, [][]string{{"route", "actual_route"}}))
+	if phases := routePhasesPC[route]; phases != nil {
+		statuses := phaseStatusesPC(content)
+		if len(statuses) > 0 {
+			for _, phase := range phases {
+				switch cmp.Or(statuses[phase], statuses[phase+"s"]) {
+				case "done", "completed", "success", "verified":
+					continue
+				default:
+					return phase
+				}
+			}
+		}
+	}
+	return yamllite.ExtractFirstScalar(content, [][]string{
+		{"change", "current_phase"}, {"current_phase"}, {"phase"},
+	})
+}
+
+var phaseHeaderPC = regexp.MustCompile(`^[\w-]+:$`)
+
+func phaseStatusesPC(content string) map[string]string {
+	statuses := make(map[string]string)
+	lines, _ := yamllite.OpaqueScalarLines(content)
+	inPhases, phase := false, ""
+	for _, line := range lines {
+		text, indent := yamllite.TrimSpace(line), lineIndentation(line)
+		if !inPhases {
+			inPhases = indent == 0 && text == "phases:"
+			continue
+		}
+		if indent == 0 && text != "" {
+			break
+		}
+		if indent == 2 && phaseHeaderPC.MatchString(text) {
+			phase = normalizePhase(strings.TrimSuffix(text, ":"))
+		}
+		if phase != "" && indent == 4 {
+			if key, value, ok := yamlKeyValue(text); ok && key == "status" && value != "" {
+				statuses[phase] = normalizePhase(yamllite.ExtractFirstScalar(text, [][]string{{"status"}}))
+			}
+		}
+	}
+	return statuses
 }
 
 func toPortablePathPC(p string) string {
@@ -400,23 +450,19 @@ func formatBlockersPC(content string) []string {
 	for _, sectionName := range []string{"blocking_questions", "blockers"} {
 		items := yamllite.ExtractListSection(content, sectionName)
 		if len(items) > 0 {
-			var out []string
-			for _, item := range items {
-				if item.Value != "" {
-					out = append(out, item.Value)
-				} else if item.Fields != nil {
-					// Pick first of: question, message, reason, id, or JSON.
-					for _, key := range []string{"question", "message", "reason", "id"} {
-						if v, ok := item.Fields[key]; ok && v != "" {
-							out = append(out, v)
-							break
-						}
-					}
+			out := make([]string, len(items))
+			for i, item := range items {
+				fields := item.Fields
+				out[i] = cmp.Or(item.Value, fields["question"], fields["message"], fields["reason"], fields["id"])
+				if out[i] == "" && fields != nil {
+					var buf strings.Builder
+					encoder := json.NewEncoder(&buf)
+					encoder.SetEscapeHTML(false)
+					_ = encoder.Encode(fields)
+					out[i] = strings.TrimSuffix(buf.String(), "\n")
 				}
 			}
-			if len(out) > 0 {
-				return out
-			}
+			return out
 		}
 		// Scalar fallback.
 		scalar := yamllite.ExtractFirstScalar(content, [][]string{{sectionName}})
