@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.6] - 2026-12-27
+
+### Fixed
+- **Ajustes de VS Code e Insiders** (installer-config-parity). El instalador usa las mismas rutas que el diagnóstico, incluida la configuración XDG. Al registrar el plugin conserva los comentarios JSONC, las listas y las rutas desactivadas en mapas. Solo modifica la clave `chat.pluginLocations` de la raíz y rechaza claves duplicadas.
+
+**Verificación directa**: `node scripts/check.js` (5837 tests pasando, 0 fallos y 11 omitidos). Cinco pruebas nuevas reprodujeron los fallos en la base y pasaron con la corrección.
+
 ## [2.235.5] - 2026-12-27
 
 ### Fixed

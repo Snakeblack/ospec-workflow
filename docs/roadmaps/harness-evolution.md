@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.235.5, 2026-12-27.
+> **Versión de referencia:** v2.235.6, 2026-12-27.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,7 +115,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · **PR6 · Instalación y configuración**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **PR6 (2/5) · Fusión de MCP y JSONC en OpenCode y Copilot**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
@@ -128,7 +128,7 @@ Los lotes PR6–PR8 proceden de la revisión del 29 de octubre. Antes de program
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| **PR6** | P2 | `instalación` `configuración` | Revisar rutas de VS Code, fusión de ajustes, manifiestos y escrituras concurrentes. |
+| **PR6** | P2 | `instalación` `configuración` | 2/5 Conservar servidores MCP y comentarios JSONC en OpenCode y Copilot. 3/5 Usar manifiestos para retirar solo el SDD propio. 4/5 Recuperar bloqueos huérfanos de configure. 5/5 Proteger las escrituras ante cortes y actualizaciones concurrentes. |
 | **PR7** | P2 | `skills` `entrega` | Revalidar las instrucciones de entrega, PR y aprobación de checks tras E1.136. |
 | **PR8** | P3 | `pruebas` `mantenimiento` | Revisar duplicación, código sin uso y coste de las pruebas y sus datos de referencia. |
 | [E1.52](#e152--review-frozen-tree) | P1 | `IDD` `revisión` `evidencia` | Comprobar el árbol revisado y exigir procedencia donde hay recibos tras la paridad de PR5. |
@@ -245,6 +245,7 @@ Los lotes PR6–PR8 proceden de la revisión del 29 de octubre. Antes de program
 
 | Estado | ID | Change | Tipo |
 | --- | --- | --- | --- |
+| `done` | **PR6 (1/5)** | `installer-config-parity`. VS Code e Insiders buscan los ajustes en las mismas rutas que el diagnóstico. El instalador solo edita `chat.pluginLocations` en la raíz y conserva comentarios, listas y rutas desactivadas en mapas. | bugfix |
 | `done` | **PR5** | Paridad de hooks en cuatro entregas. `hook-event-parity` cubre escapes, revisiones y mapas YAML ambiguos. `subagent-stop-parity` alinea resultados, nulos y Unicode y comprueba los recibos de Node en Claude Code y Codex. `precompact-advisory-parity` alinea fase, artefacto y bloqueos y conserva los avisos de PreToolUse en Codex. | bugfix |
 | `done` | **PR5 (4/4)** | `session-start-drift-parity`. En v2.235.4 solo Node mostraba capacidades y deriva en SessionStart. Al hacer commit desde otro directorio, ambos perdían el aviso. Go reutiliza los lectores de Node del plugin. Ambos consultan Git en el directorio validado y solo avisan de deriva al preparar ficheros de un dominio afectado. Las [pruebas locales](../../internal/hooks/launcher_parity_test.go) simulan entradas de Claude Code y Codex con binario y respaldo. La emisión real del host queda fuera y el plugin exclusivo de IDD omite SDD en SessionStart. | bugfix |
 | `done` | **Avisos** | `attribution-shell-stdin` (revisión del 29 de octubre). Node y Go comprueban la entrada de grupos y `sh -c`, la salida de cada tubería entre paréntesis y las redirecciones `<>` y `0<>`. | bugfix |
