@@ -16,6 +16,7 @@ const {
   readStagedFiles,
   matchesGlobs,
 } = require("../lib/ospec-state.js");
+const { resolveWorkspaceCwd } = require("../lib/pathsafe.js");
 const {
   classifySensitiveFile,
   scanContentForSecrets,
@@ -38,9 +39,6 @@ const { withoutTextArguments } = require("./lib/text-arguments.js");
  */
 const FORBIDDEN_ATTRIBUTION_RE =
   /^[ \t]*[\w-]+-by:.*\b(?:claude|anthropic|opus|sonnet|haiku|fable|gpt|chatgpt|openai|codex|copilot|gemini|bard|llama|mistral|cohere|antigravity|agy|cursor|windsurf|kiro|opencode|qwen|deepseek|grok|devin|aider|cline|junie|amp)\b|\b(?:generated|written|created|made|built|authored|assisted|powered|produced|generad[oa]s?|escrit[oa]s?|cread[oa]s?|hech[oa]s?|asistid[oa]s?|producid[oa]s?)\s+(?:with|by|using|con|por)\W+(?:\w+\W+){0,3}?(?:claude|anthropic|opus|sonnet|haiku|fable|gpt|chatgpt|openai|codex|copilot|gemini|bard|llama|mistral|cohere|antigravity|agy|cursor|windsurf|kiro|opencode|qwen|deepseek|grok|devin|aider|cline|junie|amp)\b|🤖/im;
-
-/** Matches `git commit` commands — used to scope Step 5c (spec drift advisory). */
-const GIT_COMMIT_RE = /\bgit\s+commit\b/i;
 
 const SHELL_TOOL_NAMES = new Set([
   "runcommand",
@@ -705,7 +703,6 @@ function reservedLine(command, depth) {
 }
 
 function evaluateToolUseCore(input, opts) {
-  const injectedGitRunner = opts && opts.gitRunner ? opts.gitRunner : undefined;
   const workspace = (opts && opts.workspace) || process.cwd();
   const commands = extractCommands(input?.tool_input);
   if (["idd-worker", "ospec-workflow:idd-worker"].includes(input?.agent_type)
@@ -800,9 +797,11 @@ function evaluateToolUseCore(input, opts) {
 
   // Step 5b — Git collaboration guard (fires only for git commit commands;
   // file-write tools no longer trigger it on their own — see git-state.js).
-  if (process.env.DISABLE_GIT_COLLABORATION_GUARD !== "true") {
-    if (isRiskyAction(texts)) {
-      const gitState = resolveGitState(injectedGitRunner, 3000);
+  if (isRiskyAction(texts)) {
+    const gitDir = resolveWorkspaceCwd(input?.cwd, workspace);
+    const runner = opts?.gitRunner || require("./session-start.js").createWorkspaceGitRunner(gitDir);
+    if (process.env.DISABLE_GIT_COLLABORATION_GUARD !== "true") {
+      const gitState = resolveGitState(runner, 3000);
       const onDefault =
         gitState.defaultBranch !== null &&
         gitState.currentBranch !== null &&
@@ -819,6 +818,11 @@ function evaluateToolUseCore(input, opts) {
         advisory = advisory || advisoryAsk(text);
       }
     }
+    // Step 5c only advises. A later critical ask still wins.
+    if (!advisory) {
+      const reason = commitDriftReason(gitDir, runner);
+      if (reason) advisory = advisoryAsk(reason);
+    }
   }
 
   // No commands present — no objection, so no decision (OSP-017).
@@ -828,6 +832,18 @@ function evaluateToolUseCore(input, opts) {
     return advisory || NO_DECISION;
   }
 
+  // Step 6 — ASK rules.
+  for (const text of texts) {
+    const askRule = findMatchingRule(text, ASK_RULES);
+    if (askRule) {
+      return makeDecision("ask", askRule.reason);
+    }
+  }
+
+  return advisory || NO_DECISION;
+}
+
+function commitDriftReason(workspace, injectedGitRunner) {
   // Step 5c — Spec drift advisory (always `ask`, never `deny`). Independently
   // gated by DISABLE_SPEC_DRIFT_GUARD — the same single kill switch shared
   // with SessionStart's specDrift block (see specs/hooks/spec.md). Hooks are
@@ -835,11 +851,10 @@ function evaluateToolUseCore(input, opts) {
   // detectSpecDrift/readStagedFiles rather than reusing SessionStart's result.
   // Wrapped so any git/manifest failure is advisory-only and falls through to
   // Step 6 instead of blocking the tool call.
-  if (!advisory && process.env.DISABLE_SPEC_DRIFT_GUARD !== "true") {
-    const hasCommitCommand = texts.some((text) => GIT_COMMIT_RE.test(text));
-
-    if (hasCommitCommand) {
-      try {
+  if (process.env.DISABLE_SPEC_DRIFT_GUARD !== "true") {
+    const manifest = path.join(workspace, "openspec", "specs", "_baseline", "manifest.md");
+    try {
+      if (fs.statSync(manifest).isFile()) {
         const drift = detectSpecDrift({ workspace, gitRunner: injectedGitRunner });
 
         if (drift) {
@@ -852,26 +867,14 @@ function evaluateToolUseCore(input, opts) {
 
           if (hits.length > 0) {
             const names = hits.map((domain) => domain.domain).join(", ");
-            advisory = advisoryAsk(
-              `Vas a commitear con dominios de especificación derivados: ${names}. Considera ejecutar /sdd-reconcile antes de continuar.`
-            );
+            return `Vas a commitear con dominios de especificación derivados: ${names}. Considera ejecutar /sdd-reconcile antes de continuar.`;
           }
         }
-      } catch (_e) {
-        // Advisory only — fall through to Step 6 on any failure.
       }
+    } catch {
+      // Advisory only — fall through to Step 6 on any failure.
     }
   }
-
-  // Step 6 — ASK rules.
-  for (const text of texts) {
-    const askRule = findMatchingRule(text, ASK_RULES);
-    if (askRule) {
-      return makeDecision("ask", askRule.reason);
-    }
-  }
-
-  return advisory || NO_DECISION;
 }
 
 async function readJsonInput(stream = process.stdin) {
@@ -1350,6 +1353,7 @@ module.exports = {
   DENY_RULES,
   FORBIDDEN_ATTRIBUTION_RE,
   checkCommitAttribution,
+  commitDriftReason,
   criticalAskReason,
   evaluateToolUse,
   extractCommands,

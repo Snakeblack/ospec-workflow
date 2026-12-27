@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.235.4, 2026-12-27.
+> **Versión de referencia:** v2.235.5, 2026-12-27.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,25 +115,19 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · **PR5 (4/4) · SessionStart, directorio de Git y deriva al hacer commit**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **PR6 · Instalación y configuración**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
-Los lotes PR5–PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
+Los lotes PR6–PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
 
-**PR5 · Diagnóstico previo al reparto en cuatro entregas** · Reproducción del 27 de diciembre sobre `a5260999` (PR5a de octubre y nota YAML del 11 de noviembre). Se compararon los procesos Node y Go en Linux y el lanzador con binario presente, en espacios aislados y con entradas sintéticas. Esto prueba el despacho local, no la emisión del evento por el host.
+**Seguimiento separado de PR5** · Avisos sin bloqueo en las revisiones del 27 de diciembre.
 
-- **SessionStart y PreToolUse (4/4, pendiente).** Con `angular` y un dominio `hooks` derivado (Git simulado con el mismo fichero modificado y preparado), solo Node devuelve `capabilities` y `specDrift` y avisa al hacer commit. Go sigue ejecutando Git sin fijar el directorio en `gitstate.go` y limpia el cwd sin validarlo en `sessionstart.go`.
-- **PreCompact (3/4, `precompact-advisory-parity`).** En v2.235.3, con propuesta y tareas completas en lite, Go daba `unknown` y Node `apply`. En standard con diseño pendiente y `current_phase: verify`, Go daba `verify` y Node `design`. Go elegía `apply-progress.md` en ambos casos. Ahora ambos buscan la primera fase incompleta antes de elegir el artefacto anterior (`tasks.md` y `proposal.md`, respectivamente). Se conserva el artefacto explícito. Ambos ya preferían `question` a `id`. Go perdía los bloqueos sin campos conocidos y ahora conserva sus datos en JSON.
-- **Avisos de PreToolUse (3/4).** Con `command` como lista u objeto, Go pedía aprobación incluso si `commands` contenía una orden denegada. Ahora omite el valor no textual y evalúa las demás órdenes. Con [la entrada de aprobación](../../internal/testdata/parity/pre-tool-use-ask.json), el wrapper de Codex transformaba `ask` en `allow` con aviso y el lanzador devolvía `{}`. Ahora el motivo llega en `additionalContext`, sin emitir `ask` ni `allow` ni decidir por el host. Se mantienen `deny` y el silencio ante una llamada neutra.
-- **Límites de las [pruebas del lanzador](../../internal/hooks/launcher_parity_test.go).** Usan entradas simuladas con binario Go y con respaldo Node. Claude Code recibe instrucciones de compactación en texto y conserva `ask` salvo en modo de omisión de permisos. Codex conserva su flujo de aprobación. Su plugin exclusivo de IDD omite SDD. VS Code usa el JSON de PreCompact y Cursor dispara el resumen tras editar. Los adaptadores de Copilot, agy y OpenCode carecen de PreCompact. Las pruebas locales no acreditan qué eventos emite una sesión real. PR5 sigue abierta.
-- **SubagentStop (2/4, `subagent-stop-parity`).** Los [nueve casos compartidos](../../internal/testdata/subagent-stop/cases.json) reprodujeron en v2.235.2 siete fallos en Go y dos en Node. Go ya busca `skill_resolution` en el texto original (veinte `Ⱥ` provocaban pánico), evita `<nil>` y adapta solo el primer campo presente por objeto, incluso en JSONL. Un `result` nulo tampoco deja que un `output` heredado avance la fase. Ambos priorizan el mensaje final y conservan una letra y 159 emojis en el resumen, también al bloquear. Node antes cortaba a 79 emojis y U+FFFD.
-- **Recibos.** Con binario presente, las rutas de Claude Code y Codex ya eligen el productor Node. Las pruebas usan el mensaje final de Claude y la transcripción del subagente de Codex y exigen un coste y un recibo por resultado sintético. La emisión en sesiones reales queda fuera de esta prueba. PR5 sigue abierta hasta el cuarto tramo.
-- **Proyección YAML.** Los lectores de `ospec-state.js` y `phase-completion-reducer.go` discrepan en los cinco casos. Solo Go admite `+1`, rechaza `12345678901234567890` donde Node redondea, reconoce la fase `a b`, decodifica `"x\u0061"` y rechaza `- item` directamente bajo una fase. Al repetir la fase, Node conserva el estado anterior y Go lo pierde. La primera entrega, `hook-event-parity`, cubre esos casos en `internal/testdata/state-projection/cases.json`. Los dos proyectores decodifican escapes JSON y dejan intacto el fichero ante claves repetidas en la raíz, fases o campos de fase, nombres de fase con espacios, secuencias directas o revisiones sin incremento exacto. Solo se admiten dígitos decimales en la revisión.
+- **2/4 · SubagentStop.** Con `agent_type` nulo, comprobar qué veredicto prevalece entre resultados hermanos (orden de inserción frente a claves ordenadas) y unificar el tratamiento de U+0085 y U+FEFF en los extremos de `agent_name`.
+- **3/4 · PreToolUse.** En Go, un segundo objeto vacío `Tool_Input` puede ocultar las órdenes de `tool_input`. La corrección de `command` y `commands` solo cubrió las claves interiores.
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| **PR5 (4/4)** | P1 | `hooks` `paridad` | SessionStart, directorio de Git y deriva de especificaciones al hacer commit. |
 | **PR6** | P2 | `instalación` `configuración` | Revisar rutas de VS Code, fusión de ajustes, manifiestos y escrituras concurrentes. |
 | **PR7** | P2 | `skills` `entrega` | Revalidar las instrucciones de entrega, PR y aprobación de checks tras E1.136. |
 | **PR8** | P3 | `pruebas` `mantenimiento` | Revisar duplicación, código sin uso y coste de las pruebas y sus datos de referencia. |
@@ -251,6 +245,8 @@ Los lotes PR5–PR8 proceden de la revisión del 29 de octubre. Antes de program
 
 | Estado | ID | Change | Tipo |
 | --- | --- | --- | --- |
+| `done` | **PR5** | Paridad de hooks en cuatro entregas. `hook-event-parity` cubre escapes, revisiones y mapas YAML ambiguos. `subagent-stop-parity` alinea resultados, nulos y Unicode y comprueba los recibos de Node en Claude Code y Codex. `precompact-advisory-parity` alinea fase, artefacto y bloqueos y conserva los avisos de PreToolUse en Codex. | bugfix |
+| `done` | **PR5 (4/4)** | `session-start-drift-parity`. En v2.235.4 solo Node mostraba capacidades y deriva en SessionStart. Al hacer commit desde otro directorio, ambos perdían el aviso. Go reutiliza los lectores de Node del plugin. Ambos consultan Git en el directorio validado y solo avisan de deriva al preparar ficheros de un dominio afectado. Las [pruebas locales](../../internal/hooks/launcher_parity_test.go) simulan entradas de Claude Code y Codex con binario y respaldo. La emisión real del host queda fuera y el plugin exclusivo de IDD omite SDD en SessionStart. | bugfix |
 | `done` | **Avisos** | `attribution-shell-stdin` (revisión del 29 de octubre). Node y Go comprueban la entrada de grupos y `sh -c`, la salida de cada tubería entre paréntesis y las redirecciones `<>` y `0<>`. | bugfix |
 | `done` | **4d** | `sdd-lineage-guards` (REQ-agents-016, §7.8). El sucesor v2 exige otro candidato y una aprobación única de `state.yaml`. Las slices comparten líneas y tres fallos. Cambiar el contrato conserva `exhausted` y ambas escrituras de verificación comprueban el predecesor bajo bloqueo antes del reemplazo atómico. | bugfix |
 | `done` | **4c2** | `sdd-cli-operations` (REQ-routing-018). Los siete hosts ya resolvían el runtime. Quedaban cuatro ejecutables directos, la deriva vía `node -e` y funciones sin CLI. Ahora se invocan con `ospec sdd <op>`. | feature |

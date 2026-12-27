@@ -4,7 +4,6 @@
 package hooks
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -29,7 +28,6 @@ func (h *sessionStartHandler) Name() string { return "session-start" }
 
 // sessionStartInput is the stdin payload for session-start.
 type sessionStartInput struct {
-	Cwd        string `json:"cwd"`
 	PluginRoot string `json:"plugin_root"`
 	Now        string `json:"now"` // optional ISO-8601 override for generated_at
 }
@@ -42,6 +40,8 @@ type sessionStartOutput struct {
 	Baseline         *baselineResult         `json:"baseline,omitempty"`
 	Security         *securityResult         `json:"security,omitempty"`
 	GitCollaboration *gitCollaborationResult `json:"gitCollaboration,omitempty"`
+	Capabilities     []string                `json:"capabilities,omitempty"`
+	SpecDrift        json.RawMessage         `json:"specDrift,omitempty"`
 	// HookSpecificOutput carries the open IDD changes for the model (E1.51).
 	HookSpecificOutput *sessionStartContext `json:"hookSpecificOutput,omitempty"`
 	SystemMessage      string               `json:"systemMessage,omitempty"`
@@ -140,13 +140,8 @@ func canonicalRuntimePath(directory string) string {
 }
 
 func runSessionStart(input sessionStartInput, raw map[string]any) ([]byte, int) {
-	// Resolve workspace.
-	workspace := strings.TrimSpace(input.Cwd)
-	if workspace == "" {
-		// Fallback: use process working directory.
-		workspace = "."
-	}
-	workspace = filepath.Clean(workspace)
+	cwd, _ := raw["cwd"].(string)
+	workspace := resolveCwd(cwd)
 	// E1.51: an IDD project needs no openspec/config.yaml, so the open changes
 	// are read before the ospec detection.
 	iddStart := sessionStartNudge(workspace, raw, iddsession.Read(workspace), os.Getenv("OSPEC_TARGET"))
@@ -173,7 +168,8 @@ func runSessionStart(input sessionStartInput, raw map[string]any) ([]byte, int) 
 
 	// Read config for baseline hint.
 	var baselineHint string
-	if cfgData, err := s.ReadConfig(); err == nil && cfgData != nil {
+	cfgData, _ := s.ReadConfig()
+	if cfgData != nil {
 		bs := store.ReadBaselineState(string(cfgData))
 		baselineHint = buildBaselineHint(bs)
 	}
@@ -348,9 +344,9 @@ func runSessionStart(input sessionStartInput, raw map[string]any) ([]byte, int) 
 	// Git collaboration advisory — checked after the security block.
 	// Omitted entirely when the bypass env var is set or when both conditions
 	// are absent (clean feature branch).
+	gsCtx, gsCancel := gitContext(workspace)
+	defer gsCancel()
 	if os.Getenv("DISABLE_GIT_COLLABORATION_GUARD") != "true" {
-		gsCtx, gsCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer gsCancel()
 		gs := resolveGitState(gsCtx)
 		onDefault := gs.DefaultBranch != nil && gs.CurrentBranch != nil &&
 			*gs.DefaultBranch == *gs.CurrentBranch
@@ -378,6 +374,11 @@ func runSessionStart(input sessionStartInput, raw map[string]any) ([]byte, int) 
 		}
 	}
 
+	spec := readSpecAdvisory(gsCtx, "session", cfgData)
+	out.Capabilities, out.SpecDrift = spec.Capabilities, spec.SpecDrift
+	if spec.Message != "" {
+		out.SystemMessage = strings.TrimPrefix(out.SystemMessage+"\n"+spec.Message, "\n")
+	}
 	b, _ := json.Marshal(withIddStart(out, iddStart))
 	return b, 0
 }

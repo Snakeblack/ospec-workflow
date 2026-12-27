@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.5] - 2026-12-27
+
+### Fixed
+- **Capacidades y deriva de especificaciones** (session-start-drift-parity). SessionStart muestra las capacidades y la deriva del proyecto en Node y Go. Al hacer commit desde otro directorio, ambos consultan Git en el directorio validado y avisan cuando los archivos preparados pertenecen a un dominio afectado.
+
+**Verificación directa**: `node scripts/check.js` (5832 tests pasando, 0 fallos y 11 omitidos). Comprobaciones de Go superadas y revisión aprobada con dos avisos pendientes sobre enlaces simbólicos y solicitudes automáticas entre repositorios.
+
 ## [2.235.4] - 2026-12-27
 
 ### Fixed
