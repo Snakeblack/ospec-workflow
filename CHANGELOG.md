@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.1] - 2026-12-27
+
 ### Fixed
-- Invalidar la exención de directorio tras cambios en funciones y ramas de case en Node y Go (secret-guard-chdir-forms)
+- **Protección de secretos en órdenes de shell** (secret-guard-chdir-forms). Los hooks de Node y Go detectan cambios de directorio dentro de funciones y ramas de `case`. Así, un directorio con el mismo nombre que una clave en la ruta inicial ya no oculta una lectura posterior. El detector distingue las órdenes de los patrones de `case`.
+
+**Verificación directa**: `node scripts/check.js` (5821 tests pasando, 0 fallos y 11 omitidos). Pasaron las comprobaciones de Go y 17 casos compartidos. Revisión de confianza aprobada con un aviso corregido y validado.
 
 ## [2.235.0] - 2026-12-27
 
