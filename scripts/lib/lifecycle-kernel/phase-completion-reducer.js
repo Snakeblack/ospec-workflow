@@ -180,6 +180,7 @@ function reducePhaseCompletion(currentState, payload, options = {}) {
   }
 
   const status = envelope.status;
+  const summary = Array.from(envelope.executive_summary || "").slice(0, 160).join("");
 
   if (status === "blocked") {
     nextState.status = "blocked";
@@ -203,8 +204,8 @@ function reducePhaseCompletion(currentState, payload, options = {}) {
       nextState.phases[phase].blocker_type = envelope.blocker_type;
     }
 
-    if (envelope.executive_summary) {
-      nextState.phases[phase].summary = envelope.executive_summary.slice(0, 160);
+    if (summary) {
+      nextState.phases[phase].summary = summary;
     }
 
     effects.push({
@@ -235,7 +236,6 @@ function reducePhaseCompletion(currentState, payload, options = {}) {
   const isPartial = status === "partial";
   nextState.phases[phase].status = isPartial ? "partial" : "done";
 
-  const summary = (envelope.executive_summary || "").slice(0, 160);
   nextState.phases[phase].summary = summary;
   nextState.phases[phase].artifacts = envelope.artifacts || "inline";
 

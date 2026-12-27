@@ -625,6 +625,87 @@ func createChangeWorkspace(t *testing.T, stateContent string) (workspace, stateP
 	return workspace, statePath
 }
 
+func TestSubagentStop_SharedCases(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "testdata", "subagent-stop", "cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name, Warning, Status, Summary string
+		Input, EmojiEnvelope           map[string]any
+		Transcript                     []json.RawMessage
+		OutputTokens                   *int
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			workspace, statePath := createChangeWorkspace(t, stateWithEmptyDesignSummary)
+			input := tc.Input
+			input["cwd"] = workspace
+			if _, ok := input["agent_type"]; !ok {
+				input["agent_type"] = "sdd-design"
+			}
+			if tc.Transcript != nil {
+				file := filepath.Join(workspace, "agent.jsonl")
+				var lines strings.Builder
+				for _, line := range tc.Transcript {
+					fmt.Fprintln(&lines, string(line))
+				}
+				if err := os.WriteFile(file, []byte(lines.String()), 0600); err != nil {
+					t.Fatal(err)
+				}
+				input["agent_transcript_path"] = file
+			}
+			if tc.EmojiEnvelope != nil {
+				tc.EmojiEnvelope["executive_summary"] = "a" + strings.Repeat("🙂", 170)
+				input["output"] = buildFenceText(tc.EmojiEnvelope)
+				tc.Summary = "a" + strings.Repeat("🙂", 159)
+			}
+			stdin, err := json.Marshal(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, code := runSubagentStop(t, stdin)
+			if code != 0 || !result.Continue || (result.SystemMessage != "") != (tc.Warning != "") {
+				t.Fatalf("exit %d, respuesta %+v, aviso esperado %q", code, result, tc.Warning)
+			}
+			if tc.Warning != "" {
+				events := readSubagentEvents(t, workspace)
+				if len(events) != 1 || events[0]["skill_resolution"] != tc.Warning || events[0]["agent"] != "sdd-design" {
+					t.Fatalf("eventos: %v", events)
+				}
+				if _, err := time.Parse(time.RFC3339Nano, fmt.Sprint(events[0]["timestamp"])); err != nil {
+					t.Fatal(err)
+				}
+			}
+			costs := readPhaseCosts(t, workspace, "strict-result-envelope")
+			if len(costs) != 1 || costs[0].Status != tc.Status {
+				t.Fatalf("costes: %+v, estado esperado %s", costs, tc.Status)
+			}
+			if tc.OutputTokens != nil {
+				_, present := input["result"]
+				fields := costs[0].CostObservability["field_presence"].(map[string]any)
+				if costs[0].EstimatedOutputTokens != *tc.OutputTokens || fields["output"] != present {
+					t.Errorf("coste de salida: %+v", costs[0])
+				}
+			}
+			state, err := os.ReadFile(statePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.Summary == "" {
+				if string(state) != stateWithEmptyDesignSummary {
+					t.Errorf("cambio inesperado de estado: %s", state)
+				}
+			} else if !strings.Contains(string(state), "revision: 1\n") || !strings.Contains(string(state), `    summary: "`+tc.Summary+`"`) {
+				t.Errorf("proyección incorrecta: %s", state)
+			}
+		})
+	}
+}
+
 func TestSubagentStop_AmbiguousActiveChangesSkipChangeScopedObservability(t *testing.T) {
 	workspace := t.TempDir()
 	statePaths := make([]string, 0, 2)

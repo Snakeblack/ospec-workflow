@@ -1,0 +1,50 @@
+[
+  {
+    "name": "agente y fecha nulos",
+    "input": {"agent_type":null,"agent_name":"sdd-design","timestamp":null,"skill_resolution":"none"},
+    "warning": "none", "status": "unknown", "outputTokens": 0
+  },
+  {
+    "name": "resolución nula directa y anidada",
+    "input": {"skill_resolution":null,"result":{"skill_resolution":null,"nested":{"skill_resolution":"fallback-path"}}},
+    "warning": "fallback-path", "status": "unknown"
+  },
+  {
+    "name": "el primer campo presente descarta la prosa posterior",
+    "input": {"result":"sin sobre","output":"**Status**: success\n**Summary**: otro","status":"partial"},
+    "status": "partial"
+  },
+  {
+    "name": "el resultado nulo cuenta como presente",
+    "input": {"result":null,"output":"**Status**: success\n**Summary**: otro"},
+    "status": "unknown", "outputTokens": 1
+  },
+  {
+    "name": "JSONL respeta la precedencia por línea y conserva la anterior válida",
+    "input": {},
+    "transcript": [{"content":"**Status**: partial\n**Summary**: anterior"},{"result":"sin sobre","output":"**Status**: success\n**Summary**: otro"}],
+    "status": "partial", "summary": "anterior"
+  },
+  {
+    "name": "la cerca canónica posterior prevalece sobre la prosa y conserva los emojis",
+    "input": {"result":"**Status**: partial\n**Summary**: otro"},
+    "emojiEnvelope": {"schema_version":1,"status":"success","artifacts":"inline","next_recommended":"none","risks":"None","skill_resolution":"injected"},
+    "status": "success"
+  },
+  {
+    "name": "el bloqueo también conserva los emojis",
+    "input": {},
+    "emojiEnvelope": {"schema_version":1,"status":"blocked","artifacts":"inline","next_recommended":"none","risks":"None","skill_resolution":"injected","question_gate":{"reason":"Falta un dato","questions":[]}},
+    "status": "blocked"
+  },
+  {
+    "name": "última asignación válida con espacios Unicode",
+    "input": {"result":"skill_resolution: injected\nSKILL_RESOLUTION\ufeff=\u00a0'FALLBACK-REGISTRY'\nskill_resolution"},
+    "warning": "fallback-registry", "status": "unknown"
+  },
+  {
+    "name": "el cambio de longitud en minúsculas no desplaza la resolución",
+    "input": {"last_assistant_message":"ȺȺȺȺȺȺȺȺȺȺȺȺȺȺȺȺȺȺȺȺskill_resolution: none"},
+    "warning": "none", "status": "unknown"
+  }
+]

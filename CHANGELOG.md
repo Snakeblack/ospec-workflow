@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Alinear SubagentStop en Go y Node al interpretar resultados y proyectar resúmenes Unicode (subagent-stop-parity)
+
 ## [2.235.2] - 2026-12-27
 
 ### Fixed
