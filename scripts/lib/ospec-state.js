@@ -726,7 +726,11 @@ function oneLineScalar(lines, index, value, continuation) {
   }
   const v = trimYamlSpace(String(value));
   if (BLOCK_SCALAR_HEADER.test(v)) return parts.join(" ");
-  return stateScalar([v, ...parts].join(" "));
+  const scalar = [v, ...parts].join(" ");
+  if (scalar.startsWith('"') && scalar.endsWith('"')) {
+    try { return JSON.parse(scalar); } catch { /* Mismo respaldo que yamlScalar en Go. */ }
+  }
+  return stateScalar(scalar);
 }
 
 // This module writes state.yaml with a line-oriented projector rather than a
@@ -736,6 +740,10 @@ function validateProjectableState(content) {
   let change = false;
   let status = false;
   let phases = false;
+  let inPhases = false;
+  const rootKeys = new Set();
+  const phaseKeys = new Set();
+  const fields = new Set();
 
   const lines = String(content).split(/\r?\n/);
   const { continuation, values, error } = scanScalarContinuations(lines);
@@ -753,7 +761,9 @@ function validateProjectableState(content) {
     // A line the scan reads as no key, which no state reader reads either.
     if (values[i]) return false;
 
+    const indent = lineIndentation(raw);
     if (trimmed.startsWith("- ")) {
+      if (!indent || (inPhases && indent <= 4)) return false;
       const item = trimYamlSpace(trimmed.slice(2));
       if (!isValidYamlScalar(item) && !opensQuotedScalar(item)) return false;
       continue;
@@ -763,13 +773,33 @@ function validateProjectableState(content) {
     if (!entry) return false;
     const { key, value } = entry;
     if (!isValidYamlScalar(value) && !opensQuotedScalar(value)) return false;
-    if (lineIndentation(raw) !== 0) continue;
+    if (indent !== 0) {
+      if (inPhases && indent === 2) {
+        if (value || trimmed !== key + ":" || key.includes(" ") || phaseKeys.has(key)) return false;
+        phaseKeys.add(key);
+        fields.clear();
+      } else if (inPhases && indent === 4) {
+        if (!phaseKeys.size || fields.has(key)) return false;
+        fields.add(key);
+      }
+      continue;
+    }
+    if (rootKeys.has(key)) return false;
+    rootKeys.add(key);
+    inPhases = key === "phases";
     // As in Go: change and status hold a non-empty scalar, and phases holds
     // nothing on its line, a comment included, since the writer looks for
     // `phases:` alone.
     if (key === "change") change = Boolean(oneLineScalar(lines, i, value, continuation));
-    if (key === "status") status = Boolean(oneLineScalar(lines, i, value, continuation));
-    if (key === "revision" && !/^\d+$/.test(oneLineScalar(lines, i, value, continuation))) return false;
+    if (key === "status") {
+      const scalar = oneLineScalar(lines, i, value, continuation);
+      // Se reescribe sin comillas. Un escape no puede crear otra línea.
+      status = Boolean(scalar) && !/[\r\n]/.test(scalar);
+    }
+    if (key === "revision") {
+      const revision = oneLineScalar(lines, i, value, continuation);
+      if (!/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision) + 1)) return false;
+    }
     if (key === "phases") {
       if (value) return false;
       phases = true;
@@ -799,7 +829,7 @@ function parseStateYaml(content) {
     revision: 0,
     blocking_questions: [],
     approvals: [],
-    phases: {},
+    phases: Object.create(null),
   };
 
   const lines = content.split(/\r?\n/);

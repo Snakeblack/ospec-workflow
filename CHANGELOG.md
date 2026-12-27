@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.2] - 2026-12-27
+
+### Fixed
+- **Estado YAML en Node y Go** (hook-event-parity). Ambos lectores interpretan igual los escapes JSON y rechazan revisiones que no se pueden incrementar con precisión, fases o claves repetidas y secuencias inesperadas. Las entradas ambiguas ya no producen avances distintos de una fase según el runtime.
+
+**Verificación directa**: `node scripts/check.js` (5821 tests pasando, 0 fallos y 11 omitidos). Comprobaciones de Go y 13 casos nuevos de paridad.
+
 ## [2.235.1] - 2026-12-27
 
 ### Fixed

@@ -1,0 +1,396 @@
+{
+  "schema": "idd-state/v1",
+  "change": "hook-event-parity",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "PR5 hook-event-parity, tercera de diez. Contrasta y corrige la paridad de eventos, recibos y lectura del estado entre Node y Go según la cola del roadmap y su nota sobre YAML (revision, claves, escapes y secuencias). Revalida los hallazgos de paridad PR5a de octubre (Engram #1485) con pruebas, incluida la ruta efectiva del lanzador. Comprueba SessionStart, PreCompact, PreToolUse y SubagentStop, Unicode, recepción de resultados y recibos, sin duplicar productores ni fabricar evidencia. El lanzador ya elige Node en SubagentStop para Claude y Codex. Respeta las restricciones por host. Cubre con pruebas de paridad y registra qué sigue vigente y qué quedó resuelto. Si el trabajo excede el presupuesto pide decidir el reparto antes de cerrar una ficha incompleta. No adelantes E1.52 ni tareas de rendimiento ajenas a esta ficha. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T10:51:01.396Z",
+    "kind": "bug",
+    "summary": "Corregir divergencias entre los hooks Node y Go y sus lectores de estado",
+    "acceptance": "Los cuatro eventos conservan los avisos, las fases y los resultados válidos según el host, con un único productor de recibos y lectura equivalente del corpus YAML de PR5."
+  },
+  "facts": {
+    "basis": "PR5a, la nota del 11 de noviembre, REQ-hooks-019, 027 y 033 y las pruebas actuales delimitan el diagnóstico. El reparto por presupuesto requiere decisión antes de implementar."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "internal/hooks/phase-completion-reducer.go",
+      "internal/testdata/state-projection/cases.json",
+      "scripts/lib/ospec-state.js",
+      "scripts/lib/ospec-state.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Primera de cuatro entregas aprobadas. Solo proyección YAML. Rechazar sin escritura mapas ambiguos y revisiones que no puedan incrementarse con precisión. Interpretar escapes JSON en escalares de comillas dobles igual que Go."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1791
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1791
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1794
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: touches scripts/lib/ospec-state.js (matches scripts/lib/ospec-state.js)",
+      "source": "declaration",
+      "recorded_turn": 1794
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component change-state: ADR 0002, 0009, 0011 and quality scenario contract-compatibility, deterministic-resume",
+      "source": "declaration",
+      "recorded_turn": 1794
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0002",
+      "impact": "conforms",
+      "reason": "El estado en disco se valida bajo bloqueo y se conserva íntegro si el mapa es ambiguo."
+    },
+    {
+      "kind": "adr",
+      "id": "0009",
+      "impact": "conforms",
+      "reason": "Se conserva el formato y se comprueba la lectura de estados anteriores sin migración."
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "conforms",
+      "reason": "La proyección sigue limitada al árbol de OpenSpec y no consume estado IDD."
+    },
+    {
+      "kind": "scenario",
+      "id": "contract-compatibility",
+      "impact": "conforms",
+      "reason": "El corpus compartido verifica estados previos y los límites de revisión sin cambiar el esquema."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Ambos proyectores rechazan revisiones inexactas y claves repetidas sin reescribir los bytes de partida."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Cómo repartir PR5 sin superar 400 líneas por entrega? El detector Node de deriva con manifiesto, globs y Git ocupa casi 300 líneas (scripts/lib/ospec-state.js, 1324–1614). Estimo más de 400 para el conjunto con pruebas de eventos, lanzador, recibos y los cinco casos YAML. La cola documenta las reproducciones. PR5 sigue abierta.",
+      "options": [
+        {
+          "question": "¿Cómo repartir PR5 sin superar 400 líneas por entrega? El detector Node de deriva con manifiesto, globs y Git ocupa casi 300 líneas (scripts/lib/ospec-state.js, 1324–1614). Estimo más de 400 para el conjunto con pruebas de eventos, lanzador, recibos y los cinco casos YAML. La cola documenta las reproducciones. PR5 sigue abierta.",
+          "options": [
+            {
+              "label": "Cuatro entregas",
+              "why": "primero YAML, después SubagentStop y recibos, luego PreCompact y avisos de PreToolUse, finalmente SessionStart y deriva en commit con Git. Aísla la proyección y deja espacio para pruebas por host."
+            },
+            {
+              "label": "Tres entregas",
+              "why": "agrupar YAML con SubagentStop, mantener las otras dos. Prueba junta la recepción y la escritura con menos margen de revisión."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1791,
+      "answer": "¿Cómo repartir PR5 sin superar 400 líneas por entrega? → Cuatro entregas: primero YAML, después SubagentStop y recibos, luego PreCompact y avisos de PreToolUse, finalmente SessionStart y deriva en commit con Git. Aísla la proyección y deja espacio para pruebas por host.",
+      "source": "user",
+      "resolved_at": "2026-12-27T10:58:17.614Z",
+      "resolved_turn": 1794
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T11:00:51.482Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/lib/ospec-state.test.js": "sha256:b7193a8bf775ce76d3ffe7b861226eafee522f95997cd5560fb38bd3dc15f126"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T11:01:03.725Z",
+      "detail": {
+        "run": "run-6",
+        "tree": "sha256:67eb320e79c3acabf5fc6b435037fc0eb9741aa7993f89cec502b73910be5ce3",
+        "plan": "Sin migración de formato. Verificar los estados previos y el corpus ampliado, incluido el rechazo sin escritura de mapas ambiguos. Conservar los bytes originales para corregir esos estados antes de reintentar."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T11:04:57.671Z",
+      "detail": {
+        "tree": "sha256:52296968effb476c83234ecdf8f06ded098b688e752cc86601d47757e6ab1525",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T11:04:57.671Z",
+      "detail": {
+        "refs": [
+          "adr:0002 conforms",
+          "adr:0009 conforms",
+          "adr:0011 conforms",
+          "scenario:contract-compatibility conforms",
+          "scenario:deterministic-resume conforms"
+        ],
+        "records": [],
+        "tree": "sha256:52296968effb476c83234ecdf8f06ded098b688e752cc86601d47757e6ab1525",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T11:05:42.758Z"
+    }
+  ],
+  "base": "a5260999ce7af1a244bb3843a5f9bbd42041113f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=shared.corpus scripts/lib/ospec-state.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:39a47081720781b5e4fa93fa2da3953fcfc9967ef5e9f1c9f81a91b6f9f38c3e",
+      "recorded_at": "2026-12-27T10:59:11.145Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=shared.corpus scripts/lib/ospec-state.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:75089f877c93ac8f94ecfbbc06c11903daef3ef03340381aa1d4502f03d5ed9f",
+      "tree": "sha256:39a47081720781b5e4fa93fa2da3953fcfc9967ef5e9f1c9f81a91b6f9f38c3e",
+      "recorded_at": "2026-12-27T10:59:33.596Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=shared.corpus scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7daec67a8210472c73037f9d65ed307e2a5954ecf2900b5cdf4ea162936640be",
+      "tree": "sha256:67eb320e79c3acabf5fc6b435037fc0eb9741aa7993f89cec502b73910be5ce3",
+      "recorded_at": "2026-12-27T11:00:51.482Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "a5260999ce7af1a244bb3843a5f9bbd42041113f",
+      "mount": "sha256:120051e98cd8da4244df8f9e1567ce104d655cc23ba7b517d548558bb29f29ca",
+      "command": "node --test --test-name-pattern=shared.corpus scripts/lib/ospec-state.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f8e781e5fc774e9f64af1263d4d506f0eb469b3d2a2e1c1da3671386ff72c654",
+      "tree": "sha256:67eb320e79c3acabf5fc6b435037fc0eb9741aa7993f89cec502b73910be5ce3",
+      "recorded_at": "2026-12-27T11:00:51.482Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "a5260999ce7af1a244bb3843a5f9bbd42041113f",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=shared.corpus scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:da2966629ba76ebd2760435265cb07a9fd71af90a3789cbce683e060aaa06780",
+      "tree": "sha256:67eb320e79c3acabf5fc6b435037fc0eb9741aa7993f89cec502b73910be5ce3",
+      "recorded_at": "2026-12-27T11:00:51.482Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "migration-test",
+      "command": "node --test scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a4bb995c53381827926fcf7ab7b749b6d86c2baf0a243882f386b8bc2cf87ef6",
+      "tree": "sha256:67eb320e79c3acabf5fc6b435037fc0eb9741aa7993f89cec502b73910be5ce3",
+      "recorded_at": "2026-12-27T11:01:03.725Z",
+      "tests": 83,
+      "tests_passed": 80,
+      "tests_skipped": 3
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2100d0ece1ca199ea022c8c59d6a54a142d083fc7cca57420f4be462b9875fa1",
+      "tree": "sha256:52296968effb476c83234ecdf8f06ded098b688e752cc86601d47757e6ab1525",
+      "recorded_at": "2026-12-27T11:04:57.671Z",
+      "tests": 5832,
+      "tests_passed": 5821,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0002",
+      "command": "node --test scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:90fd8caff48adf92e6c859d41a82250bc0341bd2d367fb7177886ff14551601a",
+      "tree": "sha256:52296968effb476c83234ecdf8f06ded098b688e752cc86601d47757e6ab1525",
+      "recorded_at": "2026-12-27T11:04:57.671Z",
+      "tests": 19,
+      "tests_passed": 19,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0009",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:16cdea86f55550f9edcb980d3cdd862903922708ac03b0a2ed82b57bdffb4639",
+      "tree": "sha256:52296968effb476c83234ecdf8f06ded098b688e752cc86601d47757e6ab1525",
+      "recorded_at": "2026-12-27T11:04:57.671Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:59c655cfefe243d87814d2f7eb9ca7f9c4c8bac5728d3f1a2edb1966b1a7b70c",
+      "tree": "sha256:52296968effb476c83234ecdf8f06ded098b688e752cc86601d47757e6ab1525",
+      "recorded_at": "2026-12-27T11:04:57.671Z",
+      "tests": 102,
+      "tests_passed": 99,
+      "tests_skipped": 3
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:contract-compatibility",
+      "command": "node --test scripts/lib/knowledge-map.test.js scripts/lib/component-map.test.js scripts/lib/decision-records.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d0a1fb7b530be6da53d409216be78f1c38a135e003dde7aad299271f80cee74f",
+      "tree": "sha256:52296968effb476c83234ecdf8f06ded098b688e752cc86601d47757e6ab1525",
+      "recorded_at": "2026-12-27T11:04:57.671Z",
+      "tests": 32,
+      "tests_passed": 32,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cc8fb2420676eb9a80227ed78e93663ceedaabccb2bf0bab8d8392aafd3470e1",
+      "tree": "sha256:52296968effb476c83234ecdf8f06ded098b688e752cc86601d47757e6ab1525",
+      "recorded_at": "2026-12-27T11:04:57.671Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(hooks): igualar la proyección YAML de estado en Node y Go",
+    "body": "Evitar que una revisión imprecisa o un mapa ambiguo alteren el estado al completar una fase. Unificar la lectura de escapes JSON y cubrir los casos de paridad con un corpus compartido."
+  },
+  "closed_at": "2026-12-27T11:05:42.758Z"
+}

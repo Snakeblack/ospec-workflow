@@ -1769,6 +1769,6 @@ test("REQ-lifecycle-kernel-035: the state readers and the projector read and wri
     assert.equal(result.outcome, entry.outcome, entry.name);
     const after = await fs.readFile(statePath, "utf8");
     const expected = entry.outcome === "malformed-state" ? entry.input : entry.output;
-    assert.equal(after.replace(/^last_updated: .*$/m, "last_updated: <now>"), expected, entry.name);
+    assert.equal(entry.outcome === "malformed-state" ? after : after.replace(/^last_updated: .*$/m, "last_updated: <now>"), expected, entry.name);
   }
 });
