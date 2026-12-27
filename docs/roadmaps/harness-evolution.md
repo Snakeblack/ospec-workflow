@@ -121,6 +121,8 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
+Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre el envío de código al proveedor. La espera de 6 h 08 en E1.96 y las pausas de PR5 y PR6 motivan agruparla por lote. El host conserva la decisión sobre cada lanzamiento.
+
 Los lotes PR7 y PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
 
 **Seguimiento separado de PR5** · Avisos sin bloqueo en las revisiones del 27 de diciembre.

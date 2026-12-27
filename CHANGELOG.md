@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Agrupar la consulta opcional de delegación en auto (auto-delegation-consent)
+
 ### Fixed
 - Evitar la matriz duplicada de Validate Harness tras integrar una PR idéntica (reuse-validated-merge-tree)
 

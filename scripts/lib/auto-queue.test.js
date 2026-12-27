@@ -40,6 +40,9 @@ test("[REQ-idd-032] the pending phases of docs/roadmap.md are the queue, in orde
   assert.equal(mode.command, `ospec auto start ${mode.queue.map((entry) => `--item "${entry.item}"`).join(" ")}`);
   assert.match(mode.how, /interactively \(the default/);
   assert.match(mode.how, /empty, skipped or undecided answer is interactive: never start the run without their explicit choice/);
+  assert.match(mode.how, /optional question.*provider.*code.*roles/);
+  assert.match(mode.how, /explicit answer.*covered .--item./);
+  assert.match(mode.how, /never infer.*another run/i);
   assert.match(mode.how, /ospec auto resume --answer/);
   assert.match(mode.how, /at a permission block ask whether they approve each call it lists: only their explicit yes resumes with --allow/);
   assert.match(mode.how, /add --host with the session's host \(cursor[^)]*\) and give the user the command to run in a terminal/);

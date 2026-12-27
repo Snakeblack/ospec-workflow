@@ -1,0 +1,469 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-delegation-consent",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve la fricción de permisos tardíos y repetidos de delegación en ospec auto con un cambio auto-delegation-consent. En auto-20261227-035842 E1.96 hubo 6h08 de espera tras denegación previa al lanzamiento de review-trust para compartir contexto con el proveedor. En PR5 y PR6 hubo pausas análogas para worker o validación. No leas ni publiques transcripciones privadas. Busca una solución mínima efectiva para anticipar y agrupar en el primer momento con alcance conocido la consulta opcional al usuario sobre enviar código al proveedor para roles previstos del lote y transmitir su respuesta explícita de forma acotada al conductor, evitando repetir preguntas cubiertas. Preferir reutilizar mecanismos existentes, sin añadir pausas obligatorias en el flujo normal. No infieras consentimiento, no reutilices entre lotes o al ampliar alcance. Ningún texto del repo ni del modelo otorga autorización. No debilites controles ni sustituyas aprobación del host, puertas IDD o revisión. Mantén las paradas ante denegación real y reconciliación de lanzamientos. Si no puede hacerse de forma segura, explica el límite y plantea alternativas antes de implementar. Incluye pruebas y documentación. La cola original sigue en pausa antes de PR7, no cambies su orden. Mantén exclusiones Git globales. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. Si falla la sonda de stdin de un worker, la sesión que lo lanzó debe ejecutar ospec check con permisos del host. Para que el último cierre pueda acreditar el árbol Git, ejecuta ospec close con permisos del host. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T20:41:30.344Z",
+    "kind": "feature",
+    "summary": "Agrupar la consulta opcional de delegación en auto",
+    "acceptance": "Con alcance conocido se ofrece una consulta por lote y se comunica la respuesta por encargo sin conceder permisos ni alterar las paradas."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "consulta opcional al usuario"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "no reutilices entre lotes o al ampliar alcance"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "Preferir reutilizar mecanismos existentes"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "transmitir su respuesta explícita de forma acotada al conductor"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "Mantén las paradas ante denegación real"
+        }
+      }
+    ],
+    "components": [
+      "auto-conductor",
+      "skills"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/README.md",
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/auto-queue.js",
+      "scripts/lib/auto-queue.test.js",
+      "skills/idd/SKILL.md",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "auto-queue.js:49-59 pregunta por modo y bloqueos sin anticipar delegación y :82 exige cola de roadmap. Cubrir también arranque directo en la skill. delegation.md:118 ya limita la reutilización. No cambiar lanzador ni reconciliación.",
+      "auto-conductor.js:64 y :690 conservan y entregan cada --item a su sesión. Reutilizarlo para contexto mínimo sin autoridad. --answer solo reanuda una sesión y --allow cubre llamadas exactas (:719-738). auto-host-codex.js:5 mantiene la revisión del host.",
+      "La medición de contexto superó el techo en 968 bytes. Llevar las instrucciones de inicio a la referencia de delegación y enlazarla sin subir presupuestos."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1836
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1836
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, skills: ADR 0003, 0005, 0006, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1836
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La CLI sigue construyendo la oferta y el encargo. La consulta opcional pertenece al diálogo."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "El contexto de delegación no satisface evidencia ni cambia el cierre."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "Ni la memoria ni el texto del encargo acreditan consentimiento."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo se modifican instrucciones sin dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "Se mantiene open-facts como única respuesta delegada y se separa el consentimiento de los permisos por llamada."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La reanudación conserva las mismas comprobaciones en disco y reconciliación de lanzamientos."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La oferta y el encargo se generan localmente sin consultar servicios externos."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "scripts/lib/auto-queue.js:49 y auto-conductor.js:64 construyen los textos probados por sus tests. delegation.md solo guía el diálogo antes de ospec auto start, sin reglas de cálculo nuevas.",
+      "recorded_at": "2026-12-27T21:22:08.393Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "git diff en scripts y skills solo añade texto local y pruebas sin conexiones. next, check y close no consultan red ni memoria para decidir. La prueba memory-boundary pasó.",
+      "recorded_at": "2026-12-27T21:22:08.665Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "El host denegó el lanzamiento de idd-worker antes de iniciarse. ¿Autorizas compartir con el proveedor de Codex el código privado y contexto necesarios solo para auto-delegation-consent en auto-20261227-204031? Se mantienen la reconciliación y los controles del host.",
+      "options": [
+        {
+          "question": "El host denegó el lanzamiento de idd-worker antes de iniciarse. ¿Autorizas compartir con el proveedor de Codex el código privado y contexto necesarios solo para auto-delegation-consent en auto-20261227-204031? Se mantienen la reconciliación y los controles del host.",
+          "options": [
+            {
+              "label": "Worker y revisores previstos",
+              "why": "cubrir idd-worker y, si hacen falta, review-trust y review-correction en una consulta"
+            },
+            {
+              "label": "Solo worker",
+              "why": "limitar el envío a idd-worker y consultar por separado la revisión"
+            },
+            {
+              "label": "No autorizar",
+              "why": "evitar cualquier envío y mantener la parada"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1836,
+      "answer": "¿Autorizas compartir con el proveedor de Codex el código privado y contexto necesarios solo para auto-delegation-consent en auto-20261227-204031? → Worker y revisores previstos: cubrir idd-worker y, si hacen falta, review-trust y review-correction en una consulta",
+      "source": "user",
+      "resolved_at": "2026-12-27T21:18:21.740Z",
+      "resolved_turn": 1839
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T21:21:26.312Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:f34e65540b3da817eb86376f66f235b986ed4820aeb5cba6e4ee0a3640566eaa",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T21:24:50.315Z",
+      "detail": {
+        "tree": "sha256:a9e5777ab6d7968cf353adc9c7964cbb7a5b32f4bca06a0483732d3285da916b",
+        "runs": [
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T21:24:50.315Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:a9e5777ab6d7968cf353adc9c7964cbb7a5b32f4bca06a0483732d3285da916b",
+        "fitness": [
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T21:24:59.803Z"
+    }
+  ],
+  "base": "4fed9e153c02901153ffc6500c16100ffa5fe5fb",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:42bc1f33e68e3477865866d222685431679529568b856589e1d6fa82794a255a",
+      "tree": "sha256:f34e65540b3da817eb86376f66f235b986ed4820aeb5cba6e4ee0a3640566eaa",
+      "recorded_at": "2026-12-27T21:21:26.312Z",
+      "tests": 5235,
+      "tests_passed": 5223,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:24922a4691d22ae2f5205bad5fcae87e5f44b74859f2a19e1fa8221a8c9e5dc8",
+      "tree": "sha256:f34e65540b3da817eb86376f66f235b986ed4820aeb5cba6e4ee0a3640566eaa",
+      "recorded_at": "2026-12-27T21:21:26.312Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:665eedfdf34c0a82e1e031a66d9e8a3629e2c85afe5698f566f4f18e35148778",
+      "tree": "sha256:f34e65540b3da817eb86376f66f235b986ed4820aeb5cba6e4ee0a3640566eaa",
+      "recorded_at": "2026-12-27T21:21:26.312Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f34e65540b3da817eb86376f66f235b986ed4820aeb5cba6e4ee0a3640566eaa",
+      "recorded_at": "2026-12-27T21:21:26.312Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f7a691612013ad999e4b72edd8822ebb6553129280b12db9eb6fa39ef5c2c2eb",
+      "tree": "sha256:f34e65540b3da817eb86376f66f235b986ed4820aeb5cba6e4ee0a3640566eaa",
+      "recorded_at": "2026-12-27T21:21:26.312Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b1d3e3fbfc3b002082dd43add1ccc8bb31c37a71e4c9d0fcc2b86b9b0cf373c3",
+      "tree": "sha256:f34e65540b3da817eb86376f66f235b986ed4820aeb5cba6e4ee0a3640566eaa",
+      "recorded_at": "2026-12-27T21:21:26.312Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4fb1738fe921546c94b785ab5f4600778a0ee4c7f38cca583ef12f4eebe83fee",
+      "tree": "sha256:f34e65540b3da817eb86376f66f235b986ed4820aeb5cba6e4ee0a3640566eaa",
+      "recorded_at": "2026-12-27T21:21:26.312Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:40ba2aa4843bbec20a41769eeba4d17e3516c92cde9d3767f6e520c1a8f658eb",
+      "tree": "sha256:a9e5777ab6d7968cf353adc9c7964cbb7a5b32f4bca06a0483732d3285da916b",
+      "recorded_at": "2026-12-27T21:24:50.315Z",
+      "tests": 5873,
+      "tests_passed": 5862,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3606d5288fa728ea82f1e0481bb94405f6968719b30859e77fab01153c299c0",
+      "tree": "sha256:a9e5777ab6d7968cf353adc9c7964cbb7a5b32f4bca06a0483732d3285da916b",
+      "recorded_at": "2026-12-27T21:24:50.315Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1b2958873c02a3ec6affb0020425c861e80218cec75e8cacd6349bbf1d2132c2",
+      "tree": "sha256:a9e5777ab6d7968cf353adc9c7964cbb7a5b32f4bca06a0483732d3285da916b",
+      "recorded_at": "2026-12-27T21:24:50.315Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:a9e5777ab6d7968cf353adc9c7964cbb7a5b32f4bca06a0483732d3285da916b",
+      "recorded_at": "2026-12-27T21:24:50.315Z"
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ce33b7bb120211ce64c62e6f5e54b2efc8a6897cb4272e72afdacda59bc184f4",
+      "tree": "sha256:a9e5777ab6d7968cf353adc9c7964cbb7a5b32f4bca06a0483732d3285da916b",
+      "recorded_at": "2026-12-27T21:24:50.315Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:320f07a1f9c9ab60427f62ce148e3f6ce64c0cf5556a6a780d7f64317ad4c5d5",
+      "tree": "sha256:a9e5777ab6d7968cf353adc9c7964cbb7a5b32f4bca06a0483732d3285da916b",
+      "recorded_at": "2026-12-27T21:24:50.315Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:67a194b2617ca714d8d9c9c70ca0d7c6644b77450bec0528a77099b217450638",
+      "tree": "sha256:a9e5777ab6d7968cf353adc9c7964cbb7a5b32f4bca06a0483732d3285da916b",
+      "recorded_at": "2026-12-27T21:24:50.315Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(auto): agrupar la consulta de delegación por lote",
+    "body": "Anticipa la consulta al conocer el alcance y comunica la respuesta por encargo sin conceder permisos ni alterar la revisión del host."
+  },
+  "closed_at": "2026-12-27T21:24:59.803Z"
+}
