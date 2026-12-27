@@ -30,10 +30,11 @@ func TestSecretGuards_SharedCorpus(t *testing.T) {
 			Deny   bool   `json:"deny"`
 		} `json:"files"`
 		Shell []struct {
-			Name    string    `json:"name"`
-			Command string    `json:"command"`
-			Deny    bool      `json:"deny"`
-			Reads   *[]string `json:"reads"`
+			Directory string    `json:"directory"`
+			Name      string    `json:"name"`
+			Command   string    `json:"command"`
+			Deny      bool      `json:"deny"`
+			Reads     *[]string `json:"reads"`
 		} `json:"shell"`
 		Read []struct {
 			Name    string `json:"name"`
@@ -80,7 +81,8 @@ func TestSecretGuards_SharedCorpus(t *testing.T) {
 		}
 	}
 	for _, tc := range corpus.Shell {
-		if got := namesDeniedFile(tc.Command, nil, nil); got != tc.Deny {
+		isDirectory := func(file string) bool { return tc.Directory != "" && file == tc.Directory }
+		if got := namesDeniedFile(tc.Command, nil, isDirectory); got != tc.Deny {
 			t.Errorf("%s: deny %v, want %v", tc.Name, got, tc.Deny)
 		}
 		if tc.Reads != nil {

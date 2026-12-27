@@ -114,7 +114,7 @@ function shellTokens(command, { emptyWords = false, groups = false } = {}) {
       closes = 0;
       word += command[++i] || ''; continue;
     }
-    // Only the attribution parser consumes subshell delimiters as operators.
+    // Attribution and directory changes need unquoted parentheses as operators.
     if (groups && !quote && !substDepth && (ch === ')' || (ch === '(' && !(i && '$<>'.includes(command[i - 1]))))) {
       flush(false, i);
       tokens.push({ value: ch, operator: true, pos: i, end: i + 1 });
@@ -213,7 +213,7 @@ function subshellCloses(token) {
 // the target of an output redirection (`>`, `>>`, `>|`, `&>`, `<>`, `>&file`).
 function walkCommands(command, visit) {
   let name = '', redirect = '', wrapper = '', wrapperValue = false, wrapperChdirNext = false, wrapperChdir = '', operands = 0, split = false, group = 0;
-  const tokens = shellTokens(command, { emptyWords: true });
+  const tokens = shellTokens(command, { emptyWords: true, groups: visit.directoryChanges });
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
     // The body of a process substitution (`<(cat a | sort)`) is walked as a
@@ -231,7 +231,8 @@ function walkCommands(command, visit) {
       if (token.value === '&' && tokens[index + 1]?.operator && tokens[index + 1].value === '>') {
         redirect = '>'; index += 1; continue;
       }
-      if (';&|\n'.includes(token.value)) {
+      // A function signature or case pattern ends at an unquoted right parenthesis.
+      if (';&|\n)'.includes(token.value)) {
         visit.end?.(token.value);
         name = ''; wrapper = ''; wrapperValue = false; wrapperChdirNext = false; wrapperChdir = ''; operands = 0; split = false; redirect = '';
         continue;
@@ -309,6 +310,26 @@ function walkCommands(command, visit) {
     if (operands > 0) { operands -= 1; continue; }
     if (ASSIGNMENT.test(token.value)) { visit.assignment?.(token); continue; }
     const candidate = commandName(token.value);
+    // Skip only complete case patterns. A | in an ordinary pipeline
+    // must still expose the next command to the directory guard.
+    if (visit.directoryChanges && token.value === 'case' && token.end - token.pos === 4 &&
+        !tokens[index + 1]?.operator && tokens[index + 2]?.value === 'in') {
+      let j = index + 3;
+      while (tokens[j]?.operator && tokens[j].value === '\n') j++;
+      if (tokens[j]?.operator && tokens[j].value === '(') j++;
+      while (tokens[j] && !tokens[j].operator) {
+        const separator = tokens[++j];
+        if (!separator?.operator) break;
+        if (separator.value === ')') index = j - 1;
+        if (separator.value !== '|') break;
+        j++;
+      }
+    }
+    // Bash also accepts function declarations without parentheses.
+    if (visit.directoryChanges && candidate === 'function' && tokens[index + 2]?.value === '{') {
+      index += 1;
+      continue;
+    }
     if (WRAPPERS.has(candidate)) { wrapper = candidate; operands = WRAPPER_OPERANDS.get(candidate) || 0; continue; }
     // A grouping word alone (`(`, `{`) names no command: the next word does.
     if (candidate === '') continue;
@@ -583,6 +604,7 @@ const CHDIR_OPTION = /(?:^|\s)--chdir(?:[\s=]|$)|\benv\b[^\n;&|]*\s-C|\bsudo\b[^
 function changesDirectory(command, depth = 0) {
   let found = CHDIR_OPTION.test(command), codeNext = false;
   walkCommands(command, {
+    directoryChanges: true,
     input() {},
     command(name) { codeNext = false; found = found || CHDIR_COMMANDS.has(name); },
     word(name, token) {

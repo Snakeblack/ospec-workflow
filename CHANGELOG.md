@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Invalidar la exención de directorio tras cambios en funciones y ramas de case en Node y Go (secret-guard-chdir-forms)
+
 ## [2.235.0] - 2026-12-27
 
 ### Added
