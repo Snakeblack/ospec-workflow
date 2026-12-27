@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.4] - 2026-12-27
+
 ### Fixed
-- Recuperar la fase y los bloqueos de PreCompact en Go y conservar los avisos de PreToolUse en Codex (precompact-advisory-parity)
+- **Resúmenes y avisos de los hooks** (precompact-advisory-parity). PreCompact en Go identifica la fase pendiente y su artefacto anterior y conserva los bloqueos descritos con `detail`. PreToolUse evalúa las órdenes válidas aunque otro campo no sea textual. Codex recibe el motivo de los avisos sin que el lanzador decida los permisos por el host.
+
+**Verificación directa**: `node scripts/check.js` (5832 tests pasando, 0 fallos y 11 omitidos). Comprobaciones de Go y revisión de confianza aprobada tras validar la corrección.
 
 ## [2.235.3] - 2026-12-27
 
