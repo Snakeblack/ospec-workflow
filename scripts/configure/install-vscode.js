@@ -26,41 +26,16 @@ function getSettingsPaths(deps = {}) {
   const home = deps.homedir ? deps.homedir() : os.homedir();
   const env = deps.env || process.env;
   const platform = deps.platform || process.platform;
-  const paths = [];
-
-  if (platform === "win32") {
-    const appData = env.APPDATA;
-    if (appData) {
-      paths.push({
-        name: "VS Code",
-        path: path.join(appData, "Code", "User", "settings.json"),
-      });
-      paths.push({
-        name: "VS Code Insiders",
-        path: path.join(appData, "Code - Insiders", "User", "settings.json"),
-      });
-    }
-  } else if (platform === "darwin") {
-    paths.push({
-      name: "VS Code",
-      path: path.join(home, "Library", "Application Support", "Code", "User", "settings.json"),
-    });
-    paths.push({
-      name: "VS Code Insiders",
-      path: path.join(home, "Library", "Application Support", "Code - Insiders", "User", "settings.json"),
-    });
-  } else {
-    // Linux
-    paths.push({
-      name: "VS Code",
-      path: path.join(home, ".config", "Code", "User", "settings.json"),
-    });
-    paths.push({
-      name: "VS Code Insiders",
-      path: path.join(home, ".config", "Code - Insiders", "User", "settings.json"),
-    });
-  }
-  return paths;
+  // Match vscodeSettingsFiles in ospec-doctor-hosts for both editions.
+  const absolute = (dir, fallback) => path.isAbsolute(dir?.trim() || "") ? dir.trim() : fallback;
+  let base;
+  if (platform === "win32") base = absolute(env.APPDATA, path.join(home, "AppData", "Roaming"));
+  else if (platform === "darwin") base = path.join(home, "Library", "Application Support");
+  else base = absolute(env.XDG_CONFIG_HOME, path.join(home, ".config"));
+  return [
+    { name: "VS Code", path: path.join(base, "Code", "User", "settings.json") },
+    { name: "VS Code Insiders", path: path.join(base, "Code - Insiders", "User", "settings.json") },
+  ];
 }
 
 function parseArgs(argv) {
@@ -88,63 +63,75 @@ function parseArgs(argv) {
   return args;
 }
 
+const LOCATIONS = "chat.pluginLocations";
+
+// Keep offsets into the original JSONC. Only a key at depth one can register
+// plugins, even when its spelling is escaped or also appears inside a comment.
+function readSettings(raw) {
+  const tokens = [];
+  const syntax = /"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|[^\s"/{}[\],:]+|\S/g;
+  for (const match of raw.matchAll(syntax)) {
+    const value = match[0];
+    if (value === "/" || value === '"') throw new Error("Failed to parse JSONC in settings.json");
+    if (value.startsWith("/")) continue;
+    if (value === "," && ["[", "{"].includes(tokens.at(-1)?.value)) throw new Error("Invalid comma in settings.json");
+    tokens.push({ value, index: match.index });
+  }
+  const doc = safeParseJsonc(tokens.map((token) => token.value).join(" "), "settings.json");
+  if (!doc || Array.isArray(doc) || typeof doc !== "object") throw new Error("Expected an object in settings.json");
+
+  let depth = 0;
+  let start;
+  let end;
+  for (const [i, { value }] of tokens.entries()) {
+    if (value === ":" && depth === 1 && JSON.parse(tokens[i - 1].value) === LOCATIONS) {
+      if (start !== undefined) throw new Error("Duplicate chat.pluginLocations in settings.json");
+      start = i + 1;
+    }
+    if (value === "{" || value === "[") depth++;
+    if (value === "}" || value === "]") depth--;
+    if (start !== undefined && i >= start && depth === 1 && end === undefined) end = i;
+  }
+  return { tokens, start, end, locations: doc[LOCATIONS] };
+}
+
 function updateSettingsJsoncPreservingComments(rawContent, pluginPath) {
-  // Validate that rawContent is parseable JSONC
-  const parsed = safeParseJsonc(rawContent, "settings.json");
-  const currentLocations = parsed["chat.pluginLocations"] || [];
-  const locationsArray = Array.isArray(currentLocations) ? currentLocations : [currentLocations];
-  if (locationsArray.includes(pluginPath)) {
+  const { tokens, start, end, locations } = readSettings(rawContent);
+  const map = locations && typeof locations === "object" && !Array.isArray(locations);
+  const registered = map ? Object.hasOwn(locations, pluginPath)
+    : Array.isArray(locations) ? locations.includes(pluginPath) : locations === pluginPath;
+  if (registered) {
     return { content: rawContent, updated: false };
   }
 
-  let finalContent;
-
-  // Check if chat.pluginLocations is present as a scalar property
-  const scalarRegex = /"chat\.pluginLocations"\s*:\s*("[^"]*"|[^,\}\]\s]+)/;
-  const scalarMatch = rawContent.match(scalarRegex);
-  if (scalarMatch && !rawContent.match(/"chat\.pluginLocations"\s*:\s*\[/)) {
-    const existingVal = parsed["chat.pluginLocations"];
-    const newLocations = [existingVal, pluginPath].filter(Boolean);
-    const newArrayContent = `\n    ${newLocations.map((p) => JSON.stringify(p)).join(",\n    ")}\n  `;
-    finalContent = rawContent.replace(scalarRegex, `"chat.pluginLocations": [${newArrayContent}]`);
+  const entry = JSON.stringify(pluginPath);
+  const setting = `"chat.pluginLocations": [${entry}]`;
+  const newline = rawContent.includes("\r\n") ? "\r\n" : "\n";
+  let content;
+  if (!tokens.length) {
+    content = [rawContent, "{", `  ${setting}`, "}", ""].join(newline);
+  } else if (typeof locations === "string") {
+    const { index, value } = tokens[start];
+    content = rawContent.slice(0, index) + `[${value}, ${entry}]` + rawContent.slice(index + value.length);
   } else {
-    // If chat.pluginLocations key is present as array in text
-    const keyRegex = /"chat\.pluginLocations"\s*:\s*\[([\s\S]*?)\]/;
-    const match = rawContent.match(keyRegex);
-    if (match) {
-      const arrayBody = match[1];
-      const cleanBody = arrayBody.trim();
-      let newArrayContent;
-      if (cleanBody === "") {
-        newArrayContent = `\n    ${JSON.stringify(pluginPath)}\n  `;
-      } else {
-        const bodyWithoutTrailingComma = arrayBody.replace(/,\s*$/, "");
-        newArrayContent = `${bodyWithoutTrailingComma.replace(/\s+$/, "")},\n    ${JSON.stringify(pluginPath)}\n  `;
-      }
-      finalContent = rawContent.replace(keyRegex, `"chat.pluginLocations": [${newArrayContent}]`);
-    } else {
-      // Otherwise, insert after first opening {
-      const firstBrace = rawContent.indexOf("{");
-      if (firstBrace !== -1) {
-        const prefix = rawContent.slice(0, firstBrace + 1);
-        const suffix = rawContent.slice(firstBrace + 1);
-        const insertion = `\n  "chat.pluginLocations": [\n    ${JSON.stringify(pluginPath)}\n  ],`;
-        finalContent = `${prefix}${insertion}${suffix}`;
-      } else {
-        finalContent = `{\n  "chat.pluginLocations": [\n    ${JSON.stringify(pluginPath)}\n  ]\n}\n`;
-      }
-    }
+    if (start !== undefined && !map && !Array.isArray(locations)) throw new Error("Invalid chat.pluginLocations in settings.json");
+    const closing = end ?? tokens.length - 1;
+    const last = tokens[closing - 1];
+    const pos = last.index + last.value.length;
+    const empty = closing === (start ?? 0) + 1;
+    const comma = empty || last.value === "," ? "" : ",";
+    const item = start === undefined ? setting : map ? `${entry}: true` : entry;
+    const indent = start === undefined ? "  " : "    ";
+    // Put the separator before any line comment and the entry after it.
+    const comments = rawContent.slice(pos, tokens[closing].index).trimEnd();
+    content = rawContent.slice(0, pos) + comma + comments + newline + indent + item + rawContent.slice(pos + comments.length);
   }
 
-  // Roundtrip validation: ensure modified content is 100% valid JSONC containing the plugin
-  const recheck = safeParseJsonc(finalContent, "settings.json (post-edit)");
-  const recheckLocations = recheck["chat.pluginLocations"] || [];
-  const recheckArray = Array.isArray(recheckLocations) ? recheckLocations : [recheckLocations];
-  if (!recheckArray.includes(pluginPath)) {
+  const check = safeParseJsonc(content.replace(/^\uFEFF/, ""), "settings.json (post-edit)")[LOCATIONS];
+  if (!(map ? check[pluginPath] === true : check.includes(pluginPath))) {
     throw new Error("Failed to verify updated settings.json: plugin path missing in modified JSONC");
   }
-
-  return { content: finalContent, updated: true };
+  return { content, updated: true };
 }
 
 function install(argv = process.argv.slice(2), deps = {}) {

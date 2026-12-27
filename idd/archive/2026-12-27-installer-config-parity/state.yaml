@@ -1,0 +1,404 @@
+{
+  "schema": "idd-state/v1",
+  "change": "installer-config-parity",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve PR6 installer-config-parity como bug, cuarto ítem de diez. Reproduce lo vigente del diagnóstico de octubre (Engram #1486) relativo a la ficha actual: rutas de VS Code y JSONC, fusión de ajustes con configuraciones existentes de OpenCode y Copilot, manifiestos y reinstalación con y sin SDD, bloqueos y escrituras concurrentes. La sesión principal reprodujo en memoria los errores de chat.pluginLocations como mapa y con claves comentadas, y vio que ya existe fusión de opencode.json. Usa únicamente hogares, repositorios y destinos de prueba temporales sin tocar instalaciones reales. Conserva los archivos y personalizaciones ajenos. No adelantes PR7 ni PR8. Si los problemas verificados superan el presupuesto de 400 líneas, documenta las reproducciones y pide decisión de reparto en un gate sin cerrar PR6 parcialmente. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. Si falla la sonda de stdin de un worker, la sesión que lo lanzó debe ejecutar ospec check con permisos del host. Para que el último cierre pueda acreditar el árbol Git, ejecuta ospec close con permisos del host. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T15:00:44.066Z",
+    "kind": "bug",
+    "summary": "Conservar ajustes y archivos ajenos al instalar y reinstalar, también ante escrituras concurrentes",
+    "acceptance": "VS Code respeta rutas y JSONC. OpenCode y Copilot conservan personalizaciones y retiran solo SDD propio al desactivarlo. Los bloqueos y escrituras protegen los datos ante contención e interrupciones."
+  },
+  "facts": {
+    "basis": "La petición exige conservar personalizaciones y decidir el reparto antes de programar si excede 400 líneas. El doctor determina rutas y formatos y resolveWithSdd la precedencia."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/configure/install-vscode.js",
+      "scripts/configure/install-vscode.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Diagnóstico de octubre #1486 contrastado en 97b41ab3 con git archive, HOME, XDG y destinos aislados en /var/tmp, binario de prueba sin ejecutar y validadores Node. Limitar PR6 a las pérdidas y bloqueos reproducidos.",
+      "VS Code (scripts/configure/install-vscode.js, getSettingsPaths y updateSettingsJsoncPreservingComments). Con XDG_CONFIG_HOME absoluto elige ~/.config para ambas ediciones, a diferencia del doctor. Añadir /new al mapa con mine=false o a un objeto con la clave comentada y x=1 falla al validar JSONC. Con clave anidada falla la comprobación de ruta. Cadena y lista simples conservan mine.",
+      "Instalación de repositorio (install-target.js y scripts/lib/opencode-config.js). Con model=mine, permission.foo=ask y servidor mine, opencode.json conserva los tres y añade instrucciones. Reutilizar la fusión. En opencode.jsonc se pierden el comentario y la URL propia de markitdown. Copilot sustituye .mcp.json y pierde mcpServers.mine. Ambos pisan models.yaml y scripts/archive-transaction-run.js homónimos.",
+      "Sin manifiesto de repositorio, --with-sdd seguido de --no-sdd deja 14 agentes sdd-* en OpenCode y 15 en Copilot. Sin bandera anuncia que conserva SDD. En destino limpio --no-sdd deja cero en ambos. Proteger los modificados, pues pruneStaleFiles en install-engine.js solo compara rutas.",
+      "cli.js, runConfigure de vscode con salida 79 desde prepareTree. Quedan stage y lock y el reintento falla en acquireDestinationLock igual que con PID vivo. En install-engine.js, mergeJsonFile sobre {} con una segunda fusión B dentro del actualizador A deja solo A. Simular interrupción tras truncar en writeFileSync deja cero bytes. Separar protección contra cortes y contra actualizaciones perdidas.",
+      "Alcance aprobado 1/5. En esta primera entrega solo VS Code. Mantener PR6 abierta en el roadmap hasta la quinta entrega. De la aceptación inicial solo se aplica VS Code (rutas y JSONC, conservar personalizaciones y formatos heredados). La cola sigue con 2/5 fusiones MCP y JSONC, 3/5 manifiestos y SDD, 4/5 bloqueos de configure y 5/5 escrituras atómicas y concurrencia. Usar TMPDIR=/var/tmp y bin/ospec del repositorio.",
+      "Como en el doctor, usar solo rutas absolutas de XDG_CONFIG_HOME y APPDATA y sus alternativas por plataforma. Editar solo la clave raíz por posición, pues también se reproduce el fallo con ] dentro de una ruta. Conservar los mapas, incluso false explícito, y la lista del contrato de instalación para altas y cadenas heredadas."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1814
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1814
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1814
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1817
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El instalador registra el árbol generado desde la fuente común sin modificar sus artefactos."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El editor JSONC usa la biblioteca estándar y el analizador local del instalador sin añadir dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "La elección de la ruta de ajustes y la edición de chat.pluginLocations no intervienen en el vocabulario de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "El registro de VS Code no altera perfiles ni la resolución de modelos por rol."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Las rutas y el registro se resuelven localmente a partir del entorno y del contenido del archivo."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "none",
+      "reason": "Solo cambia el registro local tras la generación. La fuente de cada destino y sus transformaciones se conservan."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff y prueba con HOME y XDG temporales sin red. La reinstalación de ambas ediciones es idempotente y no introduce accesos a red ni a memoria. Las rutas de next, check y close no cambian.",
+      "recorded_at": "2026-12-27T15:32:44.035Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Cómo repartir PR6 en entregas seriales de hasta 400 líneas con pruebas? Estimo 150–220 para VS Code, 100–180 para fusiones, 180–300 para propiedad y SDD, 100–180 para bloqueos y 160–280 para escrituras. PR6 sigue abierto sin implementación.",
+      "options": [
+        {
+          "question": "¿Cómo repartir PR6 en entregas seriales de hasta 400 líneas con pruebas? Estimo 150–220 para VS Code, 100–180 para fusiones, 180–300 para propiedad y SDD, 100–180 para bloqueos y 160–280 para escrituras. PR6 sigue abierto sin implementación.",
+          "options": [
+            {
+              "label": "Cinco entregas",
+              "why": "separar VS Code, fusiones MCP y JSONC, manifiestos y SDD, bloqueos de configure y escrituras atómicas con control de concurrencia deja margen para las regresiones."
+            },
+            {
+              "label": "Seis entregas",
+              "why": "separar además las escrituras atómicas del control de concurrencia permite revisar aisladamente cortes y actualizaciones perdidas."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1814,
+      "answer": "¿Cómo repartir PR6 en entregas seriales de hasta 400 líneas con pruebas? → Cinco entregas: separar VS Code, fusiones MCP y JSONC, manifiestos y SDD, bloqueos de configure y escrituras atómicas con control de concurrencia deja margen para las regresiones.",
+      "source": "user",
+      "resolved_at": "2026-12-27T15:27:09.315Z",
+      "resolved_turn": 1817
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T15:32:17.319Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/configure/install-vscode.test.js": "sha256:04ed3f93ca9489af58a1af8e7e2a3f7586268387b8a97bc0b14963ef745c8c24"
+        },
+        "counterproof": [
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T15:36:32.463Z",
+      "detail": {
+        "tree": "sha256:f6277fde1497b038341aa723ecf19b4e0b4396506070b55307ee01791c0da557",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T15:36:32.463Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity none"
+        ],
+        "records": [],
+        "tree": "sha256:f6277fde1497b038341aa723ecf19b4e0b4396506070b55307ee01791c0da557",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T15:36:40.432Z"
+    }
+  ],
+  "base": "97b41ab3c4bd56d4ae514f24aa26a1b44058e084",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/install-vscode.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:7f267bb249fcac35d5292ff461d6d96951e6ffb6d0d616b5139576d22e371960",
+      "recorded_at": "2026-12-27T15:29:52.507Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node scripts/configure/install-vscode.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:7f267bb249fcac35d5292ff461d6d96951e6ffb6d0d616b5139576d22e371960",
+      "recorded_at": "2026-12-27T15:30:10.544Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node scripts/configure/install-vscode.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:039285dc86d2811740d8654dbfbb2352d7dcaad919e7691363be7324fa62169f",
+      "tree": "sha256:3293c63908264148d5eb6b92d1117d93a45d96e18b2df0f05853c7d2182b0683",
+      "recorded_at": "2026-12-27T15:30:34.092Z",
+      "tests": 17,
+      "tests_passed": 12,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node scripts/configure/install-vscode.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:ad71f6a1cdc19512a111b86513367998bb7586f36d719a8146b724d888c29ba9",
+      "tree": "sha256:fd9449a37ce6d97f4022392f0c1e4c1a4956f1e3e3ac003d211adceb1e89f1cb",
+      "recorded_at": "2026-12-27T15:32:17.319Z",
+      "tests": 17,
+      "tests_passed": 17,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-5",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "97b41ab3c4bd56d4ae514f24aa26a1b44058e084",
+      "mount": "sha256:04ed3f93ca9489af58a1af8e7e2a3f7586268387b8a97bc0b14963ef745c8c24",
+      "command": "bash -o pipefail -c 'node scripts/configure/install-vscode.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:9fcfe5d4bbaaeceeb37f8ef39ddc6cd3a7d83e0aea91b999eabdaebbbc1ff0e8",
+      "tree": "sha256:fd9449a37ce6d97f4022392f0c1e4c1a4956f1e3e3ac003d211adceb1e89f1cb",
+      "recorded_at": "2026-12-27T15:32:17.319Z",
+      "tests": 17,
+      "tests_passed": 12,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "97b41ab3c4bd56d4ae514f24aa26a1b44058e084",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -o pipefail -c 'node scripts/configure/install-vscode.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:caf2c8b1a9265b0aa0993a54eae9391daa0b046ec50b6e39a9b2f8717e65d0b1",
+      "tree": "sha256:fd9449a37ce6d97f4022392f0c1e4c1a4956f1e3e3ac003d211adceb1e89f1cb",
+      "recorded_at": "2026-12-27T15:32:17.319Z",
+      "tests": 12,
+      "tests_passed": 12,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2bce2cf80684978a2eb8a3bdb470c52b3b076c7a53a02977d6fa15162281443b",
+      "tree": "sha256:f6277fde1497b038341aa723ecf19b4e0b4396506070b55307ee01791c0da557",
+      "recorded_at": "2026-12-27T15:36:32.463Z",
+      "tests": 5848,
+      "tests_passed": 5837,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4b2578da9efc39da4e144836491ef809a9c187682cc6dc19f13c1de4cdbe844",
+      "tree": "sha256:f6277fde1497b038341aa723ecf19b4e0b4396506070b55307ee01791c0da557",
+      "recorded_at": "2026-12-27T15:36:32.463Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f6277fde1497b038341aa723ecf19b4e0b4396506070b55307ee01791c0da557",
+      "recorded_at": "2026-12-27T15:36:32.463Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6cc825ed44eaddbf19e17857cbb846cfbfc52121205009c34516b841976e7fb6",
+      "tree": "sha256:f6277fde1497b038341aa723ecf19b4e0b4396506070b55307ee01791c0da557",
+      "recorded_at": "2026-12-27T15:36:32.463Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ec3dd7c523c9b350b38432d807304043aa963532120c553269c07a4670f1c1ce",
+      "tree": "sha256:f6277fde1497b038341aa723ecf19b4e0b4396506070b55307ee01791c0da557",
+      "recorded_at": "2026-12-27T15:36:32.463Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b23b9a4dbaf966a6aa8f996a4912fd9766f03fcf9def1b5fa9895803c87d14ee",
+      "tree": "sha256:f6277fde1497b038341aa723ecf19b4e0b4396506070b55307ee01791c0da557",
+      "recorded_at": "2026-12-27T15:36:32.463Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1d9b27fcfbcc61798e92ac9f6dcfc525786ae122265e65f539354c89438f7cfa",
+      "tree": "sha256:f6277fde1497b038341aa723ecf19b4e0b4396506070b55307ee01791c0da557",
+      "recorded_at": "2026-12-27T15:36:32.463Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(install): conservar las rutas y los ajustes JSONC de VS Code",
+    "body": "Alinear las rutas de Stable e Insiders con el diagnóstico y registrar el plugin solo en la clave raíz sin alterar comentarios ni reactivar rutas deshabilitadas."
+  },
+  "closed_at": "2026-12-27T15:36:40.432Z"
+}

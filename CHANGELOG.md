@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Conservar ajustes y archivos ajenos al instalar y reinstalar, también ante escrituras concurrentes (installer-config-parity)
+
 ## [2.235.5] - 2026-12-27
 
 ### Fixed

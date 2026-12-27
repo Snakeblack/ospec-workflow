@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { safeParseJsonc } = require("./install-engine.js");
 
 const { parseArgs, getSettingsPaths, updateSettingsJsoncPreservingComments, main } = require("./install-vscode.js");
 
@@ -23,6 +24,61 @@ test("getSettingsPaths returns platform-specific paths", () => {
   const winPaths = getSettingsPaths({ platform: "win32", env: { APPDATA: "C:\\Users\\User\\AppData\\Roaming" } });
   assert.ok(winPaths.length > 0);
   assert.equal(winPaths[0].name, "VS Code");
+});
+
+test("getSettingsPaths follows the doctor's absolute configuration roots for both editions", () => {
+  const home = path.resolve("home");
+  const config = path.resolve("config");
+  for (const [platform, env, root] of [
+    ["linux", { XDG_CONFIG_HOME: config }, config],
+    ["linux", { XDG_CONFIG_HOME: "relative" }, path.join(home, ".config")],
+    ["win32", { APPDATA: config }, config],
+    ["win32", {}, path.join(home, "AppData", "Roaming")],
+    ["darwin", { XDG_CONFIG_HOME: config }, path.join(home, "Library", "Application Support")],
+  ]) {
+    const files = getSettingsPaths({ platform, env, homedir: () => home });
+    assert.deepEqual(files.map((file) => file.path),
+      ["Code", "Code - Insiders"].map((dir) => path.join(root, dir, "User", "settings.json")));
+  }
+});
+
+test("a location map keeps comments and disabled paths, even on reinstall", () => {
+  const raw = '{ "chat.pluginLocations": {"/mine": false, // disabled\r\n "/other": true, }, "x": 1 }';
+  const plugin = 'C:\\new\\$&"plugin';
+  const { content, updated } = updateSettingsJsoncPreservingComments(raw, plugin);
+  assert.equal(updated, true);
+  assert.ok(content.includes('"/mine": false, // disabled\r\n'));
+  assert.deepEqual(safeParseJsonc(content), {
+    "chat.pluginLocations": { "/mine": false, "/other": true, [plugin]: true }, x: 1,
+  });
+  for (const entry of [plugin, "/mine"]) {
+    assert.deepEqual(updateSettingsJsoncPreservingComments(content, entry), { updated: false, content });
+  }
+});
+
+test("commented and nested settings never receive the root registration", () => {
+  const header = '/* { */\n{ // "chat.pluginLocations": []\n';
+  const nested = '"nested": {"chat.pluginLocations": ["old"]}';
+  const { content } = updateSettingsJsoncPreservingComments(header + nested + "}", "/new");
+  assert.ok(content.includes('// "chat.pluginLocations": []'));
+  assert.ok(content.includes(nested));
+  assert.deepEqual(safeParseJsonc(content), {
+    nested: { "chat.pluginLocations": ["old"] }, "chat.pluginLocations": ["/new"],
+  });
+});
+
+test("escaped keys, strings and comments cannot end a location list", () => {
+  const raw = '{"chat\\u002epluginLocations" /* ] */ : ["a]\\"b" // last ]\n]}';
+  const { content } = updateSettingsJsoncPreservingComments(raw, "/new");
+  assert.deepEqual(safeParseJsonc(content), { "chat.pluginLocations": ['a]"b', "/new"] });
+  assert.ok(content.includes("// last ]"));
+  assert.ok(content.includes("/* ] */"));
+});
+
+test("ambiguous or malformed settings fail before editing", () => {
+  for (const raw of ['{"chat.pluginLocations": [], "chat.pluginLocations": {}}', '{} /* unclosed', '[]']) {
+    assert.throws(() => updateSettingsJsoncPreservingComments(raw, "/new"), /settings.json/);
+  }
 });
 
 test("updateSettingsJsoncPreservingComments preserves comments and structure", () => {
