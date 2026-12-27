@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.3] - 2026-12-27
+
 ### Fixed
-- Alinear SubagentStop en Go y Node al interpretar resultados y proyectar resúmenes Unicode (subagent-stop-parity)
+- **Resultados de SubagentStop** (subagent-stop-parity). Go busca la resolución de skills sin mezclar posiciones de dos textos Unicode distintos y evita que un resultado nulo dé paso a una salida heredada. Node conserva caracteres completos al recortar resúmenes. El lanzador sigue usando un único productor de recibos en Claude Code y Codex.
+
+**Verificación directa**: `node scripts/check.js` (5832 tests pasando, 0 fallos y 11 omitidos). Comprobaciones de Go y nueve casos compartidos. Revisión aprobada con dos avisos sobre resultados anidados y espacios Unicode en identidades.
 
 ## [2.235.2] - 2026-12-27
 
