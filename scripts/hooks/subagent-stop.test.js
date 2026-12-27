@@ -2367,6 +2367,82 @@ async function writeTranscript(workspace, entries) {
   return file;
 }
 
+for (const tc of require("../../internal/testdata/subagent-stop/cases.json")) {
+  test(`SubagentStop compartido · ${tc.name}`, async (t) => {
+    const { workspace, statePath } = await createChangeWorkspace(t, STATE_WITH_EMPTY_DESIGN_SUMMARY);
+    const input = { cwd: workspace, agent_type: "sdd-design", ...tc.input };
+    if (tc.transcript) input.agent_transcript_path = await writeTranscript(workspace, tc.transcript);
+    let summary = tc.summary;
+    if (tc.emojiEnvelope) {
+      input.output = buildFenceText({ ...tc.emojiEnvelope, executive_summary: "a" + "🙂".repeat(170) });
+      summary = "a" + "🙂".repeat(159);
+    }
+
+    const now = () => new Date("2026-12-27T09:00:00Z");
+    const result = await runSubagentStop({ input, now });
+    assert.equal(result.status, tc.warning ? "warning-recorded" : "skipped");
+    if (tc.warning) {
+      const events = await readEvents(workspace);
+      assert.equal(events.length, 1);
+      assert.equal(events[0].skill_resolution, tc.warning);
+      assert.equal(events[0].agent, "sdd-design");
+      assert.equal(events[0].timestamp, now().toISOString());
+    }
+    const costs = await readPhaseCosts(workspace, "strict-result-envelope");
+    assert.equal(costs.length, 1);
+    assert.equal(costs[0].status, tc.status);
+    if (tc.outputTokens !== undefined) {
+      assert.equal(costs[0].estimated_output_tokens, tc.outputTokens);
+      assert.equal(costs[0].cost_observability.field_presence.output, Object.hasOwn(input, "result"));
+    }
+    const state = await fs.readFile(statePath, "utf8");
+    if (!summary) assert.equal(state, STATE_WITH_EMPTY_DESIGN_SUMMARY);
+    else {
+      assert.match(state, /^revision: 1$/m);
+      assert.equal(state.match(/^    summary: "(.*)"$/m)?.[1], summary);
+    }
+  });
+}
+
+for (const host of ["claude", "codex"]) {
+  test(`SubagentStop de ${host} despacha una sola vez y deja un recibo por resultado sintético`, async (t) => {
+    const { workspace } = await createChangeWorkspace(t, STATE_WITH_EMPTY_DESIGN_SUMMARY);
+    const hooks = path.join(workspace, "scripts", "hooks");
+    await fs.mkdir(hooks, { recursive: true });
+    for (const name of ["ospec-hooks-launch.js", "ospec-codex-hook.js", "subagent-stop.js"]) {
+      await fs.copyFile(path.join(__dirname, name), path.join(hooks, name));
+    }
+    for (const dir of ["lib", "../lib"]) {
+      await fs.symlink(path.resolve(__dirname, dir), path.resolve(hooks, dir), "junction");
+    }
+    // Si intenta ejecutar el binario, el lanzador fallará o avisará por stderr.
+    const [binary] = require("./ospec-hooks-launch.js").binaryCandidates(hooks);
+    await fs.writeFile(binary, "");
+    const env = { ...process.env };
+    for (const key of ["OSPEC_TARGET", "OSPEC_CODEX_WRAPPER", "CLAUDE_PLUGIN_ROOT", "CURSOR_AGENT"]) delete env[key];
+    const input = { cwd: workspace, agent_type: "review-trust" };
+    const text = JSON.stringify(TRUST_RESULT);
+    if (host === "claude") {
+      env.CLAUDE_PLUGIN_ROOT = workspace;
+      input.last_assistant_message = text;
+    } else {
+      input.agent_transcript_path = await writeTranscript(workspace, [{ payload: { role: "assistant", content: [{ text }] } }]);
+    }
+    const entry = host === "claude" ? "ospec-hooks-launch.js" : "ospec-codex-hook.js";
+    const child = require("node:child_process").spawnSync(process.execPath, [path.join(hooks, entry), "subagent-stop"], {
+      cwd: workspace, env, input: JSON.stringify(input), encoding: "utf8", timeout: 10000,
+    });
+    assert.ifError(child.error);
+    assert.equal(child.status, 0, child.stderr);
+    assert.equal(child.stderr, "");
+    assert.deepEqual(JSON.parse(child.stdout), host === "claude" ? { continue: true } : {});
+    assert.equal((await readPhaseCosts(workspace, "strict-result-envelope")).length, 1);
+    const file = receiptPath(workspace, REVIEW_DIGEST);
+    assert.deepEqual(await fs.readdir(path.dirname(file)), [path.basename(file)]);
+    assert.equal(readReceipt(workspace, REVIEW_DIGEST).result_digest, resultDigest(TRUST_RESULT));
+  });
+}
+
 test("a review-trust result in its Claude Code transcript leaves a receipt", async (t) => {
   const workspace = await createWorkspace(t);
   const agentTranscript = await writeTranscript(workspace, [

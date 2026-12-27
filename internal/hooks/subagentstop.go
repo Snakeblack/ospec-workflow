@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -43,6 +44,9 @@ var resultFields = []string{
 
 // NormalizeResolution lowercases and trims a resolution value.
 func NormalizeResolution(value any) string {
+	if value == nil {
+		return ""
+	}
 	return strings.ToLower(strings.TrimSpace(fmt.Sprintf("%v", value)))
 }
 
@@ -106,6 +110,13 @@ func parseJsonText(text string) any {
 	return v
 }
 
+// Los espacios de \s de JavaScript incluyen el BOM y los separadores Unicode.
+const resolutionSpace = `[\s\v\p{Z}\x{FEFF}]*`
+const resolutionQuote = "[\"'`]?"
+
+var textResolution = regexp.MustCompile(`((?i:skill_resolution))` + resolutionQuote +
+	resolutionSpace + `[:=]` + resolutionSpace + resolutionQuote + `([a-zA-Z-]+)`)
+
 // findTextResolution extracts a skill_resolution value from free text.
 // Ports findTextResolution from subagent-stop.js.
 func findTextResolution(text string) string {
@@ -115,25 +126,19 @@ func findTextResolution(text string) string {
 			return res
 		}
 	}
-	// Regex fallback: last occurrence of skill_resolution: value.
-	idx := strings.LastIndex(strings.ToLower(text), "skill_resolution")
-	if idx == -1 {
-		return ""
-	}
-	rest := text[idx+len("skill_resolution"):]
-	// Skip optional quotes, colon, equals, spaces.
-	rest = strings.TrimLeft(rest, " \t\"'`:= ")
-	// Extract alphanumeric+dash token.
-	end := 0
-	for end < len(rest) {
-		c := rest[end]
-		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || (c >= '0' && c <= '9') {
-			end++
-		} else {
-			break
+	// Los índices pertenecen al original. Pasar a minúsculas puede cambiar su longitud.
+	last := ""
+	for {
+		match := textResolution.FindStringSubmatchIndex(text)
+		if match == nil {
+			return strings.ToLower(last)
 		}
+		// El patrón /i de Node sin /u no acepta ſ ni K en la clave.
+		if match[3]-match[2] == len("skill_resolution") {
+			last = text[match[4]:match[5]]
+		}
+		text = text[match[1]:]
 	}
-	return strings.ToLower(strings.TrimRight(rest[:end], `"'`+"`"))
 }
 
 // findResolutionInValue dispatches between string and object values.
@@ -517,6 +522,12 @@ func findEnvelopeInTranscript(transcriptPath string) (map[string]any, bool) {
 	return nil, false
 }
 
+func adaptResultPayload(input map[string]any) (map[string]any, bool) {
+	payload, _ := resolveResultPayload(input)
+	adapted, ok, _ := resultenvelope.AdaptLegacyEnvelope(payload)
+	return adapted, ok && adapted != nil
+}
+
 func adaptTranscriptContent(content string) (map[string]any, bool) {
 	if adapted, ok, _ := resultenvelope.AdaptLegacyEnvelope(content); ok && adapted != nil {
 		return adapted, true
@@ -532,12 +543,8 @@ func adaptTranscriptContent(content string) (map[string]any, bool) {
 			continue
 		}
 		if m, ok := parsed.(map[string]any); ok {
-			for _, field := range resultFields {
-				if v, ok := m[field]; ok && v != nil {
-					if adapted, ok, _ := resultenvelope.AdaptLegacyEnvelope(v); ok && adapted != nil {
-						return adapted, true
-					}
-				}
+			if adapted, ok := adaptResultPayload(m); ok {
+				return adapted, true
 			}
 		}
 	}
@@ -563,12 +570,8 @@ func resolveCandidateEnvelope(input map[string]any) (map[string]any, bool) {
 		return envelope, true
 	}
 
-	for _, field := range resultFields {
-		if v, ok := input[field]; ok && v != nil {
-			if adapted, ok, _ := resultenvelope.AdaptLegacyEnvelope(v); ok && adapted != nil {
-				return adapted, true
-			}
-		}
+	if adapted, ok := adaptResultPayload(input); ok {
+		return adapted, true
 	}
 
 	if tp, ok := resolveTranscriptPath(input); ok {
@@ -954,8 +957,7 @@ func normalizeDispatchCostContextWithUsage(input map[string]any, tokenUsage *cod
 	if !ok {
 		segment, ok := resolveSegmentField(input, []string{"telemetry.output"})
 		if !ok {
-			payload := resolveResultPayload(input)
-			if payload != nil {
+			if payload, present := resolveResultPayload(input); present {
 				if s, isStr := payload.(string); isStr {
 					segment = s
 					ok = true
@@ -1016,12 +1018,13 @@ func resolveCostFieldPresence(input map[string]any, usages ...*codexTokenUsage) 
 		"telemetry.estimated_output_tokens", "estimated_output_tokens", "usage.output_tokens",
 	})
 	_, outputSegment := resolveSegmentField(input, []string{"telemetry.output"})
+	_, resultPresent := resolveResultPayload(input)
 	_, duration := resolveIntField(input, []string{"telemetry.duration_ms", "duration_ms"})
 	return map[string]bool{
 		"prompt":      promptInt || promptSegment || (tokenUsage != nil && tokenUsage.presence["input_tokens"]),
 		"artifact":    artifactInt || artifactSegment,
 		"tool_output": toolOutputInt || toolOutputSegment,
-		"output":      outputInt || outputSegment || resolveResultPayload(input) != nil || (tokenUsage != nil && tokenUsage.presence["output_tokens"]),
+		"output":      outputInt || outputSegment || resultPresent || (tokenUsage != nil && tokenUsage.presence["output_tokens"]),
 		"duration_ms": duration,
 	}
 }
@@ -1063,13 +1066,13 @@ func derivePhaseKey(agentName string) string {
 // resolveResultPayload picks the first present §5.2 resultFields value from
 // the dispatch input, unresolved/raw. Mirrors
 // findEnvelopeInInput/findResolutionInInput's field-search order.
-func resolveResultPayload(input map[string]any) any {
+func resolveResultPayload(input map[string]any) (any, bool) {
 	for _, field := range resultFields {
 		if v, ok := input[field]; ok {
-			return v
+			return v, true
 		}
 	}
-	return nil
+	return nil, false
 }
 
 // EstimateResultTokens estimates a token count for a dispatch result payload
@@ -1218,7 +1221,7 @@ func persistPhaseCostWithActiveChange(input map[string]any, workspace string, re
 // resolveAgentName picks the best agent name field from input.
 func resolveAgentName(input map[string]any) string {
 	for _, field := range []string{"agent_type", "agent_name", "agent", "agent_id"} {
-		if v, ok := input[field]; ok {
+		if v := input[field]; v != nil {
 			if s := strings.TrimSpace(fmt.Sprintf("%v", v)); s != "" {
 				return s
 			}
@@ -1229,10 +1232,9 @@ func resolveAgentName(input map[string]any) string {
 
 // resolveTimestampFromInput gets timestamp from input or falls back to now.
 func resolveTimestampFromInput(input map[string]any) string {
-	if v, ok := input["timestamp"]; ok {
-		if s := strings.TrimSpace(fmt.Sprintf("%v", v)); s != "" {
-			return s
-		}
+	v, _ := input["timestamp"].(string)
+	if timestamp := strings.TrimSpace(v); timestamp != "" {
+		return timestamp
 	}
 	return time.Now().UTC().Format(time.RFC3339Nano)
 }
