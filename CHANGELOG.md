@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.7] - 2026-12-27
+
 ### Fixed
-- Conservar ajustes y servidores MCP al instalar OpenCode y Copilot desde el repositorio (installer-mcp-merge)
+- **Ajustes MCP del repositorio** (installer-mcp-merge). Al instalar OpenCode o Copilot, se conservan los servidores existentes, incluso los que tienen el mismo nombre que uno incluido en el paquete. OpenCode conserva también los comentarios de `opencode.jsonc`.
+
+**Verificación directa**: `node scripts/check.js` (5840 tests pasando, 0 fallos y 11 omitidos). Comprobadas la reinstalación, la recuperación ante errores, las configuraciones inválidas y la simulación sin escritura.
 
 ## [2.235.6] - 2026-12-27
 
