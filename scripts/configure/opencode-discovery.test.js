@@ -204,7 +204,9 @@ test("dist/opencode y install:opencode colocan skills en .opencode/skills/ y fus
   });
   assert.equal(exitObj2.exitCode, 0);
   assert.equal(fs.existsSync(path.join(repoJsonc, "opencode.json")), false, "no crea opencode.json si ya existe opencode.jsonc");
-  const jsoncCfg = JSON.parse(fs.readFileSync(path.join(repoJsonc, "opencode.jsonc"), "utf8"));
+  const raw = fs.readFileSync(path.join(repoJsonc, "opencode.jsonc"), "utf8");
+  assert.match(raw, /config del repo/);
+  const jsoncCfg = require("./install-engine.js").safeParseJsonc(raw);
   assert.equal(jsoncCfg.username, "dev");
   assert.deepEqual(jsoncCfg.instructions, [".opencode/instructions/*.md"]);
   assert.ok(jsoncCfg.mcp.servers.markitdown);

@@ -22,7 +22,7 @@ const { spawnSync } = require("node:child_process");
 const { runConfigure } = require("./cli.js");
 const { prepareUserModels, unlistedNotice } = require("../lib/user-models.js");
 const { unlistedProfileNotice, unsupportedEffortNotice } = require("../lib/user-profiles.js");
-const { TARGET_APPS, mutateFs, mergeJsonFile, mergeJsoncFile } = require("./install-engine.js");
+const { TARGET_APPS, mutateFs, mergeJsonFile, safeParseJsonc } = require("./install-engine.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd, sddKeptNote } = require("./sdd-package.js");
 const { renderRuntimeDir, renderSharedDir, sharedDirValue } = require("./shared-dir.js");
 const { mergeOpencodeConfigDoc, opencodeConfigDir, opencodeConfigFile } = require("../lib/opencode-config.js");
@@ -360,6 +360,93 @@ function warnGlobalPluginShadow(destDir, homedir, env, fsImpl, stderr) {
   );
 }
 
+function requireMap(value, key) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`Se esperaba un objeto en ${key}`);
+  }
+}
+
+function mergeProjectConfig(existing, generated, copilot) {
+  requireMap(existing, "config");
+  if (copilot) {
+    if (existing.mcpServers !== undefined) requireMap(existing.mcpServers, "mcpServers");
+    return { ...generated, ...existing, mcpServers: { ...generated.mcpServers, ...existing.mcpServers } };
+  }
+  if (existing.mcp !== undefined) {
+    requireMap(existing.mcp, "mcp");
+    for (const [name, value] of Object.entries(existing.mcp)) {
+      if (name !== "timeout") requireMap(value, `mcp.${name}`);
+    }
+  }
+  if (existing.instructions !== undefined && !Array.isArray(existing.instructions)) {
+    throw new Error("Se esperaba una lista en instructions");
+  }
+  return mergeOpencodeConfigDoc(existing, generated, { mode: "project" });
+}
+
+// Mantener los comentarios en su sitio al añadir claves y ampliar instrucciones.
+// Solo la migración V1 puede retirar claves. Conservar entonces los comentarios
+// de ese bloque junto a su nueva representación.
+function mergeProjectJsonc(raw, generated, filename) {
+  const syntax = /"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|[^\s"/{}[\],:]+|\S/g;
+  const tokens = [];
+  for (const match of raw.matchAll(syntax)) {
+    const value = match[0];
+    if (value === "/" || value === '"' ||
+        (value === "," && ["{", "["].includes(tokens.at(-1)?.value))) {
+      throw new Error(`JSONC inválido en ${filename}`);
+    }
+    if (!value.startsWith("/")) tokens.push({ value, index: match.index });
+  }
+  const doc = safeParseJsonc(tokens.map(t => t.value).join(" "), filename);
+  const updated = mergeProjectConfig(doc, generated, false);
+  if (!tokens.length) return raw + "\n" + JSON.stringify(updated, null, 2) + "\n";
+
+  let cursor = 0;
+  const edits = [];
+  function visit(before, after) {
+    const start = tokens[cursor++];
+    const array = start.value === "[";
+    const object = start.value === "{";
+    if (array || object) {
+      const seen = new Set();
+      const checkpoint = edits.length;
+      while (tokens[cursor].value !== (array ? "]" : "}")) {
+        const key = array ? seen.size : JSON.parse(tokens[cursor++].value);
+        if (seen.has(key)) throw new Error(`Clave duplicada en ${filename}: ${key}`);
+        seen.add(key);
+        if (object) cursor++; // :
+        visit(before[key], after?.[key]);
+        if (tokens[cursor].value === ",") cursor++;
+      }
+      const close = tokens[cursor++];
+      if (after === undefined) return;
+      if (array || [...seen].every(key => Object.hasOwn(after, key))) {
+        const additions = array ? after.slice(seen.size).map(v => JSON.stringify(v))
+          : Object.keys(after).filter(k => !seen.has(k)).map(k => JSON.stringify(k) + ": " + JSON.stringify(after[k]));
+        if (additions.length) {
+          const comma = seen.size && tokens[cursor - 2].value !== "," ? "," : "";
+          edits.push([close.index, close.index, comma + "\n  " + additions.join(",\n  ") + "\n"]);
+        }
+        return;
+      }
+      edits.length = checkpoint;
+    }
+    if (before === after || after === undefined) return;
+    const end = tokens[cursor - 1];
+    const limit = end.index + end.value.length;
+    const comments = [...raw.slice(start.index, limit).matchAll(syntax)]
+      .filter(m => m[0].startsWith("/")).map(m => m[0] + "\n").join("");
+    edits.push([start.index, limit, comments + JSON.stringify(after)]);
+  }
+  visit(doc, updated);
+  for (const [start, end, value] of edits.reverse()) raw = raw.slice(0, start) + value + raw.slice(end);
+  if (!require("node:util").isDeepStrictEqual(safeParseJsonc(raw, filename), updated)) {
+    throw new Error(`Fusión JSONC inválida en ${filename}`);
+  }
+  return raw;
+}
+
 function main(argv, deps = {}) {
   const fsImpl = deps.fs || fs;
   const stdout = deps.stdout || process.stdout;
@@ -444,32 +531,30 @@ function main(argv, deps = {}) {
     return;
   }
 
-  // Copy each top-level generated entry (including dotfiles) into the dest root,
-  // overwriting same-path files. For OpenCode, merge opencode.json / opencode.jsonc
-  // instead of overwriting existing repository settings.
-  const allEntries = fsImpl.readdirSync(outDir);
+  // Ambos destinos participan en la misma transacción que los archivos copiados.
+  const copilot = args.target === "github-copilot";
+  const configName = copilot ? ".mcp.json" : "opencode.json";
+  const entries = fsImpl.readdirSync(outDir);
   const merges = [];
-  const entries = allEntries.filter((entry) => {
-    if (args.target === "opencode" && entry === "opencode.json") {
-      const targetConfig = opencodeConfigFile(destDir, fsImpl);
-      const generatedConfigPath = path.join(outDir, "opencode.json");
-      const retryOptions = { target: args.target, ...(deps.retryOptions || {}) };
-      merges.push({
-        entry: targetConfig.filename,
-        apply() {
-          const generatedConfig = JSON.parse(fsImpl.readFileSync(generatedConfigPath, "utf8"));
-          const mergeTarget = targetConfig.isJsonc ? mergeJsoncFile : mergeJsonFile;
-          mergeTarget(
-            targetConfig.file,
-            (existingDoc) => mergeOpencodeConfigDoc(existingDoc, generatedConfig, { mode: "project" }),
-            { fs: fsImpl, retryOptions },
-          );
-        },
-      });
-      return false;
-    }
-    return true;
-  });
+  if (entries.includes(configName)) {
+    entries.splice(entries.indexOf(configName), 1);
+    const { file, filename, isJsonc } = copilot
+      ? { file: path.join(destDir, configName), filename: configName }
+      : opencodeConfigFile(destDir, fsImpl);
+    const retryOptions = { target: args.target, ...(deps.retryOptions || {}) };
+    merges.push({
+      entry: filename,
+      apply() {
+        const generated = JSON.parse(fsImpl.readFileSync(path.join(outDir, configName), "utf8"));
+        if (isJsonc) {
+          const content = mergeProjectJsonc(fsImpl.readFileSync(file, "utf8"), generated, filename);
+          mutateFs("write JSONC", file, () => fsImpl.writeFileSync(file, content, "utf8"), retryOptions);
+        } else {
+          mergeJsonFile(file, doc => mergeProjectConfig(doc, generated, copilot), { fs: fsImpl, retryOptions });
+        }
+      },
+    });
+  }
   stdout.write(`\n${args.dryRun ? "[dry-run] would sync" : "sync"} ${outDir} -> ${destDir}\n`);
   for (const entry of entries) {
     stdout.write(`  ${args.dryRun ? "·" : "+"} ${entry}\n`);

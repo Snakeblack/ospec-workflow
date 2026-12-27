@@ -778,3 +778,75 @@ test("main: a repository install that ships no binary removes the one an earlier
   assert.equal(fs.readFileSync(path.join(destination, "scripts", "hooks", "stop.js"), "utf8"), "// stop\n");
   assert.equal(fs.readFileSync(path.join(destination, "scripts", "hooks", "user-note.md"), "utf8"), "mine\n");
 });
+
+for (const filename of ["opencode.json", "opencode.jsonc", ".mcp.json"]) {
+  test(`MCP de proyecto: ${filename} conserva personalizaciones y revierte errores`, (t) => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "project-mcp-"));
+    t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+    const [source, dest, home] = ["source", "dest", "home"].map(name => path.join(base, name));
+    for (const dir of [source, dest, home]) fs.mkdirSync(dir);
+    const bin = hostBinarySuffix();
+    fs.mkdirSync(path.join(source, "release/dist"), { recursive: true });
+    fs.writeFileSync(path.join(source, "release/dist", `ospec-hooks-${bin.os}-${bin.arch}${bin.ext}`), "fake");
+    const copilot = filename === ".mcp.json";
+    const jsonc = filename.endsWith(".jsonc");
+    const file = path.join(dest, filename);
+    const other = path.join(dest, "other");
+    const read = () => fs.readFileSync(file, "utf8");
+    const servers = { markitdown: { command: "default" }, extra: { command: "extra" } };
+    const generated = copilot ? { mcpServers: servers } : { mcp: { servers }, instructions: ["new"] };
+    function run(...args) {
+      const result = { exitCode: 0 };
+      main([copilot ? "github-copilot" : "opencode", dest, "--source", source, ...args], {
+        homedir: () => home, env: {}, exitCodeTarget: result, stdout: { write() {} }, stderr: { write() {} },
+        runConfigure({ outDir }) {
+          fs.mkdirSync(outDir, { recursive: true });
+          fs.writeFileSync(path.join(outDir, copilot ? filename : "opencode.json"), JSON.stringify(generated));
+          fs.writeFileSync(path.join(outDir, "other"), "replacement");
+          return { exitCode: 0 };
+        },
+      });
+      return result.exitCode;
+    }
+    fs.writeFileSync(other, "original");
+    for (const bad of ["{", "null", "[]", ...(copilot ? ['{"mcpServers":false}']
+      : ['{"mcp":[]}', '{"mcp":{"servers":null}}', '{"instructions":{}}'])]) {
+      fs.writeFileSync(file, bad);
+      assert.equal(run(), 2, bad);
+      assert.equal(read(), bad);
+      assert.equal(fs.readFileSync(other, "utf8"), "original");
+      assert.deepEqual(fs.readdirSync(dest).sort(), [filename, "other"].sort());
+    }
+    const custom = { markitdown: { url: "https://mine/*literal*/", disabled: true }, mine: { command: "mine" } };
+    const config = copilot ? { mcpServers: custom } : { mcp: { timeout: 42, servers: custom }, instructions: ["mine"] };
+    const initial = JSON.stringify({ model: "mine", ...config });
+    const raw = jsonc ? '// personal\n' + initial.slice(0, -1) + ', /* fin */}' : initial;
+    fs.writeFileSync(file, raw);
+    assert.equal(run("--dry-run"), 0);
+    assert.equal(read(), raw);
+    assert.equal(fs.readFileSync(other, "utf8"), "original");
+    assert.equal(run(), 0);
+    const first = read();
+    if (jsonc) {
+      assert.ok(first.includes("// personal") && first.includes("/* fin */"));
+      assert.ok(!fs.existsSync(path.join(dest, "opencode.json")));
+    }
+    const doc = jsonc ? require("./install-engine.js").safeParseJsonc(first) : JSON.parse(first);
+    assert.equal(doc.model, "mine");
+    assert.deepEqual(copilot ? doc.mcpServers : doc.mcp.servers, { ...servers, ...custom });
+    if (!copilot) {
+      assert.equal(doc.mcp.timeout, 42);
+      assert.deepEqual(doc.instructions, ["mine", "new"]);
+    }
+    assert.equal(run(), 0);
+    assert.equal(read(), first);
+    if (jsonc) {
+      fs.writeFileSync(file, '{"mcp":{"markitdown":{/* remoto */"url":"mine","enabled":false}},}');
+      assert.equal(run(), 0);
+      assert.ok(read().includes("/* remoto */"));
+      const migrated = require("./install-engine.js").safeParseJsonc(read());
+      assert.deepEqual(migrated.mcp.servers.markitdown, { url: "mine", disabled: true });
+      assert.equal(migrated.mcp.markitdown, undefined);
+    }
+  });
+}

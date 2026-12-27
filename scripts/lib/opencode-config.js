@@ -73,7 +73,7 @@ function normalizeMcpServerV2(server) {
 
 /** Extrae el mapa de servidores MCP desde un bloque `mcp` V1 o V2 y normaliza cada entrada a V2. */
 function extractMcpServersV2(mcp) {
-  const servers = {};
+  const servers = Object.create(null);
   if (!isPlainObject(mcp)) return servers;
   for (const [key, value] of Object.entries(mcp)) {
     if (key === "servers" || key === "timeout") continue;
@@ -93,11 +93,10 @@ function extractMcpServersV2(mcp) {
  * Fusiona la sección `mcp` existente con la generada en formato V2 (`mcp.servers`),
  * migrando cualquier entrada V1 del documento previo para no mezclar esquemas.
  */
-function mergeOpencodeMcpV2(existingMcp, generatedMcp) {
-  const mergedServers = {
-    ...extractMcpServersV2(existingMcp),
-    ...extractMcpServersV2(generatedMcp),
-  };
+function mergeOpencodeMcpV2(existingMcp, generatedMcp, preferExisting = false) {
+  const existing = extractMcpServersV2(existingMcp);
+  const generated = extractMcpServersV2(generatedMcp);
+  const mergedServers = preferExisting ? { ...generated, ...existing } : { ...existing, ...generated };
   const timeout = isPlainObject(existingMcp) && existingMcp.timeout !== undefined
     ? existingMcp.timeout
     : isPlainObject(generatedMcp) && generatedMcp.timeout !== undefined
@@ -129,7 +128,7 @@ function mergeOpencodeConfigDoc(existingDoc, generatedDoc, { mode = "global" } =
     next.$schema = (typeof generated.$schema === "string" && generated.$schema) || OPENCODE_SCHEMA;
   }
 
-  const mergedMcp = mergeOpencodeMcpV2(existing.mcp, generated.mcp);
+  const mergedMcp = mergeOpencodeMcpV2(existing.mcp, generated.mcp, mode === "project");
   if (mergedMcp !== undefined) {
     next.mcp = mergedMcp;
   }

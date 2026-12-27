@@ -1,0 +1,564 @@
+{
+  "schema": "idd-state/v1",
+  "change": "installer-mcp-merge",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo PR6 2/5 installer-mcp-merge como bug según el reparto elegido por el usuario y el diagnóstico idd/archive/2026-12-27-installer-config-parity/change.md. Conserva servidores y ajustes MCP existentes al instalar desde el repositorio en OpenCode y Copilot, incluidos homónimos personalizados, y preserva los comentarios JSONC. Comprueba idempotencia, ajustes inválidos, rollback y ausencia de efectos con dry-run. No adelantes manifiestos y SDD, bloqueos de configure ni escrituras concurrentes. Usa exclusivamente destinos y hogares temporales aislados sin modificar instalaciones reales. Conserva los archivos y personalizaciones ajenos. No adelantes PR7 ni PR8. Mantén PR6 abierta en el roadmap hasta la quinta entrega. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. Si falla la sonda de stdin de un worker, la sesión que lo lanzó debe ejecutar ospec check con permisos del host. Para que el último cierre pueda acreditar el árbol Git, ejecuta ospec close con permisos del host. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T16:00:14.368Z",
+    "kind": "bug",
+    "summary": "Conservar ajustes y servidores MCP al instalar OpenCode y Copilot desde el repositorio",
+    "acceptance": "La reinstalación conserva homónimos, ajustes y comentarios JSONC y añade los ausentes. Los ajustes inválidos y fallos no dejan daños y dry-run no modifica el destino."
+  },
+  "facts": {
+    "basis": "El reparto aprobado limita la fusión al proyecto. Prevalecen las entradas existentes y se mantiene la migración V1 a V2 y la transacción actual."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/configure/install-target.js",
+      "scripts/configure/install-target.test.js",
+      "scripts/configure/opencode-discovery.test.js",
+      "scripts/lib/opencode-config.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Sondas en /var/tmp con install-target y hogares aislados. OpenCode conserva model=mine pero sustituye la URL propia de markitdown por uvx y pierde // keep al serializar. Copilot copia .mcp.json y elimina mine. Reutilizar la transacción y la fusión de instrucciones existentes. Probar sin tocar la instalación global ni hacer commit.",
+      "install-target.js:216-249 ya incluye las fusiones en el rollback y omite la sincronización en dry-run. Verificar ambos sin reemplazarlos. opencode-discovery.test.js:207 presupone que se borran los comentarios. Leer JSONC y exigir que sobrevivan."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1819
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1819
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1819
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1819
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/install-target.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1822
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El instalador sigue leyendo el árbol generado para cada destino."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La fusión usa solo Node y las utilidades existentes."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No cambia la resolución de nombres de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles quedan fuera de la fusión MCP."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La transformación solo lee archivos locales."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Ambos destinos conservan servidores propios y agregan los ausentes."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff del instalador no añade red ni memoria. Las pruebas usan hogares aislados y configuraciones locales.",
+      "recorded_at": "2026-12-27T16:05:55.473Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La revisión automática del host bloqueó idd-worker antes de iniciarse por posible envío de código privado a un proveedor externo no verificado. ¿Cómo continuar la implementación?",
+      "options": [
+        {
+          "question": "La revisión automática del host bloqueó idd-worker antes de iniciarse por posible envío de código privado a un proveedor externo no verificado. ¿Cómo continuar la implementación?",
+          "options": [
+            {
+              "label": "Sesión principal",
+              "why": "mantener el código local sin lanzar el worker externo"
+            },
+            {
+              "label": "Autorizar el acceso del worker al proveedor externo",
+              "why": "permitir el posible envío de código privado para ejecutar el worker aislado de IDD"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1819,
+      "answer": "¿Cómo continuar la implementación? → Sesión principal: mantener el código local sin lanzar el worker externo",
+      "source": "user",
+      "resolved_at": "2026-12-27T16:02:58.134Z",
+      "resolved_turn": 1822
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T16:05:39.274Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/configure/install-target.test.js": "sha256:ea3a4cabbf5f84c3804d7c14fcfaa3fdc99c5ec2c81de02e8429335a72b0c372",
+          "scripts/configure/opencode-discovery.test.js": "sha256:8c17cac37cc19b7070ac194c1c9b1ceaad32b01400c4d9a09ba05d0c3b2941bc"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T16:08:51.671Z",
+      "detail": {
+        "tree": "sha256:9eabf2abb135bca7ad6c2403c7c99fbeefd27933bf5f551cd533f63f0a4d439b",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T16:08:51.671Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:9eabf2abb135bca7ad6c2403c7c99fbeefd27933bf5f551cd533f63f0a4d439b",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T16:09:01.031Z",
+      "detail": {
+        "run": "run-12",
+        "tree": "sha256:e86a93e981ad2d0394d8c2b4a947cd4391f982e6199d4c1b4469becc1fa14a3d",
+        "plan": "OpenCode migra V1 a servers V2 conservando desactivaciones y comentarios. Los servidores existentes prevalecen en ambos destinos. Ante error se restaura la copia de las entradas afectadas."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T16:12:17.837Z",
+      "detail": {
+        "tree": "sha256:ea4c1e42dfbc569a953319ecbba6cc6c4604e07f74ca0268dc4b770af3537676",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T16:12:17.837Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ea4c1e42dfbc569a953319ecbba6cc6c4604e07f74ca0268dc4b770af3537676",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T16:12:28.491Z",
+      "detail": {
+        "run": "run-20",
+        "tree": "sha256:d282e043ce385e3a75d20cf6161056e73508ec0c371db721ac4125213b98f42e",
+        "plan": "OpenCode convierte V1 a V2 manteniendo servidores desactivados y comentarios. Ambos instaladores restauran las entradas previas si falla la fusión."
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T16:12:28.788Z"
+    }
+  ],
+  "base": "6af07a79db13b2f4cac11e0695cfdc920a84dc1a",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/install-target.test.js scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:82610eb025b1fb72fafcd624e8d26ef2b89b589e37d783c94065eecb6fbc48c8",
+      "tree": "sha256:0863f7df10760ee39108a481cfb2f2550fb3bb49d96118099ee4cfbd05fe645f",
+      "recorded_at": "2026-12-27T16:04:17.164Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/install-target.test.js scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9f5199d96af9d2da55c99bec976645789940509f6a9032b7d2d127e97083259a",
+      "tree": "sha256:e86a93e981ad2d0394d8c2b4a947cd4391f982e6199d4c1b4469becc1fa14a3d",
+      "recorded_at": "2026-12-27T16:05:39.274Z",
+      "tests": 44,
+      "tests_passed": 44,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "6af07a79db13b2f4cac11e0695cfdc920a84dc1a",
+      "mount": "sha256:dcb467c5bb6faec11077d72ebf1b107c0d470b13d0eb93fb26929377fc33841a",
+      "command": "node --test scripts/configure/install-target.test.js scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:776ff11fab55dbd8d993deef73222cb629d321ed182879bed7cb21922c6a077b",
+      "tree": "sha256:e86a93e981ad2d0394d8c2b4a947cd4391f982e6199d4c1b4469becc1fa14a3d",
+      "recorded_at": "2026-12-27T16:05:39.274Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "6af07a79db13b2f4cac11e0695cfdc920a84dc1a",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/configure/install-target.test.js scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b601d83a3c3508a6e0e03aa85f4bd7b079225484c357993d4790304e0372d456",
+      "tree": "sha256:e86a93e981ad2d0394d8c2b4a947cd4391f982e6199d4c1b4469becc1fa14a3d",
+      "recorded_at": "2026-12-27T16:05:39.274Z",
+      "tests": 41,
+      "tests_passed": 41,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3bbbf5ea49bc22816767e39c85df9d248b3ad1a1e7a8131e38108e5a88a46deb",
+      "tree": "sha256:9eabf2abb135bca7ad6c2403c7c99fbeefd27933bf5f551cd533f63f0a4d439b",
+      "recorded_at": "2026-12-27T16:08:51.671Z",
+      "tests": 5851,
+      "tests_passed": 5840,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ec62d53333e2797ef597c9bbdc6858d2b7aaf23d43e58353cbc11c7dbc2f99c4",
+      "tree": "sha256:9eabf2abb135bca7ad6c2403c7c99fbeefd27933bf5f551cd533f63f0a4d439b",
+      "recorded_at": "2026-12-27T16:08:51.671Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:9eabf2abb135bca7ad6c2403c7c99fbeefd27933bf5f551cd533f63f0a4d439b",
+      "recorded_at": "2026-12-27T16:08:51.671Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e9214d7b1abe0ce23da1b775b8444540831991860cd8d5702a4ff710064d9555",
+      "tree": "sha256:9eabf2abb135bca7ad6c2403c7c99fbeefd27933bf5f551cd533f63f0a4d439b",
+      "recorded_at": "2026-12-27T16:08:51.671Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ca6aa65795da6c74837c69b88b70315d52394928080d8fca080ce9c0d5b35944",
+      "tree": "sha256:9eabf2abb135bca7ad6c2403c7c99fbeefd27933bf5f551cd533f63f0a4d439b",
+      "recorded_at": "2026-12-27T16:08:51.671Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7f47560234d20f9bbd94304c3fcda07e4d324d96b438956c20ebae27539189c0",
+      "tree": "sha256:9eabf2abb135bca7ad6c2403c7c99fbeefd27933bf5f551cd533f63f0a4d439b",
+      "recorded_at": "2026-12-27T16:08:51.671Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:add94fd8f78bcf5edb55d40aa692c8883c270738e1be0f09f4bab20937c2488e",
+      "tree": "sha256:9eabf2abb135bca7ad6c2403c7c99fbeefd27933bf5f551cd533f63f0a4d439b",
+      "recorded_at": "2026-12-27T16:08:51.671Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-12",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-target.test.js scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e5c36a92f87505c780b6fb75e51993c01acd0726b5c1d8464f41b616148e773d",
+      "tree": "sha256:e86a93e981ad2d0394d8c2b4a947cd4391f982e6199d4c1b4469becc1fa14a3d",
+      "recorded_at": "2026-12-27T16:09:01.031Z",
+      "tests": 44,
+      "tests_passed": 44,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ffe2bb6e1bc92683f698d19a11beae4582f12222d5e039397586c5e02c2f735c",
+      "tree": "sha256:ea4c1e42dfbc569a953319ecbba6cc6c4604e07f74ca0268dc4b770af3537676",
+      "recorded_at": "2026-12-27T16:12:17.837Z",
+      "tests": 5851,
+      "tests_passed": 5840,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:658b00aff47f23cecc96e3a240d089b54e0f1316394327c808cf3aa01fb49300",
+      "tree": "sha256:ea4c1e42dfbc569a953319ecbba6cc6c4604e07f74ca0268dc4b770af3537676",
+      "recorded_at": "2026-12-27T16:12:17.837Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ea4c1e42dfbc569a953319ecbba6cc6c4604e07f74ca0268dc4b770af3537676",
+      "recorded_at": "2026-12-27T16:12:17.837Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:791d691ab772019e376876400914a4c484b391dd1aa48c51a0c1cb7822e57aef",
+      "tree": "sha256:ea4c1e42dfbc569a953319ecbba6cc6c4604e07f74ca0268dc4b770af3537676",
+      "recorded_at": "2026-12-27T16:12:17.837Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1e72202d9493e37b62705cf3ce9687807f747e488f7f1ac30c215b3f3f4b253a",
+      "tree": "sha256:ea4c1e42dfbc569a953319ecbba6cc6c4604e07f74ca0268dc4b770af3537676",
+      "recorded_at": "2026-12-27T16:12:17.837Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c807cff059b7a999d72791922c4cd97bfd164ac70a35eb63ed9966cefc4f1526",
+      "tree": "sha256:ea4c1e42dfbc569a953319ecbba6cc6c4604e07f74ca0268dc4b770af3537676",
+      "recorded_at": "2026-12-27T16:12:17.837Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:54206e0ae12004e49580469a9e03ccca6af70700738419beb651507561057f51",
+      "tree": "sha256:ea4c1e42dfbc569a953319ecbba6cc6c4604e07f74ca0268dc4b770af3537676",
+      "recorded_at": "2026-12-27T16:12:17.837Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-20",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-target.test.js scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fc0b9a2300366f980c9eb7724009bf4b83e2ba65be61134c2ef16b2080c0377c",
+      "tree": "sha256:d282e043ce385e3a75d20cf6161056e73508ec0c371db721ac4125213b98f42e",
+      "recorded_at": "2026-12-27T16:12:28.491Z",
+      "tests": 44,
+      "tests_passed": 44,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(install): conservar los ajustes MCP del repositorio",
+    "body": "La copia de Copilot perdía servidores y OpenCode sustituía los homónimos. Fusionar los valores ausentes dentro de la transacción y conservar los comentarios JSONC."
+  },
+  "closed_at": "2026-12-27T16:12:28.788Z"
+}
