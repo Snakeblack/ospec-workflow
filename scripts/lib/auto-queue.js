@@ -51,6 +51,8 @@ function howToAsk(count, limits) {
     "a commit per closed change on the current branch, or on a new branch off the default one, and no push); their answer may keep fewer items, change --max-turns",
     "or cap the spending: --max-cost-usd on a host that reports its cost (Claude Code, OpenCode), --max-tokens on one that does not, --max-ai-credits on GitHub Copilot.",
     "An empty, skipped or undecided answer is interactive: never start the run without their explicit choice.",
+    "With this choice, or as soon as scope is known, include one optional question about the provider receiving project code and context for the expected delegation roles (see the IDD skill).",
+    "Relay only the explicit answer and limits in each covered `--item`. Never infer consent from auto or carry it into wider scope or another run.",
     "The run needs a clean tree, so after close ask once the delivery they want is done; on the default branch create a <type>/<name> branch first.",
     "Where the host runs a command in the background and tells you when it ends, run it so; when it ends, report one line per closed change from ospec auto status,",
     'and at a block ask the user its questions and pass their answer with ospec auto resume --answer "<their words>", in the background too;',

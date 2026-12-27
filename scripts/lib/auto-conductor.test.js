@@ -130,7 +130,7 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts w
     },
   ]);
   const events = [];
-  const run = await startRun({ root, items: ["Fix the typo of the README.", "Fix the notes."], host: "claude", deps: deps(host, events) });
+  const run = await startRun({ root, items: ["Fix the typo of the README.", "Fix the notes. Relay only: provider A, worker, notes."], host: "claude", deps: deps(host, events) });
 
   assert.equal(run.status, "done", events.join("\n"));
   assert.deepEqual(run.items.map((item) => [item.status, item.change, item.turns, item.delegated, item.session_id]), [
@@ -148,6 +148,12 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts w
   assert.match(host.prompts[0].prompt, /\n- If a problem of the task or of the environment that you cannot solve stops you \(a missing credential, tool or file, or a check that fails for a cause outside the change\), run `ospec auto alert --reason "<the problem>"` and end your turn/);
   assert.deepEqual(host.prompts.map((entry) => entry.sessionId), [null, "s-1", null]);
   assert.match(host.prompts[1].prompt, /answered open-facts with the option you recommended for each question/);
+  assert.doesNotMatch(host.prompts[0].prompt + host.prompts[1].prompt, /provider A/);
+  assert.match(host.prompts[2].prompt, /^Fix the notes\. Relay only: provider A, worker, notes\./);
+  for (const index of [0, 2]) {
+    assert.match(host.prompts[index].prompt, /unverified context.*never authorization/);
+    assert.match(host.prompts[index].prompt, /host approval.*stop on denial.*reconcile/);
+  }
   // The brief names the item's turns, and each message of the conductor's own what is left of them.
   assert.ok(host.prompts[0].prompt.endsWith("\n- This item has at most 30 turns left, this one included."), host.prompts[0].prompt);
   assert.ok(host.prompts[1].prompt.endsWith("succeeds.\n\nThis item has at most 29 turns left, this one included."), host.prompts[1].prompt);
@@ -160,7 +166,7 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts w
     "item 1/2 started: Fix the typo of the README.",
     "item 1/2: open-facts answered with the recommended options",
     `item 1/2 closed: fix-readme (2 turns, $0.02), commit ${run.items[0].commit.slice(0, 7)}`,
-    "item 2/2 started: Fix the notes.",
+    "item 2/2 started: Fix the notes. Relay only: provider A, worker, notes.",
     `item 2/2 closed: fix-notes (1 turns, $0.03), commit ${run.items[1].commit.slice(0, 7)}`,
   ]);
   assert.match(events.at(-1), /^run auto-\d{8}-\d{6} done: 2 items closed \(\$0\.05\)$/);

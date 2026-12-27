@@ -190,10 +190,10 @@ commits with `work-unit-commits`, open the PR with `branch-pr` and chain PRs
 with `chained-pr` past the review budget. Pitch replies at `team.mentorship`:
 `mentor` explains why, `expert` stays terse.
 
-## Memory and roadmap hand-off
+## Hand-off
 
-After `ospec close`, and after the delivery the user asks for, follow
-`references/memory-loop.md`: save the `records` of `close` when memory tools
-exist, and propose the next roadmap item in any case. Before a roadmap item,
-run `ospec next`; ask the `execution_mode` it or `close` returns as its `how`
-says.
+After `ospec close` and requested delivery, follow `references/memory-loop.md`.
+Save the close `records` if memory exists. Always propose the next roadmap item.
+Before a roadmap item, run `ospec next`; ask the `execution_mode` it or `close`
+returns as its `how` says.
+Before `ospec auto start` read `references/delegation.md`.
