@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Proteger las fusiones JSON y JSONC del instalador ante cortes y cambios concurrentes (installer-atomic-writes)
+
 ## [2.235.9] - 2026-12-27
 
 ### Fixed

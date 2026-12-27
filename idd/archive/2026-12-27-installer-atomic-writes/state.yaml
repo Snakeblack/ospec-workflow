@@ -1,0 +1,573 @@
+{
+  "schema": "idd-state/v1",
+  "change": "installer-atomic-writes",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo PR6 5/5 installer-atomic-writes como bug. En fc0da658 comprobé mergeJsonFile en archivo temporal con una segunda fusión B dentro del actualizador A y solo quedó A. Un corte simulado al truncar dejó cero bytes. Consulta idd/archive/2026-12-27-installer-config-parity/change.md. Protege escrituras ante cortes y actualizaciones concurrentes. Examina también JSONC y las rutas de instalación efectivas. Usa solo destinos temporales aislados sin tocar instalaciones reales, preserva personalizaciones y permisos. Cierra PR6 si procede y deja PR7 siguiente sin adelantarla. Conserva las exclusiones Git globales para que el árbol del cierre sea el del commit y no incluyas .claude/settings.local.json. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. Si falla la sonda de stdin de un worker, la sesión que lo lanzó debe ejecutar ospec check con permisos del host. Para que el último cierre pueda acreditar el árbol Git, ejecuta ospec close con permisos del host. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T19:31:52.549Z",
+    "kind": "bug",
+    "summary": "Proteger las fusiones JSON y JSONC del instalador ante cortes y cambios concurrentes",
+    "acceptance": "Cada archivo de ajustes conserva el original o una publicación completa con sus permisos. Una edición concurrente no se pierde al publicar ni al revertir. Cubrir las rutas efectivas y cerrar PR6 si procede."
+  },
+  "facts": {
+    "open": [
+      "¿Qué debe hacer la fusión si cambia el destino tras leerlo?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/configure/install-engine.js",
+      "scripts/configure/install-engine.test.js",
+      "scripts/configure/install-target.js",
+      "scripts/configure/install-vscode.js",
+      "scripts/configure/install-vscode.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "En fc0da658, dos sondas en /var/tmp con mergeJsonFile y mergeJsoncFile dejaron solo A tras publicar B dentro de A y cero bytes al interrumpir writeFileSync tras truncar. install-engine.js:409-447 lee y escribe sin comparar.",
+      "OpenCode global y Copilot global usan el motor. install-target.js:659 escribe JSONC directamente y su rollback elimina el destino. install-vscode.js:233 escribe ajustes preparados antes. Proteger también esas fusiones. configure ya publica el árbol por renombrado. Conservar las reglas de fusión y las exclusiones Git globales.",
+      "En fc0da658, en /var/tmp, journal.rollback sustituyó una edición posterior y VS Code perdió una edición al validar Insiders. Comparar identidad, permisos y bytes con la lectura usada por la fusión y al revertir con la publicación propia. Revalidar en cada reintento sin repetir el actualizador.",
+      "Preparar el archivo privado junto al destino y sincronizarlo antes de publicar. Excluir otros instaladores durante la comparación y el cambio final. El motor lo usa también al instalar mcp.json de Cursor. Conservar las reglas de comentarios de cada ruta y el preflight de ambas ediciones de VS Code.",
+      "La prueba de compatibilidad detectó tres fallos del doble de VS Code, que solo simulaba escrituras directas. Probar las altas en directorios temporales."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1830
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1830
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1830
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1830
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/install-engine.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1832
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La publicación de ajustes comparte el motor y mantiene la fuente única de generación."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo se usan primitivas del sistema de archivos de Node."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No cambia la resolución de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "No cambia la lectura de perfiles."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La comparación y el renombrado son locales."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Las fusiones comparten la publicación y mantienen los formatos de cada destino."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección de git diff en scripts/configure y pruebas con destinos locales. No hay llamadas de red, dependencias de memoria ni cambios en next, check, close, hooks o skills.",
+      "recorded_at": "2026-12-27T19:43:08.347Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué debe hacer la fusión si cambia el destino tras leerlo?",
+          "options": [
+            {
+              "label": "Abortar con error y conservar la edición concurrente",
+              "why": "evita repetir un actualizador con posibles efectos y permite reintentar la instalación."
+            },
+            {
+              "label": "Reintentar automáticamente la fusión sobre la nueva versión",
+              "why": "integra cambios compatibles a costa de repetir el actualizador."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1830,
+      "recommendations": [
+        {
+          "question": "¿Qué debe hacer la fusión si cambia el destino tras leerlo?",
+          "answer": "Abortar con error y conservar la edición concurrente: evita repetir un actualizador con posibles efectos y permite reintentar la instalación."
+        }
+      ],
+      "answer": "¿Qué debe hacer la fusión si cambia el destino tras leerlo? → Abortar con error y conservar la edición concurrente: evita repetir un actualizador con posibles efectos y permite reintentar la instalación.",
+      "source": "delegated",
+      "run": "auto-20261227-193106",
+      "resolved_at": "2026-12-27T19:32:03.125Z",
+      "resolved_turn": 1832
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T19:42:24.017Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/configure/install-engine.test.js": "sha256:8a708ffe14f089069ac929c258832122a449a3952e3eb4181e2ff7066050bb90"
+        },
+        "counterproof_skipped": "the base fc0da65890a8 cannot be mounted: Preparing worktree (detached HEAD fc0da658)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T19:44:21.381Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:7cebd6df3abffe20308d55fbda02484f1f55b85f70ab0a13accda8fbdeaa50c7",
+        "fitness": [
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T19:45:42.050Z",
+      "detail": {
+        "run": "run-11",
+        "tree": "sha256:b3f0cf9deb1f33be6c38ae6dbc2ea7f61d87b7dc8308b68417301af0aa18ce53",
+        "plan": "Leer el formato existente sin migrar claves. Ante un fallo previo a la publicación conservar el destino. Revertir solo la versión publicada por esta instalación, restaurando bytes y permisos o retirando el alta. Ante cambios ajenos detenerse y conservarlos."
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T19:48:33.542Z",
+      "detail": {
+        "tree": "sha256:ab341c0c7196ffe532f1bf497795343df98ed4c68a88bf425a45aa3f5d54921a",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T19:48:33.542Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ab341c0c7196ffe532f1bf497795343df98ed4c68a88bf425a45aa3f5d54921a",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T19:48:43.264Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-19",
+        "test_hashes": {
+          "scripts/configure/install-engine.test.js": "sha256:5649dcff08d2d381738655f911d9c1e23ba456e91604807b0e8fdd2828db45f6",
+          "scripts/configure/install-vscode.test.js": "sha256:b6cbffcc6ecac2c1103148c3dd584ac445090d676b00ac569929e508e125f64d"
+        },
+        "counterproof": [
+          "run-20",
+          "run-21"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T19:48:53.522Z"
+    }
+  ],
+  "base": "fc0da65890a86ad9c5807b370941108c34d7c1f2",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node scripts/configure/install-engine.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ab1e7871dea52c0dac5fee2546893e375d0525bee1e2a7ac162e48d7ee0d4681",
+      "recorded_at": "2026-12-27T19:36:29.980Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node scripts/configure/install-engine.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:040c56b0fef2a60764182e75eee90ec53d2bba692379937fb7205ecbfb85d387",
+      "recorded_at": "2026-12-27T19:42:24.017Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:bd86f2c98cfd1ebbbfdd49455e39b05935145793e016d26c415b8032e7f23f0f",
+      "tree": "sha256:7cebd6df3abffe20308d55fbda02484f1f55b85f70ab0a13accda8fbdeaa50c7",
+      "recorded_at": "2026-12-27T19:44:21.381Z",
+      "tests": 5231,
+      "tests_passed": 5224,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b71e1e4bd33ef8e1c78343bd9fb2b704e224ed71d1ca60647d38ebf8e93a72f7",
+      "tree": "sha256:7cebd6df3abffe20308d55fbda02484f1f55b85f70ab0a13accda8fbdeaa50c7",
+      "recorded_at": "2026-12-27T19:44:21.381Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:7cebd6df3abffe20308d55fbda02484f1f55b85f70ab0a13accda8fbdeaa50c7",
+      "recorded_at": "2026-12-27T19:44:21.381Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:28d082f25447e54d50de061536af576200ca98cb254bb116619a48272df02e39",
+      "tree": "sha256:7cebd6df3abffe20308d55fbda02484f1f55b85f70ab0a13accda8fbdeaa50c7",
+      "recorded_at": "2026-12-27T19:44:21.381Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a6f0369ad29f168846b935955f9c667f7eae8afe91f2a0099833c3b797c119af",
+      "tree": "sha256:7cebd6df3abffe20308d55fbda02484f1f55b85f70ab0a13accda8fbdeaa50c7",
+      "recorded_at": "2026-12-27T19:44:21.381Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a54c4ee7a32ecf3b430c838dfe5798ee4d51780cf31d4da80e5a2ff8cad0023f",
+      "tree": "sha256:7cebd6df3abffe20308d55fbda02484f1f55b85f70ab0a13accda8fbdeaa50c7",
+      "recorded_at": "2026-12-27T19:44:21.381Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e06e17629fac7d6a16daee994f195d93cea5b6793b83e6626feca43d3fc4f315",
+      "tree": "sha256:7cebd6df3abffe20308d55fbda02484f1f55b85f70ab0a13accda8fbdeaa50c7",
+      "recorded_at": "2026-12-27T19:44:21.381Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-10",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-engine.test.js scripts/configure/install-vscode.test.js scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:00550706ef29190849d7d264e4f236fcaf9c1c5d860d6411a29bbc48cfb23f39",
+      "tree": "sha256:040c56b0fef2a60764182e75eee90ec53d2bba692379937fb7205ecbfb85d387",
+      "recorded_at": "2026-12-27T19:44:37.056Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-engine.test.js scripts/configure/install-vscode.test.js scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9f1c6d8d085aa6c3ef5634876b3479debc472559e6aec36871c0584b11e6898e",
+      "tree": "sha256:b3f0cf9deb1f33be6c38ae6dbc2ea7f61d87b7dc8308b68417301af0aa18ce53",
+      "recorded_at": "2026-12-27T19:45:42.050Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:39acd6ca50d4df8f23944aead078f7ced239e35b196d7bd5bea12db814d1c84b",
+      "tree": "sha256:ab341c0c7196ffe532f1bf497795343df98ed4c68a88bf425a45aa3f5d54921a",
+      "recorded_at": "2026-12-27T19:48:33.542Z",
+      "tests": 5869,
+      "tests_passed": 5858,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:80eca7cc1b188638c6918fcfe920f3989739c8b0c3b6ba99e73515d8e56d55c6",
+      "tree": "sha256:ab341c0c7196ffe532f1bf497795343df98ed4c68a88bf425a45aa3f5d54921a",
+      "recorded_at": "2026-12-27T19:48:33.542Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ab341c0c7196ffe532f1bf497795343df98ed4c68a88bf425a45aa3f5d54921a",
+      "recorded_at": "2026-12-27T19:48:33.542Z"
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6a600f579fa4e7fbeccbeba54fcd57a6fa233e601700b0511aa4b3fc7a569909",
+      "tree": "sha256:ab341c0c7196ffe532f1bf497795343df98ed4c68a88bf425a45aa3f5d54921a",
+      "recorded_at": "2026-12-27T19:48:33.542Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4318c3ee22a909691f1b44cee580679de6f9ef43319e784c1b851adc9d5ae084",
+      "tree": "sha256:ab341c0c7196ffe532f1bf497795343df98ed4c68a88bf425a45aa3f5d54921a",
+      "recorded_at": "2026-12-27T19:48:33.542Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6115d52da7f4ed970d0d7cf8c1afbf30610ca8831c2e568f9f7458bd9712897f",
+      "tree": "sha256:ab341c0c7196ffe532f1bf497795343df98ed4c68a88bf425a45aa3f5d54921a",
+      "recorded_at": "2026-12-27T19:48:33.542Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3e8f083fb33cfe130fd219d68612a2dce88fd725e087a2c6829d18dc3b6406dc",
+      "tree": "sha256:ab341c0c7196ffe532f1bf497795343df98ed4c68a88bf425a45aa3f5d54921a",
+      "recorded_at": "2026-12-27T19:48:33.542Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-19",
+      "purpose": "repro-test",
+      "command": "node scripts/configure/install-engine.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:33e4bc0190ab9e6bf4834d394bc0b6aba772252d27844e552504c0d40e6384f0",
+      "tree": "sha256:b3f0cf9deb1f33be6c38ae6dbc2ea7f61d87b7dc8308b68417301af0aa18ce53",
+      "recorded_at": "2026-12-27T19:48:43.264Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-20",
+        "run-21"
+      ]
+    },
+    {
+      "id": "run-20",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "fc0da65890a86ad9c5807b370941108c34d7c1f2",
+      "mount": "sha256:51058c00ffc01174de946a89d0abba6e06a2c1b04600f220fe7739da184759c9",
+      "command": "node scripts/configure/install-engine.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:d9f51237d3117c0ce5e443d9bdaca2f6dee92e28f4d24d417a51c586cd52b58b",
+      "tree": "sha256:b3f0cf9deb1f33be6c38ae6dbc2ea7f61d87b7dc8308b68417301af0aa18ce53",
+      "recorded_at": "2026-12-27T19:48:43.264Z"
+    },
+    {
+      "id": "run-21",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "fc0da65890a86ad9c5807b370941108c34d7c1f2",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/configure/install-engine.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6d7996e93f2de15ab87c19244dd79e370a9e641acd993186f1c14abf87f9513c",
+      "tree": "sha256:b3f0cf9deb1f33be6c38ae6dbc2ea7f61d87b7dc8308b68417301af0aa18ce53",
+      "recorded_at": "2026-12-27T19:48:43.264Z",
+      "tests": 17,
+      "tests_passed": 17,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(installer): proteger las fusiones de ajustes ante cortes y ediciones concurrentes",
+    "body": "Publicar archivos completos conservando permisos y comprobar el destino antes de publicar o revertir para evitar perder cambios ajenos."
+  },
+  "closed_at": "2026-12-27T19:48:53.522Z"
+}

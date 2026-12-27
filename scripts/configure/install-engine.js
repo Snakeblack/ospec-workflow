@@ -185,11 +185,17 @@ function createRollbackJournal(targetRoot, fsImpl = fs, retryOptions = {}) {
       });
       captured.add(absolute);
     },
+    published(file, before, after) {
+      entries.push({ path: file, before, after });
+    },
     rollback() {
       const failures = [];
       for (const entry of [...entries].reverse()) {
         try {
-          if (entry.existed) {
+          if (entry.after) {
+            assertPathSafe(targetRoot, entry.path, fsImpl);
+            publishSettings(entry.path, entry.after, entry.before?.bytes, { fs: fsImpl, retryOptions });
+          } else if (entry.existed) {
             mutateFs("rollback mkdir", path.dirname(entry.path), () => fsImpl.mkdirSync(path.dirname(entry.path), { recursive: true }), retryOptions);
             mutateFs("rollback write", entry.path, () => fsImpl.writeFileSync(entry.path, entry.bytes), retryOptions);
             if (entry.mode !== null) {
@@ -406,46 +412,80 @@ function safeParseJsonc(content, filename = "settings.json") {
   }
 }
 
-function mergeJsonFile(filePath, updaterFn, deps = {}) {
-  const fsImpl = deps.fs || fs;
-  const journal = deps.journal;
-  let parsed = {};
+function readSettingsFile(file, fsImpl = fs) {
+  const stat = lstatIfExists(file, fsImpl);
+  if (!stat) return null;
+  if (!stat.isFile() || stat.nlink !== 1) throw new Error(`Archivo de ajustes no seguro: ${file}`);
+  return { stat, bytes: fsImpl.readFileSync(file) };
+}
 
-  if (fsImpl.existsSync(filePath)) {
-    const raw = fsImpl.readFileSync(filePath, "utf8");
-    parsed = safeParseJson(raw, filePath);
+function assertUnchanged(file, before, io) {
+  const current = readSettingsFile(file, io);
+  const fields = ["dev", "ino", "uid", "gid", "mode", "mtimeMs"];
+  if (fields.some(key => before?.stat[key] !== current?.stat[key]) ||
+      (before && !before.bytes.equals(current.bytes))) {
+    throw new Error(`Edición concurrente de ${file}. Se conserva el cambio. Reintenta la instalación.`);
   }
+}
 
-  const updated = updaterFn(parsed);
-  if (journal) {
-    journal.captureDirectory(path.dirname(filePath));
-    journal.capture(filePath);
+// La comparación y la publicación se excluyen entre instaladores. Repetir
+// la comprobación en cada intento, nunca el actualizador del usuario.
+function publishSettings(file, before, content, { fs: io = fs, journal, retryOptions } = {}) {
+  const mutate = (operation, action) => mutateFs(operation, file, action, retryOptions);
+  const dir = path.dirname(file);
+  journal?.captureDirectory(dir);
+  if (!before) mutate("mkdir", () => io.mkdirSync(dir, { recursive: true }));
+  const lock = file + ".ospec-lock";
+  const stage = content === undefined ? null : mutate("mkdir", () => io.mkdtempSync(file + ".ospec-"));
+  const temp = stage && path.join(stage, "new");
+  try {
+    let after;
+    if (temp) {
+      mutate("write settings", () => io.writeFileSync(temp, content, { mode: 0o600, flush: true }));
+      if (before) {
+        const { uid, gid, mode } = before.stat;
+        const staged = io.lstatSync(temp);
+        if (staged.uid !== uid || staged.gid !== gid) mutate("chown", () => io.chownSync(temp, uid, gid));
+        mutate("chmod", () => io.chmodSync(temp, mode & 0o777));
+      }
+      after = { stat: io.lstatSync(temp), bytes: Buffer.from(content) };
+    }
+
+    try {
+      mutate("mkdir", () => io.mkdirSync(lock, { mode: 0o700 }));
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      throw new Error(`Escritura concurrente de ${file}. Comprueba el bloqueo ${lock} antes de reintentar.`);
+    }
+    try {
+      mutate(after ? "rename settings" : "rollback remove", () => {
+        if (after) assertUnchanged(temp, after, io);
+        assertUnchanged(file, before, io);
+        if (!after) io.unlinkSync(file);
+        else if (!before) io.linkSync(temp, file);
+        else io.renameSync(temp, file);
+      });
+      journal?.published(file, before, after);
+    } finally {
+      mutate("remove lock", () => io.rmdirSync(lock));
+    }
+  } finally {
+    if (stage) {
+      mutate("cleanup", () => io.rmSync(temp, { force: true }));
+      mutate("cleanup", () => io.rmdirSync(stage));
+    }
   }
-  mutateFs("mkdir", path.dirname(filePath), () => fsImpl.mkdirSync(path.dirname(filePath), { recursive: true }), deps.retryOptions);
-  const content = JSON.stringify(updated, null, 2) + "\n";
-  mutateFs("write JSON", filePath, () => fsImpl.writeFileSync(filePath, content, "utf8"), deps.retryOptions);
+}
+
+function mergeJsonFile(filePath, updaterFn, deps = {}, parse = safeParseJson) {
+  const before = readSettingsFile(filePath, deps.fs);
+  const updated = updaterFn(parse(before?.bytes.toString("utf8"), filePath));
+  publishSettings(filePath, before, JSON.stringify(updated, null, 2) + "\n", deps);
   return updated;
 }
 
-function mergeJsoncFile(filePath, updaterFn, deps = {}) {
-  const fsImpl = deps.fs || fs;
-  const journal = deps.journal;
-  let parsed = {};
-
-  if (fsImpl.existsSync(filePath)) {
-    const raw = fsImpl.readFileSync(filePath, "utf8");
-    parsed = safeParseJsonc(raw, filePath);
-  }
-
-  const updated = updaterFn(parsed);
-  if (journal) {
-    journal.captureDirectory(path.dirname(filePath));
-    journal.capture(filePath);
-  }
-  mutateFs("mkdir", path.dirname(filePath), () => fsImpl.mkdirSync(path.dirname(filePath), { recursive: true }), deps.retryOptions);
-  const content = JSON.stringify(updated, null, 2) + "\n";
-  mutateFs("write JSONC", filePath, () => fsImpl.writeFileSync(filePath, content, "utf8"), deps.retryOptions);
-  return updated;
+function mergeJsoncFile(filePath, updaterFn, deps) {
+  return mergeJsonFile(filePath, updaterFn, deps, safeParseJsonc);
 }
 
 function mergeHooksDoc(existingDoc, generatedDoc, format = "standard") {
@@ -562,6 +602,8 @@ module.exports = {
   safeParseJson,
   stripJsoncComments,
   safeParseJsonc,
+  readSettingsFile,
+  publishSettings,
   mergeJsonFile,
   mergeJsoncFile,
   mergeHooksDoc,

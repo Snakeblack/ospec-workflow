@@ -2,6 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const {
@@ -147,7 +149,7 @@ function createMemoryFs(initialFiles = {}) {
     lstatSync(targetPath) {
       const norm = path.resolve(targetPath);
       if (files.has(norm)) {
-        return { isFile: () => true, isDirectory: () => false, isSymbolicLink: () => false, mode: 0o644 };
+        return { isFile: () => true, isDirectory: () => false, isSymbolicLink: () => false, mode: 0o644, nlink: 1 };
       }
       if (dirs.has(norm)) {
         return { isFile: () => false, isDirectory: () => true, isSymbolicLink: () => false, mode: 0o755 };
@@ -227,12 +229,9 @@ test("mergeJsonFile aborts on invalid JSON without writing", () => {
   assert.equal(fakeFs.readFileSync(configPath, "utf8"), "{ malformed json...");
 });
 
-test("mergeJsonFile updates existing valid JSON cleanly", () => {
-  const root = path.resolve("/home/user/.copilot");
-  const configPath = path.join(root, "mcp-config.json");
-  const fakeFs = createMemoryFs({
-    [configPath]: '{\n  "userSetting": "custom"\n}',
-  });
+test("mergeJsonFile updates existing valid JSON cleanly", t => {
+  const configPath = path.join(sandbox(t), "mcp-config.json");
+  fs.writeFileSync(configPath, '{\n  "userSetting": "custom"\n}');
 
   const updated = mergeJsonFile(
     configPath,
@@ -240,13 +239,120 @@ test("mergeJsonFile updates existing valid JSON cleanly", () => {
       ...doc,
       mcpServers: { ospec: { command: "npx" } },
     }),
-    { fs: fakeFs },
   );
 
   assert.equal(updated.userSetting, "custom");
   assert.equal(updated.mcpServers.ospec.command, "npx");
-  const onDisk = JSON.parse(fakeFs.readFileSync(configPath, "utf8"));
+  const onDisk = JSON.parse(fs.readFileSync(configPath, "utf8"));
   assert.equal(onDisk.userSetting, "custom");
+});
+
+function sandbox(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-settings-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+for (const merge of [mergeJsonFile, mergeJsoncFile]) {
+  test(`${merge.name} conserva la otra fusión aunque se revierta la primera`, t => {
+    const root = sandbox(t);
+    const file = path.join(root, "settings.json");
+    for (const initial of [null, "{}"]) {
+      if (initial) fs.writeFileSync(file, initial);
+      const journal = createRollbackJournal(root);
+      let calls = 0;
+      assert.throws(() => merge(file, a => {
+        calls++;
+        merge(file, b => ({ ...b, B: true }));
+        return { ...a, A: true };
+      }, { journal }), /concurrent/);
+      journal.rollback();
+      assert.equal(calls, 1);
+      assert.deepEqual(JSON.parse(fs.readFileSync(file)), { B: true });
+    }
+  });
+
+  test(`${merge.name} mantiene los bytes y permisos incluso si se corta la escritura`, t => {
+    const root = sandbox(t);
+    const file = path.join(root, "settings.json");
+    const raw = '{"local": 1}\n';
+    fs.writeFileSync(file, raw, { mode: 0o600 });
+    const mode = fs.statSync(file).mode;
+    const io = Object.create(fs);
+    io.writeFileSync = p => { fs.writeFileSync(p, ""); throw new Error("corte"); };
+    const add = doc => ({ ...doc, added: true });
+    assert.throws(() => merge(file, add, { fs: io }), /corte/);
+    assert.equal(fs.readFileSync(file, "utf8"), raw);
+    const journal = createRollbackJournal(root);
+    merge(file, add, { journal });
+    assert.equal(fs.statSync(file).mode, mode);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file)), { local: 1, added: true });
+    journal.rollback();
+    assert.equal(fs.readFileSync(file, "utf8"), raw);
+    assert.equal(fs.statSync(file).mode, mode);
+    assert.deepEqual(fs.readdirSync(root), ["settings.json"]);
+  });
+}
+
+test("revalida el destino al reintentar la publicación y al revertir un alta", t => {
+  const file = path.join(sandbox(t), "config.json");
+  const io = Object.create(fs);
+  const journal = createRollbackJournal(path.dirname(file));
+  mergeJsonFile(file, () => ({ a: 1 }), { journal });
+  io.renameSync = () => { throw Object.assign(new Error("busy"), { code: "EBUSY" }); };
+  const retryOptions = { sleep: () => fs.writeFileSync(file, '{"b":2}') };
+  assert.throws(() => mergeJsonFile(file, () => ({}), { fs: io, retryOptions }), /concurrent/);
+  assert.throws(() => journal.rollback(), /concurrent/);
+  assert.equal(fs.readFileSync(file, "utf8"), '{"b":2}');
+});
+
+test("otra instalación no puede publicar entre la última lectura y el renombrado", t => {
+  const root = sandbox(t);
+  const file = path.join(root, "settings.json");
+  fs.writeFileSync(file, "{}");
+  const io = Object.create(fs);
+  for (const [operation, target] of [["writeFileSync", 0], ["renameSync", 1]]) {
+    io[operation] = (...args) => {
+      if (args[target] === file) assert.throws(() => mergeJsonFile(file, () => ({ b: true })), /concurrent/);
+      return fs[operation](...args);
+    };
+  }
+  mergeJsonFile(file, () => ({ a: true }), { fs: io });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)), { a: true });
+  assert.deepEqual(fs.readdirSync(root), ["settings.json"]);
+});
+
+test("el rollback del repositorio conserva una edición posterior de opencode.jsonc", t => {
+  const { main, hostBinarySuffix } = require("./install-target.js");
+  const root = sandbox(t);
+  const [src, dest, home] = ["src", "dest", "home"].map(p => path.join(root, p));
+  const bin = hostBinarySuffix();
+  fs.mkdirSync(path.join(src, "release/dist"), { recursive: true });
+  fs.writeFileSync(path.join(src, "release/dist", `ospec-hooks-${bin.os}-${bin.arch}${bin.ext}`), "fake");
+  fs.mkdirSync(dest);
+  const file = path.join(dest, "opencode.jsonc");
+  fs.writeFileSync(file, "// local\n{}");
+  const io = Object.create(fs);
+  io.mkdtempSync = p => fs.mkdtempSync(p.startsWith(root) ? p : path.join(root, "backup-"));
+  io.writeFileSync = (p, ...args) => {
+    if (typeof p === "string" && p.startsWith(home)) {
+      fs.writeFileSync(file, "// después\n{}");
+      throw new Error("falló el recibo");
+    }
+    return fs.writeFileSync(p, ...args);
+  };
+  const result = {};
+  main(["opencode", dest, "--source", src], {
+    fs: io, homedir: () => home, env: {}, exitCodeTarget: result, stdout: { write() {} }, stderr: { write() {} },
+    runConfigure({ outDir }) {
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, "opencode.json"), '{"instructions":["new"]}');
+      return { exitCode: 0 };
+    },
+  });
+  assert.equal(result.exitCode, 2);
+  assert.equal(fs.readFileSync(file, "utf8"), "// después\n{}");
+  assert.deepEqual(fs.readdirSync(dest), ["opencode.jsonc"]);
 });
 
 test("ownership manifest and stale pruning", () => {

@@ -25,7 +25,7 @@ const { prepareUserModels, unlistedNotice } = require("../lib/user-models.js");
 const { unlistedProfileNotice, unsupportedEffortNotice } = require("../lib/user-profiles.js");
 const {
   TARGET_APPS, mutateFs, mergeJsonFile, safeParseJsonc, MANIFEST_FILENAME,
-  readOwnershipManifest, writeOwnershipManifest, toPosix,
+  readOwnershipManifest, writeOwnershipManifest, toPosix, createRollbackJournal, readSettingsFile, publishSettings,
 } = require("./install-engine.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd, sddKeptNote } = require("./sdd-package.js");
 const { renderRuntimeDir, renderSharedDir, sharedDirValue } = require("./shared-dir.js");
@@ -260,6 +260,11 @@ function syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions
     const rollbackErrors = [];
     for (const item of [...manifest].reverse()) {
       try {
+        const merge = merges.find(m => m.entry === item.entry);
+        if (merge?.rollback) {
+          merge.rollback();
+          continue;
+        }
         mutateFs("rollback remove", item.destination, () => fsImpl.rmSync(item.destination, { recursive: true, force: true }), retryOptions);
         if (item.existed) {
           mutateFs("rollback restore", item.destination, () => fsImpl.cpSync(item.backup, item.destination, {
@@ -650,15 +655,19 @@ function main(argv, deps = {}) {
   const retryOptions = { target: args.target, ...(deps.retryOptions || {}) };
   if (config) {
     const { file, filename, isJsonc } = config;
+    const journal = createRollbackJournal(destDir, fsImpl, retryOptions);
+    const options = { fs: fsImpl, retryOptions, journal };
     merges.push({
       entry: filename,
+      rollback: () => journal.rollback(),
       apply() {
         const generated = JSON.parse(fsImpl.readFileSync(path.join(outDir, configName), "utf8"));
         if (isJsonc) {
-          const content = mergeProjectJsonc(fsImpl.readFileSync(file, "utf8"), generated, filename);
-          mutateFs("write JSONC", file, () => fsImpl.writeFileSync(file, content, "utf8"), retryOptions);
+          const before = readSettingsFile(file, fsImpl);
+          if (!before) throw new Error(`Edición concurrente de ${file}`);
+          publishSettings(file, before, mergeProjectJsonc(before.bytes.toString(), generated, filename), options);
         } else {
-          mergeJsonFile(file, doc => mergeProjectConfig(doc, generated, copilot), { fs: fsImpl, retryOptions });
+          mergeJsonFile(file, doc => mergeProjectConfig(doc, generated, copilot), options);
         }
       },
     });
