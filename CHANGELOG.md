@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Alinear capacidades y deriva en SessionStart y avisos de commit en el directorio Git validado (session-start-drift-parity)
+
 ## [2.235.4] - 2026-12-27
 
 ### Fixed

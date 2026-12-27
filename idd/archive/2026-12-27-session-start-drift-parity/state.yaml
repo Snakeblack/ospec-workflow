@@ -1,0 +1,503 @@
+{
+  "schema": "idd-state/v1",
+  "change": "session-start-drift-parity",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo PR5 4/4 session-start-drift-parity como bug. Reproduce el último tramo de PR5 en v2.235.4: capacidades y deriva en SessionStart, directorio validado de Git y aviso de deriva al hacer commit. Corrige las diferencias vigentes entre Go y Node, preferiblemente reutiliza el detector existente sin duplicar lógica, mantén seguridad, rendimiento, independencia de cwd y contratos por host. Verifica los caminos efectivos del lanzador con ambos runtimes y casos negativos. Documenta el alcance real y solo tras completar los cuatro tramos pasa PR5 a entregas, dejando PR6 siguiente. No adelantes PR6 ni E1.52. Mantén visibles los avisos no bloqueantes de PR5 2/4 y 3/4 como seguimiento separado. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. Si falla la sonda de stdin de un worker, la sesión que lo lanzó debe ejecutar ospec check con permisos del host. Para que el último cierre pueda acreditar el árbol Git, ejecuta ospec close con permisos del host. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T13:29:58.750Z",
+    "kind": "bug",
+    "summary": "Alinear capacidades y deriva en SessionStart y avisos de commit en el directorio Git validado",
+    "acceptance": "Ambos caminos del lanzador muestran angular y deriva del proyecto válido, avisan solo con solapamiento preparado, respetan desactivación, prioridad y formato del host y descartan cwd inválido."
+  },
+  "facts": {
+    "basis": "SessionStart de Node fija campos, resolución y texto. El paso 5c fija precedencia, interruptor y solapamiento."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "internal/hooks/gitstate.go",
+      "internal/hooks/launcher_parity_test.go",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/sessionstart.go",
+      "scripts/hooks/lib/spec-advisory.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/session-start.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Sondas v2.235.4 en /var/tmp con angular y Git simulado que devuelve scripts/hooks/x.js para 59fbfe8..HEAD y el índice. Solo Node devuelve capabilities y specDrift y avisa en commit. Con cwd válido distinto del proceso, solo SessionStart de Node sondea el proyecto. Ambos PreToolUse miran el otro directorio y pierden el aviso. Go limpia sin validar en SessionStart. Reutilizar resolveCwd y el detector Node sin cambiar los controles de seguridad ni los adaptadores.",
+      "En 39c50a4c el lanzador fija OSPEC_PLUGIN_ROOT y corta el proceso a los 4 s. Compartir los lectores de Node en un módulo del paquete, nunca cargar código de plugin_root de stdin. Acotar las consultas de Git y el auxiliar al presupuesto de la llamada, fuera de las herramientas ordinarias. El plugin exclusivo de IDD ya omite SDD y los adaptadores ya conservan el formato del host.",
+      "Limitar el cwd del evento a las sondas de Git y al contexto de sesión. Conservar el directorio de las comprobaciones de ficheros y atribución. El índice ilegible equivale a falta de solapamiento para el aviso. La validación de seguridad sigue independiente."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1805
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1805
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1805
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/lib/spec-advisory.js and 2 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1805
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1805
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Los avisos de deriva ceden ante la rama por defecto, las preguntas críticas y las denegaciones. Un fallo del índice solo omite el aviso de deriva y no altera los controles de seguridad."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El binario reutiliza los módulos de Node del plugin para capacidades y deriva, con la raíz absoluta indicada por el lanzador. No descarga paquetes ni añade dependencias. El auxiliar solo se ejecuta en sesiones OpenSpec o commits con manifiesto."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "La prueba mantiene las decisiones de las entradas críticas con un commit añadido, incluso ante deriva. El aviso ignora un índice ilegible sin modificar la validación del contenido preparado ni la protección contra operaciones destructivas."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La revisión automática rechazó el lanzamiento antes de iniciar idd-worker porque el proveedor externo de gpt-6.3-astra podría recibir código sensible. ¿Autorizas el lanzamiento mediante ospec-agent y el envío del contexto necesario del repositorio a ese proveedor para este cambio?",
+      "options": [
+        {
+          "question": "La revisión automática rechazó el lanzamiento antes de iniciar idd-worker porque el proveedor externo de gpt-6.3-astra podría recibir código sensible. ¿Autorizas el lanzamiento mediante ospec-agent y el envío del contexto necesario del repositorio a ese proveedor para este cambio?",
+          "options": [
+            {
+              "label": "Autorizar el worker para este cambio",
+              "why": "permite continuar la reproducción y la corrección con el aislamiento previsto."
+            },
+            {
+              "label": "Mantener el bloqueo",
+              "why": "evita enviar contexto al proveedor mientras se revisa el destino."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1805,
+      "answer": "autorizo",
+      "source": "user",
+      "resolved_at": "2026-12-27T13:37:47.195Z",
+      "resolved_turn": 1808
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La revisión automática rechazó el lanzamiento de review-trust antes de iniciarse. El permiso de idd-worker no cubre el envío del contenido de los ocho archivos de PR5 4/4 al proveedor de Codex para revisión. ¿Autorizas ese envío por ospec-agent en solo lectura?",
+      "options": [
+        {
+          "question": "La revisión automática rechazó el lanzamiento de review-trust antes de iniciarse. El permiso de idd-worker no cubre el envío del contenido de los ocho archivos de PR5 4/4 al proveedor de Codex para revisión. ¿Autorizas ese envío por ospec-agent en solo lectura?",
+          "options": [
+            {
+              "label": "Autorizar review-trust y, si hay correcciones, review-correction para estos ocho archivos",
+              "why": "permite completar la revisión IDD y validar solo los hallazgos registrados."
+            },
+            {
+              "label": "Autorizar solo review-trust",
+              "why": "permite la revisión inicial y deja una posible validación pendiente de permiso."
+            },
+            {
+              "label": "Mantener el bloqueo",
+              "why": "evita enviar los archivos para revisión."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1808,
+      "answer": "Autorizo enviar al proveedor de Codex mediante ospec-agent los ocho archivos de PR5 4/4 en solo lectura para review-trust y, si hay correcciones, review-correction sobre los hallazgos registrados.",
+      "source": "user",
+      "resolved_at": "2026-12-27T14:05:57.779Z",
+      "resolved_turn": 1811
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T13:53:01.183Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "internal/hooks/launcher_parity_test.go": "sha256:8edd2562edb06da0d5f10c48cb8c804139edc8f43c1307b793f94792f079aa8d"
+        },
+        "counterproof_skipped": "the base 39c50a4c7268 cannot be mounted: Preparing worktree (detached HEAD 39c50a4c)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T13:56:35.795Z",
+      "detail": {
+        "tree": "sha256:4c488f75d951a53ebf82b9b8e329982b97692b5aaf89b5c31bdb2a35cebde5c5",
+        "runs": [
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T13:56:35.795Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:4c488f75d951a53ebf82b9b8e329982b97692b5aaf89b5c31bdb2a35cebde5c5",
+        "fitness": [
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-27T14:11:43.687Z",
+      "detail": {
+        "lineage_id": "sha256:b1fa4da88c92de4b7dff1a9c37dee3ff2c8305e1c4d00ecf3ed5fdc9c5e38200",
+        "candidate_id": "sha256:eff162d3b80bbe2f3e02631b1949bfce2ca128fad00b4d4a2363fa434126f724",
+        "candidate_tree": "89966666f171f8a1eb207191d5c568542e735854",
+        "findings_digest": "sha256:db3d3273c468277b170dd5ed9f9d36d0bbccd3994bf06c673a4fd9ccc4ba4621",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T14:12:21.506Z"
+    }
+  ],
+  "base": "39c50a4c7268550b51acb6e013317bf46faff77a",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "go test -count=1 -run TestSessionStartDriftParity ./internal/hooks",
+      "exit_code": 1,
+      "output_sha256": "sha256:0c29948430a0e5fb09657876a7ad41ae7617dfffebe8d0ff9b85cbd152e1e6be",
+      "tree": "sha256:9ddce813c1e699cee7858dfd01a88b1239159985b55c81b3652e08198cd812f5",
+      "recorded_at": "2026-12-27T13:44:19.610Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "go test -count=1 -run TestSessionStartDriftParity/./direct ./internal/hooks",
+      "exit_code": 1,
+      "output_sha256": "sha256:4ddb014238cdf4d2ddbfe9cbbbe6cab92788a88775e24d7cc17f1b5751e472b0",
+      "tree": "sha256:31a3000f07b331c0a09158dfe1c37356dd960911de3b53d291cd5f632ac7845c",
+      "recorded_at": "2026-12-27T13:44:52.828Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "go test -count=1 -run TestSessionStartDriftParity/./direct ./internal/hooks",
+      "exit_code": 0,
+      "output_sha256": "sha256:f8941771aef6ba5f2d777e0fbee95923de1440a69d85fc02b78e4c73aa0a8477",
+      "tree": "sha256:8a2d3c4985e32cc2a1aaa263be433472492d25ac06cf9d1b66018bb6212c1836",
+      "recorded_at": "2026-12-27T13:53:01.183Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:569969586b3b6bd4ee8e9a557916630a56e82d03db5f744f4678a2d741fbfd60",
+      "tree": "sha256:4c488f75d951a53ebf82b9b8e329982b97692b5aaf89b5c31bdb2a35cebde5c5",
+      "recorded_at": "2026-12-27T13:56:35.795Z",
+      "tests": 5843,
+      "tests_passed": 5832,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1060ac019f41aabd63eda457c3bb9566d88834592094b52994d9abd478481228",
+      "tree": "sha256:4c488f75d951a53ebf82b9b8e329982b97692b5aaf89b5c31bdb2a35cebde5c5",
+      "recorded_at": "2026-12-27T13:56:35.795Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:4c488f75d951a53ebf82b9b8e329982b97692b5aaf89b5c31bdb2a35cebde5c5",
+      "recorded_at": "2026-12-27T13:56:35.795Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6cd3c89fb84648fb24aece8093adf91764bcb5c4eebb15c2e4cb3eb4e596a655",
+      "tree": "sha256:4c488f75d951a53ebf82b9b8e329982b97692b5aaf89b5c31bdb2a35cebde5c5",
+      "recorded_at": "2026-12-27T13:56:35.795Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:923bc2f6a48352c707607fa15c58a672c46f27b66bf837c7ec87bccc66dc489c",
+      "tree": "sha256:4c488f75d951a53ebf82b9b8e329982b97692b5aaf89b5c31bdb2a35cebde5c5",
+      "recorded_at": "2026-12-27T13:56:35.795Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:b1fa4da88c92de4b7dff1a9c37dee3ff2c8305e1c4d00ecf3ed5fdc9c5e38200",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "df07637c8c69f6482415cefb988c8dffa7a7d47c",
+          "candidate_tree": "89966666f171f8a1eb207191d5c568542e735854",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "internal/hooks/gitstate.go",
+            "internal/hooks/launcher_parity_test.go",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/sessionstart.go",
+            "scripts/hooks/lib/spec-advisory.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/session-start.js"
+          ],
+          "diff_hash": "sha256:7047e02d9908ffe2edbfaa35ec22e91c9f062a753a69833eb7627e07d037304a",
+          "paths_digest": "sha256:592ff00780bf7d63bf67a30439588722e7bffadf0824989b1462ad125c5c6636",
+          "authored_lines": 266,
+          "original_changed_lines": 349
+        },
+        "candidate_id": "sha256:eff162d3b80bbe2f3e02631b1949bfce2ca128fad00b4d4a2363fa434126f724",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/gitstate.go",
+          "internal/hooks/launcher_parity_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/sessionstart.go",
+          "scripts/hooks/lib/spec-advisory.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/session-start.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "89966666f171f8a1eb207191d5c568542e735854",
+        "original_changed_lines": 349,
+        "authored_lines": 266
+      },
+      "current_candidate_id": "sha256:eff162d3b80bbe2f3e02631b1949bfce2ca128fad00b4d4a2363fa434126f724",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "df07637c8c69f6482415cefb988c8dffa7a7d47c",
+        "candidate_tree": "89966666f171f8a1eb207191d5c568542e735854",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/gitstate.go",
+          "internal/hooks/launcher_parity_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/sessionstart.go",
+          "scripts/hooks/lib/spec-advisory.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/session-start.js"
+        ],
+        "diff_hash": "sha256:7047e02d9908ffe2edbfaa35ec22e91c9f062a753a69833eb7627e07d037304a",
+        "paths_digest": "sha256:592ff00780bf7d63bf67a30439588722e7bffadf0824989b1462ad125c5c6636",
+        "authored_lines": 266,
+        "original_changed_lines": 349
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "session-start-drift-parity:lens-start:1:0",
+          "result_digest": "sha256:d34a9904163c421cef8d3732f6e2a87afebf561547d7f796fa1a08a6c515e53f",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "internal/hooks/pretooluse.go:1839 y scripts/hooks/pre-tool-use.js:801 aceptan un cwd absoluto que sea un enlace simbólico a la raíz del sistema. Ambos validadores comprueban la raíz léxicamente y después siguen el enlace al comprobar el directorio. En un proceso situado en la rama predeterminada, esa entrada dirige las sondas a la raíz y puede suprimir la solicitud crítica de aprobación que correspondería al directorio de respaldo. SessionStart utiliza la misma resolución para sus lecturas y escrituras.",
+                "acceptance_criteria": "En Go y Node, tanto directamente como mediante el lanzador, un cwd que resuelva mediante enlaces a una raíz de sistema o volumen usa el directorio de respaldo. Con el respaldo en la rama predeterminada, el commit conserva la solicitud crítica de aprobación. SessionStart no accede a artefactos de la raíz y los enlaces a directorios válidos siguen funcionando."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "internal/hooks/pretooluse.go:1834-1855 y scripts/hooks/pre-tool-use.js:800-817 deciden la aprobación crítica del commit según el cwd del evento, pero la solicitud automática conserva únicamente tool_input. Si la ejecución se dirige desde un repositorio en una rama de trabajo y el evento pertenece a otro en su rama predeterminada, el hook deniega el commit y registra la solicitud. El conductor vuelve a evaluarla en su propio repositorio y puede descartarla sin presentar la aprobación al usuario.",
+                "acceptance_criteria": "Con OSPEC_AUTO_SESSION, dos repositorios con ramas distintas y un commit cuyo cwd exterior corresponde al repositorio en la rama predeterminada, ambos runtimes mantienen la denegación inicial y el conductor presenta una única solicitud verificable para ese mismo contexto. La corrección conserva la verificación independiente del motivo y evita que una solicitud manipulada pueda obtener aprobación para otro contexto."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "session-start-drift-parity:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-e233b516c0c9a415",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "internal/hooks/pretooluse.go:1839 y scripts/hooks/pre-tool-use.js:801 aceptan un cwd absoluto que sea un enlace simbólico a la raíz del sistema. Ambos validadores comprueban la raíz léxicamente y después siguen el enlace al comprobar el directorio. En un proceso situado en la rama predeterminada, esa entrada dirige las sondas a la raíz y puede suprimir la solicitud crítica de aprobación que correspondería al directorio de respaldo. SessionStart utiliza la misma resolución para sus lecturas y escrituras.",
+          "acceptance_criteria": "En Go y Node, tanto directamente como mediante el lanzador, un cwd que resuelva mediante enlaces a una raíz de sistema o volumen usa el directorio de respaldo. Con el respaldo en la rama predeterminada, el commit conserva la solicitud crítica de aprobación. SessionStart no accede a artefactos de la raíz y los enlaces a directorios válidos siguen funcionando.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-41caaca5d4261a47",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "internal/hooks/pretooluse.go:1834-1855 y scripts/hooks/pre-tool-use.js:800-817 deciden la aprobación crítica del commit según el cwd del evento, pero la solicitud automática conserva únicamente tool_input. Si la ejecución se dirige desde un repositorio en una rama de trabajo y el evento pertenece a otro en su rama predeterminada, el hook deniega el commit y registra la solicitud. El conductor vuelve a evaluarla en su propio repositorio y puede descartarla sin presentar la aprobación al usuario.",
+          "acceptance_criteria": "Con OSPEC_AUTO_SESSION, dos repositorios con ramas distintas y un commit cuyo cwd exterior corresponde al repositorio en la rama predeterminada, ambos runtimes mantienen la denegación inicial y el conductor presenta una única solicitud verificable para ese mismo contexto. La corrección conserva la verificación independiente del motivo y evita que una solicitud manipulada pueda obtener aprobación para otro contexto.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:db3d3273c468277b170dd5ed9f9d36d0bbccd3994bf06c673a4fd9ccc4ba4621",
+      "correction_budget": {
+        "limit_lines": 175,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(hooks): alinear capacidades y deriva en el inicio y al hacer commit",
+    "body": "Las sondas de Git podían consultar otro proyecto. Usa el directorio validado y comparte el detector de deriva con Go sin cambiar la prioridad de las decisiones del host."
+  },
+  "closed_at": "2026-12-27T14:12:21.506Z"
+}

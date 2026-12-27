@@ -3,8 +3,13 @@
 package hooks
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -17,9 +22,47 @@ type gitRunnerFn func(ctx context.Context, args []string) (string, error)
 // gitRunner is the active runner. Tests replace it via export_test.go.
 var gitRunner gitRunnerFn = defaultGitRunner
 
+type gitDirectory struct{}
+
+// Keep all probes inside the launcher's four seconds, including the Node helper.
+func gitContext(workspace string) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithValue(context.Background(), gitDirectory{}, workspace), 3*time.Second)
+}
+
+type specAdvisory struct {
+	Capabilities []string
+	SpecDrift    json.RawMessage
+	Message      string
+}
+
+func readSpecAdvisory(ctx context.Context, event string, config []byte) specAdvisory {
+	// Only the launcher's installation may supply code, never stdin's plugin_root.
+	root := os.Getenv("OSPEC_PLUGIN_ROOT")
+	if !filepath.IsAbs(root) || ctx.Err() != nil {
+		return specAdvisory{}
+	}
+	dir, _ := ctx.Value(gitDirectory{}).(string)
+	if event == "commit" {
+		if info, err := os.Stat(filepath.Join(dir, "openspec", "specs", "_baseline", "manifest.md")); err != nil || !info.Mode().IsRegular() {
+			return specAdvisory{}
+		}
+	}
+	deadline, _ := ctx.Deadline()
+	script := filepath.Join(root, "scripts", "hooks", "lib", "spec-advisory.js")
+	cmd := exec.CommandContext(ctx, "node", script, event, strconv.FormatInt(deadline.UnixMilli()-100, 10))
+	cmd.Dir, cmd.Stdin = dir, bytes.NewReader(config)
+	hideCommandWindow(cmd)
+	var result specAdvisory
+	if data, err := cmd.Output(); err != nil || json.Unmarshal(data, &result) != nil {
+		return specAdvisory{}
+	}
+	return result
+}
+
 // defaultGitRunner executes git with a timeout derived from the context.
 func defaultGitRunner(ctx context.Context, args []string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir, _ = ctx.Value(gitDirectory{}).(string)
 	hideCommandWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {

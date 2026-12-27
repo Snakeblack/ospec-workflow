@@ -44,17 +44,16 @@ function buildBaselineHint(baselineState) {
   return null;
 }
 
-// Builds a workspace-scoped git runner so git commands run in the detected
-// workspace directory instead of the process cwd (relevant when the test
-// fixture is a temp dir). Accepts the per-call `timeoutMs` passed by
-// resolveGitState/detectSpecDrift, which enforce a single shared 5 s deadline
-// across their probes (mirrors Go's context.WithTimeout approach in
-// gitstate.go). Shared by the git-collaboration advisory and the spec-drift
-// advisory — both hook paths need the same "run git in `workspace`" runner.
-function createWorkspaceGitRunner(workspace) {
-  return function workspaceGitRunner(args, timeoutMs) {
+// Collaboration, history and index share a budget below the launcher's 4 s.
+function createWorkspaceGitRunner(workspace, deadline = Date.now() + 3000) {
+  return function workspaceGitRunner(args, timeoutMs = 3000) {
+    const timeout = Math.min(timeoutMs, deadline - Date.now());
+    if (timeout <= 0) throw new Error("Git deadline exceeded");
+    // A manifest revision must never become a Git option.
+    if (args[0] === "diff" && args[2] !== "--cached" && !/^[0-9a-f]+\.\.HEAD$/i.test(args[2])) throw new Error("Invalid revision");
     return execFileSync("git", args, {
-      timeout: typeof timeoutMs === "number" && timeoutMs > 0 ? timeoutMs : 5000,
+      timeout,
+      windowsHide: true,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
       cwd: workspace,
@@ -169,9 +168,8 @@ async function runSessionStart({
   // Git collaboration advisory — checked after the security block.
   // Omitted entirely when the bypass env var is set or when both conditions
   // are absent (clean feature branch).
+  const resolvedGitRunner = gitRunner || createWorkspaceGitRunner(workspace);
   if (process.env.DISABLE_GIT_COLLABORATION_GUARD !== "true") {
-    // Use the injected runner (for tests) or the shared workspace-scoped default.
-    const resolvedGitRunner = gitRunner || createWorkspaceGitRunner(workspace);
     const gitState = resolveGitState(resolvedGitRunner);
     const onDefault =
       gitState.defaultBranch !== null &&
@@ -198,6 +196,11 @@ async function runSessionStart({
     }
   }
 
+  addSpecDrift(result, workspace, resolvedGitRunner);
+  return withIddStart(result, iddStart);
+}
+
+function addSpecDrift(result, workspace, gitRunner) {
   // Spec drift advisory — additive, after the git-collaboration block.
   // Independently gated by DISABLE_SPEC_DRIFT_GUARD (single kill switch for
   // both this SessionStart summary and PreToolUse's Step 5c, same precedent
@@ -205,8 +208,7 @@ async function runSessionStart({
   // manifest/git failure can never break session start.
   if (process.env.DISABLE_SPEC_DRIFT_GUARD !== "true") {
     try {
-      const driftRunner = gitRunner || createWorkspaceGitRunner(workspace);
-      const drift = detectSpecDrift({ workspace, gitRunner: driftRunner });
+      const drift = detectSpecDrift({ workspace, gitRunner });
 
       if (drift) {
         result.specDrift = {
@@ -228,8 +230,6 @@ async function runSessionStart({
       // Drift detection must never break session start.
     }
   }
-
-  return withIddStart(result, iddStart);
 }
 
 // E1.51: the open IDD changes for the model (additionalContext, which the
@@ -350,5 +350,7 @@ if (require.main === module) {
 
 module.exports = {
   CACHE_RELATIVE_PATH,
+  addSpecDrift,
+  createWorkspaceGitRunner,
   runSessionStart,
 };

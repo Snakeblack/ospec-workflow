@@ -4,7 +4,6 @@
 package hooks
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -16,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/snakeblack/ospec-workflow/internal/rules"
 )
@@ -1700,7 +1698,7 @@ func (h *preToolUseHandler) Run(stdin []byte) ([]byte, int) {
 }
 
 // run returns the decision, its exit code and whether an ask only advises (a
-// commit with uncommitted changes): such an ask never hides a
+// commit with uncommitted changes or spec drift): such an ask never hides a
 // later critical one, and an automatic run goes on with its advisory. Any
 // other ask guards something critical.
 func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, int, bool) {
@@ -1833,11 +1831,15 @@ func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, i
 
 	// Step 5b — Git collaboration guard: fires only for git commit commands;
 	// file-write tools no longer trigger it on their own.
-	if os.Getenv("DISABLE_GIT_COLLABORATION_GUARD") != "true" {
-		if isRiskyAction(texts) {
-			ctx5b, cancel5b := context.WithTimeout(context.Background(), 3*time.Second)
-			defer cancel5b()
-			gs := resolveGitState(ctx5b)
+	if isRiskyAction(texts) {
+		var fields map[string]json.RawMessage
+		var cwd string
+		_ = json.Unmarshal(stdin, &fields)
+		_ = json.Unmarshal(fields["cwd"], &cwd)
+		ctx, cancel := gitContext(resolveCwd(cwd))
+		defer cancel()
+		if os.Getenv("DISABLE_GIT_COLLABORATION_GUARD") != "true" {
+			gs := resolveGitState(ctx)
 			onDefault := gs.DefaultBranch != nil && gs.CurrentBranch != nil &&
 				*gs.DefaultBranch == *gs.CurrentBranch
 			if onDefault || (gs.Dirty != nil && *gs.Dirty) {
@@ -1854,6 +1856,11 @@ func (h *preToolUseHandler) run(input *preToolUseInput, stdin []byte) ([]byte, i
 				if advisory == nil {
 					advisory = makeDecision("ask", text)
 				}
+			}
+		}
+		if advisory == nil && os.Getenv("DISABLE_SPEC_DRIFT_GUARD") != "true" {
+			if spec := readSpecAdvisory(ctx, "commit", nil); spec.Message != "" {
+				advisory = makeDecision("ask", spec.Message)
 			}
 		}
 	}
