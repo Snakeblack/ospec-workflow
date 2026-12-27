@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Recuperar bloqueos huérfanos de configure sin perder personalizaciones (configure-orphan-lock)
+
 ## [2.235.8] - 2026-12-27
 
 ### Fixed

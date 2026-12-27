@@ -6,6 +6,7 @@
 // live here; the transform itself is pure (scripts/lib/target-transform.js).
 
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
@@ -496,37 +497,138 @@ function validateStagedTree(stageDir, output, additionalManagedRoots = [], opera
   }
 }
 
-function acquireDestinationLock(outDir) {
+const inspectPath = name => fs.lstatSync(name, { bigint: true, throwIfNoEntry: false });
+const identity = stat => stat && `${stat.dev}:${stat.ino}:${stat.birthtimeNs}`;
+const locked = name => new Error(`configure destination is locked: ${name}. Comprueba el propietario y las copias de seguridad antes de reintentar.`);
+
+function assertOwner({ lockPath, id, text }) {
+  const stat = inspectPath(lockPath);
+  if (!stat?.isFile() || stat.nlink !== 1n || identity(stat) !== id || fs.readFileSync(lockPath, "utf8") !== text) {
+    throw locked(lockPath);
+  }
+}
+
+function releaseLock(lock) {
+  assertOwner(lock);
+  retire(lock.lockPath, lock.id, lock.text);
+}
+
+function deadOwner(lockPath, destination, recovery) {
+  const stat = inspectPath(lockPath);
+  if (!stat?.isFile() || stat.nlink !== 1n || stat.size > 262144n ||
+      (process.getuid && stat.uid !== BigInt(process.getuid()))) throw locked(lockPath);
+  const text = fs.readFileSync(lockPath, "utf8");
+  let owner;
+  try { owner = JSON.parse(text); } catch { throw locked(lockPath); }
+  const { pid, started_at, host, stage, stageId, original } = owner || {};
+  // Both writers use compact JSON. Reject ambiguous records (e.g. duplicate PIDs).
+  if (!owner || JSON.stringify(owner) !== text.trim() || typeof started_at !== "string") throw locked(lockPath);
+  const fields = Object.keys(owner).length;
+  const legacy = !recovery && fields === 3;
+  const validId = value => typeof value === "string" && /^\d+:\d+:\d+$/.test(value);
+  const valid = recovery ? fields === 4 : fields === 7 &&
+    typeof stage === "string" && /^[a-zA-Z0-9]{6}$/.test(stage) && validId(stageId) && (original === null || validId(original));
+  const started = Date.parse(started_at);
+  if ((!legacy && (!valid || host !== os.hostname())) || owner.destination !== destination ||
+      !Number.isInteger(pid) || pid <= 0 || pid > 0x7fffffff ||
+      !(started <= Date.now()) || new Date(started).toISOString() !== started_at) throw locked(lockPath);
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    if (error.code === "ESRCH") return { lockPath, id: identity(stat), text, owner };
+  }
+  throw locked(lockPath);
+}
+
+function recoverTree({ destination, stage, stageId, original }) {
+  const parent = path.dirname(destination);
+  const prefix = `.${path.basename(destination)}.configure-`;
+  if (!inspectPath(destination)) {
+    if (!stage) {
+      // Old locks never recorded which backup, if any, was the original.
+      const candidate = fs.readdirSync(parent).find(name => name.startsWith(prefix + "backup-"));
+      if (candidate) throw new Error(`Comprueba la copia antes de reintentar: ${path.join(parent, candidate)}`);
+    } else if (original) {
+      const backup = path.join(parent, prefix + "backup-" + stage);
+      const stat = inspectPath(backup);
+      if (!stat?.isDirectory() || identity(stat) !== original) throw new Error(`Comprueba la copia antes de reintentar: ${backup}`);
+      fs.renameSync(backup, destination);
+    }
+  }
+  if (stage) removeTree(path.join(parent, prefix + "stage-" + stage), stageId);
+}
+
+// Serialize contenders for a dead owner. An interrupted recovery can itself
+// be reclaimed, with a bound on nested interruptions.
+function acquireDestinationLock(outDir, depth = 0) {
   const destination = path.resolve(outDir);
   const parent = path.dirname(destination);
   fs.mkdirSync(parent, { recursive: true });
-  const lockPath = path.join(parent, `.${path.basename(destination)}.configure.lock`);
+  const prefix = path.join(parent, `.${path.basename(destination)}.configure`);
+  const lockPath = prefix + ".lock" + ".recover".repeat(depth);
   let fd;
   try {
-    fd = fs.openSync(lockPath, "wx");
-    fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, destination, started_at: new Date().toISOString() }) + "\n");
+    fd = fs.openSync(lockPath, "wx", 0o600);
   } catch (error) {
-    if (error && error.code === "EEXIST") throw new Error(`configure destination is locked: ${lockPath}`);
+    if (error.code !== "EEXIST") throw error;
+    if (depth >= 3) throw locked(lockPath);
+    const stale = deadOwner(lockPath, destination, depth > 0);
+    const guard = acquireDestinationLock(destination, depth + 1);
+    try {
+      assertOwner(stale);
+      if (!depth) recoverTree(stale.owner);
+      releaseLock(stale);
+    } finally {
+      releaseLock(guard);
+    }
+    try { fd = fs.openSync(lockPath, "wx", 0o600); } catch (race) {
+      if (race.code === "EEXIST") throw locked(lockPath);
+      throw race;
+    }
+  }
+  let id, stage, stageId;
+  try {
+    id = identity(fs.fstatSync(fd, { bigint: true }));
+    const owner = { pid: process.pid, destination, started_at: new Date().toISOString(), host: os.hostname() };
+    if (!depth) {
+      stage = fs.mkdtempSync(prefix + "-stage-");
+      owner.stage = stage.slice(-6);
+      owner.stageId = stageId = identity(inspectPath(stage));
+      owner.original = identity(inspectPath(destination)) ?? null;
+    }
+    const text = JSON.stringify(owner) + "\n";
+    fs.writeFileSync(fd, text);
+    return { destination, lockPath, id, text, stage, owner, backup: stage && prefix + "-backup-" + owner.stage };
+  } catch (error) {
+    if (id && identity(inspectPath(lockPath)) === id) retire(lockPath, id);
+    if (stageId && identity(inspectPath(stage)) === stageId) retire(stage, stageId);
     throw error;
   } finally {
-    if (fd !== undefined) fs.closeSync(fd);
+    fs.closeSync(fd);
   }
-  return { destination, parent, lockPath };
 }
 
-function removeOwned(pathname, operationObserver = () => {}, retryOptions = {}) {
-  if (!pathname) return;
-  withTransientFsRetries(() => {
-    observe(operationObserver, { phase: "cleanup", operation: "cleanup", path: pathname });
-    if (fs.existsSync(pathname)) {
-      fs.rmSync(pathname, {
-        recursive: true,
-        force: true,
-        maxRetries: 3,
-        retryDelay: 10,
-      });
+function removeTree(pathname, id) {
+  const stat = inspectPath(pathname);
+  if (stat?.isDirectory() && identity(stat) === id) {
+    retire(pathname, id);
+  }
+}
+
+// Move out of the shared namespace before deleting. Check what actually moved.
+function retire(name, id, text) {
+  const dir = fs.mkdtempSync(path.join(path.dirname(name), ".retire-"));
+  const item = path.join(dir, "item");
+  try {
+    fs.renameSync(name, item);
+    if (identity(inspectPath(item)) !== id || (text && fs.readFileSync(item, "utf8") !== text)) {
+      if (!inspectPath(name)) fs.renameSync(item, name);
+      throw locked(inspectPath(item) ? item : name);
     }
-  }, { ...retryOptions, operation: "cleanup", path: pathname });
+    fs.rmSync(item, { recursive: true, maxRetries: 3, retryDelay: 10 });
+  } finally {
+    if (!inspectPath(item)) fs.rmdirSync(dir);
+  }
 }
 
 // E1.9: VS Code loads dist/vscode live, and on Windows a directory it (or a
@@ -556,11 +658,10 @@ function publishInPlace({ lock, output, profile, operationObserver, retryOptions
 function publishTransaction({ outDir, output, profile, validate, runValidator, operationObserver, requireK3Closure, retryOptions: baseRetryOptions, prepareTree = () => {} }) {
   const retryOptions = { target: profile.id, ...(baseRetryOptions || {}) };
   const lock = acquireDestinationLock(outDir);
-  let stage;
+  let stage = lock.stage;
   let backup;
   let retainBackup = false;
   try {
-    stage = fs.mkdtempSync(path.join(lock.parent, `.${path.basename(lock.destination)}.configure-stage-`));
     if (fs.existsSync(lock.destination)) {
       // Node 22 on Windows can abort in the native recursive copy for Unicode
       // paths. A filter selects the JS traversal and keeps every entry.
@@ -575,18 +676,21 @@ function publishTransaction({ outDir, output, profile, validate, runValidator, o
       if (validatorFailed(validation)) return { exitCode: validation.status && validation.status !== 0 ? validation.status : 1, validation };
     }
     prepareTree(stage);
-    if (fs.existsSync(lock.destination)) {
-      backup = fs.mkdtempSync(path.join(lock.parent, `.${path.basename(lock.destination)}.configure-backup-`));
-      fs.rmdirSync(backup);
+    if (lock.owner.original) {
+      backup = lock.backup;
       try {
         withTransientFsRetries(() => {
           observe(operationObserver, { phase: "backup", operation: "rename", from: lock.destination, to: backup });
+          assertOwner(lock);
+          if (inspectPath(backup) || identity(inspectPath(lock.destination)) !== lock.owner.original) throw locked(lock.lockPath);
           fs.renameSync(lock.destination, backup);
         }, { ...retryOptions, operation: "rename", path: lock.destination });
       } catch (error) {
         // A failed rename moved nothing: the destination is intact.
         backup = null;
         if (!IN_PLACE_ON_LOCK.has(profile.id) || !TRANSIENT_FS_CODES.has(error.code)) throw error;
+        assertOwner(lock);
+        if (identity(inspectPath(lock.destination)) !== lock.owner.original) throw locked(lock.lockPath);
         publishInPlace({ lock, output, profile, operationObserver, retryOptions, requireK3Closure, prepareTree });
         return { exitCode: 0, validation, publication: "in-place" };
       }
@@ -594,6 +698,8 @@ function publishTransaction({ outDir, output, profile, validate, runValidator, o
     try {
       withTransientFsRetries(() => {
         observe(operationObserver, { phase: "publish", operation: "rename", from: stage, to: lock.destination });
+        assertOwner(lock);
+        if (inspectPath(lock.destination) || identity(inspectPath(stage)) !== lock.owner.stageId) throw locked(lock.lockPath);
         fs.renameSync(stage, lock.destination);
       }, { ...retryOptions, operation: "rename", path: lock.destination });
       stage = null;
@@ -602,6 +708,8 @@ function publishTransaction({ outDir, output, profile, validate, runValidator, o
         try {
           withTransientFsRetries(() => {
             observe(operationObserver, { phase: "restore", operation: "rename", from: backup, to: lock.destination });
+            assertOwner(lock);
+            if (inspectPath(lock.destination) || identity(inspectPath(backup)) !== lock.owner.original) throw locked(lock.lockPath);
             fs.renameSync(backup, lock.destination);
           }, { ...retryOptions, operation: "rename", path: lock.destination });
           backup = null;
@@ -615,9 +723,17 @@ function publishTransaction({ outDir, output, profile, validate, runValidator, o
     return { exitCode: 0, validation, publication: "atomic" };
   } finally {
     const cleanupErrors = [];
-    for (const pathname of [stage, retainBackup ? null : backup, lock.lockPath]) {
-      try { removeOwned(pathname, operationObserver, retryOptions); } catch (error) { cleanupErrors.push(error); }
+    function cleanup(pathname, remove) {
+      try {
+        withTransientFsRetries(() => {
+          observe(operationObserver, { phase: "cleanup", operation: "cleanup", path: pathname });
+          remove();
+        }, { ...retryOptions, operation: "cleanup", path: pathname });
+      } catch (error) { cleanupErrors.push(error); }
     }
+    if (stage) cleanup(stage, () => removeTree(stage, lock.owner.stageId));
+    if (backup && !retainBackup) cleanup(backup, () => removeTree(backup, lock.owner.original));
+    cleanup(lock.lockPath, () => releaseLock(lock));
     if (cleanupErrors.length) {
       const retained = [stage, retainBackup ? backup : null, lock.lockPath].filter(pathname => pathname && fs.existsSync(pathname));
       throw new AggregateError(cleanupErrors, `publication cleanup failed (${cleanupErrors.map(error => error.message).join("; ")}); retained paths: ${retained.join(", ")}`);

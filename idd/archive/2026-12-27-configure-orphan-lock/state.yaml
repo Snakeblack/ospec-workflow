@@ -1,0 +1,901 @@
+{
+  "schema": "idd-state/v1",
+  "change": "configure-orphan-lock",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo PR6 4/5 configure-orphan-lock como bug según el reparto elegido por el usuario y el diagnóstico idd/archive/2026-12-27-installer-config-parity/change.md. Recupera bloqueos huérfanos del destino de configure tras interrupciones. Contrasta propietario, destino y vigencia sin eliminar bloqueos vivos o de procedencia incierta. Cubre pruebas con competidores, fallos y reanudación, protege temporales ajenos y evita confundir la copia de seguridad con basura. No adelantes PR6 5/5. Mantén las exclusiones Git del conductor al verificar y cerrar. Si el host impide delegar el worker antes del arranque sigue el fallback local de IDD cuando esté permitido, manteniendo la revisión independiente. Usa exclusivamente destinos y hogares temporales aislados sin modificar instalaciones reales. Conserva los archivos y personalizaciones ajenos. No adelantes PR7 ni PR8. Mantén PR6 abierta en el roadmap hasta la quinta entrega. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. Si falla la sonda de stdin de un worker, la sesión que lo lanzó debe ejecutar ospec check con permisos del host. Para que el último cierre pueda acreditar el árbol Git, ejecuta ospec close con permisos del host. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T17:40:26.815Z",
+    "kind": "bug",
+    "summary": "Recuperar bloqueos huérfanos de configure sin perder personalizaciones",
+    "acceptance": "Tras un corte se puede reintentar con propietario muerto confirmado y destino coincidente. Se respetan bloqueos vivos o inciertos, temporales ajenos y copias de seguridad."
+  },
+  "facts": {
+    "basis": "La petición exige conservar ante dudas. cli.js registra PID, destino absoluto y fecha ISO. Solo ESRCH confirma ausencia, sin caducidad por edad."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/install/spec.md",
+      "scripts/configure/cli.js",
+      "scripts/configure/cli.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Sonda en /var/tmp con hogar y fixture aislados. Salir con 79 en prepareTree de vscode dejó stage y lock con PID muerto. El reintento salió con 1 en cli.js:509. wx ya excluye competidores y el finally ordinario limpia sus propias rutas. Entre backup y publish el original puede ser la única copia. No barrer por prefijo ni tocar las fusiones de 5/5.",
+      "Engram #1486 pide limpiar stages. Solo retirar el stage identificado por la ejecución y su directorio en disco. Si falta el destino, restaurar antes de reintentar la copia identificada del original. Con el formato anterior conservar temporales y parar si una copia pudiera ser el único original.",
+      "Solo ESRCH confirma muerte con PID positivo, destino exacto y fecha ISO no futura. Serializar recuperadores mediante creación exclusiva y revalidar el fichero y su contenido antes de retirarlo, también al liberar."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1827
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1827
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1827
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/configure/cli.js (matches scripts/configure/cli.js)",
+      "source": "declaration",
+      "recorded_turn": 1827
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1827
+    },
+    {
+      "id": "security-boundary",
+      "reason": "La recuperación interpreta datos del bloqueo para restaurar o retirar directorios del destino. Revisar de forma independiente la procedencia y el alcance de esas operaciones.",
+      "source": "declaration",
+      "recorded_turn": 1827
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/cli.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1827
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La publicación en cli.js sigue compartida por todos los destinos sin cambiar la transformación pura ni los árboles generados."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La recuperación solo requiere la biblioteca estándar de Node y el sistema de archivos local."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "La propiedad del bloqueo no participa en el vocabulario ni en la resolución de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "No cambia la lectura, selección ni aplicación de perfiles de agentes."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La prueba de vigencia consulta el proceso local y los metadatos en disco, sin red ni memoria entre sesiones."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Todos los destinos comparten la adquisición y liberación del bloqueo. La transformación y el contenido de cada destino se mantienen."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff y siete pruebas de bloqueos sin red con hogares aislados. La recuperación usa fs, os.hostname y process.kill local. No cambian next, check ni close.",
+      "recorded_at": "2026-12-27T17:49:29.514Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2",
+        "ev-7"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-13"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-12"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T17:46:34.080Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/configure/cli.test.js": "sha256:b6b4eaec9025e24a7afa8dd7a3df1b4f50f21cbdeee9da1e9eff0a51ca20ca41"
+        },
+        "counterproof_skipped": "the base 2532e09dc729 cannot be mounted: Preparing worktree (detached HEAD 2532e09d)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T17:48:56.361Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-5",
+        "test_hashes": {
+          "scripts/configure/cli.test.js": "sha256:47191c68bdef0225aeae82f9cb0b9a5ac7e45f7141df58fc4a0ceb889f0124f1"
+        },
+        "counterproof_skipped": "the base 2532e09dc729 cannot be mounted: Preparing worktree (detached HEAD 2532e09d)"
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T17:53:01.022Z",
+      "detail": {
+        "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-27T17:53:01.022Z",
+      "detail": {
+        "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+        "check": "ev-3",
+        "documents": [
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/cli.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T17:53:01.022Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+        "fitness": [
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T17:53:10.274Z",
+      "detail": {
+        "run": "run-13",
+        "tree": "sha256:f6a47310399a321036b6f4998b459b3d6a481b5f25fb2b12bce20fcd8afb58bd",
+        "plan": "Aceptar bloqueos anteriores con PID, destino y fecha válidos solo ante ESRCH. Conservar los temporales sin identidad y detenerse si falta el destino y hay posible copia. Las versiones anteriores rechazan el bloqueo nuevo hasta que se libera."
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T17:58:06.316Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-14",
+        "test_hashes": {
+          "scripts/configure/cli.test.js": "sha256:4164181e4d6663a8a5f658c0c97fe9df352ec327b6d3609fc29006a5545f822c"
+        },
+        "counterproof": [
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T17:58:08.231Z",
+      "detail": {
+        "run": "run-17",
+        "tree": "sha256:c15cbb1038a88d8c6f1fb2677c877757b517c2efa39eddf69ee6b7a64e32b325",
+        "plan": "Aceptar bloqueos anteriores con PID, destino y fecha válidos solo ante ESRCH. Conservar los temporales sin identidad y detenerse si falta el destino y hay posible copia. Las versiones anteriores rechazan el bloqueo nuevo hasta que se libera."
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-27T17:58:55.762Z",
+      "detail": {
+        "lineage_id": "sha256:34c76f540ac92078869d5cf9b19b6a25050d33cdf562a89bd4317306341f3c10",
+        "candidate_id": "sha256:7cee90c7f1054e658b072a2f43c8fb736c69be1d3763b77e00f77f01d3f1167c",
+        "candidate_tree": "0c00e9172844bc54254990f0e494c5eb3c9ba09a",
+        "findings_digest": "sha256:34b559598496bc639944a36554646260fa553a1aae3807f4b37407bddbb4be96",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T18:02:00.624Z",
+      "detail": {
+        "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+        "runs": [
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-27T18:02:00.624Z",
+      "detail": {
+        "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+        "check": "ev-10",
+        "documents": [
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/cli.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T18:02:00.624Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+        "fitness": [
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24"
+        ]
+      }
+    },
+    {
+      "id": "ev-13",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T18:02:09.825Z"
+    }
+  ],
+  "base": "2532e09dc72912942e241603d6d4de292e5e5c3c",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='configure lock' scripts/configure/cli.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:c02a099832c6d277ea146116e9797264f56158fc215860ab0ab14facde3abad6",
+      "recorded_at": "2026-12-27T17:44:58.817Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern='configure lock' scripts/configure/cli.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:c02a099832c6d277ea146116e9797264f56158fc215860ab0ab14facde3abad6",
+      "recorded_at": "2026-12-27T17:45:23.112Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=configure.lock scripts/configure/cli.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:01a0129c359e4efff0ec4ce81bf2fed6400d2d897c8a71c49e7dbd9867394c10",
+      "tree": "sha256:c02a099832c6d277ea146116e9797264f56158fc215860ab0ab14facde3abad6",
+      "recorded_at": "2026-12-27T17:45:36.709Z",
+      "tests": 4,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=configure.lock scripts/configure/cli.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:45ec797e1c25790398c002cd05568303c07317b419eb5dbf8b127619f40ca6a9",
+      "tree": "sha256:521bb9cb9bb682828627f56da85cc1a8874441310e44218ce03480024b9da48a",
+      "recorded_at": "2026-12-27T17:46:34.080Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=configure.lock scripts/configure/cli.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:5e1efe2b08742f581a877312f75687e78b16157efcd066143dee358e2a3efd38",
+      "tree": "sha256:f6a47310399a321036b6f4998b459b3d6a481b5f25fb2b12bce20fcd8afb58bd",
+      "recorded_at": "2026-12-27T17:48:56.361Z",
+      "tests": 7,
+      "tests_passed": 7,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ccf2cc298e729e44b3a67ceb1788a9dfd1dc7c60ef82a3f24bf7a2f6ea091a41",
+      "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+      "recorded_at": "2026-12-27T17:53:01.022Z",
+      "tests": 5860,
+      "tests_passed": 5849,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e48503ec6012e6c65d19e94646e30514208e7bae9ba3936266b5c22d3dbb33d1",
+      "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+      "recorded_at": "2026-12-27T17:53:01.022Z",
+      "tests": 56,
+      "tests_passed": 55,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+      "recorded_at": "2026-12-27T17:53:01.022Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bc31842acf1900850304af5ffa374a77ac83ba99cfa5bd760411cc2a54a7d7a2",
+      "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+      "recorded_at": "2026-12-27T17:53:01.022Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b53d28700c2610e58052fc75f93862a7b5f4c7cd1cec6687cf9e93bc33b2bd7e",
+      "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+      "recorded_at": "2026-12-27T17:53:01.022Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ca761fd0f82c1a12020f34b83688d55151773bc9d37d0f0c2603341631715993",
+      "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+      "recorded_at": "2026-12-27T17:53:01.022Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7b8cf44f72961cd363e5a1fb369329ce2ec0a0fc0f71e9a03ff431f3da0a9c8b",
+      "tree": "sha256:15ba66ad8b9f53d1f32830a112209333a2ce1a5c19b66c9d33d16c95a4c2792a",
+      "recorded_at": "2026-12-27T17:53:01.022Z",
+      "tests": 56,
+      "tests_passed": 55,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-13",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern='configure lock' scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c584c53b833b6c042636e0379bea9a26ffb3d5c20bb0ca42cb41529397206643",
+      "tree": "sha256:f6a47310399a321036b6f4998b459b3d6a481b5f25fb2b12bce20fcd8afb58bd",
+      "recorded_at": "2026-12-27T17:53:10.274Z",
+      "tests": 7,
+      "tests_passed": 7,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=configure.lock scripts/configure/cli.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:82860c10ebea39fb0bcb60c4f05f44b01a0967c659fc5b026d10a1c7f14246a8",
+      "tree": "sha256:c15cbb1038a88d8c6f1fb2677c877757b517c2efa39eddf69ee6b7a64e32b325",
+      "recorded_at": "2026-12-27T17:58:06.316Z",
+      "tests": 8,
+      "tests_passed": 8,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-15",
+        "run-16"
+      ]
+    },
+    {
+      "id": "run-15",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "2532e09dc72912942e241603d6d4de292e5e5c3c",
+      "mount": "sha256:4164181e4d6663a8a5f658c0c97fe9df352ec327b6d3609fc29006a5545f822c",
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=configure.lock scripts/configure/cli.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:d1778e6ec1495df5538701fe1d038ee222f2f4078f0086614fdb084f66aa7572",
+      "tree": "sha256:c15cbb1038a88d8c6f1fb2677c877757b517c2efa39eddf69ee6b7a64e32b325",
+      "recorded_at": "2026-12-27T17:58:06.316Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "2532e09dc72912942e241603d6d4de292e5e5c3c",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -o pipefail -c 'node --test --experimental-test-isolation=none --test-name-pattern=configure.lock scripts/configure/cli.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:3ccc8d8b9fe15659140c7b9ac431499c4f69c5d04f4829b7edd24504b3821856",
+      "tree": "sha256:c15cbb1038a88d8c6f1fb2677c877757b517c2efa39eddf69ee6b7a64e32b325",
+      "recorded_at": "2026-12-27T17:58:06.316Z",
+      "tests": 0,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern='configure lock' scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:61f8f08542128fafe0037ea6d14a69010afe0e67787990d5204e72ee839688c0",
+      "tree": "sha256:c15cbb1038a88d8c6f1fb2677c877757b517c2efa39eddf69ee6b7a64e32b325",
+      "recorded_at": "2026-12-27T17:58:08.231Z",
+      "tests": 8,
+      "tests_passed": 8,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:568a7952506eb5b0149b7131251b500b332c1c4b575d64f4909102424c9e61cd",
+      "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+      "recorded_at": "2026-12-27T18:02:00.624Z",
+      "tests": 5861,
+      "tests_passed": 5850,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:501b81239f9289fd5a2eae9205a7ec62a336a525564556440f5ef50079ae95a5",
+      "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+      "recorded_at": "2026-12-27T18:02:00.624Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+      "recorded_at": "2026-12-27T18:02:00.624Z"
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5486a1477df0bd804d951a819fc0aee45c8ffd85afea0c25436903b9226c72f0",
+      "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+      "recorded_at": "2026-12-27T18:02:00.624Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2405c17cfd583d14dd036d9fbd17438825a03957086b5c6ef03ce1d0e4c39eb8",
+      "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+      "recorded_at": "2026-12-27T18:02:00.624Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9386ff7d2b4d696d6cb10f88f61d9397edf0d101286850fb0ae87b7c1fa8a550",
+      "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+      "recorded_at": "2026-12-27T18:02:00.624Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:471752ffcd8ac7d77c6332192acf7f51db3a9898400a0554d9582efb4db46676",
+      "tree": "sha256:f46f72ea891cd86f998188d18443d64a327b4d8bfc883c735921bd8bd73b9c25",
+      "recorded_at": "2026-12-27T18:02:00.624Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:34c76f540ac92078869d5cf9b19b6a25050d33cdf562a89bd4317306341f3c10",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "48303117c549a9601194257532b5418a1e2c3d12",
+          "candidate_tree": "207cbc8a18ed7b0dd12a8f1f839d478c6a72a14f",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "openspec/specs/install/spec.md",
+            "scripts/configure/cli.js",
+            "scripts/configure/cli.test.js"
+          ],
+          "diff_hash": "sha256:37b7446e1f30f5684584b76c36a36c3fe93e02f569403d12296dd474c7889a65",
+          "paths_digest": "sha256:1512229c2fb14b8dab013a046f5c971b86a8faea7836b92825ca587bfdd8fb1e",
+          "authored_lines": 281,
+          "original_changed_lines": 311
+        },
+        "candidate_id": "sha256:b4b6a64bef904a715197ff0285c6e3edd1c88f7654ee5b1e30cc919eb0f735d4",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/install/spec.md",
+          "scripts/configure/cli.js",
+          "scripts/configure/cli.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "207cbc8a18ed7b0dd12a8f1f839d478c6a72a14f",
+        "original_changed_lines": 311,
+        "authored_lines": 281
+      },
+      "current_candidate_id": "sha256:7cee90c7f1054e658b072a2f43c8fb736c69be1d3763b77e00f77f01d3f1167c",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "48303117c549a9601194257532b5418a1e2c3d12",
+        "candidate_tree": "0c00e9172844bc54254990f0e494c5eb3c9ba09a",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/install/spec.md",
+          "scripts/configure/cli.js",
+          "scripts/configure/cli.test.js"
+        ],
+        "diff_hash": "sha256:03397f75c8349876a5f9915e5b6dfae4cc979d02daa9d9f24f4d9a627bccb714",
+        "paths_digest": "sha256:1512229c2fb14b8dab013a046f5c971b86a8faea7836b92825ca587bfdd8fb1e",
+        "authored_lines": 281,
+        "original_changed_lines": 311
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "configure-orphan-lock:lens-start:1:0",
+          "result_digest": "sha256:5f558520050f4509c195695fd0c887b08859431c9f25a3cec6527156ebdedc43",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/configure/cli.js:666-676 treats a persistent EPERM, EACCES or EBUSY from the new ownership checks as permission to publish VS Code in place. If the lock cannot be inspected or read, configure can overwrite and prune the destination without establishing ownership. The final release check occurs after those mutations.",
+                "acceptance_criteria": "A persistent permission or busy error while checking the lock or destination identity leaves the live tree unchanged and fails publication. A genuine blocked destination rename with verified ownership still permits the documented VS Code fallback.",
+                "location": "scripts/configure/cli.js:675"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/configure/cli.js:683-694 detects a replacement lock before publication but can immediately restore the old backup into the successor's destination. The rollback verifies the backup identity and destination absence without verifying that the original publisher still owns the lock.",
+                "acceptance_criteria": "Replacing the lock after backup and before publication leaves the successor lock and destination untouched, retains and identifies the original backup, and reports failure. Publication failures with continuing ownership still restore the original normally.",
+                "location": "scripts/configure/cli.js:693"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/configure/cli.js:602-604 removes the staging pathname unconditionally when lock initialization fails. If that entry was replaced after creation, a write failure removes the replacement empty directory despite the requirement to preserve foreign staging trees on failure.",
+                "acceptance_criteria": "When the stage is replaced before lock initialization fails, the replacement survives unchanged. The ordinary write-failure case still removes the originally created empty stage and permits a retry."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/configure/cli.js:511-513 and 611-614 verify identities separately from pathname-based deletion. A replacement after the final check can therefore be unlinked or recursively removed. The recovery guard serializes cooperating reclaimers but does not bind deletion to the inspected filesystem object.",
+                "acceptance_criteria": "A replacement introduced after the final identity observation and before destructive cleanup survives with its contents intact. Cleanup removes only the object whose ownership was established, and ordinary contention and recovery continue to work."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "configure-orphan-lock:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-dcd6f1b35a75174e",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/configure/cli.js:666-676 treats a persistent EPERM, EACCES or EBUSY from the new ownership checks as permission to publish VS Code in place. If the lock cannot be inspected or read, configure can overwrite and prune the destination without establishing ownership. The final release check occurs after those mutations.",
+          "acceptance_criteria": "A persistent permission or busy error while checking the lock or destination identity leaves the live tree unchanged and fails publication. A genuine blocked destination rename with verified ownership still permits the documented VS Code fallback.",
+          "location": "scripts/configure/cli.js:675",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-18a308d053121eb0",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/configure/cli.js:683-694 detects a replacement lock before publication but can immediately restore the old backup into the successor's destination. The rollback verifies the backup identity and destination absence without verifying that the original publisher still owns the lock.",
+          "acceptance_criteria": "Replacing the lock after backup and before publication leaves the successor lock and destination untouched, retains and identifies the original backup, and reports failure. Publication failures with continuing ownership still restore the original normally.",
+          "location": "scripts/configure/cli.js:693",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-a47a1b7111834531",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/configure/cli.js:602-604 removes the staging pathname unconditionally when lock initialization fails. If that entry was replaced after creation, a write failure removes the replacement empty directory despite the requirement to preserve foreign staging trees on failure.",
+          "acceptance_criteria": "When the stage is replaced before lock initialization fails, the replacement survives unchanged. The ordinary write-failure case still removes the originally created empty stage and permits a retry.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-8a0cb5b5674ac6d9",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/configure/cli.js:511-513 and 611-614 verify identities separately from pathname-based deletion. A replacement after the final check can therefore be unlinked or recursively removed. The recovery guard serializes cooperating reclaimers but does not bind deletion to the inspected filesystem object.",
+          "acceptance_criteria": "A replacement introduced after the final identity observation and before destructive cleanup survives with its contents intact. Cleanup removes only the object whose ownership was established, and ordinary contention and recovery continue to work.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:34b559598496bc639944a36554646260fa553a1aae3807f4b37407bddbb4be96",
+      "correction_budget": {
+        "limit_lines": 156,
+        "used_lines": 56,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "configure-orphan-lock:correction-start:1:3",
+          "finding_ids": [
+            "F-18a308d053121eb0",
+            "F-dcd6f1b35a75174e"
+          ],
+          "paths": [
+            "scripts/configure/cli.js",
+            "scripts/configure/cli.test.js"
+          ],
+          "base_candidate_id": "sha256:b4b6a64bef904a715197ff0285c6e3edd1c88f7654ee5b1e30cc919eb0f735d4",
+          "forecast_lines": 56,
+          "record_request_id": "configure-orphan-lock:correction-record:1:4",
+          "actual_changed_lines": 56,
+          "corrected_candidate_id": "sha256:7cee90c7f1054e658b072a2f43c8fb736c69be1d3763b77e00f77f01d3f1167c",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "configure-orphan-lock:validation:1:5",
+          "request_digest": "sha256:7649e0172fbeeecf533e473184ae7e4426267426470fc462cffeef5c8dca128b",
+          "outcomes": [
+            {
+              "id": "F-dcd6f1b35a75174e",
+              "status": "resolved"
+            },
+            {
+              "id": "F-18a308d053121eb0",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Static inspection of scripts/configure/cli.js:688-695 confirms that fallback independently rechecks lock ownership and destination identity before mutation. Persistent lock inspection or read errors propagate. scripts/configure/cli.test.js:819-825 asserts that denied lock reads leave the destination empty.",
+              "scripts/configure/cli.js:706-738 rechecks ownership on every restoration attempt and retains the backup when restoration fails. scripts/configure/cli.test.js:828-832 asserts that the successor lock survives, the destination remains absent and the backup is retained.",
+              "scripts/configure/cli.test.js:869-892 preserves coverage of authorized VS Code fallback, including stale-file pruning and unmanaged-file preservation. Test assertions were inspected without execution."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(configure): recuperar bloqueos huérfanos del destino",
+    "body": "Un corte impedía reintentar la publicación. Comprueba el propietario, restaura la copia identificada y protege los temporales y bloqueos ajenos."
+  },
+  "closed_at": "2026-12-27T18:02:09.825Z"
+}
