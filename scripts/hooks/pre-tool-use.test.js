@@ -1513,6 +1513,20 @@ test("checkCommitAttribution follows a reader's stdin operand", (t) => {
   assert.equal(checkCommitAttribution("cat clean.txt - < clean.txt | git commit -F -", workspace), null);
 });
 
+test("checkCommitAttribution follows shell stdin across groups, scripts and read-write redirections", (t) => {
+  const cases = require("../../internal/testdata/attribution-stdin/cases.json");
+  const workspace = messageWorkspace(t, { "msg.txt": `fix: x\n\n${TRAILER}\n`, "clean.txt": "fix: x\n" });
+  fs.mkdirSync(path.join(workspace, "sub"));
+  const check = (cmd) => checkCommitAttribution(cmd, workspace);
+  for (const form of cases.read) {
+    assert.equal(check(form.replace("FILE", "msg.txt")), ATTRIBUTION_DENIAL, form);
+    assert.equal(check(form.replace("FILE", "clean.txt")), null, form);
+    assert.match(check(form.replace("FILE", "missing.txt")) ?? "", /no se pudo leer `missing.txt`/, form);
+  }
+  for (const cmd of cases.allow) assert.equal(check(cmd), null, cmd);
+  for (const cmd of cases.unreadable) assert.match(check(cmd) ?? "", /llega por stdin desde/, cmd);
+});
+
 test("checkCommitAttribution stays linear on a long repetitive command", () => {
   const started = process.hrtime.bigint();
   assert.equal(checkCommitAttribution("gh pr ".repeat(20000)), null);

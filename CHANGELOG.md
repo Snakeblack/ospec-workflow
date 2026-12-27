@@ -7,11 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.0] - 2026-12-27
+
 ### Added
-- Preparar y verificar el paquete de Marketplace en paralelo con la espera de CI. (parallel-marketplace-checks)
+- **Publicación en paralelo** (parallel-marketplace-checks). Marketplace prepara y verifica el paquete mientras espera la CI de la misma rama y commit. Solo publica cuando ambas comprobaciones terminan correctamente.
 
 ### Changed
-- Documentar la entrega conjunta de dos cambios pequeños relacionados y de bajo riesgo. (batch-related-deliveries)
+- **Entregas agrupadas** (batch-related-deliveries). Dos cambios pequeños relacionados y de bajo riesgo comparten una PR. El incremento mecánico de versión queda fuera del presupuesto si pasa la comprobación específica.
+
+### Fixed
+- **Control de atribución** (attribution-shell-stdin). Los hooks de Node y Go siguen los mensajes de commit y PR que llegan por tuberías, grupos, `sh -c` y redirecciones `<>`. Si no pueden comprobar el origen de la entrada, deniegan la operación.
+
+**Verificación directa**: `node scripts/check.js` (5804 tests pasando, 0 fallos y 11 omitidos). Control de Go aprobado y 111 casos de paridad entre Node y Go. La validación independiente confirmó las cinco correcciones sin regresiones.
 
 ## [2.234.2] - 2026-12-26
 

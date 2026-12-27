@@ -1446,7 +1446,7 @@ line that holds or mentions one, the hook MUST check:
    `git commit`, `-F` and `--file` of `git merge` (git's unique abbreviations, such as
    `--fil`, included), and `-F`, `--body-file`, `-T` and `--template` of `gh pr`;
 3. for a message read from stdin (`-` or `/dev/stdin`), what feeds it, read from the
-   shell's directory: the files of the command's own `<` (which wins over a heredoc
+   shell's directory: the files of the command's own `<` or `<>` (which win over a heredoc
    and a pipe), else the text of a heredoc or here-string, else what a pipe (`|` or
    `|&`, also broken by a line) brings. A piped file reader (`cat`, `tac`, `type`,
    `head`, `tail`, `Get-Content`) brings its operands' files and, without operands
@@ -1456,8 +1456,12 @@ line that holds or mentions one, the hook MUST check:
    cannot be read, and so MUST a piped segment with no program. An `&` after a
    redirection (`>&`, `<&`) or before `>` (`&>`) and a `|` after `>` (`>|`) belong
    to the redirection, and a word of digits right before one is its descriptor:
-   `N<` with another descriptor than 0 is not stdin. Other readers of the command
-   line are not its message.
+   only descriptor 0 or an omitted descriptor feeds stdin for `<` and `<>`.
+   A group or a `sh -c` script inherits that input, including its original directory,
+   unless a command inside supplies its own input. For a parenthesized group feeding
+   a pipe the hook MUST inspect the output of each pipeline in the group. Unreadable
+   producers, including a brace group as producer, MUST be denied. Other readers
+   of the command line are not its message.
 
 A relative file is read from the directory git uses: the session's directory, moved
 by an earlier `cd` or `pushd` of the same command line and by `git -C <dir>`; `~/` is
@@ -1483,6 +1487,9 @@ CI still check.
   such attribution WHEN PreToolUse runs THEN it MUST deny; a clean file MUST pass.
 - GIVEN `git commit -F missing.txt` WHEN PreToolUse runs THEN it MUST deny, naming
   `missing.txt`.
+- GIVEN a message fed by `(cat msg.txt; echo) |`, passed through a pipe to `sh -c`
+  or read via `0<>msg.txt` WHEN PreToolUse runs THEN both implementations MUST
+  deny attribution in `msg.txt` and allow a clean file.
 - GIVEN `./gen.sh > pr.md && gh pr create --body-file pr.md` with no `pr.md`, or
   `./gen.sh | gh pr create --body-file -`, WHEN PreToolUse runs THEN it MUST deny,
   saying to write the file in an earlier call and pass it by its literal path; with

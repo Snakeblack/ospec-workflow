@@ -1,0 +1,823 @@
+{
+  "schema": "idd-state/v1",
+  "change": "attribution-shell-stdin",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve Avisos del roadmap como bug attribution-shell-stdin, primera tarea de diez. Reproduce los casos de grupos alimentados por tubería, sh -c alimentado por tubería y redirección <> de la revisión del 29 de octubre en el control de atribución de Node y Go. El sondeo sintético de la sesión principal confirmó en Node que sh -c y <> dejan pasar un mensaje prohibido. Verifica los grupos antes de cambiar nada y cubre positivas y negativas con mensajes de prueba y paridad, sin ejecutar commits reales. No adelantes E1.96. Si la sonda de stdin del worker falla, la sesión principal de este run ejecuta ospec check en el host según AGENTS.md. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. Usa TMPDIR=/tmp y CLI del repositorio para el conductor. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T02:58:42.492Z",
+    "kind": "bug",
+    "summary": "comprobar la atribución por stdin en grupos, sh -c y <>",
+    "acceptance": "En ambos PreToolUse se deniega el mensaje prohibido del grupo (cat msg.txt; echo) por tubería, de grupos receptores, de sh -c con tubería o < y de <> y 0<> directos o por cat. Casos compartidos con mensajes limpios, prohibidos e ilegibles, sin lanzar las órdenes. Conservar la precedencia de entradas propias, los otros descriptores y las órdenes ajenas. Actualizar §6a.1 y la cola."
+  },
+  "facts": {
+    "basis": "La petición de positivas y negativas y hooks §6a.1 fijan la conducta para fuentes literales legibles, incluidos cat y echo. Para las que no se pueden inspeccionar rige la denegación del ADR 0008. Los dos avisos archivados en attribution-stdin-feeders:922–928 piden paridad y admiten denegación por entrada ilegible. La cola ya fija E1.96 tras Avisos."
+  },
+  "plan": {
+    "paths": [
+      "docs/harness-runtime.md",
+      "docs/roadmaps/harness-evolution.md",
+      "internal/hooks/attribution_test.go",
+      "internal/hooks/pretooluse.go",
+      "internal/hooks/shellfileaccess.go",
+      "internal/testdata/attribution-stdin/cases.json",
+      "openspec/specs/hooks/spec.md",
+      "scripts/hooks/lib/shell-file-access.js",
+      "scripts/hooks/pre-tool-use.js",
+      "scripts/hooks/pre-tool-use.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "En c038427d, con JSON sintético a ambos PreToolUse y dos ficheros temporales, (cat f; echo) | git commit -F - dejó pasar ambos mensajes porque solo se mira echo. También se perdió la tubería en cat f | { true; git commit -F -; }. Con una sola orden en llaves ya se distingue el mensaje prohibido. Con (cat f) o (git commit -F -) se deniegan incluso los limpios por tratar el cierre como parte de una palabra no literal. El grupo emisor en llaves ya se deniega como ilegible.",
+      "Misma sonda en ambos puertos: cat f | sh -c y sh -c con < f pierden la entrada al analizar el guion. Con -F - y <> o 0<> se pierde el fichero al sustituir < por >. cat <> f deniega incluso el limpio por falta de entrada. El control cat f | git commit -F - ya distingue ambos ficheros y 3<> no alimenta stdin. Seguir las fuentes literales en el directorio de origen y conservar las denegaciones ante fuentes desconocidas.",
+      "Prior decision (memory): attribution-stdin-feeders: la fuente de un stdin se resuelve en cadena -> idd/archive/2026-11-07-attribution-stdin-feeders/change.md: current",
+      "Separar los paréntesis sin comillas solo al tokenizar para atribución. Así se conserva la literalidad de los operandos sin reinterpretar expansiones ni cambiar los demás lectores. Un grupo emisor entre paréntesis reúne las salidas de sus órdenes. El grupo emisor en llaves conserva su denegación anterior."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1780
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1780
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1780
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches scripts/hooks/pre-tool-use.js and 1 more (matches scripts/hooks/**)",
+      "source": "declaration",
+      "recorded_turn": 1780
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1780
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "La fuente de un mensaje heredado se comprueba como una entrada directa. Una fuente ilegible o desconocida se deniega en ambos hooks."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan los tokenizadores de cada hook sin dependencias nuevas. Ambos leen los mismos casos de prueba."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Los casos compartidos verifican la denegación si falta el fichero, se desconoce la salida o hay atribución, y el permiso con un mensaje literal limpio."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "El control automático de permisos bloqueó review-correction antes de arrancar. ¿Autorizas enviar a OpenAI mediante Codex la solicitud pendiente de attribution-shell-stdin, los cinco hallazgos congelados y su contexto de código y pruebas para la validación en solo lectura?",
+      "options": [
+        {
+          "question": "El control automático de permisos bloqueó review-correction antes de arrancar. ¿Autorizas enviar a OpenAI mediante Codex la solicitud pendiente de attribution-shell-stdin, los cinco hallazgos congelados y su contexto de código y pruebas para la validación en solo lectura?",
+          "options": [
+            {
+              "label": "Autorizar solo esta validación",
+              "why": "permite comprobar los cinco hallazgos y cerrar IDD si el resultado es favorable."
+            },
+            {
+              "label": "No autorizar el envío",
+              "why": "conserva los datos en local y deja el cambio abierto sin validación."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1781,
+      "answer": "Autorizo solo esta validación de solo lectura de attribution-shell-stdin mediante Codex con OpenAI, incluidos la solicitud pendiente, los cinco hallazgos congelados y su contexto de código y pruebas.",
+      "source": "user",
+      "resolved_at": "2026-12-27T03:27:47.788Z",
+      "resolved_turn": 1784
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T03:05:12.969Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "internal/hooks/attribution_test.go": "sha256:e43c4d035f7c4b0a08648d155823255360b0535fc13d7f0ad62ed67bfa976f8c",
+          "scripts/hooks/pre-tool-use.test.js": "sha256:309b42daa8396a97d831c22043a603366d440db5a691078dacfd2e96578c2c9b"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T03:07:53.743Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T03:10:35.980Z",
+      "detail": {
+        "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+        "runs": [
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T03:10:35.980Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+        "fitness": [
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T03:24:24.746Z",
+      "detail": {
+        "tree": "sha256:ece41bcb6b24a298dc07a5417b5feb5b8cff34e0a9af382192e3ef573f8518c0",
+        "runs": [
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T03:24:24.746Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:ece41bcb6b24a298dc07a5417b5feb5b8cff34e0a9af382192e3ef573f8518c0",
+        "fitness": [
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-27T03:30:27.136Z",
+      "detail": {
+        "lineage_id": "sha256:7844d0aabaae5514f0056fd3f5e688c8f3c107d2fe459782c2e2662843fcfbfd",
+        "candidate_id": "sha256:e830699ebc1f027f0c24e9e9905112b43fbd2022504c79b1040bd812dd804635",
+        "candidate_tree": "142cf9f60fb0a1a295b53bf2e352ca85f2d2b89a",
+        "findings_digest": "sha256:a4de663121f47f68515ffcb458ee63fd18cf4f687432ce29a9a2490b0cdbd773",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T03:30:37.928Z"
+    }
+  ],
+  "base": "c038427dae8616964bb5965126d70acc1f3193bb",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='follows shell stdin' scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:4d032a4bda466117a40a26955bf9bb8bb92942dc65e70410b1add208fb7fa34d",
+      "tree": "sha256:abc326ac1f2166ba7d121eae66f7b0ae1d9c38da922a31f57334440bdf5c0c1e",
+      "recorded_at": "2026-12-27T03:01:51.342Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='follows shell stdin' scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b74ff115478abc932bf96c8cf80091d26996c04651a5124ecac461819be3bb05",
+      "tree": "sha256:614477693470107e637467df8a94ef19e02667cb089077aeec70118d6b2e5ebb",
+      "recorded_at": "2026-12-27T03:05:12.969Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c038427dae8616964bb5965126d70acc1f3193bb",
+      "mount": "sha256:8123c531a9b7c2d9c562e30ebd3270d0207a7d355832cb6fd30954af1a1d9a76",
+      "command": "node --test --test-name-pattern='follows shell stdin' scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:4fb61da603580d0783f31f58c9e5adec079a0c8e9d935bb8ee4299f8c5ceef45",
+      "tree": "sha256:614477693470107e637467df8a94ef19e02667cb089077aeec70118d6b2e5ebb",
+      "recorded_at": "2026-12-27T03:05:12.969Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c038427dae8616964bb5965126d70acc1f3193bb",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern='follows shell stdin' scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:125744cca2085620c0e2c1bbebb161b013186dc76074ad6806a23a9b752d04a3",
+      "tree": "sha256:614477693470107e637467df8a94ef19e02667cb089077aeec70118d6b2e5ebb",
+      "recorded_at": "2026-12-27T03:05:12.969Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:5d52ca148a8a512d1aaf83b0a05459ba38a606d3b6e46ed7cd10d25ba360a4ee",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:07:53.743Z",
+      "tests": 5177,
+      "tests_passed": 5172,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a918fb5d86125ff3413cbe048b399b9350ce4a49da72fa056a411a2db5da9b0b",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:07:53.743Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:07:53.743Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:af4fdbc9485385d3ef7113226a5e1340d45f770b53b254445e3610ab0ec7ab03",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:07:53.743Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:13927f60b11732b03a1e1deae28d1588177d7a559f81b1e7892a1c9cb70300e0",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:07:53.743Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d5376821758d757b02e6f7637650067ef55cda5a25ab3540c5c5761aaed3d2b7",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:10:35.980Z",
+      "tests": 5815,
+      "tests_passed": 5804,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7159c925132c155699c3f269c5eb56d236adcaa3fa67a05c04971d0a17fd41d3",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:10:35.980Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:10:35.980Z"
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:91561cd36723fad07e3980b7242d6fbb58d7d764c176845ca673181ce3eb6c8e",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:10:35.980Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:06ab70cbe5b6d5232e884da95e97cc071f5e847c77d185df62ef566b785723a6",
+      "tree": "sha256:17d6749334ae9cb8b15cd00b21fd895a0f57cfcb5859ecf80486033524c5fca1",
+      "recorded_at": "2026-12-27T03:10:35.980Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b92564056da8ffaaebdb173ccbe238ae9145ac2474412cdd1dcdd4b181336028",
+      "tree": "sha256:ece41bcb6b24a298dc07a5417b5feb5b8cff34e0a9af382192e3ef573f8518c0",
+      "recorded_at": "2026-12-27T03:24:24.746Z",
+      "tests": 5815,
+      "tests_passed": 5804,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ed1f2596f5e7121a4ecf613bf9d82b0466b773e1dd446b03348c47747676da00",
+      "tree": "sha256:ece41bcb6b24a298dc07a5417b5feb5b8cff34e0a9af382192e3ef573f8518c0",
+      "recorded_at": "2026-12-27T03:24:24.746Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:ece41bcb6b24a298dc07a5417b5feb5b8cff34e0a9af382192e3ef573f8518c0",
+      "recorded_at": "2026-12-27T03:24:24.746Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:395e888e50b8e6b4ca11718d1746ce1d76f7731e489ecee03f31458ed6b7e675",
+      "tree": "sha256:ece41bcb6b24a298dc07a5417b5feb5b8cff34e0a9af382192e3ef573f8518c0",
+      "recorded_at": "2026-12-27T03:24:24.746Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bda3c4e2d826d80e1e4f5464ca80f27e7a67f939d1532b1ebe3d1085c8627b7d",
+      "tree": "sha256:ece41bcb6b24a298dc07a5417b5feb5b8cff34e0a9af382192e3ef573f8518c0",
+      "recorded_at": "2026-12-27T03:24:24.746Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:7844d0aabaae5514f0056fd3f5e688c8f3c107d2fe459782c2e2662843fcfbfd",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "e7278c76fa87d3ca64c64d4128b313ac3d2c5223",
+          "candidate_tree": "3f4fada44fc723ccfe01c934b15fd87e8fde1507",
+          "paths": [
+            "docs/harness-runtime.md",
+            "docs/roadmaps/harness-evolution.md",
+            "internal/hooks/attribution_test.go",
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/shellfileaccess.go",
+            "internal/testdata/attribution-stdin/cases.json",
+            "openspec/specs/hooks/spec.md",
+            "scripts/hooks/lib/shell-file-access.js",
+            "scripts/hooks/pre-tool-use.js",
+            "scripts/hooks/pre-tool-use.test.js"
+          ],
+          "diff_hash": "sha256:03820c0cd107021bf8cc81e027eac92eb80d6b478316af902d21e9bc45dc9eff",
+          "paths_digest": "sha256:b7c5979c9d616a576902de67528a412d1be8c43a10738f15028cfdd6401fa597",
+          "authored_lines": 291,
+          "original_changed_lines": 336
+        },
+        "candidate_id": "sha256:71f105936b74efcf3a7f5d9a1969dcf24ae9ad10f6c9b846a5989c494cf103ce",
+        "paths": [
+          "docs/harness-runtime.md",
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/attribution_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/shellfileaccess.go",
+          "internal/testdata/attribution-stdin/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/lib/shell-file-access.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "3f4fada44fc723ccfe01c934b15fd87e8fde1507",
+        "original_changed_lines": 336,
+        "authored_lines": 291
+      },
+      "current_candidate_id": "sha256:e830699ebc1f027f0c24e9e9905112b43fbd2022504c79b1040bd812dd804635",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "e7278c76fa87d3ca64c64d4128b313ac3d2c5223",
+        "candidate_tree": "142cf9f60fb0a1a295b53bf2e352ca85f2d2b89a",
+        "paths": [
+          "docs/harness-runtime.md",
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/attribution_test.go",
+          "internal/hooks/pretooluse.go",
+          "internal/hooks/shellfileaccess.go",
+          "internal/testdata/attribution-stdin/cases.json",
+          "openspec/specs/hooks/spec.md",
+          "scripts/hooks/lib/shell-file-access.js",
+          "scripts/hooks/pre-tool-use.js",
+          "scripts/hooks/pre-tool-use.test.js"
+        ],
+        "diff_hash": "sha256:596152b958305d43773dc1c59abfc89c3624077390181465a501070ed01bf69e",
+        "paths_digest": "sha256:b7c5979c9d616a576902de67528a412d1be8c43a10738f15028cfdd6401fa597",
+        "authored_lines": 291,
+        "original_changed_lines": 336
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "attribution-shell-stdin:lens-start:1:0",
+          "result_digest": "sha256:90858b104d41101f222ab7f102983184938c3e5d55d903a8ace97aa5bdaa8454",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "Los nuevos delimitadores de grupo interpretan paréntesis escapados como operadores en scripts/hooks/lib/shell-file-access.js:114 e internal/hooks/shellfileaccess.go:136. En `cat msg.txt | gh pr create --title fix\\(cli\\) --body-file -`, el título literal divide la orden antes de --body-file. Ambos hooks pierden la opción y permiten el cuerpo prohibido de msg.txt. Es una regresión respecto al tokenizador anterior.",
+                "acceptance_criteria": "En Node y Go, un título con paréntesis escapados conserva las opciones posteriores de gh pr. Con --body-file - y una tubería desde cat, el fichero prohibido recibe la denegación de atribución, el limpio pasa y el ausente recibe la denegación de lectura. Los paréntesis reales de los grupos siguen delimitando sus órdenes.",
+                "location": "scripts/hooks/lib/shell-file-access.js:114"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/hooks/pre-tool-use.js:1027-1028 e internal/hooks/pretooluse.go:237-240 aplican el filtro de descriptor a los ficheros, pero cualquier heredoc o here-string marca stdinText. En `cat msg.txt | sh -c 'git commit -F -' 3<<<ok` la entrada del descriptor 3 oculta la tubería del descriptor 0. El mensaje prohibido pasa sin lectura. Además, la comparación textual con «0» descarta `00<>msg.txt`, que en Bash abre el descriptor cero.",
+                "acceptance_criteria": "Ambos hooks siguen comprobando la tubería con heredoc o here-string en un descriptor distinto de cero, tanto en grupos como en sh -c. Una entrada textual propia del descriptor cero conserva su precedencia. Las formas numéricas de descriptor cero admitidas por Bash, incluida 00<>, comprueban el fichero correcto, y 3<> sigue sin sustituir stdin.",
+                "location": "scripts/hooks/pre-tool-use.js:1028"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "La propagación de stdin en scripts/hooks/pre-tool-use.js:1292-1293 e internal/hooks/pretooluse.go:695-697 depende de identificar correctamente el guion. En `cat msg.txt | bash -c -- 'git commit -F -'` se selecciona «--» como guion. En `bash -euo pipefail -c 'git commit -F -' < msg.txt` se abandona la búsqueda antes de -c. Ambos casos omiten el mensaje prohibido.",
+                "acceptance_criteria": "Con las dos variantes documentadas de Bash, ambos hooks identifican el guion que recibe la tubería o la redirección y distinguen el fichero prohibido, el limpio y el ausente. Una entrada propia del comando interno sigue teniendo precedencia y los argumentos de datos del guion no se interpretan indiscriminadamente como órdenes.",
+                "location": "scripts/hooks/pre-tool-use.js:1292"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "El reconocimiento de llaves en internal/hooks/pretooluse.go:188 y scripts/hooks/pre-tool-use.js:983 exige que no exista un segmento actual. En `if true; then { git commit -F -; } <> msg.txt; fi`, «then» ya creó el segmento. Se pierde el grupo y la redirección queda asociada al cierre, por lo que ambos hooks omiten el fichero prohibido que recibe git.",
+                "acceptance_criteria": "Los grupos en llaves tras palabras reservadas compatibles, incluidos then y !, conservan sus redirecciones de entrada en Node y Go. Un fichero prohibido se deniega, uno limpio pasa y uno ilegible se deniega. Las entradas propias de los comandos interiores mantienen su precedencia.",
+                "location": "internal/hooks/pretooluse.go:188"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "El reconocimiento de <> en scripts/hooks/pre-tool-use.js:1000 e internal/hooks/pretooluse.go:206 exige posiciones contiguas en el texto original. Una continuación de línea entre < y > desaparece al leer la orden de shell, pero conserva una separación en esas posiciones. Ambos hooks sustituyen entonces la entrada por una salida y omiten el fichero de `git commit -F -`.",
+                "acceptance_criteria": "Ambas implementaciones reconocen <> y 0<> cuando una continuación de línea válida separa sus caracteres, con las mismas decisiones para mensajes prohibidos, limpios e ilegibles que en la forma contigua. Los operadores realmente separados por espacios conservan su interpretación independiente.",
+                "location": "scripts/hooks/pre-tool-use.js:1000"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/hooks/pre-tool-use.js:1278-1282 e internal/hooks/pretooluse.go:738-748 agregan al mensaje toda orden final de una tubería dentro del grupo, incluso cuando su salida estándar se redirige fuera de él. En `(cat msg.txt >/dev/null; cat clean.txt) | git commit -F -` se deniega la atribución de msg.txt aunque solo clean.txt alimenta el commit.",
+                "acceptance_criteria": "En ambos hooks, una salida estándar desviada inequívocamente a /dev/null dentro del grupo no aporta ficheros al mensaje. El ejemplo con clean.txt pasa, mientras que la misma orden con atribución en el fichero que sí alimenta la tubería se deniega. Las redirecciones exclusivas de stderr no eliminan la comprobación de stdout."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "attribution-shell-stdin:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-2301d7b41a103931",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "Los nuevos delimitadores de grupo interpretan paréntesis escapados como operadores en scripts/hooks/lib/shell-file-access.js:114 e internal/hooks/shellfileaccess.go:136. En `cat msg.txt | gh pr create --title fix\\(cli\\) --body-file -`, el título literal divide la orden antes de --body-file. Ambos hooks pierden la opción y permiten el cuerpo prohibido de msg.txt. Es una regresión respecto al tokenizador anterior.",
+          "acceptance_criteria": "En Node y Go, un título con paréntesis escapados conserva las opciones posteriores de gh pr. Con --body-file - y una tubería desde cat, el fichero prohibido recibe la denegación de atribución, el limpio pasa y el ausente recibe la denegación de lectura. Los paréntesis reales de los grupos siguen delimitando sus órdenes.",
+          "location": "scripts/hooks/lib/shell-file-access.js:114",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-ad0ad6e65ed3101e",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/hooks/pre-tool-use.js:1027-1028 e internal/hooks/pretooluse.go:237-240 aplican el filtro de descriptor a los ficheros, pero cualquier heredoc o here-string marca stdinText. En `cat msg.txt | sh -c 'git commit -F -' 3<<<ok` la entrada del descriptor 3 oculta la tubería del descriptor 0. El mensaje prohibido pasa sin lectura. Además, la comparación textual con «0» descarta `00<>msg.txt`, que en Bash abre el descriptor cero.",
+          "acceptance_criteria": "Ambos hooks siguen comprobando la tubería con heredoc o here-string en un descriptor distinto de cero, tanto en grupos como en sh -c. Una entrada textual propia del descriptor cero conserva su precedencia. Las formas numéricas de descriptor cero admitidas por Bash, incluida 00<>, comprueban el fichero correcto, y 3<> sigue sin sustituir stdin.",
+          "location": "scripts/hooks/pre-tool-use.js:1028",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-588534bdd6e07bda",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "La propagación de stdin en scripts/hooks/pre-tool-use.js:1292-1293 e internal/hooks/pretooluse.go:695-697 depende de identificar correctamente el guion. En `cat msg.txt | bash -c -- 'git commit -F -'` se selecciona «--» como guion. En `bash -euo pipefail -c 'git commit -F -' < msg.txt` se abandona la búsqueda antes de -c. Ambos casos omiten el mensaje prohibido.",
+          "acceptance_criteria": "Con las dos variantes documentadas de Bash, ambos hooks identifican el guion que recibe la tubería o la redirección y distinguen el fichero prohibido, el limpio y el ausente. Una entrada propia del comando interno sigue teniendo precedencia y los argumentos de datos del guion no se interpretan indiscriminadamente como órdenes.",
+          "location": "scripts/hooks/pre-tool-use.js:1292",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-9cdebc98ca22374b",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "El reconocimiento de llaves en internal/hooks/pretooluse.go:188 y scripts/hooks/pre-tool-use.js:983 exige que no exista un segmento actual. En `if true; then { git commit -F -; } <> msg.txt; fi`, «then» ya creó el segmento. Se pierde el grupo y la redirección queda asociada al cierre, por lo que ambos hooks omiten el fichero prohibido que recibe git.",
+          "acceptance_criteria": "Los grupos en llaves tras palabras reservadas compatibles, incluidos then y !, conservan sus redirecciones de entrada en Node y Go. Un fichero prohibido se deniega, uno limpio pasa y uno ilegible se deniega. Las entradas propias de los comandos interiores mantienen su precedencia.",
+          "location": "internal/hooks/pretooluse.go:188",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-e2b880d3cd7ea8a8",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "El reconocimiento de <> en scripts/hooks/pre-tool-use.js:1000 e internal/hooks/pretooluse.go:206 exige posiciones contiguas en el texto original. Una continuación de línea entre < y > desaparece al leer la orden de shell, pero conserva una separación en esas posiciones. Ambos hooks sustituyen entonces la entrada por una salida y omiten el fichero de `git commit -F -`.",
+          "acceptance_criteria": "Ambas implementaciones reconocen <> y 0<> cuando una continuación de línea válida separa sus caracteres, con las mismas decisiones para mensajes prohibidos, limpios e ilegibles que en la forma contigua. Los operadores realmente separados por espacios conservan su interpretación independiente.",
+          "location": "scripts/hooks/pre-tool-use.js:1000",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-552a929472073bfd",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/hooks/pre-tool-use.js:1278-1282 e internal/hooks/pretooluse.go:738-748 agregan al mensaje toda orden final de una tubería dentro del grupo, incluso cuando su salida estándar se redirige fuera de él. En `(cat msg.txt >/dev/null; cat clean.txt) | git commit -F -` se deniega la atribución de msg.txt aunque solo clean.txt alimenta el commit.",
+          "acceptance_criteria": "En ambos hooks, una salida estándar desviada inequívocamente a /dev/null dentro del grupo no aporta ficheros al mensaje. El ejemplo con clean.txt pasa, mientras que la misma orden con atribución en el fichero que sí alimenta la tubería se deniega. Las redirecciones exclusivas de stderr no eliminan la comprobación de stdout.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:a4de663121f47f68515ffcb458ee63fd18cf4f687432ce29a9a2490b0cdbd773",
+      "correction_budget": {
+        "limit_lines": 168,
+        "used_lines": 91,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "attribution-shell-stdin:correction-start:1:3",
+          "finding_ids": [
+            "F-2301d7b41a103931",
+            "F-588534bdd6e07bda",
+            "F-9cdebc98ca22374b",
+            "F-ad0ad6e65ed3101e",
+            "F-e2b880d3cd7ea8a8"
+          ],
+          "paths": [
+            "internal/hooks/pretooluse.go",
+            "internal/hooks/shellfileaccess.go",
+            "internal/testdata/attribution-stdin/cases.json",
+            "scripts/hooks/lib/shell-file-access.js",
+            "scripts/hooks/pre-tool-use.js"
+          ],
+          "base_candidate_id": "sha256:71f105936b74efcf3a7f5d9a1969dcf24ae9ad10f6c9b846a5989c494cf103ce",
+          "forecast_lines": 91,
+          "record_request_id": "attribution-shell-stdin:correction-record:1:4",
+          "actual_changed_lines": 91,
+          "corrected_candidate_id": "sha256:e830699ebc1f027f0c24e9e9905112b43fbd2022504c79b1040bd812dd804635",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "attribution-shell-stdin:validation:1:5",
+          "request_digest": "sha256:94ed711a04d6870f21849a640fd422a25f2c0844eb2569af642c81ac4f6070f1",
+          "outcomes": [
+            {
+              "id": "F-2301d7b41a103931",
+              "status": "resolved"
+            },
+            {
+              "id": "F-ad0ad6e65ed3101e",
+              "status": "resolved"
+            },
+            {
+              "id": "F-588534bdd6e07bda",
+              "status": "resolved"
+            },
+            {
+              "id": "F-9cdebc98ca22374b",
+              "status": "resolved"
+            },
+            {
+              "id": "F-e2b880d3cd7ea8a8",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Both tokenizers consume escaped parentheses before recognizing group operators. Shared cases 3 and 14-23 exercise the escaped title and genuine groups.",
+              "Both segment parsers restrict file and textual stdin to implicit or all-zero descriptors. Cases 4-6, 32, 36, 46 and 48 cover descriptor selection and input precedence.",
+              "Both shellScript implementations skip the documented Bash option operands and select the script separately from subsequent arguments. Cases 7-8 and 37-38 cover both variants and precedence.",
+              "Both implementations recognize brace groups following reserved words and preserve inner input precedence. Cases 9-10 and 39 exercise these paths.",
+              "Both tokenizers extend adjacent operator positions across line continuations. Cases 11-12, 28-29 and 40 distinguish continued, contiguous and space-separated operators.",
+              "Supplied results report 22 passing Node attribution tests, passing Go TestCommitAttribution and 111 matching expected decisions and reasons across both PreToolUse processes. Static inspection confirmed separate denial paths for forbidden and unreadable files. No tests were executed during validation."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "changelog_line": "PreToolUse comprueba en Node y Go la atribución de mensajes de commit y PR que llegan a través de grupos, `sh -c` y redirecciones `<>` (Avisos).",
+  "commit_message": {
+    "subject": "fix(hooks): comprobar la atribución por stdin en grupos, sh -c y <>",
+    "body": "La última orden de un grupo podía ocultar la salida anterior y el shell perdía la entrada heredada. Seguir las fuentes de los mensajes en ambos hooks, reconocer <> en stdin y comprobar la paridad con ficheros de prueba."
+  },
+  "closed_at": "2026-12-27T03:30:37.928Z"
+}

@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +23,38 @@ func messageWorkspace(t *testing.T, files map[string]string) string {
 		}
 	}
 	return dir
+}
+
+func TestCommitAttribution_ShellStdin(t *testing.T) {
+	data, err := os.ReadFile("../testdata/attribution-stdin/cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases struct{ Read, Allow, Unreadable []string }
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	workspace := messageWorkspace(t, map[string]string{"msg.txt": "fix: x\n\n" + attributionTrailer + "\n", "clean.txt": "fix: x\n"})
+	if err := os.Mkdir(filepath.Join(workspace, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	check := func(cmd, want string) {
+		got := checkCommitAttribution(cmd, workspace)
+		if got != want && (want == "" || !strings.Contains(got, want)) {
+			t.Errorf("%s: got %q, want %q", cmd, got, want)
+		}
+	}
+	for _, form := range cases.Read {
+		check(strings.ReplaceAll(form, "FILE", "msg.txt"), attributionReason)
+		check(strings.ReplaceAll(form, "FILE", "clean.txt"), "")
+		check(strings.ReplaceAll(form, "FILE", "missing.txt"), "no se pudo leer `missing.txt`")
+	}
+	for _, cmd := range cases.Allow {
+		check(cmd, "")
+	}
+	for _, cmd := range cases.Unreadable {
+		check(cmd, "llega por stdin desde")
+	}
 }
 
 func TestCommitAttribution_DeniesTheCommandTextHoweverTheMessageArrives(t *testing.T) {
