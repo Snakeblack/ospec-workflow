@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Evitar la matriz duplicada de Validate Harness tras integrar una PR idéntica (reuse-validated-merge-tree)
+
 ## [2.235.10] - 2026-12-27
 
 ### Fixed

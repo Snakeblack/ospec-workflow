@@ -1,0 +1,257 @@
+{
+  "schema": "idd-state/v1",
+  "change": "reuse-validated-merge-tree",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo la fricción de CI duplicada en Validate Harness al pasar de PR a main, cambio reuse-validated-merge-tree. El usuario pausa la cola antes de PR7, no cambies su orden. En #750 PR run 52162431213 head_sha corresponde al segundo padre del merge 08857e7c, pull_requests vacío tras merge. Push 52163493693 repite matriz. Reducir latencia en entregas seriales del propio repo. Mantener matriz completa de PR, cobertura, validación de main para cada SHA, Build ospec-hooks, espera y garantías de Marketplace. Reutiliza solo evidencia fiable inequívoca de éxito completo del mismo workflow y repo para el árbol y ambos padres exactos realmente probados, nunca solo head_sha, etiqueta o artefacto no fiable. Ante duda, permisos ausentes, cambio de controles, contexto incompatible o error ejecuta la batería normal. Pruebas positivas y negativas. Limita la solución a CI, tests y docs cuando sea viable. No toques plugin ni permisos de escritura ni lances workflows externos. No adelantes las fricciones de autorización. Conserva exclusiones Git globales. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. Si falla la sonda de stdin de un worker, la sesión que lo lanzó debe ejecutar ospec check con permisos del host. Para que el último cierre pueda acreditar el árbol Git, ejecuta ospec close con permisos del host. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T20:12:15.662Z",
+    "kind": "bug",
+    "summary": "Evitar la matriz duplicada de Validate Harness tras integrar una PR idéntica",
+    "acceptance": "Cada PR mantiene matriz y cobertura completas. Cada push a main solo las reutiliza con prueba inequívoca del éxito para el mismo árbol y padres. Toda duda activa la batería."
+  },
+  "facts": {
+    "basis": "El usuario exige identidad exacta y batería completa en cualquier otro caso. Los eventos y los consumidores ya están definidos."
+  },
+  "plan": {
+    "paths": [
+      ".github/reuse-validation.js",
+      ".github/workflows/validate-harness.yml",
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/ci/reuse-validation.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "En 08857e7c Git confirma árbol bd954fd0 y padres fc0da658 y af30625b. Validate Harness dispara ocho jobs y coverage en ambos eventos sin comparar evidencia. Marketplace ya espera ambos workflows por SHA y no precisa cambios.",
+      "Vincular la ejecución PR a github.sha sintético mediante metadatos de Actions controlados por el workflow, resolver el commit en GitHub y contrastar árbol y padres en orden. Verificar controles sin cambios, identidad y éxito de todos los jobs. Evitar confiar en datos producidos por código de PR.",
+      "En 08857e7c, 20 de 20 merges recientes por primer padre tienen el árbol de su segundo padre y 19 conservan los controles de CI. Son candidatos, no pruebas. El push 52163493693 repitió la matriz de 52162431213. La lista pull_requests de ese run quedó vacía al integrar la PR #750.",
+      "Limitar la reutilización al push ordinario de una PR local integrada en main, con una única ejecución de PR y un solo intento. Comprobar el checkout de cada partición y de cobertura antes de ejecutar código del repositorio. Leer los pasos de Actions y el objeto Git del merge sintético. Si cambia un control, no ejecutar el comparador del nuevo árbol."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1834
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1834
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1834
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: .github/reuse-validation.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1834
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T20:23:08.784Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/ci/reuse-validation.test.js": "sha256:4fec64e10873e15a81cad1368a58cf5415d7886aef0b4dc35e4e64cdd84a543a"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T20:28:26.833Z",
+      "detail": {
+        "tree": "sha256:c87bdaa023c8974f26cc669ec1238d0c47a86f740c24ba68c94f322da686c136",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T20:28:41.232Z",
+      "detail": {
+        "run": "run-8",
+        "tree": "sha256:e4e08528d6309fdff8876f5ccca355d8cf67f491d5fcea852cad88f122581545",
+        "plan": "GITHUB_OUTPUT solo comunica el resultado entre jobs de esta ejecución. Las ejecuciones antiguas sin Verify y el primer push sin comparador anterior mantienen la matriz y cobertura completas. Revertir el workflow restaura la matriz incondicional sin migrar datos."
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T20:28:50.025Z"
+    }
+  ],
+  "base": "08857e7c3533071b221eca56b9dfd0876bdbcd6b",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/ci/reuse-validation.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:8a2c3a3e488cb2e91a1edb55d77d148bbea7bbbaf8feae71b0a6d9d118946c48",
+      "recorded_at": "2026-12-27T20:17:21.256Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node scripts/ci/reuse-validation.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:68474ebf8e6c1b86377bd4d8cf725a1f9a6609de7d1cf9d107d14dbac51e73bf",
+      "tree": "sha256:8a2c3a3e488cb2e91a1edb55d77d148bbea7bbbaf8feae71b0a6d9d118946c48",
+      "recorded_at": "2026-12-27T20:17:50.772Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node scripts/ci/reuse-validation.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:99c12f312222288ec522999933227ed373718eb2d54b4fad7c263486fc17e4e6",
+      "tree": "sha256:e4e08528d6309fdff8876f5ccca355d8cf67f491d5fcea852cad88f122581545",
+      "recorded_at": "2026-12-27T20:23:08.784Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "08857e7c3533071b221eca56b9dfd0876bdbcd6b",
+      "mount": "sha256:4fec64e10873e15a81cad1368a58cf5415d7886aef0b4dc35e4e64cdd84a543a",
+      "load_error": true,
+      "command": "bash -o pipefail -c 'node scripts/ci/reuse-validation.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:afb5c38f65700153018db5b0c0319146399b307c967961a895677758a38a90c8",
+      "tree": "sha256:e4e08528d6309fdff8876f5ccca355d8cf67f491d5fcea852cad88f122581545",
+      "recorded_at": "2026-12-27T20:23:08.784Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "08857e7c3533071b221eca56b9dfd0876bdbcd6b",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -o pipefail -c 'node scripts/ci/reuse-validation.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:6850b75b6c152cff5ea78bc2abef18bc3bb8d31b5074569b95c3083fede3f90e",
+      "tree": "sha256:e4e08528d6309fdff8876f5ccca355d8cf67f491d5fcea852cad88f122581545",
+      "recorded_at": "2026-12-27T20:23:08.784Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "name": "test",
+      "base": "08857e7c3533071b221eca56b9dfd0876bdbcd6b",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9d70731707d2a0c45a1a7ba459101a87b45226ee283c6f034f340321cb9f1778",
+      "tree": "sha256:e4e08528d6309fdff8876f5ccca355d8cf67f491d5fcea852cad88f122581545",
+      "recorded_at": "2026-12-27T20:23:08.784Z",
+      "tests": 5869,
+      "tests_passed": 5858,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1de5eb46a91255e21b487f05ac1144eadaa63a82be30c90d7f1614d7fe0b5702",
+      "tree": "sha256:c87bdaa023c8974f26cc669ec1238d0c47a86f740c24ba68c94f322da686c136",
+      "recorded_at": "2026-12-27T20:28:26.833Z",
+      "tests": 5873,
+      "tests_passed": 5862,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-8",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ci/reuse-validation.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2b65c861a0a3a162df09c775bf8133aa91ec1fb096cd71f534c55b9d26553714",
+      "tree": "sha256:e4e08528d6309fdff8876f5ccca355d8cf67f491d5fcea852cad88f122581545",
+      "recorded_at": "2026-12-27T20:28:41.232Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "ci(harness): reutilizar la validación del árbol integrado",
+    "body": "Evita repetir la matriz en main cuando Actions acredita el mismo árbol y ambos padres en toda la PR. Ante cualquier duda se ejecutan la matriz y la cobertura completas."
+  },
+  "closed_at": "2026-12-27T20:28:50.025Z"
+}
