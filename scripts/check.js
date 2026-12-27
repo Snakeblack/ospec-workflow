@@ -362,6 +362,10 @@ function main(deps = {}) {
   try {
     const probeOnly = argv.includes("--probe-stdin");
     if (probeOnly && argv.length !== 1) throw new Error("--probe-stdin must run alone");
+    const parity = argv.includes("--bun-parity");
+    if (parity && (isStaged || argv.includes("--release") || parseShard(argv))) {
+      throw new Error("--bun-parity requires the full unsharded check");
+    }
     if (!isStaged && proc.platform === "linux") probeStdin(deps.spawnSync);
     if (probeOnly) return;
     if (isStaged) {
@@ -397,6 +401,7 @@ function main(deps = {}) {
     const label = `Native Node tests${suffix}`;
     const serial = shard ? serialTests.filter((_, at) => at % shard.total === shard.index - 1) : serialTests;
     const options = shard ? [`--test-shard=${shard.index}/${shard.total}`] : [];
+    if (parity) options.push("--test-reporter=./scripts/bun-tests.js", "--test-reporter-destination=stdout");
     const observe = argv.includes("--platform-report") && require("./ci/platform-coverage.js").observer(shard);
     const counts = runNodePhases({ label: "Native Node tests", suffix, options, parallel, serial }, { ...deps, observe });
     if (shard && shard.index !== 1) {

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Acelerar las pruebas locales y de CI con Bun (bun-test-runner)
+
 ## [2.236.0] - 2026-12-27
 
 ### Added

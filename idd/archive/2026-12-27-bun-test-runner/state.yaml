@@ -1,0 +1,260 @@
+{
+  "schema": "idd-state/v1",
+  "change": "bun-test-runner",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa bun-test-runner. Usuario quiere usar Bun para todo lo posible, pruebas incluida CI, para reducir tiempos de ospec auto y fricciones. Haz efectivo el uso local y en GitHub Actions de bun test 1.5.0 con una selección amplia de archivos reales compatibles, prioriza reducción medible, no solo documentación o benchmark. La evaluación E1.205 y las sondas actuales prueban que sustituir node --test ciegamente pierde TAP y casos. Bun en /var/tmp/ospec-bun.dsqxG1/node_modules/@oven/bun-linux-x64/bin/bun, comparativa temporal en /var/tmp/ospec-bun.dsqxG1/bench por ruta runner estado segundos y reportes por archivo .xml .node .bun (rutas con barras sustituidas por guión bajo, copia y HOME aislados, no incluir temporales en git). Selección explícita ./, --isolate, --parallel y reporte JUnit disponibles. Acción oven-sh/setup-bun v2 verificada 0c5077e51419868618aeaa5fe8019c62421857d6. Mantén Node donde hay incompatibilidad o dependencia y como ruta sin Bun, preserva batería completa de cada PR y evidencia de ospec check, cobertura por sistema, selección sin omisiones ni degradación, fallos de Bun nunca ocultos. Prioriza usar Bun en bucle local de iteración y CI en paralelo sin alargar la ruta crítica. No añadas un segundo trabajo duplicado sin valor, mide antes y después y documenta límites y uso. No tocar instalación local ni plugin ni hooks activos, no adelantar PR7. No eliminar controles ni cambiar idd/config.yaml. Presupuesto 400 líneas revisables incluidas pruebas y docs. Usa TMPDIR=/var/tmp, bin/ospec del repo, conserva exclusiones Git globales. La sesión conductora ejecuta ospec check con permisos del host si falla la sonda de worker y cierra con permisos del host. Conductor hace commit, sesión principal gestiona PR y publicación. No modifiques versiones, no publiques.",
+    "requested_at": "2026-12-27T22:40:23.232Z",
+    "kind": "feature",
+    "summary": "Acelerar las pruebas locales y de CI con Bun",
+    "acceptance": "Bun 1.5.0 ejecuta una selección medida sin perder casos, fallos ni cobertura de Node en local y CI."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "bun test 1.5.0"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "selección sin omisiones ni degradación"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "¿Qué conservar del informe de paridad de Bun al terminar la ejecución?"
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "documenta límites y uso"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "fallos de Bun nunca ocultos"
+        }
+      },
+      {
+        "category": "scope",
+        "question": "¿Qué hacer con una versión local distinta de 1.5.0?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      ".github/workflows/validate-harness.yml",
+      "CONTRIBUTING.md",
+      "scripts/bun-tests.js",
+      "scripts/bun-tests.test.js",
+      "scripts/check.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La sonda de 170 archivos con Bun 1.5.0 y --isolate pasó 2587 casos en 3,39 s. --parallel se bloqueó en el aislamiento Linux. Usar grupos acotados de pruebas breves para iterar en Linux x64 y excluir las dependientes de plazos, procesos y plataforma. Mantener el control completo con Node.",
+      "En Ubuntu, contrastar en paralelo archivos y nombres de casos de JUnit con los eventos de la fase paralela de Node en el mismo trabajo. Mantener ambos informes TAP, los totales y la cobertura por sistema. El ejecutor local solo recurre a Node antes de probar, nunca tras un fallo de Bun."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1842
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1844
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/check.js imports scripts/ci/platform-coverage.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1847
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué hacer con una versión local distinta de 1.5.0?",
+          "options": [
+            {
+              "label": "Usar Node con aviso",
+              "why": "conserva la batería en entornos sin la versión validada"
+            },
+            {
+              "label": "Parar",
+              "why": "exige corregir la versión antes de probar"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1842,
+      "recommendations": [
+        {
+          "question": "¿Qué hacer con una versión local distinta de 1.5.0?",
+          "answer": "Usar Node con aviso: conserva la batería en entornos sin la versión validada"
+        }
+      ],
+      "answer": "¿Qué hacer con una versión local distinta de 1.5.0? → Usar Node con aviso: conserva la batería en entornos sin la versión validada",
+      "source": "delegated",
+      "run": "auto-20261227-223947",
+      "resolved_at": "2026-12-27T22:40:33.111Z",
+      "resolved_turn": 1844
+    },
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "reason": "persistent data: scripts/check.js imports scripts/ci/platform-coverage.js, which uses writeFile: a feature with a public contract, persistent data or a security boundary asks at least one category",
+      "questions": [
+        "¿Qué conservar del informe de paridad de Bun al terminar la ejecución?"
+      ],
+      "options": [
+        {
+          "question": "¿Qué conservar del informe de paridad de Bun al terminar la ejecución?",
+          "options": [
+            {
+              "label": "Solo el resultado en el log",
+              "why": "elimina el JUnit temporal y conserva intactos los artefactos de cobertura por sistema"
+            },
+            {
+              "label": "Guardar también el JUnit en CI",
+              "why": "permite inspeccionar cada caso después a cambio de un artefacto adicional"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué hacer con una versión local distinta de 1.5.0?",
+          "options": [
+            {
+              "label": "Usar Node con aviso",
+              "why": "conserva la batería en entornos sin la versión validada"
+            },
+            {
+              "label": "Parar",
+              "why": "exige corregir la versión antes de probar"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1847,
+      "recommendations": [
+        {
+          "question": "¿Qué conservar del informe de paridad de Bun al terminar la ejecución?",
+          "answer": "Solo el resultado en el log: elimina el JUnit temporal y conserva intactos los artefactos de cobertura por sistema"
+        }
+      ],
+      "answer": "¿Qué conservar del informe de paridad de Bun al terminar la ejecución? → Solo el resultado en el log: elimina el JUnit temporal y conserva intactos los artefactos de cobertura por sistema",
+      "source": "delegated",
+      "run": "auto-20261227-223947",
+      "resolved_at": "2026-12-27T22:57:31.347Z",
+      "resolved_turn": 1849
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T22:56:45.437Z",
+      "detail": {
+        "tree": "sha256:39ffe24738d929a5a72447514473667782ba9db6abd10f6116092956a78e009d",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T22:57:50.491Z",
+      "detail": {
+        "run": "run-2",
+        "tree": "sha256:0fed948389f6ad250b2ee3fc5874d28bf54829618e20792e52eebd5ea6ffeba6",
+        "plan": "Conservar el formato y los consumidores de los artefactos de plataforma. Node sigue emitiendo TAP y los totales de ambas fases. Bun compara casos con JUnit temporal y solo deja el resultado en el log. Revertir retirando --bun-parity y su paso de preparación sin migrar archivos."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T22:57:57.968Z"
+    }
+  ],
+  "base": "e3a127fafaf40d033272e7d4d8c1efa52dc5212e",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:991043566a81fd106c76238f1a63fe6a5608a3f6a7b247f20dcd516729975a55",
+      "tree": "sha256:39ffe24738d929a5a72447514473667782ba9db6abd10f6116092956a78e009d",
+      "recorded_at": "2026-12-27T22:56:45.437Z",
+      "tests": 5880,
+      "tests_passed": 5869,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ci/platform-coverage.test.js scripts/bun-tests.test.js scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eb0ed9d43a913228472b74684099ff25c9a8eac1256d48a7926b593e29445034",
+      "tree": "sha256:0fed948389f6ad250b2ee3fc5874d28bf54829618e20792e52eebd5ea6ffeba6",
+      "recorded_at": "2026-12-27T22:57:50.491Z",
+      "tests": 53,
+      "tests_passed": 53,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(tests): ejecutar la selección rápida con Bun y comprobar su paridad en CI",
+    "body": "Contrastar los casos por archivo en Ubuntu y conservar la batería completa y sus informes en Node."
+  },
+  "closed_at": "2026-12-27T22:57:57.968Z"
+}

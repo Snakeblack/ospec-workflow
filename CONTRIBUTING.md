@@ -45,6 +45,30 @@ the time of its shard: split it by area into `<name>.<area>.test.js` beside
 the module, as `scripts/ospec.<area>.test.js` does. The pre-commit runs those
 files whenever `<name>.js` changes.
 
+For a quick local iteration on Linux x64, put Bun 1.5.0 on `PATH` and run
+`node scripts/bun-tests.js`. It runs the measured selection in up to eight
+groups with file isolation. To narrow it, pass exact paths such as
+`scripts/lib/idd-check.test.js scripts/lib/idd-facts.test.js`. Unknown paths
+and duplicates fail. With another platform or Bun version, or without Bun,
+the command warns and runs the same files with Node. Use `--node` before
+the paths to force that baseline. A failed Bun run stays failed.
+
+On Linux x64 with 16 logical CPUs, the median for 152 files was 871 ms
+with Node 22.24.0 and 356 ms with Bun 1.5.0. Time both commands with
+`TMPDIR=/var/tmp`, capturing output, warming each once and alternating
+their order over ten pairs. The sandbox grouped Node results by file.
+A separate comparison of individual names matched all 2,373 cases.
+These times cover only the selection.
+
+Keep using `node scripts/check.js` for the full gate. Validate Harness on
+Ubuntu requires Bun 1.5.0 and adds `--bun-parity` to that command. One Bun
+process runs alongside the parallel Node phase. Its JUnit files and case
+names must match Node's passing cases exactly, without skips. Node still
+supplies both TAP reports, platform coverage and all check totals.
+When changing the selection, verify counts with `node --test <file>` and
+update the `name:count` entries in `scripts/bun-tests.js`. Keep tests with
+deadlines, shared fixtures or runtime dependencies on Node.
+
 The Validate Harness `coverage` job combines the eight `platform-*` artifacts.
 Its summary links each case to its job and shows the OS, architecture, target,
 result and skip reason. Look for `simulated` for generated adapters and `cli-*`

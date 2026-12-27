@@ -95,6 +95,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: Setup Bun for test parity
+        if: runner.os == 'Linux'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+
       # A test that installs from the checkout compiles ospec-hooks, which is
       # not committed: the cached build makes that compilation incremental.
       - name: Setup Go
@@ -134,7 +140,7 @@ jobs:
       - name: Run validation harness
         env:
           COVERAGE_JOB: ${{ job.check_run_id }}
-        run: node scripts/check.js --platform-report ${{ matrix.shard && format('--shard {0}', matrix.shard) || '' }}
+        run: node scripts/check.js --platform-report ${{ runner.os == 'Linux' && '--bun-parity' || format('--shard {0}', matrix.shard) }}
 
       # Run once per OS, after the harness so Codex cannot affect its CLI detection.
       - name: Codex marketplace smoke test
