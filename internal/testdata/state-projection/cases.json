@@ -11,6 +11,20 @@
     "skill_resolution": "injected"
   },
   "cases": [
+    {"name": "signo", "input": "change: x\nstatus: planning\nrevision: +1\nphases:\n  design:\n    status: pending\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "cero negativo", "input": "change: x\nstatus: planning\nrevision: -0\nphases:\n  design:\n    status: pending\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "veinte dígitos", "input": "change: x\nstatus: planning\nrevision: 12345678901234567890\nphases:\n  design:\n    status: pending\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "incremento inexacto", "input": "change: x\nstatus: planning\nrevision: 9007199254740991\nphases:\n  design:\n    status: pending\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "revisión repetida", "input": "change: x\nstatus: planning\nrevision: 1\nrevision : 2\nphases:\n  design:\n    status: pending\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "fase repetida", "input": "change: x\nstatus: planning\nrevision: 1\nphases:\n  design:\n    summary: anterior\n  design:\n    status: pending\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "fase con espacios", "input": "change: x\nstatus: planning\nrevision: 1\nphases:\n  de sign:\n    status: pending\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "campo repetido", "input": "change: x\nstatus: planning\nrevision: 1\nphases:\n  design:\n    status: done\n    status: pending\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "secuencia en fase", "input": "change: x\nstatus: planning\nrevision: 1\nphases:\n  design:\n    - item\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "secuencia con clave", "input": "change: x\nstatus: planning\nrevision: 1\nphases:\n  design:\n    - status: done\n", "status": "planning", "outcome": "malformed-state"},
+    {"name": "salto escapado", "input": "change: x\nstatus: \"planning\\nrevision: 2\"\nrevision: 1\nphases:\n  design:\n    status: pending\n", "status": "planning\\nrevision: 2", "outcome": "malformed-state"},
+    {"name": "escape JSON", "input": "change: x\nstatus: planning\nrevision: \"\\u0031\"\nphases:\n  design:\n    status: pending\n", "status": "planning", "outcome": "advanced", "output": "change: x\nstatus: planning\nlast_updated: <now>\nrevision: 2\nphases:\n  design:\n    status: done\n    summary: \"Designed stateless JWT auth.\"\n    last_payload_hash: \"b3a6d8f2428d7094df04f5983c7d569c85d7fcae796c82f1c68bd6445823e08b\""},
+    {"name": "último incremento exacto", "input": "change: x\nstatus: planning\nrevision: 9007199254740990\nphases:\n  design:\n    status: pending\n", "status": "planning", "outcome": "advanced", "output": "change: x\nstatus: planning\nlast_updated: <now>\nrevision: 9007199254740991\nphases:\n  design:\n    status: done\n    summary: \"Designed stateless JWT auth.\"\n    last_payload_hash: \"b3a6d8f2428d7094df04f5983c7d569c85d7fcae796c82f1c68bd6445823e08b\""},
+
     {
       "name": "a plain state projects",
       "input": "change: x\nstatus: planning\nrevision: 1\nphases:\n  design:\n    status: pending\n",

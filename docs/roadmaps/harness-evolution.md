@@ -115,15 +115,24 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · **PR5 · Paridad de hooks entre Node y Go**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **PR5 (2/4) · SubagentStop y recibos**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
 Los lotes PR5–PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
 
+**PR5 · Diagnóstico previo al reparto en cuatro entregas** · Reproducción del 27 de diciembre sobre `a5260999` (PR5a de octubre y nota YAML del 11 de noviembre). Se compararon los procesos Node y Go en Linux y el lanzador con binario presente, en espacios aislados y con entradas sintéticas. Esto prueba el despacho local, no la emisión del evento por el host.
+
+- **SessionStart y PreToolUse.** Con `angular` y un dominio `hooks` derivado (Git simulado con el mismo fichero modificado y preparado), solo Node devuelve `capabilities` y `specDrift` y avisa al hacer commit. Go sigue ejecutando Git sin fijar el directorio en `gitstate.go` y limpia el cwd sin validarlo en `sessionstart.go`. El wrapper de Codex devuelve `{}` para la petición de aprobación de la fixture `pre-tool-use-ask.json`. Con `command` como lista, Go pide aprobación y Node guarda silencio. Hay que preservar las restricciones de cada host.
+- **PreCompact.** Con propuesta y tareas completas en lite, Go informa `unknown` y Node `apply`. En standard con diseño pendiente y `current_phase: verify`, Go informa `verify` y Node `design`. Ambos conservan la pregunta de un bloqueo con `id` y `question`.
+- **SubagentStop.** Claude y Codex eligen Node y dejan un único recibo por resultado de prueba de revisión. Mantener ese productor. En Go directo, veinte `Ⱥ` antes de `skill_resolution` provocan pánico, los nulos producen `<nil>` o impiden resolver el resultado y un `output` heredado tras un `result` sin sobre modifica el estado que Node deja intacto. Ambos priorizan el mensaje final. Ninguno duplicó `phases: # comentario` al proyectar. Con una letra y 170 emojis, el reductor Node corta a 79 emojis y U+FFFD frente a 159 emojis en Go.
+- **Proyección YAML.** Los lectores de `ospec-state.js` y `phase-completion-reducer.go` discrepan en los cinco casos. Solo Go admite `+1`, rechaza `12345678901234567890` donde Node redondea, reconoce la fase `a b`, decodifica `"x\u0061"` y rechaza `- item` directamente bajo una fase. Al repetir la fase, Node conserva el estado anterior y Go lo pierde. La primera entrega, `hook-event-parity`, cubre esos casos en `internal/testdata/state-projection/cases.json`. Los dos proyectores decodifican escapes JSON y dejan intacto el fichero ante claves repetidas en la raíz, fases o campos de fase, nombres de fase con espacios, secuencias directas o revisiones sin incremento exacto. Solo se admiten dígitos decimales en la revisión.
+
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| **PR5** | P1 | `hooks` `paridad` | Contrastar Node y Go en eventos, recibos y lectura del estado antes de E1.52. |
+| **PR5 (2/4)** | P1 | `hooks` `paridad` | SubagentStop, Unicode, recepción de resultados y recibos por host. |
+| **PR5 (3/4)** | P1 | `hooks` `paridad` | PreCompact y avisos de PreToolUse, con el lanzador de Codex. |
+| **PR5 (4/4)** | P1 | `hooks` `paridad` | SessionStart, directorio de Git y deriva de especificaciones al hacer commit. |
 | **PR6** | P2 | `instalación` `configuración` | Revisar rutas de VS Code, fusión de ajustes, manifiestos y escrituras concurrentes. |
 | **PR7** | P2 | `skills` `entrega` | Revalidar las instrucciones de entrega, PR y aprobación de checks tras E1.136. |
 | **PR8** | P3 | `pruebas` `mantenimiento` | Revisar duplicación, código sin uso y coste de las pruebas y sus datos de referencia. |

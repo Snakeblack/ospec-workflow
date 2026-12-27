@@ -592,6 +592,8 @@ func parsePhaseCompletionState(content string) (phaseCompletionState, error) {
 		return state, err
 	}
 	section, phase := "", ""
+	rootKeys := map[string]bool{}
+	fields := map[string]bool{}
 	seenChange, seenStatus, seenPhases := false, false, false
 	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
 	continuation, _ := yamllite.ScanScalarContinuations(lines)
@@ -607,22 +609,24 @@ func parsePhaseCompletionState(content string) (phaseCompletionState, error) {
 		if indent == 0 {
 			section, phase = "", ""
 			key, value, ok := yamlKeyValue(trimmed)
-			if !ok || key == "" {
-				return state, fmt.Errorf("state YAML line %d is not a top-level mapping", lineNumber+1)
+			if !ok || key == "" || rootKeys[key] || strings.HasPrefix(trimmed, "- ") {
+				return state, fmt.Errorf("state YAML line %d is not a unique top-level mapping", lineNumber+1)
 			}
+			rootKeys[key] = true
 			scalar := oneLineScalar(lines, lineNumber, value, continuation)
 			switch key {
 			case "change":
 				seenChange = scalar != ""
 			case "status":
 				state.Status = scalar
-				seenStatus = state.Status != ""
+				seenStatus = state.Status != "" && !strings.ContainsAny(state.Status, "\r\n")
 			case "revision":
-				revision, err := strconv.Atoi(scalar)
-				if err != nil || revision < 0 {
+				revision, err := strconv.ParseUint(scalar, 10, 53)
+				// El siguiente valor debe ser exacto también en Node.
+				if err != nil || revision == 1<<53-1 || revision >= math.MaxInt {
 					return state, fmt.Errorf("state YAML line %d has an invalid revision", lineNumber+1)
 				}
-				state.Revision = revision
+				state.Revision = int(revision)
 			case "phases":
 				// Nothing on the line, a comment or an empty quoted scalar
 				// included, since the writer looks for `phases:` alone.
@@ -635,19 +639,23 @@ func parsePhaseCompletionState(content string) (phaseCompletionState, error) {
 			}
 			continue
 		}
-		if section == "phases" && indent == 2 && strings.HasSuffix(trimmed, ":") {
-			phase = strings.TrimSuffix(trimmed, ":")
-			if phase == "" {
-				return state, fmt.Errorf("state YAML line %d has an empty phase key", lineNumber+1)
+		if section == "phases" && indent == 2 {
+			key, value, ok := yamlKeyValue(trimmed)
+			_, repeated := state.Phases[key]
+			if !ok || key == "" || value != "" || trimmed != key+":" || strings.Contains(key, " ") || repeated {
+				return state, fmt.Errorf("state YAML line %d has an invalid or repeated phase", lineNumber+1)
 			}
+			phase = key
+			fields = map[string]bool{}
 			state.Phases[phase] = phaseProjectionState{}
 			continue
 		}
-		if section == "phases" && phase != "" && indent == 4 {
+		if section == "phases" && indent == 4 {
 			key, value, ok := yamlKeyValue(trimmed)
-			if !ok || key == "" {
-				return state, fmt.Errorf("state YAML line %d is not a phase mapping", lineNumber+1)
+			if phase == "" || !ok || key == "" || fields[key] || strings.HasPrefix(trimmed, "- ") {
+				return state, fmt.Errorf("state YAML line %d is not a unique phase mapping", lineNumber+1)
 			}
+			fields[key] = true
 			entry := state.Phases[phase]
 			scalar := oneLineScalar(lines, lineNumber, value, continuation)
 			switch key {

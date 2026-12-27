@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Corregir divergencias entre los hooks Node y Go y sus lectores de estado (hook-event-parity)
+
 ## [2.235.1] - 2026-12-27
 
 ### Fixed
