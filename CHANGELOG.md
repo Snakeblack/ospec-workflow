@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.236.0] - 2026-12-27
+
 ### Added
-- Agrupar la consulta opcional de delegación en auto (auto-delegation-consent)
+- Al preparar un lote de `ospec auto`, la sesión puede consultar de una vez si el proveedor puede recibir código y contexto para los roles previstos. Cada tarea recibe solo la parte pertinente de la respuesta. Los permisos del host y las decisiones de IDD se mantienen independientes (auto-delegation-consent).
 
 ### Fixed
-- Evitar la matriz duplicada de Validate Harness tras integrar una PR idéntica (reuse-validated-merge-tree)
+- Validate Harness puede reutilizar en main las pruebas de la PR cuando coinciden el árbol y ambos padres del merge y se acredita el éxito de la matriz y la cobertura. Si cambia un control o faltan datos, ejecuta la matriz completa (reuse-validated-merge-tree).
+
+**Verificación directa**: `node scripts/check.js` (5862 tests pasando, 0 fallos y 11 omitidos).
 
 ## [2.235.10] - 2026-12-27
 
