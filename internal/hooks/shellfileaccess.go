@@ -27,6 +27,10 @@ func shellTokens(command string) []shellToken {
 // shellTokensWith also returns, with emptyWords, a quoted empty word
 // (`grep ” file`) as a word.
 func shellTokensWith(command string, emptyWords bool) []shellToken {
+	return tokenizeShell(command, emptyWords, false)
+}
+
+func tokenizeShell(command string, emptyWords, groups bool) []shellToken {
 	type token = shellToken
 	var tokens []token
 	var word []rune
@@ -111,13 +115,18 @@ func shellTokensWith(command string, emptyWords bool) []shellToken {
 		}
 		// A backslash before a line break continues the line: both go.
 		if quote != '\'' && ch == '\\' && i+1 < len(chars) && (chars[i+1] == '\n' || (chars[i+1] == '\r' && i+2 < len(chars) && chars[i+2] == '\n')) {
+			startBreak := i
 			i++
 			if chars[i] == '\r' {
 				i++
 			}
+			if last := len(tokens) - 1; groups && last >= 0 && tokens[last].operator && tokens[last].end == startBreak {
+				tokens[last].end = i + 1
+			}
 			continue
 		}
-		if quote != '\'' && (ch == '`' || (ch == '\\' && i+1 < len(chars) && strings.ContainsRune(" \t\r\n\"';&|<>\\`", chars[i+1]))) {
+		escapedGroup := groups && quote == 0 && i+1 < len(chars) && strings.ContainsRune("()", chars[i+1])
+		if quote != '\'' && (ch == '`' || (ch == '\\' && i+1 < len(chars) && (escapedGroup || strings.ContainsRune(" \t\r\n\"';&|<>\\`", chars[i+1])))) {
 			if start < 0 {
 				start = i
 			}
@@ -126,6 +135,12 @@ func shellTokensWith(command string, emptyWords bool) []shellToken {
 			if i < len(chars) {
 				word = append(word, chars[i])
 			}
+			continue
+		}
+		// Only the attribution parser consumes subshell delimiters as operators.
+		if groups && quote == 0 && substDepth == 0 && (ch == ')' || (ch == '(' && !(i > 0 && strings.ContainsRune("$<>", chars[i-1])))) {
+			flush(false, i)
+			tokens = append(tokens, token{value: string(ch), operator: true, pos: i, end: i + 1})
 			continue
 		}
 		if quote == 0 && strings.ContainsRune(" \t\r\n;&|<>", ch) {

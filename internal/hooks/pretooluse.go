@@ -147,6 +147,7 @@ type messageTarget struct {
 // and what feeds its stdin: its `<` files, a heredoc or here-string, or the
 // command piped into it.
 type pipedCommand struct {
+	source    *stdinSource // Resolved in the enclosing shell or group.
 	program   string
 	args      []shellToken
 	cwd       string
@@ -159,6 +160,9 @@ type pipedCommand struct {
 // redirections read, whether a heredoc or a here-string feeds it, and whether
 // a pipe (`|` or `|&`, also broken by a line) feeds it the previous one.
 type segment struct {
+	group         string
+	body          []*segment
+	discard       bool
 	words, inputs []shellToken
 	stdinText     bool
 	piped         bool
@@ -170,15 +174,41 @@ type segment struct {
 // redirection, and a word of digits right before one is its descriptor, not an
 // operand.
 func commandSegments(tokens []shellToken) []*segment {
+	return splitSegments(tokens, false)
+}
+
+func splitSegments(tokens []shellToken, groups bool) []*segment {
 	var segments []*segment
+	var parents [][]*segment
 	var current *segment
 	between := ""
 	redirect := ""
 	descriptor := ""
 	for i := 0; i < len(tokens); i++ {
 		tok := tokens[i]
+		brace := groups && redirect == "" && tok.end == tok.pos+1
+		if brace && current != nil && (tok.value == "{" || tok.value == "}") {
+			_, _, hasProgram := simpleCommand(current.words)
+			brace = tok.value == "{" && current.group == "" && !hasProgram
+		}
+		if len(parents) > 0 && ((tok.operator && tok.value == ")") || (brace && tok.value == "}")) {
+			children := segments
+			segments = parents[len(parents)-1]
+			parents = parents[:len(parents)-1]
+			current = segments[len(segments)-1] // Redirections after the close apply to the group.
+			current.body = children
+			between = ""
+			continue
+		}
+		if (tok.operator && tok.value == "(") || (brace && tok.value == "{") {
+			pipe := strings.ReplaceAll(between, "\n", "")
+			parents = append(parents, append(segments, &segment{group: tok.value, piped: pipe == "|" || pipe == "|&"}))
+			segments, current, between = nil, nil, ""
+			continue
+		}
 		if tok.operator {
 			switch {
+			case redirect == "<" && tok.value == ">" && tokens[i-1].end == tok.pos:
 			case (tok.value == "&" && redirect != "") || (tok.value == "|" && redirect == ">"):
 			case tok.value == "&" && i+1 < len(tokens) && tokens[i+1].operator && tokens[i+1].value == ">":
 				redirect = ">"
@@ -190,7 +220,7 @@ func commandSegments(tokens []shellToken) []*segment {
 			default:
 				if redirect == "" {
 					descriptor = ""
-					if current != nil && len(current.words) > 0 && digitsRE.MatchString(current.words[len(current.words)-1].value) {
+					if current != nil && len(current.words) > 0 && tokens[i-1].descriptor && digitsRE.MatchString(current.words[len(current.words)-1].value) {
 						descriptor = current.words[len(current.words)-1].value
 						current.words = current.words[:len(current.words)-1]
 					}
@@ -206,16 +236,27 @@ func commandSegments(tokens []shellToken) []*segment {
 			between = ""
 		}
 		// `N<` with another descriptor than 0 is not stdin.
+		stdin := strings.TrimLeft(descriptor, "0") == ""
 		switch {
 		case redirect == "":
 			current.words = append(current.words, tok)
-		case redirect == "<" && (descriptor == "" || descriptor == "0"):
+		case stdin && redirect == "<":
 			current.inputs = append(current.inputs, tok)
-		case strings.HasPrefix(redirect, "<<"):
+		case stdin && strings.HasPrefix(redirect, "<<"):
 			current.stdinText = true
+		case redirect == ">" && (descriptor == "" || strings.TrimLeft(descriptor, "0") == "1"):
+			current.discard = tok.literal && tok.value == "/dev/null"
 		}
 		redirect = ""
 		descriptor = ""
+	}
+	for i := len(parents) - 1; i >= 0; i-- {
+		parent := parents[i]
+		parent[len(parent)-1].body = segments
+		segments = parent
+	}
+	if groups {
+		return segments
 	}
 	for _, seg := range segments {
 		if n := len(seg.words); n > 0 && !strings.Contains(seg.words[n-1].value, "(") && strings.HasSuffix(seg.words[n-1].value, ")") {
@@ -262,6 +303,9 @@ func stdinOf(inputs []shellToken, stdinText bool, feeder *pipedCommand, base str
 // without them its own stdin; echo and printf their own text; any other
 // program cannot be read.
 func fedBy(feeder *pipedCommand) *stdinSource {
+	if feeder.source != nil {
+		return feeder.source
+	}
 	if printers[feeder.program] {
 		return &stdinSource{}
 	}
@@ -401,7 +445,7 @@ func changeDirectory(base, program string, args []shellToken) string {
 func shellScript(args []shellToken) (string, bool) {
 	for i := 0; i < len(args); i++ {
 		value := args[i].value
-		if value == "-o" || value == "+o" {
+		if value == "+o" || (shellOptionRE.MatchString(value) && strings.HasSuffix(value, "o") && !strings.Contains(value, "c")) {
 			i++
 			continue
 		}
@@ -409,6 +453,9 @@ func shellScript(args []shellToken) (string, bool) {
 			return "", false
 		}
 		if strings.Contains(value, "c") {
+			if i+1 < len(args) && args[i+1].value == "--" {
+				i++
+			}
 			if i+1 < len(args) {
 				return args[i+1].value, true
 			}
@@ -619,42 +666,46 @@ func checkCommitAttribution(command, workspace string) string {
 			workspace = wd
 		}
 	}
-	return attributionIn(command, workspace, 0)
+	return attributionIn(command, workspace, 0, nil)
 }
 
-func attributionIn(command, workspace string, depth int) string {
+func sourceFeeder(source *stdinSource) *pipedCommand {
+	if source == nil {
+		return nil
+	}
+	return &pipedCommand{source: source}
+}
+
+func attributionIn(command, workspace string, depth int, inherited *pipedCommand) string {
 	if !attributionPrefilterRE.MatchString(command) {
 		return ""
 	}
-	tokens := shellTokens(command)
-	type script struct{ text, cwd string }
+	tokens := tokenizeShell(command, false, true)
+	type script struct {
+		text, cwd string
+		input     *pipedCommand
+	}
 	var targets []messageTarget
 	var scripts []script
 	cwd := workspace
-	var previous *pipedCommand
-	for _, seg := range commandSegments(tokens) {
+	inspect := func(seg *segment, feeder *pipedCommand) *pipedCommand {
 		program, args, ok := simpleCommand(seg.words)
-		var feeder *pipedCommand
-		if seg.piped {
-			feeder = previous
-		}
 		// A piped segment always feeds something: one with no program feeds what cannot be read.
-		if ok {
-			previous = &pipedCommand{program, args, cwd, seg.inputs, seg.stdinText, feeder}
-		} else {
-			first := ""
+		if !ok || program == "" {
+			first := "?"
 			if len(seg.words) > 0 {
 				first = seg.words[0].value
 			}
-			previous = &pipedCommand{first, nil, cwd, seg.inputs, seg.stdinText, feeder}
-			continue
+			return &pipedCommand{program: first}
 		}
+		node := &pipedCommand{nil, program, args, cwd, seg.inputs, seg.stdinText, feeder}
 		switch {
 		case directoryCommands[program]:
 			cwd = changeDirectory(cwd, program, args)
 		case shellPrograms[program]:
 			if text, found := shellScript(args); found {
-				scripts = append(scripts, script{text, cwd})
+				input := stdinOf(seg.inputs, seg.stdinText, feeder, cwd)
+				scripts = append(scripts, script{text, cwd, sourceFeeder(input)})
 			}
 		default:
 			if target, found := messageCommand(program, args, cwd); found {
@@ -662,6 +713,56 @@ func attributionIn(command, workspace string, depth int) string {
 				targets = append(targets, target)
 			}
 		}
+		return node
+	}
+	// Only the last command of each pipeline contributes to a group's output.
+	var scan func([]*segment, *pipedCommand, int) *stdinSource
+	scan = func(segments []*segment, input *pipedCommand, level int) *stdinSource {
+		var previous *pipedCommand
+		output := &stdinSource{}
+		for i, seg := range segments {
+			feeder := input
+			if seg.piped {
+				feeder = previous
+			}
+			pipesOut := i+1 < len(segments) && segments[i+1].piped
+			if seg.group != "" {
+				if level >= 32 {
+					return nil
+				}
+				base := cwd
+				source := stdinOf(seg.inputs, seg.stdinText, feeder, cwd)
+				group := scan(seg.body, sourceFeeder(source), level+1)
+				if group == nil {
+					return nil
+				}
+				if seg.group == "(" || seg.piped || pipesOut {
+					cwd = base
+				}
+				previous = &pipedCommand{program: "}"}
+				if seg.group == "(" {
+					previous = sourceFeeder(group)
+				}
+			} else {
+				previous = inspect(seg, feeder)
+			}
+			if level > 0 && !pipesOut && !seg.discard && output.deny == "" {
+				part := fedBy(previous)
+				// Bound repeated reads of inherited input.
+				switch {
+				case part.deny != "":
+					output.deny = part.deny
+				case len(output.files)+len(part.files) > len(tokens):
+					output.deny = "(…)"
+				default:
+					output.files = append(output.files, part.files...)
+				}
+			}
+		}
+		return output
+	}
+	if scan(splitSegments(tokens, true), inherited, 0) == nil {
+		return unreadableStdinReason("(…)")
 	}
 	if len(targets) == 0 && len(scripts) == 0 && !messageCommandMentionRE.MatchString(command) {
 		return ""
@@ -690,7 +791,7 @@ func attributionIn(command, workspace string, depth int) string {
 	}
 	if depth < maxShellDepth {
 		for _, nested := range scripts {
-			if reason := attributionIn(nested.text, nested.cwd, depth+1); reason != "" {
+			if reason := attributionIn(nested.text, nested.cwd, depth+1, nested.input); reason != "" {
 				return reason
 			}
 		}

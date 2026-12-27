@@ -971,15 +971,34 @@ const QUOTED_RE = /"((?:[^"\\]|\\[\s\S])*)"|'([^']*)'/g;
 // broken by a line) feeds it the previous one. An `&` after a redirection
 // (`>&`, `<&`) or before `>` (`&>`) belongs to the redirection, and a word of
 // digits right before one is its descriptor, not an operand.
-function commandSegments(tokens) {
-  const segments = [];
+function commandSegments(tokens, groups = false) {
+  let segments = [];
+  const parents = [];
   let current = null;
   let between = "";
   let redirect = null;
   let descriptor = null;
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
+    const brace = groups && !redirect && token.end === token.pos + 1 &&
+      (!current || (token.value === "{" && !current.group && !simpleCommand(current.words)));
+    if (parents.length && ((token.operator && token.value === ")") || (brace && token.value === "}"))) {
+      segments = parents.pop();
+      current = segments.at(-1); // Redirections after the close apply to the group.
+      between = "";
+      continue;
+    }
+    if ((token.operator && token.value === "(") || (brace && token.value === "{")) {
+      const group = { group: token.value, body: [], words: [], inputs: [], piped: /^\|&?$/.test(between.replace(/\n/g, "")) };
+      segments.push(group);
+      parents.push(segments);
+      segments = group.body;
+      current = null;
+      between = "";
+      continue;
+    }
     if (token.operator) {
+      if (redirect === "<" && token.value === ">" && tokens[i - 1].end === token.pos) continue;
       if ((token.value === "&" && redirect !== null) || (token.value === "|" && redirect === ">")) continue;
       if (token.value === "&" && tokens[i + 1]?.operator && tokens[i + 1].value === ">") {
         redirect = ">";
@@ -991,7 +1010,7 @@ function commandSegments(tokens) {
       } else {
         if (redirect === null) {
           const last = current?.words[current.words.length - 1]?.value ?? "";
-          descriptor = /^\d+$/.test(last) ? last : null;
+          descriptor = tokens[i - 1]?.descriptor && /^\d+$/.test(last) ? last : null;
           if (descriptor !== null) current.words.pop();
         }
         redirect = token.value;
@@ -1005,12 +1024,15 @@ function commandSegments(tokens) {
       between = "";
     }
     // `N<` with another descriptor than 0 is not stdin.
+    const stdin = !descriptor || /^0+$/.test(descriptor);
     if (redirect === null) current.words.push(token);
-    else if (redirect === "<" && (descriptor === null || descriptor === "0")) current.inputs.push(token);
-    else if (redirect.startsWith("<<")) current.stdinText = true;
+    else if (stdin && redirect === "<") current.inputs.push(token);
+    else if (stdin && redirect.startsWith("<<")) current.stdinText = true;
+    else if (redirect === ">" && (!descriptor || /^0*1$/.test(descriptor))) current.discard = token.literal && token.value === "/dev/null";
     redirect = null;
     descriptor = null;
   }
+  if (groups) return parents[0] ?? segments;
   for (const { words } of segments) {
     const last = words[words.length - 1];
     if (last && !last.value.includes("(") && last.value.endsWith(")")) words[words.length - 1] = { ...last, value: last.value.replace(/\)+$/, "") };
@@ -1096,6 +1118,7 @@ function stdinOf(node, base) {
 }
 
 function fedBy(feeder) {
+  if (feeder.source) return feeder.source;
   if (PRINTERS.has(feeder.program)) return { files: [] };
   if (!FILE_READERS.has(feeder.program)) return { deny: feeder.program };
   const operands = readerFiles(feeder);
@@ -1113,12 +1136,12 @@ function fedBy(feeder) {
 function shellScript(args) {
   for (let i = 0; i < args.length; i += 1) {
     const { value } = args[i];
-    if (value === "-o" || value === "+o") {
+    if (value === "+o" || (/^-[A-Za-z]*o$/.test(value) && !value.includes("c"))) {
       i += 1;
       continue;
     }
     if (!/^-[A-Za-z]+$/.test(value)) return null;
-    if (value.includes("c")) return args[i + 1] || null;
+    if (value.includes("c")) return args[i + (args[i + 1]?.value === "--" ? 2 : 1)] || null;
   }
   return null;
 }
@@ -1230,29 +1253,56 @@ function hasAttribution(text) {
  * (ADR 0008). Returns a denial reason string, or null if clean or not such a
  * command.
  */
-function checkCommitAttribution(command, workspace = process.cwd(), depth = 0) {
+function checkCommitAttribution(command, workspace = process.cwd(), depth = 0, inherited = null) {
   if (!/\b(?:git|gh)\b/i.test(command)) return null;
-  const tokens = shellTokens(command);
+  const tokens = shellTokens(command, { groups: true });
   const targets = [];
   const scripts = [];
+  // Only the last command of each pipeline contributes to a group's output.
   let cwd = workspace;
-  let previous = null;
-  for (const segment of commandSegments(tokens)) {
+  function scan(segments, input, level) {
+    let previous = null;
+    const output = { files: [] };
+    for (const [i, segment] of segments.entries()) {
+      const feeder = segment.piped ? previous : input;
+      const pipesOut = segments[i + 1]?.piped;
+      if (segment.group) {
+        if (level >= 32) return null;
+        const base = cwd;
+        const source = stdinOf({ ...segment, feeder }, cwd);
+        const group = scan(segment.body, source && { source }, level + 1);
+        if (!group) return null;
+        if (segment.group === "(" || segment.piped || pipesOut) cwd = base;
+        previous = segment.group === "(" ? { source: group } : { program: "}" };
+      } else {
+        previous = inspect(segment, feeder);
+      }
+      if (level && !pipesOut && !segment.discard && !output.deny) {
+        const part = fedBy(previous);
+        // Repeated reads of inherited input must not multiply without bound.
+        if (part.deny || output.files.length + part.files.length > tokens.length) output.deny = part.deny || "(…)";
+        else output.files.push(...part.files);
+      }
+    }
+    return output;
+  }
+  function inspect(segment, feeder) {
     const simple = simpleCommand(segment.words);
-    const feeder = segment.piped ? previous : null;
     // A piped segment always feeds something: one with no program feeds what cannot be read.
-    previous = { ...(simple ?? { program: segment.words[0]?.value ?? "", args: [] }), cwd, inputs: segment.inputs, stdinText: segment.stdinText, feeder };
-    if (!simple) continue;
+    if (!simple?.program) return { program: segment.words[0]?.value || "?" };
+    const node = { ...simple, cwd, inputs: segment.inputs, stdinText: segment.stdinText, feeder };
     if (DIRECTORY_COMMANDS.has(simple.program)) {
       cwd = changeDirectory(cwd, simple.program, simple.args);
     } else if (SHELLS.has(simple.program)) {
       const script = shellScript(simple.args);
-      if (script) scripts.push({ script: script.value, cwd });
+      if (script) scripts.push({ script: script.value, cwd, source: stdinOf(node, cwd) });
     } else {
       const target = messageTarget(simple, cwd);
       if (target) targets.push({ ...target, shellCwd: cwd, inputs: segment.inputs, stdinText: segment.stdinText, feeder });
     }
+    return node;
   }
+  if (!scan(commandSegments(tokens, true), inherited, 0)) return unreadableStdinReason("(…)");
   if (targets.length === 0 && scripts.length === 0 && !mentionsMessageCommand(command)) return null;
 
   const texts = [command];
@@ -1266,8 +1316,8 @@ function checkCommitAttribution(command, workspace = process.cwd(), depth = 0) {
   if (texts.some(hasAttribution)) return ATTRIBUTION_REASON;
 
   if (depth < MAX_SHELL_DEPTH) {
-    for (const { script, cwd: directory } of scripts) {
-      const reason = checkCommitAttribution(script, directory, depth + 1);
+    for (const { script, cwd: directory, source } of scripts) {
+      const reason = checkCommitAttribution(script, directory, depth + 1, source && { source });
       if (reason) return reason;
     }
   }

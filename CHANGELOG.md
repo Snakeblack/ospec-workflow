@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Documentar la entrega conjunta de dos cambios pequeños relacionados y de bajo riesgo. (batch-related-deliveries)
 
+### Fixed
+- PreToolUse comprueba en Node y Go la atribución de mensajes de commit y PR que llegan a través de grupos, `sh -c` y redirecciones `<>` (Avisos). (attribution-shell-stdin)
+
 ## [2.234.2] - 2026-12-26
 
 ### Fixed

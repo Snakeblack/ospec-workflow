@@ -61,7 +61,7 @@ const MAX_NESTING = 2;
 // The words and operators of a command line, quotes removed. A word with an
 // expansion is not literal, and heredoc bodies are skipped as data. With
 // `emptyWords`, a quoted empty word (`grep '' file`) is a word too.
-function shellTokens(command, { emptyWords = false } = {}) {
+function shellTokens(command, { emptyWords = false, groups = false } = {}) {
   const tokens = [];
   let word = '', quote = '', literal = true, heredoc = '', stripTabs = false, ansi = false, quoted = false, start = -1, opens = 0, closes = 0, substDepth = 0;
   const flush = (descriptor = false, endPos = command.length) => {
@@ -103,12 +103,22 @@ function shellTokens(command, { emptyWords = false } = {}) {
     }
     // A backslash before a line break continues the line: both go.
     if (quote !== "'" && ch === '\\' && (command[i + 1] === '\n' || (command[i + 1] === '\r' && command[i + 2] === '\n'))) {
-      i += command[i + 1] === '\r' ? 2 : 1; continue;
+      const last = tokens.at(-1), startBreak = i;
+      i += command[i + 1] === '\r' ? 2 : 1;
+      if (groups && last?.operator && last.end === startBreak) last.end = i + 1;
+      continue;
     }
-    if (quote !== "'" && (ch === '`' || (ch === '\\' && /[ \t\r\n"';&|<>\\`]/.test(command[i + 1] || '')))) {
+    const escapedGroup = groups && !quote && /[()]/.test(command[i + 1]);
+    if (quote !== "'" && (ch === '`' || (ch === '\\' && (escapedGroup || /[ \t\r\n"';&|<>\\`]/.test(command[i + 1] || ''))))) {
       if (start < 0) start = i;
       closes = 0;
       word += command[++i] || ''; continue;
+    }
+    // Only the attribution parser consumes subshell delimiters as operators.
+    if (groups && !quote && !substDepth && (ch === ')' || (ch === '(' && !(i && '$<>'.includes(command[i - 1]))))) {
+      flush(false, i);
+      tokens.push({ value: ch, operator: true, pos: i, end: i + 1 });
+      continue;
     }
     if (!quote && /[ \t\r\n;&|<>]/.test(ch)) {
       flush((ch === '>' || ch === '<') && !quoted && /^(?:\d+|\*)$/.test(word), i);
