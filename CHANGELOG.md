@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.10] - 2026-12-27
+
+### Fixed
+- El instalador prepara los ajustes JSON y JSONC en un archivo temporal y conserva los permisos al sustituir el original. Si la escritura se interrumpe, el original queda intacto.
+- Las fusiones y la reversión comprueban si el archivo ha cambiado antes de publicarlo para evitar sobrescribir ediciones concurrentes (installer-atomic-writes).
+
+**Verificación directa**: `node scripts/check.js` (5858 tests pasando, 0 fallos y 11 omitidos) y 49 pruebas de compatibilidad.
+
 ## [2.235.9] - 2026-12-27
 
 ### Fixed

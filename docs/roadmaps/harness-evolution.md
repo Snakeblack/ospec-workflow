@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.235.9, 2026-12-27.
+> **Versión de referencia:** v2.235.10, 2026-12-27.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,11 +115,11 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · **PR6 (5/5) · Proteger las escrituras ante cortes y actualizaciones concurrentes**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **PR7 · Revalidar las instrucciones de entrega, PR y aprobación de checks tras E1.136**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
-Los lotes PR6–PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
+Los lotes PR7 y PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
 
 **Seguimiento separado de PR5** · Avisos sin bloqueo en las revisiones del 27 de diciembre.
 
@@ -128,7 +128,6 @@ Los lotes PR6–PR8 proceden de la revisión del 29 de octubre. Antes de program
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| **PR6** | P2 | `instalación` `configuración` | 5/5 Proteger las escrituras ante cortes y actualizaciones concurrentes. |
 | **PR7** | P2 | `skills` `entrega` | Revalidar las instrucciones de entrega, PR y aprobación de checks tras E1.136. |
 | **PR8** | P3 | `pruebas` `mantenimiento` | Revisar duplicación, código sin uso y coste de las pruebas y sus datos de referencia. |
 | [E1.52](#e152--review-frozen-tree) | P1 | `IDD` `revisión` `evidencia` | Comprobar el árbol revisado y exigir procedencia donde hay recibos tras la paridad de PR5. |
@@ -245,6 +244,7 @@ Los lotes PR6–PR8 proceden de la revisión del 29 de octubre. Antes de program
 
 | Estado | ID | Change | Tipo |
 | --- | --- | --- | --- |
+| `done` | **PR6 (5/5)** | `installer-atomic-writes`. El instalador prepara cada fusión JSON o JSONC en un archivo temporal y conserva los permisos al publicarlo. Si detecta una edición concurrente al publicar o revertir, se detiene y la conserva. | bugfix |
 | `done` | **PR6 (4/5)** | `configure-orphan-lock`. Tras un corte, `configure` comprueba que el propietario ya no existe y recupera el original si quedó apartado antes de publicar. Conserva los bloqueos dudosos y los temporales ajenos. | bugfix |
 | `done` | **PR6 (3/5)** | `repo-install-ownership`. OpenCode y Copilot conservan archivos ajenos y ediciones locales. En el repositorio, `--no-sdd` solo retira archivos del paquete cuya huella coincide con el manifiesto del destino. | bugfix |
 | `done` | **PR6 (2/5)** | `installer-mcp-merge`. La instalación en el repositorio conserva servidores MCP personalizados en OpenCode y Copilot y comentarios de opencode.jsonc. | bugfix |

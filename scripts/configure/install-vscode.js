@@ -15,7 +15,7 @@ const { runConfigure } = require("./cli.js");
 const { runEngramStep, withEngramStep } = require("./engram-setup.js");
 const { copyBinaryToTree } = require("./install-target.js");
 const { renderRuntimeDir, renderSharedDir, runtimeDirValue, sharedDirValue } = require("./shared-dir.js");
-const { safeParseJsonc, mutateFs } = require("./install-engine.js");
+const { safeParseJsonc, readSettingsFile, publishSettings } = require("./install-engine.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd } = require("./sdd-package.js");
 const { packagesRow, reportBuildFailure, reportModels, reporterFor } = require("./install-output.js");
 const { commandsFromSourceMcp, warnIfUvxMissing } = require("./mcp-prereqs.js");
@@ -198,16 +198,16 @@ function install(argv = process.argv.slice(2), deps = {}) {
     const parentDir = path.dirname(file.path);
     if (fsImpl.existsSync(file.path)) {
       try {
-        const raw = fsImpl.readFileSync(file.path, "utf8");
-        const { content: updatedContent, updated } = updateSettingsJsoncPreservingComments(raw, absPluginPath);
-        preparedWrites.push({ file, content: updatedContent, updated, exists: true });
+        const before = readSettingsFile(file.path, fsImpl);
+        if (!before) throw new Error(`Edición concurrente de ${file.path}`);
+        preparedWrites.push({ file, before, ...updateSettingsJsoncPreservingComments(before.bytes.toString(), absPluginPath) });
       } catch (err) {
         stderr.write(`error: el settings.json de ${file.name} no es válido: ${err.message}\n`);
         hasErrors = true;
       }
     } else if (fsImpl.existsSync(parentDir)) {
       const initialContent = `{\n  "chat.pluginLocations": [\n    ${JSON.stringify(absPluginPath)}\n  ]\n}\n`;
-      preparedWrites.push({ file, content: initialContent, updated: true, exists: false });
+      preparedWrites.push({ file, content: initialContent, updated: true, before: null });
     }
   }
 
@@ -227,13 +227,10 @@ function install(argv = process.argv.slice(2), deps = {}) {
   const states = [];
   for (const writeItem of preparedWrites) {
     if (writeItem.updated) {
-      mutateFs(
-        "write settings",
-        writeItem.file.path,
-        () => fsImpl.writeFileSync(writeItem.file.path, writeItem.content, "utf8"),
-        { target: "vscode", ...(deps.retryOptions || {}) },
-      );
-      states.push(`${writeItem.file.name}: ${writeItem.exists ? "actualizado" : "creado"}`);
+      publishSettings(writeItem.file.path, writeItem.before, writeItem.content, {
+        fs: fsImpl, retryOptions: { target: "vscode", ...deps.retryOptions },
+      });
+      states.push(`${writeItem.file.name}: ${writeItem.before ? "actualizado" : "creado"}`);
     } else {
       states.push(`${writeItem.file.name}: ya configurado`);
     }

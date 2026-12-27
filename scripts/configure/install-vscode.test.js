@@ -2,6 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const { safeParseJsonc } = require("./install-engine.js");
 
@@ -113,6 +114,7 @@ test("updateSettingsJsoncPreservingComments throws on invalid JSONC", () => {
 
 test("main returns non-zero when settings file is corrupt", () => {
   const mockFs = {
+    lstatSync: () => ({ isFile: () => true, nlink: 1 }),
     existsSync: (p) => p.includes("settings.json"),
     readFileSync: () => "{ corrupt json syntax",
     writeFileSync: () => {},
@@ -142,26 +144,12 @@ test("updateSettingsJsoncPreservingComments converts scalar pluginLocations with
   assert.equal(matches.length, 1);
 });
 
-test("main creates settings.json when user settings directory exists", () => {
-  const written = {};
-  const mockFs = {
-    existsSync: (p) => p.includes("User") && !p.includes("settings.json"),
-    readFileSync: () => "",
-    readdirSync: () => [],
-    writeFileSync: (p, data) => { written[p] = data; },
-  };
-  const exitCode = main([], {
-    fs: mockFs,
-    runConfigure: () => ({ exitCode: 0 }),
-    copyBinaryToTree: () => {},
-    homedir: () => "/home/user",
-    env: { APPDATA: "C:/fake" },
-    platform: "win32",
-    stdout: { write: () => {} },
-    stderr: { write: () => {} },
-  });
-  assert.equal(exitCode, 0);
-  assert.ok(Object.keys(written).some((p) => p.includes("settings.json")));
+test("main creates settings.json when user settings directory exists", t => {
+  const deps = installDeps(t, { spawnSync: () => ({ status: 0 }) });
+  assert.equal(main([], deps), 0);
+  for (const { path: file } of getSettingsPaths(deps)) {
+    assert.deepEqual(JSON.parse(fs.readFileSync(file))["chat.pluginLocations"], [path.join(deps.cwd, "dist", "vscode")]);
+  }
 });
 
 test("main returns 1 when no VS Code settings directory exists", () => {
@@ -197,6 +185,7 @@ test("updateSettingsJsoncPreservingComments handles array with trailing comma an
 test("main preflight aborts before any writes when one settings file is corrupt", () => {
   const written = {};
   const mockFs = {
+    lstatSync: () => ({ isFile: () => true, nlink: 1 }),
     existsSync: (p) => p.includes("settings.json"),
     readFileSync: (p) => {
       if (p.includes("Insiders")) return "{ corrupt json syntax";
@@ -224,32 +213,37 @@ const UVX_MCP_CONFIG = JSON.stringify({
   mcpServers: { markitdown: { command: "uvx", args: ["markitdown-mcp@0.0.1a7"] } },
 });
 
-function uvxMockFs() {
+function installDeps(t, overrides = {}) {
+  const cwd = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "ospec-vscode-"));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const settings = { cwd, homedir: () => cwd, platform: "linux", env: {} };
+  for (const file of getSettingsPaths(settings)) fs.mkdirSync(path.dirname(file.path), { recursive: true });
+  fs.writeFileSync(path.join(cwd, ".mcp.json"), UVX_MCP_CONFIG);
   return {
-    // Same shape as the success-path fixture above, plus the shipped MCP config.
-    existsSync: (p) => (p.includes("User") && !p.includes("settings.json")) || p.endsWith(".mcp.json"),
-    readFileSync: (p) => (p.endsWith(".mcp.json") ? UVX_MCP_CONFIG : ""),
-    readdirSync: () => [],
-    writeFileSync: () => {},
-  };
-}
-
-function installDeps(overrides = {}) {
-  return {
-    fs: uvxMockFs(),
+    ...settings,
     runConfigure: () => ({ exitCode: 0 }),
     copyBinaryToTree: () => {},
-    homedir: () => "/home/user",
-    env: { APPDATA: "C:/fake" },
-    platform: "win32",
     stdout: { write: () => {} },
     ...overrides,
   };
 }
 
-test("main warns when the shipped MCP config needs uvx and the binary is missing", () => {
+test("VS Code detecta una edición entre la validación de las dos ediciones y la publicación", t => {
+  const deps = installDeps(t, { fs: Object.create(fs), stderr: { write() {} } });
+  const [stable, insiders] = getSettingsPaths(deps).map(f => f.path);
+  for (const file of [stable, insiders]) fs.writeFileSync(file, "{}");
+  deps.fs.readFileSync = (p, ...args) => {
+    if (p === insiders) fs.writeFileSync(stable, '{"local":true}');
+    return fs.readFileSync(p, ...args);
+  };
+  assert.equal(main([], deps), 1);
+  assert.equal(fs.readFileSync(stable, "utf8"), '{"local":true}');
+  assert.equal(fs.readFileSync(insiders, "utf8"), "{}");
+});
+
+test("main warns when the shipped MCP config needs uvx and the binary is missing", t => {
   const stderr = [];
-  const exitCode = main([], installDeps({
+  const exitCode = main([], installDeps(t, {
     spawnSync: () => ({ error: new Error("ENOENT") }),
     stderr: { write: (chunk) => stderr.push(chunk) },
   }));
@@ -258,10 +252,10 @@ test("main warns when the shipped MCP config needs uvx and the binary is missing
   assert.match(stderr.join(""), /docs\.astral\.sh\/uv/);
 });
 
-test("main stays silent when uvx answers", () => {
+test("main stays silent when uvx answers", t => {
   const stderr = [];
   const probes = [];
-  const exitCode = main([], installDeps({
+  const exitCode = main([], installDeps(t, {
     spawnSync(command, args) {
       probes.push([command, ...args]);
       return { status: 0 };
