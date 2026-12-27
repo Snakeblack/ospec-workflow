@@ -11,7 +11,9 @@ const { assertSafeDest, hostBinarySuffix, copyBinaryToTree, parseArgs, main: ins
 // a fake home reads the map of an empty one, with an empty environment, so it
 // runs no opencode.
 const NO_USER_MODELS = { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} };
-const main = (argv, deps = {}) => installTarget(argv, deps.homedir ? deps : { userModelsOptions: NO_USER_MODELS, ...deps });
+const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "install-home-"));
+test.after(() => fs.rmSync(testHome, { recursive: true, force: true }));
+const main = (argv, deps = {}) => installTarget(argv, deps.homedir ? deps : { homedir: () => testHome, userModelsOptions: NO_USER_MODELS, ...deps });
 
 test("assertSafeDest: refuses filesystem root", () => {
   const root = path.parse(process.cwd()).root;
@@ -486,7 +488,14 @@ test("main: a later sync failure rolls back replaced and new entries and cleans 
   const originalAgent = path.join(destination, ".github", "agent.md");
   const preservedNestedExtra = path.join(destination, ".github", "local-only.md");
   const preservedTopLevelExtra = path.join(destination, "local-only.txt");
-  fs.writeFileSync(originalAgent, Buffer.from([0x00, 0x01, 0xfe, 0xff]));
+  main(["github-copilot", destination, "--source", sourceDir], {
+    stdout: { write() {} }, stderr: { write() {} },
+    runConfigure({ outDir }) {
+      fs.mkdirSync(path.join(outDir, ".github"), { recursive: true });
+      fs.writeFileSync(path.join(outDir, ".github", "agent.md"), Buffer.from([0x00, 0x01, 0xfe, 0xff]));
+      return { exitCode: 0 };
+    },
+  });
   fs.writeFileSync(preservedNestedExtra, "nested extra\n");
   fs.writeFileSync(preservedTopLevelExtra, "top-level extra\n");
   fs.chmodSync(originalAgent, 0o600);
@@ -496,7 +505,7 @@ test("main: a later sync failure rolls back replaced and new entries and cleans 
   const rollbackDirs = [];
   const fsImpl = Object.create(fs);
   fsImpl.cpSync = (src, dest, options) => {
-    if (generatedScripts && path.resolve(src) === path.resolve(generatedScripts)) {
+    if (generatedScripts && [generatedScripts, path.join(generatedScripts, "hook.js")].includes(path.resolve(src))) {
       throw new Error("synthetic later-entry copy failure");
     }
     return fs.cpSync(src, dest, options);
@@ -743,19 +752,18 @@ test("copyBinaryToTree leaves a stale binary out of a tree with a Node fallback 
 test("main: a repository install that ships no binary removes the one an earlier install left", (t) => {
   const { tempDir: sourceDir, binPath } = staleBinaryFixture(t);
   const old = new Date(Date.now() - 3600 * 1000);
-  fs.utimesSync(binPath, old, old);
   const destination = fs.mkdtempSync(path.join(os.tmpdir(), "install-target-old-binary-"));
   t.after(() => fs.rmSync(destination, { recursive: true, force: true }));
   const { ext } = hostBinarySuffix();
   const leftover = path.join(destination, "scripts", "hooks", `ospec-hooks${ext}`);
   fs.mkdirSync(path.dirname(leftover), { recursive: true });
-  fs.writeFileSync(leftover, "binary of an earlier install");
   fs.writeFileSync(path.join(destination, "scripts", "hooks", "user-note.md"), "mine\n");
   const run = (args) => {
     const out = [];
     const exitObj = { exitCode: 0 };
     main(["github-copilot", destination, "--source", sourceDir, ...args], {
       runConfigure({ outDir }) {
+        fs.rmSync(outDir, { recursive: true, force: true });
         fs.mkdirSync(path.join(outDir, "scripts", "hooks"), { recursive: true });
         fs.writeFileSync(path.join(outDir, "scripts", "hooks", "stop.js"), "// stop\n");
         return { exitCode: 0, validation: null };
@@ -768,6 +776,10 @@ test("main: a repository install that ships no binary removes the one an earlier
     return { exitCode: exitObj.exitCode, stdout: out.join("") };
   };
 
+  writeSourceBinary(sourceDir);
+  assert.equal(run([]).exitCode, 0);
+  assert.equal(fs.readFileSync(leftover, "utf8"), "binary\n");
+  fs.utimesSync(binPath, old, old);
   const dryRun = run(["--dry-run"]);
   assert.equal(dryRun.exitCode, 0);
   assert.match(dryRun.stdout, new RegExp(`would remove scripts/hooks/ospec-hooks${ext.replace(".", "\\.")}`));
@@ -777,7 +789,107 @@ test("main: a repository install that ships no binary removes the one an earlier
   assert.equal(fs.existsSync(leftover), false);
   assert.equal(fs.readFileSync(path.join(destination, "scripts", "hooks", "stop.js"), "utf8"), "// stop\n");
   assert.equal(fs.readFileSync(path.join(destination, "scripts", "hooks", "user-note.md"), "utf8"), "mine\n");
+  fs.writeFileSync(leftover, "mine");
+  assert.equal(run([]).exitCode, 2);
+  assert.equal(fs.readFileSync(leftover, "utf8"), "mine");
 });
+
+for (const target of ["opencode", "github-copilot"]) {
+  test(`Propiedad de repositorio: ${target} conserva colisiones y retira solo el SDD propio`, t => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "repo-ownership-"));
+    t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+    const source = path.join(base, "source");
+    const dest = path.join(base, "repo");
+    for (const rel of ["agents", "commands", "rules", "skills", "models.yaml", "scripts/archive-transaction-run.js", "scripts/hooks/ospec-hooks-launch.js", ".mcp.json", "hooks/hooks.json"]) {
+      fs.cpSync(path.resolve(__dirname, "../..", rel), path.join(source, rel), { recursive: true });
+    }
+    writeSourceBinary(source);
+    const open = target === "opencode";
+    const root = open ? ".opencode" : ".github";
+    const agent = name => root + "/agents/" + name + (open ? ".md" : ".agent.md");
+    const manifest = root + "/.ospec-workflow-install.json";
+    const read = rel => fs.readFileSync(path.join(dest, rel), "utf8");
+    const exists = rel => fs.existsSync(path.join(dest, rel));
+    const write = (rel, content) => {
+      fs.mkdirSync(path.dirname(path.join(dest, rel)), { recursive: true });
+      fs.writeFileSync(path.join(dest, rel), content);
+    };
+    const io = Object.create(fs);
+    function run(args = [], expected = 0) {
+      const result = { exitCode: 0 };
+      let output = "";
+      const stream = { write(chunk) { output += chunk; } };
+      main([target, dest, "--source", source, "--no-validate", ...args], {
+        fs: io, homedir: () => path.join(base, "home"), env: {}, stdout: stream, stderr: stream, exitCodeTarget: result,
+      });
+      assert.equal(result.exitCode, expected, output);
+      return output;
+    }
+    const mine = ["models.yaml", "scripts/archive-transaction-run.js", agent("sdd-verify"), agent("sdd-local")];
+    for (const rel of mine) write(rel, "mine");
+    const notes = path.join(source, "dist", target, "NOTES.md");
+    fs.mkdirSync(path.dirname(notes), { recursive: true });
+    fs.writeFileSync(notes, "local");
+    const { ext } = hostBinarySuffix();
+    for (const rel of open ? ["release/dist/ospec-hooks" + ext, ".opencode/release/dist/ospec-hooks" + ext]
+      : ["scripts/hooks/ospec-hooks-launch.js", "scripts/hooks/ospec-hooks" + ext]) {
+      write(rel, "mine");
+      assert.match(run(["--with-sdd"], 2), /ajeno/);
+      assert.equal(read(rel), "mine");
+      assert.ok(!exists(manifest));
+      fs.unlinkSync(path.join(dest, rel));
+    }
+    assert.doesNotMatch(run(["--with-sdd", "--dry-run"]), /NOTES.md/);
+    run(["--with-sdd"]);
+    assert.ok(!exists("NOTES.md") && !JSON.parse(read(manifest)).hashes["NOTES.md"]);
+    const owned = [agent("sdd-apply"), agent("foundation"), agent(open ? "ospec-workflow" : "sdd-orchestrator"),
+      (open ? ".opencode/" : "") + "skills/sdd-apply/SKILL.md"];
+    assert.ok(owned.every(exists));
+    for (const rel of mine) assert.equal(read(rel), "mine", rel);
+    const skill = "skills/sdd-apply/SKILL.md";
+    fs.appendFileSync(path.join(source, skill), "\nNueva versión\n");
+    write(agent("sdd-archive"), "edited");
+    assert.match(run(), /se conserva el paquete SDD/);
+    assert.match(read(owned.at(-1)), /Nueva versión/);
+    assert.ok(owned.every(exists));
+    assert.equal(read(agent("sdd-archive")), "edited");
+    const forged = JSON.parse(read(manifest));
+    for (const rel of [...mine, "../outside", "notes/sdd-local.md"]) {
+      write(rel, "mine");
+      forged.hashes[rel] = require("node:crypto").createHash("sha256").update("mine").digest("hex");
+    }
+    const before = JSON.stringify(forged);
+    write(manifest, before);
+    assert.match(run(["--no-sdd", "--dry-run"]), /would remove .*sdd-apply/);
+    assert.equal(read(manifest), before);
+    assert.ok(owned.every(exists));
+    const agents = path.join(dest, root, "agents");
+    const external = path.join(base, "external");
+    fs.renameSync(agents, external);
+    fs.symlinkSync(external, agents, "junction");
+    run(["--no-sdd"], 2);
+    assert.ok(owned.every(exists));
+    fs.unlinkSync(agents);
+    fs.renameSync(external, agents);
+    io.rmSync = (file, options) => {
+      if (!options.recursive && file === path.join(dest, owned[0])) throw new Error("fallo al retirar");
+      return fs.rmSync(file, options);
+    };
+    assert.match(run(["--no-sdd"], 2), /fallo al retirar.*rolled back/);
+    delete io.rmSync;
+    assert.equal(read(manifest), before);
+    assert.ok(owned.every(exists));
+    run(["--no-sdd"]);
+    assert.doesNotMatch(run(), /se conserva el paquete SDD/);
+    assert.deepEqual(owned.filter(exists), []);
+    assert.equal(read(agent("sdd-archive")), "edited");
+    for (const rel of [...mine, "../outside", "notes/sdd-local.md"]) assert.equal(read(rel), "mine", rel);
+    write(manifest, '{"target":"foreign"}');
+    run(["--with-sdd"], 2);
+    assert.equal(read(manifest), '{"target":"foreign"}');
+    assert.deepEqual(owned.filter(exists), []);
+  });
+}
 
 for (const filename of ["opencode.json", "opencode.jsonc", ".mcp.json"]) {
   test(`MCP de proyecto: ${filename} conserva personalizaciones y revierte errores`, (t) => {

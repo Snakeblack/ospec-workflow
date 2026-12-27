@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.235.8] - 2026-12-27
+
+### Fixed
+- **Reinstalación en repositorios** (repo-install-ownership). OpenCode y Copilot conservan archivos ajenos y ediciones locales. Para retirar archivos de SDD con `--no-sdd`, el instalador contrasta el contenido con el manifiesto del destino y un registro independiente en la caché del usuario. Si hay una colisión que podría ejecutar código ajeno, se detiene antes de escribir.
+
+**Verificación directa**: `node scripts/check.js` (5842 tests pasando, 0 fallos y 11 omitidos). Revisión de confianza aprobada tras validar las correcciones y ciclo de instalación con y sin SDD comprobado en ambos destinos.
+
 ## [2.235.7] - 2026-12-27
 
 ### Fixed
