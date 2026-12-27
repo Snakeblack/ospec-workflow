@@ -1,0 +1,113 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const { readYamlScalar } = require("../lib/yaml-lite.js");
+
+const file = ".github/workflows/validate-harness.yml";
+const workflow = fs.readFileSync(path.resolve(__dirname, "../..", file), "utf8");
+const job = (name, ...keys) => readYamlScalar(workflow, ["jobs", name, ...keys]);
+
+test("main omite la segunda matriz y su cobertura solo si hay confirmación explícita", () => {
+  const fallback = "${{ !cancelled() && (github.event_name != 'push' || needs.reuse.result != 'success' || needs.reuse.outputs.confirmed != 'true') }}";
+  assert.equal(job("validate", "if"), fallback, "main vuelve a ejecutar las ocho particiones pese a la validación de la PR");
+  assert.equal(job("coverage", "if"), fallback);
+  assert.equal(job("validate", "needs"), "reuse");
+  assert.equal(job("coverage", "needs"), "[reuse, validate]");
+  assert.equal(job("reuse", "if"), "github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.forced && github.run_attempt == 1");
+  assert.equal(job("reuse", "outputs", "confirmed"), "${{ steps.match.outputs.confirmed }}");
+  assert.doesNotMatch(workflow, /: write\b/);
+  assert.match(workflow, /git show "\$BEFORE:\.github\/reuse-validation\.js" > "\$RUNNER_TEMP\/reuse-validation\.cjs"/);
+  assert.equal(workflow.split("Verify ${{ github.sha }} (${{ github.ref }} into ${{ github.base_ref }})").length, 3);
+  assert.equal(workflow.split('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"').length, 3);
+  assert.equal(workflow.match(/^ +- os: /gm).length, 8);
+});
+
+const [merge, tree, base, head, tested] = [..."abcde"].map(c => c.repeat(40));
+const ok = { status: "completed", conclusion: "success" };
+const repo = { id: 8, full_name: "owner/repo" };
+const names = ["ubuntu-latest", "macos-latest 1/3", "macos-latest 2/3", "macos-latest 3/3",
+  "windows-latest 1/4", "windows-latest 2/4", "windows-latest 3/4", "windows-latest 4/4"];
+
+function decide(change = () => {}) {
+  const env = { GITHUB_REPOSITORY: repo.full_name, GITHUB_REPOSITORY_ID: "8", GITHUB_RUN_ID: "11",
+    GITHUB_SHA: merge, BEFORE: base, GH_TOKEN: "test" };
+  const push = { id: 11, workflow_id: 7, path: file, event: "push", head_sha: merge, head_branch: "main", repository: repo };
+  const pr = { number: 750, merged_at: "2026-12-27T18:00:00Z", merge_commit_sha: merge,
+    head: { ref: "fix/one", sha: head, repo }, base: { ref: "main", sha: base, repo } };
+  const run = { ...push, ...ok, id: 10, event: "pull_request", head_repository: repo, head_sha: head,
+    head_branch: pr.head.ref, run_attempt: 1, pull_requests: [] };
+  const runs = { total_count: 1, workflow_runs: [run] };
+  const identity = { run_id: 10, run_attempt: 1, head_sha: head };
+  const jobs = [...names, "coverage"].map((os, i) => {
+    const steps = [`Verify ${tested} (refs/pull/750/merge into main)`];
+    if (i === 8) steps.push("Platform coverage", "Counterproof on isolated copies");
+    else steps.push("Run validation harness");
+    if ([0, 1, 4].includes(i)) steps.push("Codex marketplace smoke test");
+    if (!i) steps.push("Claude CLI");
+    return { ...identity, ...ok, id: i + 1, name: i === 8 ? os : `Validate (${os})`,
+      steps: steps.map(name => ({ name, ...ok })) };
+  });
+  jobs.push({ ...identity, id: 10, name: "reuse", status: "completed", conclusion: "skipped" });
+  const commit = { sha: tested, tree: { sha: tree }, parents: [{ sha: base }, { sha: head }] };
+  const refs = [merge, tree, tree, base, head];
+  const responses = {
+    "actions/runs/11": push,
+    [`commits/${merge}/pulls`]: [pr],
+    [`actions/workflows/7/runs?event=pull_request&head_sha=${head}`]: runs,
+    "actions/runs/10/attempts/1/jobs": { jobs, total_count: jobs.length },
+    [`git/commits/${tested}`]: commit,
+  };
+  const context = { env, push, pr, run, runs, jobs, commit, refs, responses };
+  change(context);
+  function git(command, ...args) {
+    if (command === "rev-parse") return refs.join("\n");
+    if (command !== "diff" || args.includes(context.changed)) throw Error("diff");
+  }
+  const { validatedRun } = require("../../.github/reuse-validation.js");
+  return validatedRun(env, git, route => {
+    if (!responses[route]) throw Error("403");
+    return responses[route];
+  });
+}
+
+test("una sola PR local con los nueve checkouts verificados basta aunque pull_requests quede vacío", () => {
+  assert.equal(decide(), 10);
+  assert.equal(decide(({ jobs }) => jobs.reverse()), 10);
+  assert.equal(decide(({ run, pr }) => run.pull_requests.push(pr)), 10);
+});
+
+test("cualquier duda sobre el contexto o los controles conserva la batería", () => {
+  for (const change of [
+    c => delete c.env.GH_TOKEN, c => c.env.BEFORE = head, c => c.refs.pop(), c => c.refs.push(tree),
+    c => c.refs[2] = head, c => c.push.head_sha = tested, c => c.push.head_branch = "release",
+    c => c.pr.base.sha = tree, c => c.env.GITHUB_REPOSITORY_ID = "9",
+    c => c.pr.merged_at = null, c => c.pr.merge_commit_sha = head, c => c.pr.head.sha = merge,
+    c => c.pr.base.ref = "other", c => c.pr.head.repo = { ...repo, id: 9 },
+    c => c.run.repository = { ...repo, id: 9 }, c => c.run.head_repository = { ...repo, full_name: "fork/repo" },
+    c => c.run.workflow_id++, c => c.run.path = "other.yml", c => c.run.event = "push",
+    c => c.run.head_sha = merge, c => c.run.head_branch = "other", c => c.run.pull_requests.push({ number: 751 }),
+    c => c.run.run_attempt++, c => c.runs.total_count++, c => c.runs.workflow_runs.push(c.run),
+    c => c.run.status = "in_progress", c => c.run.conclusion = "failure", c => delete c.responses["actions/runs/11"],
+    c => delete c.responses[`git/commits/${tested}`],
+  ]) assert.equal(decide(change), null, String(change));
+  for (const changed of [".github", "scripts/check.js", "scripts/ci", "scripts/configure/codex-marketplace-smoke.js"]) {
+    assert.equal(decide(c => c.changed = changed), null, changed);
+  }
+});
+
+test("ni el head ni los nombres de trabajos acreditan el árbol, los padres ni la ejecución completa", () => {
+  for (const change of [
+    c => c.commit.sha = merge, c => c.commit.tree.sha = base, c => c.commit.parents.reverse(),
+    c => c.commit.parents[0].sha = tree, c => c.commit.parents[1].sha = tree, c => c.commit.parents.push({ sha: tree }),
+    c => c.jobs.splice(8, 1), c => c.jobs[3].name = c.jobs[2].name, c => c.jobs[4].id = 1,
+    c => c.jobs[0].run_attempt++, c => c.jobs[1].run_id++, c => c.jobs[5].head_sha = tested,
+    c => c.jobs[4].conclusion = "cancelled", c => c.jobs[8].conclusion = "skipped",
+    c => c.jobs[2].steps.shift(), c => c.jobs[4].steps.pop(), c => c.jobs[8].steps.pop(),
+    c => c.jobs[0].steps[1].conclusion = "skipped", c => c.jobs[7].steps[0].conclusion = "failure",
+    c => c.jobs[3].steps[0].name = `Verify ${head} (refs/pull/750/merge into main)`,
+    c => c.jobs[8].steps[0].name = `Verify ${tested} (refs/pull/750/merge into other)`,
+  ]) assert.equal(decide(change), null, String(change));
+});

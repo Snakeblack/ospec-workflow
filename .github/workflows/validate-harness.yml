@@ -1,10 +1,8 @@
 name: Validate Harness
 
 on:
-  # A pull request validates its branch merged with main; push validates only
-  # main, so a PR branch runs one matrix, not two. Tag pushes are not a second
-  # matrix either: publish-marketplace.yml waits for the main run of the same
-  # SHA.
+  # Cada PR ejecuta la matriz completa. Marketplace espera la validación
+  # de main para el SHA que publica, incluso si reutiliza la de la PR.
   push:
     branches:
       - main
@@ -17,11 +15,37 @@ permissions:
 # A new push to a PR supersedes its in-flight run. A main run is never
 # cancelled: publish-marketplace.yml needs the run of its own SHA to succeed.
 concurrency:
-  group: validate-harness-${{ github.workflow }}-${{ github.ref }}
+  group: validate-harness-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  reuse:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.forced && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      confirmed: ${{ steps.match.outputs.confirmed }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 2, persist-credentials: false}
+      # Solo el comparador de la base anterior puede autorizar la reutilización.
+      - id: match
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git show "$BEFORE:.github/reuse-validation.js" > "$RUNNER_TEMP/reuse-validation.cjs"; then
+            node "$RUNNER_TEMP/reuse-validation.cjs"
+          fi
+
   validate:
+    needs: reuse
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.reuse.result != 'success' || needs.reuse.outputs.confirmed != 'true') }}
     name: Validate (${{ matrix.os }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -60,6 +84,11 @@ jobs:
         with:
           # K1 scope-guard (and similar git-diff guards) need the merge-base / pinned baseline.
           fetch-depth: 0
+
+      - name: Verify ${{ github.sha }} (${{ github.ref }} into ${{ github.base_ref }})
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -127,12 +156,16 @@ jobs:
           overwrite: true
 
   coverage:
-    needs: validate
-    if: "!cancelled()"
+    needs: [reuse, validate]
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.reuse.result != 'success' || needs.reuse.outputs.confirmed != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      - name: Verify ${{ github.sha }} (${{ github.ref }} into ${{ github.base_ref }})
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -140,7 +173,8 @@ jobs:
         with:
           pattern: platform-*
           path: ${{ runner.temp }}/parts
-      - run: node scripts/ci/platform-coverage.js report
+      - name: Platform coverage
+        run: node scripts/ci/platform-coverage.js report
       - name: Counterproof on isolated copies
         env:
           PLATFORM_SOURCE: ${{ runner.temp }}/parts

@@ -117,6 +117,8 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 **▶ SIGUIENTE** · **PR7 · Revalidar las instrucciones de entrega, PR y aprobación de checks tras E1.136**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
+**Cola en pausa antes de PR7.** La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
+
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
 Los lotes PR7 y PR8 proceden de la revisión del 29 de octubre. Antes de programarlos, reproducir lo que siga vigente. Sus números son internos al plan.
@@ -244,6 +246,7 @@ Los lotes PR7 y PR8 proceden de la revisión del 29 de octubre. Antes de program
 
 | Estado | ID | Change | Tipo |
 | --- | --- | --- | --- |
+| `done` | **CI** | `reuse-validated-merge-tree`. Cada PR ejecuta la matriz completa. Para cada SHA de `main`, Validate Harness solo reutiliza un éxito completo del mismo workflow si las ocho particiones y la cobertura comprobaron el mismo árbol y ambos padres en orden. Si cambian los controles o falta evidencia, repite la batería. Marketplace sigue esperando también a Build ospec-hooks. | bugfix |
 | `done` | **PR6 (5/5)** | `installer-atomic-writes`. El instalador prepara cada fusión JSON o JSONC en un archivo temporal y conserva los permisos al publicarlo. Si detecta una edición concurrente al publicar o revertir, se detiene y la conserva. | bugfix |
 | `done` | **PR6 (4/5)** | `configure-orphan-lock`. Tras un corte, `configure` comprueba que el propietario ya no existe y recupera el original si quedó apartado antes de publicar. Conserva los bloqueos dudosos y los temporales ajenos. | bugfix |
 | `done` | **PR6 (3/5)** | `repo-install-ownership`. OpenCode y Copilot conservan archivos ajenos y ediciones locales. En el repositorio, `--no-sdd` solo retira archivos del paquete cuya huella coincide con el manifiesto del destino. | bugfix |
