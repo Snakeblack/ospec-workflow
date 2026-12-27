@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Conservar ajustes y servidores MCP al instalar OpenCode y Copilot desde el repositorio (installer-mcp-merge)
+
 ## [2.235.6] - 2026-12-27
 
 ### Fixed
