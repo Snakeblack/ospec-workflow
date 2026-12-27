@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Proteger archivos ajenos y retirar el SDD propio en instalaciones de repositorio (repo-install-ownership)
+
 ## [2.235.7] - 2026-12-27
 
 ### Fixed

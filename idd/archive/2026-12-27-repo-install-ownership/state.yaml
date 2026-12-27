@@ -1,0 +1,928 @@
+{
+  "schema": "idd-state/v1",
+  "change": "repo-install-ownership",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo PR6 3/5 repo-install-ownership como bug según el reparto elegido por el usuario y el diagnóstico idd/archive/2026-12-27-installer-config-parity/change.md. Manifiestos y retirada del SDD propio en instalaciones de repositorio OpenCode y Copilot. Reproduce el ciclo con --with-sdd, sin bandera y con --no-sdd. Evita pérdidas por colisión con models.yaml y archivos del usuario, y retira solo archivos cuya propiedad e integridad se verifiquen. No confíes en rutas arbitrarias del manifiesto. Mantén fusiones de PR6 2/5, simulación y rollback. No adelantes bloqueos ni concurrencia. Si el host impide delegar el worker antes del arranque sigue el fallback local de IDD cuando esté permitido, manteniendo la revisión independiente. Usa exclusivamente destinos y hogares temporales aislados sin modificar instalaciones reales. Conserva los archivos y personalizaciones ajenos. No adelantes PR7 ni PR8. Mantén PR6 abierta en el roadmap hasta la quinta entrega. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD. Respeta las 400 líneas de revisión sin omitir pruebas. No uses /tmp para pruebas porque contiene .git. Usa TMPDIR=/var/tmp y CLI del repositorio para el conductor. Si falla la sonda de stdin de un worker, la sesión que lo lanzó debe ejecutar ospec check con permisos del host. Para que el último cierre pueda acreditar el árbol Git, ejecuta ospec close con permisos del host. El conductor hace el commit, la sesión principal gestiona entrega, PR y release. No modifiques versiones, plugin instalado, marketplace ni configuración local. No publiques.",
+    "requested_at": "2026-12-27T16:43:59.742Z",
+    "kind": "bug",
+    "summary": "Proteger archivos ajenos y retirar el SDD propio en instalaciones de repositorio",
+    "acceptance": "Ambos destinos conservan colisiones y ediciones, mantienen SDD sin bandera y solo retiran archivos propios íntegros al desactivarlo, con simulación y reversión."
+  },
+  "facts": {
+    "basis": "La petición exige conservar todo archivo sin propiedad e integridad verificables, incluso en instalaciones anteriores sin manifiesto."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/configure/install-target.js",
+      "scripts/configure/install-target.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "En una copia de HEAD en /var/tmp con hogar aislado y binario simulado, el ciclo con SDD, sin bandera y sin SDD dejó 14/14/14 agentes en OpenCode y 15/15/15 en Copilot. Ambos reemplazaron models.yaml y scripts/archive-transaction-run.js ajenos. install-target.js copia directorios completos y retira el binario por ruta. Conservar la fusión MCP y la transacción, limitar las bajas al catálogo generado y comprobar la huella registrada por destino.",
+      "En da17588d, la diferencia del generador con y sin SDD da 55 rutas en OpenCode y 57 en Copilot. El prefijo sdd- omite foundation, handbook y el orquestador de OpenCode. Usar esa diferencia como catálogo de bajas, además del binario conocido si deja de distribuirse. Guardar la opción SDD por destino y huellas SHA-256 tras renderizar, sin adoptar archivos previos. Sin manifiesto, los agentes solo orientan la opción inicial.",
+      "Incluir en la transacción solo los archivos gestionados y el manifiesto local a .opencode o .github. Evita restaurar directorios ajenos. Rechazar enlaces que desvíen la operación. En destinos aislados, el ciclo con SDD, sin bandera, sin SDD y sin bandera dejó 14/14/0/0 agentes sdd-* en OpenCode y 15/15/0/0 en Copilot.",
+      "Contrastar cada huella con un registro independiente por destino y ruta real en ~/.cache/ospec-workflow. Ante pérdida de la caché conservar archivos y detenerse si se activaría un runtime sin verificar. Limitar la copia al resumen del generador y el binario que se acaba de copiar."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1825
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1825
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1825
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1825
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/install-target.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1825
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 1825
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El instalador deriva las rutas del mismo generador y perfil que producen el árbol de destino."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Huellas con node:crypto y operaciones locales del instalador existente, sin dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Las colisiones con models.yaml se conservan sin intervenir en el vocabulario ni en la resolución de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "La selección del perfil y la generación de agentes mantienen sus entradas y valores por defecto."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El catálogo y los manifiestos se leen en disco sin red ni memoria entre sesiones."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Ambos destinos emplean el mismo plan y se prueban con su perfil real, sin cambios de las salidas del generador."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff y ciclos locales de ambos destinos con hogar aislado, sin conexión ni memoria. Solo se añade cálculo local de huellas y lectura del árbol generado. next, check, close, hooks y skills no cambian.",
+      "recorded_at": "2026-12-27T16:51:12.472Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-12"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T16:50:08.266Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/configure/install-target.test.js": "sha256:4cc6fc839ca4b37adf9c0d47d8443ff3866177add24708eb510169f72e02d4c2"
+        },
+        "counterproof_skipped": "the base da17588d1b2f cannot be mounted: Preparing worktree (detached HEAD da17588d)"
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T16:54:40.417Z",
+      "detail": {
+        "tree": "sha256:1fa8dc0bf0efd4b237e5141f6122d61361445df58a09bb74f7fb1ea6ddcca1ac",
+        "runs": [
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T16:54:40.417Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1fa8dc0bf0efd4b237e5141f6122d61361445df58a09bb74f7fb1ea6ddcca1ac",
+        "fitness": [
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T16:54:55.768Z",
+      "detail": {
+        "run": "run-11",
+        "tree": "sha256:23bd7b03fec99d242734fb5d7bfa3d72b011edf93cfe56f1f4ebef2fe97cccd9",
+        "plan": "Sin manifiesto se conserva todo archivo previo y solo se usa la presencia de agentes como indicio de SDD. Ante un fallo se restaura el manifiesto anterior junto a los archivos afectados."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-27T17:00:31.425Z",
+      "detail": {
+        "run": "run-12",
+        "tree": "sha256:ec6302b62e7e7280e4653a9ad66e3d7d5d79cb9cb0e2c1f20f7bd8d440b5893e",
+        "plan": "Sin manifiesto se conserva todo archivo previo y solo se usa la presencia de agentes como indicio de SDD. Ante un fallo se restaura el manifiesto anterior junto a los archivos afectados."
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-27T17:01:40.789Z",
+      "detail": {
+        "lineage_id": "sha256:60bdabc1c17a069b98a63be9f61e22ce9e72684460c7f5e5e966509dcc5f0fe6",
+        "candidate_id": "sha256:4eb79af7c66a6b86e872632e87c35455a021b20fff96532cd9c8a5f038df0d32",
+        "candidate_tree": "3688c3ce191fa0d1270118f2fcd51859a419c2e0",
+        "findings_digest": "sha256:f0f3b64f7a5a464a602f3346a9fdb0f432e11144101b441e05191a80bfbda3ab",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T17:04:38.874Z",
+      "detail": {
+        "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+        "runs": [
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T17:04:38.874Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+        "fitness": [
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T17:04:49.111Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-20",
+        "test_hashes": {
+          "scripts/configure/install-target.test.js": "sha256:7d9befe3fb12f530ad379a270a3a32ab793758e65d37b4d615ef79fde10d4294"
+        },
+        "counterproof": [
+          "run-21",
+          "run-22"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T17:08:00.156Z",
+      "detail": {
+        "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+        "runs": [
+          "run-23"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T17:08:00.156Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+        "fitness": [
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29"
+        ]
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T17:08:00.682Z"
+    }
+  ],
+  "base": "da17588d1b2fdf65538fae1680de76b5f4010690",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/configure/install-target.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:fbf9009a9688d794a57fab9cc38299d4955a210b2e0ba633e30a17afb287d389",
+      "recorded_at": "2026-12-27T16:47:12.935Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern='Propiedad|ships no binary|later sync failure|MCP de proyecto' scripts/configure/install-target.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1a43645244c3015f36a339310219035a881e213c00ade55f106fc7fb2c12746e",
+      "recorded_at": "2026-12-27T16:48:03.948Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern='Propiedad|ships no binary|later sync failure|MCP de proyecto' scripts/configure/install-target.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:aab997aab0bd8d6c734d422d855f88cc9071cf6944c3133920f150489979ae4f",
+      "recorded_at": "2026-12-27T16:50:08.266Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1ba56e3f573e6a3ea1229bc621a51d3f5de6d57db70f5b4dec1a8b37a6434ba9",
+      "tree": "sha256:1fa8dc0bf0efd4b237e5141f6122d61361445df58a09bb74f7fb1ea6ddcca1ac",
+      "recorded_at": "2026-12-27T16:54:40.417Z",
+      "tests": 5853,
+      "tests_passed": 5842,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:669b5ca07b862c8c744276b278ee94d2309b74db98977389c143f79d691c8b20",
+      "tree": "sha256:1fa8dc0bf0efd4b237e5141f6122d61361445df58a09bb74f7fb1ea6ddcca1ac",
+      "recorded_at": "2026-12-27T16:54:40.417Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1fa8dc0bf0efd4b237e5141f6122d61361445df58a09bb74f7fb1ea6ddcca1ac",
+      "recorded_at": "2026-12-27T16:54:40.417Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2dcbe4e0888e174c230b4ad35f91514eb05de23d0457d9ec1238d2555f51fd5d",
+      "tree": "sha256:1fa8dc0bf0efd4b237e5141f6122d61361445df58a09bb74f7fb1ea6ddcca1ac",
+      "recorded_at": "2026-12-27T16:54:40.417Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2825172ae5f478245d55916ededc7fc6d5d56421faabd10292243b7152e9a80",
+      "tree": "sha256:1fa8dc0bf0efd4b237e5141f6122d61361445df58a09bb74f7fb1ea6ddcca1ac",
+      "recorded_at": "2026-12-27T16:54:40.417Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:025afdb955572355f36bf5578a5b74addd62a9d5d7fae56eace5ad8f8d35953c",
+      "tree": "sha256:1fa8dc0bf0efd4b237e5141f6122d61361445df58a09bb74f7fb1ea6ddcca1ac",
+      "recorded_at": "2026-12-27T16:54:40.417Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bfc942c99c913324efc28f31374ee8318101b793497ff1df3474eaa5548787d4",
+      "tree": "sha256:1fa8dc0bf0efd4b237e5141f6122d61361445df58a09bb74f7fb1ea6ddcca1ac",
+      "recorded_at": "2026-12-27T16:54:40.417Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-11",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-target.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:92c88fa84c9ec41d5a6dccaa19d37f975cd20a7f92822b4ebd8499aa490a7a00",
+      "tree": "sha256:23bd7b03fec99d242734fb5d7bfa3d72b011edf93cfe56f1f4ebef2fe97cccd9",
+      "recorded_at": "2026-12-27T16:54:55.768Z",
+      "tests": 39,
+      "tests_passed": 39,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-target.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cc7a26b979342a836bb67f15606011eddc285d9ff3035420e0cfb611ead985df",
+      "tree": "sha256:ec6302b62e7e7280e4653a9ad66e3d7d5d79cb9cb0e2c1f20f7bd8d440b5893e",
+      "recorded_at": "2026-12-27T17:00:31.425Z",
+      "tests": 39,
+      "tests_passed": 39,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9d992c42e27ce53ce5ba003c55db89cb1f1cb6721f1044a4cb645905e3cb4f30",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:04:38.874Z",
+      "tests": 5853,
+      "tests_passed": 5842,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:57262b00a7757002e08dc4577edb980f57f657deae47c54cfa648f575f83320c",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:04:38.874Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:04:38.874Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2410888822736fb9031b2731f92a3e52e8d42a84787c42e2dfcbed6735c15060",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:04:38.874Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c05c499cf5c1ec60bdf40d65904eae799989803fa0bbdfc96628aa7dd447a30f",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:04:38.874Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:29dbb45991d85feeac57151ee7442b8593fabbdbffd7cc0896645855354483c8",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:04:38.874Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cc9cc2f33e988d492a966f18acb44cf4d955181d900151a7b0606a15804852f8",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:04:38.874Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-20",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern='Propiedad|ships no binary|later sync failure|MCP de proyecto' scripts/configure/install-target.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d811fda3254edd14b8c1b5a83eb4a5f963fc6baf2621e6287348cdfc19ee1841",
+      "tree": "sha256:ec6302b62e7e7280e4653a9ad66e3d7d5d79cb9cb0e2c1f20f7bd8d440b5893e",
+      "recorded_at": "2026-12-27T17:04:49.111Z",
+      "tests": 7,
+      "tests_passed": 7,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-21",
+        "run-22"
+      ]
+    },
+    {
+      "id": "run-21",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "da17588d1b2fdf65538fae1680de76b5f4010690",
+      "mount": "sha256:7d9befe3fb12f530ad379a270a3a32ab793758e65d37b4d615ef79fde10d4294",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern='Propiedad|ships no binary|later sync failure|MCP de proyecto' scripts/configure/install-target.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:08e1cd0ba8b7d8cf5f4d94796bd0e917b71515ecd03f12cd11cb109ccda51d3e",
+      "tree": "sha256:ec6302b62e7e7280e4653a9ad66e3d7d5d79cb9cb0e2c1f20f7bd8d440b5893e",
+      "recorded_at": "2026-12-27T17:04:49.111Z"
+    },
+    {
+      "id": "run-22",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "da17588d1b2fdf65538fae1680de76b5f4010690",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern='Propiedad|ships no binary|later sync failure|MCP de proyecto' scripts/configure/install-target.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:107f1b46a855e618a1290131c50d2e32457e1a3eb48112a6fca13e9a0cf9e8e8",
+      "tree": "sha256:ec6302b62e7e7280e4653a9ad66e3d7d5d79cb9cb0e2c1f20f7bd8d440b5893e",
+      "recorded_at": "2026-12-27T17:04:49.111Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a6e17c3d047ea5d947dabe4cd25fcb5727abcc8e87436cfa835232ec70d6b78e",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:08:00.156Z",
+      "tests": 5853,
+      "tests_passed": 5842,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c23eb3ffac46e7647151237ee92e7e566426cc406346047b8169e11bccbee1d2",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:08:00.156Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:08:00.156Z"
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:03c9326733841e320374fc83cf96af94e6f90e74109a68a976ac6c2424a72497",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:08:00.156Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:83227b1891a9bdee4a8b3cece479122e97e474fcfdbe7755cbeea7eb2ca7a04f",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:08:00.156Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9168d33700075348da9eea4ebb503578ed5ec512477ddc71a67879c2fc8b8fe5",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:08:00.156Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:71f14f48e72b78f51472d007b8714852434b5ba9baa688f32280cc9f56348d9f",
+      "tree": "sha256:928769f3cf210da05559d1372bcd1d41830686edbc01c5733734332e5636c77a",
+      "recorded_at": "2026-12-27T17:08:00.156Z",
+      "tests": 49,
+      "tests_passed": 48,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:60bdabc1c17a069b98a63be9f61e22ce9e72684460c7f5e5e966509dcc5f0fe6",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "083eefb4b8cea1599d2e3569ff252d1527ee439e",
+          "candidate_tree": "1f5a027c198eac2d845a5e67a996ed69fefb76d4",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "scripts/configure/install-target.js",
+            "scripts/configure/install-target.test.js"
+          ],
+          "diff_hash": "sha256:3c16222ab816a9d2b4d81ebf513fd7568b785e23a54e4a3bdb4c8bec8a43a429",
+          "paths_digest": "sha256:349c573d29430a9ab4024edc16ade6b42ff0354006bcaa0b0b9ed9730231fae3",
+          "authored_lines": 222,
+          "original_changed_lines": 262
+        },
+        "candidate_id": "sha256:a8fa7f0d3a6cddc2ca018bea6899609efd18ffb94bcd85fd0179b22ea85c49f2",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "scripts/configure/install-target.js",
+          "scripts/configure/install-target.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "1f5a027c198eac2d845a5e67a996ed69fefb76d4",
+        "original_changed_lines": 262,
+        "authored_lines": 222
+      },
+      "current_candidate_id": "sha256:4eb79af7c66a6b86e872632e87c35455a021b20fff96532cd9c8a5f038df0d32",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "083eefb4b8cea1599d2e3569ff252d1527ee439e",
+        "candidate_tree": "3688c3ce191fa0d1270118f2fcd51859a419c2e0",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "scripts/configure/install-target.js",
+          "scripts/configure/install-target.test.js"
+        ],
+        "diff_hash": "sha256:d80055be5da9fd198766300c1815369498f57b76e8ee3159f4ab5653cb978ab7",
+        "paths_digest": "sha256:349c573d29430a9ab4024edc16ade6b42ff0354006bcaa0b0b9ed9730231fae3",
+        "authored_lines": 222,
+        "original_changed_lines": 262
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "repo-install-ownership:lens-start:1:0",
+          "result_digest": "sha256:534c0509dbe0d61a2fcf4c23ada8565c789fb7396ea0a2415925fd9c4a57c957",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "En scripts/configure/install-target.js:486-506, una huella declarada por el propio manifiesto del repositorio basta para autorizar la sustitución o eliminación de un archivo. Un manifiesto manipulado que incluya la huella de un models.yaml ajeno o de un agente sdd-verify personalizado consigue que se sobrescriba el primero o se elimine el segundo con --no-sdd. El catálogo limita las rutas, pero la propiedad de su contenido sigue dependiendo exclusivamente del manifiesto manipulable.",
+                "acceptance_criteria": "En ambos destinos, un manifiesto manipulado con huellas coincidentes de archivos ajenos situados en rutas válidas del paquete debe conservar esos archivos durante la actualización y --no-sdd. Verificar la propiedad mediante evidencia independiente del manifiesto manipulable y conservar la actualización y retirada de archivos cuya procedencia e integridad sí se acrediten.",
+                "location": "scripts/configure/install-target.js:488"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "En scripts/configure/install-target.js:492-506, una colisión con un ejecutable del runtime se conserva mientras se instalan los hooks que lo invocan. OpenCode puede terminar ejecutando el release/dist/ospec-hooks ajeno pese a exigir el binario del paquete. Copilot puede ejecutar un scripts/hooks/ospec-hooks-launch.js ajeno o el binario conservado cuando debería usar Node. La instalación termina correctamente y habilita ese código en eventos posteriores del host.",
+                "acceptance_criteria": "En ambos destinos, conservar los ejecutables ajenos sin habilitarlos como runtime de los hooks instalados. Ante una colisión, la instalación debe utilizar una implementación verificada o detenerse antes de activar los hooks afectados. Comprobar el ejecutable que resolverá cada host, incluido el caso de Copilot sin binario distribuido.",
+                "location": "scripts/configure/install-target.js:493"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "En scripts/configure/install-target.js:480-493 y 670-671, el catálogo se obtiene enumerando todo dist/<target>. El generador conserva archivos ajenos de raíces no gestionadas entre compilaciones. Un NOTES.md local que permanezca allí se copia al repositorio de destino y su huella queda registrada como propiedad del instalador, aunque el generador nunca lo produjo.",
+                "acceptance_criteria": "Con un archivo ajeno persistente en una raíz no gestionada de dist, comprobar en OpenCode y Copilot que la simulación no propone copiarlo, la instalación no lo transfiere y el manifiesto no adquiere su propiedad. Mantener los archivos generados y el binario añadido explícitamente por el instalador.",
+                "location": "scripts/configure/install-target.js:480"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "repo-install-ownership:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-500ec6d4ca91224e",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "En scripts/configure/install-target.js:486-506, una huella declarada por el propio manifiesto del repositorio basta para autorizar la sustitución o eliminación de un archivo. Un manifiesto manipulado que incluya la huella de un models.yaml ajeno o de un agente sdd-verify personalizado consigue que se sobrescriba el primero o se elimine el segundo con --no-sdd. El catálogo limita las rutas, pero la propiedad de su contenido sigue dependiendo exclusivamente del manifiesto manipulable.",
+          "acceptance_criteria": "En ambos destinos, un manifiesto manipulado con huellas coincidentes de archivos ajenos situados en rutas válidas del paquete debe conservar esos archivos durante la actualización y --no-sdd. Verificar la propiedad mediante evidencia independiente del manifiesto manipulable y conservar la actualización y retirada de archivos cuya procedencia e integridad sí se acrediten.",
+          "location": "scripts/configure/install-target.js:488",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-1c42bdb56de287fa",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "En scripts/configure/install-target.js:492-506, una colisión con un ejecutable del runtime se conserva mientras se instalan los hooks que lo invocan. OpenCode puede terminar ejecutando el release/dist/ospec-hooks ajeno pese a exigir el binario del paquete. Copilot puede ejecutar un scripts/hooks/ospec-hooks-launch.js ajeno o el binario conservado cuando debería usar Node. La instalación termina correctamente y habilita ese código en eventos posteriores del host.",
+          "acceptance_criteria": "En ambos destinos, conservar los ejecutables ajenos sin habilitarlos como runtime de los hooks instalados. Ante una colisión, la instalación debe utilizar una implementación verificada o detenerse antes de activar los hooks afectados. Comprobar el ejecutable que resolverá cada host, incluido el caso de Copilot sin binario distribuido.",
+          "location": "scripts/configure/install-target.js:493",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-95ce9ab626eba9cf",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "En scripts/configure/install-target.js:480-493 y 670-671, el catálogo se obtiene enumerando todo dist/<target>. El generador conserva archivos ajenos de raíces no gestionadas entre compilaciones. Un NOTES.md local que permanezca allí se copia al repositorio de destino y su huella queda registrada como propiedad del instalador, aunque el generador nunca lo produjo.",
+          "acceptance_criteria": "Con un archivo ajeno persistente en una raíz no gestionada de dist, comprobar en OpenCode y Copilot que la simulación no propone copiarlo, la instalación no lo transfiere y el manifiesto no adquiere su propiedad. Mantener los archivos generados y el binario añadido explícitamente por el instalador.",
+          "location": "scripts/configure/install-target.js:480",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:f0f3b64f7a5a464a602f3346a9fdb0f432e11144101b441e05191a80bfbda3ab",
+      "correction_budget": {
+        "limit_lines": 131,
+        "used_lines": 67,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "repo-install-ownership:correction-start:1:3",
+          "finding_ids": [
+            "F-1c42bdb56de287fa",
+            "F-500ec6d4ca91224e"
+          ],
+          "paths": [
+            "scripts/configure/install-target.js",
+            "scripts/configure/install-target.test.js"
+          ],
+          "base_candidate_id": "sha256:a8fa7f0d3a6cddc2ca018bea6899609efd18ffb94bcd85fd0179b22ea85c49f2",
+          "forecast_lines": 67,
+          "record_request_id": "repo-install-ownership:correction-record:1:4",
+          "actual_changed_lines": 67,
+          "corrected_candidate_id": "sha256:4eb79af7c66a6b86e872632e87c35455a021b20fff96532cd9c8a5f038df0d32",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "repo-install-ownership:validation:1:5",
+          "request_digest": "sha256:849e005a9a402378a45e2f3b8e15804be5504eb5a0674b953d4cedbc964c4498",
+          "outcomes": [
+            {
+              "id": "F-500ec6d4ca91224e",
+              "status": "resolved"
+            },
+            {
+              "id": "F-1c42bdb56de287fa",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "install-target.js:495-518,590-605,688-699 requires matching repository, independent local receipt and actual file hashes for replacement or removal. Both target fixtures at install-target.test.js:845-886 verify owned updates and removals, preservation of forged ownership entries, local edits, dry runs and rollback.",
+              "install-target.js:485-505,510-518,630-647 rejects foreign runtime candidates before synchronization. install-target.test.js:833-841 asserts exit 2, unchanged executable contents and absence of an installation manifest for OpenCode binary collisions and Copilot launcher or binary collisions.",
+              "install-target.test.js:779-794 verifies Copilot without a distributed binary removes the verified previous binary, preserves unrelated files and rejects a foreign replacement without deleting it. Lines 339-342 verify OpenCode requires its binary before writing.",
+              "Recorded targeted evidence run-12 reports 39 passed, zero skipped and exit code 0 for node --test scripts/configure/install-target.test.js. Validation was read-only."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(installer): proteger archivos ajenos al reinstalar en repositorios",
+    "body": "Registra las huellas por destino y limita la retirada al catálogo generado para conservar colisiones y ediciones al desactivar SDD."
+  },
+  "risk_raise": {
+    "level": "high",
+    "reason": "La retirada de archivos a partir de un manifiesto del repositorio requiere revisión independiente por riesgo de pérdida de datos."
+  },
+  "closed_at": "2026-12-27T17:08:00.682Z"
+}

@@ -11,18 +11,22 @@
 //   node scripts/configure/install-target.js opencode <destRepo>
 //   node scripts/configure/install-target.js github-copilot <destRepo>
 //
-// Copy semantics: overwrite. Generated entries are copied over the destination,
-// replacing files of the same path; unrelated files in the destination are left
-// untouched. Pass --dry-run to preview without writing.
+// Cada destino conserva las huellas de los archivos que instaló. Una colisión
+// o una edición local queda fuera de las siguientes actualizaciones y bajas.
 
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { runConfigure } = require("./cli.js");
+const { runConfigure, loadTree, PROFILES, SOURCE_ROOTS } = require("./cli.js");
+const { transform } = require("../lib/target-transform.js");
 const { prepareUserModels, unlistedNotice } = require("../lib/user-models.js");
 const { unlistedProfileNotice, unsupportedEffortNotice } = require("../lib/user-profiles.js");
-const { TARGET_APPS, mutateFs, mergeJsonFile, safeParseJsonc } = require("./install-engine.js");
+const {
+  TARGET_APPS, mutateFs, mergeJsonFile, safeParseJsonc, MANIFEST_FILENAME,
+  readOwnershipManifest, writeOwnershipManifest, toPosix,
+} = require("./install-engine.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd, sddKeptNote } = require("./sdd-package.js");
 const { renderRuntimeDir, renderSharedDir, sharedDirValue } = require("./shared-dir.js");
 const { mergeOpencodeConfigDoc, opencodeConfigDir, opencodeConfigFile } = require("../lib/opencode-config.js");
@@ -176,6 +180,7 @@ function copyBinaryToTree(outDir, target, sourceDir, deps = {}) {
         fsImpl.chmodSync(dest, 0o755);
       }
       stdout.write(`  + ospec-hooks${ext} -> ${path.relative(outDir, dest)}\n`);
+      return true;
     } catch (err) {
       if (required) {
         throw err;
@@ -211,9 +216,8 @@ function parseArgs(argv) {
 
 // `removals` are POSIX-relative destination files to delete after the copy;
 // `merges` are `{ entry, apply }` entries merged in place instead of overwritten.
-// Every touched top-level entry is snapshotted before the first mutation, so a
-// rollback restores them.
-function syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions = {}, removals = [], merges = []) {
+// Si faltan directorios, el rollback retira desde el primero que hubo que crear.
+function syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions = {}, removals = [], merges = [], finish) {
   const backupRoot = fsImpl.mkdtempSync(path.join(os.tmpdir(), "ospec-target-sync-"));
   const manifest = [];
   let primaryError = null;
@@ -222,11 +226,13 @@ function syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions
   try {
     // Snapshot every destination entry before the first mutation. Unrelated
     // destination entries are deliberately absent from the manifest.
-    const touched = new Set([
-      ...entries,
-      ...removals.map((file) => file.split("/")[0]),
-      ...merges.map((item) => item.entry.split("/")[0]),
-    ]);
+    const touched = new Set();
+    for (let file of [...entries, ...removals, ...merges.map(item => item.entry)]) {
+      while (path.dirname(file) !== "." && !fsImpl.existsSync(path.dirname(path.join(destDir, file)))) {
+        file = path.dirname(file);
+      }
+      touched.add(file);
+    }
     for (const entry of touched) {
       const destination = path.join(destDir, entry);
       const existed = fsImpl.existsSync(destination);
@@ -248,6 +254,7 @@ function syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions
       const destination = path.join(destDir, ...file.split("/"));
       mutateFs("remove", destination, () => fsImpl.rmSync(destination, { force: true }), retryOptions);
     }
+    finish?.();
   } catch (error) {
     primaryError = error;
     const rollbackErrors = [];
@@ -447,6 +454,78 @@ function mergeProjectJsonc(raw, generated, filename) {
   return raw;
 }
 
+// Comprobar también cada directorio. Un enlace intermedio puede desviar una
+// escritura o baja incluso a otro archivo del mismo repositorio.
+function repoFileExists(root, file, fsImpl) {
+  const parts = file.split("/");
+  if (parts.some(part => !part || part === "." || part === ".." || /[\\:]/.test(part))) {
+    throw new Error(`Ruta no válida: ${file}`);
+  }
+  let current = root;
+  for (const [index, part] of parts.entries()) {
+    current = path.join(current, part);
+    const stat = fsImpl.lstatSync(current, { throwIfNoEntry: false });
+    if (!stat) return false;
+    const safe = index < parts.length - 1 ? stat.isDirectory() : stat.isFile() && stat.nlink === 1;
+    if (!safe) {
+      throw new Error(`Ruta de instalación no segura: ${current}`);
+    }
+  }
+  return true;
+}
+
+function digest(file, fsImpl) {
+  return createHash("sha256").update(fsImpl.readFileSync(file)).digest("hex");
+}
+
+function repoPlan({ summary, binary, receipt, sourceDir, outDir, destDir, args, previous, withSdd, fsImpl, stderr }) {
+  const generated = new Set(summary ?? fsImpl.readdirSync(outDir, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => toPosix(path.relative(outDir, path.join(entry.parentPath, entry.name)))));
+  const executable = treeBinaryPath(args.target);
+  if (binary) generated.add(executable);
+  const shadows = args.target === "opencode" ? [".opencode/" + executable]
+    : require("../hooks/ospec-hooks-launch.js").binaryCandidates("scripts/hooks").slice(0, 2).map(toPosix);
+  for (const file of shadows) {
+    if (repoFileExists(destDir, file, fsImpl)) throw new Error("Ejecutable ajeno: " + file);
+  }
+  const entries = [];
+  const removals = [];
+  const configName = args.target === "opencode" ? "opencode.json" : ".mcp.json";
+  function intact(file) {
+    const expected = previous?.hashes[file];
+    if (typeof expected === "string" && expected === receipt?.[file] && expected === digest(path.join(destDir, file), fsImpl)) return true;
+    if (file === executable || file.startsWith("scripts/hooks/") || file.startsWith(".opencode/plugins/")) {
+      throw new Error("Runtime ajeno o modificado: " + file);
+    }
+    stderr.write(`aviso: se conserva ${file} por ser ajeno o haber cambiado.\n`);
+    return false;
+  }
+  for (const file of generated) {
+    if (file !== configName && (!repoFileExists(destDir, file, fsImpl) || intact(file))) entries.push(file);
+  }
+
+  // El manifiesto aporta huellas, nunca rutas. La diferencia incluye también
+  // los agentes exclusivos de SDD que carecen del prefijo sdd-.
+  const candidates = [treeBinaryPath(args.target)];
+  if (previous?.withSdd && !withSdd) {
+    const profile = PROFILES[args.target];
+    const files = loadTree(sourceDir, [...SOURCE_ROOTS, ...(profile.sourceRoots || [])]);
+    const full = transform({ files, profile, withExtras: args.withExtras, withSdd: true });
+    for (const file of full.files) candidates.push(file.path);
+  }
+  for (const file of candidates) {
+    if (!generated.has(file) && repoFileExists(destDir, file, fsImpl) && intact(file)) removals.push(file);
+  }
+  let config;
+  if (generated.has(configName)) {
+    config = args.target === "opencode" ? opencodeConfigFile(destDir, fsImpl)
+      : { file: path.join(destDir, configName), filename: configName };
+    repoFileExists(destDir, config.filename, fsImpl);
+  }
+  return { entries, removals, configName, config };
+}
+
 function main(argv, deps = {}) {
   const fsImpl = deps.fs || fs;
   const stdout = deps.stdout || process.stdout;
@@ -504,9 +583,34 @@ function main(argv, deps = {}) {
   // Build into dist/<target>. The opencode/copilot validators are pure Node, so
   // validation is safe to run here (no external CLI needed, unlike claude).
   const outDir = path.join(sourceDir, "dist", args.target);
-  // A repo install has no manifest; its agents directory holds only what ospec put there.
-  const agentsDir = path.join(destDir, args.target === "opencode" ? ".opencode" : ".github", "agents");
-  const withSdd = resolveWithSdd(args, () => previousInstallHasSdd({ agentDirs: [agentsDir], fs: fsImpl }));
+  const copilot = args.target === "github-copilot";
+  const folder = copilot ? ".github" : ".opencode";
+  const root = path.join(destDir, folder);
+  const manifest = folder + "/" + MANIFEST_FILENAME;
+  // El repositorio no puede concederse propiedad alterando su manifiesto.
+  const home = (deps.homedir || os.homedir)();
+  const id = createHash("sha256").update(fsImpl.realpathSync(destDir)).digest("hex");
+  const local = `.cache/ospec-workflow/${args.target}-${id}.json`;
+  const proof = path.join(home, local);
+  let previous, receipt;
+  try {
+    const relative = path.relative(fsImpl.realpathSync(destDir), proof);
+    if (!relative.startsWith(".." + path.sep) && !path.isAbsolute(relative)) throw new Error("Registro local dentro del destino");
+    if (repoFileExists(home, local, fsImpl)) receipt = JSON.parse(fsImpl.readFileSync(proof, "utf8"));
+    if (repoFileExists(destDir, manifest, fsImpl)) {
+      previous = readOwnershipManifest(root, fsImpl);
+      if (previous?.target !== args.target || previous.schema !== 1 || typeof previous.withSdd !== "boolean") {
+        throw new Error(`Manifiesto no válido: ${manifest}`);
+      }
+      requireMap(previous.hashes, manifest);
+    }
+  } catch (error) {
+    stderr.write(`${error.message}\n`);
+    exitCodeTarget.exitCode = 2;
+    return;
+  }
+  const withSdd = resolveWithSdd(args, () => previous?.withSdd ??
+    previousInstallHasSdd({ agentDirs: [path.join(root, "agents")], fs: fsImpl }));
   stdout.write(sddKeptNote(args, withSdd));
   const result = runConfigureImpl({ sourceDir, target: args.target, outDir, validate: args.validate, withExtras: Boolean(args.withExtras), withSdd, userModels: models.userModels, ...(models.agentProfile ? { agentProfile: models.agentProfile } : {}) });
 
@@ -523,8 +627,9 @@ function main(argv, deps = {}) {
   // (pre-CI dev) only warns. OpenCode's plugin runs nothing but the binary:
   // without it every tool is blocked and no turn end is counted (E1.49), so an
   // install requires it, as the global one does; a dry run only warns.
+  let binary;
   try {
-    copyBinaryToTree(outDir, args.target, sourceDir, { ...deps, required: args.target === "opencode" && !args.dryRun });
+    binary = copyBinaryToTree(outDir, args.target, sourceDir, { ...deps, required: args.target === "opencode" && !args.dryRun });
   } catch (error) {
     stderr.write(`\n${error.message}\nnothing synced\n`);
     exitCodeTarget.exitCode = 2;
@@ -532,16 +637,19 @@ function main(argv, deps = {}) {
   }
 
   // Ambos destinos participan en la misma transacción que los archivos copiados.
-  const copilot = args.target === "github-copilot";
-  const configName = copilot ? ".mcp.json" : "opencode.json";
-  const entries = fsImpl.readdirSync(outDir);
+  let plan;
+  try {
+    plan = repoPlan({ summary: result.summary, binary, receipt, sourceDir, outDir, destDir, args, previous, withSdd, fsImpl, stderr });
+  } catch (error) {
+    stderr.write(`${error.message}\n`);
+    exitCodeTarget.exitCode = 2;
+    return;
+  }
+  const { entries, removals, configName, config } = plan;
   const merges = [];
-  if (entries.includes(configName)) {
-    entries.splice(entries.indexOf(configName), 1);
-    const { file, filename, isJsonc } = copilot
-      ? { file: path.join(destDir, configName), filename: configName }
-      : opencodeConfigFile(destDir, fsImpl);
-    const retryOptions = { target: args.target, ...(deps.retryOptions || {}) };
+  const retryOptions = { target: args.target, ...(deps.retryOptions || {}) };
+  if (config) {
+    const { file, filename, isJsonc } = config;
     merges.push({
       entry: filename,
       apply() {
@@ -562,12 +670,6 @@ function main(argv, deps = {}) {
   for (const item of merges) {
     stdout.write(`  ${args.dryRun ? "·" : "~"} ${item.entry} (merge)\n`);
   }
-  // The sync merges into the repository, so a binary an earlier install left
-  // would still run ahead of the Node hooks this tree ships (REQ-install-042).
-  const binary = treeBinaryPath(args.target);
-  const removals = !fsImpl.existsSync(path.join(outDir, ...binary.split("/"))) && fsImpl.existsSync(path.join(destDir, ...binary.split("/")))
-    ? [binary]
-    : [];
   for (const file of removals) {
     stdout.write(`  ${args.dryRun ? "[dry-run] would remove" : "- remove"} ${file}\n`);
   }
@@ -583,10 +685,18 @@ function main(argv, deps = {}) {
     // E1.6 (a): the IDD protocol names the installed ospec CLI.
     const runtime = renderRuntimeDir(outDir, ".", fsImpl);
     try {
-      syncEntriesTransactional(outDir, destDir, entries, fsImpl, {
-        target: args.target,
-        ...(deps.retryOptions || {}),
-      }, removals, merges);
+      let hashes;
+      merges.push({
+        entry: manifest,
+        apply() {
+          hashes = Object.fromEntries(entries.map(file => [file, digest(path.join(outDir, file), fsImpl)]));
+          writeOwnershipManifest(root, { schema: 1, target: args.target, withSdd, hashes }, fsImpl, null, retryOptions);
+        },
+      });
+      syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions, removals, merges, () => {
+        fsImpl.mkdirSync(path.dirname(proof), { recursive: true });
+        fsImpl.writeFileSync(proof, JSON.stringify(hashes), { mode: 0o600 });
+      });
     } catch (error) {
       stderr.write(`\nsync failed: ${error.message}\n`);
       exitCodeTarget.exitCode = 2;
