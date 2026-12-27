@@ -56,7 +56,8 @@ for (const entry of corpus.files) {
 
 for (const entry of corpus.shell) {
   test(`shell guard: ${entry.name}`, () => {
-    assert.equal(shell.namesDeniedFile(entry.command), entry.deny, "deny");
+    const isDirectory = (file) => file === entry.directory;
+    assert.equal(shell.namesDeniedFile(entry.command, undefined, isDirectory), entry.deny, "deny");
     if (entry.reads) {
       assert.deepEqual(shell.shellReadFiles(entry.command), entry.reads, "reads");
     }

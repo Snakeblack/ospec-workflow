@@ -137,7 +137,7 @@ func tokenizeShell(command string, emptyWords, groups bool) []shellToken {
 			}
 			continue
 		}
-		// Only the attribution parser consumes subshell delimiters as operators.
+		// Attribution and directory changes need unquoted parentheses as operators.
 		if groups && quote == 0 && substDepth == 0 && (ch == ')' || (ch == '(' && !(i > 0 && strings.ContainsRune("$<>", chars[i-1])))) {
 			flush(false, i)
 			tokens = append(tokens, token{value: string(ch), operator: true, pos: i, end: i + 1})
@@ -349,22 +349,23 @@ func subshellCloses(tok shellToken) int {
 // output the target of an output redirection, and assignment the `NAME=value`
 // words before the command.
 type shellVisitor struct {
-	command       func(name string, tok shellToken)
-	commandChdir  func(name string, tok shellToken, chdir string)
-	word          func(name string, tok shellToken)
-	input         func(tok shellToken)
-	output        func(tok shellToken)
-	assignment    func(tok shellToken)
-	openSubshell  func(count int)
-	closeSubshell func(count int, pos int)
-	end           func(op string)
+	directoryChanges bool
+	command          func(name string, tok shellToken)
+	commandChdir     func(name string, tok shellToken, chdir string)
+	word             func(name string, tok shellToken)
+	input            func(tok shellToken)
+	output           func(tok shellToken)
+	assignment       func(tok shellToken)
+	openSubshell     func(count int)
+	closeSubshell    func(count int, pos int)
+	end              func(op string)
 }
 
 func walkShellCommands(command string, visit shellVisitor) {
 	name, redirect, wrapper, wrapperChdir := "", "", "", ""
 	wrapperValue, wrapperChdirNext, split := false, false, false
 	operands, group := 0, 0
-	tokens := shellTokensWith(command, true)
+	tokens := tokenizeShell(command, true, visit.directoryChanges)
 	resetCmd := func() {
 		name, wrapper, wrapperChdir = "", "", ""
 		wrapperValue, wrapperChdirNext, split = false, false, false
@@ -399,7 +400,8 @@ func walkShellCommands(command string, visit shellVisitor) {
 				index++
 				continue
 			}
-			if strings.Contains(";&|\n", tok.value) {
+			// A function signature or case pattern ends at an unquoted right parenthesis.
+			if strings.Contains(";&|\n)", tok.value) {
 				if visit.end != nil {
 					visit.end(tok.value)
 				}
@@ -538,6 +540,31 @@ func walkShellCommands(command string, visit shellVisitor) {
 			continue
 		}
 		candidate := shellCommandName(tok.value)
+		// Skip only complete case patterns. A | in an ordinary pipeline
+		// must still expose the next command to the directory guard.
+		if visit.directoryChanges && tok.value == "case" && tok.end-tok.pos == 4 &&
+			index+2 < len(tokens) && !tokens[index+1].operator && tokens[index+2].value == "in" {
+			j := index + 3
+			for j < len(tokens) && tokens[j].operator && tokens[j].value == "\n" {
+				j++
+			}
+			if j < len(tokens) && tokens[j].operator && tokens[j].value == "(" {
+				j++
+			}
+			for ; j+1 < len(tokens) && !tokens[j].operator && tokens[j+1].operator; j += 2 {
+				if tokens[j+1].value == ")" {
+					index = j
+				}
+				if tokens[j+1].value != "|" {
+					break
+				}
+			}
+		}
+		// Bash also accepts function declarations without parentheses.
+		if visit.directoryChanges && candidate == "function" && index+2 < len(tokens) && tokens[index+2].value == "{" {
+			index++
+			continue
+		}
 		if shellWrappers[candidate] {
 			wrapper = candidate
 			operands = shellWrapperOperands[candidate]
@@ -1049,7 +1076,8 @@ func shellReadFiles(command string, exists func(string) bool) []string {
 func shellChangesDirectory(command string, depth int) bool {
 	found, codeNext := shellChdirOptionRe.MatchString(command), false
 	walkShellCommands(command, shellVisitor{
-		input: func(shellToken) {},
+		directoryChanges: true,
+		input:            func(shellToken) {},
 		command: func(name string, _ shellToken) {
 			codeNext = false
 			found = found || name == "cd" || name == "pushd" || name == "popd"

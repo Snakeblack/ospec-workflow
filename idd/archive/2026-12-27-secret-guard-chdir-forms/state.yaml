@@ -1,0 +1,625 @@
+{
+  "schema": "idd-state/v1",
+  "change": "secret-guard-chdir-forms",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "E1.96 secret-guard-chdir-forms, segunda tarea de diez. Reproduce el bug de exención de directorio del guard de secretos en funciones y ramas case en Node y Go. En main tras Avisos, el sondeo Node con un directorio ficticio id_ed25519 detectó el fallo en función pero ya deniega tres formas case. Confirma los resultados en ambos runtimes y corrige solo las lagunas reales. Añade cobertura de paridad con pruebas sintéticas sin leer secretos reales ni ejecutar los comandos del corpus. No adelantes PR5. Antes de programar comprueba en el código actual la necesidad, vigencia y valor de cada parte y documenta la evidencia. No implementes lo que ya está resuelto o carezca de justificación. Actualiza la cola de docs/roadmaps/harness-evolution.md y cierra con IDD.",
+    "requested_at": "2026-12-27T03:59:51.938Z",
+    "kind": "bug",
+    "summary": "Invalidar la exención de directorio tras cambios en funciones y ramas de case en Node y Go",
+    "acceptance": "Ambos guards deniegan la lectura tras cd, pushd o popd en las formas reproducidas y conservan la exención sin cambio."
+  },
+  "facts": {
+    "basis": "E1.96 y la regla de E1.95 fijan la denegación si cambia el directorio y la exención para directorios sin cambio."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "internal/hooks/secretguards_corpus_test.go",
+      "internal/hooks/shellfileaccess.go",
+      "internal/testdata/secret-guards/cases.json",
+      "scripts/hooks/lib/secret-guards.corpus.test.js",
+      "scripts/hooks/lib/shell-file-access.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Sondeo previo en 8c53f6b2 con namesDeniedFile, directorio simulado id_service y rg TODO como dato. Node y Go permiten el control y fallan con f(), f (), function f y function f() porque el recorrido consume el primer comando como argumento. También permiten (x) cd y x)cd porque no ven un cierre suelto al final de palabra. Ya deniegan x) cd, a|x) cd y una segunda rama x) cd. Fijar estas tres en el corpus sin cambiar su tratamiento. Limitar la corrección a la detección de cambio de directorio. Usar TMPDIR=/var/tmp siempre, corpus sintético compartido con directorio ficticio id_ed25519, sin ejecutar sus órdenes ni leer secretos. Retirar E1.96 de la cola sin iniciar PR5. Máximo 400 líneas de revisión.",
+      "Prior decision (memory): Avisos de atribución cerrado. Sigue E1.96 secret-guard-chdir-forms -> docs/roadmaps/harness-evolution.md: current. La cola de main confirma el orden."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1786
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1786
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1786
+    },
+    {
+      "id": "security-boundary",
+      "reason": "security boundary: touches internal/hooks/secretguards_corpus_test.go and 2 more (matches **/*secret*)",
+      "source": "declaration",
+      "recorded_turn": 1786
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component hooks: ADR 0008, 0010 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1786
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "El guard deniega cuando el cambio de directorio invalida la consulta local."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Los dos runtimes reutilizan su tokenizador sin dependencias nuevas."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "El corpus comprueba la denegación y la exención con directorios simulados."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La revisión automática de permisos rechazó el lanzamiento de idd-worker por el posible envío de datos del repositorio. ¿Autorizas compartir con el proveedor de Codex el código y los datos necesarios para la revisión independiente de solo lectura de E1.96 y, si procede, validar las correcciones?",
+      "options": [
+        {
+          "question": "La revisión automática de permisos rechazó el lanzamiento de idd-worker por el posible envío de datos del repositorio. ¿Autorizas compartir con el proveedor de Codex el código y los datos necesarios para la revisión independiente de solo lectura de E1.96 y, si procede, validar las correcciones?",
+          "options": [
+            {
+              "label": "Autorizar solo esta revisión y su validación",
+              "why": "permite completar la revisión de confianza obligatoria para cerrar E1.96."
+            },
+            {
+              "label": "Mantener el cambio en espera",
+              "why": "evita compartir esos datos y deja pendiente el cierre IDD."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1786,
+      "answer": "Autorizo compartir con OpenAI mediante Codex el código y los datos necesarios solo para la revisión independiente de solo lectura de E1.96 y, si procede, la validación de sus correcciones.",
+      "source": "user",
+      "resolved_at": "2026-12-27T10:14:26.008Z",
+      "resolved_turn": 1789
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-27T04:02:20.803Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "internal/hooks/secretguards_corpus_test.go": "sha256:c49b4934262635250bddb9f84d4414cdf46a4267ae54c0fb13a9b50c73704d87",
+          "scripts/hooks/lib/secret-guards.corpus.test.js": "sha256:1df5c5cbe659d4336216e8a31dd11841edfd7537f1785eaf2aa7288b761732aa"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T04:05:21.809Z",
+      "detail": {
+        "tree": "sha256:b8743ae667674e00b47661f15525b1f9a83beb11b53d6077d834923f69bbc09a",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T04:05:21.809Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:b8743ae667674e00b47661f15525b1f9a83beb11b53d6077d834923f69bbc09a",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-27T10:16:33.663Z",
+      "detail": {
+        "lineage_id": "sha256:ff69fbecc77b8fd24b047666b1a8115135b63fce0580f3e87bea833c95a27988",
+        "candidate_id": "sha256:a7b709f82a57dfd23e8776e0b1812779de798a96b51de4cb8db6975b4e457269",
+        "candidate_tree": "fde4b07d1ebf13bd31d2680f090f9095f77ffc3b",
+        "findings_digest": "sha256:36e3f1d191c68b84b2caff69bbdc1b60fea03fba9f85dc000b4f6fe91ff17224",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-27T10:18:44.108Z",
+      "detail": {
+        "lineage_id": "sha256:ff69fbecc77b8fd24b047666b1a8115135b63fce0580f3e87bea833c95a27988",
+        "candidate_id": "sha256:a7b709f82a57dfd23e8776e0b1812779de798a96b51de4cb8db6975b4e457269",
+        "candidate_tree": "988aa6891bb15ca52c80ca03394eee0f4adfbeea",
+        "findings_digest": "sha256:36e3f1d191c68b84b2caff69bbdc1b60fea03fba9f85dc000b4f6fe91ff17224",
+        "correction": "advisory",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-27T10:21:27.263Z",
+      "detail": {
+        "tree": "sha256:9bfbb356008531c645d456087d76ec9418e277674981be1075d03f468fac44c1",
+        "runs": [
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-27T10:21:27.263Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:9bfbb356008531c645d456087d76ec9418e277674981be1075d03f468fac44c1",
+        "fitness": [
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-27T10:21:35.771Z"
+    }
+  ],
+  "base": "8c53f6b28fadc5b5227f947ca8a87a26bcd55f20",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/hooks/lib/secret-guards.corpus.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f5443fca1cde486f12ab94a6c56280e49306e9b5627505e65c8686d21424e987",
+      "tree": "sha256:a128bd26b2a18199c7863644faf6b8ddbd914b110be6b315581bbf729163c695",
+      "recorded_at": "2026-12-27T04:01:30.137Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/hooks/lib/secret-guards.corpus.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5d9c1942d9dd613b06e77eb313f437bcf4f6880cc01ee4663f1f12c3713e5df8",
+      "tree": "sha256:8e3ce7180bcd0bfdef0f78cc6e2a70471d711cd64557a3bcf330d9cfff2e87a7",
+      "recorded_at": "2026-12-27T04:02:20.803Z",
+      "tests": 323,
+      "tests_passed": 323,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "8c53f6b28fadc5b5227f947ca8a87a26bcd55f20",
+      "mount": "sha256:ea057a499fe40507e66e58e9d30d240f7cc2b12c113937fa18afcea24297669c",
+      "command": "node --test scripts/hooks/lib/secret-guards.corpus.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e36eddad6185e1aabd0b51a32afbdca36d79ffc04c379506c8041ee533318722",
+      "tree": "sha256:8e3ce7180bcd0bfdef0f78cc6e2a70471d711cd64557a3bcf330d9cfff2e87a7",
+      "recorded_at": "2026-12-27T04:02:20.803Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "8c53f6b28fadc5b5227f947ca8a87a26bcd55f20",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/hooks/lib/secret-guards.corpus.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0f29196a6dc692659bd3bc7cced460c5555df62279ef394512fa29ea92eb0ef7",
+      "tree": "sha256:8e3ce7180bcd0bfdef0f78cc6e2a70471d711cd64557a3bcf330d9cfff2e87a7",
+      "recorded_at": "2026-12-27T04:02:20.803Z",
+      "tests": 309,
+      "tests_passed": 309,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1c6cc8483e0f1a2c87b9cc1eb9d223b02aef57bb0fcf80aec51ba3e742aa4fc3",
+      "tree": "sha256:b8743ae667674e00b47661f15525b1f9a83beb11b53d6077d834923f69bbc09a",
+      "recorded_at": "2026-12-27T04:05:21.809Z",
+      "tests": 5829,
+      "tests_passed": 5818,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8a70ebbde60d7d917d8a6f142f135fc933f72df85d070d18446ef4b9a43beca8",
+      "tree": "sha256:b8743ae667674e00b47661f15525b1f9a83beb11b53d6077d834923f69bbc09a",
+      "recorded_at": "2026-12-27T04:05:21.809Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:b8743ae667674e00b47661f15525b1f9a83beb11b53d6077d834923f69bbc09a",
+      "recorded_at": "2026-12-27T04:05:21.809Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3f99cd0654c7ba5c6499ab7bba49e81a7c681ba5b4c8208af1952c05097d15b7",
+      "tree": "sha256:b8743ae667674e00b47661f15525b1f9a83beb11b53d6077d834923f69bbc09a",
+      "recorded_at": "2026-12-27T04:05:21.809Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:43fc145491cf17862ab15b49e89619f43c05abe802dffefed1bff376687c5c2d",
+      "tree": "sha256:b8743ae667674e00b47661f15525b1f9a83beb11b53d6077d834923f69bbc09a",
+      "recorded_at": "2026-12-27T04:05:21.809Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8050cf0f3b7e939d98318a37601246e966d79ff5942ef5d0c746437af358d3d6",
+      "tree": "sha256:9bfbb356008531c645d456087d76ec9418e277674981be1075d03f468fac44c1",
+      "recorded_at": "2026-12-27T10:21:27.263Z",
+      "tests": 5832,
+      "tests_passed": 5821,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:be9161546dbab1046b926dd8f199a1748a24853a989dc64a056a416d00cbe77f",
+      "tree": "sha256:9bfbb356008531c645d456087d76ec9418e277674981be1075d03f468fac44c1",
+      "recorded_at": "2026-12-27T10:21:27.263Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:9bfbb356008531c645d456087d76ec9418e277674981be1075d03f468fac44c1",
+      "recorded_at": "2026-12-27T10:21:27.263Z"
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1bf020a0caf7f3cc56989b218e53ca4fe142876c9b06242f7f407f48b8a3b4fb",
+      "tree": "sha256:9bfbb356008531c645d456087d76ec9418e277674981be1075d03f468fac44c1",
+      "recorded_at": "2026-12-27T10:21:27.263Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d0813c1938c032d9b6c8c6e09ae2000a285bbc4a573ef382411873b6cf9ac9e3",
+      "tree": "sha256:9bfbb356008531c645d456087d76ec9418e277674981be1075d03f468fac44c1",
+      "recorded_at": "2026-12-27T10:21:27.263Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:ff69fbecc77b8fd24b047666b1a8115135b63fce0580f3e87bea833c95a27988",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "d725d1b6e40ab54c368e11fe0187eb2c8c94b402",
+          "candidate_tree": "fde4b07d1ebf13bd31d2680f090f9095f77ffc3b",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "internal/hooks/secretguards_corpus_test.go",
+            "internal/hooks/shellfileaccess.go",
+            "internal/testdata/secret-guards/cases.json",
+            "scripts/hooks/lib/secret-guards.corpus.test.js",
+            "scripts/hooks/lib/shell-file-access.js"
+          ],
+          "diff_hash": "sha256:6e94a555a0c5168f7f514321640683f3abcb5ab2bf5208fe1281951f6db0e479",
+          "paths_digest": "sha256:5d6538e690eb9468f948a9de2aae5fa38d00b183ce17fddbdae52f211553095f",
+          "authored_lines": 57,
+          "original_changed_lines": 85
+        },
+        "candidate_id": "sha256:a7b709f82a57dfd23e8776e0b1812779de798a96b51de4cb8db6975b4e457269",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/secretguards_corpus_test.go",
+          "internal/hooks/shellfileaccess.go",
+          "internal/testdata/secret-guards/cases.json",
+          "scripts/hooks/lib/secret-guards.corpus.test.js",
+          "scripts/hooks/lib/shell-file-access.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "fde4b07d1ebf13bd31d2680f090f9095f77ffc3b",
+        "original_changed_lines": 85,
+        "authored_lines": 57
+      },
+      "current_candidate_id": "sha256:a7b709f82a57dfd23e8776e0b1812779de798a96b51de4cb8db6975b4e457269",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "d725d1b6e40ab54c368e11fe0187eb2c8c94b402",
+        "candidate_tree": "fde4b07d1ebf13bd31d2680f090f9095f77ffc3b",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "internal/hooks/secretguards_corpus_test.go",
+          "internal/hooks/shellfileaccess.go",
+          "internal/testdata/secret-guards/cases.json",
+          "scripts/hooks/lib/secret-guards.corpus.test.js",
+          "scripts/hooks/lib/shell-file-access.js"
+        ],
+        "diff_hash": "sha256:6e94a555a0c5168f7f514321640683f3abcb5ab2bf5208fe1281951f6db0e479",
+        "paths_digest": "sha256:5d6538e690eb9468f948a9de2aae5fa38d00b183ce17fddbdae52f211553095f",
+        "authored_lines": 57,
+        "original_changed_lines": 85
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "secret-guard-chdir-forms:lens-start:1:0",
+          "result_digest": "sha256:38fe7c7bd42748ee5980b532d139f6bd22160d586cb87ce5d6f36e2cd7c3cee4",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "scripts/hooks/lib/shell-file-access.js:216-237 e internal/hooks/shellfileaccess.go:368-410 confunden un patrón alternativo de case con un cambio de directorio. En `case x in x|cd)echo ok;; esac; rg TODO id_ed25519`, el separador `|` reinicia el comando y la nueva separación de `)` deja `cd` como nombre de comando independiente. Ambos guards retiran la exención y deniegan una búsqueda legítima sobre el directorio ficticio, aunque ninguna rama cambia de directorio.",
+                "acceptance_criteria": "Con el directorio sintético id_ed25519, Node y Go devuelven deny=false para `case x in x|cd)echo ok;; esac; rg TODO id_ed25519` y conservan deny=true cuando el cuerpo de una rama contiene un cambio real de directorio. El corpus compartido comprueba ambas decisiones sin ejecutar las órdenes ni acceder a secretos reales."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "secret-guard-chdir-forms:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-49867d59cd032c6d",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/hooks/lib/shell-file-access.js:216-237 e internal/hooks/shellfileaccess.go:368-410 confunden un patrón alternativo de case con un cambio de directorio. En `case x in x|cd)echo ok;; esac; rg TODO id_ed25519`, el separador `|` reinicia el comando y la nueva separación de `)` deja `cd` como nombre de comando independiente. Ambos guards retiran la exención y deniegan una búsqueda legítima sobre el directorio ficticio, aunque ninguna rama cambia de directorio.",
+          "acceptance_criteria": "Con el directorio sintético id_ed25519, Node y Go devuelven deny=false para `case x in x|cd)echo ok;; esac; rg TODO id_ed25519` y conservan deny=true cuando el cuerpo de una rama contiene un cambio real de directorio. El corpus compartido comprueba ambas decisiones sin ejecutar las órdenes ni acceder a secretos reales.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:36e3f1d191c68b84b2caff69bbdc1b60fea03fba9f85dc000b4f6fe91ff17224",
+      "correction_budget": {
+        "limit_lines": 43,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:ff69fbecc77b8fd24b047666b1a8115135b63fce0580f3e87bea833c95a27988",
+      "status": "passed",
+      "finding_ids": [
+        "F-49867d59cd032c6d"
+      ],
+      "paths": [
+        "internal/hooks/shellfileaccess.go",
+        "internal/testdata/secret-guards/cases.json",
+        "scripts/hooks/lib/shell-file-access.js"
+      ],
+      "changed_lines": 38,
+      "candidate_tree": "988aa6891bb15ca52c80ca03394eee0f4adfbeea",
+      "diff_hash": "sha256:29e3fa3497c3103d532f16cb4c14388bc87dc85d656cc67d603d2bc84bca71a8",
+      "recorded_at": "2026-12-27T10:17:46.282Z",
+      "validation": {
+        "recorded_at": "2026-12-27T10:18:44.108Z",
+        "outcomes": [
+          {
+            "id": "F-49867d59cd032c6d",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "La inspección estática confirma que Node y Go omiten el patrón completo x|cd y conservan el cierre ) como separador. El cuerpo echo ok mantiene la exención del directorio sintético, mientras que cd sub la retira.",
+            "internal/testdata/secret-guards/cases.json:139-141 comprueba deny=false para el caso original, deny=true para el cambio real en la rama y deny=true para una tubería ordinaria con cd. Los tres casos usan el directorio sintético id_ed25519. No se ejecutaron pruebas ni órdenes del corpus."
+          ]
+        },
+        "follow_ups": []
+      }
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(hooks): detectar cambios de directorio en funciones y ramas de case",
+    "body": "El directorio inicial deja de ser fiable tras cd, pushd o popd. Node y Go reconocen el comienzo del cuerpo y comparten pruebas de denegación y controles sin movimiento."
+  },
+  "closed_at": "2026-12-27T10:21:35.771Z"
+}

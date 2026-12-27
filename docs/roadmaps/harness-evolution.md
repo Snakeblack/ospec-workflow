@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.235.0, 2026-12-26.
+> **Versión de referencia:** v2.235.1, 2026-12-26.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,7 +115,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · [E1.96 · Cambios de directorio en el guard de secretos](#e196--secret-guard-chdir-forms). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **PR5 · Paridad de hooks entre Node y Go**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
@@ -123,7 +123,6 @@ Los lotes PR5–PR8 proceden de la revisión del 29 de octubre. Antes de program
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| [E1.96](#e196--secret-guard-chdir-forms) | P3 | `hooks` `secretos` | Cubrir cambios de directorio dentro de funciones y ramas de `case` en Node y Go. |
 | **PR5** | P1 | `hooks` `paridad` | Contrastar Node y Go en eventos, recibos y lectura del estado antes de E1.52. |
 | **PR6** | P2 | `instalación` `configuración` | Revisar rutas de VS Code, fusión de ajustes, manifiestos y escrituras concurrentes. |
 | **PR7** | P2 | `skills` `entrega` | Revalidar las instrucciones de entrega, PR y aprobación de checks tras E1.136. |
@@ -1973,10 +1972,8 @@ Origen y evidencia: [comparativa del 2026-11-16](../analysis/2026-11-16-comparat
 ### E1.96 — `secret-guard-chdir-forms`
 
 - **Origen:** observación no bloqueante del validador de la segunda revisión de confianza de E1.95.
-- **Problema:** la exención de directorio (un directorio no es una clave por llamarse `id_*`) deja de consultar el disco cuando la orden cambia de directorio, pero solo reconoce un `cd`, `pushd` o `popd` que el recorrido de comandos visita como comando. Dentro del cuerpo de una función (`f() { cd ~/.ssh; }; f; cat id_ed25519`) o de una rama de `case` no lo ve.
-- **Riesgo:** bajo. Hace falta además un directorio del espacio de trabajo que se llame como la clave, así que no es una fuga accidental.
-- **Depende de:** los avisos del guard, por orden del usuario del 2026-12-09, que revisan el mismo código.
-- **Hecho cuando:** el corpus compartido fija esas dos formas en Node y Go, o la spec las deja escritas como límite.
+- **Comprobación en 8c53f6b2:** con un directorio ficticio `id_ed25519`, Node y Go ya denegaban la lectura tras `x) cd`, `a|x) cd` y una segunda rama `x) cd`. Fallaban cuatro declaraciones de función y las ramas `(x) cd` y `x)cd`.
+- **Corrección:** el detector reconoce el comienzo del cuerpo y deja de confiar en el directorio inicial tras `cd`, `pushd` o `popd`. El [corpus compartido](../../internal/testdata/secret-guards/cases.json) conserva la exención cuando `cd` solo es un argumento, un patrón o texto entre comillas.
 
 ### E1.97 — `archive-scan-friction`
 
