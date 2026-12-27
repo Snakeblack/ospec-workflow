@@ -220,6 +220,10 @@ function parseLastJson(stdout) {
   return null;
 }
 
+function hasAdvisory(output) {
+  return typeof output.systemMessage === "string" && output.systemMessage.startsWith("[ospec advisory] ");
+}
+
 // Codex's native hook protocol is narrower than OSpec's internal envelopes.
 // Keep this boundary in the launcher so the phase/runtime logic remains shared
 // with the other targets and no plugin-specific adapter is needed.
@@ -271,7 +275,9 @@ function normalizeCodexHookOutput(subcommand, output) {
         },
       };
     }
-    if (decision === "ask") {
+    // The wrapper turns ask into allow with an advisory. An automatic run
+    // can also send the advisory alone. Both leave approval to Codex.
+    if (decision === "ask" || hasAdvisory(output)) {
       return reason
         ? { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: reason } }
         : {};
@@ -948,7 +954,7 @@ function launch(argv, scriptDir, seen = {}) {
     const output = answer?.hookSpecificOutput;
     // In an automatic run an advisory comes with no decision, so the host's own
     // permissions decide the call (REQ-hooks-035).
-    const advisoryOnly = isPlainObject(answer) && Object.keys(answer).length === 1 && typeof answer.systemMessage === "string" && answer.systemMessage.startsWith("[ospec advisory] ");
+    const advisoryOnly = isPlainObject(answer) && Object.keys(answer).length === 1 && hasAdvisory(answer);
     if (!advisoryOnly && (output?.hookEventName !== "PreToolUse" || !["allow", "deny", "ask"].includes(output.permissionDecision) || typeof output.permissionDecisionReason !== "string")) {
       return launcherFailure(sub, "invalid output", cursorHost, rawInput);
     }
