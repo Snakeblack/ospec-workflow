@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.242.1] - 2026-12-28
+
 ### Fixed
-- Mostrar cómo reanudar sin permiso cuando todas las llamadas ya son innecesarias (auto-resume-obsolete-call)
+- El conductor y `ospec auto status` muestran cómo reanudar sin aprobar ni repetir llamadas que ya son innecesarias. La guía exige verificar la alternativa y resolver cualquier aviso antes de continuar. Si el cierre está acreditado, el conductor evita un turno adicional (auto-resume-obsolete-call).
+
+**Verificación directa**: `node scripts/check.js` (5943 tests pasando, 0 fallos y 11 omitidos).
 
 ## [2.242.0] - 2026-12-28
 
