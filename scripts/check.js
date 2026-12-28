@@ -414,6 +414,10 @@ function main(deps = {}) {
     const serial = shard ? serialTests.filter((_, at) => at % shard.total === shard.index - 1) : scheduledSerial;
     const options = shard ? [`--test-shard=${shard.index}/${shard.total}`] : [];
     if (parity) options.push("--test-reporter=./scripts/bun-tests.js", "--test-reporter-destination=stdout");
+    // Las distribuciones sin la suite del repositorio no tienen inventario que validar.
+    else if (!shard && files.includes("scripts/bun-tests.test.js")) {
+      options.push("--test-reporter=./scripts/bun-inventory.js", "--test-reporter-destination=stdout");
+    }
     const observe = argv.includes("--platform-report") && require("./ci/platform-coverage.js").observer(shard);
     const counts = runNodePhases({ label: "Native Node tests", suffix, options, parallel, serial }, { ...deps, observe });
     if (shard && shard.index !== 1) {

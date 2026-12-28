@@ -7,12 +7,18 @@ const path = require("node:path");
 const { tmpdir } = require("node:os");
 const { test } = require("node:test");
 
+const localKeys = execFileSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).trim().split("\n");
+
 function fixture(t) {
   const temp = fs.mkdtempSync(path.join(tmpdir(), "preview test "));
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const root = path.join(temp, "repo");
   fs.mkdirSync(root);
   const env = { ...process.env, TMPDIR: temp };
+  // A Git hook can otherwise redirect the fixture to the caller's index or tree.
+  for (const key of localKeys) {
+    if (key !== "GIT_CONFIG_COUNT") delete env[key];
+  }
   const options = { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] };
   const git = (...args) => execFileSync("git", args, options).trimEnd();
   git("init", "--template=", "-q", "-b", "main");
@@ -39,7 +45,7 @@ function fixture(t) {
   return { temp, root, env, git, head, ok, refuse, add: () => JSON.parse(ok("add", head)) };
 }
 
-test("HEAD exacto y privado sin hooks, ramas, cambios en el original ni poda global", t => {
+test("[platform:preview/head] HEAD exacto y privado sin hooks, ramas, cambios en el original ni poda global", t => {
   const { temp, root, git, head, ok, add } = fixture(t);
   const stale = path.join(temp, "stale");
   git("worktree", "add", "-q", "--detach", stale, head);
@@ -70,7 +76,7 @@ test("HEAD exacto y privado sin hooks, ramas, cambios en el original ni poda glo
   assert.notEqual(git("--no-replace-objects", "rev-parse", "HEAD^{tree}"), tree);
 });
 
-test("rechaza otras revisiones, rutas y redirecciones antes del montaje", t => {
+test("[platform:preview/arguments] rechaza otras revisiones, rutas y redirecciones antes del montaje", t => {
   const { env, git, root, head, refuse } = fixture(t);
   git("commit", "--no-gpg-sign", "--allow-empty", "-qm", "nuevo");
   const before = git("worktree", "list");
@@ -84,7 +90,7 @@ test("rechaza otras revisiones, rutas y redirecciones antes del montaje", t => {
   assert.equal(git("worktree", "list"), before);
 });
 
-test("conserva archivos ignorados, nuevos, ocultos al índice y preparados", t => {
+test("[platform:preview/files] conserva archivos ignorados, nuevos, ocultos al índice y preparados", t => {
   const { git, add, refuse } = fixture(t);
   const { id, dir } = add();
   const file = path.join(dir, "file");
@@ -110,7 +116,7 @@ test("conserva archivos ignorados, nuevos, ocultos al índice y preparados", t =
   assert.equal(git("-C", dir, "show", ":file"), "work");
 });
 
-test("conserva una rama, otro commit y un registro sustituido incluso al mismo SHA", t => {
+test("[platform:preview/identity] conserva una rama, otro commit y un registro sustituido incluso al mismo SHA", t => {
   const { git, head, add, refuse } = fixture(t);
   const { id, dir } = add();
   git("-C", dir, "switch", "-qc", "local");
@@ -126,7 +132,7 @@ test("conserva una rama, otro commit y un registro sustituido incluso al mismo S
   assert.notEqual(git("-C", moved, "rev-parse", "HEAD"), head);
 });
 
-test("no monta enlaces ni ejecuta filtros de checkout", t => {
+test("[platform:preview/checkout] no monta enlaces ni ejecuta filtros de checkout", t => {
   const { root, git, refuse } = fixture(t);
   fs.writeFileSync(path.join(root, ".gitattributes"), "file filter=custom\n");
   git("add", ".gitattributes");
@@ -141,7 +147,7 @@ test("no monta enlaces ni ejecuta filtros de checkout", t => {
   assert.equal(git("worktree", "list").split("\n").length, 1);
 });
 
-test("no sigue una ruta sustituida ni retira una vista con permisos abiertos", t => {
+test("[platform:preview/permissions] no sigue una ruta sustituida ni retira una vista con permisos abiertos", t => {
   const { add, refuse, ok } = fixture(t);
   const { dir, id } = add();
   fs.chmodSync(dir, 0o755);
@@ -156,7 +162,7 @@ test("no sigue una ruta sustituida ni retira una vista con permisos abiertos", t
   ok("remove", id);
 });
 
-test("conserva también el trabajo inesperado en el directorio administrativo", t => {
+test("[platform:preview/metadata] conserva también el trabajo inesperado en el directorio administrativo", t => {
   const { git, add, refuse } = fixture(t);
   const { dir, id } = add();
   const notes = path.join(git("-C", dir, "rev-parse", "--absolute-git-dir"), "notes");

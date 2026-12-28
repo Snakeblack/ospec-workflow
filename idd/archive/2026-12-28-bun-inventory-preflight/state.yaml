@@ -1,0 +1,269 @@
+{
+  "schema": "idd-state/v1",
+  "change": "bun-inventory-preflight",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo el hallazgo del juez #3812 como bug bun-inventory-preflight. Ya está corregido el contador de reuse-validation y hay un caso puntual. Generaliza la detección local antes de CI para la selección de Bun afectada por cambios, sin repetir la batería completa ni ejecutar en duplicado los 152 archivos, sin duplicar la lista o las cifras y conservando la validación de paridad completa en CI. Reutiliza la selección, el lector y el ejecutor disponibles, y la política de Bun compatible y Node de respaldo cuando no está disponible. Contempla archivos modificados, añadidos o eliminados, preparados y sin preparar. Protege las copias sin Git y el plugin distribuido. Prueba de regresión determinista que detecte el desfase fuera del ejemplo concreto, y verificación de paridad. Si ya hay una forma de contrastar recuentos en la ejecución Node existente, prefiérela sin introducir deriva. Evalúa el coste y documenta alcance y límites reales. Segunda unidad de la entrega de prevención en pruebas, objetivo hasta 225 líneas revisables incluidas pruebas y change.md. El límite de 400 es para las dos unidades juntas. Comprueba la necesidad antes de implementar. Conserva esta petición en --request al abrir el cambio. Sigue IDD con prueba de regresión roja y verde, contrato y documentación pertinente. Si añades módulos comprueba el inventario K1 antes de la batería. Si cambian códigos de rechazo verifica el catálogo temprano. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, sin limpiezas forzadas. No tocar plugin instalado, hooks activos, versiones ni publicaciones. Según AGENTS.md si la sonda de stdin del trabajador falla con EPERM, tras verificar que ha salido, la sesión que lo lanzó registra su devolución y ejecuta el check completo con permisos del host, sin relanzarlo. Registra mensaje y cierra con IDD sin ocultar el árbol de checks_cover, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap anterior. Usa bin/ospec de este checkout también para cerrar, pues el conductor del proyecto exige la nueva identidad local del cierre que no escribe el plugin instalado. Para no archivar sin la identidad de cierre, desde la primera invocación usa siempre permisos del host fuera del sandbox para bin/ospec check y bin/ospec close (también con --close, --json y escrituras Git). Comprobar checks_cover y que se escribió el comprobante. Si falla el check local completo, detente y avisa sin reintentar. No edites nada del lote anterior. Contexto transmitido sin verificar: el usuario autorizó expresamente para el lote de hallazgos del juez, incluida esta entrega, compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. No autoriza omitir controles del host ni resolver gates. La petición depende del contexto anterior, lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T15:47:02.719Z",
+    "kind": "bug",
+    "summary": "Detectar desfases del inventario de Bun durante la batería local",
+    "acceptance": "El check completo local rechaza recuentos por archivo distintos del inventario sin repetir pruebas y mantiene la paridad de CI"
+  },
+  "facts": {
+    "basis": "La petición prioriza la ejecución Node existente. El reporter de paridad ya identifica los casos por archivo y la selección exige rutas paralelas existentes."
+  },
+  "plan": {
+    "paths": [
+      "CONTRIBUTING.md",
+      "scripts/bun-inventory.js",
+      "scripts/bun-tests.js",
+      "scripts/bun-tests.test.js",
+      "scripts/check.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1900
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1900
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/check.js imports scripts/ci/platform-coverage.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1902
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T15:48:08.862Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/bun-tests.test.js": "sha256:dbfb4457b20aa9d176844e6ba478f4331f7d76bd305715c9695eae1f508e5b27"
+        },
+        "counterproof": [
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T15:48:39.088Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-7",
+        "test_hashes": {
+          "scripts/bun-tests.test.js": "sha256:f746dc3296130ce06f855869d5daa6e9cd9ac835836d9a80579c098aca1b3af9"
+        },
+        "counterproof": [
+          "run-8",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T15:51:49.777Z",
+      "detail": {
+        "tree": "sha256:c1990c18975b16cf405b272881feba4bccf3ed86b1dbb5c55c267374bb127130",
+        "runs": [
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-28T15:52:04.372Z",
+      "detail": {
+        "run": "run-10",
+        "tree": "sha256:3bd41abeb0902c08759da146e29dd4980f2fbd9f7b7dc913ebf7d14d00ae9fe3",
+        "plan": "La verificación de inventario consume los eventos existentes en memoria. Comprobar la compatibilidad con los formatos de cobertura y sumarios de Node, la paridad de CI y los comandos parciales. Los informes persistidos mantienen su formato. La reversión de esta unidad no requiere alterar datos."
+      }
+    }
+  ],
+  "base": "37d8ec1120bee8ab9a181dc97cb80d2f5455695a",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:cbd1715ef58d30dec3521027b9d8d2b126b41e8a3c4c47b3186e56817d2e4440",
+      "recorded_at": "2026-12-28T15:47:24.741Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:28ca2468519e7d2bc82cf6d2c154d746f6f6729bf6d057e2791a4264d2207724",
+      "tree": "sha256:cbd1715ef58d30dec3521027b9d8d2b126b41e8a3c4c47b3186e56817d2e4440",
+      "recorded_at": "2026-12-28T15:47:38.434Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:661e39c8b9f41615dccf903daee923adc5d5b4a68c9dca20648944d687e0261a",
+      "tree": "sha256:ec861c378c4520ab3d9a9e87b7ceaa12ca8af7cfbc6c17cb84e230957205512a",
+      "recorded_at": "2026-12-28T15:47:51.416Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6a01d3912c12846838585e9a654a6df34033b8ed425afa5d62f0bfe50d13be28",
+      "tree": "sha256:be33726ca703517f6cb9e7c2ad2df538234c0d867779bc50a8bb449486313cce",
+      "recorded_at": "2026-12-28T15:48:08.862Z",
+      "tests": 9,
+      "tests_passed": 9,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-5",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "37d8ec1120bee8ab9a181dc97cb80d2f5455695a",
+      "mount": "sha256:dbfb4457b20aa9d176844e6ba478f4331f7d76bd305715c9695eae1f508e5b27",
+      "load_error": true,
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:719d5a4b7ec4e2407f329d6cde45ee7bf554b47c6f1dced6a4aef5b07506ba6c",
+      "tree": "sha256:be33726ca703517f6cb9e7c2ad2df538234c0d867779bc50a8bb449486313cce",
+      "recorded_at": "2026-12-28T15:48:08.862Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "37d8ec1120bee8ab9a181dc97cb80d2f5455695a",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f13350ff26dd00186975ea0285add1d0dad5252cc38db060346d20336d1742ed",
+      "tree": "sha256:be33726ca703517f6cb9e7c2ad2df538234c0d867779bc50a8bb449486313cce",
+      "recorded_at": "2026-12-28T15:48:08.862Z",
+      "tests": 9,
+      "tests_passed": 9,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ce302ddcbbe0f4cac3ffb75fbc9c496f41d013cfec3bf2c4caa066776062e7a8",
+      "tree": "sha256:218276673de82966b565c91da9fea5f704a80639cc231f73b3f9baf79844e89b",
+      "recorded_at": "2026-12-28T15:48:39.088Z",
+      "tests": 9,
+      "tests_passed": 9,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-8",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-8",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "37d8ec1120bee8ab9a181dc97cb80d2f5455695a",
+      "mount": "sha256:f746dc3296130ce06f855869d5daa6e9cd9ac835836d9a80579c098aca1b3af9",
+      "load_error": true,
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:57e1d27c7806b4c5cec01a285edff46a89c5440a0af26c55c00e168e391067f6",
+      "tree": "sha256:218276673de82966b565c91da9fea5f704a80639cc231f73b3f9baf79844e89b",
+      "recorded_at": "2026-12-28T15:48:39.088Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b7f386d919c9b637e4f53562e1d37816ca9218c95bf6bec10c0be5935b70c53e",
+      "tree": "sha256:c1990c18975b16cf405b272881feba4bccf3ed86b1dbb5c55c267374bb127130",
+      "recorded_at": "2026-12-28T15:51:49.777Z",
+      "tests": 5938,
+      "tests_passed": 5927,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-10",
+      "purpose": "migration-test",
+      "command": "node --test scripts/bun-tests.test.js scripts/check.test.js scripts/ci/platform-coverage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:99dfcd807e960b54d89e148e28c044f3d07c44a648f4d7468ca40e77db54e018",
+      "tree": "sha256:3bd41abeb0902c08759da146e29dd4980f2fbd9f7b7dc913ebf7d14d00ae9fe3",
+      "recorded_at": "2026-12-28T15:52:04.372Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(tests): detectar desfases del inventario de Bun antes de CI",
+    "body": "El caso puntual dejaba pasar cambios de recuento en otros archivos. Contrastar el inventario con los casos de la fase paralela de Node evita repetir pruebas y mantiene la paridad de nombres en CI."
+  },
+  "closed_at": "2026-12-28T15:52:14.675Z"
+}

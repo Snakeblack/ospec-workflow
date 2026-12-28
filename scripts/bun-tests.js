@@ -155,26 +155,30 @@ async function local(argv, hasBun = available, run = runBun, node = spawnSync) {
   return 0;
 }
 
+async function* nodeCases(source) {
+  for await (const { type, data } of source) {
+    if (type !== "test:pass" || !data.file) continue;
+    const file = path.relative(ROOT, data.file).split(path.sep).join("/");
+    if (!selection.has(file)) continue;
+    assert.ok(data.skip == null && data.todo == null, `Unexpected Node skip: ${file} ${data.name}`);
+    yield [file, data.name];
+  }
+}
+
 // A third Node reporter on Ubuntu. The Bun run overlaps discovery and
 // execution. Only Node contributes to TAP, platform coverage and check totals.
 async function* parity(source, { hasBun = available, run = runBun } = {}) {
   if (!hasBun()) throw new Error(`Expected Bun ${VERSION} on Linux x64`);
   const bun = run(select([]), 1).catch(error => error);
   const actual = [];
-  for await (const { type, data } of source) {
-    if (type !== "test:pass" || !data.file) continue;
-    const file = path.relative(ROOT, data.file).split(path.sep).join("/");
-    if (!selection.has(file)) continue;
-    assert.ok(data.skip == null && data.todo == null, `Unexpected Node skip: ${file} ${data.name}`);
-    actual.push([file, data.name]);
-  }
+  for await (const entry of nodeCases(source)) actual.push(entry);
   const expected = await bun;
   if (expected instanceof Error) throw expected;
   assert.deepEqual(actual.sort(), expected.sort());
   yield `Bun ${VERSION} matched ${actual.length} Node cases across ${selection.size} files.\n`;
 }
 
-module.exports = Object.assign(parity, { select, available, readCases, runBun, local });
+module.exports = Object.assign(parity, { select, available, readCases, runBun, local, nodeCases, count: file => selection.get(file) });
 if (require.main === module) {
   local(process.argv.slice(2)).then(code => { process.exitCode = code; }, error => {
     console.error(error.message);
