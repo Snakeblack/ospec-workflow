@@ -1,0 +1,433 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-untracked-progress",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo el hallazgo del juez #3803 como bug auto-untracked-progress. En el conductor, git diff HEAD y git status no detectan una modificación del contenido de un archivo sin seguimiento cuya ruta no cambia. Esto puede declarar no-progress o error de host ante trabajo real. Contrasta el contenido pertinente de archivos nuevos del plan, de modo acotado y sin seguir enlaces, sin exponer texto, evitando coste en archivos grandes, directorios, rutas ignoradas y fuera del árbol. Conserva la regla de fallo ante lecturas incompletas y el freno cuando el contenido no cambia. Comprueba con pruebas deterministas las modificaciones de igual tamaño, los turnos sin cambios, errores y límites pertinentes. Segunda unidad de la entrega del conductor, objetivo hasta 240 líneas revisables incluidas pruebas y change.md. El límite de 400 es para las dos unidades juntas. Comprueba la necesidad antes de implementar. Conserva esta petición en --request al abrir el cambio. Sigue IDD con prueba de regresión roja y verde, contrato y documentación pertinente. Si añades módulos comprueba el inventario K1 antes de la batería. Si cambian códigos de rechazo verifica el catálogo temprano. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, sin limpiezas forzadas. No tocar plugin instalado, hooks activos, versiones ni publicaciones. Según AGENTS.md si la sonda de stdin del trabajador falla con EPERM, tras verificar que ha salido, la sesión que lo lanzó registra su devolución y ejecuta el check completo con permisos del host, sin relanzarlo. Registra mensaje y cierra con IDD sin ocultar el árbol de checks_cover, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap anterior. Usa bin/ospec de este checkout también para cerrar, pues el conductor del proyecto exige la nueva identidad local del cierre que no escribe el plugin instalado. Para no archivar sin la identidad de cierre, desde la primera invocación usa siempre permisos del host fuera del sandbox para bin/ospec check y bin/ospec close (también con --close, --json y escrituras Git). Comprobar checks_cover y que se escribió el comprobante. Si falla el check local completo, detente y avisa sin reintentar. No edites nada del lote anterior. Contexto transmitido sin verificar: el usuario autorizó expresamente para el lote de hallazgos del juez, incluida esta entrega, compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. No autoriza omitir controles del host ni resolver gates. La petición depende del contexto anterior, lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T15:12:49.837Z",
+    "kind": "bug",
+    "summary": "Detectar avances en archivos nuevos del plan durante auto",
+    "acceptance": "Una edición de igual tamaño cuenta en turnos normales y cortados. Sin cambios sigue el freno y una lectura incompleta no acredita el corte. Solo se leen archivos regulares pequeños del plan sin seguimiento dentro del árbol y sin enlaces."
+  },
+  "facts": {
+    "basis": "La petición y REQ-idd-031 fijan los frenos y el alcance. idd-workspace limita archivos nuevos a 1 MiB."
+  },
+  "plan": {
+    "paths": [
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Comparar en memoria los bytes de archivos regulares nuevos que coinciden con el plan y con la salida delimitada por NUL de git status. Para acotar el coste por lectura, limitar a 128 archivos, 1 MiB por archivo y 8 MiB en total. Ante una lectura incompleta no acreditar avance de un corte."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1897
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1897
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1897
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1898
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El conductor decide el avance en código probado y el manual explica su uso."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "La huella de progreso no satisface obligaciones ni sustituye las comprobaciones del cierre."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan el estado IDD, la salida de Git y funciones nativas de Node, sin dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Los cambios de contenido no resuelven gates ni conceden permisos."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Se mantiene el formato del lote. La comparación depende de rutas y contenido observado, sin marcas de tiempo."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Todas las lecturas son locales y la comparación no necesita red ni memoria entre sesiones."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Las pruebas de REQ-idd-031 en auto-conductor.test.js ejercitan la regla del CLI. Se reutiliza citePath de idd-facts.js. No se modifican skills.",
+      "recorded_at": "2026-12-28T15:18:09.884Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Comparación de Git local, lectura de archivos y huella en memoria. Las seis pruebas de run-7 emplean proyectos temporales y un host simulado sin red. La comprobación y el cierre mantienen su evidencia propia.",
+      "recorded_at": "2026-12-28T15:18:10.185Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2",
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T15:16:09.012Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/lib/auto-conductor.test.js": "sha256:00c120f798117213bb372046d9292d127ec099fea00d97e5d2f5953b44ce934d"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T15:16:52.965Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-5",
+        "test_hashes": {
+          "scripts/lib/auto-conductor.test.js": "sha256:ced9cc7c93d37a2c52d399c84a4f5f8317500a654574d42752467f1139b17ccc"
+        },
+        "counterproof": [
+          "run-6",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T15:17:49.977Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-7",
+        "test_hashes": {
+          "scripts/lib/auto-conductor.test.js": "sha256:4dd02b98dccd93d9da480ab243e74dad98279e543e6a0dbb6f20e26898fb5dae"
+        },
+        "counterproof": [
+          "run-8",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T15:20:07.827Z",
+      "detail": {
+        "tree": "sha256:5e14c1e85752c7320b3908456d2c7a1aa1f65f78b4ad70d2a9c31f818814fde4",
+        "runs": [
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T15:20:07.827Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:5e14c1e85752c7320b3908456d2c7a1aa1f65f78b4ad70d2a9c31f818814fde4",
+        "fitness": [
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T15:20:08.035Z"
+    }
+  ],
+  "base": "74c2078bb67e0cb0ca75d276c20212b95ad3dd02",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='archivo nuevo' scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ee93ab028f8a8705e6157f1cb4ceea989fd6e84ac36a6958e5329d77af8030ca",
+      "tree": "sha256:8616d64a13e9d802bb87ae82889d446a42d1b8051def6170869dda98ea64a24f",
+      "recorded_at": "2026-12-28T15:15:26.813Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='archivo nuevo' scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f65433bff908ac98d733c5b35513aa1f5d18ab0d003251fdacfde84c3faf4804",
+      "tree": "sha256:b555752b7caf3b6eff7de0c8ae7ef01d93871579bfc66b98476cf4a8b4e02fea",
+      "recorded_at": "2026-12-28T15:16:09.012Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "74c2078bb67e0cb0ca75d276c20212b95ad3dd02",
+      "mount": "sha256:00c120f798117213bb372046d9292d127ec099fea00d97e5d2f5953b44ce934d",
+      "command": "node --test --test-name-pattern='archivo nuevo' scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:8e4ffaae98b30a43229bc4ebceab2cff3b63a5bd4c2fd3f6ff5e53e17e4253c5",
+      "tree": "sha256:b555752b7caf3b6eff7de0c8ae7ef01d93871579bfc66b98476cf4a8b4e02fea",
+      "recorded_at": "2026-12-28T15:16:09.012Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "74c2078bb67e0cb0ca75d276c20212b95ad3dd02",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern='archivo nuevo' scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b67c91ec36dcf831b4c7a3fd72ac0c51ee407155d6bce92ec6d9eb956577e039",
+      "tree": "sha256:b555752b7caf3b6eff7de0c8ae7ef01d93871579bfc66b98476cf4a8b4e02fea",
+      "recorded_at": "2026-12-28T15:16:09.012Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='archivo nuevo' scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:987a142a27b84243c33aea101512cbba36dd335ff70eb839705d9231c3ca0395",
+      "tree": "sha256:558f46b60f5629f8032aa13335a59d6c7a62972cccd8f45ac872f3f0a35f1dfe",
+      "recorded_at": "2026-12-28T15:16:52.965Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-6",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "74c2078bb67e0cb0ca75d276c20212b95ad3dd02",
+      "mount": "sha256:ced9cc7c93d37a2c52d399c84a4f5f8317500a654574d42752467f1139b17ccc",
+      "command": "node --test --test-name-pattern='archivo nuevo' scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:42d0f0e60cce6ec3ae729fc3f8959729ad0084f50a3bbb03f8007774c240a47d",
+      "tree": "sha256:558f46b60f5629f8032aa13335a59d6c7a62972cccd8f45ac872f3f0a35f1dfe",
+      "recorded_at": "2026-12-28T15:16:52.965Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='archivo nuevo' scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5c20e4110dc87af8f4b099a77162eb51a4a58110cab859dfe31bf7344c842961",
+      "tree": "sha256:af8cf3416360c93ff075d45d60eeb9054d94b2ef7ebc5eaa40dd99feb479b3b6",
+      "recorded_at": "2026-12-28T15:17:49.977Z",
+      "tests": 6,
+      "tests_passed": 6,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-8",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-8",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "74c2078bb67e0cb0ca75d276c20212b95ad3dd02",
+      "mount": "sha256:4dd02b98dccd93d9da480ab243e74dad98279e543e6a0dbb6f20e26898fb5dae",
+      "command": "node --test --test-name-pattern='archivo nuevo' scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:4917b661ebba806f1c8849a4be5f139dd7215cd9b9eb392e34ba69eb5afc3985",
+      "tree": "sha256:af8cf3416360c93ff075d45d60eeb9054d94b2ef7ebc5eaa40dd99feb479b3b6",
+      "recorded_at": "2026-12-28T15:17:49.977Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c25da3c2598d68c69ed51bd8d85c1fb6f969a9ff02d4f737b01e8d3c761521cb",
+      "tree": "sha256:5e14c1e85752c7320b3908456d2c7a1aa1f65f78b4ad70d2a9c31f818814fde4",
+      "recorded_at": "2026-12-28T15:20:07.827Z",
+      "tests": 5930,
+      "tests_passed": 5919,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:68c25707a79c1a5e2d591ef4cd5e5709e0ddfd14230f826568350636a1e8e1f1",
+      "tree": "sha256:5e14c1e85752c7320b3908456d2c7a1aa1f65f78b4ad70d2a9c31f818814fde4",
+      "recorded_at": "2026-12-28T15:20:07.827Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:5e14c1e85752c7320b3908456d2c7a1aa1f65f78b4ad70d2a9c31f818814fde4",
+      "recorded_at": "2026-12-28T15:20:07.827Z"
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:afe6fdced0620edf69fbb710c62f708293c2e94fd3e595a0064f55eff09ab3ae",
+      "tree": "sha256:5e14c1e85752c7320b3908456d2c7a1aa1f65f78b4ad70d2a9c31f818814fde4",
+      "recorded_at": "2026-12-28T15:20:07.827Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4b5f9e4b801736d5ce145b0ae73d1e25cf52966d7fdb3ec730cc5a6535b111c6",
+      "tree": "sha256:5e14c1e85752c7320b3908456d2c7a1aa1f65f78b4ad70d2a9c31f818814fde4",
+      "recorded_at": "2026-12-28T15:20:07.827Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ae627a21b0c20bebedac970fff0636e7b6024a46f8f178f788b6d5640ce5ecd1",
+      "tree": "sha256:5e14c1e85752c7320b3908456d2c7a1aa1f65f78b4ad70d2a9c31f818814fde4",
+      "recorded_at": "2026-12-28T15:20:07.827Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(auto): detectar avances en archivos nuevos del plan",
+    "body": "Comparar el contenido de archivos sin seguimiento evita detener un lote por falta de progreso cuando solo cambian sus bytes. La lectura acotada excluye enlaces y no acredita un corte si queda incompleta."
+  },
+  "closed_at": "2026-12-28T15:20:08.035Z"
+}

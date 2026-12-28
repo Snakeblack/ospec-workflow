@@ -25,7 +25,8 @@ const { unavailableReason } = require("./auto-hosts.js");
 const { ARCHIVE_ROOT, CHANGE_ROOT, CLOSE_TIME, STATE_FILE, delegatedAnswers, validateState } = require("./idd-contract.js");
 const { archiveName, requireResumable } = require("./idd-close.js");
 const { CONFIG_FILE, parseIddConfig } = require("./idd-config.js");
-const { runCommand } = require("./idd-exec.js");
+const { citePath, countTests } = require("./idd-facts.js");
+const { captureCommand, checkLines } = require("./idd-exec.js");
 const { listChanges } = require("./idd-store.js");
 const { GIT_MAX_BUFFER, snapshotTree } = require("./idd-workspace.js");
 const { countTurnEnd, turnsRoot } = require("./turn-fence.js");
@@ -155,7 +156,8 @@ function defaultChecks(root) {
     if (base.head && checks.length && startEvidence?.({ root, git, checks, onEvent, ...base }) === true) return null;
     for (const check of checks) {
       checkPending(pending);
-      if (runCommand(check.command, { cwd: root }).exit_code !== 0) return check;
+      const { result, output } = captureCommand(check.command, { cwd: root });
+      if (result.exit_code !== 0 || countTests(checkLines(output)) === 0) return check;
     }
     return null;
   };
@@ -229,20 +231,76 @@ function closedState(root, file, change, run, committed) {
   }
 }
 
-// What changes when a turn moves the item on: the change's state, and the
-// tree; `failed` when git could not read the tree whole.
+// git diff HEAD omite los archivos nuevos. Usar solo nombres sin seguimiento
+// que Git y el plan comparten, sin guardar contenido ni lanzar otro proceso.
+function hashNewFiles(hash, root, status, paths) {
+  const plan = new Set(paths.map(citePath));
+  let bytes = 8 * 1024 * 1024;
+  let files = 128;
+  let complete = true;
+  let skipSource = false;
+  for (const [record] of status.matchAll(/[^\0]+/g)) {
+    if (skipSource) {
+      skipSource = false;
+      continue;
+    }
+    skipSource = /^[RC]|^.[RC]/.test(record); // -z añade el nombre anterior.
+    if (!record.startsWith("?? ")) continue;
+    const file = record.slice(3);
+    if (!plan.has(file)) continue;
+    if (--files < 0) return false;
+    try {
+      const buffer = readNewFile(root, file, Math.min(bytes, 1024 * 1024));
+      if (buffer) {
+        bytes -= buffer.length;
+        hash.update(`\0${file}\0${buffer.length}\0`).update(buffer);
+      } else complete = false;
+    } catch {
+      complete = false;
+    }
+  }
+  return complete;
+}
+
+function readNewFile(root, file, limit) {
+  let full = root, stat;
+  for (const part of file.split("/")) {
+    full = path.join(full, part);
+    stat = fs.lstatSync(full);
+    if (stat.isSymbolicLink()) return null;
+  }
+  if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit) return null;
+  const { O_RDONLY, O_NOFOLLOW = 0, O_NONBLOCK = 0 } = fs.constants;
+  const fd = fs.openSync(full, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  try {
+    const current = fs.fstatSync(fd);
+    if (!current.isFile() || current.ino !== stat.ino || current.dev !== stat.dev || current.size !== stat.size) return null;
+    const buffer = Buffer.alloc(stat.size + 1);
+    return fs.readSync(fd, buffer) === stat.size ? buffer.subarray(0, stat.size) : null;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+// Una lectura incompleta no acredita el avance de un turno interrumpido.
 function fingerprint(root, git, change) {
   const hash = crypto.createHash("sha256");
+  let paths = [];
+  let failed = false;
   if (change) {
     try {
-      hash.update(fs.readFileSync(path.join(root, CHANGE_ROOT, change, STATE_FILE)));
+      const state = fs.readFileSync(path.join(root, CHANGE_ROOT, change, STATE_FILE));
+      hash.update(state);
+      paths = JSON.parse(state).plan?.paths || [];
     } catch {
+      failed = true;
       hash.update("no-state");
     }
   }
-  const reads = [git(["status", "--porcelain", "--untracked-files=all"]), git(["diff", "--no-ext-diff", "HEAD"])];
+  const reads = [git(["status", "-z", "--untracked-files=all"]), git(["diff", "--no-ext-diff", "HEAD"])];
   for (const read of reads) hash.update(read.stdout);
-  return { hash: hash.digest("hex"), failed: reads.some((read) => read.status !== 0) };
+  if (paths.length && reads[0].status === 0) failed = !hashNewFiles(hash, root, reads[0].stdout, paths);
+  return { hash: hash.digest("hex"), failed: failed || reads.some(read => read.status !== 0) };
 }
 
 function questionsOf(decision) {

@@ -4986,7 +4986,10 @@ while another run is running with a live conductor, blocked or paused,
 `origin/HEAD` or, without it, on `init.defaultBranch`, `main` or `master`,
 `dirty-tree`, `host-not-found`, `host-guard` when ospec's guard in the host
 may not stop a critical call for the user, and `checks-failing` when a check of
-`idd/config.yaml` fails on `HEAD`. On Claude Code, `host-guard` MUST refuse `start` and `resume`
+`idd/config.yaml` fails on `HEAD`. A local start check MUST also fail if IDD reads zero
+tests from its full output, including a suite with only skipped tests.
+A successful command without a count MAY pass. Start checks MUST NOT
+replace the checks for closing a change. On Claude Code, `host-guard` MUST refuse `start` and `resume`
 unless user or project `settings.json` or project `settings.local.json` enables
 `ospec-workflow@ospec-tools`. Any unreadable `settings*.json`, explicit plugin disablement,
 `disableAllHooks: true` or `env.DISABLE_AGENT_SHIELD=true` in the user configuration directory
@@ -5342,6 +5345,17 @@ exit 0 only when the run is `done`.
 - AND a cut turn that leaves 2 MiB of diff MUST still count its progress, and
   two turns that change nothing MUST still stop the run for no progress while
   `git diff HEAD` fails
+
+#### Scenario: Edits to planned untracked files count as progress
+
+- GIVEN a regular untracked file in the open change's plan
+- WHEN its content changes between observations, even at the same size
+- THEN ordinary and interrupted turns MUST count the edit as progress.
+  Rewriting identical bytes MUST NOT reset the no-progress counter.
+- The conductor MUST NOT follow links or read the contents of ignored or
+  unplanned new files. It MUST limit each observation to 128 planned new
+  files, 1 MiB per file and 8 MiB in total, without persisting the content.
+  An incomplete observation MUST NOT prove progress for a cut turn.
 
 #### Scenario: A process that does not close is killed and its turn ends
 

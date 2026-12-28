@@ -80,6 +80,18 @@ function captureCommand(command, { cwd, timeoutMs, mask, env }) {
   };
 }
 
+// A package with tests can precede more empty packages than fit in the
+// output tail. Read one line at a time without retaining a second full log.
+function* checkLines(output) {
+  let start = 0;
+  while (start < output.length) {
+    const end = output.indexOf(10, start);
+    yield output.toString("utf8", start, end < 0 ? output.length : end);
+    if (end < 0) break;
+    start = end + 1;
+  }
+}
+
 /** What the state of a change keeps of a command (see captureCommand). */
 function runCommand(command, options) {
   return captureCommand(command, options).result;
@@ -115,6 +127,7 @@ module.exports = {
   OUTPUT_TAIL_LINES,
   TIMED_OUT_EXIT,
   captureCommand,
+  checkLines,
   dropRunOutputs,
   keepRunOutput,
   keptRunOutput,

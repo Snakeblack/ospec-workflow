@@ -70,6 +70,9 @@ The PR head must contain that tree and validation controls must be unchanged
 from the first parent. Missing access or any doubt runs the local checks.
 A changed base or dirty tree stops admission. Use `bin/ospec auto status` and
 `bin/ospec auto resume` as usual. Ordinary starts and change checks stay local.
+A local check reporting zero tests or only skipped tests stops the batch
+before its first turn. Commands such as linters can succeed without a test
+count. Each change still needs its own checks before closing.
 
 On Linux x64 with Node 22.24.0 and base `d12cc6ee`, the provider alone took
 a median 8.66 ms for a direct push and 16.40 ms for PR reuse. To repeat, time

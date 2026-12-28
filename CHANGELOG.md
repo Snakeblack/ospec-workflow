@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.241.6] - 2026-12-28
+
+### Fixed
+- `ospec auto` rechaza una comprobación inicial que informa de cero pruebas ejecutadas, incluso si se omitieron todas. Los comandos que no devuelven un recuento siguen funcionando (auto-empty-check).
+- El conductor reconoce ediciones de igual tamaño en archivos nuevos del plan antes de añadirlos a Git. La comparación limita el volumen de lectura, excluye enlaces y archivos ignorados y exige una lectura completa para acreditar el avance de un turno interrumpido (auto-untracked-progress).
+
+**Verificación directa**: `node scripts/check.js` (5919 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.241.5] - 2026-12-28
 
 ### Fixed
