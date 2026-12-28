@@ -35,7 +35,7 @@ test("[REQ-idd-031] ospec auto names its subcommands and refuses a bad call befo
   const { root } = project(t);
   const unknown = ospec(root, "auto", "go");
   assert.strictEqual(unknown.code, 2);
-  assert.match(unknown.stderr, /auto takes one of start, status, resume, stop, alert \(usage\)/);
+  assert.match(unknown.stderr, /auto takes one of start, status, resume, stop, alert, plan \(usage\)/);
   assert.match(unknown.stderr, /ospec auto start --item <request>/);
   assert.match(ospec(root, "auto", "start").stderr, /auto start needs --item <request>, once per request/);
   assert.match(ospec(root, "auto", "start", "--item", "x", "--max-turns", "many").stderr, /--max-turns takes a whole number, got "many"/);
@@ -94,6 +94,59 @@ test("[REQ-idd-031] ospec auto start takes the time limits of a turn in whole mi
     const [key, value] = Object.entries(broken)[0];
     assert.match(invalid.json.error.message, new RegExp(`: its ${key} ${JSON.stringify(value)} is not a whole number of minutes from 1$`));
   }
+});
+
+test("[REQ-idd-032] auto plan splits ten candidates in order without starting a run", (t) => {
+  const root = plainRoot(t);
+  writeFile(root, "AGENTS.md", "Allow pairs of related low-risk changes.");
+  writeFile(root, "idd/config.yaml", "team:\n  size: solo\ndelivery:\n  order: AGENTS.md\n");
+  const item = (id, group, lines, extra) => ({ id, group, lines, risk: "low", pair: true, ...extra });
+  const items = [
+    item("A1", "auto", 170), item("A2", "auto", 230),
+    item("B1", "checks", 81), item("B2", "checks", 92),
+    item("C1", "hooks", 1, { risk: "high" }), item("C2", "hooks", 1),
+    item("D1", "docs", 200), item("D2", "docs", 201),
+    item("E1", "cli", 15), item("E2", "cli", 10, { pair: false }),
+  ];
+  const args = items.flatMap(row => ["--item", JSON.stringify(row)]);
+  const result = ospec(root, "auto", "plan", ...args, "--json");
+  assert.equal(result.code, 0, result.stdout);
+  const { batches, budget_lines, guidance } = result.json;
+  assert.equal(budget_lines, 400);
+  assert.deepStrictEqual(batches.map(b => b.ids), [["A1", "A2"], ["B1", "B2"], ["C1"], ["C2"], ["D1"], ["D2"], ["E1"], ["E2"]]);
+  assert.deepStrictEqual(batches.map(b => b.lines), [400, 173, 1, 1, 200, 201, 15, 10]);
+  assert.match(guidance, /actual diff/);
+  const text = ospec(root, "auto", "plan", ...args).stdout;
+  assert.match(text, /A1, A2.*400.*compatible/);
+  assert.match(text, /D1.*over budget/);
+  assert.ok(text.includes(guidance));
+  assert.deepStrictEqual(fs.readdirSync(root).sort(), ["AGENTS.md", "idd"]);
+});
+
+test("[REQ-idd-032] auto plan separates uncertain candidates and rejects invalid input", (t) => {
+  const root = plainRoot(t);
+  const plan = (...rows) => ospec(root, "auto", "plan", ...rows.flatMap(row => ["--item", JSON.stringify(row)]), "--json");
+  const a = { id: "a", group: "x", lines: 20, risk: "low", pair: true };
+  const b = { ...a, id: "b" };
+  writeFile(root, "idd/config.yaml", "team:\n  size: solo\n");
+  assert.equal(plan(a, b).json.batches.length, 2, "pair alone does not declare an order");
+  writeFile(root, "AGENTS.md", "Allow pairs.");
+  writeFile(root, "idd/config.yaml", "delivery:\n  order: AGENTS.md\n");
+  assert.equal(plan(a, b).json.batches.length, 2, "no team budget");
+  writeFile(root, "idd/config.yaml", "team:\n  size: solo\ndelivery:\n  order: AGENTS.md\n");
+  for (const field of ["pair", "lines", "risk", "group"]) {
+    assert.equal(plan({ ...a, [field]: undefined }, b).json.batches.length, 2, field);
+  }
+  assert.equal(plan(a, { ...b, group: "other" }).json.batches.length, 2);
+  for (const bad of [a, null, [], {}, { id: "../x" }, { id: "b", pair: "yes" }, { id: "b", size: 2 },
+    { id: "b", risk: "safe" }, { id: "b", lines: -1 }, { id: "b", lines: 0.1 }]) {
+    assert.equal(plan(a, bad).json.error.code, "usage", JSON.stringify(bad));
+  }
+  assert.equal(plan().code, 2);
+  assert.equal(plan(...Array.from({ length: 21 }, (_, i) => ({ id: "x" + i }))).code, 2);
+  assert.equal(ospec(root, "auto", "plan", "--item", "{").code, 2);
+  assert.equal(ospec(root, "auto", "plan", "--item", JSON.stringify(a), "--allow").code, 2);
+  assert.equal(fs.existsSync(path.join(root, ".ospec")), false);
 });
 
 test("[REQ-idd-031] run timings in status include the current wait without changing the record", (t) => {

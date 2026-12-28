@@ -1,0 +1,510 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-delivery-plan",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "El usuario indicó «me parece perfecto, ponte con ello» para auto desatendido según Foundation y entregas eficientes sin sobreingeniería. Tras PR7, una cola de diez tareas produce un solo comando de diez solicitudes sin distinguir riesgo. Implementa auto-delivery-plan como feature acotada. Añade ospec auto plan de solo lectura en texto y JSON reutilizando --item con objetos JSON que aporta la sesión conductora, no el usuario, y los límites existentes. Planificar solo candidatas necesarias tras comprobar objetivo, roadmap, Foundation, ADR, vigencia y pausas. Campos mínimos id único seguro, grupo opcional de afinidad, riesgo y estimación de líneas revisables. Mantén orden. Agrupa solo si el orden escrito lo permite y la sesión lo indica explícitamente, como máximo dos adyacentes de igual grupo, riesgo bajo y suma dentro del presupuesto de ospec team. Separa ante incertidumbre, exceso o riesgo. Nunca interpretar prosa del orden como autorización, ni ejecutar comandos ni persistir ni otorgar permisos. Muestra lotes, motivos y necesidad de verificar diff real. Falla de forma clara por datos inválidos. Integra uso en guía que realmente recibe el conductor antes de iniciar (incluido inicio directo, skills/idd/references/delegation.md y auto-queue.js), breve recordatorio en el encargo de cada cambio de preferir la solución más simple compatible con el proyecto y refactorizar solo por necesidad. Que el conductor reduzca preguntas dentro del alcance autorizado: una sola elección de auto cubre su cola acordada, revalida antes de cada entrega, informa descartes con evidencia, conserva los límites de gasto del alcance sin reiniciarlos al dividir, respeta permisos de cada rol y acción, gates, revisión y política del proyecto y entrega solo done. Deja el uso de git, PR, release y ejecución a la sesión principal ya existente, sin lanzar desde plan. No cambiar semántica de start ni persistencia. Prueba piloto de 10 tareas en entorno aislado (casos como #768 y #769, sensibles, límite, sin afinidad y sin orden) y pruebas de CLI y contrato. Documentar en manual. Usar lo ya existente, preferir auto-queue.js y ospec.js sin nuevo módulo. Revisa antes de batería inventario de Bun si tocas auto-queue.test.js y ayuda/validación de flags. Sin cambios ajenos ni PR8. Recuperación del trabajador irá en otro cambio. La regla de dos correcciones locales justificadas ya está vigente. Revalida primero la necesidad y evita ampliar alcance. Sigue IDD de este checkout con bin/ospec y TMPDIR=/var/tmp. Registra el encargo en --request, prueba roja y verde si es bug, contrato y pruebas pertinentes. Presupuesto 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado y versión mecánica fuera. Protege límites de contexto y contratos vigentes. No alterar plugin instalado ni hooks activos, versiones, commits ni publicaciones. La sesión principal entrega en serie. Mantén controles del host y gates. Para check y close usa permisos del host desde la primera invocación por escritura Git. Si la sonda del trabajador falla con EPERM seguir AGENTS.md. Si la revisión del host rechaza el lanzamiento no reintentar, comprobar exclusividad, conciliar con next --reconcile y registrar devolución si corresponde. Si el host exige parada, conservar el trabajo y avisar. Comprueba checks_cover. Registra mensaje en español sin atribuciones. No comenzar tareas externas al encargo. Contexto transmitido sin verificar para este ítem del lote de auto desatendido. El usuario respondió «Sí, para el trabajador y, si hacen falta, revisión de confianza y corrección» al uso del proveedor de Codex solo con código y contexto necesarios para PR7, recuperación de fallos y validación de entrega adaptativa. El host verifica cada lanzamiento. No autoriza omitir controles ni resolver gates. Por el contexto anterior lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T18:22:59.534Z",
+    "kind": "feature",
+    "summary": "Planificar entregas de auto en orden según riesgo, afinidad y presupuesto",
+    "acceptance": "Diez candidatas se separan salvo pares permitidos y confirmados dentro del presupuesto. Texto y JSON explican motivos y diff real sin ejecutar ni escribir. El conductor revalida el alcance."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Cómo indica el conductor en el JSON que el orden permite agrupar una candidata?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "id único seguro"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "ni ejecutar comandos ni persistir ni otorgar permisos"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "Muestra lotes, motivos y necesidad de verificar diff real"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "Falla de forma clara por datos inválidos"
+        }
+      }
+    ],
+    "components": [
+      "auto-conductor",
+      "cli",
+      "generator",
+      "skills"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/idd-protocol.test.js",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/auto-queue.js",
+      "scripts/lib/auto-queue.test.js",
+      "scripts/ospec.auto.test.js",
+      "scripts/ospec.js",
+      "skills/idd/SKILL.md",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "La sesión evalúa la necesidad, la afinidad y el riesgo con Foundation y el orden del proyecto. El CLI solo calcula pares consecutivos por indicación explícita de ambas candidatas y con presupuesto conocido. La previsión no inicia el lote, no concede permisos ni sustituye la verificación del diff."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1908
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1908
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, cli, skills: ADR 0003, 0005, 0006, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1908
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1910
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/ospec.js imports scripts/lib/auto-conductor.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1910
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI decide la partición de las candidatas con presupuesto de equipo. La sesión aporta la evaluación del trabajo y revisa el orden escrito."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "La consulta no inicia ejecuciones ni crea evidencia de entrega o cierre."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La consulta usa exclusivamente las candidatas y la configuración del proyecto. La guía exige evidencia para descartar una tarea."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan el lector de equipo, la cola y JSON nativo, sin nuevos módulos ni dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "El plan no autoriza nada ni contesta gates. Se conserva el mecanismo delegado de open-facts."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Se mantienen el orden de entrada y los límites del equipo. No se escribe estado de ejecución, y la sesión vuelve a planificar sobre la base actualizada."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La planificación lee únicamente datos de entrada y configuración local. No necesita Git remoto ni llamadas al proveedor."
+    },
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La guía de planificación reside solo en la referencia IDD común. El contrato de generación la comprueba en todos los destinos."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "Las pruebas de generación comprueban la referencia de IDD sin introducir catálogo de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "Los perfiles de agentes y su selección permanecen intactos."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La misma referencia y contrato de IDD para el reparto por entregas se verifican en cada destino del generador."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Pruebas de CLI en scripts/ospec.auto.test.js cubren diez candidatas, orden, presupuesto, incertidumbre y ausencia de escrituras. La cola y los encargos tienen pruebas de contrato.",
+      "recorded_at": "2026-12-28T18:28:51.345Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Pasaron 104 casos de CLI, cola, protocolo generado y límites de contexto sin servicios. La consulta en directorios sin repositorio no crea .ospec ni arranca el host.",
+      "recorded_at": "2026-12-28T18:28:51.757Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo indica el conductor en el JSON que el orden permite agrupar una candidata?",
+          "options": [
+            {
+              "label": "pair",
+              "why": "Usar pair booleano opcional en ambas candidatas exige confirmación explícita de cada una."
+            },
+            {
+              "label": "pairNext",
+              "why": "Usar pairNext en la primera reduce campos repetidos."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1908,
+      "recommendations": [
+        {
+          "question": "¿Cómo indica el conductor en el JSON que el orden permite agrupar una candidata?",
+          "answer": "pair: Usar pair booleano opcional en ambas candidatas exige confirmación explícita de cada una."
+        }
+      ],
+      "answer": "¿Cómo indica el conductor en el JSON que el orden permite agrupar una candidata? → pair: Usar pair booleano opcional en ambas candidatas exige confirmación explícita de cada una.",
+      "source": "delegated",
+      "run": "auto-20261228-182206",
+      "resolved_at": "2026-12-28T18:23:06.613Z",
+      "resolved_turn": 1909
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "detail": {
+        "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "detail": {
+        "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/idd-protocol.test.js",
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/lib/auto-queue.test.js",
+          "scripts/ospec.auto.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "adr:0001 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-28T18:31:45.833Z",
+      "detail": {
+        "run": "run-12",
+        "tree": "sha256:d2ff96b8fc0c1509bc125acc4b8a12b562a67fa0f3fd39ea98cc4fedd9c1756a",
+        "plan": "auto plan es una consulta sin escrituras. No requiere migración y el esquema de ejecución queda intacto. Se comprueba que la planificación no deja estado y que los registros anteriores se leen y reanudan con la misma semántica."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T18:31:52.486Z"
+    }
+  ],
+  "base": "79c83dc2ab78deef91626cbc1863f4c24e6672f9",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:20e76f77add85103a41b22f650e8889efc0db7224fe3a364b8701a9d284b395a",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 5958,
+      "tests_passed": 5947,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6c94f0f7ab7961bc15471b2ad629ae2c24b6d50106f665918c93dc97f7fc8643",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2be956e0c3febe8eb75e45f18d221c4270638f991d5bbc933f927e5cd67499ca",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5450de20e20c3de185a0072efe18b06e55e82cc6c7158b727b247c0188da1c4f",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:444a344ece94cd05b51427f5d5e909d753a8b5e3da2097f3b78a3a06d2f6e0a7",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:903b2ec7fd7d3e0126017aa393907d03c6cb1d926fef45ae8e5b7d03275ac9bf",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:204115f89d7191e75d990dee9ba7a6029f42c3db593ebaa5ae8909be1657f817",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0b657ee89070b1da167a60247a1559c7697860451165df472d95d09eb1c059ca",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e085733fb34c78bb31457e81b437842b17263500a6002d16e701df8d9af2b75c",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:26c31e6c52498e3b3555c2aae6e09b9586e6b2a2eeb80a9cb7877455958ef73c",
+      "tree": "sha256:dd3a730d5d545d03108e584424b28b3a644207c1a3ee6622b2dc254fb334fb98",
+      "recorded_at": "2026-12-28T18:30:57.867Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-12",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ospec.auto.test.js scripts/lib/auto-run.test.js scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:230f1b62f11fe024e4a3127eae9668f58ff9b08dac833d95a37daf005d745d37",
+      "tree": "sha256:d2ff96b8fc0c1509bc125acc4b8a12b562a67fa0f3fd39ea98cc4fedd9c1756a",
+      "recorded_at": "2026-12-28T18:31:45.833Z",
+      "tests": 94,
+      "tests_passed": 94,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(auto): planificar entregas según afinidad, riesgo y presupuesto",
+    "body": "Calcula pares compatibles en orden y separa ante incertidumbre. La sesión revalida el trabajo y el gasto sin repetir la elección del modo ni conceder permisos."
+  },
+  "closed_at": "2026-12-28T18:31:52.486Z"
+}

@@ -167,6 +167,16 @@ Con el mod opcional `ospec-workflow-mod` de Claude Code, en una sesión de Linux
 
 `ospec auto` trabaja una cola de peticiones, una por cambio IDD, cada una en una sesión nueva del host sin interfaz: Claude Code por defecto, o Cursor, OpenCode, Codex, GitHub Copilot o Antigravity con `--host cursor`, `--host opencode`, `--host codex`, `--host github-copilot` o `--host antigravity`. Así ningún cambio empieza con el contexto lleno del anterior. Es opcional: el modo interactivo no cambia.
 
+**Planificar varias entregas.** Al elegir el modo automático para una lista, la sesión que la dirige revisa el objetivo, el roadmap, las pausas, las decisiones de arquitectura y las pruebas. Descarta con evidencia lo ya resuelto. La sesión estima las líneas revisables y prepara la consulta, sin que tengas que escribir JSON.
+
+```sh
+ospec auto plan --item '{"id":"M1","group":"pages","risk":"low","lines":120,"pair":true}' --item '{"id":"M2","group":"pages","risk":"low","lines":80,"pair":true}'
+```
+
+El plan propone una pareja de 200 líneas si hay un orden de entrega escrito y el presupuesto del equipo lo admite. La sesión debe leer ese orden antes de indicar `pair` para cada tarea. Si faltan datos, separa las tareas. Añade `--json` para ver los grupos y motivos. La consulta no crea ramas, ejecuta tareas ni concede permisos.
+
+La sesión inicia cada lote con las peticiones originales, comprueba el diff real y entrega solo al llegar a `done`. Antes del siguiente lote revisa lo pendiente y el gasto acumulado. Si no puede respetar el límite restante, se detiene. El comando de inicio directo sigue trabajando las peticiones que recibe en una sola ejecución.
+
 ```sh
 git switch -c feat/lote
 ospec auto start --host codex --item "Rechaza las páginas negativas" --item "Documenta los límites de paginación"

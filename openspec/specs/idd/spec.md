@@ -5521,6 +5521,24 @@ request of an item MUST name the phase, the roadmap and the change id prefix,
 the phase's link key, that makes REQ-idd-026 count the phase done. The text
 output MUST print the `queue:`, `mode:` and `automatic:` lines and the `how`.
 
+`ospec auto plan --item <json>...` MUST estimate deliveries without starting
+a run, writing files or granting approval. It takes 1 to 20 objects. Each
+requires a unique `id`. Optional fields are `group`, `lines` (positive safe
+integer), `risk` (low, standard or high) and `pair` (boolean). IDs and groups
+are 1 to 64 ASCII letters, digits, dots, underscores or hyphens starting with
+a letter or digit. Invalid input or unknown fields MUST fail with `usage`.
+
+The driver checks Foundation, evidence, dependencies and pauses before
+planning. It sets `pair` only when the written order permits grouping.
+The CLI checks for the declared order without interpreting its prose.
+In order, it MUST pair the next two candidates only with that order, both
+explicitly marked `pair: true`, the same group, both low risk and a combined
+estimate within the known team review budget. Otherwise it takes the first
+alone. Text and JSON MUST show the budget, batches, IDs, estimates, reasons
+and a reminder to check the actual diff. The driver MUST preserve the
+remaining shared spending cap and revalidate the remaining agreed scope
+between deliveries. Direct `start` continues to run the supplied items.
+
 #### Scenario: Next offers the queue
 
 - GIVEN `docs/roadmap.md` with three pending phases and no open change

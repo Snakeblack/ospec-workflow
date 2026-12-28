@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.0] - 2026-12-28
+
+### Added
+- `ospec auto plan` estima entregas sin iniciar ejecuciones. Agrupa hasta dos candidatas consecutivas compatibles y separa ante incertidumbre, riesgo o exceso de presupuesto. La sesión revisa los objetivos de Foundation, la evidencia y el gasto restante antes de cada entrega (auto-delivery-plan).
+
+**Verificación directa**: `node scripts/check.js` (5947 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.242.2] - 2026-12-28
 
 ### Fixed

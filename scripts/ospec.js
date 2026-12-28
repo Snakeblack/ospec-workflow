@@ -125,7 +125,7 @@ const { writeFileAtomic } = require("./lib/atomic-write.js");
 const { blockHints, blockQuestions, resumeRun, spent, startRun, stopRun, timingsAt } = require("./lib/auto-conductor.js");
 const { createHost } = require("./lib/auto-hosts.js");
 const { SESSION_ENV, visible } = require("./lib/auto-permission.js");
-const { executionMode } = require("./lib/auto-queue.js");
+const { deliveryPlan, executionMode } = require("./lib/auto-queue.js");
 const { AutoError, activeRun, recordAlert, saveCloseTree, selectRun, runIsRunning } = require("./lib/auto-run.js");
 const { reservation } = require("./lib/auto-start.js");
 const { IddStoreError, changeDir, listChanges, mutateChange, readChange, renderLivingDoc, serializeState } = require("./lib/idd-store.js");
@@ -252,6 +252,8 @@ const USAGE = `Usage:
                    a turn is cut once its transcript has not grown for --turn-idle-minutes (by default 15 on claude,
                    none elsewhere) or past --turn-max-minutes (by default 240), both kept on resume; a cut turn that
                    moved the change or the tree on is no host error
+  ospec auto plan --item <json>...
+                  estimates batches without starting a run. Each item takes id and optional group, lines, risk and pair
   ospec auto status [--run <id>]
                     shows the reservation during initial checks, or an admitted run
   ospec auto resume [--run <id>] [--allow] [--answer <text>] [--max-turns <n>] [--max-cost-usd <usd> | --max-tokens <n> | --max-ai-credits <credits>]
@@ -2335,7 +2337,7 @@ function nextAfterWrite(root, state) {
 // belongs to; OSPEC_PLUGIN_ROOT names another, as it does for the hooks.
 const ROUTER_SUBCOMMANDS = ["install", "off", "remove", "status"];
 
-const AUTO_SUBCOMMANDS = Object.freeze(["start", "status", "resume", "stop", "alert"]);
+const AUTO_SUBCOMMANDS = Object.freeze(["start", "status", "resume", "stop", "alert", "plan"]);
 
 // A number of a flag of ospec auto, or undefined when the flag is absent.
 function autoNumber(values, flag, integer) {
@@ -2364,6 +2366,11 @@ function turnMinutes(values, flag) {
 // step as they go, unless --json, and exit 0 only when the run is done.
 async function auto(root, [sub], values, startEvidence) {
   if (!AUTO_SUBCOMMANDS.includes(sub)) throw new UsageError(`auto takes one of ${AUTO_SUBCOMMANDS.join(", ")}`);
+  if (sub === "plan") {
+    const plan = deliveryPlan(values.item, readTeam(root));
+    if (plan.error) throw new UsageError(`auto plan: ${plan.error}`);
+    return { auto: sub, ...plan, exit_code: 0 };
+  }
   if (sub === "status") {
     const pending = reservation(root, values.run);
     if (pending) return { auto: sub, reservation: pending, exit_code: 0 };
@@ -2450,6 +2457,11 @@ function describeAutoRun(run) {
 }
 
 function describeAuto(result) {
+  if (result.auto === "plan") return [
+    `review budget: ${result.budget_lines ?? "unknown"} lines`,
+    ...result.batches.map(({ ids, lines, reason }, i) => `batch ${i + 1}: ${ids.join(", ")} (${lines ?? "unknown"} lines, ${reason})`),
+    result.guidance,
+  ].join("\n");
   if (result.reservation) {
     const { id, pid, status, created_at } = result.reservation;
     return `reservation ${id}: ${status} (pid ${pid}, started ${created_at}), no run admitted`;
