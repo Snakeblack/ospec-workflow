@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Recuperar el commit de auto si el conductor muere antes de guardar el cierre (auto-reconcile-commit)
+
 ## [2.241.0] - 2026-12-28
 
 ### Added

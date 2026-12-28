@@ -190,7 +190,11 @@ ospec auto start --host codex --item "Rechaza las páginas negativas" --item "Do
 | `ospec auto stop` | Manda la parada al turno en curso en menos de un segundo; el turno acaba cuando su proceso termina o, como mucho, 7 segundos después. La ejecución se puede reanudar |
 | `ospec auto alert --reason "<problema>"` | Solo dentro de una sesión de una ejecución en curso: avisa de un problema que la sesión no puede resolver, y la ejecución para en esa petición al terminar el turno |
 
-**Tras un corte**, vuelve a la rama del lote y ejecuta `ospec auto resume`. El conductor guarda el cierre y el avance a la siguiente petición juntos. Solo admite el archivo cerrado del cambio en curso. Un cambio abandonado no cuenta como cerrado.
+**Tras un corte al hacer el commit**, vuelve a la rama del lote y ejecuta `ospec auto resume` sin `--answer` ni `--allow`. Antes de llamar a Git para crear el commit, el conductor guarda la rama, el árbol preparado, el padre previsto (o su ausencia en el primer commit) y la ruta del archivo de cierre.
+
+Si el conductor murió antes de guardar el resultado, la reanudación exige un árbol limpio y ningún cambio IDD abierto. Comprueba que `HEAD` tenga el árbol y los padres previstos y que haya añadido el único archivo de estado esperado. Su contenido debe coincidir con el disco y acreditar el cierre del cambio en curso. Un cambio abandonado no cuenta como cerrado.
+
+Si todo coincide, guarda juntos el cierre y el avance sin repetir el turno ni el commit. Ante una discrepancia se detiene sin modificar Git ni el registro y sin enviar otra petición. Si Git rechazó el commit y el conductor registró ese rechazo, corrige la causa y usa `ospec auto resume` para reintentarlo.
 
 Si una versión anterior dejó el cursor sobre una petición ya cerrada, reanuda sin `--answer` ni `--allow`. El conductor comprueba que el anterior terminó, que el árbol está limpio y sin cambios IDD abiertos y que `HEAD` es el commit registrado que añadió ese archivo. Si lo confirma, pasa a la siguiente petición o termina sin repetir el turno ni el commit. Si no puede confirmarlo, conserva el registro. Revisa `ospec auto status`, `git status` y `git log -1`.
 

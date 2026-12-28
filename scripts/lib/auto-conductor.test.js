@@ -175,8 +175,9 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts w
 });
 
 // Git real y archivos controlados, incluso para estados que close nunca escribiría.
-function recoveryProject(t) {
-  const root = plainRoot(t);
+function recoveryProject(t, unborn = false) {
+  const root = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "ospec-recovery-"));
+  t.after(() => fs.rmSync(root, { recursive: true }));
   const invoke = args => spawnSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const git = (...args) => {
     const result = invoke(args);
@@ -187,7 +188,7 @@ function recoveryProject(t) {
   git("config", "user.email", "test@example.invalid");
   git("config", "user.name", "test");
   git("config", "commit.gpgsign", "false");
-  git("commit", "-qm", "base", "--allow-empty");
+  if (!unborn) git("commit", "-qm", "base", "--allow-empty");
   const archive = (change, summary, overrides) => {
     const { recordRuns, settleChecks } = require("./idd-check.js");
     const recordedAt = "2026-01-02T00:00:00Z", tree = "sha256:" + "a".repeat(64);
@@ -212,6 +213,134 @@ async function interrupted(t, items = ["Primera"]) {
   const resume = (next, options) => resumeRun({ root, deps: { ...runtime(next), alive: () => false }, ...options });
   return { root, git, run, file, save, resume, archive };
 }
+
+// El corte ocurre dentro del adaptador, antes de devolver el éxito de Git.
+async function afterCommit(t, { unborn, items = ["Primera"], beforeCommit } = {}) {
+  const { root, git, archive, runtime } = recoveryProject(t, unborn);
+  const host = scriptedHost([() => archive("first", "Primera")]);
+  const driver = runtime(host);
+  const invoke = driver.git;
+  driver.git = args => {
+    if (args[0] !== "commit") return invoke(args);
+    beforeCommit?.({ root, git, archive });
+    git(...args);
+    throw new Error("corte tras commit");
+  };
+  await assert.rejects(startRun({ root, items, host: "claude", deps: driver }), /corte tras commit/);
+  const run = selectRun(root);
+  const resume = (next, options) => resumeRun({ root, deps: { ...runtime(next), alive: () => false }, ...options });
+  return { root, git, run, archive, resume };
+}
+
+test("[REQ-idd-031] auto-resume recupera el commit sin otro turno incluso en una rama nueva", async t => {
+  for (const unborn of [false, true]) {
+    const { root, git, run, resume } = await afterCommit(t, { unborn });
+    const host = scriptedHost([() => ({ quota_exhausted: true })]);
+    const commit = git("rev-parse", "HEAD").trim();
+    assert.deepEqual([run.current, run.items[0].status, run.items[0].commit], [0, "running", null]);
+    const done = await resume(host);
+    assert.equal(host.prompts.length, 0);
+    assert.deepEqual([done.status, done.current, done.items[0].commit], ["done", 1, commit]);
+    assert.equal(done.items[0].turns, 1);
+    assert.equal(done.items[0].committing, undefined);
+    assert.equal(git("rev-parse", "HEAD").trim(), commit);
+    assert.deepEqual(selectRun(root), done);
+  }
+});
+
+test("[REQ-idd-031] auto-resume aísla la siguiente petición tras el corte al confirmar", async t => {
+  const { root, git, archive, run, resume } = await afterCommit(t, { items: ["Primera", "Segunda"] });
+  const host = scriptedHost([() => archive("second", "Segunda")]);
+  await assert.rejects(resume(host, { answer: "Sí" }), { code: "invalid-answer" });
+  await assert.rejects(resume(host, { allow: true }), { code: "invalid-allow" });
+  await assert.rejects(resume(host, { deps: deps(host) }), { code: "run-active" });
+  host.guardRefusal = () => ({ reason: "disabled" });
+  await assert.rejects(resume(host), { code: "host-guard" });
+  delete host.guardRefusal;
+  assert.deepEqual(selectRun(root), run);
+  const done = await resume(host);
+  assert.deepEqual([done.status, done.current], ["done", 2]);
+  assert.deepEqual(host.prompts.map(p => p.sessionId), [null]);
+  assert.match(host.prompts[0].prompt, /^Segunda\n/);
+  assert.equal(host.vars[0].OSPEC_AUTO_ALLOW, undefined);
+  assert.equal(git("log", "--format=%s").trim(), "docs: Segunda\ndocs: Primera\nbase");
+});
+
+test("[REQ-idd-031] auto-resume rechaza otro árbol, otro padre o un merge aunque añadan el cierre", async t => {
+  for (const beforeCommit of [
+    ({ root, git }) => { writeFile(root, "extra", "x"); git("add", "extra"); },
+    ({ git }) => git("commit", "--only", "--allow-empty", "-qm", "intermedio"),
+    ({ root, git }) => writeFile(root, ".git/MERGE_HEAD", git("commit-tree", "HEAD^{tree}", "-m", "otra raíz")),
+  ]) {
+    const { root, git, run, resume } = await afterCommit(t, { beforeCommit });
+    const host = scriptedHost([]);
+    const head = git("rev-parse", "HEAD");
+    assert.equal(git("status", "--porcelain"), "");
+    await assert.rejects(resume(host), { code: "base-changed" });
+    assert.equal(git("rev-parse", "HEAD"), head);
+    assert.equal(git("status", "--porcelain"), "");
+    assert.deepEqual(selectRun(root), run);
+    assert.equal(host.prompts.length, 0);
+  }
+});
+
+test("[REQ-idd-031] auto-resume exige intención íntegra y el archivo cerrado exacto", async t => {
+  const { root, git, run, resume } = await afterCommit(t);
+  const host = scriptedHost([]);
+  const [item] = run.items;
+  const refused = async (fields, code = "run-invalid") => {
+    const record = { ...run, items: [{ ...item, ...fields }] };
+    const file = path.join(runDir(root, run.id), "run.json");
+    fs.writeFileSync(file, JSON.stringify(record));
+    await assert.rejects(resume(host), { code });
+    assert.equal(fs.readFileSync(file, "utf8"), JSON.stringify(record));
+  };
+  for (const fields of [{ parent: undefined }, { archive: "other" }, { branch: "other" }, { tree: null }]) {
+    await refused({ committing: { ...item.committing, ...fields } });
+  }
+  await refused({ change: "other" });
+  git("switch", "-q", "-c", "feat/other");
+  await refused({}, "base-changed");
+  git("switch", "-q", "feat/run");
+  git("update-index", "--assume-unchanged", item.committing.archive);
+  writeFile(root, item.committing.archive, "{}");
+  await refused({});
+  writeFile(root, "extra", "x");
+  await refused({}, "dirty-tree");
+  assert.equal(host.prompts.length, 0);
+});
+
+test("[REQ-idd-031] auto-resume conserva el índice si el commit quedó sin confirmar", async t => {
+  const { root, archive, runtime, git } = recoveryProject(t);
+  const host = scriptedHost([() => archive("first", "Primera")]);
+  const driver = runtime(host);
+  const invoke = driver.git;
+  const parent = git("rev-parse", "HEAD").trim();
+  driver.git = args => args[0] === "commit" ? { status: null, stderr: "interrupted" } : invoke(args);
+  await assert.rejects(startRun({ root, items: ["Primera"], host: "claude", deps: driver }), { code: "git-failed" });
+  const run = selectRun(root);
+  const tree = git("write-tree").trim();
+  assert.deepEqual(run.items[0].committing, { branch: "feat/run", parent, tree, archive: "idd/archive/2026-01-02-first/state.yaml" });
+  await assert.rejects(resumeRun({ root, deps: { ...runtime(host), alive: () => false } }), { code: "dirty-tree" });
+  assert.deepEqual(selectRun(root), run);
+  assert.equal(git("rev-parse", "HEAD").trim(), parent);
+  assert.equal(git("write-tree").trim(), tree);
+  assert.equal(host.prompts.length, 1);
+});
+
+test("[REQ-idd-031] auto-resume reintenta un rechazo confirmado sin repetir el turno", async t => {
+  const { root, archive, runtime, git } = recoveryProject(t);
+  const host = scriptedHost([() => archive("first", "Primera")]);
+  const driver = runtime(host);
+  const invoke = driver.git;
+  driver.git = args => args[0] === "commit" ? { status: 1, stderr: "rejected" } : invoke(args);
+  const run = await startRun({ root, items: ["Primera"], host: "claude", deps: driver });
+  assert.deepEqual([run.status, run.reason], ["failed", "commit-failed"]);
+  const done = await resumeRun({ root, deps: runtime(host) });
+  assert.equal(done.status, "done");
+  assert.equal(host.prompts.length, 1);
+  assert.equal(git("log", "--format=%s").trim(), "docs: Primera\nbase");
+});
 
 test("[REQ-idd-031] auto-resume guarda el cierre y el cursor juntos", async t => {
   const { run, resume } = await interrupted(t);

@@ -5185,8 +5185,20 @@ exit 0 only when the run is `done`.
 - WHEN the conductor commits an item, it MUST accept only a single new
   archive whose path, change id and valid closed state agree with the item.
   An abandoned or unrelated change MUST NOT count as closed.
+- BEFORE calling `git commit` it MUST persist the run branch, staged tree,
+  archive path and expected parent (or verified absence of a first commit)
+  on the running item. A confirmed rejection with unchanged HEAD MUST leave
+  the staged closure available for retry.
 - THEN it MUST save the commit, `closed` status and advanced `current` in
-  one atomic write. Every resume MUST check the recorded branch.
+  one atomic write that clears the intent. Every resume MUST check the
+  recorded branch.
+- AND if only the intent survived, resume MUST require a dead conductor,
+  a consistent running queue without a block, a clean tree and no open
+  changes. HEAD MUST have exactly that tree and parent list and introduce
+  that single valid closed state, matching the file on disk. Resume MUST
+  refuse `--answer` and `--allow` and advance once without another turn or
+  commit for the item. On uncertainty it MUST leave Git and the record
+  untouched and send no turn.
 - AND if an older `running` record still points at a closed item, resume
   MUST require a dead conductor, a consistent queue without a block, a
   clean tree without open changes and the recorded commit at `HEAD` adding
