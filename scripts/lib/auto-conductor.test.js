@@ -13,7 +13,7 @@ const { spawnSync } = require("node:child_process");
 const { blockQuestions, resumeRun, startRun, stopRun } = require("./auto-conductor.js");
 const { createHost } = require("./auto-hosts.js");
 const { REQUESTS_FILE, callKey } = require("./auto-permission.js");
-const { readRun, runDir, runIsRunning } = require("./auto-run.js");
+const { readRun, runDir, runIsRunning, selectRun } = require("./auto-run.js");
 const { serializeState } = require("./idd-store.js");
 const { countTurnEnd } = require("./turn-fence.js");
 const { ospecWith, plainRoot, project, stateOf, writeFile } = require("./test-support/ospec-cli.js");
@@ -172,6 +172,141 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts w
   assert.match(events.at(-1), /^run auto-\d{8}-\d{6} done: 2 items closed \(\$0\.05\)$/);
   assert.equal(readRun(root, run.id).status, "done");
   assert.equal(runIsRunning(root, run.id), false);
+});
+
+// Git real y archivos controlados, incluso para estados que close nunca escribiría.
+function recoveryProject(t) {
+  const root = plainRoot(t);
+  const invoke = args => spawnSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = (...args) => {
+    const result = invoke(args);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  git("init", "-q", "-b", "feat/run");
+  git("config", "user.email", "test@example.invalid");
+  git("config", "user.name", "test");
+  git("config", "commit.gpgsign", "false");
+  git("commit", "-qm", "base", "--allow-empty");
+  const archive = (change, summary, overrides) => {
+    const { recordRuns, settleChecks } = require("./idd-check.js");
+    const recordedAt = "2026-01-02T00:00:00Z", tree = "sha256:" + "a".repeat(64);
+    const open = require("./idd-record.js").recordIntent(null, { change, kind: "docs", summary, acceptance: "Done.", noOpenFacts: true, basis: summary }).state;
+    const checks = recordRuns(open, [{ purpose: "checks", command: "test", exit_code: 0, tree, output_sha256: tree, recorded_at: recordedAt }]);
+    const ready = settleChecks(checks.state, { tree, runIds: checks.ids, recordedAt });
+    const { state } = require("./idd-close.js").closeChange(ready.state, { closedAt: recordedAt });
+    writeFile(root, `idd/archive/2026-01-02-${change}/state.yaml`, serializeState({ ...state, ...overrides }));
+  };
+  return { root, git, archive, runtime: host => ({ ...deps(host), git: invoke }) };
+}
+
+// Interrumpir justo al anunciar el cierre, antes de que drive siga con la cola.
+async function interrupted(t, items = ["Primera"]) {
+  const { root, git, archive, runtime } = recoveryProject(t);
+  const host = scriptedHost([() => archive("first", "Primera")]);
+  const onEvent = line => { if (line.includes(" closed:")) throw new Error("corte"); };
+  await assert.rejects(startRun({ root, items, host: "claude", deps: { ...runtime(host), onEvent } }), /corte/);
+  const run = selectRun(root);
+  const file = path.join(runDir(root, run.id), "run.json");
+  const save = changes => fs.writeFileSync(file, JSON.stringify({ ...run, current: 0, ...changes }));
+  const resume = (next, options) => resumeRun({ root, deps: { ...runtime(next), alive: () => false }, ...options });
+  return { root, git, run, file, save, resume, archive };
+}
+
+test("[REQ-idd-031] auto-resume guarda el cierre y el cursor juntos", async t => {
+  const { run, resume } = await interrupted(t);
+  assert.deepEqual([run.status, run.items[0].status, run.current], ["running", "closed", 1]);
+  assert.equal((await resume(scriptedHost([]))).status, "done");
+});
+
+test("[REQ-idd-031] auto-resume termina un lote anterior sin repetir el turno ni el commit", async t => {
+  const { run, git, save, resume } = await interrupted(t);
+  const host = scriptedHost([() => ({ quota_exhausted: true })]);
+  save({ effort: undefined, spend: undefined });
+  const done = await resume(host);
+  assert.equal(host.prompts.length, 0);
+  assert.deepEqual([done.status, done.current, done.items], ["done", 1, run.items]);
+  assert.equal(git("rev-parse", "HEAD").trim(), run.items[0].commit);
+});
+
+test("[REQ-idd-031] auto-resume solo delega la siguiente petición con su propia sesión", async t => {
+  const { archive, run, git, save, resume, file } = await interrupted(t, ["Primera", "Segunda"]);
+  const host = scriptedHost([() => archive("second", "Segunda")]);
+  save();
+  const before = fs.readFileSync(file, "utf8");
+  await assert.rejects(resume(host, { answer: "Sí" }), { code: "invalid-answer" });
+  await assert.rejects(resume(host, { allow: true }), { code: "invalid-allow" });
+  await assert.rejects(resume(host, { deps: deps(host) }), { code: "run-active" });
+  host.guardRefusal = () => ({ reason: "disabled" });
+  await assert.rejects(resume(host), { code: "host-guard" });
+  delete host.guardRefusal;
+  assert.equal(fs.readFileSync(file, "utf8"), before);
+  const done = await resume(host);
+  assert.deepEqual([done.status, done.current, done.items[0]], ["done", 2, run.items[0]]);
+  assert.deepEqual(host.prompts.map(p => p.sessionId), [null]);
+  assert.match(host.prompts[0].prompt, /^Segunda\n/);
+  assert.equal(host.vars[0].OSPEC_AUTO_ALLOW, undefined);
+  assert.equal(git("log", "--format=%s").trim(), "docs: Segunda\ndocs: Primera\nbase");
+});
+
+test("[REQ-idd-031] auto-resume rehúsa un cierre incierto sin escribir ni delegar", async t => {
+  const { root, run, git, save, resume, file, archive } = await interrupted(t, ["Primera", "Segunda"]);
+  const [first, second] = run.items;
+  const host = scriptedHost([]);
+  const refused = async (changes, code = "run-invalid") => {
+    save(changes);
+    const before = fs.readFileSync(file, "utf8");
+    await assert.rejects(resume(host), { code });
+    assert.equal(fs.readFileSync(file, "utf8"), before);
+  };
+  for (const status of ["paused", "stopped", "blocked", "failed"]) await refused({ status });
+  await refused({ pid: null });
+  await refused({ branch: undefined }, "base-changed");
+  await refused({ block: { gate: "permission" } });
+  await refused({ items: [first, { ...second, session_id: "s-1" }] });
+  for (const fields of [{ commit: null }, { change: "other" }, { status: "running" }]) {
+    await refused({ items: [{ ...first, ...fields }, second] });
+  }
+  git("switch", "-q", "-c", "feat/other");
+  await refused({}, "base-changed");
+  await refused({ current: 1 }, "base-changed");
+  await refused({ status: "paused", items: [{ ...second, status: "running" }] }, "base-changed");
+  git("switch", "-q", "feat/run");
+  writeFile(root, "extra", "x");
+  await refused({}, "dirty-tree");
+  git("add", "extra");
+  git("commit", "-qm", "otro cambio");
+  await refused({}, "base-changed");
+  await refused({ items: [{ ...first, commit: git("rev-parse", "HEAD").trim() }, second] });
+  archive("other", "Otro", { status: "abandoned" });
+  git("add", "idd");
+  git("commit", "-qm", "archivo inválido");
+  await refused({ items: [{ ...first, change: "other", commit: git("rev-parse", "HEAD").trim() }] });
+  assert.equal(host.prompts.length, 0);
+});
+
+test("[REQ-idd-031] auto-resume no sustituye un cambio conocido por otro archivo válido", async t => {
+  const { root, git, archive, runtime } = recoveryProject(t);
+  const host = scriptedHost([() => ({ quota_exhausted: true })]);
+  const paused = await startRun({ root, items: ["Primera"], host: "claude", deps: runtime(host) });
+  paused.items[0].change = "first";
+  writeFile(root, `.ospec/auto/${paused.id}/run.json`, JSON.stringify(paused));
+  archive("other", "Otro");
+  const run = await resumeRun({ root, deps: runtime(host) });
+  assert.deepEqual([run.status, run.items[0].change, run.current], ["failed", "first", 0]);
+  assert.equal(git("log", "--format=%s").trim(), "base");
+  assert.equal(host.prompts.length, 1);
+});
+
+test("[REQ-idd-031] auto-resume nunca cuenta un archivo abandonado o ajeno como cierre", async t => {
+  for (const field of [{ status: "abandoned" }, { change: "other" }, { closed_at: "2000-01-01T00:00:00Z" }]) {
+    const { root, git, archive, runtime } = recoveryProject(t);
+    const base = git("rev-parse", "HEAD");
+    const host = scriptedHost([() => archive("first", "Primera", field)]);
+    const run = await startRun({ root, items: ["Primera"], host: "claude", deps: runtime(host) });
+    assert.deepEqual([run.status, run.current, run.items[0].commit], ["failed", 0, null]);
+    assert.equal(git("rev-parse", "HEAD"), base);
+  }
 });
 
 test("[REQ-idd-031] the run commits a closed change with the message its session recorded, which the CLI validates first (E1.140)", async (t) => {

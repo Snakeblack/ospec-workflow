@@ -5179,6 +5179,22 @@ exit 0 only when the run is `done`.
   MUST repeat the admission guards and refuse a different branch, commit or
   tree (`base-changed`) or uncommitted paths (`dirty-tree`).
 
+#### Scenario: Resume after an interruption at item close
+
+- GIVEN a run on its recorded non-default branch
+- WHEN the conductor commits an item, it MUST accept only a single new
+  archive whose path, change id and valid closed state agree with the item.
+  An abandoned or unrelated change MUST NOT count as closed.
+- THEN it MUST save the commit, `closed` status and advanced `current` in
+  one atomic write. Every resume MUST check the recorded branch.
+- AND if an older `running` record still points at a closed item, resume
+  MUST require a dead conductor, a consistent queue without a block, a
+  clean tree without open changes and the recorded commit at `HEAD` adding
+  that same closed state. It MUST advance once without another commit or
+  turn for that item. It MUST refuse `--answer` and `--allow` for it.
+- AND if those checks fail, resume MUST leave the record untouched and
+  send no turn. The next item retains its own session and permission checks.
+
 #### Scenario: A run closes two items and answers open facts
 
 - GIVEN a clean branch that is not the default one and a queue of two requests

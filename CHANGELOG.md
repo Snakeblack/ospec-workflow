@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Preparar el diagnóstico del siguiente cambio durante la CI en una vista Git aislada (worktree-preview)
 
+### Fixed
+- Recuperar el cierre interrumpido de auto sin repetir la unidad (auto-recover-closed)
+
 ## [2.240.0] - 2026-12-28
 
 ### Added
