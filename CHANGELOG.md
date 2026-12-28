@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Distinguir comprobación inicial, turnos y espera en auto status (auto-run-timings)
+
 ### Fixed
 - Liberar la espera de carga al fallar la navegación del bench (bench-navigation-cleanup)
 

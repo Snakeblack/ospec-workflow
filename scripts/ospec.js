@@ -122,7 +122,7 @@ const claudeRouter = require("./lib/claude-router.js");
 const { IRREVERSIBLE_OPERATIONS, addedTests, answerHits, applyDerivation, citesOutsidePlan, classifyPath, deriveSignals, inlineTests, refactorContractWarning, requireCitesInPlan, requireDeclaredCeremony, securityHits } = require("./lib/idd-signals.js");
 const { CHANGELOG_NONE, TeamProfileError, resolveTeam } = require("./lib/team-profile.js");
 const { writeFileAtomic } = require("./lib/atomic-write.js");
-const { blockHints, blockQuestions, resumeRun, spent, startRun, stopRun } = require("./lib/auto-conductor.js");
+const { blockHints, blockQuestions, resumeRun, spent, startRun, stopRun, timingsAt } = require("./lib/auto-conductor.js");
 const { createHost } = require("./lib/auto-hosts.js");
 const { SESSION_ENV, visible } = require("./lib/auto-permission.js");
 const { executionMode } = require("./lib/auto-queue.js");
@@ -2366,7 +2366,10 @@ async function auto(root, [sub], values, startEvidence) {
   if (!AUTO_SUBCOMMANDS.includes(sub)) throw new UsageError(`auto takes one of ${AUTO_SUBCOMMANDS.join(", ")}`);
   if (sub === "status") {
     const pending = reservation(root, values.run);
-    return { auto: sub, ...(pending ? { reservation: pending } : { run: selectRun(root, values.run) }), exit_code: 0 };
+    if (pending) return { auto: sub, reservation: pending, exit_code: 0 };
+    const run = selectRun(root, values.run);
+    if (run.timings) run.timings = timingsAt(run);
+    return { auto: sub, run, exit_code: 0 };
   }
   if (sub === "stop") return { auto: sub, ...(await stopRun({ root, id: values.run })), exit_code: 0 };
   // The session's alert finds its run by the directory the conductor gave its turn.
@@ -2424,6 +2427,10 @@ function describeAutoRun(run) {
   const at = run.status === "done" ? "" : ` at item ${Math.min(run.current + 1, run.items.length)}/${run.items.length}`;
   const reason = run.reason && !["gate", "permission", "alert"].includes(run.reason) ? ` (${run.reason}${run.detail ? `: ${run.detail}` : ""})` : "";
   const lines = [`run ${run.id}: ${run.status}${reason}${at}, ${closed}/${run.items.length} closed, ${spent(run)} on ${run.host}`];
+  if (run.timings) {
+    const { initial_check_ms, turns_ms, wait_ms } = run.timings;
+    lines.push(`timings (ms): initial check ${initial_check_ms ?? "unknown"}, turns ${turns_ms ?? "unknown"}, wait ${wait_ms ?? "unknown"}`);
+  }
   if (run.reply) lines.push(`last reply: ${run.reply}`);
   if (run.status === "blocked" && run.block) {
     lines.push(`blocked at ${run.block.gate}${run.block.cause ? ` (${run.block.cause})` : ""}`, ...blockQuestions(run.block));

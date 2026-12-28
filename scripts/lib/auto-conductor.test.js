@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const { blockQuestions, resumeRun, startRun, stopRun } = require("./auto-conductor.js");
+const { blockQuestions, resumeRun, startRun, stopRun, timingsAt } = require("./auto-conductor.js");
 const { createHost } = require("./auto-hosts.js");
 const { REQUESTS_FILE, callKey } = require("./auto-permission.js");
 const { readRun, runDir, runIsRunning, selectRun } = require("./auto-run.js");
@@ -81,6 +81,46 @@ function scriptedHost(turns, traits = {}) {
 }
 
 const deps = (host, events = []) => ({ host, failingCheck: () => null, onEvent: (line) => events.push(line) });
+
+test("[REQ-idd-031] run timings count the initial check, reported turns and each wait once", async (t) => {
+  const { root } = runProject(t);
+  let ms = Date.now();
+  const host = scriptedHost([
+    ({ vars }) => {
+      const alert = ospecWith({ ...SESSION_ENV, ...vars }, root, "auto", "alert", "--reason", "wait");
+      assert.equal(alert.code, 0, alert.stderr);
+      return { wall_ms: 7 };
+    },
+    () => ({ quota_exhausted: true, wall_ms: 9 }),
+    () => ({ quota_exhausted: true }),
+  ]);
+  const options = { root, deps: { ...deps(host), now: () => new Date(ms), failingCheck() { ms += 23; return null; } } };
+  const run = await startRun({ ...options, host: "claude", items: ["Measure."] });
+  assert.equal(run.status, "blocked");
+  assert.deepEqual(timingsAt(run, ms + 20), { initial_check_ms: 23, turns_ms: 7, wait_ms: 20 });
+  ms += 50;
+  await assert.rejects(resumeRun({ ...options, allow: true }), { code: "invalid-allow" });
+  assert.equal(timingsAt(readRun(root, run.id), ms).wait_ms, 50);
+  const resumed = await resumeRun(options);
+  assert.equal(resumed.status, "paused");
+  assert.equal(timingsAt(resumed, ms - 1).wait_ms, null);
+  ms += 30;
+  const stopped = await stopRun(options);
+  assert.deepEqual(stopped.run.timings, { initial_check_ms: 23, turns_ms: 16, wait_ms: 80 });
+  ms += 1000;
+  const missing = await resumeRun(options);
+  assert.deepEqual(timingsAt(missing, ms), { initial_check_ms: 23, turns_ms: null, wait_ms: 80 });
+});
+
+test("[REQ-idd-031] run timings stay absent when resuming older records", async (t) => {
+  const { root } = runProject(t);
+  const host = scriptedHost([() => ({ quota_exhausted: true }), () => ({ quota_exhausted: true, wall_ms: 5 })]);
+  const options = { root, deps: deps(host) };
+  const run = await startRun({ ...options, host: "claude", items: ["Legacy."] });
+  delete run.timings;
+  fs.writeFileSync(path.join(runDir(root, run.id), "run.json"), JSON.stringify(run));
+  assert.equal(Object.hasOwn(await resumeRun(options), "timings"), false);
+});
 
 // A temporary Claude installation with the repository's real launcher and guard.
 function claudeInstall(t) {

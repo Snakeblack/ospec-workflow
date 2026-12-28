@@ -1,0 +1,396 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-run-timings",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo el hallazgo del juez #3800 como auto-run-timings. El conductor pierde wall_ms del host y el tiempo de admisión, y no separa la espera al pausar o bloquearse. Por ello un lote con horas esperando autorización parece haber estado ejecutando turnos todo ese tiempo. Comprueba su vigencia. Mide de forma sencilla y verificable la duración de la comprobación inicial, el total de turnos comunicados por el host y la espera bloqueada o en pausa, sin contarla dos veces al reanudar. Permite distinguir estos datos en bin/ospec auto status y JSON. Las métricas son informativas y no sustituyen evidencias ni alteran límites, decisiones, permisos, tokens, costes, tiempos de corte ni la semántica de la cola. Mantén compatibilidad de lectura y reanudación de registros anteriores, no inventes tiempos para datos desconocidos. No guardes más transcripciones. Pruebas deterministas con relojes controlados, cortes, pausa, bloqueo y reanudación. Evita rediseñar el protocolo. Contrato REQ-idd-031 y manual en la misma unidad. Aplica la clasificación IDD que corresponda a la extensión de las métricas. Si es feature, emplea TDD con evidencia roja y verde según IDD. Incluye la comprobación de compatibilidad si se deriva. Comprueba la necesidad antes de implementar. Conserva esta petición en --request al abrir el cambio. Sigue IDD con prueba de regresión roja y verde, contrato y documentación pertinente. Si añades módulos comprueba el inventario K1 antes de la batería. Si cambian códigos de rechazo verifica el catálogo temprano. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, sin limpiezas forzadas. No tocar plugin instalado, hooks activos, versiones ni publicaciones. Según AGENTS.md si la sonda de stdin del trabajador falla con EPERM, tras verificar que ha salido, la sesión que lo lanzó registra su devolución y ejecuta el check completo con permisos del host, sin relanzarlo. Registra mensaje y cierra con IDD sin ocultar el árbol de checks_cover, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap anterior. Usa bin/ospec de este checkout también para cerrar, pues el conductor del proyecto exige la nueva identidad local del cierre que no escribe el plugin instalado. Para no archivar sin la identidad de cierre, desde la primera invocación usa siempre permisos del host fuera del sandbox para bin/ospec check y bin/ospec close (también con --close, --json y escrituras Git). Comprobar checks_cover y que se escribió el comprobante. Si falla el check local completo, detente y avisa sin reintentar. No edites nada del lote anterior. Contexto transmitido sin verificar: el usuario autorizó expresamente para el lote de hallazgos del juez, incluida esta entrega, compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. No autoriza omitir controles del host ni resolver gates. La petición depende del contexto anterior, lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T16:34:45.489Z",
+    "kind": "feature",
+    "summary": "Distinguir comprobación inicial, turnos y espera en auto status",
+    "acceptance": "Mostrar en texto y JSON milisegundos de comprobación, turnos comunicados y espera sin duplicarla al reanudar, preservando registros anteriores y controles."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "el total de turnos comunicados por el host"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "sin contarla dos veces al reanudar"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "Mantén compatibilidad de lectura y reanudación de registros anteriores"
+        }
+      },
+      {
+        "category": "copy",
+        "question": "¿Qué valor en milisegundos muestra auto status durante una espera abierta?"
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "no inventes tiempos para datos desconocidos"
+        }
+      }
+    ],
+    "components": [
+      "auto-conductor",
+      "cli"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/ospec.auto.test.js",
+      "scripts/ospec.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Guardar tiempos opcionales por lote y calcular la espera abierta al consultar el estado. Consolidar el intervalo al reanudar o detener sin modificar los registros antiguos ni decidir con estas métricas."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1903
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1903
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, cli: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1903
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1905
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/auto-conductor.js imports scripts/lib/atomic-write.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1905
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El conductor calcula los totales y el CLI los proyecta con pruebas de estado y reanudación."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "Los tiempos informativos se mantienen separados de la evidencia de cierre."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se usan el reloj inyectado y funciones nativas de JavaScript sin dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Los tiempos no intervienen en preguntas ni respuestas delegadas."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La transición a running o stopped consume la marca de espera al guardar el mismo registro una sola vez. Los lotes anteriores conservan su formato."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Las mediciones usan el reloj local y los datos ya comunicados por el host."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Tres pruebas de run timings pasan con node --test en scripts/lib/auto-conductor.test.js y scripts/ospec.auto.test.js. El cálculo queda en auto-conductor.js.",
+      "recorded_at": "2026-12-28T16:41:10.371Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Verificado por diff y con tres pruebas locales sin proveedor. El CLI solo lee run.json y el reloj para mostrar tiempos. next, check y close siguen sin consultar estas métricas.",
+      "recorded_at": "2026-12-28T16:41:10.800Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué valor en milisegundos muestra auto status durante una espera abierta?",
+          "options": [
+            {
+              "label": "Incluir la espera en curso al consultar",
+              "why": "permite ver la demora sin escribir el registro"
+            },
+            {
+              "label": "Mostrar solo esperas terminadas e indicar la abierta",
+              "why": "el total permanece estable hasta reanudar o detener"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1903,
+      "recommendations": [
+        {
+          "question": "¿Qué valor en milisegundos muestra auto status durante una espera abierta?",
+          "answer": "Incluir la espera en curso al consultar: permite ver la demora sin escribir el registro"
+        }
+      ],
+      "answer": "¿Qué valor en milisegundos muestra auto status durante una espera abierta? → Incluir la espera en curso al consultar: permite ver la demora sin escribir el registro",
+      "source": "delegated",
+      "run": "auto-20261228-163354",
+      "resolved_at": "2026-12-28T16:34:54.783Z",
+      "resolved_turn": 1904
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T16:43:28.056Z",
+      "detail": {
+        "tree": "sha256:2ebda1ceb80a5e1417b99b6e0e1fa8192dd87743f03250cf3bfd4f3b969fb188",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-28T16:43:28.056Z",
+      "detail": {
+        "tree": "sha256:2ebda1ceb80a5e1417b99b6e0e1fa8192dd87743f03250cf3bfd4f3b969fb188",
+        "check": "ev-1",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/auto-conductor.test.js",
+          "scripts/ospec.auto.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T16:43:28.056Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:2ebda1ceb80a5e1417b99b6e0e1fa8192dd87743f03250cf3bfd4f3b969fb188",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-28T16:44:25.036Z",
+      "detail": {
+        "run": "run-7",
+        "tree": "sha256:038c0cda5ea39bab14a707d92a4074d7accee657c9404789a8538c1503a5be9c",
+        "plan": "Conservar ospec-auto-run/v1 y tratar timings como opcional. Se prueban lectura y reanudación sin ese campo, el estado no reescribe los registros y la vuelta a la versión anterior admite campos adicionales."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T16:44:31.843Z"
+    }
+  ],
+  "base": "81bbe0219ce30bb1a98977357295857642bd9508",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:72a16365b012ad0d2a1bb6c5852a7a0c5b7d95abdaca248b48bfd5cf5ca334a7",
+      "tree": "sha256:2ebda1ceb80a5e1417b99b6e0e1fa8192dd87743f03250cf3bfd4f3b969fb188",
+      "recorded_at": "2026-12-28T16:43:28.056Z",
+      "tests": 5953,
+      "tests_passed": 5942,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:28f864b109ddf720e5b47e7f2b9a6a3c0c22737f36d0937a9a77bdd4837f7cd7",
+      "tree": "sha256:2ebda1ceb80a5e1417b99b6e0e1fa8192dd87743f03250cf3bfd4f3b969fb188",
+      "recorded_at": "2026-12-28T16:43:28.056Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:2ebda1ceb80a5e1417b99b6e0e1fa8192dd87743f03250cf3bfd4f3b969fb188",
+      "recorded_at": "2026-12-28T16:43:28.056Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e5996ea489b5e3f4a379b10ebabe99e0ebfa1d0c5d9b2d47f3a103299cfe2dfe",
+      "tree": "sha256:2ebda1ceb80a5e1417b99b6e0e1fa8192dd87743f03250cf3bfd4f3b969fb188",
+      "recorded_at": "2026-12-28T16:43:28.056Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d149c4b3f3c7eb4744ed51048b86da411f4b00fd4b27269fcf6ad2a19a9e6264",
+      "tree": "sha256:2ebda1ceb80a5e1417b99b6e0e1fa8192dd87743f03250cf3bfd4f3b969fb188",
+      "recorded_at": "2026-12-28T16:43:28.056Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4e0c73c1585b75ec8875c76f1386c1c41771f95ee227dc8c2eba631685a88650",
+      "tree": "sha256:2ebda1ceb80a5e1417b99b6e0e1fa8192dd87743f03250cf3bfd4f3b969fb188",
+      "recorded_at": "2026-12-28T16:43:28.056Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ospec.auto.test.js scripts/lib/auto-run.test.js scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a2d0e02d1b9d8de32246649926adcb03d97054f3e5aa543ec771c550230a0cb3",
+      "tree": "sha256:038c0cda5ea39bab14a707d92a4074d7accee657c9404789a8538c1503a5be9c",
+      "recorded_at": "2026-12-28T16:44:25.036Z",
+      "tests": 91,
+      "tests_passed": 91,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(auto): separar tiempos de comprobación, turnos y espera",
+    "body": "Muestra las demoras del lote sin duplicar la espera al reanudar y conserva los registros anteriores sin estimaciones."
+  },
+  "closed_at": "2026-12-28T16:44:31.843Z"
+}
