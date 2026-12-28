@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.242.0] - 2026-12-28
+
+### Added
+- `ospec auto status` separa en milisegundos la comprobación inicial, los turnos del host y las esperas, incluida la pausa en curso. Los lotes anteriores conservan su formato (auto-run-timings).
+
 ### Fixed
-- Liberar la espera de carga al fallar la navegación del bench (bench-navigation-cleanup)
+- El bench libera el temporizador y el detector de carga cuando falla la navegación o la recarga del navegador (bench-navigation-cleanup).
+
+**Verificación directa**: `node scripts/check.js` (5942 tests pasando, 0 fallos y 11 omitidos).
 
 ## [2.241.7] - 2026-12-28
 

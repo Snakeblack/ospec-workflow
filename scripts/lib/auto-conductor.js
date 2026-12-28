@@ -389,12 +389,34 @@ async function blockOnPermission(root, run, item, deps, alert = null) {
   const full = path.join(runDir(root, run.id), BLOCK_FILE);
   await writeFileAtomic(full, `${JSON.stringify(verified, null, 2)}\n`);
   const requests = verified.map(({ tool, input, reason, sha256 }) => ({ tool: visible(tool), subject: describeCall(tool, input), reason: visible(reason), sha256 }));
+  beginWait(run, deps);
   run.status = "blocked";
   run.reason = "permission";
   run.block = { gate: "permission", questions: requests.map((request) => `${request.subject} (${request.reason})`), requests, file: path.relative(root, full).split(path.sep).join("/"), session_id: item.session_id, ...(alert ? { cause: shown(alert) } : {}) };
   await writeRun(root, run);
   emitBlock(run, deps.host, deps.onEvent);
   return run;
+}
+
+// An incomplete total stays unknown. Timings never enter a budget or a gate.
+const validMs = (ms) => Number.isSafeInteger(ms) && ms >= 0;
+const addMs = (a, b) => validMs(a) && validMs(b) && validMs(a + b) ? a + b : null;
+
+function beginWait(run, deps) {
+  if (run.timings) run.timings.wait_started_ms = deps.now().getTime();
+}
+
+// Project a live interval for status. Only a successful resume or stop
+// replaces the stored totals with this snapshot, dropping the open interval.
+function timingsAt(run, now = Date.now()) {
+  const { initial_check_ms, turns_ms, wait_ms, wait_started_ms } = run.timings;
+  const waiting = run.status === "blocked" || run.status === "paused";
+  const elapsed = validMs(wait_started_ms) ? now - wait_started_ms : null;
+  return {
+    initial_check_ms: validMs(initial_check_ms) ? initial_check_ms : null,
+    turns_ms: validMs(turns_ms) ? turns_ms : null,
+    wait_ms: addMs(wait_ms, waiting ? elapsed : 0),
+  };
 }
 
 async function stopWith(root, run, status, reason, emit, detail = null, reply = null) {
@@ -594,6 +616,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     const before = fingerprint(root, deps.git, item.change);
     item.turns += 1;
     const turn = await hostTurn(root, run, item, prompt, deps, approvals);
+    if (run.timings) run.timings.turns_ms = addMs(run.timings.turns_ms, turn.wall_ms);
     approvals = [];
     item.session_id = turn.session_id || item.session_id;
     // A resumed session reports its cost so far, not the turn's; tokens come
@@ -623,6 +646,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     const blocked = await blockOnPermission(root, run, item, deps, alert);
     if (blocked) return blocked;
     if (alert) {
+      beginWait(run, deps);
       run.status = "blocked";
       run.reason = "alert";
       run.block = { gate: "alert", questions: [shown(alert)], session_id: item.session_id };
@@ -631,7 +655,10 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
       return run;
     }
 
-    if (turn.quota_exhausted) return stopWith(root, run, "paused", "host-quota", emit, turn.error || null);
+    if (turn.quota_exhausted) {
+      beginWait(run, deps);
+      return stopWith(root, run, "paused", "host-quota", emit, turn.error || null);
+    }
     if (turn.budget_exhausted) return stopWith(root, run, "failed", "max-cost", emit, money(runCost(run)));
     if (turn.is_error) {
       // A turn cut at a time limit after it moved the change or the tree on
@@ -688,6 +715,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
           }
           cause = "a question has no options";
         }
+        beginWait(run, deps);
         run.status = "blocked";
         run.reason = "gate";
         const options = optionsOf(decision);
@@ -868,7 +896,9 @@ async function startRun({ root, items, host, model = null, effort = null, turnId
     const base = await startBase(root, deps);
     requireHost(deps, root);
     checkPending(pending);
+    const checkStart = deps.now().getTime();
     const failing = await deps.failingCheck(base, deps, pending);
+    const elapsed = deps.now().getTime() - checkStart;
     checkPending(pending);
     if (failing) throw new AutoError("checks-failing", `check ${failing.name} fails on HEAD (${failing.command}): the run starts from green checks`, "fix it first, as its own change");
     requireHost(deps, root);
@@ -877,6 +907,7 @@ async function startRun({ root, items, host, model = null, effort = null, turnId
       throw new AutoError("base-changed", "the branch or HEAD changed during checks", "check git status and start again");
     }
     const candidate = create(deps.now(), branch);
+    candidate.timings = { initial_check_ms: validMs(elapsed) ? elapsed : null, turns_ms: 0, wait_ms: 0 };
     deps.verifyOwner?.();
     admit(root, pending, candidate);
     return candidate;
@@ -994,6 +1025,7 @@ async function prepareResume({ root, id, answer, allow = false, maxTurns, maxCos
   } else if (requests && answer !== undefined) {
     message = own(declinedMessage(requests, answer));
   }
+  if (run.timings) run.timings = timingsAt(run, deps.now().getTime());
   run.status = "running";
   run.reason = null;
   delete run.block;
@@ -1039,6 +1071,7 @@ async function stopInactive({ root, id, deps: given = {} }) {
     return { run, stopping: true };
   }
   if (!["running", "blocked", "paused"].includes(run.status)) throw new AutoError("run-not-active", `the automatic run ${run.id} is ${run.status}: there is nothing to stop`);
+  if (run.timings) run.timings = timingsAt(run, deps.now().getTime());
   run.status = "stopped";
   run.reason = "stop-requested";
   await writeRun(root, run);
@@ -1046,6 +1079,7 @@ async function stopInactive({ root, id, deps: given = {} }) {
 }
 
 module.exports = { DEFAULT_LIMITS, allOptioned, blockHints, blockQuestions, brief, defaultBranches, runCost, runCredits, runTokens, spent, stopRun,
+  timingsAt,
   resumeRun: options => repositoryRun(options, resumeRun),
   startRun: options => repositoryRun(options, startRun),
 };

@@ -5152,7 +5152,18 @@ MUST sit beside it. A record that cannot be read MUST be refused with
 `run-invalid` and left untouched. `ospec auto status [--run <id>]` MUST report
 the latest run, or the one named, read-only, with the questions of a block
 and, under each, the options it was asked with, the recommended one first, so
-the user knows what to name in `resume --answer` (E1.158). `ospec auto stop` MUST make a
+the user knows what to name in `resume --answer` (E1.158).
+
+For newly admitted runs, status MUST report milliseconds in text and JSON
+(`run.timings`). `initial_check_ms` measures the initial check or evidence
+lookup, `turns_ms` sums reported host turn durations across items and
+`wait_ms` sums time blocked or paused, including the current wait at read
+time. Only a successful resume or stop settles the open wait, once. Missing
+or invalid durations MUST make the affected total unknown (`null` in JSON).
+These values MUST NOT affect controls or evidence. Older runs without
+timings MUST remain readable and resumable without inferred durations.
+
+`ospec auto stop` MUST make a
 running conductor stop its turn in progress within a second, the turn ending
 when its process closes or at the latest after both graces of a cut (7
 seconds), and stop the run as `stopped`, and MUST stop at once a run that is blocked, paused or whose

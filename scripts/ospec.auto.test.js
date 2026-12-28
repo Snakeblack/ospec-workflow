@@ -96,6 +96,19 @@ test("[REQ-idd-031] ospec auto start takes the time limits of a turn in whole mi
   }
 });
 
+test("[REQ-idd-031] run timings in status include the current wait without changing the record", (t) => {
+  const { root } = project(t);
+  const file = `.ospec/auto/${RUN.id}/run.json`;
+  const timings = { initial_check_ms: 17, turns_ms: null, wait_ms: 15, wait_started_ms: Date.now() - 100 };
+  const stored = JSON.stringify({ ...RUN, timings });
+  writeFile(root, file, stored);
+  const live = ospec(root, "auto", "status", "--json").json.run.timings;
+  assert.ok(live.wait_ms >= 115);
+  assert.deepStrictEqual(live, { initial_check_ms: 17, turns_ms: null, wait_ms: live.wait_ms });
+  assert.match(ospec(root, "auto", "status").stdout, /timings \(ms\): initial check 17, turns unknown, wait \d+/);
+  assert.equal(fs.readFileSync(path.join(root, file), "utf8"), stored);
+});
+
 test("[REQ-idd-031] ospec auto status reports the latest run, its block and each item; stop stops a run waiting for the user", (t) => {
   const { root } = project(t);
   const none = ospec(root, "auto", "status", "--json");
