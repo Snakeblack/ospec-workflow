@@ -23,6 +23,17 @@ Deliver the run with steps 5 to 7 once `ospec auto status` reports it `done`. A 
 7. **Release right after the merge**, without asking, when the PR carries a release commit, before the next branch exists: step 6 of the Post-Archive Flow tags the merge commit. Check that Publish Marketplace finishes green. A PR without a release commit ends at its merge.
 8. **Never delete or push to the `release` branch:** Publish Marketplace owns it.
 
+## Preview during CI
+
+While waiting for CI on our own PR on Linux, use the same delivery session to diagnose the next change **only if the user has already requested it and its scope is known**. Skip items on a paused roadmap. Skip the preview for another PR, an untrusted checkout or an unknown head. Keep monitoring CI and merge on green as usual.
+
+1. From the main checkout root, take the full `headRefOid` from the current PR's metadata. Confirm its repository and branch are ours and its SHA matches local HEAD. Run `TMPDIR=/var/tmp node .github/worktree-preview.js add <headRefOid>`. Save the returned `id`, `dir`, `head` and `tree`. Use only that private detached directory for the diagnosis.
+2. Read files and search for affected paths, tests and risks. Keep notes outside both checkouts. Never run project code, hooks, installers, network commands or checks from the preview. Do not edit either checkout, create a branch, open IDD, start another auto run or launch another session. Preview results never count as check or close evidence.
+3. Stop all access when the diagnosis ends or CI finishes, fails or is cancelled, whichever comes first. From the original root run `TMPDIR=/var/tmp node .github/worktree-preview.js remove <id>`. Verification and removal require exclusive access. Changes to files, ignored content or Git metadata can prevent cleanup. On failure preserve and report the path and diagnostic. Never force removal, delete by hand or prune worktrees.
+4. Discard the notes if the PR head changes or the PR is replaced. After delivery and the usual update of main, compare `git --no-replace-objects rev-parse 'HEAD^{tree}'` with the saved `tree`. Discard the diagnosis on mismatch or uncertainty. Even on a match, follow all normal startup and verification steps.
+
+Run the local Git tests separately with `TMPDIR=/var/tmp node .github/worktree-preview.test.js` when changing the helper.
+
 ## What Publishes a Version
 
 A version is what the users of the plugin receive, so not every PR publishes one (`delivery.release: batched` in [idd/config.yaml](idd/config.yaml)).
