@@ -5175,6 +5175,14 @@ exit 0 only when the run is `done`.
   launcher MAY supply verified, recent success for all configured checks on
   this exact commit and tree. Missing or uncertain proof MUST fall back to
   local checks. This proof MUST NOT satisfy a change obligation.
+- AND the repository launcher MUST require the latest official `main` push
+  for HEAD. If its `reuse` job passed and the matrix and coverage were skipped,
+  the launcher MUST independently verify the unique merged PR and its original
+  run. Both runs MUST be successful first attempts created within the last
+  24 hours. All eight shards and coverage MUST have passed on the push or on
+  one verified PR merge with the same tree and ordered parents, the same tree
+  as the PR head and unchanged validation controls. The launcher MUST NOT
+  send a checkout identifier before confirming it against official data.
 - AND after either wait, before saving a run or sending a turn, the conductor
   MUST repeat the admission guards and refuse a different branch, commit or
   tree (`base-changed`) or uncommitted paths (`dirty-tree`).

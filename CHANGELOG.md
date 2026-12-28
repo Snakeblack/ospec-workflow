@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Reconocer en el arranque local la validación completa de PR reutilizada por main (auto-start-pr-evidence)
+
 ## [2.241.3] - 2026-12-28
 
 ### Fixed
