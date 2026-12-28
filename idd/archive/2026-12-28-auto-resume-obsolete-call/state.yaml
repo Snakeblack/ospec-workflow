@@ -1,0 +1,483 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-resume-obsolete-call",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo el hallazgo del juez 3821 como auto-resume-obsolete-call. En el lote auto-20261228-081513 quedó un permiso pendiente por una limpieza temporal innecesaria aun cuando repro-test tenía ev-1 y run-4 y contraprueba válidas. REQ-idd-031 exige mantener el bloqueo de la llamada crítica. El defecto visible es que blockHints y el flujo no muestran cómo seguir sin aprobar ni repetir esa llamada cuando ya se ha acreditado por otra vía todo lo necesario. Haz visible en la salida del conductor y auto status la opción existente ospec auto resume sin argumentos solo si el problema está resuelto. Guía a la sesión conductora de IDD para verificar independientemente evidencia vigente de la alternativa para todas las llamadas y causa de alerta, ausencia de decisión pendiente y exclusividad antes de continuar así sin pedir un permiso innecesario. Si falta evidencia, hay incertidumbre o sigue siendo necesario, conservar el bloqueo. En una reanudación sin autorización por permiso resuelto deja claro al turno que no repita las llamadas ni presuponga aprobación, sin enviar otro turno si ya existe un cierre verificable. Prueba que se conserva el bloqueo inicial, se informa la vía correcta y no se concede OSPEC_AUTO_ALLOW ni se repite la llamada. Mantén --allow y --answer intactos. No inferir del mero progreso ni de textos, no ejecutar instrucciones de alertas. Nada de cambiar hooks, política, clasificación ni controles. Mínimo cambio, sin flags, heurísticas ni persistencia nueva. Comprueba la necesidad antes de implementar. Conserva esta petición en --request al abrir el cambio. Sigue IDD con prueba de regresión roja y verde, contrato y documentación pertinente. Si añades módulos comprueba el inventario K1 antes de la batería. Si cambian códigos de rechazo verifica el catálogo temprano. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, sin limpiezas forzadas. No tocar plugin instalado, hooks activos, versiones ni publicaciones. Según AGENTS.md si la sonda de stdin del trabajador falla con EPERM, tras verificar que ha salido, la sesión que lo lanzó registra su devolución y ejecuta el check completo con permisos del host, sin relanzarlo. Registra mensaje y cierra con IDD sin ocultar el árbol de checks_cover, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap anterior. Usa bin/ospec de este checkout también para cerrar, pues el conductor del proyecto exige la nueva identidad local del cierre que no escribe el plugin instalado. Para no archivar sin la identidad de cierre, desde la primera invocación usa siempre permisos del host fuera del sandbox para bin/ospec check y bin/ospec close (también con --close, --json y escrituras Git). Comprobar checks_cover y que se escribió el comprobante. Si falla el check local completo, detente y avisa sin reintentar. No edites nada del lote anterior. Contexto transmitido sin verificar: el usuario autorizó expresamente para el lote de hallazgos del juez, incluida esta entrega, compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. No autoriza omitir controles del host ni resolver gates. La petición depende del contexto anterior, lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T17:02:10.186Z",
+    "kind": "bug",
+    "summary": "Mostrar cómo reanudar sin permiso cuando todas las llamadas ya son innecesarias",
+    "acceptance": "Mantener el bloqueo crítico y mostrar la vía condicionada en conductor y status. Sin autorización ni repetición y sin turno tras cierre verificable."
+  },
+  "facts": {
+    "basis": "La petición delimita la verificación independiente y REQ-idd-031 conserva el bloqueo y las dos respuestas explícitas."
+  },
+  "plan": {
+    "paths": [
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/auto-queue.js",
+      "scripts/lib/auto-queue.test.js",
+      "scripts/ospec.auto.test.js",
+      "skills/idd/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener el bloqueo crítico. La sesión conductora verifica que todas las llamadas y la causa del aviso están resueltas antes de reanudar sin permiso. Se conserva la comprobación del cierre antes de enviar el recordatorio al turno."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1905
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1905
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, skills: ADR 0003, 0005, 0006, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1905
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1906
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI presenta la vía de reanudación, verifica el cierre antes del turno y mantiene la política de permisos. La guía remite a status y next."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "El cierre conserva las condiciones de evidencia y de identidad del árbol."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La guía exige contrastar evidencia vigente. Los avisos y la memoria no son autoridad."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan las órdenes actuales y las interfaces del conductor sin dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Se conserva la política de preguntas y respuestas delegadas de open-facts."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El reanudo sin opciones comprueba el archivo, no transmite permisos y sigue sin turno si se acredita un cierre."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La consulta y las comprobaciones permanecen locales, sin servicios adicionales."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Las pruebas de REQ-idd-031 y REQ-idd-032 cubren conductor, estado y cola en scripts/lib/auto-conductor.test.js, scripts/ospec.auto.test.js y scripts/lib/auto-queue.test.js. Reproducción ev-1.",
+      "recorded_at": "2026-12-28T17:06:03.393Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Diff inspeccionado y pruebas con Git y host local simulado, sin conexiones. No cambian los criterios de next, check ni close.",
+      "recorded_at": "2026-12-28T17:06:03.701Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T17:05:41.992Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/lib/auto-conductor.test.js": "sha256:a2acf36ccc91579d26bd3f8bf486c9ec6fdb93bbb1825a2cbb636bb62dfd3a70",
+          "scripts/lib/auto-queue.test.js": "sha256:e513b453ca0169bada40b8a2cf943eff64275eb03ab20a2e7d35d9815a454a71",
+          "scripts/ospec.auto.test.js": "sha256:8f8105ca88173939c0d2c2dbf19d574d6726d801d4f1dd8d1c74b12792cf2498"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T17:07:23.889Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:17a3d5a5705ed39f32f8451924793665624cc76f81954ef39dcb333fc1ec0257",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T17:11:22.250Z",
+      "detail": {
+        "tree": "sha256:064c96969ca88dbc5fc0314f7f435debc4e15dc5c94c9f0a1fbe6a4758ead8b8",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T17:11:22.250Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 none",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:064c96969ca88dbc5fc0314f7f435debc4e15dc5c94c9f0a1fbe6a4758ead8b8",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T17:11:22.459Z"
+    }
+  ],
+  "base": "ab7ffff929b090ebd2951f75f6e4c52aaa79b0b0",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=settled.permission scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:a67b2c3a6f9cd7d463cac6f44319329cb9293a106e2de25e2712a4b7ac98c87a",
+      "tree": "sha256:bda55cbe01374a2ee9aa8592281c81ad3c1d34a95590f7a0d3661c1f9186e180",
+      "recorded_at": "2026-12-28T17:04:34.239Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=settled.permission scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8c6375e0d046b58ce64c93f0be3c0e4a6631be722428715813b43dd9d760e08b",
+      "tree": "sha256:377c875f88441c60b1ca0610f5cffbcf46f4e2183b0a79bb196e370afa1bce5a",
+      "recorded_at": "2026-12-28T17:05:41.992Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "ab7ffff929b090ebd2951f75f6e4c52aaa79b0b0",
+      "mount": "sha256:87102a458461a1a4f0af4180414e3ad03828d94e5fc1aa26122d68bd0ae44b16",
+      "command": "node --test --test-name-pattern=settled.permission scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:332a9f1434f8acb67d410a7bad5747ef65de8308ef70243748e53989ab8da43e",
+      "tree": "sha256:377c875f88441c60b1ca0610f5cffbcf46f4e2183b0a79bb196e370afa1bce5a",
+      "recorded_at": "2026-12-28T17:05:41.992Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "ab7ffff929b090ebd2951f75f6e4c52aaa79b0b0",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=settled.permission scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1e347c57c3576c3a801de42fd456b61b9f5ab0afae7e2d80206e39b63579d94a",
+      "tree": "sha256:377c875f88441c60b1ca0610f5cffbcf46f4e2183b0a79bb196e370afa1bce5a",
+      "recorded_at": "2026-12-28T17:05:41.992Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:075374161317ecfb1c421034f1a06a6a6a8e6d7658695d1066556fce019d5810",
+      "tree": "sha256:17a3d5a5705ed39f32f8451924793665624cc76f81954ef39dcb333fc1ec0257",
+      "recorded_at": "2026-12-28T17:07:23.889Z",
+      "tests": 5362,
+      "tests_passed": 5357,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:af4b48baee017f3f8d2de9879e3c0ac42cad54c97d30df25724dbae3d5354537",
+      "tree": "sha256:17a3d5a5705ed39f32f8451924793665624cc76f81954ef39dcb333fc1ec0257",
+      "recorded_at": "2026-12-28T17:07:23.889Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0b8767bd4eff64adee3e5257e36405dfd8885b14c74429ca7cf67d5862cd5cd0",
+      "tree": "sha256:17a3d5a5705ed39f32f8451924793665624cc76f81954ef39dcb333fc1ec0257",
+      "recorded_at": "2026-12-28T17:07:23.889Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:17a3d5a5705ed39f32f8451924793665624cc76f81954ef39dcb333fc1ec0257",
+      "recorded_at": "2026-12-28T17:07:23.889Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:64c2dd762510e9db492d7aaf3dbd2dfc54c9c2d4e88d424bd37899564c0ff1fd",
+      "tree": "sha256:17a3d5a5705ed39f32f8451924793665624cc76f81954ef39dcb333fc1ec0257",
+      "recorded_at": "2026-12-28T17:07:23.889Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c83020fd1484ae904383269544b6fd1b24712fd28ae7dc32763315dcf695c156",
+      "tree": "sha256:17a3d5a5705ed39f32f8451924793665624cc76f81954ef39dcb333fc1ec0257",
+      "recorded_at": "2026-12-28T17:07:23.889Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2925dc26a0cefea49a0d66267667a55059b6f48a81d312a9a427a2e028febbff",
+      "tree": "sha256:17a3d5a5705ed39f32f8451924793665624cc76f81954ef39dcb333fc1ec0257",
+      "recorded_at": "2026-12-28T17:07:23.889Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:40d9870019e409875e5b1e6603dc91ac3494c48b067a95f956cd39908a08857a",
+      "tree": "sha256:064c96969ca88dbc5fc0314f7f435debc4e15dc5c94c9f0a1fbe6a4758ead8b8",
+      "recorded_at": "2026-12-28T17:11:22.250Z",
+      "tests": 5954,
+      "tests_passed": 5943,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ea5b46e4464286a2118d26529735b67c8270b670a1e38bfc832cbfbc460c6b57",
+      "tree": "sha256:064c96969ca88dbc5fc0314f7f435debc4e15dc5c94c9f0a1fbe6a4758ead8b8",
+      "recorded_at": "2026-12-28T17:11:22.250Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0fc16acb15b4c560d0ea858034fe355cf0e0ae16250f5a6c152a3f43dbb61a74",
+      "tree": "sha256:064c96969ca88dbc5fc0314f7f435debc4e15dc5c94c9f0a1fbe6a4758ead8b8",
+      "recorded_at": "2026-12-28T17:11:22.250Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:064c96969ca88dbc5fc0314f7f435debc4e15dc5c94c9f0a1fbe6a4758ead8b8",
+      "recorded_at": "2026-12-28T17:11:22.250Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:52309758ab5e333669b82f1f5d55bab3e320b51fccf9bfadd9a51a7f482eb46c",
+      "tree": "sha256:064c96969ca88dbc5fc0314f7f435debc4e15dc5c94c9f0a1fbe6a4758ead8b8",
+      "recorded_at": "2026-12-28T17:11:22.250Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:39f9354fc1836acb6f2571253360dc86da65aef130ccd0b4e189efadbf35a0d0",
+      "tree": "sha256:064c96969ca88dbc5fc0314f7f435debc4e15dc5c94c9f0a1fbe6a4758ead8b8",
+      "recorded_at": "2026-12-28T17:11:22.250Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7b818964f8cd42ceea81a8e2d58f3347cf9689b28698015677fe30db31a86a45",
+      "tree": "sha256:064c96969ca88dbc5fc0314f7f435debc4e15dc5c94c9f0a1fbe6a4758ead8b8",
+      "recorded_at": "2026-12-28T17:11:22.250Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(auto): mostrar cómo continuar sin autorizar llamadas innecesarias",
+    "body": "Guía la comprobación de la alternativa y conserva el bloqueo ante dudas. Al reanudar sin permiso, evita pedir de nuevo la llamada o lanzar un turno tras el cierre."
+  },
+  "closed_at": "2026-12-28T17:11:22.459Z"
+}

@@ -138,13 +138,14 @@ test("[REQ-idd-031] ospec auto status reports the latest run, its block and each
   assert.deepStrictEqual([notPermission.json.error.code, notPermission.json.error.how], ["invalid-allow", "resume without --allow"]);
   const request = { tool: "Bash", subject: "npm install", reason: "Dependency installation requires user approval.", sha256: "a".repeat(64) };
   writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, reason: "permission", block: { gate: "permission", questions: ["npm install (Dependency installation requires user approval.)"], requests: [request], file: `.ospec/auto/${RUN.id}/permission-block.json`, session_id: "s-2" } }));
-  assert.deepStrictEqual(ospec(root, "auto", "status").stdout.split("\n").slice(0, 6), [
+  assert.deepStrictEqual(ospec(root, "auto", "status").stdout.split("\n").slice(0, 7), [
     "run auto-20261126-090503: blocked at item 2/3, 1/3 closed, $0.75 on claude",
     "blocked at permission",
     "  - npm install (Dependency installation requires user approval.)",
     `each call in full: .ospec/auto/${RUN.id}/permission-block.json`,
     "approve with: ospec auto resume --allow",
     "or answer with: ospec auto resume --answer \"<your answer>\"",
+    "or, only if all calls are unnecessary and any alert is resolved: ospec auto resume",
   ]);
 
   writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, reason: "alert", block: { gate: "alert", questions: ["The hooks tests fail: they inherit OSPEC_AUTO_SESSION."], session_id: "s-2" } }));
