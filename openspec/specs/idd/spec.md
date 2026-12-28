@@ -5193,7 +5193,7 @@ exit 0 only when the run is `done`.
 #### Scenario: Exclusive reservation during admission
 
 - BEFORE waiting for local checks or development evidence, `start` MUST
-  reserve this checkout exclusively against another start or resumption
+  reserve the repository exclusively against another start or resumption
   (`run-active`). The reservation MUST NOT authorize delegation or a turn.
 - DURING the wait, `status` and `stop` by default or by reservation ID MUST
   report `reservation` with its unique `id`, UTC `created_at`, `pid` and `status` (`starting`,
@@ -5204,6 +5204,18 @@ exit 0 only when the run is `done`.
 - ON failure or cancellation, only that reservation MUST be released, with
   no new run. After conductor death, `stop` MAY clear it as `stopped` and
   a fresh `start` MUST be able to reclaim it and repeat admission.
+
+#### Scenario: Linked Git worktrees
+
+- FROM admission or resume through execution, including a blocked or paused
+  run, other worktrees MUST refuse competing starts and resumptions
+  (`run-active`). Only the owner may recover or release the reservation.
+- ONLY coordination metadata may enter the verified common Git directory.
+  History, prompts, answers, approvals and close identities MUST stay local.
+  Read-only detached views MUST remain usable without registering a run.
+- IF ownership or the Git layout cannot be verified, admission MUST fail
+  closed. A PID invisible across Linux namespaces cannot establish death.
+  Recovery MUST NOT search other checkouts or execute their code.
 
 #### Scenario: Commit only the tree left by a verified close
 

@@ -1450,7 +1450,7 @@ test("[REQ-idd-031] reserva sustituida impide admitir y no se borra al salir", a
   };
   await assert.rejects(startRun({ root, host: "claude", items: ["x"], deps: { host, git: baseGit, failingCheck } }), { code: "run-invalid" });
   assert.deepEqual(startStatus(root, "status").reservation, replacement);
-  assert.equal((await stopRun({ root })).reservation.status, "stopped");
+  assert.equal((await stopRun({ root, deps: { git: baseGit } })).reservation.status, "stopped");
   assert.equal(host.prompts.length, 0);
 });
 
@@ -1642,4 +1642,80 @@ test("[REQ-idd-031] the conductor stops fail-closed if the active change becomes
   const stopped = await startRun({ root, items: ["Fix the typo."], host: "claude", deps: deps(host) });
   assert.deepEqual([stopped.status, stopped.reason], ["stopped", "change-paused"]);
   assert.equal(stopped.items[0].turns, 1);
+});
+
+function linkedProject(t, ...flags) {
+  const sandbox = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "auto-linked-"));
+  t.after(() => fs.rmSync(sandbox, { recursive: true }));
+  const root = path.join(sandbox, "root"), peer = path.join(sandbox, "peer");
+  fs.mkdirSync(root);
+  const git = (...args) => {
+    const child = spawnSync("git", ["-c", "core.hooksPath=" + path.join(sandbox, "empty"), ...args], { cwd: root, stdio: "ignore" });
+    assert.equal(child.status, 0, args.join(" "));
+  };
+  git("init", "-q", "-b", "feat/run");
+  git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "--no-gpg-sign", "-m", "base");
+  git("worktree", "add", "-q", ...flags, peer);
+  return { root, peer };
+}
+
+test("[REQ-idd-031] árboles vinculados excluyen inicio y reanudación sin compartir sesiones", async t => {
+  const { root, peer } = linkedProject(t, "-b", "feat/peer");
+  const pause = () => ({ quota_exhausted: true, is_error: true });
+  const denied = cwd => {
+    assert.deepEqual(competingStart(cwd), [1, "run-active"]);
+    assert.deepEqual(childResult(cwd, "-e", `require(process.argv[1]).resumeRun({root:process.cwd()}).catch(e=>console.log(e.code))`, require.resolve("./auto-conductor.js")), [0, "run-active"]);
+  };
+  const host = scriptedHost([() => { denied(peer); return pause(); }, pause], { countsTurnEnds: false });
+  const options = { root, host: "claude", items: ["private"], deps: {
+    ...deps(host), git: baseGit, ospec: () => ({ json: {} }), failingCheck() { denied(peer); return null; }
+  } };
+  assert.equal((await startRun(options)).status, "paused");
+  denied(peer);
+  assert.equal(startStatus(peer, "status").error.code, "no-run");
+  const paused = await resumeRun(options);
+  assert.equal(paused.status, "paused");
+  const shared = path.join(root, ".git", "ospec-auto");
+  const [stamp] = fs.readdirSync(shared);
+  assert.doesNotMatch(stamp, /private|auto-|claude/);
+  assert.deepEqual(fs.readdirSync(path.join(shared, stamp)), []);
+  fs.writeFileSync(path.join(runDir(root, paused.id), "run.json"), JSON.stringify({ ...paused, status: "blocked" }));
+  denied(peer);
+  await stopRun({ root });
+  assert.deepEqual(competingStart(peer), [42, ""]);
+  denied(root);
+  await stopRun({ root: peer });
+  assert.deepEqual(competingStart(root), [42, ""]);
+});
+
+test("[REQ-idd-031] árboles vinculados rechazan registro falso y sustitución durante la espera", async t => {
+  const { root, peer } = linkedProject(t, "--detach");
+  const shared = path.join(root, ".git", "ospec-auto");
+  assert.equal(startStatus(peer, "status").error.code, "no-run");
+  assert.equal(fs.existsSync(shared), false);
+  const admin = fs.readFileSync(path.join(peer, ".git"), "utf8").slice(8).trim();
+  fs.writeFileSync(path.join(admin, "gitdir"), path.join(root, ".git"));
+  assert.deepEqual(competingStart(peer), [1, "run-invalid"]);
+  assert.equal(fs.existsSync(shared), false);
+  const failingCheck = () => {
+    fs.renameSync(shared, shared + "-old");
+    fs.mkdirSync(shared);
+    fs.mkdirSync(path.join(shared, "unknown"));
+    return null;
+  };
+  await assert.rejects(startRun({ root, host: "claude", items: ["x"],
+    deps: { git: baseGit, host: scriptedHost([]), failingCheck } }), { code: "run-invalid" });
+  assert.throws(() => selectRun(root), { code: "no-run" });
+  assert.deepEqual(competingStart(root), [1, "run-invalid"]);
+  assert.deepEqual(fs.readdirSync(shared), ["unknown"]);
+});
+
+test("[REQ-idd-031] árboles vinculados no recuperan un PID invisible de otro ámbito", t => {
+  const { root } = linkedProject(t, "--detach");
+  const shared = path.join(root, ".git", "ospec-auto");
+  const foreign = "0".repeat(64) + ".2147483646." + "a".repeat(32);
+  fs.mkdirSync(path.join(shared, foreign), { recursive: true });
+  assert.deepEqual(competingStart(root), [1, "run-active"]);
+  assert.deepEqual(fs.readdirSync(shared), [foreign]);
+  assert.equal(fs.existsSync(path.join(root, ".ospec", "auto-start")), false);
 });

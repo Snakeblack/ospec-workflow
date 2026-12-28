@@ -190,7 +190,11 @@ ospec auto start --host codex --item "Rechaza las páginas negativas" --item "Do
 | `ospec auto stop` | Manda la parada al turno en curso en menos de un segundo; el turno acaba cuando su proceso termina o, como mucho, 7 segundos después. La ejecución se puede reanudar |
 | `ospec auto alert --reason "<problema>"` | Solo dentro de una sesión de una ejecución en curso: avisa de un problema que la sesión no puede resolver, y la ejecución para en esa petición al terminar el turno |
 
-**Durante las comprobaciones iniciales**, `ospec auto status` muestra una reserva `starting` con identificador, hora de inicio en UTC y PID. Mientras dure, no puedes iniciar ni reanudar otro lote en ese directorio. Para cancelar solo ese inicio, usa `ospec auto stop --run <id>`. Verás `stopping` hasta que termine la comprobación en curso. Si cancelas o falla la admisión, no se crea ningún lote.
+**Durante las comprobaciones iniciales**, `ospec auto status` muestra una reserva `starting` con identificador, hora de inicio en UTC y PID. Mientras dure, no puedes iniciar ni reanudar otro lote en ningún árbol del repositorio. Para cancelar solo ese inicio, usa `ospec auto stop --run <id>`. Verás `stopping` hasta que termine la comprobación en curso. Si cancelas o falla la admisión, no se crea ningún lote.
+
+**Árboles vinculados.** Un lote bloqueado o en pausa conserva la reserva. Consulta, reanuda o detén el lote desde el árbol donde lo iniciaste. Los demás árboles pueden seguir leyendo, también en modo detached. El historial, las respuestas, los permisos y los comprobantes de cierre quedan en el árbol original. Solo se comparte una marca de coordinación en el directorio Git común (`ospec-auto`).
+
+Antes de actualizar, termina o detén los lotes de versiones anteriores, que solo reservaban su propio árbol. Si no se puede verificar el registro de Git o el propietario, conserva la marca y vuelve al árbol y entorno originales. Un PID invisible desde otro espacio de procesos de Linux no demuestra que el conductor haya terminado.
 
 Si el conductor murió y ves `interrupted`, repite `ospec auto start` con tus peticiones. El nuevo inicio recupera la reserva y repite las comprobaciones. Para consultar un lote anterior, indica su identificador con `--run`.
 

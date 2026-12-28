@@ -3,7 +3,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { AutoError, processAlive, runDir } = require("./auto-run.js");
+const { AutoError, activeRun, listRunIds, readRun, processAlive, runDir } = require("./auto-run.js");
 const { mkdirOspec } = require("./ospec-gitignore.js");
 
 // Un directorio no vacío no se puede sustituir por rename. Publicamos juntos
@@ -127,4 +127,122 @@ function admit(root, pending, run) {
   }
 }
 
-module.exports = { admit, checkPending, exclusive, reservation, stopReservation };
+// El fichero .git por sí solo no autoriza escrituras fuera del árbol.
+// Exigimos la disposición normal de Git y el enlace de vuelta del registro.
+function repository(root) {
+  const local = path.join(root, ".git");
+  const info = fs.lstatSync(local, { throwIfNoEntry: false });
+  if (!info) return null;
+  const read = file => {
+    if (!fs.lstatSync(file).isFile()) throw invalid();
+    return fs.readFileSync(file, "utf8").replace(/\r?\n$/, "");
+  };
+  if (process.env.GIT_COMMON_DIR || process.env.GIT_DIR || process.env.GIT_WORK_TREE) throw invalid();
+  let common = local, admin = local;
+  if (!info.isDirectory()) {
+    const link = /^gitdir: (.+)$/.exec(read(local));
+    if (!link) throw invalid();
+    admin = path.resolve(root, link[1]);
+    const registry = path.dirname(admin);
+    common = path.dirname(registry);
+    if (path.basename(registry) !== "worktrees" || path.basename(common) !== ".git" ||
+        fs.realpathSync(admin) !== admin ||
+        path.resolve(admin, read(path.join(admin, "commondir"))) !== common ||
+        path.resolve(admin, read(path.join(admin, "gitdir"))) !== local) throw invalid();
+  }
+  if (fs.lstatSync(path.join(common, "commondir"), { throwIfNoEntry: false }) ||
+      !fs.lstatSync(path.join(common, "objects")).isDirectory() ||
+      !fs.lstatSync(path.join(common, "HEAD")).isFile()) throw invalid();
+  const git = require("node:child_process").spawnSync("git", [
+    "rev-parse", "--path-format=absolute", "--git-common-dir", "--git-dir", "--show-toplevel"
+  ], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  if (git.status !== 0 || git.stdout !== [common, admin, root, ""].map(p => p.split(path.sep).join("/")).join("\n")) throw invalid();
+  return path.join(common, "ospec-auto");
+}
+
+const digest = value => crypto.createHash("sha256").update(value).digest("hex");
+const busy = () => new AutoError("run-active", "repository reserved by another conductor", "check auto status in the owning checkout");
+
+// La identidad incluye el ámbito de visibilidad de los PID. En otro ámbito
+// ni siquiera se consulta el PID. Solo ESRCH en el mismo permite recuperar.
+function identity(root) {
+  const scope = process.platform === "linux"
+    ? [fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8"), fs.readlinkSync("/proc/self/ns/pid")]
+    : [];
+  const { dev, ino } = fs.statSync(root);
+  return digest(JSON.stringify([root, dev, ino, require("node:os").hostname(), ...scope]));
+}
+
+function acquire(dir, key, root) {
+  const name = key + "." + process.pid + "." + crypto.randomBytes(16).toString("hex");
+  const target = path.join(dir, name);
+  if (!fs.lstatSync(dir, { throwIfNoEntry: false })) {
+    const temp = fs.mkdtempSync(dir + "-");
+    fs.mkdirSync(path.join(temp, name));
+    try {
+      fs.renameSync(temp, dir);
+      return target;
+    } catch (error) {
+      fs.rmdirSync(path.join(temp, name));
+      fs.rmdirSync(temp);
+      throw busy();
+    }
+  }
+  if (!fs.lstatSync(dir).isDirectory()) throw invalid();
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const match = /^([a-f0-9]{64})\.([1-9]\d{0,9}|0)\.[a-f0-9]{32}(?:\.([a-f0-9]{64}))?$/.exec(entries[0]?.name);
+  if (entries.length !== 1 || !entries[0].isDirectory() || !match) throw invalid();
+  if (match[1] !== key) throw busy();
+  const pid = Number(match[2]);
+  if (pid > 2147483647 || Boolean(pid) === Boolean(match[3])) throw invalid();
+  if (pid) {
+    let gone = false;
+    try { process.kill(pid, 0); }
+    catch (error) { gone = error.code === "ESRCH"; }
+    if (!gone) throw busy();
+  } else {
+    const id = listRunIds(root).find(id => digest(id) === match[3]);
+    if (!id) throw invalid();
+    readRun(root, id);
+  }
+  // Dos recuperaciones del mismo dueño compiten por una entrada irrepetible.
+  try { fs.renameSync(path.join(dir, entries[0].name), target); }
+  catch { throw busy(); }
+  return target;
+}
+
+async function repositoryRun(options, action) {
+  const root = fs.realpathSync(options.root);
+  let dir;
+  try { dir = repository(root); } catch { throw invalid(); }
+  if (!dir && options.deps?.git) return action(options);
+  if (!dir) throw invalid();
+  for (const local of [".ospec", ".ospec/auto"]) {
+    const info = fs.lstatSync(path.join(root, local), { throwIfNoEntry: false });
+    if (info && !info.isDirectory()) throw invalid();
+  }
+  const key = identity(root);
+  const own = acquire(dir, key, root);
+  function verifyOwner() {
+    if (repository(root) !== dir || !fs.lstatSync(dir).isDirectory() ||
+        !fs.lstatSync(own, { throwIfNoEntry: false })?.isDirectory() ||
+        fs.readdirSync(dir).length !== 1) throw invalid();
+  }
+  try {
+    verifyOwner();
+    for (const id of listRunIds(root)) readRun(root, id);
+    return await action({ ...options, deps: { ...options.deps, verifyOwner } });
+  } finally {
+    verifyOwner();
+    for (const id of listRunIds(root)) readRun(root, id);
+    const run = activeRun(root, options.deps?.alive);
+    if (run) {
+      fs.renameSync(own, path.join(dir, key + ".0." + crypto.randomBytes(16).toString("hex") + "." + digest(run.id)));
+    } else {
+      fs.rmdirSync(own);
+      removeEmpty(dir);
+    }
+  }
+}
+
+module.exports = { admit, checkPending, exclusive, repositoryRun, reservation, stopReservation };

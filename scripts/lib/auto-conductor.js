@@ -18,7 +18,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const { writeFileAtomic } = require("./atomic-write.js");
-const { admit, checkPending, exclusive, stopReservation } = require("./auto-start.js");
+const { admit, checkPending, exclusive, repositoryRun, reservation, stopReservation } = require("./auto-start.js");
 const { ALLOW_ENV, BLOCK_FILE, SESSION_ENV, callKey, describeCall, visible } = require("./auto-permission.js");
 const { AutoError, MAX_ITEMS, RUN_SCHEMA, activeRun, clearAlert, clearPermissionRequests, clearStop, isStale, newRunId, permissionRequests, processAlive, readCloseTree, requestStop, runDir, selectRun, stopRequested, takeAlert, writeRun } = require("./auto-run.js");
 const { unavailableReason } = require("./auto-hosts.js");
@@ -819,6 +819,7 @@ async function startRun({ root, items, host, model = null, effort = null, turnId
       throw new AutoError("base-changed", "the branch or HEAD changed during checks", "check git status and start again");
     }
     const candidate = create(deps.now(), branch);
+    deps.verifyOwner?.();
     admit(root, pending, candidate);
     return candidate;
   });
@@ -918,6 +919,7 @@ async function prepareResume({ root, id, answer, allow = false, maxTurns, maxCos
     if (!item || item.status !== "running" || item.committing !== undefined || !item.session_id) throw new AutoError("invalid-answer", `item ${run.current + 1} of ${run.id} has no session to answer in`, `resume without ${allow ? "--allow" : "--answer"}`);
   }
   runBranch(deps.git, run);
+  deps.verifyOwner?.();
   await reconcileCursor(root, run, deps);
   if (answer === undefined && !allow && run.status === "blocked" && item?.change) {
     const step = deps.ospec(["next", "--change", item.change]).json?.next_step;
@@ -940,6 +942,7 @@ async function prepareResume({ root, id, answer, allow = false, maxTurns, maxCos
   delete run.detail;
   delete run.reply;
   run.pid = deps.pid;
+  deps.verifyOwner?.();
   clearStop(root, run.id);
   await writeRun(root, run);
   return { run, message, approvals };
@@ -949,7 +952,26 @@ async function prepareResume({ root, id, answer, allow = false, maxTurns, maxCos
  * Stops the run: a running conductor ends its turn in progress and stops; a
  * run waiting for the user, or one whose conductor is gone, stops at once.
  */
-async function stopRun({ root, id, deps: given = {} }) {
+async function stopRun(options) {
+  const { root, id, deps: given = {} } = options;
+  const { alive } = dependencies(root, given);
+  const pending = reservation(root, id, alive);
+  if (pending && pending.status !== "interrupted") {
+    const stopped = stopReservation(root, pending.id, () => true);
+    if (stopped) return stopped;
+  }
+  if (!pending || pending.status !== "interrupted") {
+    const run = selectRun(root, id);
+    if (run.status === "running" && !isStale(run, alive)) {
+      requestStop(root, run.id);
+      return { run, stopping: true };
+    }
+    return repositoryRun({ ...options, id: run.id }, stopInactive);
+  }
+  return repositoryRun({ ...options, id: pending.id }, stopInactive);
+}
+
+async function stopInactive({ root, id, deps: given = {} }) {
   const deps = dependencies(root, given);
   const pending = stopReservation(root, id, deps.alive);
   if (pending) return pending;
@@ -965,4 +987,7 @@ async function stopRun({ root, id, deps: given = {} }) {
   return { run, stopping: false };
 }
 
-module.exports = { DEFAULT_LIMITS, allOptioned, blockHints, blockQuestions, brief, defaultBranches, resumeRun, runCost, runCredits, runTokens, spent, startRun, stopRun };
+module.exports = { DEFAULT_LIMITS, allOptioned, blockHints, blockQuestions, brief, defaultBranches, runCost, runCredits, runTokens, spent, stopRun,
+  resumeRun: options => repositoryRun(options, resumeRun),
+  startRun: options => repositoryRun(options, startRun),
+};

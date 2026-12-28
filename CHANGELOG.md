@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.241.5] - 2026-12-28
+
+### Fixed
+- `ospec auto` impide iniciar o reanudar lotes simultáneos en worktrees del mismo repositorio, incluso durante las comprobaciones iniciales y mientras un lote está bloqueado o en pausa. Cada árbol conserva sus sesiones, permisos y comprobantes. Si no puede verificar el propietario de la reserva, el conductor se detiene (auto-worktree-exclusion).
+
+**Verificación directa**: `node scripts/check.js` (5913 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.241.4] - 2026-12-28
 
 ### Fixed
