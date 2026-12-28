@@ -12,7 +12,7 @@ const VERSION = "1.5.0";
 // Counts from Node protect the fast local run. CI also checks every name
 // against the same checkout's parallel Node phase, including generated cases.
 const entries = `
-archive-move-fingerprint-contract:2 archive-transaction-run:5 ci/reuse-validation:4 ci/windows-filesystems-wsl:2
+archive-move-fingerprint-contract:2 archive-transaction-run:5 ci/reuse-validation:5 ci/windows-filesystems-wsl:2
 clarify-signal-contract:5 cncf-landscape:3 commands-agents-contract:2 configure/claude-marketplace:18
 configure/install-engine:24 configure/install-output:13 configure/instruction-block:7 configure/setup-scripts:7
 configure/validate-antigravity:6 configure/validate-codex:16 cost-block-contract:7 delivery-skills-contract:7

@@ -968,6 +968,60 @@ test("[REQ-idd-031] a session that opens two changes fails the run, and a refuse
   }
 });
 
+const head = "a".repeat(40), tree = "b".repeat(40);
+const baseGit = ([cmd]) => ({ status: 0, stdout: { branch: "feat/run", "rev-parse": head + "\n" + tree }[cmd] || "" });
+
+test("[REQ-idd-031] la evidencia solo sustituye la comprobación inicial y conserva la guarda del host", async t => {
+  const root = plainRoot(t);
+  writeFile(root, "idd/config.yaml", "checks:\n  test: node scripts/check.js\n");
+  writeFile(root, "scripts/check.js", "process.exit(1)");
+  const host = scriptedHost([() => ({ is_error: true, quota_exhausted: true })]);
+  const start = startEvidence => startRun({ root, host: "claude", items: ["x"], deps: { git: baseGit, host, startEvidence } });
+  for (const proof of [undefined, () => false, () => "success"]) await assert.rejects(start(proof), { code: "checks-failing" });
+  host.guardRefusal = () => ({ reason: "disabled" });
+  await assert.rejects(start(() => true), { code: "host-guard" });
+  let disabled = false;
+  host.guardRefusal = () => disabled && { reason: "disabled during checks" };
+  await assert.rejects(start(() => (disabled = true)), { code: "host-guard" });
+  delete host.guardRefusal;
+  assert.equal(host.prompts.length, 0);
+  const run = await start(({ head: sha, tree: id, checks }) => sha === head && id === tree && checks[0].command === "node scripts/check.js");
+  assert.equal(run.status, "paused");
+  assert.equal(host.prompts.length, 1);
+});
+
+test("[REQ-idd-031] una rama sin primer commit admite solo comprobaciones locales", async t => {
+  const root = plainRoot(t);
+  assert.equal(spawnSync("git", ["init", "-q", "-b", "feat/initial"], { cwd: root }).status, 0);
+  const host = scriptedHost([() => ({ is_error: true, quota_exhausted: true })]);
+  writeFile(root, ".git/info/exclude", "/idd/\n");
+  writeFile(root, "idd/config.yaml", "checks:\n  test: node -e \"process.exit(1)\"\n");
+  const start = () => startRun({ root, host: "claude", items: ["x"], deps: { host, startEvidence: assert.fail } });
+  await assert.rejects(start(), { code: "checks-failing" });
+  assert.equal(host.prompts.length, 0);
+  writeFile(root, "idd/config.yaml", "checks:\n  test: node -e \"process.exit(0)\"\n");
+  assert.equal((await start()).status, "paused");
+});
+
+test("[REQ-idd-031] una base distinta tras la espera impide crear el lote con comprobación local o remota", async t => {
+  const root = plainRoot(t);
+  writeFile(root, "idd/config.yaml", "checks:\n  test: node scripts/check.js\n");
+  const host = scriptedHost([]);
+  for (const [command, stdout, code] of [
+    ["branch", "fix/other", "base-changed"], ["rev-parse", tree + "\n" + tree, "base-changed"],
+    ["rev-parse", head + "\n" + head, "base-changed"], ["status", "?? new", "dirty-tree"],
+  ]) {
+    for (const remote of [true, false]) {
+      let changed = false;
+      const git = args => changed && args[0] === command ? { status: 0, stdout } : baseGit(args);
+      const admission = remote ? { startEvidence: () => (changed = true) } : { failingCheck: () => { changed = true; } };
+      await assert.rejects(startRun({ root, host: "claude", items: ["x"], deps: { git, host, ...admission } }), { code });
+    }
+  }
+  assert.equal(fs.existsSync(path.join(root, ".ospec", "auto")), false);
+  assert.equal(host.prompts.length, 0);
+});
+
 test("[REQ-idd-031] start refuses an unsupported host, a bad queue, the default branch, a dirty tree, an open change, failing checks and a second run", async (t) => {
   const refused = (promise, code) => assert.rejects(promise, (error) => error.code === code, code);
   const { root, git } = runProject(t);
@@ -1033,7 +1087,7 @@ test("[REQ-idd-031] start refuses a host that is not installed", async (t) => {
 
 test("[REQ-idd-031] Claude checks the guard again before resuming and never sends an unguarded turn", async (t) => {
   const root = plainRoot(t);
-  const git = ([command]) => ({ status: 0, stdout: command === "branch" ? "feat/run" : "" });
+  const git = baseGit;
   const baseEnv = claudeInstall(t);
   const calls = [];
   const host = createHost("claude", { baseEnv, resolveExecutable: () => "claude", run: claudeProcess([], calls) });

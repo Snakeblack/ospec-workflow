@@ -142,14 +142,16 @@ function defaultOspec(root, baseEnv = process.env) {
 // The checks of idd/config.yaml, run on the tree as it is; the first failing
 // one, or null.
 function defaultChecks(root) {
-  return () => {
+  return (base, { git, startEvidence, onEvent }) => {
     let text = "";
     try {
       text = fs.readFileSync(path.join(root, CONFIG_FILE), "utf8");
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
-    for (const check of parseIddConfig(text).checks || []) {
+    const { checks } = parseIddConfig(text);
+    if (base.head && checks.length && startEvidence?.({ root, git, checks, onEvent, ...base }) === true) return null;
+    for (const check of checks) {
       if (runCommand(check.command, { cwd: root }).exit_code !== 0) return check;
     }
     return null;
@@ -643,6 +645,27 @@ function refuseActive(run) {
   throw new AutoError("run-active", `the automatic run ${run.id} is ${run.status}: one run at a time per repository`, run.status === "running" ? `stop it with ospec auto stop --run ${run.id}` : `continue it with ospec auto resume --run ${run.id}, or stop it with ospec auto stop --run ${run.id}`);
 }
 
+async function startBase(root, deps) {
+  const active = activeRun(root, deps.alive);
+  if (active) refuseActive(active);
+  const open = await openChanges(root);
+  if (open.length > 0) throw new AutoError("open-change", `IDD change ${open.map((state) => state.change).join(", ")} is open: a run starts with none`, "close or abandon it first");
+  const current = deps.git(["branch", "--show-current"]);
+  if (current.status !== 0) throw new AutoError("git-failed", "git could not read the branch", "check git status");
+  const branch = current.stdout.trim();
+  if (!branch) throw new AutoError("detached-head", "HEAD is detached: the run commits each change on a branch", "switch to a branch first: git switch -c <type>/<name>");
+  if (defaultBranches(deps.git).includes(branch)) throw new AutoError("default-branch", `${branch} is the default branch: the run commits each change, and never there`, "create a branch for the run first: git switch -c <type>/<name>");
+  const refs = deps.git(["rev-parse", "HEAD", "HEAD^{tree}"]);
+  const unborn = refs.status === 128 &&
+    deps.git(["show-ref", "--verify", "--quiet", "refs/heads/" + branch]).status === 1 &&
+    deps.git(["rev-parse", "--verify", "--quiet", "HEAD"]).status === 1;
+  const [head, tree, ...extra] = unborn ? [null, null] : lines(refs.stdout);
+  if (!unborn && (refs.status !== 0 || !head || !tree || extra.length)) throw new AutoError("git-failed", "git could not read HEAD and its tree", "check git status");
+  const dirty = treeStatus(deps.git);
+  if (dirty.length > 0) throw new AutoError("dirty-tree", `the working tree has ${dirty.length} uncommitted ${dirty.length === 1 ? "path" : "paths"}: each change of the run starts clean`, "commit or stash them first");
+  return { branch, head, tree };
+}
+
 /**
  * Starts a run of `items` on `host` and drives it until it is done or stops.
  * `deps.host` is the host adapter (auto-hosts.js), created with the run's
@@ -658,18 +681,15 @@ async function startRun({ root, items, host, model = null, effort = null, turnId
   const limits = limitsFrom({ maxTurns, maxCostUsd, maxTokens, maxAiCredits }, DEFAULT_LIMITS, deps.host);
   refuseEffort(effort, deps.host);
   const kind = spendOf(deps.host);
-  const active = activeRun(root, deps.alive);
-  if (active) refuseActive(active);
-  const open = await openChanges(root);
-  if (open.length > 0) throw new AutoError("open-change", `IDD change ${open.map((state) => state.change).join(", ")} is open: a run starts with none`, "close or abandon it first");
-  const branch = deps.git(["branch", "--show-current"]).stdout.trim();
-  if (!branch) throw new AutoError("detached-head", "HEAD is detached: the run commits each change on a branch", "switch to a branch first: git switch -c <type>/<name>");
-  if (defaultBranches(deps.git).includes(branch)) throw new AutoError("default-branch", `${branch} is the default branch: the run commits each change, and never there`, "create a branch for the run first: git switch -c <type>/<name>");
-  const dirty = treeStatus(deps.git);
-  if (dirty.length > 0) throw new AutoError("dirty-tree", `the working tree has ${dirty.length} uncommitted ${dirty.length === 1 ? "path" : "paths"}: each change of the run starts clean`, "commit or stash them first");
+  const base = await startBase(root, deps);
   requireHost(deps, root);
-  const failing = deps.failingCheck();
+  const failing = deps.failingCheck(base, deps);
   if (failing) throw new AutoError("checks-failing", `check ${failing.name} fails on HEAD (${failing.command}): the run starts from green checks`, "fix it first, as its own change");
+  const { branch, head, tree } = await startBase(root, deps);
+  if (branch !== base.branch || head !== base.head || tree !== base.tree) {
+    throw new AutoError("base-changed", "the branch or HEAD changed during checks", "check git status and start again");
+  }
+  requireHost(deps, root);
 
   const created = deps.now();
   const run = {

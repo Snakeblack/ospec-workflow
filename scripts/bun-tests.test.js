@@ -31,6 +31,12 @@ test("only Linux x64 and the measured Bun qualify, and a broken probe fails", ()
   assert.throws(() => probe({ error: Error("permission") }), /permission/);
 });
 
+test("el inventario de Bun coincide con los casos de reuse-validation", async t => {
+  if (!available()) return t.skip("Requiere Bun 1.5.0 en Linux x64");
+  const results = await runBun(["scripts/ci/reuse-validation.test.js"], 1);
+  assert.ok(results.length > 0);
+});
+
 test("local fallback keeps the files and Node failure, Bun failures never retry on Node", async t => {
   const warnings = [];
   t.mock.method(console, "warn", text => warnings.push(text));

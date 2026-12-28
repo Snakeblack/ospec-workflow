@@ -5167,6 +5167,18 @@ run's limits.
 `start` and `resume` MUST print one line per step, unless `--json`, and MUST
 exit 0 only when the run is `done`.
 
+#### Scenario: Admission checks still cover the starting tree
+
+- GIVEN a clean branch with no open change or active run
+- WHEN `start` checks the configured commands before creating the run
+- THEN the CLI MUST run them locally by default. Only an explicit development
+  launcher MAY supply verified, recent success for all configured checks on
+  this exact commit and tree. Missing or uncertain proof MUST fall back to
+  local checks. This proof MUST NOT satisfy a change obligation.
+- AND after either wait, before saving a run or sending a turn, the conductor
+  MUST repeat the admission guards and refuse a different branch, commit or
+  tree (`base-changed`) or uncommitted paths (`dirty-tree`).
+
 #### Scenario: A run closes two items and answers open facts
 
 - GIVEN a clean branch that is not the default one and a queue of two requests

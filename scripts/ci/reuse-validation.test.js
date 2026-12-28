@@ -111,3 +111,65 @@ test("ni el head ni los nombres de trabajos acreditan el árbol, los padres ni l
     c => c.jobs[8].steps[0].name = `Verify ${tested} (refs/pull/750/merge into other)`,
   ]) assert.equal(decide(change), null, String(change));
 });
+
+test("[REQ-idd-031] solo el push oficial reciente con las ocho particiones y cobertura acredita el check exacto", () => {
+  const head = "a".repeat(40), tree = "b".repeat(40);
+  const { startEvidence } = require("../../.github/auto-start.js");
+  const root = fs.realpathSync(path.resolve(__dirname, "../.."));
+  const repo = { id: 1249002903, full_name: "Snakeblack/ospec-workflow" };
+  const now = Date.parse("2026-12-28T02:00:00Z");
+  const ok = { status: "completed", conclusion: "success" };
+  const run = { ...ok, id: 123, workflow_id: 294649841, path: ".github/workflows/validate-harness.yml",
+    repository: repo, head_repository: repo, head_sha: head, head_branch: "main", event: "push",
+    run_attempt: 1, created_at: "2026-12-27T02:00:00Z", updated_at: "2026-12-27T02:10:00Z" };
+  const names = ["ubuntu-latest", "macos-latest 1/3", "macos-latest 2/3", "macos-latest 3/3",
+    "windows-latest 1/4", "windows-latest 2/4", "windows-latest 3/4", "windows-latest 4/4"];
+  const jobs = [...names.map(n => `Validate (${n})`), "coverage", "reuse"].map((name, i) => {
+    const steps = i === 9 ? [] : i === 8 ? ["Run actions/checkout@v7", "Platform coverage", "Counterproof on isolated copies"]
+      : ["Checkout", "Setup Node", "Setup Go", "Run validation harness"];
+    if (!i) steps.push("Setup Bun for test parity", "Claude CLI");
+    if ([0, 1, 4].includes(i)) steps.push("Codex marketplace smoke test");
+    return { ...ok, name, id: i + 1, run_id: 123, head_sha: head, run_attempt: 1, steps: steps.map(name => ({ ...ok, name })) };
+  });
+  const requests = [];
+  function decide(change = () => {}) {
+    requests.length = 0;
+    const data = structuredClone({ run, jobs, count: jobs.length, origin: "https://github.com/Snakeblack/ospec-workflow.git",
+      refs: [root, head, tree], files: "H scripts/check.js\0", checks: [{ name: "test", command: "node scripts/check.js" }] });
+    change(data);
+    const git = ([cmd]) => ({ status: 0, stdout: { remote: data.origin, "--no-replace-objects": data.refs.join("\n"), "ls-files": data.files }[cmd] });
+    return startEvidence({ root, head, tree, checks: data.checks, git, onEvent() {} }, (cmd, args) => {
+      requests.push([cmd, ...args].join(" "));
+      if (data.unavailable) throw Error("offline");
+      if (data.malformed) return "{";
+      return JSON.stringify(requests.length === 1 ? { total_count: 7, workflow_runs: data.runs || [data.run] } : { total_count: data.count, jobs: data.jobs });
+    }, () => now + (data.expires && requests.length === 2 ? 1 : 0));
+  }
+  assert.equal(decide(), true);
+  assert.deepEqual(requests, [
+    "gh api --hostname github.com repos/Snakeblack/ospec-workflow/actions/workflows/294649841/runs?event=push&branch=main&per_page=1",
+    "gh api --hostname github.com repos/Snakeblack/ospec-workflow/actions/runs/123/attempts/1/jobs",
+  ]);
+  for (const change of [
+    c => c.origin = "https://github.com/fork/ospec-workflow.git", c => c.refs[1] = tree, c => c.refs[2] = head,
+    c => c.files = "h scripts/check.js\0", c => c.files += "S skipped\0", c => c.checks.pop(),
+    c => c.checks[0].paths = ["src/**"], c => c.refs[0] = path.dirname(root),
+    c => c.checks.push(c.checks[0]), c => c.checks[0].name = "other", c => c.checks[0].command += " --release",
+  ]) {
+    assert.equal(decide(change), false, String(change));
+    assert.deepEqual(requests, []);
+  }
+  for (const change of [
+    c => c.unavailable = true, c => c.malformed = true, c => c.runs = [], c => c.runs = [run, run],
+    c => c.run.id = "../other", c => c.run.event = "pull_request", c => c.expires = true,
+    c => c.run.head_sha = tree, c => c.run.head_branch = "release", c => c.run.workflow_id++,
+    c => c.run.path = "other", c => c.run.repository.id++, c => c.run.head_repository = { ...repo, full_name: "fork/repo" },
+    c => c.run.conclusion = "failure", c => c.run.status = "in_progress", c => c.run.run_attempt++,
+    c => c.run.created_at = "2026-12-27T01:59:59Z", c => delete c.run.created_at, c => c.run.created_at = [run.created_at],
+    c => c.run.updated_at = "2026-12-28T02:00:01Z", c => c.count++, c => c.jobs = [],
+    c => { c.jobs.splice(2, 1); c.count--; }, c => c.jobs[0].head_sha = tree, c => c.jobs[1].run_id++,
+    c => c.jobs[4].name = c.jobs[5].name, c => c.jobs[6].id = 2, c => c.jobs[2].run_attempt++,
+    c => c.jobs.forEach(j => j.conclusion = "skipped"), c => c.jobs[8].conclusion = "skipped",
+    c => c.jobs[0].steps.pop(), c => c.jobs[8].steps.pop(), c => c.jobs[3].steps.at(-1).conclusion = "skipped",
+  ]) assert.equal(decide(change), false, String(change));
+});

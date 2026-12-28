@@ -12,8 +12,8 @@ const controls = [
 const success = item => item.status === "completed" && item.conclusion === "success";
 const validId = id => Number.isSafeInteger(id) && id > 0;
 
-// Actions registra el paso antes de ejecutar código del repositorio. Cada
-// partición y la cobertura deben haber comprobado el mismo checkout de la PR.
+// En un push se prueba head_sha. En una PR, el paso Verify de cada trabajo
+// identifica el merge que Actions preparó antes de ejecutar código de la PR.
 function testedCommit({ jobs, total_count }, run, number) {
   if (!Array.isArray(jobs) || total_count !== jobs.length) return null;
   const expected = new Set(["coverage", "Validate (ubuntu-latest)"]);
@@ -21,21 +21,29 @@ function testedCommit({ jobs, total_count }, run, number) {
     for (let i = 1; i <= count; i++) expected.add(`Validate (${os}-latest ${i}/${count})`);
   }
   const ids = new Set();
-  let sha, skipped = false;
+  const push = run.event === "push";
+  let sha = push ? run.head_sha : null, reuse = false;
   for (const job of jobs) {
     if (!validId(job.id) || ids.has(job.id) || job.run_id !== run.id ||
         job.run_attempt !== 1 || job.head_sha !== run.head_sha) return null;
     ids.add(job.id);
-    if (job.name === "reuse" && !skipped && job.status === "completed" && job.conclusion === "skipped") {
-      skipped = true;
+    if (job.name === "reuse" && !reuse && job.status === "completed" && job.conclusion === (push ? "success" : "skipped")) {
+      reuse = true;
       continue;
     }
-    if (!expected.delete(job.name) || !success(job)) return null;
-    const checks = job.steps.filter(step => step.name.startsWith("Verify "));
-    if (checks.length !== 1 || !success(checks[0])) return null;
-    sha ??= /^Verify ([0-9a-f]{40}) /.exec(checks[0].name)?.[1];
-    if (!sha || checks[0].name !== `Verify ${sha} (refs/pull/${number}/merge into main)`) return null;
+    if (!expected.delete(job.name) || !success(job) || !Array.isArray(job.steps)) return null;
+    if (!push) {
+      const checks = job.steps.filter(step => step.name.startsWith("Verify "));
+      if (checks.length !== 1 || !success(checks[0])) return null;
+      sha ??= /^Verify ([0-9a-f]{40}) /.exec(checks[0].name)?.[1];
+      if (!sha || checks[0].name !== `Verify ${sha} (refs/pull/${number}/merge into main)`) return null;
+    }
     const required = job.name === "coverage" ? ["Platform coverage", "Counterproof on isolated copies"] : ["Run validation harness"];
+    if (push) {
+      if (job.name === "coverage") required.push("Run actions/checkout@v7");
+      else required.push("Checkout", "Setup Node", "Setup Go");
+      if (job.name.includes("ubuntu")) required.push("Setup Bun for test parity");
+    }
     if (/ubuntu| 1\//.test(job.name)) required.push("Codex marketplace smoke test");
     if (job.name.includes("ubuntu")) required.push("Claude CLI");
     for (const name of required) {
@@ -43,7 +51,7 @@ function testedCommit({ jobs, total_count }, run, number) {
       if (matches.length !== 1 || !success(matches[0])) return null;
     }
   }
-  return expected.size === 0 ? sha : null;
+  return expected.size === 0 && (!push || reuse) ? sha : null;
 }
 
 function validatedRun(env, git, api) {
@@ -92,7 +100,7 @@ function validatedRun(env, git, api) {
   }
 }
 
-module.exports = { validatedRun };
+module.exports = { validatedRun, testedCommit, workflow, success, validId };
 
 if (require.main === module) {
   const exec = (command, ...args) => execFileSync(command, args, { encoding: "utf8", timeout: 10000, stdio: "pipe" }).trim();
