@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.239.0] - 2026-12-28
+
+### Added
+- En Linux, `node scripts/check.js` sin argumentos ejecuta cuatro archivos adicionales en paralelo. Se mantienen los plazos, el reparto de CI y la ejecución en serie de las pruebas sensibles a la carga (serial-test-scheduling).
+
+### Fixed
+- El banco de pruebas libera los temporizadores al terminar el cierre de Chromium y al fallar el arranque. Así evita esperar hasta cinco segundos por proceso al salir (browser-cleanup-timers).
+
+**Verificación directa**: `node scripts/check.js` (5881 tests pasando, 0 fallos y 11 omitidos) y comprobación de compatibilidad de las fases.
+
 ## [2.238.0] - 2026-12-28
 
 ### Added

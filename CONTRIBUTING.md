@@ -53,11 +53,30 @@ node scripts/check.js
 ```
 
 It runs the Node test files in parallel. Next, one file at a time, it runs the
-tests in `SERIAL_TESTS` of `scripts/check.js`, whose result depends on a real
+remaining tests in `SERIAL_TESTS` of `scripts/check.js`. Many depend on a real
 deadline, such as the 4 s of the hooks launcher or the 1 s budget of a
 linear-time test. A new test of that kind goes in that list.
 `scripts/check.test.js` fails when a test file that measures wall time with
-`process.hrtime` or `performance.now` is missing from it. CI splits the files across shards with `--shard <index>/<total>`.
+`process.hrtime` or `performance.now` is missing from the serial phase.
+
+Only on Linux without arguments, four files isolated for Windows contention
+run in parallel with separate temporary fixtures. Check their actual limits
+before extending this list. Each Git call in `idd-nudge` has 3 s, the two
+writers in `idd-store` have 200 lock retries at 15 ms with a 5 s stale lock,
+`auto-host-antigravity` has 30 s per probe and `install-codex-env-isolation`
+has 180 s for its nested suite. On Linux x64 with Node 26.15.1, running just
+these four with `node --test --test-concurrency=N` (N = 1, 4, 4, 1) took
+3.12, 1.64, 1.69 and 3.14 s respectively. Four simultaneous groups of four
+finished in 3.20–3.27 s each. All runs passed 47 cases. These measurements
+do not establish a full-suite speedup or cover slower hosts.
+
+Ten files retain explicit wall-clock assertions. The other seven stay serial
+because they exercise the hook launcher (`codex-hook-shell`, `ospec-hooks-launch`,
+`codex-plugin-runtime`), page loads (`checks-greenfield`), timed child processes
+(`pre-tool-use-auto`, `codex-marketplace`) or cancellation and timeouts
+(`headless-session`). Their margins under contention remain unverified.
+
+CI splits the files across shards with `--shard <index>/<total>`.
 `node --test` runs the tests of one file in sequence, so a long test file sets
 the time of its shard: split it by area into `<name>.<area>.test.js` beside
 the module, as `scripts/ospec.<area>.test.js` does. The pre-commit runs those

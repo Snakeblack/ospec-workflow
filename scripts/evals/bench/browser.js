@@ -72,6 +72,16 @@ function delay(ms) {
   return new Promise((resolve) => { setTimeout(resolve, ms); });
 }
 
+async function waitAtMost(operation, ms) {
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(resolve, ms); });
+  try {
+    await Promise.race([operation, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The two lines of DevToolsActivePort, or an error once `child` exits or time runs out. */
 async function waitForPort(file, timeoutMs, child) {
   const deadline = Date.now() + timeoutMs;
@@ -300,7 +310,7 @@ async function startOnce({ executable, timeoutMs = LAUNCH_TIMEOUT_MS, spawnProce
         // already gone
       }
     }
-    await Promise.race([exited, delay(5000)]);
+    await waitAtMost(exited, 5000);
     try {
       fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     } catch {
@@ -315,7 +325,7 @@ async function startOnce({ executable, timeoutMs = LAUNCH_TIMEOUT_MS, spawnProce
     await stop();
     // "exit" can come before the last stderr chunk; a helper that keeps the
     // pipe open (Windows) only delays the error by a second.
-    await Promise.race([stderrClosed, delay(1000)]);
+    await waitAtMost(stderrClosed, 1000);
     const output = stderr.trim();
     throw new Error(output ? `${error.message}; stderr: ${output}` : error.message);
   }
@@ -333,7 +343,7 @@ async function launchBrowser({ root, executable = findBrowser() }) {
   const close = async () => {
     if (connection) {
       try {
-        await Promise.race([connection.send("Browser.close"), delay(2000)]);
+        await waitAtMost(connection.send("Browser.close"), 2000);
       } catch {
         // already gone
       }

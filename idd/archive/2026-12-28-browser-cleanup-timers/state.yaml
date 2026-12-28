@@ -1,0 +1,202 @@
+{
+  "schema": "idd-state/v1",
+  "change": "browser-cleanup-timers",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Limpiar los temporizadores al resolver o rechazar preservando plazos efectivos, diagnósticos, perfiles y aislamiento por caso. Regresión roja y verde determinista sin dormir ni relajar límites.",
+    "requested_at": "2026-12-28T01:33:49.689Z",
+    "kind": "bug",
+    "summary": "Cancelar temporizadores pendientes al cerrar el navegador del bench",
+    "acceptance": "Cada espera libera su temporizador al resolver o rechazar y conserva los plazos, errores y perfiles por caso."
+  },
+  "facts": {
+    "basis": "Las tres carreras de browser.js fijan 5000, 1000 y 2000 ms y sus manejadores definen los errores."
+  },
+  "plan": {
+    "paths": [
+      "scripts/evals/bench/browser.js",
+      "scripts/evals/bench/browser.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Limitar la unidad a 190 líneas revisables incluido change.md. Usar TMPDIR=/var/tmp y bin/ospec del repositorio. Mantener la fase secuencial y las exclusiones Git globales. La sesión conductora mide ambas suites y cierra.",
+      "Conservar las tres carreras de cierre y cancelar cada temporizador en finally. Probarlas con reloj manual y dobles locales, sin Chromium ni esperas reales."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1863
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1863
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1863
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T01:37:47.523Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/evals/bench/browser.test.js": "sha256:d0d59c2e1ad1baf15c1a1dfa0512beabcf036e8c25474a4f3027faa2377ef438"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T01:40:33.459Z",
+      "detail": {
+        "tree": "sha256:70a27ef1c43445db86191234e57f1f77538082683c498029bc5be93e9ca69908",
+        "runs": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T01:40:54.880Z"
+    }
+  ],
+  "base": "27a27d2d2015a7763c3681196ff89de50dc4ad3c",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --experimental-test-isolation=none --test --test-name-pattern=timer scripts/evals/bench/browser.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:8e10429ff2d7fc497bd008980b1a8b4f3cf0296bd67885dce9fdce18d551b377",
+      "recorded_at": "2026-12-28T01:36:46.255Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test-name-pattern=timer scripts/evals/bench/browser.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:d38d5c4fef35df028aef3ccfebddc01679f715331c7c2a2183f590d21e38319d",
+      "tree": "sha256:d20639dd7f5fe14955a14d8341a767ed6b51f552f38b5141777db2aa339f43e9",
+      "recorded_at": "2026-12-28T01:37:38.824Z",
+      "tests": 5,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node --test-name-pattern=timer scripts/evals/bench/browser.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:86465110abf16f17ee3a123d95ec975d6a227ca51ffc5e3c0c1d04aa1f259456",
+      "tree": "sha256:b6934267c1718b7b7f4e3c0876762051905ce7f7358bfb9184a7795c80d70aa1",
+      "recorded_at": "2026-12-28T01:37:47.523Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "27a27d2d2015a7763c3681196ff89de50dc4ad3c",
+      "mount": "sha256:d0d59c2e1ad1baf15c1a1dfa0512beabcf036e8c25474a4f3027faa2377ef438",
+      "command": "bash -o pipefail -c 'node --test-name-pattern=timer scripts/evals/bench/browser.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:d5923548a8844129096a64d320a79c56038dbf7ffcaa65fa68f9c316610d3044",
+      "tree": "sha256:b6934267c1718b7b7f4e3c0876762051905ce7f7358bfb9184a7795c80d70aa1",
+      "recorded_at": "2026-12-28T01:37:47.523Z",
+      "tests": 5,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "27a27d2d2015a7763c3681196ff89de50dc4ad3c",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -o pipefail -c 'node --test-name-pattern=timer scripts/evals/bench/browser.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:0bc2dcbaa1bacd395a7342583ece19c96919c2f03e3721b4ae9492f31bb891ff",
+      "tree": "sha256:b6934267c1718b7b7f4e3c0876762051905ce7f7358bfb9184a7795c80d70aa1",
+      "recorded_at": "2026-12-28T01:37:47.523Z",
+      "tests": 0,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1603cb88dc84c0d505b9a4adbd0b1fa52e3bb12e285f925c62a2a5cc1fdb67c3",
+      "tree": "sha256:70a27ef1c43445db86191234e57f1f77538082683c498029bc5be93e9ca69908",
+      "recorded_at": "2026-12-28T01:40:33.459Z",
+      "tests": 5891,
+      "tests_passed": 5880,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(bench): cancelar temporizadores al cerrar el navegador",
+    "body": "Las esperas de cierre mantenían vivo el proceso tras terminar. Cancelar cada temporizador en finally y comprobar los límites y los errores con un reloj manual."
+  },
+  "closed_at": "2026-12-28T01:40:54.880Z"
+}
