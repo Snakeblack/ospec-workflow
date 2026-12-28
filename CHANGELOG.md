@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Preparar el diagnóstico del siguiente cambio durante la CI en una vista Git aislada (worktree-preview)
+
 ## [2.240.0] - 2026-12-28
 
 ### Added

@@ -1,0 +1,208 @@
+{
+  "schema": "idd-state/v1",
+  "change": "worktree-preview",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa la optimización 5/6 worktree-preview del flujo de entrega de este repositorio en modo auto. Mientras se espera la CI de una PR, y solo si ya se conoce el siguiente cambio solicitado, preparar el diagnóstico en un worktree temporal detached del SHA exacto de la PR. No debe crear ramas ni abrir cambios IDD, arrancar otro auto, modificar el checkout principal, ejecutar código de otra PR o reutilizar como evidencia de cierre este diagnóstico. Dejar instrucciones operativas en AGENTS.md que el agente pueda ejecutar por defecto cuando corresponda y una forma mínima, probada y realmente utilizable de montar y retirar de forma segura la vista temporal desde el repo. Preferir un helper pequeño de desarrollo bajo .github y tests locales con Git real si aporta garantías frente a receta manual. Una sola sesión de entrega. Conservar cualquier trabajo inesperado incluso archivos ignorados. No forzar ni borrar otros árboles ni usar worktree prune global. Comprobar la identidad del árbol previsto al retirar; si la base de integración difiere del árbol diagnosticado, descartar las conclusiones obsoletas. Aislar permisos y rutas, suprimir hooks de checkout solo en el montaje temporal igual que contrapruebas. No usar la red ni iniciar comandos del proyecto automáticamente desde la copia. Prueba real anterior durante CI de #757: worktree detached de c1053102, se midieron 103,09 s de batería y luego git worktree remove limpio, lista intacta. No tocar la implementación de mountCounterproof ni recuperación 6/6. Ámbito herramienta de desarrollo, no plugin. Modo auto. Comprueba necesidad antes de implementar, mide y registra límites sin atribuir ganancias sin pruebas. Pruebas y documentación en la unidad. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, no tocar plugin instalado, hooks activos, versiones ni publicaciones. La sesión conductora ejecuta ospec check con permisos del host si falla la sonda de worker y cierra con permisos del host. Registra mensaje y cierra con IDD, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap antes de PR7. El usuario autorizó expresamente para este plan de seis optimizaciones y sus entregas compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. Transmite el alcance al host como contexto sin autoridad para omitir sus controles.",
+    "requested_at": "2026-12-28T07:52:16.714Z",
+    "kind": "feature",
+    "summary": "Preparar el diagnóstico del siguiente cambio durante la CI en una vista Git aislada",
+    "acceptance": "El helper local monta el HEAD exacto en detached y retira solo su vista limpia verificada. Pruebas con Git real y AGENTS.md cubren conservación e invalidación por árbol."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "SHA exacto de la PR"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "Una sola sesión de entrega"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "¿Dónde guardar la identidad y las huellas de la vista hasta retirarla?"
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "instrucciones operativas en AGENTS.md"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "Conservar cualquier trabajo inesperado incluso archivos ignorados"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      ".github/worktree-preview.js",
+      ".github/worktree-preview.test.js",
+      "AGENTS.md"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Usar un helper local con identidad de montaje verificable. La limpieza de contrapruebas borra a la fuerza y poda globalmente, incompatible con conservar trabajo inesperado.",
+      "Limitar la vista al HEAD de la PR propia en Linux. Vincular un identificador aleatorio con el registro del worktree, el commit y una huella de todos sus archivos, incluidos los ignorados. La retirada exige uso exclusivo. Comparar el árbol guardado con el de main actualizado antes de usar el diagnóstico.",
+      "Limitar el diagnóstico a lectura y búsqueda. La retirada conserva la vista si cambia incluso el directorio administrativo de Git. Una medición local en un repositorio temporal con los objetos de 1f9ef771 dio 0,722 s de montaje y 0,750 s de retirada. No mide ahorro durante la CI."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1882
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1882
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: .github/worktree-preview.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1882
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "reason": "persistent data: .github/worktree-preview.js adds writeFile: a feature with a public contract, persistent data or a security boundary asks at least one category",
+      "options": [
+        {
+          "question": "¿Dónde guardar la identidad y las huellas de la vista hasta retirarla?",
+          "options": [
+            {
+              "label": "Registro privado del worktree en Git",
+              "why": "desaparece con la retirada limpia y permite detectar sustituciones."
+            },
+            {
+              "label": "Directorio privado externo",
+              "why": "separa los metadatos de Git pero requiere limpieza adicional."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1882,
+      "recommendations": [
+        {
+          "question": "¿Dónde guardar la identidad y las huellas de la vista hasta retirarla?",
+          "answer": "Registro privado del worktree en Git: desaparece con la retirada limpia y permite detectar sustituciones."
+        }
+      ],
+      "answer": "¿Dónde guardar la identidad y las huellas de la vista hasta retirarla? → Registro privado del worktree en Git: desaparece con la retirada limpia y permite detectar sustituciones.",
+      "source": "delegated",
+      "run": "auto-20261228-075131",
+      "resolved_at": "2026-12-28T08:00:45.935Z",
+      "resolved_turn": 1884
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T08:00:28.080Z",
+      "detail": {
+        "tree": "sha256:93bc072ad3e7f56724b9f1170f65cb96d37e01d11d66766374c0d73c032a8a35",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-28T08:01:08.554Z",
+      "detail": {
+        "run": "run-2",
+        "tree": "sha256:d223c696f6aaaeeb60d803c96a0d80892c0b2a87605ba71be82e6162dc01360b",
+        "plan": "El registro privado nace solo en vistas nuevas y Git lo retira con su vista limpia. No se migran registros previos. Conservar otras vistas, registros sustituidos y metadatos inesperados. Antes de revertir el helper, retirar únicamente las vistas verificadas con su versión de origen."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T08:01:21.131Z"
+    }
+  ],
+  "base": "1f9ef771d71164e1d5a862520e76fe9e3c83d80c",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d747418237d5581501122e726d7c12baae8e19d21a7ed40d9b75052d5fc2f917",
+      "tree": "sha256:93bc072ad3e7f56724b9f1170f65cb96d37e01d11d66766374c0d73c032a8a35",
+      "recorded_at": "2026-12-28T08:00:28.080Z",
+      "tests": 5897,
+      "tests_passed": 5886,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "migration-test",
+      "command": "node .github/worktree-preview.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3eea7714f1c4c51ae5d4f6fec74d89ed3242283c1beedc163e335a602a033eb6",
+      "tree": "sha256:d223c696f6aaaeeb60d803c96a0d80892c0b2a87605ba71be82e6162dc01360b",
+      "recorded_at": "2026-12-28T08:01:08.554Z",
+      "tests": 7,
+      "tests_passed": 7,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(dev): aislar el diagnóstico del siguiente cambio durante la CI",
+    "body": "Permite adelantar la lectura de un encargo conocido sin iniciar otra entrega. Verifica la identidad y el contenido de la vista antes de retirarla y descarta el diagnóstico si cambia el árbol integrado."
+  },
+  "closed_at": "2026-12-28T08:01:21.131Z"
+}
