@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.240.0] - 2026-12-28
+
 ### Added
-- Reutilizar la matriz oficial verde de HEAD al iniciar un lote de desarrollo (auto-start-evidence)
+- El lanzador de desarrollo `node .github/auto-start.js` permite iniciar un lote con la validación completa del mismo commit de main durante las primeras 24 horas. Si faltan garantías, ejecuta las comprobaciones locales. El cierre sigue exigiendo evidencia del cambio.
+- El conductor vuelve a comprobar rama, commit y árbol después de la espera inicial. En una rama sin primer commit usa comprobaciones locales y si la base cambia interrumpe el inicio con `base-changed` (auto-start-evidence).
+- Una prueba local con Bun verifica el inventario de los casos de reutilización de CI (bun-start-inventory).
+
+**Verificación directa**: `node scripts/check.js` (5886 tests pasando, 0 fallos y 11 omitidos) y paridad de 2374 casos entre Bun y Node 22.
 
 ## [2.239.0] - 2026-12-28
 
