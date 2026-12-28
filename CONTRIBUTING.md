@@ -150,7 +150,10 @@ for real CLIs. To require a new case, tag its top-level test `[platform:target/c
 and list it in `required` in `scripts/ci/platform-coverage.js`. Run
 `node --test scripts/ci/platform-coverage.test.js` to exercise missing shards
 and skipped cases in temporary copies. CI repeats this test on copies of the
-downloaded reports. Go jobs report native path and atomic write tests.
+downloaded reports. On Linux, `scripts/ci/worktree-preview.test.js` loads the
+repository's Git suite once. Coverage requires all seven `preview/*` cases.
+Other platforms and plugin copies without `.github` skip that suite.
+Go jobs report native path and atomic write tests.
 
 [Windows filesystems and WSL2](.github/workflows/windows-filesystems-wsl.yml)
 runs on Mondays at 05:17 UTC and from **Actions → Run workflow** on a hosted

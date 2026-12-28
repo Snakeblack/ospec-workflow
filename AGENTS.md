@@ -32,7 +32,7 @@ While waiting for CI on our own PR on Linux, use the same delivery session to di
 3. Stop all access when the diagnosis ends or CI finishes, fails or is cancelled, whichever comes first. From the original root run `TMPDIR=/var/tmp node .github/worktree-preview.js remove <id>`. Verification and removal require exclusive access. Changes to files, ignored content or Git metadata can prevent cleanup. On failure preserve and report the path and diagnostic. Never force removal, delete by hand or prune worktrees.
 4. Discard the notes if the PR head changes or the PR is replaced. After delivery and the usual update of main, compare `git --no-replace-objects rev-parse 'HEAD^{tree}'` with the saved `tree`. Discard the diagnosis on mismatch or uncertainty. Even on a match, follow all normal startup and verification steps.
 
-Run the local Git tests separately with `TMPDIR=/var/tmp node .github/worktree-preview.test.js` when changing the helper.
+The Linux battery runs the seven Git tests automatically. For a focused run from the main checkout use `TMPDIR=/var/tmp node .github/worktree-preview.test.js`.
 
 ## What Publishes a Version
 

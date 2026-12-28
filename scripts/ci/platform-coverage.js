@@ -12,7 +12,9 @@ function required(os) {
   return [
     "auto/stop-write", "auto/stop-rename", "auto/transcript-write", "auto/transcript-rename",
     ...targets.map(target => target + "/simulated"), "codex/cli-marketplace",
-    ...(os === "linux" ? ["codex/mixed-path", "claude/cli-plugin", "claude/cli-mod"] : []),
+    ...(os === "linux" ? ["codex/mixed-path", "claude/cli-plugin", "claude/cli-mod",
+      "preview/head", "preview/arguments", "preview/files", "preview/identity",
+      "preview/checkout", "preview/permissions", "preview/metadata"] : []),
     ...(os === "win32" ? ["auto/descendant-abort-inherit", "auto/descendant-abort-ignore",
       "auto/descendant-timeout-inherit", "auto/descendant-timeout-ignore"] : ["auto/posix-graceful", "auto/posix-forced"]),
   ];

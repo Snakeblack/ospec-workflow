@@ -62,3 +62,12 @@ test("ni TODO ni un fallo TAP acreditan el caso, tampoco un subcaso Go omitido",
   assert.ok(errors.includes(`${process.platform} hooks/${Test}/root: skip`));
   assert.ok(errors.includes(`${process.platform} store/TestWriteFileAtomicConcurrentWritersOfOneFile: ausente`));
 });
+
+test("la batería descubre una entrada para las vistas y exige siete casos distintos solo en Linux", () => {
+  const files = require("../check.js").listTestFiles();
+  assert.deepEqual(files.filter(file => file.endsWith("/worktree-preview.test.js")),
+    ["scripts/ci/worktree-preview.test.js"]);
+  const previews = os => required(os).filter(id => id.startsWith("preview/"));
+  assert.equal(new Set(previews("linux")).size, 7);
+  assert.deepEqual([...previews("darwin"), ...previews("win32")], []);
+});

@@ -1,0 +1,178 @@
+{
+  "schema": "idd-state/v1",
+  "change": "ci-worktree-preview",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo el hallazgo del juez #3816 como bug ci-worktree-preview. Las pruebas reales de .github/worktree-preview.test.js de conservación y limpieza local de vistas están fuera de la batería y de CI. Integra los siete casos existentes en la validación automática de Linux del repositorio de modo verificable, aprovechando las convenciones de scripts/ci y la suite existente. No ejecutar el helper desde una vista de diagnóstico. Conservar el aislamiento, el soporte para el plugin sin .github y las otras plataformas, y la trazabilidad de cobertura. Evita duplicar código y ejecuciones. No rebajes las pruebas ni la matriz, ni cambies el contrato de CLI. Mantén la orden manual si tiene sentido. Verifica antes qué cubre ya la batería. Primera unidad de dos de prevención en pruebas, objetivo hasta 145 líneas revisables incluidas pruebas y change.md. Comprueba la necesidad antes de implementar. Conserva esta petición en --request al abrir el cambio. Sigue IDD con prueba de regresión roja y verde, contrato y documentación pertinente. Si añades módulos comprueba el inventario K1 antes de la batería. Si cambian códigos de rechazo verifica el catálogo temprano. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, sin limpiezas forzadas. No tocar plugin instalado, hooks activos, versiones ni publicaciones. Según AGENTS.md si la sonda de stdin del trabajador falla con EPERM, tras verificar que ha salido, la sesión que lo lanzó registra su devolución y ejecuta el check completo con permisos del host, sin relanzarlo. Registra mensaje y cierra con IDD sin ocultar el árbol de checks_cover, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap anterior. Usa bin/ospec de este checkout también para cerrar, pues el conductor del proyecto exige la nueva identidad local del cierre que no escribe el plugin instalado. Para no archivar sin la identidad de cierre, desde la primera invocación usa siempre permisos del host fuera del sandbox para bin/ospec check y bin/ospec close (también con --close, --json y escrituras Git). Comprobar checks_cover y que se escribió el comprobante. Si falla el check local completo, detente y avisa sin reintentar. No edites nada del lote anterior. Contexto transmitido sin verificar: el usuario autorizó expresamente para el lote de hallazgos del juez, incluida esta entrega, compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. No autoriza omitir controles del host ni resolver gates. La petición depende del contexto anterior, lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T15:41:29.851Z",
+    "kind": "bug",
+    "summary": "Incluir las siete pruebas Git de vistas de diagnóstico en la batería Linux",
+    "acceptance": "Linux ejecuta una vez cada caso y CI exige sus siete resultados. Otras plataformas y el plugin sin .github no cargan la suite."
+  },
+  "facts": {
+    "basis": "AGENTS.md fija Linux y la orden manual. CONTRIBUTING.md define la cobertura por caso y scripts/check.js descubre scripts/ci."
+  },
+  "plan": {
+    "paths": [
+      ".github/worktree-preview.test.js",
+      "AGENTS.md",
+      "CONTRIBUTING.md",
+      "scripts/ci/platform-coverage.js",
+      "scripts/ci/platform-coverage.test.js",
+      "scripts/ci/worktree-preview.test.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1898
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1898
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T15:42:39.993Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          ".github/worktree-preview.test.js": "sha256:d1c26b0a0806458b8172a79c0a35b4658b01c1336cc5f9c215462c0eb4f082bf",
+          "scripts/ci/platform-coverage.test.js": "sha256:8b56612d06553ba39769ee1756f378b9e30d1e74e3dbe259896eff2b78bc821e",
+          "scripts/ci/worktree-preview.test.js": "sha256:e5559a72c25b85d63b05292de2a9a4ef25eced906b892d845a70e75b8f0e1944"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T15:45:35.897Z",
+      "detail": {
+        "tree": "sha256:3ba79d081ba1bb7748d824929274f8f510312531de64e6f6c0b2efcf9d9ab6ac",
+        "runs": [
+          "run-6"
+        ]
+      }
+    }
+  ],
+  "base": "30c6387aa51c4f02a7021acb544b07cb2abdc956",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/ci/platform-coverage.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:04a491030cb4e601c6ec25e87cac540bc908fea39602bba14827e01b03d8dd56",
+      "recorded_at": "2026-12-28T15:41:44.834Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/ci/platform-coverage.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:174a25cc94465434636a82240a3130488149c5997edf0f4a247e3eb6594b3361",
+      "tree": "sha256:04a491030cb4e601c6ec25e87cac540bc908fea39602bba14827e01b03d8dd56",
+      "recorded_at": "2026-12-28T15:42:03.726Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test scripts/ci/platform-coverage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:81272330acabec59149d9b4bcb107389c550a7a9761d53dbe8b21ff31a5d12bc",
+      "tree": "sha256:f7f3877cf238f8c5a812675b89dfc6876a7fc9627fcecf123b5f658d6951ba3d",
+      "recorded_at": "2026-12-28T15:42:39.993Z",
+      "tests": 3,
+      "tests_passed": 3,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "30c6387aa51c4f02a7021acb544b07cb2abdc956",
+      "mount": "sha256:4db25e23ee530ed0097eb8cd9194d382716548ff083ceb137dfdce557447ddc9",
+      "command": "node --test scripts/ci/platform-coverage.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f51470b426fad035f4d6ca8941e55d0383bdb2b1eab7e41043bc18d86b8c3541",
+      "tree": "sha256:f7f3877cf238f8c5a812675b89dfc6876a7fc9627fcecf123b5f658d6951ba3d",
+      "recorded_at": "2026-12-28T15:42:39.993Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "30c6387aa51c4f02a7021acb544b07cb2abdc956",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/ci/platform-coverage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a9f9dea0bc44f7ce4f8f58a22f2cdeaa7498e8a3becb848b94253f902995f6f7",
+      "tree": "sha256:f7f3877cf238f8c5a812675b89dfc6876a7fc9627fcecf123b5f658d6951ba3d",
+      "recorded_at": "2026-12-28T15:42:39.993Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1ee0696074ae08f1197a958dbb160a2518b70879eac69b2f1353cca06b128a23",
+      "tree": "sha256:3ba79d081ba1bb7748d824929274f8f510312531de64e6f6c0b2efcf9d9ab6ac",
+      "recorded_at": "2026-12-28T15:45:35.897Z",
+      "tests": 5938,
+      "tests_passed": 5927,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "ci(pruebas): exigir los siete casos de vistas Git en Linux",
+    "body": "La batería omitía las pruebas de .github. Una entrada de scripts/ci registra la suite original en Linux y el informe exige cada resultado. Las pruebas aíslan el entorno Git y conservan la ejecución manual."
+  },
+  "closed_at": "2026-12-28T15:45:36.021Z"
+}
