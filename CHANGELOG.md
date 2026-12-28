@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Documentar los límites de recuperación de CI y la excepción de tamaño en entregas de ospec auto (auto-delivery-recovery)
+
 ### Fixed
 - Evitar que el lanzador de Codex interrumpa los roles a los diez minutos (role-execution-timeout)
 
