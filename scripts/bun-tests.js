@@ -96,10 +96,18 @@ function readCases(xml, files) {
     assert.ok(suite && pending.delete(suite[1]), `Unexpected Bun suite: ${lines[i - 1]}`);
     const file = suite[1];
     assert.equal(Number(suite[2]), selection.get(file), `Update the Node test count for ${file} after checking parity`);
+    if (lines[i] === "    <properties>") {
+      const start = ++i;
+      if (/^      <property name="ci" value="https?:\/\/(?:[^\s"<>&]|&(?:amp|lt|gt|quot|apos);)+" \/>$/.test(lines[i])) i++;
+      if (/^      <property name="commit" value="[a-fA-F0-9]+" \/>$/.test(lines[i])) i++;
+      assert.ok(i > start, "Invalid Bun properties");
+      assert.equal(lines[i++], "    </properties>");
+    }
     const names = new Set();
     for (let j = 0; j < selection.get(file); j++) {
       const row = /^    <testcase name="([^"]+)" classname="" time="[.0-9]+" file="([^"]+)" line="\d+" assertions="0" \/>$/.exec(lines[i++]);
       assert.ok(row && row[2] === file, `Invalid Bun case for ${file}: ${lines[i - 1]}`);
+      assert.doesNotMatch(row[1], /<|&(?!(?:amp|lt|gt|quot|apos);)/);
       const name = row[1].replace(/&(amp|lt|gt|quot|apos);/g, (_, key) => entities[key]);
       assert.ok(!names.has(name), `Repeated Bun case in ${file}: ${name}`);
       names.add(name);

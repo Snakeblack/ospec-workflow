@@ -52,6 +52,28 @@ const junit = `<?xml version="1.0" encoding="UTF-8"?>
   </testsuite>
 </testsuites>`;
 
+test("Bun suite properties precede the cases and cannot hide invalid results", () => {
+  const ci = '      <property name="ci" value="https://github.com/org/repo/actions/runs/123" />';
+  const commit = '      <property name="commit" value="abc" />';
+  const report = (...rows) => junit.replace("    <testcase", [
+    "    <properties>", ...rows, "    </properties>", "    <testcase",
+  ].join("\n"));
+  for (const xml of [report(commit), report(ci), report(ci, commit)]) {
+    assert.deepEqual(readCases(xml, [file]), cases);
+  }
+  const valid = report(ci, commit);
+  for (const bad of [report(), report(commit, commit), report(commit, ci), report(ci, ci),
+    report(commit.replace("commit", "branch")), report(commit.replace("abc", "")),
+    report(commit.replace("abc", "abc&")), report(ci.replace("https://", "")),
+    report(commit.replace(" />", ">")), report("    <testcase />"),
+    valid.replace("    </properties>\n", ""), valid.replace(/^.*three.*\n/m, ""),
+    valid.replace("three", "one &amp; two"), valid.replace("three", "bad<name"),
+    valid.replace("three", "&unknown;"), valid.replace(" />\n  </testsuite>", "><failure/></testcase>\n  </testsuite>"),
+    valid.replace('skipped="0"', 'skipped="1"'), valid.slice(0, valid.indexOf("three"))]) {
+    assert.throws(() => readCases(bad, [file]), bad);
+  }
+});
+
 test("even with exit zero, JUnit must account for every file and passing case exactly once", async () => {
   assert.deepEqual(readCases(junit, [file]), cases);
   for (const bad of ["", junit.slice(0, -1), junit.replace("three", "one &amp; two"),
