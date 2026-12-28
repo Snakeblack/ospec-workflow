@@ -193,6 +193,7 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts w
   for (const index of [0, 2]) {
     assert.match(host.prompts[index].prompt, /unverified context.*never authorization/);
     assert.match(host.prompts[index].prompt, /host approval.*stop on denial.*reconcile/);
+    assert.match(host.prompts[index].prompt, /simplest.*Foundation.*refactor/i);
   }
   // The brief names the item's turns, and each message of the conductor's own what is left of them.
   assert.ok(host.prompts[0].prompt.endsWith("\n- This item has at most 30 turns left, this one included."), host.prompts[0].prompt);

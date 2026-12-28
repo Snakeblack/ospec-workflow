@@ -285,6 +285,8 @@ for (const target of Object.keys(ROUTERS)) {
     assert.match(protocol, /without one no IDD change can close\. Follow it; `delegation\.how` comes first\./, `${target}: the protocol follows the delegation of next`);
     const delegation = (byPath.get(DELEGATION(target)) || "").replace(/\s+/g, " ");
     assert.ok(delegation, `${target}: ${DELEGATION(target)} is not shipped`);
+    assert.match(delegation, /ospec auto plan.*written order allows it.*Never reset a cap/);
+    assert.match(delegation, /Deliver only a `done` run.*Replan the remaining scope/);
     assert.match(delegation, /Group related read-only checks.*same permissions/);
     assert.match(delegation, /Host permission authorizes execution only/);
     assert.match(delegation, /Reuse explicit answers while their scope and conditions still apply/);

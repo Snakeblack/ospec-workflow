@@ -19,6 +19,57 @@ const { shellArg } = require("./idd-next.js");
 const { DEFAULT_ROADMAP, PHASE_CELL, SnapshotError, phaseStatuses, plainText, readChanges, readRoadmap, roadmapPhases } = require("./progress-snapshot.js");
 
 const MIN_QUEUE = 2;
+const PLAN_FIELDS = new Set(["id", "group", "lines", "risk", "pair"]);
+const planKey = value => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
+
+// La sesión contrasta el orden y la afinidad. El CLI solo comprueba los datos
+// declarados y propone pares consecutivos, sin ejecutar ni autorizar entregas.
+function deliveryPlan(items, team) {
+  if (!items?.length || items.length > MAX_ITEMS) return { error: `expected 1 to ${MAX_ITEMS} candidates` };
+  const seen = new Set();
+  const rows = [];
+  for (const raw of items) {
+    const invalid = field => ({ error: `item ${rows.length + 1}: ${field}` });
+    let row;
+    try { row = JSON.parse(raw); } catch { return invalid("invalid JSON"); }
+    if (!planKey(row?.id) || seen.has(row.id)) return invalid("expected a unique id");
+    if (Object.keys(row).some(key => !PLAN_FIELDS.has(key))) return invalid("unknown field");
+    if (row.group !== undefined && !planKey(row.group)) return invalid("invalid group");
+    if (row.lines !== undefined && (!Number.isSafeInteger(row.lines) || row.lines < 1)) return invalid("expected positive whole lines");
+    if (row.risk !== undefined && !["low", "standard", "high"].includes(row.risk)) return invalid("invalid risk");
+    if (row.pair !== undefined && typeof row.pair !== "boolean") return invalid("expected boolean pair");
+    seen.add(row.id);
+    rows.push(row);
+  }
+  const budget = team.defaults?.review.budget_lines ?? null;
+  const batches = [];
+  for (let i = 0; i < rows.length; i++) {
+    const a = rows[i], b = rows[i + 1];
+    const reason = separateReason(a, b, team.order, budget);
+    if (reason) batches.push({ ids: [a.id], lines: a.lines ?? null, reason });
+    else {
+      batches.push({ ids: [a.id, b.id], lines: a.lines + b.lines, reason: "compatible pair" });
+      i++;
+    }
+  }
+  return {
+    budget_lines: budget, batches,
+    guidance: "Estimate only. Verify the project order before starting and the actual diff before delivery. No approval granted.",
+  };
+}
+
+function separateReason(a, b, order, budget) {
+  if (!order) return "no written order";
+  if (!budget) return "unknown review budget";
+  if (a.lines > budget) return "over budget";
+  if (!b) return "no next candidate";
+  if (!a.pair || !b.pair) return "pairing not confirmed";
+  if (a.risk !== "low" || b.risk !== "low") return "risk not confirmed low";
+  if (!a.group || a.group !== b.group) return "no shared group";
+  if (!a.lines || !b.lines) return "unknown estimate";
+  return a.lines + b.lines > budget ? "pair over budget" : null;
+}
+
 // The roadmaps that hold no queue: nothing to offer, and the flow stays as it is.
 const NO_QUEUE = Object.freeze(["roadmap-missing", "roadmap-unrecognized"]);
 
@@ -51,8 +102,9 @@ function howToAsk(count, limits) {
     "a commit per closed change on the current branch, or on a new branch off the default one, and no push); their answer may keep fewer items, change --max-turns",
     "or cap the spending: --max-cost-usd on a host that reports its cost (Claude Code, OpenCode), --max-tokens on one that does not, --max-ai-credits on GitHub Copilot.",
     "An empty, skipped or undecided answer is interactive: never start the run without their explicit choice.",
+    "Do not repeat a choice already made for this scope. Before starting, revalidate each item against Foundation and the roadmap. Use ospec auto plan as the IDD delegation guide describes. Respect the remaining spending cap across deliveries.",
     "With this choice, or as soon as scope is known, include one optional question about the provider receiving project code and context for the expected delegation roles (see the IDD skill).",
-    "Relay only the explicit answer and limits in each covered `--item`. Never infer consent from auto or carry it into wider scope or another run.",
+    "Relay only the explicit answer and limits in each covered `--item`. Never infer consent from auto or carry it into wider scope or another run outside that authorization.",
     "The run needs a clean tree, so after close ask once the delivery they want is done; on the default branch create a <type>/<name> branch first.",
     "Where the host runs a command in the background and tells you when it ends, run it so. When it ends, report one line per closed change from ospec auto status.",
     "At a permission block, independently verify exclusive access, no pending decision and current evidence that every call is unnecessary and any alert is resolved.",
@@ -99,4 +151,4 @@ function executionMode(root, { roadmap = DEFAULT_ROADMAP, alive = processAlive }
   };
 }
 
-module.exports = { MIN_QUEUE, executionMode, itemRequest };
+module.exports = { MIN_QUEUE, deliveryPlan, executionMode, itemRequest };
