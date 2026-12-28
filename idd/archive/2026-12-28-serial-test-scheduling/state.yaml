@@ -1,0 +1,212 @@
+{
+  "schema": "idd-state/v1",
+  "change": "serial-test-scheduling",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Revisar los 21 archivos y pasar solo los seguros a paralelo de manera conservadora y demostrable. Mantener todos los archivos y casos ejecutados exactamente una vez, las fases, las particiones en CI y su cobertura. Prueba automatizada y medición local. No relajar límites o afirmar ganancia sin medir.",
+    "requested_at": "2026-12-28T01:42:17.631Z",
+    "kind": "feature",
+    "summary": "Paralelizar pruebas seguras en Linux sin particiones",
+    "acceptance": "Cada archivo se ejecuta una vez, con las fases y particiones originales en CI y los plazos intactos"
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/check.js",
+          "line": 389,
+          "sha256": "94d368536c40144acb02c05f96c5ea83ec82e38244fac41333bf6151b25b8b99"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "exactamente una vez"
+        }
+      },
+      {
+        "category": "persistence",
+        "question": "¿Qué planificación debe usar Linux sin particiones al guardar el informe con --platform-report?"
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/check.js",
+          "line": 401,
+          "sha256": "0d4bdfcc56f6e1b8e44e61defd198a54a1606852876a82b190c9d9b5ef0065f5"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/check.js",
+          "line": 393,
+          "sha256": "d6bff5a1af0ea8f9d775e034ca00b00b929d4165aef3ca43c38f2ac9941649be"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "CONTRIBUTING.md",
+      "scripts/check.js",
+      "scripts/check.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Limitar el cambio al comando sin argumentos en Linux. Cuatro archivos con temporales aislados superaron 47 casos por ejecución, incluso con cuatro grupos concurrentes. El subconjunto pasó de 3,12–3,14 s a 1,64–1,69 s en dos pares locales, sin estimar la ganancia global. Conservar los otros 17 por plazos reales y todas las particiones por cobertura."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1865
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1865
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/check.js imports scripts/ci/platform-coverage.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1867
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "reason": "persistent data: scripts/check.js imports scripts/ci/platform-coverage.js, which uses writeFile: a feature with a public contract, persistent data or a security boundary asks at least one category",
+      "options": [
+        {
+          "question": "¿Qué planificación debe usar Linux sin particiones al guardar el informe con --platform-report?",
+          "options": [
+            {
+              "label": "Conservar la planificación original",
+              "why": "mantiene los informes comparables con CI y limita la optimización al comando sin argumentos."
+            },
+            {
+              "label": "Aplicar también el paralelo al informe local",
+              "why": "permite medir la misma distribución que el comando básico, con una prueba adicional de compatibilidad."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1867,
+      "recommendations": [
+        {
+          "question": "¿Qué planificación debe usar Linux sin particiones al guardar el informe con --platform-report?",
+          "answer": "Conservar la planificación original: mantiene los informes comparables con CI y limita la optimización al comando sin argumentos."
+        }
+      ],
+      "answer": "¿Qué planificación debe usar Linux sin particiones al guardar el informe con --platform-report? → Conservar la planificación original: mantiene los informes comparables con CI y limita la optimización al comando sin argumentos.",
+      "source": "delegated",
+      "run": "auto-20261228-013315",
+      "resolved_at": "2026-12-28T01:47:06.371Z",
+      "resolved_turn": 1869
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T01:46:36.758Z",
+      "detail": {
+        "tree": "sha256:aca106687198cabd8df7f90463a5a61d4803bdbb9c60b99aa1a6aaff42dbd15f",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-28T01:47:35.032Z",
+      "detail": {
+        "run": "run-2",
+        "tree": "sha256:3d87db136498829e5de7baa87431bc628250bd44e0a773c051dfe78a30ea6214",
+        "plan": "Conservar el formato y el reparto de platform.json y el resumen de CI. --platform-report mantiene las dos fases originales en Linux. Verificar los informes aislados, las particiones, los casos omitidos y la validación staged. Revertir la selección local no requiere convertir archivos."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T01:47:50.751Z"
+    }
+  ],
+  "base": "ffa6f2810e3b1c32d8ef67debd8295bb415256f7",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7d2643aecb74736fa9219abd855127cd9b0bbf52386534bd78efe171ad7dd181",
+      "tree": "sha256:aca106687198cabd8df7f90463a5a61d4803bdbb9c60b99aa1a6aaff42dbd15f",
+      "recorded_at": "2026-12-28T01:46:36.758Z",
+      "tests": 5892,
+      "tests_passed": 5881,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "migration-test",
+      "command": "node --test scripts/check.test.js scripts/ci/platform-coverage.test.js scripts/hooks/lib/staged-validator.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c0f48da0eae545b218e12254ba398ef4027c0705d9f187d7a9aaa83053874368",
+      "tree": "sha256:3d87db136498829e5de7baa87431bc628250bd44e0a773c051dfe78a30ea6214",
+      "recorded_at": "2026-12-28T01:47:35.032Z",
+      "tests": 93,
+      "tests_passed": 93,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "perf(check): paralelizar cuatro pruebas en Linux sin particiones",
+    "body": "Reducir la espera de la fase secuencial en la ejecución local de Linux. Mantener el aislamiento de Windows, los plazos y el reparto de CI y comprobar la asignación de cada archivo."
+  },
+  "closed_at": "2026-12-28T01:47:50.751Z"
+}

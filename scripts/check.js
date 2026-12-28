@@ -100,6 +100,15 @@ const SERIAL_TESTS = Object.freeze([
   "scripts/lib/headless-session.test.js",
 ]);
 
+// Added for Windows contention in 020215a7. Keep the canonical order for
+// shards, platform coverage, Bun parity and release checks.
+const LINUX_PARALLEL = new Set([
+  "scripts/configure/install-codex-env-isolation.test.js",
+  "scripts/lib/auto-host-antigravity.test.js",
+  "scripts/lib/idd-store.test.js",
+  "scripts/hooks/lib/idd-nudge.test.js",
+]);
+
 // The paths the release commit writes (AGENTS.md, Post-Archive Flow): the four
 // version manifests, the changelog and the roadmap's reference version.
 const RELEASE_PATHS = Object.freeze([
@@ -396,10 +405,13 @@ function main(deps = {}) {
       checkRelease(releaseTree, files, deps, proc);
       return;
     }
-    const parallel = files.filter((file) => !serialTests.includes(file));
+    const scheduledSerial = proc.platform === "linux" && argv.length === 0
+      ? serialTests.filter(file => !LINUX_PARALLEL.has(file))
+      : serialTests;
+    const parallel = files.filter((file) => !scheduledSerial.includes(file));
     const suffix = shard ? ` (shard ${shard.index}/${shard.total})` : "";
     const label = `Native Node tests${suffix}`;
-    const serial = shard ? serialTests.filter((_, at) => at % shard.total === shard.index - 1) : serialTests;
+    const serial = shard ? serialTests.filter((_, at) => at % shard.total === shard.index - 1) : scheduledSerial;
     const options = shard ? [`--test-shard=${shard.index}/${shard.total}`] : [];
     if (parity) options.push("--test-reporter=./scripts/bun-tests.js", "--test-reporter-destination=stdout");
     const observe = argv.includes("--platform-report") && require("./ci/platform-coverage.js").observer(shard);

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Paralelizar pruebas seguras en Linux sin particiones (serial-test-scheduling)
+
 ### Fixed
 - Cancelar temporizadores pendientes al cerrar el navegador del bench (browser-cleanup-timers)
 

@@ -259,12 +259,43 @@ test("the deadline-bound tests include the bench browser checks, whose pages hav
   assert.ok(SERIAL_TESTS.includes("scripts/evals/bench/checks-greenfield.test.js"), "add it to SERIAL_TESTS in scripts/check.js");
 });
 
+test("only plain Linux checks move the four Windows contention fixtures, exactly once", () => {
+  const files = listTestFiles();
+  const moved = [
+    "scripts/configure/install-codex-env-isolation.test.js",
+    "scripts/lib/auto-host-antigravity.test.js",
+    "scripts/lib/idd-store.test.js",
+    "scripts/hooks/lib/idd-nudge.test.js",
+  ];
+  const spawnSync = (_, args, options) => ({ status: 0, stdout: options.input });
+  for (const platform of ["linux", "win32", "darwin"]) {
+    const run = runSharded([], files, null, { platform, spawnSync });
+    assert.equal(run.exitCode, undefined, run.stderr);
+    const serial = SERIAL_TESTS.filter(file => platform !== "linux" || !moved.includes(file));
+    assert.deepEqual(run.steps.map(step => step.args), [
+      ["--test", ...files.filter(file => !serial.includes(file))],
+      ["--test", "--test-concurrency=1", ...serial],
+    ]);
+    for (let i = 0; i < 4; i++) {
+      const shard = runSharded(["--shard", (i + 1) + "/4"], files, null, { platform, spawnSync });
+      assert.deepEqual(shard.steps.map(step => step.args), [
+        ["--test", "--test-shard=" + (i + 1) + "/4", ...files.filter(file => !SERIAL_TESTS.includes(file))],
+        ["--test", "--test-concurrency=1", ...SERIAL_TESTS.filter((_, j) => j % 4 === i)],
+      ]);
+    }
+  }
+});
+
 // A test that holds work to a wall-clock budget belongs to SERIAL_TESTS: in the
 // parallel phase of PR #519, REQ-lifecycle-kernel-035 took 2.2 s against its
 // 1 s on a Windows runner. A budget measured with Date.now is not caught.
 test("every test file that measures wall time runs in the serial phase", () => {
   const root = path.join(__dirname, "..");
   const timed = listTestFiles(root).filter((file) => /process\.hrtime|performance\.now\(/.test(fs.readFileSync(path.join(root, file), "utf8")));
+  const linux = runSharded([], listTestFiles(root), null, {
+    platform: "linux", spawnSync: (_, args, options) => ({ status: 0, stdout: options.input }),
+  });
+  assert.deepEqual(timed.filter(file => !linux.steps[1].args.includes(file)), []);
   assert.ok(timed.length > 0, "the scan finds the timed tests");
   assert.deepEqual(timed.filter((file) => !SERIAL_TESTS.includes(file)), [], "add them to SERIAL_TESTS in scripts/check.js");
 });
