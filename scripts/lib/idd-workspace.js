@@ -1116,7 +1116,7 @@ function copyLink(from, to, { tops, tree }) {
  * runCommand masks in every spelling a command may print them so that two
  * worktrees compare;
  * `env` is `env` with its repository paths pointing into the worktree (#523);
- * `remove` deletes it, never following a link, and prunes its git entry.
+ * `remove` deletes it, never following a link, and unregisters only that worktree.
  */
 function mountCounterproof(root, { base, paths, env = process.env }) {
   requireWorkTree(root);
@@ -1127,16 +1127,21 @@ function mountCounterproof(root, { base, paths, env = process.env }) {
   const prefix = git(root, ["rev-parse", "--show-prefix"]).trim();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-counterproof-"));
   const tree = path.join(dir, "tree");
+  // Remember Git's absolute path before removing the temporary directory
+  // (on macOS, the spelling of the temporary root can include a symlink).
+  const registered = path.join(fs.realpathSync(dir), "tree");
+  const hooks = path.join(dir, "hooks");
   const remove = () => {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
     try {
-      git(top, ["worktree", "prune"]);
+      // The private files are gone, so removal needs no force even after
+      // tests changed tracked files or created untracked output.
+      git(top, ["-c", `core.hooksPath=${hooks}`, "worktree", "remove", "--", registered]);
     } catch {
-      // A stale entry only lists a missing worktree; the next prune drops it.
+      // A failed add may have left no entry. Never prune other worktrees.
     }
   };
   try {
-    const hooks = path.join(dir, "hooks");
     fs.mkdirSync(hooks);
     git(top, ["-c", `core.hooksPath=${hooks}`, "-c", "core.longpaths=true", "worktree", "add", "--detach", tree, base], { env: { GIT_LFS_SKIP_SMUDGE: "1" } });
     // A project root the base lacks still runs the command, against nothing.

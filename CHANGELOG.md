@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Reconocer en el arranque local la validación completa de PR reutilizada por main (auto-start-pr-evidence)
+- Limitar la retirada de la contraprueba a su propio worktree (counterproof-worktree-cleanup)
 
 ## [2.241.3] - 2026-12-28
 

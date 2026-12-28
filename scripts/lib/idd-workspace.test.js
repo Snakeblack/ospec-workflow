@@ -988,6 +988,33 @@ test("[E1.48] a counterproof worktree holds the base product, the tests of the w
   assert.strictEqual(fs.readFileSync(path.join(root, "src/pages.js"), "utf8"), "ceil", "the working tree is untouched");
 });
 
+test("[E1.48] counterproof cleanup preserves other prunable worktrees on success and mount failure", (t) => {
+  const root = gitRepo(t);
+  write(root, "a.js", "base");
+  commitAll(root, "base");
+  const base = git(root, "rev-parse", "HEAD").trim();
+  const other = path.join(tempDir(t), "other");
+  git(root, "worktree", "add", "--detach", other, base);
+  fs.renameSync(other, other + "-offline");
+  const list = () => git(root, "worktree", "list", "--porcelain");
+  const before = list();
+  assert.match(before, /^prunable /m);
+
+  const mounted = mountCounterproof(root, { base, paths: ["a.js"] });
+  write(mounted.cwd, "extra", "test output");
+  mounted.remove();
+  assert.strictEqual(list(), before);
+  assert.ok(!fs.existsSync(mounted.cwd));
+
+  // An invalid test path fails after Git registered the temporary worktree.
+  assert.throws(() => mountCounterproof(root, { base, paths: ["bad\0path"] }),
+    error => error.code === "counterproof-unmounted");
+  assert.strictEqual(list(), before);
+  assert.throws(() => mountCounterproof(root, { base: "0".repeat(40), paths: [] }),
+    error => error.code === "counterproof-unmounted");
+  assert.strictEqual(list(), before);
+});
+
 test("[E1.48] a counterproof worktree copies the ignored dependencies of Elixir, tox, nox, Dart, CocoaPods and Bower too", (t) => {
   const root = gitRepo(t);
   const dirs = ["deps", ".tox", ".nox", ".dart_tool", "Pods", "bower_components"];
