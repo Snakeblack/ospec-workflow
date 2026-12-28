@@ -19,14 +19,14 @@ const { spawnSync } = require("node:child_process");
 
 const { writeFileAtomic } = require("./atomic-write.js");
 const { ALLOW_ENV, BLOCK_FILE, SESSION_ENV, callKey, describeCall, visible } = require("./auto-permission.js");
-const { AutoError, MAX_ITEMS, RUN_SCHEMA, activeRun, clearAlert, clearPermissionRequests, clearStop, isStale, newRunId, permissionRequests, processAlive, requestStop, runDir, selectRun, stopRequested, takeAlert, writeRun } = require("./auto-run.js");
+const { AutoError, MAX_ITEMS, RUN_SCHEMA, activeRun, clearAlert, clearPermissionRequests, clearStop, isStale, newRunId, permissionRequests, processAlive, readCloseTree, requestStop, runDir, selectRun, stopRequested, takeAlert, writeRun } = require("./auto-run.js");
 const { unavailableReason } = require("./auto-hosts.js");
 const { ARCHIVE_ROOT, CHANGE_ROOT, CLOSE_TIME, STATE_FILE, delegatedAnswers, validateState } = require("./idd-contract.js");
 const { archiveName, requireResumable } = require("./idd-close.js");
 const { CONFIG_FILE, parseIddConfig } = require("./idd-config.js");
 const { runCommand } = require("./idd-exec.js");
 const { listChanges } = require("./idd-store.js");
-const { GIT_MAX_BUFFER } = require("./idd-workspace.js");
+const { GIT_MAX_BUFFER, snapshotTree } = require("./idd-workspace.js");
 const { countTurnEnd, turnsRoot } = require("./turn-fence.js");
 
 // Only the turns of an item are capped by default: a spending cap, on cost,
@@ -117,8 +117,8 @@ const spent = (run, item = null) => {
 };
 
 function defaultGit(root) {
-  return (args) => {
-    const result = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, windowsHide: true });
+  return (args, env) => {
+    const result = spawnSync("git", args, { cwd: root, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", ...env }, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, windowsHide: true });
     // An output past the buffer (ENOBUFS), or a git that did not run, has no status.
     return { status: result.error ? null : result.status, stdout: result.stdout || "", stderr: result.stderr || String(result.error || "") };
   };
@@ -372,6 +372,73 @@ function markClosed(run, item, commit, now) {
   run.current += 1;
 }
 
+// La fusión de dos árboles conserva las entradas ya preparadas y rechaza
+// conflictos. Bajo el bloqueo de Git solo publicamos un índice idéntico.
+function advanceBranch(git, index, base, { branch, parent, tree }, commit) {
+  const lock = index + ".lock";
+  const conflict = { status: 1, stderr: "index differs from the verified close" };
+  try {
+    fs.closeSync(fs.openSync(lock, "wx"));
+  } catch (error) {
+    return { status: 1, stderr: error.message };
+  }
+  let published = false;
+  try {
+    const env = { GIT_INDEX_FILE: lock, GIT_NO_REPLACE_OBJECTS: "1" };
+    if (fs.lstatSync(index, { throwIfNoEntry: false })?.isFile()) fs.copyFileSync(index, lock);
+    else if (parent || fs.existsSync(index) || git(["read-tree", "--empty"], env).status !== 0) return conflict;
+    if (git(["read-tree", "-i", "-m", base, tree], env).status !== 0) return conflict;
+    const staged = git(["write-tree"], env);
+    if (staged.status !== 0 || staged.stdout.trim() !== tree) return conflict;
+    const result = git(["update-ref", "refs/heads/" + branch, commit, parent || ""]);
+    if (result.status !== 0) return result;
+    fs.renameSync(lock, index);
+    published = true;
+    return result;
+  } finally {
+    if (!published) fs.unlinkSync(lock);
+  }
+}
+
+// Los hooks pueden cambiar el índice. Git crea el objeto con HEAD e índice
+// privados y comparte configuración, hooks y objetos con el repositorio.
+function publishTree(root, run, item, git, message) {
+  const { parent, branch, tree } = item.committing;
+  const paths = git(["rev-parse", "--path-format=absolute", "--git-common-dir", "--git-path", "index", "--git-dir", "--git-path", "hooks"]);
+  const [common, index, dir, hooks, ...rest] = paths.stdout.split(/\r?\n/);
+  if (paths.status !== 0 || rest.length !== 1 || rest[0] !== "" || ![common, index, dir, hooks].every(path.isAbsolute) ||
+      ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"].some(file => fs.existsSync(path.resolve(root, dir, file)))) {
+    return { status: 1, stderr: "cannot isolate the commit in this repository state" };
+  }
+  const temp = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "ospec-commit-"));
+  try {
+    fs.writeFileSync(path.join(temp, "commondir"), common + "\n");
+    fs.writeFileSync(path.join(temp, "HEAD"), (parent || "ref: refs/worktree/first") + "\n");
+    const local = args => git(args, { GIT_DIR: temp, GIT_WORK_TREE: root, GIT_INDEX_FILE: path.join(temp, "index"), GIT_NO_REPLACE_OBJECTS: "1" });
+    const hookPath = local(["rev-parse", "--path-format=absolute", "--git-path", "hooks"]);
+    if (hookPath.status !== 0 || hookPath.stdout.trimEnd() !== hooks) return { status: 1, stderr: "cannot preserve the repository hooks" };
+    const base = parent || local(["write-tree"]).stdout.trim();
+    if (!COMMIT_ID.test(base)) return { status: 1, stderr: "cannot establish the base tree" };
+    const seeded = local(["read-tree", tree]);
+    if (seeded.status !== 0) return seeded;
+    const result = local(["commit", "-q", ...message]);
+    if (result.status !== 0) return result;
+    let commit;
+    try {
+      commit = confirmedCommit(root, run, item, local);
+    } catch (error) {
+      return { status: 1, stderr: error.message };
+    }
+    runBranch(git, run);
+    if (commitHead(git, branch) !== parent || snapshotTree(root, { state: true }) !== tree) {
+      return { status: 1, stderr: "working tree differs from the verified close" };
+    }
+    return advanceBranch(git, index, base, item.committing, commit);
+  } finally {
+    fs.rmSync(temp, { recursive: true });
+  }
+}
+
 async function closeItem(root, run, item, label, archive, deps) {
   const state = closedState(root, archive, item.change, run);
   if (!state) return stopWith(root, run, "failed", "commit-failed", deps.onEvent, "expected the closed archive of this item");
@@ -387,15 +454,15 @@ async function closeItem(root, run, item, label, archive, deps) {
     const detail = (result.stderr || result.stdout).trim().split(/\r?\n/).slice(-5).join(" ") || "git commit failed";
     return stopWith(root, run, "failed", "commit-failed", deps.onEvent, detail);
   };
-  const added = deps.git(["add", "-A"]);
-  if (added.status !== 0) return failed(added);
   const branch = runBranch(deps.git, run);
   const parent = commitHead(deps.git, branch);
-  const tree = deps.git(["write-tree"]);
-  if (tree.status !== 0 || !COMMIT_ID.test(tree.stdout.trim())) throw new AutoError("git-failed", "git could not write the staged tree");
-  item.committing = { branch, parent, tree: tree.stdout.trim(), archive };
+  const tree = readCloseTree(root, run, archive, parent);
+  if (typeof tree !== "string" || !COMMIT_ID.test(tree) || snapshotTree(root, { state: true }) !== tree) {
+    return failed({ stderr: "missing or mismatched verified close tree" });
+  }
+  item.committing = { branch, parent, tree, archive };
   await writeRun(root, run);
-  const committed = deps.git(["commit", "-q", ...message]);
+  const committed = publishTree(root, run, item, deps.git, message);
   runBranch(deps.git, run);
   if (committed.status !== 0) {
     // Solo un rechazo confirmado permite reintentar el commit al reanudar.

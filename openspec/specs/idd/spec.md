@@ -5179,6 +5179,20 @@ exit 0 only when the run is `done`.
   MUST repeat the admission guards and refuse a different branch, commit or
   tree (`base-changed`) or uncommitted paths (`dirty-tree`).
 
+#### Scenario: Commit only the tree left by a verified close
+
+- WHEN a close compares the evidence for the current automatic item, it MUST
+  bind the resulting Git tree to the run, item, archive path and parent in
+  the local run directory. Its tree MUST match REQ-idd-017, excluding local
+  receipts and turn counts. A skipped check permits this identity but MUST
+  NOT confer coverage. Reporting an archive again MUST NOT renew the binding.
+- BEFORE staging, the conductor MUST compare the whole candidate with that
+  tree. A missing or mismatched identity MUST fail with `commit-failed`.
+- THEN Git MUST run the user's commit hooks on a private HEAD and index.
+  Only the exact tree, parent list and archive MAY reach the recorded branch,
+  conditional on its previous tip. A discrepancy or rejection MUST preserve
+  the real index and working files, including concurrent edits.
+
 #### Scenario: Resume after an interruption at item close
 
 - GIVEN a run on its recorded non-default branch
@@ -5188,7 +5202,7 @@ exit 0 only when the run is `done`.
 - BEFORE calling `git commit` it MUST persist the run branch, staged tree,
   archive path and expected parent (or verified absence of a first commit)
   on the running item. A confirmed rejection with unchanged HEAD MUST leave
-  the staged closure available for retry.
+  the verified tree available for retry without staging over the user's index.
 - THEN it MUST save the commit, `closed` status and advanced `current` in
   one atomic write that clears the intent. Every resume MUST check the
   recorded branch.

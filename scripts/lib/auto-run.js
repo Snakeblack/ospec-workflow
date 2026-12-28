@@ -52,6 +52,26 @@ function runFile(root, id) {
   return path.join(runDir(root, id), RUN_FILE);
 }
 
+function closeFile(root, run) {
+  return path.join(runDir(root, run.id), `close-${run.current}.json`);
+}
+
+async function saveCloseTree(root, run, archive, parent, tree) {
+  await writeFileAtomic(closeFile(root, run), JSON.stringify({ run: run.id, item: run.current, archive, parent, tree }));
+}
+
+function readCloseTree(root, run, archive, parent) {
+  try {
+    const file = closeFile(root, run);
+    if (!fs.lstatSync(file).isFile()) return null;
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (saved.run === run.id && saved.item === run.current && saved.archive === archive && saved.parent === parent) return saved.tree;
+  } catch {
+    // Sin la identidad del cierre no se puede reconstruir a partir del disco.
+  }
+  return null;
+}
+
 /** The id of a run started at `date`, in UTC: auto-<YYYYMMDD>-<HHMMSS>. */
 function newRunId(date) {
   const iso = date.toISOString();
@@ -311,11 +331,13 @@ module.exports = {
   newRunId,
   permissionRequests,
   processAlive,
+  readCloseTree,
   readRun,
   recordAlert,
   requestStop,
   runDir,
   runIsRunning,
+  saveCloseTree,
   selectRun,
   stopRequested,
   takeAlert,

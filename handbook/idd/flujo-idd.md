@@ -190,7 +190,11 @@ ospec auto start --host codex --item "Rechaza las páginas negativas" --item "Do
 | `ospec auto stop` | Manda la parada al turno en curso en menos de un segundo; el turno acaba cuando su proceso termina o, como mucho, 7 segundos después. La ejecución se puede reanudar |
 | `ospec auto alert --reason "<problema>"` | Solo dentro de una sesión de una ejecución en curso: avisa de un problema que la sesión no puede resolver, y la ejecución para en esa petición al terminar el turno |
 
-**Tras un corte al hacer el commit**, vuelve a la rama del lote y ejecuta `ospec auto resume` sin `--answer` ni `--allow`. Antes de llamar a Git para crear el commit, el conductor guarda la rama, el árbol preparado, el padre previsto (o su ausencia en el primer commit) y la ruta del archivo de cierre.
+**Entre el cierre y el commit**, el conductor compara el trabajo con el árbol que guardó el cierre para esa petición del lote. Un check omitido deja el árbol sin cobertura y tendrás que ejecutar las pruebas antes del push. Repetir el cierre de un cambio archivado conserva la identidad original.
+
+Git ejecuta los hooks de commit con `HEAD` e índice privados. Si falta la identidad, cambia el trabajo o un hook prepara otro árbol, el conductor se detiene sin sobrescribir tus archivos ni tu índice. Revisa `git status` y conserva tus cambios antes de volver al árbol del cierre y reintentar con `ospec auto resume`.
+
+**Tras un corte al hacer el commit**, vuelve a la rama del lote y ejecuta `ospec auto resume` sin `--answer` ni `--allow`. Antes de llamar a Git para crear el commit, el conductor guarda la rama, el árbol del cierre, el padre previsto (o su ausencia en el primer commit) y la ruta del archivo de cierre.
 
 Si el conductor murió antes de guardar el resultado, la reanudación exige un árbol limpio y ningún cambio IDD abierto. Comprueba que `HEAD` tenga el árbol y los padres previstos y que haya añadido el único archivo de estado esperado. Su contenido debe coincidir con el disco y acreditar el cierre del cambio en curso. Un cambio abandonado no cuenta como cerrado.
 

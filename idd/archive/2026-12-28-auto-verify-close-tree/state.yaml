@@ -1,0 +1,457 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-verify-close-tree",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve el hallazgo del juez #3791 como bug auto-verify-close-tree. El cambio anterior protege el commit durante interrupciones. Sigue pendiente impedir que el conductor incluya archivos alterados o nuevos entre el cierre IDD y el commit. Reproducido con Git real: tras obtener checks_cover.tree de ospec close una sesión añade later.txt, el conductor hace git add -A y confirma un árbol distinto. Vincula el árbol verificado de cierre al lote y al archivo mediante un mecanismo mínimo de identidad, valida el candidato antes de tocar el índice real (reutiliza snapshotTree si procede) y evita confirmar un árbol distinto incluso si el contenido cambia entre pasos. Conserva el índice real y el trabajo ante discrepancias, no pierdas ediciones concurrentes, mantén los hooks de Git, y falla de forma segura si no hay certeza. Cubre regresión aislada con Git real y casos de compatibilidad. Actualiza el contrato pertinente y no debilites los controles de recuperación. Evalúa el impacto real antes de editar. El árbol devuelto por checks_cover no persiste hoy en state.yaml. Respeta las exclusiones de recibos locales y el caso de cierre sin cobertura, sin confundir identidad con evidencia de pruebas. Si hubiera un cambio en el contrato de CLI que requiera revisión, respeta IDD. Deja visible en la salida de cierre el árbol acreditado y recuentos para la entrega. Comprueba la necesidad antes de implementar. Conserva esta petición en --request al abrir el cambio. Sigue IDD con prueba de regresión roja y verde, contrato y documentación pertinente. Si cambian códigos de rechazo verifica el catálogo temprano. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, sin limpiezas forzadas. No tocar plugin instalado, hooks activos, versiones ni publicaciones. Según AGENTS.md si la sonda de stdin del trabajador falla con EPERM, tras verificar que ha salido, la sesión que lo lanzó registra su devolución y ejecuta el check completo con permisos del host, sin relanzarlo. Registra mensaje y cierra con IDD sin ocultar el árbol de checks_cover, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap anterior. Contexto transmitido sin verificar: el usuario autorizó expresamente para el lote de hallazgos del juez, incluida esta entrega, compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. No autoriza omitir controles del host ni resolver gates. La petición depende del contexto anterior, lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T09:42:45.620Z",
+    "kind": "bug",
+    "summary": "Confirmar en auto solo el árbol que dejó el cierre IDD",
+    "acceptance": "El conductor rechaza cambios posteriores sin perder índice ni trabajo y confirma solo el árbol de cierre con hooks y recuperación intactos."
+  },
+  "facts": {
+    "basis": "La petición fija la identidad, las exclusiones y la conservación. REQ-idd-017 distingue cobertura y REQ-idd-031 exige hooks y rechazo seguro."
+  },
+  "plan": {
+    "paths": [
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/auto-run.js",
+      "scripts/ospec.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Guardar localmente por lote y posición la identidad del archivo y árbol del cierre verificado, independiente de la cobertura. Usar un índice privado y conservar el trabajo concurrente.",
+      "Git crea el commit con HEAD privado. Tras validar el objeto y el índice bajo bloqueo, update-ref exige el padre registrado. Un corte entre la referencia y el índice conserva la intención para comprobar el resultado."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1891
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1891
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1891
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1891
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components auto-conductor, cli: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1891
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/lib/auto-conductor.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1891
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI registra la identidad al cerrar y el conductor la compara con Git en pruebas aisladas."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "Solo el cierre que comparó evidencia guarda identidad y los checks omitidos siguen sin dar cobertura."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Usa Git local y biblioteca estándar de Node, sin dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "No cambia la autorización de respuestas ni los gates."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El reintento conserva la identidad original y un resultado incierto exige reconciliar árbol, padre y archivo."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La identidad se guarda en el directorio local del lote y se contrasta con Git sin red."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El CLI implementa el cierre y auto-conductor.test.js comprueba cierres reales, rechazo de divergencias y recuperación. Sin cambios en skills.",
+      "recorded_at": "2026-12-28T09:51:15.760Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "La revisión del diff y la prueba en repositorios temporales muestran que la comparación y el commit usan solo Git y archivos locales, sin red ni memoria entre sesiones.",
+      "recorded_at": "2026-12-28T09:51:16.160Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T09:48:31.947Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/lib/auto-conductor.test.js": "sha256:206325f668e23767c96d149762cb086bcc72d243e2c510d44debf4823375117e"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T09:51:38.041Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-5",
+        "test_hashes": {
+          "scripts/lib/auto-conductor.test.js": "sha256:8d4497850320513a696e16b90a2e84700f72964ec5e2ae52ddafe026d3f8b4d6"
+        },
+        "counterproof": [
+          "run-6",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T09:54:06.557Z",
+      "detail": {
+        "tree": "sha256:df3249020e1d55c99f3cb7f2f4cf43b1d11dbe52c42686723fa69c3f4f56f812",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-28T09:54:06.557Z",
+      "detail": {
+        "tree": "sha256:df3249020e1d55c99f3cb7f2f4cf43b1d11dbe52c42686723fa69c3f4f56f812",
+        "check": "ev-3",
+        "documents": [
+          "openspec/specs/idd/spec.md"
+        ],
+        "tests": [
+          "scripts/lib/auto-conductor.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T09:54:06.557Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:df3249020e1d55c99f3cb7f2f4cf43b1d11dbe52c42686723fa69c3f4f56f812",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-28T09:54:21.188Z",
+      "detail": {
+        "run": "run-13",
+        "tree": "sha256:d904962509da84704cb6e777ef444471d7ef1b26c8077fbf186b3a87f1f35053",
+        "plan": "Conservar run.json y los archivos IDD anteriores. Reconciliar commits existentes por su intención o cursor. Rechazar cierres sin identidad sin reconstruirla. El recibo local adicional se ignora al volver a la versión anterior tras terminar el lote."
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T09:54:34.828Z"
+    }
+  ],
+  "base": "dc995542894961dbf01024b5547c0d0d509df88a",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"cierre verificado\" scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b6f0d225e4f3b4614ff94ecfb19b438d6591ad519c9b431fda3577507418a1d3",
+      "tree": "sha256:9c91f3b30da184556d16dd267cda8d7fbe4ee53734cbab668d93c36e4ac0d1a8",
+      "recorded_at": "2026-12-28T09:44:48.905Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"cierre verificado\" scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ad2784c87371dba8ab9c8823014030bf12633ee38c81e5380dfd09ebe6b5352d",
+      "tree": "sha256:3f620dd8e6ac900a9626cd78344f55c9b642ca6e2b14c869a83870d07c21e33e",
+      "recorded_at": "2026-12-28T09:48:31.947Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "dc995542894961dbf01024b5547c0d0d509df88a",
+      "mount": "sha256:206325f668e23767c96d149762cb086bcc72d243e2c510d44debf4823375117e",
+      "command": "node --test --test-name-pattern=\"cierre verificado\" scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:5d74b5694c8cbf7190c9acb34303381eea8eee6a6f3c702cca39d1fb643ff039",
+      "tree": "sha256:3f620dd8e6ac900a9626cd78344f55c9b642ca6e2b14c869a83870d07c21e33e",
+      "recorded_at": "2026-12-28T09:48:31.947Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "dc995542894961dbf01024b5547c0d0d509df88a",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=\"cierre verificado\" scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:74089e2a4aff72038f1c70a7937736e07e5aa54a511e34e7bcd5f85aec78643c",
+      "tree": "sha256:3f620dd8e6ac900a9626cd78344f55c9b642ca6e2b14c869a83870d07c21e33e",
+      "recorded_at": "2026-12-28T09:48:31.947Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=\"cierre verificado\" scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:454a97bd9b3b6c14b20806a2701fc1e4e060f7f8837877a0c52418d9c79d1541",
+      "tree": "sha256:d904962509da84704cb6e777ef444471d7ef1b26c8077fbf186b3a87f1f35053",
+      "recorded_at": "2026-12-28T09:51:38.041Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-6",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "dc995542894961dbf01024b5547c0d0d509df88a",
+      "mount": "sha256:8d4497850320513a696e16b90a2e84700f72964ec5e2ae52ddafe026d3f8b4d6",
+      "command": "node --test --test-name-pattern=\"cierre verificado\" scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:cda6331344faf2f2538f62d34fc06b3a3ad27a98719d2cbc7520472d7ae21eff",
+      "tree": "sha256:d904962509da84704cb6e777ef444471d7ef1b26c8077fbf186b3a87f1f35053",
+      "recorded_at": "2026-12-28T09:51:38.041Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:070f7157be3e4b3e39a7f6750c1b3edc42aa97724bd2fc51a17e6f3438b994fb",
+      "tree": "sha256:df3249020e1d55c99f3cb7f2f4cf43b1d11dbe52c42686723fa69c3f4f56f812",
+      "recorded_at": "2026-12-28T09:54:06.557Z",
+      "tests": 5915,
+      "tests_passed": 5904,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:23927d5108e440dc423ba4c61b611bd12a4e98f3ab949ad601935512ba4aad4b",
+      "tree": "sha256:df3249020e1d55c99f3cb7f2f4cf43b1d11dbe52c42686723fa69c3f4f56f812",
+      "recorded_at": "2026-12-28T09:54:06.557Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:df3249020e1d55c99f3cb7f2f4cf43b1d11dbe52c42686723fa69c3f4f56f812",
+      "recorded_at": "2026-12-28T09:54:06.557Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:530ce5631003bf2b6ba31f427dc6496d0334be1d6fb31f1f47dd88474e9323a0",
+      "tree": "sha256:df3249020e1d55c99f3cb7f2f4cf43b1d11dbe52c42686723fa69c3f4f56f812",
+      "recorded_at": "2026-12-28T09:54:06.557Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ecc7fd654a11cd856a287a11702b345541e0e29dac489a9b70d53cd8aa10322b",
+      "tree": "sha256:df3249020e1d55c99f3cb7f2f4cf43b1d11dbe52c42686723fa69c3f4f56f812",
+      "recorded_at": "2026-12-28T09:54:06.557Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0f91ffab9a447d7ea8e7b61a5e31e2e69d09bb6b2548a6705c25086132ed3692",
+      "tree": "sha256:df3249020e1d55c99f3cb7f2f4cf43b1d11dbe52c42686723fa69c3f4f56f812",
+      "recorded_at": "2026-12-28T09:54:06.557Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "migration-test",
+      "command": "node --test --test-name-pattern=\"auto-resume|cierre verificado\" scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7764468451ac5d35f7691ad44c976c7b30d5ff22a228289f6c9de369057c8700",
+      "tree": "sha256:d904962509da84704cb6e777ef444471d7ef1b26c8077fbf186b3a87f1f35053",
+      "recorded_at": "2026-12-28T09:54:21.188Z",
+      "tests": 18,
+      "tests_passed": 18,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(auto): confirmar solo el árbol verificado al cerrar",
+    "body": "Vincula el árbol al lote y al archivo para impedir que ediciones posteriores entren en el commit. Ejecuta los hooks con un índice privado y verifica el resultado antes de actualizar la rama."
+  },
+  "closed_at": "2026-12-28T09:54:34.828Z"
+}
