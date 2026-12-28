@@ -5177,7 +5177,12 @@ the next turn alone, through the key of each in `OSPEC_AUTO_ALLOW`, and tell
 the session to run them again as written and that no gate is answered, adding
 the text of `--answer` when given; `--answer` without `--allow` MUST tell the
 session the calls were not approved, with the text; without either, the run
-MUST continue as settled in the session. `--allow` anywhere else MUST be
+MUST continue as settled in the session. The block and status MUST also
+show plain `ospec auto resume` when explaining how to proceed once all calls
+are unnecessary and any alert is resolved. This path MUST check for a closed
+item before sending a turn. If a turn is needed, it MUST receive no approval
+and an instruction against retrying the calls, without quoting the calls
+or alert. `--allow` anywhere else MUST be
 refused with `invalid-allow`.
 `--max-turns`, `--max-cost-usd` and `--max-tokens` on `resume` MUST raise the
 run's limits.
@@ -5504,8 +5509,12 @@ fewer items or change the limits; that the run needs a clean tree, so after
 `close` the question waits for the delivery the user asks for, and that on the
 default branch a branch is created first; that where the host runs a command
 in the background and reports its end, the run starts so, its end is reported
-per closed change and a block goes to the user, whose answer `ospec auto
-resume --answer` carries; and that elsewhere the user gets the command with
+per closed change and unresolved blocks go to the user, whose answer
+`ospec auto resume --answer` carries. At a permission block, the driver
+MUST independently verify exclusive access, no pending decision and current
+evidence that an alternative covers every call and resolves any alert before
+using plain resume. Progress or alert text alone MUST NOT suffice.
+The instructions MUST say that elsewhere the user gets the command with
 `--host` and the session's host among those REQ-idd-031 drives; and that the
 run has no spending cap unless the user sets one. The
 request of an item MUST name the phase, the roadmap and the change id prefix,

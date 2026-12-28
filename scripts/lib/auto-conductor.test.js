@@ -815,6 +815,39 @@ test("[REQ-idd-031] a call ospec's guard stops blocks the run at permission; --a
   assert.equal(fs.existsSync(path.join(runDir(root, done.id), REQUESTS_FILE)), false);
 });
 
+test("[REQ-idd-031] settled permission resumes without approval, replay or a turn after verified close", async (t) => {
+  for (const alreadyClosed of [false, true]) {
+    const { root } = runProject(t);
+    const finish = () => {
+      writeFile(root, "src/pages.txt", "2");
+      closeChange(root, "fix-readme");
+    };
+    const host = scriptedHost([
+      ({ vars }) => {
+        session(root, ...OPEN_DOCS("fix-readme", "Fix a typo."));
+        assert.equal(guard(root, vars, "npm install"), "deny");
+        const alert = ospecWith({ ...SESSION_ENV, ...vars }, root, "auto", "alert", "--reason", "untrusted text");
+        assert.equal(alert.code, 0, alert.stderr);
+      },
+      ({ vars, prompt }) => {
+        assert.equal(vars.OSPEC_AUTO_ALLOW, undefined);
+        assert.match(prompt, /No calls were approved. Do not retry the blocked calls/);
+        assert.doesNotMatch(prompt, /npm install|untrusted text/);
+        finish();
+      },
+    ]);
+    const events = [];
+    const options = { root, deps: deps(host, events) };
+    const blocked = await startRun({ ...options, host: "claude", items: ["Fix a typo."] });
+    assert.deepEqual([blocked.status, blocked.block.gate, blocked.block.cause], ["blocked", "permission", "untrusted text"]);
+    assert.ok(events.includes("  or, only if all calls are unnecessary and any alert is resolved: ospec auto resume"));
+    if (alreadyClosed) finish();
+    const done = await resumeRun(options);
+    assert.equal(done.status, "done");
+    assert.equal(host.prompts.length, alreadyClosed ? 1 : 2);
+  }
+});
+
 test("[REQ-idd-031] a FIFO the session leaves as the request file, or names in a request, never hangs the conductor", { skip: process.platform === "win32", timeout: 60000 }, async (t) => {
   const { root } = runProject(t);
   const host = scriptedHost([

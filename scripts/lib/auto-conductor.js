@@ -88,6 +88,8 @@ function left(run, item) {
 
 // A message of the conductor's own, which ends with what is left when it is sent.
 const own = (text) => (run, item) => `${text}\n\n${left(run, item)}`;
+const settledPermission = (run, item) =>
+  "No calls were approved. Do not retry the blocked calls. " + (item.session_id ? own(CONTINUE) : brief)(run, item);
 
 // One line of a text the session wrote, as the user reads it: its spaces
 // collapsed, its control characters as visible escapes, and its first
@@ -339,12 +341,14 @@ function blockQuestions(block) {
 }
 
 /**
- * How the user answers a block: a permission block is approved or answered, a
- * gate answered, and an alert answered or, once its problem is solved, resumed.
+ * A settled permission block or alert may resume without an answer.
  */
 function blockHints(block) {
   const answer = 'answer with: ospec auto resume --answer "<your answer>"';
-  if (block.gate === "permission") return ["approve with: ospec auto resume --allow", `or ${answer}`];
+  if (block.gate === "permission") return [
+    "approve with: ospec auto resume --allow", `or ${answer}`,
+    "or, only if all calls are unnecessary and any alert is resolved: ospec auto resume",
+  ];
   if (block.gate === "alert") return [answer, "or, once the problem is solved: ospec auto resume"];
   return [answer];
 }
@@ -593,12 +597,12 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
   // The questions of each open-facts already given a turn to take their options.
   const optionTurns = new Set();
 
-  if (message === null) {
+  if (message === null || message === settledPermission) {
     const { archive, conflict } = await observe(root, deps.git, item);
     if (conflict) return stopWith(root, run, "failed", "several-changes", emit, conflict);
     if (archive) return closeItem(root, run, item, label, archive, deps);
     // A new session starts from the item's brief.
-    message = item.session_id ? own(CONTINUE) : brief;
+    message ??= item.session_id ? own(CONTINUE) : brief;
   }
 
   for (;;) {
@@ -1024,6 +1028,8 @@ async function prepareResume({ root, id, answer, allow = false, maxTurns, maxCos
     approvals = requests.map((request) => request.sha256);
   } else if (requests && answer !== undefined) {
     message = own(declinedMessage(requests, answer));
+  } else if (requests) {
+    message = settledPermission;
   }
   if (run.timings) run.timings = timingsAt(run, deps.now().getTime());
   run.status = "running";

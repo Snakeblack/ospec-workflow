@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Mostrar cómo reanudar sin permiso cuando todas las llamadas ya son innecesarias (auto-resume-obsolete-call)
+
 ## [2.242.0] - 2026-12-28
 
 ### Added
