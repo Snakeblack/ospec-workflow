@@ -1,0 +1,173 @@
+{
+  "schema": "idd-state/v1",
+  "change": "bun-junit-properties",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Permite solo los metadatos válidos que emite, mantén el rechazo de casos omitidos, truncados, repetidos o fallidos. Verifica también metadatos de rama y PR y control de casos malformados.",
+    "requested_at": "2026-12-27T23:59:59.210Z",
+    "kind": "bug",
+    "summary": "Aceptar los metadatos JUnit de Bun 1.5.0 en CI",
+    "acceptance": "Paridad de 2373 casos con Node 22 y GITHUB_SHA, rechazo de propiedades inválidas y casos incompletos, repetidos o fallidos"
+  },
+  "facts": {
+    "basis": "Bun 1.5.0 fija el formato y readCases exige cada caso aprobado una sola vez."
+  },
+  "plan": {
+    "paths": [
+      "scripts/bun-tests.js",
+      "scripts/bun-tests.test.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1852
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1852
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T00:00:58.910Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/bun-tests.test.js": "sha256:01d41fc1a998daf58259ab8ecd4d9dc3c42f96fb73d02aeae65b3508bf406c94"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T00:04:00.581Z",
+      "detail": {
+        "tree": "sha256:bc292814815d8cd53f9d98c87c8ac1a13432a7c18eb3c4639c2087d608e7ba46",
+        "runs": [
+          "run-6"
+        ]
+      }
+    }
+  ],
+  "base": "56c59418862069fdf82fa0a0d68ddaf3c5464316",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:5cca0ab7ff69e8d377a441645e7cfddddd50a877a1290032765770045ee6594b",
+      "recorded_at": "2026-12-28T00:00:29.692Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:190f3034459586d48100be1b8bf903942bc05992132a18ceb239e1fb305ba3e4",
+      "tree": "sha256:5cca0ab7ff69e8d377a441645e7cfddddd50a877a1290032765770045ee6594b",
+      "recorded_at": "2026-12-28T00:00:42.529Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0bacbc0bfe75188766283d925eceb66670bac43ebc3c66ac7d8cfe14a5a5af8c",
+      "tree": "sha256:d14a1b0b0421976c74af6b1f8c25d932c14cd6976e835dd8b93da9c69fd853af",
+      "recorded_at": "2026-12-28T00:00:58.910Z",
+      "tests": 8,
+      "tests_passed": 8,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "56c59418862069fdf82fa0a0d68ddaf3c5464316",
+      "mount": "sha256:01d41fc1a998daf58259ab8ecd4d9dc3c42f96fb73d02aeae65b3508bf406c94",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:afbc674e41ec6249cb6411b56b18d7a244b4152d94001b009a1bcbdbdca4e0dd",
+      "tree": "sha256:d14a1b0b0421976c74af6b1f8c25d932c14cd6976e835dd8b93da9c69fd853af",
+      "recorded_at": "2026-12-28T00:00:58.910Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "56c59418862069fdf82fa0a0d68ddaf3c5464316",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:da88220732e03217a0106c4bca45f0b57be7106301928ccfe50b34c70d789741",
+      "tree": "sha256:d14a1b0b0421976c74af6b1f8c25d932c14cd6976e835dd8b93da9c69fd853af",
+      "recorded_at": "2026-12-28T00:00:58.910Z",
+      "tests": 7,
+      "tests_passed": 7,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7cc78ad784e98a09368805187a896adb08d58252d0cb6220c3fcb620f6781ee0",
+      "tree": "sha256:bc292814815d8cd53f9d98c87c8ac1a13432a7c18eb3c4639c2087d608e7ba46",
+      "recorded_at": "2026-12-28T00:04:00.581Z",
+      "tests": 5881,
+      "tests_passed": 5870,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(tests): aceptar las propiedades JUnit de Bun en CI",
+    "body": "Bun incluye la ejecución de CI y el commit antes de los casos. Validar ese bloque opcional en orden y rechazar nombres XML malformados sin relajar los recuentos ni los resultados."
+  },
+  "completes": "bun-test-runner",
+  "closed_at": "2026-12-28T00:04:07.219Z"
+}

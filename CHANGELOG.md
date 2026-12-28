@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.237.0] - 2026-12-28
+
+### Added
+- En Linux x64, `node scripts/bun-tests.js` ejecuta una selección rápida de 152 archivos con Bun 1.5.0. Si falta esa versión se usa Node. Los fallos de Bun se propagan.
+- En Ubuntu, Validate Harness contrasta los 2373 casos de la selección con Node en paralelo y conserva la batería completa y los informes TAP. El lector JUnit reconoce los metadatos de GitHub Actions (bun-test-runner y bun-junit-properties).
+
+**Verificación directa**: `node scripts/check.js` (5870 tests pasando, 0 fallos y 11 omitidos) y paridad de la selección con Node 22 en el entorno simulado de GitHub Actions.
+
 ## [2.236.0] - 2026-12-27
 
 ### Added
