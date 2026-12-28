@@ -354,12 +354,22 @@ async function stopWith(root, run, status, reason, emit, detail = null, reply = 
 
 const COMMIT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 
-function commitHead(git) {
-  const head = git(["--no-replace-objects", "rev-parse", "--verify", "HEAD"]);
+function commitHead(git, unbornBranch) {
+  const head = git(["--no-replace-objects", "rev-parse", "--verify", "--quiet", "HEAD"]);
+  if (unbornBranch && head.status === 1 &&
+      git(["show-ref", "--verify", "--quiet", "refs/heads/" + unbornBranch]).status === 1) return null;
   if (head.status !== 0 || !COMMIT_ID.test(head.stdout.trim())) {
     throw new AutoError("git-failed", "git could not read HEAD", "check git status");
   }
   return head.stdout.trim();
+}
+
+function markClosed(run, item, commit, now) {
+  delete item.committing;
+  item.commit = commit;
+  item.status = "closed";
+  item.closed_at = now().toISOString();
+  run.current += 1;
 }
 
 async function closeItem(root, run, item, label, archive, deps) {
@@ -373,16 +383,29 @@ async function closeItem(root, run, item, label, archive, deps) {
   const message = recorded?.subject
     ? ["-m", recorded.subject, ...(recorded.body ? ["-m", recorded.body] : [])]
     : ["-m", `${KIND_TYPES[state.intent.kind]}: ${state.intent.summary.replace(/\s+/g, " ").trim()}`];
-  const added = deps.git(["add", "-A"]);
-  const committed = added.status === 0 ? deps.git(["commit", "-q", ...message]) : added;
-  if (committed.status !== 0) {
-    const detail = (committed.stderr || committed.stdout).trim().split(/\r?\n/).slice(-5).join(" ") || "git commit failed";
+  const failed = result => {
+    const detail = (result.stderr || result.stdout).trim().split(/\r?\n/).slice(-5).join(" ") || "git commit failed";
     return stopWith(root, run, "failed", "commit-failed", deps.onEvent, detail);
+  };
+  const added = deps.git(["add", "-A"]);
+  if (added.status !== 0) return failed(added);
+  const branch = runBranch(deps.git, run);
+  const parent = commitHead(deps.git, branch);
+  const tree = deps.git(["write-tree"]);
+  if (tree.status !== 0 || !COMMIT_ID.test(tree.stdout.trim())) throw new AutoError("git-failed", "git could not write the staged tree");
+  item.committing = { branch, parent, tree: tree.stdout.trim(), archive };
+  await writeRun(root, run);
+  const committed = deps.git(["commit", "-q", ...message]);
+  runBranch(deps.git, run);
+  if (committed.status !== 0) {
+    // Solo un rechazo confirmado permite reintentar el commit al reanudar.
+    if (committed.status == null || commitHead(deps.git, branch) !== parent) {
+      throw new AutoError("git-failed", "cannot confirm the outcome of git commit", "inspect HEAD before resuming");
+    }
+    delete item.committing;
+    return failed(committed);
   }
-  item.commit = commitHead(deps.git);
-  item.status = "closed";
-  item.closed_at = deps.now().toISOString();
-  run.current += 1;
+  markClosed(run, item, confirmedCommit(root, run, item, deps.git), deps.now);
   await writeRun(root, run);
   deps.onEvent(`${label} closed: ${item.change} (${item.turns} turns, ${spent(run, item)})${item.commit ? `, commit ${item.commit.slice(0, 7)}` : ""}`);
   return null;
@@ -740,14 +763,46 @@ async function startRun({ root, items, host, model = null, effort = null, turnId
   return drive(root, run, deps);
 }
 
+function invalidCursor(run) {
+  throw new AutoError("run-invalid", `cannot confirm the cursor of run ${run.id}`, "inspect the run and its archived change before resuming");
+}
+
+function confirmedCommit(root, run, item, git) {
+  const commit = commitHead(git);
+  const intent = item.committing;
+  if (intent !== undefined) {
+    if (!intent || intent.branch !== run.branch || typeof intent.tree !== "string" || !COMMIT_ID.test(intent.tree) ||
+        !(intent.parent === null || (typeof intent.parent === "string" && COMMIT_ID.test(intent.parent)))) invalidCursor(run);
+    // Los padres del objeto original, incluso con historial superficial o reemplazos.
+    const raw = git(["--no-replace-objects", "cat-file", "commit", commit]);
+    if (raw.status !== 0) invalidCursor(run);
+    const headers = raw.stdout.split("\n\n", 1)[0].split("\n");
+    const parents = headers.filter(line => line.startsWith("parent "));
+    if (headers[0] !== "tree " + intent.tree || parents.join("\n") !== (intent.parent ? "parent " + intent.parent : "")) {
+      throw new AutoError("base-changed", "HEAD differs from the intended tree or parents", "inspect the run's branch and commit");
+    }
+  } else if (commit !== item.commit) {
+    throw new AutoError("base-changed", "HEAD is not the commit of the closed item", "check the run's branch and commit");
+  }
+  const range = intent?.parent ? [intent.parent, commit] : ["--root", commit];
+  const added = git(["--no-replace-objects", "diff-tree", "--no-commit-id", "-r", "--no-renames", "--diff-filter=A", "--name-only", "-z", ...range, "--", ARCHIVE_ROOT]);
+  if (added.status !== 0) invalidCursor(run);
+  const states = added.stdout.split("\0").filter(file => file.endsWith(`/${STATE_FILE}`));
+  const [file] = states;
+  if (states.length !== 1 || (intent && file !== intent.archive)) invalidCursor(run);
+  const blob = git(["--no-replace-objects", "cat-file", "blob", `${commit}:${file}`]);
+  if (blob.status !== 0 || !closedState(root, file, item.change, run, blob.stdout)) invalidCursor(run);
+  return commit;
+}
+
 // Older conductors could die after saving closed but before moving current.
-// Check the commit that added the archive, not an earlier copy still in HEAD.
-async function reconcileCursor(root, run, git) {
-  const invalid = () => { throw new AutoError("run-invalid", `cannot confirm the cursor of run ${run.id}`, "inspect the run and its archived change before resuming"); };
+async function reconcileCursor(root, run, { git, now }) {
+  const invalid = () => invalidCursor(run);
   const current = run.items[run.current];
   const behind = current?.status === "closed";
   const next = behind ? run.current + 1 : run.current;
   for (const [i, item] of run.items.entries()) {
+    if (item.committing !== undefined && (i !== run.current || item.status !== "running" || !item.change)) invalid();
     if (i < next) {
       if (item.status !== "closed" || !item.change || !item.commit) invalid();
     } else {
@@ -756,21 +811,16 @@ async function reconcileCursor(root, run, git) {
       if (item.status !== "pending" || item.session_id != null || item.change != null || item.turns !== 0) invalid();
     }
   }
-  if (!behind && (current?.status === "running" || next === 0 || (current && run.status !== "running"))) return;
+  const committing = current?.committing !== undefined;
+  if (!committing && !behind && (current?.status === "running" || next === 0 || (current && run.status !== "running"))) return;
   if (run.status !== "running" || run.block || run.reason || !Number.isSafeInteger(run.pid) || run.pid <= 0) invalid();
-  const item = run.items[next - 1];
-  if (typeof item.commit !== "string" || !COMMIT_ID.test(item.commit) || !CLOSE_TIME.test(item.closed_at)) invalid();
-  if (treeStatus(git).length) throw new AutoError("dirty-tree", "uncommitted paths prevent confirming the closed item");
+  const item = committing ? current : run.items[next - 1];
+  if (!committing && (typeof item.commit !== "string" || !COMMIT_ID.test(item.commit) || !CLOSE_TIME.test(item.closed_at))) invalid();
+  if (treeStatus(args => git(["--no-optional-locks", "--no-replace-objects", ...args])).length) throw new AutoError("dirty-tree", "uncommitted paths prevent confirming the closed item");
   if ((await openChanges(root)).length) throw new AutoError("open-change", "an open change prevents confirming the closed item");
-  if (commitHead(git) !== item.commit) throw new AutoError("base-changed", "HEAD is not the commit of the closed item", "check the run's branch and commit");
-  const added = git(["--no-replace-objects", "diff-tree", "--root", "--no-commit-id", "-r", "--no-renames", "--diff-filter=A", "--name-only", "-z", item.commit, "--", ARCHIVE_ROOT]);
-  if (added.status !== 0) invalid();
-  const states = added.stdout.split("\0").filter(file => file.endsWith(`/${STATE_FILE}`));
-  if (states.length !== 1) invalid();
-  const [file] = states;
-  const blob = git(["--no-replace-objects", "cat-file", "blob", `${item.commit}:${file}`]);
-  if (blob.status !== 0 || !closedState(root, file, item.change, run, blob.stdout)) invalid();
-  run.current = next;
+  const commit = confirmedCommit(root, run, item, git);
+  if (committing) markClosed(run, item, commit, now);
+  else run.current = next;
 }
 
 /**
@@ -792,10 +842,10 @@ async function resumeRun({ root, id, answer, allow = false, maxTurns, maxCostUsd
   if (allow && !requests) throw new AutoError("invalid-allow", `--allow approves the calls a run stopped for, and run ${run.id} is ${run.status}${run.block ? ` at ${run.block.gate}` : ""}`, "resume without --allow");
   if (answer !== undefined || allow) {
     if (answer !== undefined && (typeof answer !== "string" || answer.trim() === "")) throw new AutoError("invalid-answer", "--answer is the user's answer: it cannot be empty");
-    if (!item || item.status !== "running" || !item.session_id) throw new AutoError("invalid-answer", `item ${run.current + 1} of ${run.id} has no session to answer in`, `resume without ${allow ? "--allow" : "--answer"}`);
+    if (!item || item.status !== "running" || item.committing !== undefined || !item.session_id) throw new AutoError("invalid-answer", `item ${run.current + 1} of ${run.id} has no session to answer in`, `resume without ${allow ? "--allow" : "--answer"}`);
   }
   runBranch(deps.git, run);
-  await reconcileCursor(root, run, deps.git);
+  await reconcileCursor(root, run, deps);
   if (answer === undefined && !allow && run.status === "blocked" && item?.change) {
     const step = deps.ospec(["next", "--change", item.change]).json?.next_step;
     if (step?.action === "resolve-gate") {

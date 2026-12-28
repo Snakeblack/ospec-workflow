@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.241.1] - 2026-12-28
+
+### Fixed
+- Si el conductor se interrumpe justo después de crear un commit, `ospec auto resume` comprueba la rama, el árbol, los padres y el archivo de cierre antes de avanzar sin repetir la tarea. Ante una discrepancia conserva el trabajo y se detiene. Si Git rechazó el commit y el conductor registró ese rechazo, se puede reintentar sin repetir el turno (auto-reconcile-commit).
+
+**Verificación directa**: `node scripts/check.js` (5898 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.241.0] - 2026-12-28
 
 ### Added

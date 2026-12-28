@@ -1,0 +1,345 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-reconcile-commit",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "kind": "bug",
+    "summary": "Recuperar el commit de auto si el conductor muere antes de guardar el cierre",
+    "acceptance": "Verificar rama, árbol, padres y archivo cerrado en Git real antes de avanzar sin repetir turno ni transferir respuestas o permisos. Rechazar discrepancias y conservar reintento tras rechazo y lotes anteriores."
+  },
+  "facts": {
+    "basis": "El juez #3820 y closeItem confirman que el commit precede a la primera escritura de su identidad. #3791 queda fuera."
+  },
+  "plan": {
+    "paths": [
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Guardar por petición, entre git add y git commit, la rama, el árbol del índice, el padre o su ausencia comprobada y la ruta del cierre. Ante un corte exigir coincidencia con HEAD y validar el cierre antes de avanzar. Conservar el reintento tras rechazo confirmado de Git."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1890
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1890
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1890
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1890
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El conductor decide la recuperación en código y la prueba con Git real."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "Se valida el estado cerrado con requireResumable y se contrasta con el archivo en el commit y en disco."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo se usan Git local y las bibliotecas existentes."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "Se conserva la validación del lote en las respuestas delegadas y se rechazan respuestas o permisos para el cierre pendiente."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La intención en disco y HEAD permiten avanzar una vez o detenerse sin reenviar la petición."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La recuperación solo consulta el registro, Git local y los archivos IDD."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Las pruebas de auto-resume ejercitan el conductor con Git real y un host simulado. No cambian las reglas de las skills.",
+      "recorded_at": "2026-12-28T09:18:16.155Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff no altera next, check, close, hooks ni skills. Las pruebas de recuperación pasan con repositorios locales sin remoto ni memoria de la sesión previa.",
+      "recorded_at": "2026-12-28T09:18:16.438Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T09:17:53.737Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/lib/auto-conductor.test.js": "sha256:f3350ed91501b2f933c1363327e3fbbbecb9bbfe128a26a3db6a98b60f7becac"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T09:20:57.172Z",
+      "detail": {
+        "tree": "sha256:eb4a8ec8051abc95a0ca9dc2b28a0e372caa458b8dd55b28bb31d33ab3ffff21",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T09:20:57.172Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:eb4a8ec8051abc95a0ca9dc2b28a0e372caa458b8dd55b28bb31d33ab3ffff21",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T09:21:08.204Z"
+    }
+  ],
+  "base": "6a03bd0f778125744e079db1d533f08698420227",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'env -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_DIR -u GIT_WORK_TREE node --experimental-test-isolation=none --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:cff5f84c151a4d10e3f6772b491047a157b9e916a08e4e978da96053d055b74f",
+      "tree": "sha256:53b00a3b58e185b449567920444fd7117e38195a825e2936ccd8afc4b2df3020",
+      "recorded_at": "2026-12-28T09:15:20.089Z",
+      "tests": 11,
+      "tests_passed": 7,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'env -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_DIR -u GIT_WORK_TREE node --experimental-test-isolation=none --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4970f3a440eb949430bcfca09e399e9e34461ee827515ef8b72cc8fdd47b905",
+      "tree": "sha256:38e1bfe0bf3e1b4f7050a5d757b3be21bafeb11c9c10b936d70a16b97f0f8971",
+      "recorded_at": "2026-12-28T09:17:53.737Z",
+      "tests": 12,
+      "tests_passed": 12,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "6a03bd0f778125744e079db1d533f08698420227",
+      "mount": "sha256:f3350ed91501b2f933c1363327e3fbbbecb9bbfe128a26a3db6a98b60f7becac",
+      "command": "bash -o pipefail -c 'env -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_DIR -u GIT_WORK_TREE node --experimental-test-isolation=none --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:11a981154c0e407335f29323b6451bd38a4c7fcf974ff49bb242315c15466d84",
+      "tree": "sha256:38e1bfe0bf3e1b4f7050a5d757b3be21bafeb11c9c10b936d70a16b97f0f8971",
+      "recorded_at": "2026-12-28T09:17:53.737Z",
+      "tests": 12,
+      "tests_passed": 7,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "6a03bd0f778125744e079db1d533f08698420227",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -o pipefail -c 'env -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_DIR -u GIT_WORK_TREE node --experimental-test-isolation=none --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:35ad02ff555f120fb45021958a8241a26d9fc99fee13f5973c52b42392692b90",
+      "tree": "sha256:38e1bfe0bf3e1b4f7050a5d757b3be21bafeb11c9c10b936d70a16b97f0f8971",
+      "recorded_at": "2026-12-28T09:17:53.737Z",
+      "tests": 6,
+      "tests_passed": 6,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:16975fa86ec1f77acd74a3dbf89e9f9e624e70a277b6df4604d00311e40a529c",
+      "tree": "sha256:eb4a8ec8051abc95a0ca9dc2b28a0e372caa458b8dd55b28bb31d33ab3ffff21",
+      "recorded_at": "2026-12-28T09:20:57.172Z",
+      "tests": 5909,
+      "tests_passed": 5898,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:382b022317009afe0867f4703a2ca3d2385e076d1e36cab194dae06a546f4632",
+      "tree": "sha256:eb4a8ec8051abc95a0ca9dc2b28a0e372caa458b8dd55b28bb31d33ab3ffff21",
+      "recorded_at": "2026-12-28T09:20:57.172Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:eb4a8ec8051abc95a0ca9dc2b28a0e372caa458b8dd55b28bb31d33ab3ffff21",
+      "recorded_at": "2026-12-28T09:20:57.172Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a9ed3cea809ff475bdb3f6ae711d22522fb643e445c2c91ec6c4ba0e04219db9",
+      "tree": "sha256:eb4a8ec8051abc95a0ca9dc2b28a0e372caa458b8dd55b28bb31d33ab3ffff21",
+      "recorded_at": "2026-12-28T09:20:57.172Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:da3ca8e477eb42f3ad64a2117fe3a6544a5e1d37a52cfe1726463a982571f331",
+      "tree": "sha256:eb4a8ec8051abc95a0ca9dc2b28a0e372caa458b8dd55b28bb31d33ab3ffff21",
+      "recorded_at": "2026-12-28T09:20:57.172Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9013503c0c44b6675fe549a781a36eb53559d2f63115c2869b863078e5a783c0",
+      "tree": "sha256:eb4a8ec8051abc95a0ca9dc2b28a0e372caa458b8dd55b28bb31d33ab3ffff21",
+      "recorded_at": "2026-12-28T09:20:57.172Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(auto): reconciliar el commit tras un corte del conductor",
+    "body": "Guarda el candidato antes de confirmar y verifica la rama, el árbol, los padres y el cierre en Git al reanudar para evitar repetir una unidad ya confirmada."
+  },
+  "closed_at": "2026-12-28T09:21:08.204Z"
+}
