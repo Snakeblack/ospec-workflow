@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.241.0] - 2026-12-28
+
 ### Added
-- Preparar el diagnóstico del siguiente cambio durante la CI en una vista Git aislada (worktree-preview)
+- En este repositorio, durante la CI de una PR propia en Linux se puede preparar el diagnóstico del siguiente cambio solicitado en un worktree temporal sin rama. La retirada comprueba su identidad y conserva modificaciones inesperadas (worktree-preview).
+
+### Fixed
+- `ospec auto` guarda el cierre de cada unidad y el avance a la siguiente en una operación atómica. Al reanudar lotes antiguos con el cursor atrasado, verifica la rama, el commit y el archivo de cierre antes de avanzar sin repetir la unidad. Rechaza archivos abandonados o ajenos y evita trasladar autorizaciones al siguiente turno (auto-recover-closed).
+- Las instrucciones del repositorio precisan cómo continuar en la sesión principal tras un error de permisos en la sonda de entrada del trabajador.
+
+**Verificación directa**: `node scripts/check.js` (5892 tests pasando, 0 fallos y 11 omitidos), paridad de 2374 casos de Bun y Node y siete pruebas específicas de worktrees con Git real.
 
 ## [2.240.0] - 2026-12-28
 

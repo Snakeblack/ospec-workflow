@@ -21,7 +21,8 @@ const { writeFileAtomic } = require("./atomic-write.js");
 const { ALLOW_ENV, BLOCK_FILE, SESSION_ENV, callKey, describeCall, visible } = require("./auto-permission.js");
 const { AutoError, MAX_ITEMS, RUN_SCHEMA, activeRun, clearAlert, clearPermissionRequests, clearStop, isStale, newRunId, permissionRequests, processAlive, requestStop, runDir, selectRun, stopRequested, takeAlert, writeRun } = require("./auto-run.js");
 const { unavailableReason } = require("./auto-hosts.js");
-const { ARCHIVE_ROOT, CHANGE_ROOT, STATE_FILE } = require("./idd-contract.js");
+const { ARCHIVE_ROOT, CHANGE_ROOT, CLOSE_TIME, STATE_FILE, delegatedAnswers, validateState } = require("./idd-contract.js");
+const { archiveName, requireResumable } = require("./idd-close.js");
 const { CONFIG_FILE, parseIddConfig } = require("./idd-config.js");
 const { runCommand } = require("./idd-exec.js");
 const { listChanges } = require("./idd-store.js");
@@ -195,21 +196,35 @@ async function openChanges(root) {
 // The changes an item's session opened or closed: the open ones, since the
 // item started with none, and the archives git does not track yet, since the
 // tree was clean and the run commits each closed change.
-async function observe(root, git) {
-  const open = (await openChanges(root)).map((state) => state.change);
-  // Untracked, or staged by a commit that failed.
-  const names = new Set(lines(git(["status", "--porcelain", "--untracked-files=all", "--", ARCHIVE_ROOT]).stdout)
-    .filter((line) => (line.startsWith("??") || line.startsWith("A")) && line.slice(3).startsWith(`${ARCHIVE_ROOT}/`))
-    .map((line) => line.slice(3 + ARCHIVE_ROOT.length + 1).split("/")[0]));
-  const archived = [...names].sort().flatMap((name) => {
-    const id = /^\d{4}-\d{2}-\d{2}-(.+)$/.exec(name)?.[1];
-    return id && fs.existsSync(path.join(root, ARCHIVE_ROOT, name, STATE_FILE)) ? [{ id, dir: path.join(ARCHIVE_ROOT, name) }] : [];
-  });
-  return { open, archived };
+async function observe(root, git, item) {
+  const open = (await openChanges(root)).map(state => state.change);
+  const status = git(["status", "--porcelain", "--untracked-files=all", "--", ARCHIVE_ROOT]);
+  if (status.status !== 0) throw new AutoError("git-failed", "git could not read the archives");
+  // Only a new state file, including one staged by a failed commit.
+  const archives = lines(status.stdout).filter(line => line.startsWith("??") || line.startsWith("A"))
+    .map(line => line.slice(3)).filter(file => file.endsWith(`/${STATE_FILE}`));
+  const archive = archives[0];
+  const touched = [...open, ...archives.map(file => path.basename(path.dirname(file)).replace(/^\d{4}-\d{2}-\d{2}-/, ""))];
+  if (item.change && touched.length && !touched.includes(item.change)) touched.unshift(item.change);
+  if (touched.length > 1) return { conflict: touched.join(", ") };
+  if (touched.length) item.change = touched[0];
+  return { archive };
 }
 
-function readState(root, relativeDir) {
-  return JSON.parse(fs.readFileSync(path.join(root, relativeDir, STATE_FILE), "utf8"));
+function closedState(root, file, change, run, committed) {
+  try {
+    const target = path.join(root, file);
+    if (!fs.lstatSync(target).isFile()) return null;
+    const text = fs.readFileSync(target, "utf8");
+    if (committed !== undefined && committed.replace(/\r\n/g, "\n") !== text.replace(/\r\n/g, "\n")) return null;
+    const state = JSON.parse(text);
+    if (state.status !== "closed" || state.change !== change || !state.closed_at || !validateState(state).ok ||
+        file !== `${ARCHIVE_ROOT}/${archiveName(state)}/${STATE_FILE}` || delegatedAnswers(state).some(answer => answer.run !== run.id)) return null;
+    requireResumable(state);
+    return state;
+  } catch {
+    return null;
+  }
 }
 
 // What changes when a turn moves the item on: the change's state, and the
@@ -337,33 +352,37 @@ async function stopWith(root, run, status, reason, emit, detail = null, reply = 
   return run;
 }
 
-async function commitItem(root, run, item, archive, deps) {
-  const state = readState(root, archive.dir);
+const COMMIT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
+
+function commitHead(git) {
+  const head = git(["--no-replace-objects", "rev-parse", "--verify", "HEAD"]);
+  if (head.status !== 0 || !COMMIT_ID.test(head.stdout.trim())) {
+    throw new AutoError("git-failed", "git could not read HEAD", "check git status");
+  }
+  return head.stdout.trim();
+}
+
+async function closeItem(root, run, item, label, archive, deps) {
+  const state = closedState(root, archive, item.change, run);
+  if (!state) return stopWith(root, run, "failed", "commit-failed", deps.onEvent, "expected the closed archive of this item");
+  runBranch(deps.git, run);
+  clearPermissionRequests(root, run.id);
+  clearAlert(root, run.id);
   // The message the session recorded (E1.140), or the kind and the summary of the intent.
   const recorded = state.commit_message;
   const message = recorded?.subject
     ? ["-m", recorded.subject, ...(recorded.body ? ["-m", recorded.body] : [])]
-    : ["-m", `${KIND_TYPES[state.intent?.kind] || "chore"}: ${String(state.intent?.summary || archive.id).replace(/\s+/g, " ").trim()}`];
-  if (treeStatus(deps.git).length > 0) {
-    const added = deps.git(["add", "-A"]);
-    const committed = added.status === 0 ? deps.git(["commit", "-q", ...message]) : added;
-    if (committed.status !== 0) {
-      return { failed: (committed.stderr || committed.stdout).trim().split(/\r?\n/).slice(-5).join(" ") || "git commit failed" };
-    }
-    item.commit = deps.git(["rev-parse", "HEAD"]).stdout.trim();
+    : ["-m", `${KIND_TYPES[state.intent.kind]}: ${state.intent.summary.replace(/\s+/g, " ").trim()}`];
+  const added = deps.git(["add", "-A"]);
+  const committed = added.status === 0 ? deps.git(["commit", "-q", ...message]) : added;
+  if (committed.status !== 0) {
+    const detail = (committed.stderr || committed.stdout).trim().split(/\r?\n/).slice(-5).join(" ") || "git commit failed";
+    return stopWith(root, run, "failed", "commit-failed", deps.onEvent, detail);
   }
-  item.change = archive.id;
+  item.commit = commitHead(deps.git);
   item.status = "closed";
   item.closed_at = deps.now().toISOString();
-  return {};
-}
-
-async function closeItem(root, run, item, label, archive, deps) {
-  // A call the guard stopped, or an alert, in the turn that closed the change waits for nobody.
-  clearPermissionRequests(root, run.id);
-  clearAlert(root, run.id);
-  const outcome = await commitItem(root, run, item, archive, deps);
-  if (outcome.failed) return stopWith(root, run, "failed", "commit-failed", deps.onEvent, outcome.failed);
+  run.current += 1;
   await writeRun(root, run);
   deps.onEvent(`${label} closed: ${item.change} (${item.turns} turns, ${spent(run, item)})${item.commit ? `, commit ${item.commit.slice(0, 7)}` : ""}`);
   return null;
@@ -403,8 +422,8 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
   const optionTurns = new Set();
 
   if (message === null) {
-    const seen = await observe(root, deps.git);
-    const archive = seen.archived.find((entry) => entry.id === item.change) || (seen.open.length === 0 && seen.archived.length === 1 ? seen.archived[0] : null);
+    const { archive, conflict } = await observe(root, deps.git, item);
+    if (conflict) return stopWith(root, run, "failed", "several-changes", emit, conflict);
     if (archive) return closeItem(root, run, item, label, archive, deps);
     // A new session starts from the item's brief.
     message = item.session_id ? own(CONTINUE) : brief;
@@ -448,11 +467,8 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
     if (deps.host.countsTurnEnds === false) await countTurnEnd(turnsRoot(root));
 
     // The disk decides, whatever the turn said.
-    const seen = await observe(root, deps.git);
-    const touched = [...new Set([...seen.open, ...seen.archived.map((entry) => entry.id)])];
-    if (touched.length > 1) return stopWith(root, run, "failed", "several-changes", emit, touched.join(", "));
-    if (touched.length === 1) item.change = touched[0];
-    const archive = seen.archived[0];
+    const { archive, conflict } = await observe(root, deps.git, item);
+    if (conflict) return stopWith(root, run, "failed", "several-changes", emit, conflict);
     if (archive) return closeItem(root, run, item, label, archive, deps);
     const blocked = await blockOnPermission(root, run, item, deps, alert);
     if (blocked) return blocked;
@@ -576,8 +592,6 @@ async function drive(root, run, deps, firstMessage = null, approvals = []) {
     if (stopped) return stopped;
     message = null;
     approvals = [];
-    run.current += 1;
-    await writeRun(root, run);
   }
   run.status = "done";
   run.reason = null;
@@ -645,16 +659,22 @@ function refuseActive(run) {
   throw new AutoError("run-active", `the automatic run ${run.id} is ${run.status}: one run at a time per repository`, run.status === "running" ? `stop it with ospec auto stop --run ${run.id}` : `continue it with ospec auto resume --run ${run.id}, or stop it with ospec auto stop --run ${run.id}`);
 }
 
+function runBranch(git, run) {
+  const current = git(["branch", "--show-current"]);
+  if (current.status !== 0) throw new AutoError("git-failed", "git could not read the branch", "check git status");
+  const branch = current.stdout.trim();
+  if (!branch) throw new AutoError("detached-head", "HEAD is detached: the run commits each change on a branch", "switch to a branch first: git switch -c <type>/<name>");
+  if (run && branch !== run.branch) throw new AutoError("base-changed", "the branch differs from the run's", "return to the run's branch before resuming");
+  if (defaultBranches(git).includes(branch)) throw new AutoError("default-branch", `${branch} is the default branch: the run commits each change, and never there`, "create a branch for the run first: git switch -c <type>/<name>");
+  return branch;
+}
+
 async function startBase(root, deps) {
   const active = activeRun(root, deps.alive);
   if (active) refuseActive(active);
   const open = await openChanges(root);
   if (open.length > 0) throw new AutoError("open-change", `IDD change ${open.map((state) => state.change).join(", ")} is open: a run starts with none`, "close or abandon it first");
-  const current = deps.git(["branch", "--show-current"]);
-  if (current.status !== 0) throw new AutoError("git-failed", "git could not read the branch", "check git status");
-  const branch = current.stdout.trim();
-  if (!branch) throw new AutoError("detached-head", "HEAD is detached: the run commits each change on a branch", "switch to a branch first: git switch -c <type>/<name>");
-  if (defaultBranches(deps.git).includes(branch)) throw new AutoError("default-branch", `${branch} is the default branch: the run commits each change, and never there`, "create a branch for the run first: git switch -c <type>/<name>");
+  const branch = runBranch(deps.git);
   const refs = deps.git(["rev-parse", "HEAD", "HEAD^{tree}"]);
   const unborn = refs.status === 128 &&
     deps.git(["show-ref", "--verify", "--quiet", "refs/heads/" + branch]).status === 1 &&
@@ -720,6 +740,39 @@ async function startRun({ root, items, host, model = null, effort = null, turnId
   return drive(root, run, deps);
 }
 
+// Older conductors could die after saving closed but before moving current.
+// Check the commit that added the archive, not an earlier copy still in HEAD.
+async function reconcileCursor(root, run, git) {
+  const invalid = () => { throw new AutoError("run-invalid", `cannot confirm the cursor of run ${run.id}`, "inspect the run and its archived change before resuming"); };
+  const current = run.items[run.current];
+  const behind = current?.status === "closed";
+  const next = behind ? run.current + 1 : run.current;
+  for (const [i, item] of run.items.entries()) {
+    if (i < next) {
+      if (item.status !== "closed" || !item.change || !item.commit) invalid();
+    } else {
+      if (item.commit != null || item.closed_at != null) invalid();
+      if (i === next && !behind && item.status === "running") continue;
+      if (item.status !== "pending" || item.session_id != null || item.change != null || item.turns !== 0) invalid();
+    }
+  }
+  if (!behind && (current?.status === "running" || next === 0 || (current && run.status !== "running"))) return;
+  if (run.status !== "running" || run.block || run.reason || !Number.isSafeInteger(run.pid) || run.pid <= 0) invalid();
+  const item = run.items[next - 1];
+  if (typeof item.commit !== "string" || !COMMIT_ID.test(item.commit) || !CLOSE_TIME.test(item.closed_at)) invalid();
+  if (treeStatus(git).length) throw new AutoError("dirty-tree", "uncommitted paths prevent confirming the closed item");
+  if ((await openChanges(root)).length) throw new AutoError("open-change", "an open change prevents confirming the closed item");
+  if (commitHead(git) !== item.commit) throw new AutoError("base-changed", "HEAD is not the commit of the closed item", "check the run's branch and commit");
+  const added = git(["--no-replace-objects", "diff-tree", "--root", "--no-commit-id", "-r", "--no-renames", "--diff-filter=A", "--name-only", "-z", item.commit, "--", ARCHIVE_ROOT]);
+  if (added.status !== 0) invalid();
+  const states = added.stdout.split("\0").filter(file => file.endsWith(`/${STATE_FILE}`));
+  if (states.length !== 1) invalid();
+  const [file] = states;
+  const blob = git(["--no-replace-objects", "cat-file", "blob", `${item.commit}:${file}`]);
+  if (blob.status !== 0 || !closedState(root, file, item.change, run, blob.stdout)) invalid();
+  run.current = next;
+}
+
 /**
  * Continues a run that stopped, with the user's answer to its block when
  * given. At a permission block, `allow` approves exactly the calls it stopped
@@ -740,7 +793,10 @@ async function resumeRun({ root, id, answer, allow = false, maxTurns, maxCostUsd
   if (answer !== undefined || allow) {
     if (answer !== undefined && (typeof answer !== "string" || answer.trim() === "")) throw new AutoError("invalid-answer", "--answer is the user's answer: it cannot be empty");
     if (!item || item.status !== "running" || !item.session_id) throw new AutoError("invalid-answer", `item ${run.current + 1} of ${run.id} has no session to answer in`, `resume without ${allow ? "--allow" : "--answer"}`);
-  } else if (run.status === "blocked" && item?.change) {
+  }
+  runBranch(deps.git, run);
+  await reconcileCursor(root, run, deps.git);
+  if (answer === undefined && !allow && run.status === "blocked" && item?.change) {
     const step = deps.ospec(["next", "--change", item.change]).json?.next_step;
     if (step?.action === "resolve-gate") {
       throw new AutoError("still-blocked", `gate ${step.gate} of ${item.change} is still open: the run waits for the user's answer`, `answer with ospec auto resume --answer "<your answer>"${item.session_id && deps.host.resumeCommand ? `, or in the session: ${deps.host.resumeCommand(item.session_id)}` : ""}`);

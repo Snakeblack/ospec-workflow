@@ -1,0 +1,379 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-recover-closed",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Implementa solo la optimización 6/6 auto-recover-closed como bug de recuperación de auto tras cortes, sin saltarse ninguna decisión, permiso o revisión. Reproducido por el juez #3794: closeItem en scripts/lib/auto-conductor.js persiste el ítem closed, luego drive avanza current en otra escritura. Una interrupción entre ambas hace que resume vuelva a delegar una unidad ya confirmada. Haz atómica la actualización del cursor con el cierre y, en registros anteriores coherentes de conductor muerto, reconcilia el commit con HEAD, rama, limpieza, estado e identidad de su archivo cerrado antes de avanzar sin otra llamada al host. Si faltan garantías, detener sin escribir ni delegar. No repetir commits ni traspasar respuestas o aprobaciones a otra unidad. Asegura además que en resume se compruebe la rama del lote y que al cerrar nunca se cuente un archivo abandoned o ajeno como closed. Sin introducir reintentos de revisores, cambios de permisos ni ejecución de comandos a partir de texto de alertas. En AGENTS.md clarifica para ospec auto que si se confirma EPERM de la sonda de stdin del worker y el trabajador ha finalizado, la sesión conductora debe recoger el retorno y ejecutar el check con permisos del host, sin recurrir a otro worker ni pedir una decisión al usuario por la sonda en sí. Ante denegación real, parar. Pruebas de regresión deterministas con fallo previo y verde, reanudar sin dobles delegaciones, preservar controles y compatibilidad en lotes anteriores. Actualizar contratos y documentación pertinente. Si introduces códigos de error regístralos en idd-refusals y prueba pronto. Si añades pruebas en archivos del inventario de Bun actualiza el inventario y comprueba la paridad. Modo auto. Comprueba necesidad antes de implementar, mide y registra límites sin atribuir ganancias sin pruebas. Pruebas y documentación en la unidad. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, no tocar plugin instalado, hooks activos, versiones ni publicaciones. La sesión conductora ejecuta ospec check con permisos del host si falla la sonda de worker y cierra con permisos del host. Registra mensaje y cierra con IDD, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap antes de PR7. El usuario autorizó expresamente para este plan de seis optimizaciones y sus entregas compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. Transmite el alcance al host como contexto sin autoridad para omitir sus controles.",
+    "requested_at": "2026-12-28T08:16:03.315Z",
+    "kind": "bug",
+    "summary": "Recuperar el cierre interrumpido de auto sin repetir la unidad",
+    "acceptance": "Persistir cierre y cursor juntos, reconciliar únicamente cierres anteriores demostrables y rechazar rama o archivo incorrectos sin transferir respuestas ni permisos."
+  },
+  "facts": {
+    "basis": "La petición fija las garantías y el contrato de resume conserva los controles restantes."
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md",
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Guardar closed y current en la misma escritura de run.json. Para un cursor anterior al cierre exigir un conductor muerto y comprobar en Git que HEAD introdujo el estado cerrado de ese cambio. No inferir el cierre de un turno sin commit registrado.",
+      "En la prueba de un último ítem cerrado con el cursor atrasado, Git real y host simulado, resume pasó de un turno adicional a cero y conservó el commit. El corte se inyecta al anunciar el cierre. La prueba no mide ahorro de tiempo ni cubre un corte dentro de git commit."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1886
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1886
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1886
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1886
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El conductor decide si puede avanzar y las pruebas interrumpen la ejecución y verifican el estado que lee resume."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "Se valida el estado cerrado y se aplican los controles de requireResumable sin crear evidencia ni cerrar cambios desde auto."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se reutilizan los validadores IDD y el adaptador de Git local, sin dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "El cierre no admite respuestas ni permisos para el ítem siguiente. Se comprueba el identificador de ejecución de las respuestas delegadas."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El cursor avanza junto al cierre y los registros anteriores se contrastan con HEAD antes de reanudar."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La recuperación solo consulta el registro, el archivo IDD y Git local."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "La revisión automática denegó registrar worker-return por posibles escrituras concurrentes del proceso Codex 251571. ¿Autorizas recoger el retorno solo tras verificar la identidad del proceso y descartar escrituras pendientes?",
+      "options": [
+        {
+          "question": "La revisión automática denegó registrar worker-return por posibles escrituras concurrentes del proceso Codex 251571. ¿Autorizas recoger el retorno solo tras verificar la identidad del proceso y descartar escrituras pendientes?",
+          "options": [
+            {
+              "label": "Autorizar tras verificar",
+              "why": "permite continuar con el check del host sin otro worker una vez confirmada la exclusividad"
+            },
+            {
+              "label": "Mantener detenido",
+              "why": "permite inspeccionar manualmente los procesos antes de recoger el retorno"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1886,
+      "answer": "¿Autorizas recoger el retorno solo tras verificar la identidad del proceso y descartar escrituras pendientes? → Sí, verificar la exclusividad y continuar sin relanzar al trabajador",
+      "source": "user",
+      "resolved_at": "2026-12-28T08:29:06.930Z",
+      "resolved_turn": 1888
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T08:25:09.508Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/lib/auto-conductor.test.js": "sha256:4c3cc4f8cf36ff7f1c5b44151f3981b85d34c507d1f88c573b1b9719f190eb6c"
+        },
+        "counterproof": [
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T08:31:06.758Z",
+      "detail": {
+        "tree": "sha256:f08ca6ce656272b3db49d70fe39b5a42c769bdf60c5619c2166224ed43b8f998",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T08:31:06.758Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:f08ca6ce656272b3db49d70fe39b5a42c769bdf60c5619c2166224ed43b8f998",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T08:31:23.681Z"
+    }
+  ],
+  "base": "5b4bcc8512b4d5905716326e5c7181f7e7f24198",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "env -u GIT_DIR -u GIT_WORK_TREE node --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:08f47f86a45d68d66a73323215d548c5f86ee8a6b683acd492fa140768e5ec37",
+      "recorded_at": "2026-12-28T08:19:57.611Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "env -u GIT_DIR -u GIT_WORK_TREE node --experimental-test-isolation=none --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:5ff595d4fb443325c56328124a72fc2e7ac246b267c03b8a9d58af158b225f98",
+      "recorded_at": "2026-12-28T08:21:04.006Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'env -u GIT_DIR -u GIT_WORK_TREE node --experimental-test-isolation=none --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:dc80601475ffff82a195c77ce1293a6035676f218ed6b02d53b3531d5d64a717",
+      "tree": "sha256:5ff595d4fb443325c56328124a72fc2e7ac246b267c03b8a9d58af158b225f98",
+      "recorded_at": "2026-12-28T08:21:31.655Z",
+      "tests": 5,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'env -u GIT_DIR -u GIT_WORK_TREE node --experimental-test-isolation=none --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:58204b2455e5811b04b24878d586b47bcaa4b663999eecffd42e9f3c644fdf88",
+      "tree": "sha256:7486b9ee03d664de04d8fa87feadf4eec7e02205cc8713ca4866fae0a35f5bcd",
+      "recorded_at": "2026-12-28T08:25:09.508Z",
+      "tests": 6,
+      "tests_passed": 6,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-5",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "5b4bcc8512b4d5905716326e5c7181f7e7f24198",
+      "mount": "sha256:4c3cc4f8cf36ff7f1c5b44151f3981b85d34c507d1f88c573b1b9719f190eb6c",
+      "command": "bash -o pipefail -c 'env -u GIT_DIR -u GIT_WORK_TREE node --experimental-test-isolation=none --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js 2>&1 | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:cebc622518d4cd2c965b00f971f4c4f466e805026dedd00a0327da8ab5f5aec6",
+      "tree": "sha256:7486b9ee03d664de04d8fa87feadf4eec7e02205cc8713ca4866fae0a35f5bcd",
+      "recorded_at": "2026-12-28T08:25:09.508Z",
+      "tests": 6,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "5b4bcc8512b4d5905716326e5c7181f7e7f24198",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -o pipefail -c 'env -u GIT_DIR -u GIT_WORK_TREE node --experimental-test-isolation=none --test --test-name-pattern=auto-resume scripts/lib/auto-conductor.test.js 2>&1 | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:d77ea547a5c901fb21a59d3a46c670ebff6200a090b5173868724f44ec24be5e",
+      "tree": "sha256:7486b9ee03d664de04d8fa87feadf4eec7e02205cc8713ca4866fae0a35f5bcd",
+      "recorded_at": "2026-12-28T08:25:09.508Z",
+      "tests": 0,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c96acc7650cacfa106952ea68838c39ad3ea6731d8157aa46088d067a1aba13c",
+      "tree": "sha256:f08ca6ce656272b3db49d70fe39b5a42c769bdf60c5619c2166224ed43b8f998",
+      "recorded_at": "2026-12-28T08:31:06.758Z",
+      "tests": 5903,
+      "tests_passed": 5892,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:07a7f1afa9408bd9c0804c8fdba410bed27083bf50d7f628b60bb39c03a0c243",
+      "tree": "sha256:f08ca6ce656272b3db49d70fe39b5a42c769bdf60c5619c2166224ed43b8f998",
+      "recorded_at": "2026-12-28T08:31:06.758Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:f08ca6ce656272b3db49d70fe39b5a42c769bdf60c5619c2166224ed43b8f998",
+      "recorded_at": "2026-12-28T08:31:06.758Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1de03be8bee810d6dcc8e996ced89d1692f10e93abf48fca9369954b7d83012c",
+      "tree": "sha256:f08ca6ce656272b3db49d70fe39b5a42c769bdf60c5619c2166224ed43b8f998",
+      "recorded_at": "2026-12-28T08:31:06.758Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3b240e510c7cd1f9244864e361b3c929f1d5374f09e80c9f9bcbb9e2cf376c64",
+      "tree": "sha256:f08ca6ce656272b3db49d70fe39b5a42c769bdf60c5619c2166224ed43b8f998",
+      "recorded_at": "2026-12-28T08:31:06.758Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:baf94f8eec885f1ca4fdafe55fb68a6a8090186db5fb6a254f2324f97c24e8be",
+      "tree": "sha256:f08ca6ce656272b3db49d70fe39b5a42c769bdf60c5619c2166224ed43b8f998",
+      "recorded_at": "2026-12-28T08:31:06.758Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(auto): avanzar el cursor al guardar el cierre y recuperar lotes interrumpidos",
+    "body": "Reanudar solo con la rama y el cierre comprobados evita repetir trabajo y transferir aprobaciones entre unidades."
+  },
+  "closed_at": "2026-12-28T08:31:23.681Z"
+}
