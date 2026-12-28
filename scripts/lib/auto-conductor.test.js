@@ -178,7 +178,7 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts w
 function recoveryProject(t, unborn = false) {
   const root = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "ospec-recovery-"));
   t.after(() => fs.rmSync(root, { recursive: true }));
-  const invoke = args => spawnSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const invoke = (args, env) => spawnSync("git", args, { cwd: root, env: { ...process.env, ...env }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const git = (...args) => {
     const result = invoke(args);
     assert.equal(result.status, 0, result.stderr);
@@ -196,10 +196,117 @@ function recoveryProject(t, unborn = false) {
     const checks = recordRuns(open, [{ purpose: "checks", command: "test", exit_code: 0, tree, output_sha256: tree, recorded_at: recordedAt }]);
     const ready = settleChecks(checks.state, { tree, runIds: checks.ids, recordedAt });
     const { state } = require("./idd-close.js").closeChange(ready.state, { closedAt: recordedAt });
-    writeFile(root, `idd/archive/2026-01-02-${change}/state.yaml`, serializeState({ ...state, ...overrides }));
+    const archive = `idd/archive/2026-01-02-${change}/state.yaml`;
+    writeFile(root, archive, serializeState({ ...state, ...overrides }));
+    const { id: run, current: item } = selectRun(root);
+    const parent = invoke(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim() || null;
+    const candidate = require("./idd-workspace.js").snapshotTree(root, { state: true });
+    writeFile(root, `.ospec/auto/${run}/close-${item}.json`, JSON.stringify({ run, item, parent, archive, tree: candidate }));
   };
   return { root, git, archive, runtime: host => ({ ...deps(host), git: invoke }) };
 }
+
+function closeInRun(root, git, scoped = false) {
+  const cli = (...args) => {
+    const result = spawnSync(process.execPath, [require.resolve("../ospec.js"), ...args, "--json"],
+      { cwd: root, env: SESSION_ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    return JSON.parse(result.stdout);
+  };
+  writeFile(root, "idd/config.yaml", "checks:\n  test: node -e 0\n" + (scoped ? '  e2e:\n    run: node -e 0\n    paths: ["src/**"]\n' : ""));
+  git("add", "idd/config.yaml");
+  git("commit", "-qm", "checks");
+  return (again = false) => {
+    if (again) return cli("close", "--change", "first").checks_cover;
+    cli(...OPEN_DOCS("first", "Primera"));
+    writeFile(root, "guide.md", "ok");
+    return cli("check", "--change", "first", "--close").close.checks_cover;
+  };
+}
+
+test("[REQ-idd-031] cierre verificado: rechaza cambios posteriores sin tocar el índice ni el trabajo", async t => {
+  for (const file of ["later.txt", "guide.md"]) {
+    const { root, git, runtime } = recoveryProject(t);
+    const close = closeInRun(root, git);
+    const parent = git("rev-parse", "HEAD");
+    let index;
+    const host = scriptedHost([() => {
+      assert.ok(close().tree);
+      writeFile(root, file, "staged");
+      git("add", file);
+      index = git("write-tree");
+      writeFile(root, file, "later");
+      assert.equal(close(true).covered, false);
+    }]);
+    const run = await startRun({ root, items: ["Primera"], host: "claude", deps: runtime(host) });
+    assert.deepEqual([run.status, run.reason], ["failed", "commit-failed"]);
+    assert.equal(git("rev-parse", "HEAD"), parent);
+    assert.equal(git("write-tree"), index);
+    assert.equal(fs.readFileSync(path.join(root, file), "utf8"), "later");
+  }
+});
+
+test("[REQ-idd-031] cierre verificado: conserva identidad sin atribuir pruebas omitidas y excluye recibos", async t => {
+  for (const scoped of [false, true]) {
+    const { root, git, runtime } = recoveryProject(t);
+    const close = closeInRun(root, git, scoped);
+    let expected;
+    const host = scriptedHost([() => {
+      const cover = close();
+      assert.equal(cover.covered, !scoped);
+      if (scoped) assert.equal(cover.tree, undefined);
+      expected = cover.tree || require("./idd-workspace.js").snapshotTree(root, { state: true });
+      writeFile(root, ".ospec/review-receipts/late", "local");
+    }]);
+    const run = await startRun({ root, items: ["Primera"], host: "claude", deps: runtime(host) });
+    assert.equal(run.status, "done", run.detail);
+    assert.equal(git("rev-parse", "HEAD^{tree}").trim(), expected);
+    assert.equal(git("status", "--porcelain"), "");
+  }
+});
+
+test("[REQ-idd-031] cierre verificado: falla sin identidad válida del lote y del archivo", async t => {
+  for (const fields of [null, { item: 1 }, { run: "otro" }, { archive: "other" }, { tree: "HEAD" }]) {
+    const { root, git, runtime, archive } = recoveryProject(t);
+    const host = scriptedHost([() => {
+      archive("first", "Primera");
+      const file = path.join(runDir(root, selectRun(root).id), "close-0.json");
+      if (!fields) fs.unlinkSync(file);
+      else fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file)), ...fields }));
+    }]);
+    const run = await startRun({ root, items: ["Primera"], host: "claude", deps: runtime(host) });
+    assert.equal(run.reason, "commit-failed");
+    assert.equal(git("log", "--format=%s").trim(), "base");
+  }
+});
+
+test("[REQ-idd-031] cierre verificado: el hook y las ediciones concurrentes no sustituyen el árbol", async t => {
+  for (const hook of [true, false]) {
+    const { root, git, runtime, archive } = recoveryProject(t);
+    const host = scriptedHost([() => archive("first", "Primera")]);
+    const driver = runtime(host);
+    const invoke = driver.git;
+    let index = git("write-tree");
+    if (hook) {
+      fs.writeFileSync(path.join(root, ".git/hooks/pre-commit"), "#!/bin/sh\necho later > extra\ngit add extra\n", { mode: 0o755 });
+    } else {
+      driver.git = (args, env) => {
+        if (args[0] === "commit") {
+          writeFile(root, "extra", "later");
+          git("add", "extra");
+          index = git("write-tree");
+          fs.unlinkSync(path.join(root, "extra"));
+        }
+        return invoke(args, env);
+      };
+    }
+    const run = await startRun({ root, items: ["Primera"], host: "claude", deps: driver });
+    assert.equal(run.reason, "commit-failed");
+    assert.equal(git("log", "--format=%s").trim(), "base");
+    assert.equal(git("write-tree"), index);
+    if (hook) assert.equal(fs.readFileSync(path.join(root, "extra"), "utf8").trim(), "later");
+  }
+});
 
 // Interrumpir justo al anunciar el cierre, antes de que drive siga con la cola.
 async function interrupted(t, items = ["Primera"]) {
@@ -214,17 +321,24 @@ async function interrupted(t, items = ["Primera"]) {
   return { root, git, run, file, save, resume, archive };
 }
 
-// El corte ocurre dentro del adaptador, antes de devolver el éxito de Git.
+// Corte tras publicar. Los casos con otro resultado simulan el conductor anterior.
 async function afterCommit(t, { unborn, items = ["Primera"], beforeCommit } = {}) {
   const { root, git, archive, runtime } = recoveryProject(t, unborn);
   const host = scriptedHost([() => archive("first", "Primera")]);
   const driver = runtime(host);
   const invoke = driver.git;
-  driver.git = args => {
-    if (args[0] !== "commit") return invoke(args);
-    beforeCommit?.({ root, git, archive });
-    git(...args);
-    throw new Error("corte tras commit");
+  let published = false;
+  driver.git = (args, env) => {
+    if (published) throw new Error("corte tras commit");
+    if (beforeCommit && args[0] === "commit") {
+      git("add", "-A");
+      beforeCommit({ root, git, archive });
+      git(...args);
+      throw new Error("corte tras commit");
+    }
+    const result = invoke(args, env);
+    published = args[0] === "update-ref" && result.status === 0;
+    return result;
   };
   await assert.rejects(startRun({ root, items, host: "claude", deps: driver }), /corte tras commit/);
   const run = selectRun(root);
@@ -310,32 +424,40 @@ test("[REQ-idd-031] auto-resume exige intención íntegra y el archivo cerrado e
   assert.equal(host.prompts.length, 0);
 });
 
-test("[REQ-idd-031] auto-resume conserva el índice si el commit quedó sin confirmar", async t => {
+for (const moved of [false, true]) test(`[REQ-idd-031] auto-resume conserva el índice tras un corte ${moved ? "después" : "antes"} de mover la rama`, async t => {
   const { root, archive, runtime, git } = recoveryProject(t);
   const host = scriptedHost([() => archive("first", "Primera")]);
   const driver = runtime(host);
   const invoke = driver.git;
   const parent = git("rev-parse", "HEAD").trim();
-  driver.git = args => args[0] === "commit" ? { status: null, stderr: "interrupted" } : invoke(args);
+  const index = git("write-tree");
+  driver.git = (args, env) => {
+    if (args[0] !== "update-ref") return invoke(args, env);
+    if (moved) git(...args);
+    return { status: null, stderr: "interrupted" };
+  };
   await assert.rejects(startRun({ root, items: ["Primera"], host: "claude", deps: driver }), { code: "git-failed" });
   const run = selectRun(root);
-  const tree = git("write-tree").trim();
+  const tree = require("./idd-workspace.js").snapshotTree(root, { state: true });
   assert.deepEqual(run.items[0].committing, { branch: "feat/run", parent, tree, archive: "idd/archive/2026-01-02-first/state.yaml" });
   await assert.rejects(resumeRun({ root, deps: { ...runtime(host), alive: () => false } }), { code: "dirty-tree" });
   assert.deepEqual(selectRun(root), run);
-  assert.equal(git("rev-parse", "HEAD").trim(), parent);
-  assert.equal(git("write-tree").trim(), tree);
+  assert.equal(git("rev-parse", moved ? "HEAD^" : "HEAD").trim(), parent);
+  if (moved) assert.equal(git("rev-parse", "HEAD^{tree}").trim(), tree);
+  assert.equal(git("write-tree"), index);
   assert.equal(host.prompts.length, 1);
 });
 
-test("[REQ-idd-031] auto-resume reintenta un rechazo confirmado sin repetir el turno", async t => {
+for (const step of ["commit", "update-ref"]) test(`[REQ-idd-031] auto-resume reintenta un rechazo de ${step} sin repetir el turno`, async t => {
   const { root, archive, runtime, git } = recoveryProject(t);
   const host = scriptedHost([() => archive("first", "Primera")]);
   const driver = runtime(host);
   const invoke = driver.git;
-  driver.git = args => args[0] === "commit" ? { status: 1, stderr: "rejected" } : invoke(args);
+  const index = git("write-tree");
+  driver.git = (args, env) => args[0] === step ? { status: 1, stderr: "rejected" } : invoke(args, env);
   const run = await startRun({ root, items: ["Primera"], host: "claude", deps: driver });
   assert.deepEqual([run.status, run.reason], ["failed", "commit-failed"]);
+  assert.equal(git("write-tree"), index);
   const done = await resumeRun({ root, deps: runtime(host) });
   assert.equal(done.status, "done");
   assert.equal(host.prompts.length, 1);

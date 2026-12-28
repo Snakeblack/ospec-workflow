@@ -126,7 +126,7 @@ const { blockHints, blockQuestions, resumeRun, spent, startRun, stopRun } = requ
 const { createHost } = require("./lib/auto-hosts.js");
 const { SESSION_ENV, visible } = require("./lib/auto-permission.js");
 const { executionMode } = require("./lib/auto-queue.js");
-const { AutoError, activeRun, recordAlert, selectRun, runIsRunning } = require("./lib/auto-run.js");
+const { AutoError, activeRun, recordAlert, saveCloseTree, selectRun, runIsRunning } = require("./lib/auto-run.js");
 const { IddStoreError, changeDir, listChanges, mutateChange, readChange, renderLivingDoc, serializeState } = require("./lib/idd-store.js");
 const { withFileLock } = require("./lib/ospec-state.js");
 const {
@@ -1642,7 +1642,18 @@ async function close(root, values) {
     };
   });
   // The lock file is no part of the tree close leaves: it is read once released.
-  result.checks_cover = checksCover(cover.state, { verified: cover.verified, wrote: cover.wrote, tree: () => snapshotTree(root, { state: true }) });
+  const run = cover.verified && owningRun(root, result.change);
+  const parent = run && readHead(root);
+  let attempted = false;
+  const tree = () => {
+    attempted = true;
+    return snapshotTree(root, { state: true });
+  };
+  result.checks_cover = checksCover(cover.state, { ...cover, tree });
+  // Un check omitido impide acreditar cobertura pero el cierre sí comparó la evidencia.
+  if (run && run.items[run.current].status === "running" && (!attempted || result.checks_cover.tree)) {
+    await saveCloseTree(root, run, result.archive.destination + "/" + STATE_FILE, parent, result.checks_cover.tree || tree());
+  }
   return result;
 }
 

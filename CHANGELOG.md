@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.241.2] - 2026-12-28
+
+### Fixed
+- `ospec auto` compara el árbol que dejó el cierre con el candidato al commit. Si otro proceso o un hook cambia el contenido, se detiene sin incorporar archivos ajenos. El registro local del árbol permite distinguir la identidad del cierre de la cobertura de las pruebas (auto-verify-close-tree).
+
+**Verificación directa**: `node scripts/check.js` (5904 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.241.1] - 2026-12-28
 
 ### Fixed
