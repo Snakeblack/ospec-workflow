@@ -1,0 +1,236 @@
+{
+  "schema": "idd-state/v1",
+  "change": "bun-start-inventory",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Solo bun-start-inventory, corregir inventario de pruebas del cambio previo, vincula obligatoriamente con bin/ospec record completes --change bun-start-inventory --of auto-start-evidence antes de cerrar. La PR #758 falló exclusivamente por recuento 4 en scripts/bun-tests.js para ci/reuse-validation. La prueba nueva de auto-start-evidence hace 5.",
+    "requested_at": "2026-12-28T07:23:06.206Z",
+    "kind": "bug",
+    "summary": "Corregir el recuento de ci/reuse-validation en la guardia de Bun",
+    "acceptance": "La selección completa coincide en Node 22 y Bun 1.5.0 con las variables de GitHub Actions simuladas."
+  },
+  "facts": {
+    "basis": "El archivo contiene cinco casos y el inventario exige cuatro. Se conserva la guardia existente."
+  },
+  "plan": {
+    "paths": [
+      "scripts/bun-tests.js",
+      "scripts/bun-tests.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Actualizar solo ci/reuse-validation de 4 a 5. Reproducir antes y después con el reporter scripts/bun-tests.js sobre select([]), Node 22 de mise, Bun 1.5.0, TMPDIR=/var/tmp y GITHUB_ACTIONS=true CI=true GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=sample/project GITHUB_RUN_ID=123 GITHUB_SHA=abc. Conservar controles y exclusiones Git sin añadir pruebas. Registrar casos y archivos sin inferir rendimiento. Quedan 42 líneas incluido change.md.",
+      "La ampliación aprobada incorpora una regresión local con Bun disponible, sin duplicar la cifra. La entrega indivisible admite hasta 450 líneas con size:exception."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1878
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1878
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1878
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Cómo resolver la clasificación bug que exige una prueba en el diff cuando solo se autorizó el inventario?",
+      "options": [
+        {
+          "question": "¿Cómo resolver la clasificación bug que exige una prueba en el diff cuando solo se autorizó el inventario?",
+          "options": [
+            {
+              "label": "Replantear como refactor",
+              "why": "tramitar el abandono del registro actual y una unidad sustituta para conservar el alcance sin duplicar la guardia."
+            },
+            {
+              "label": "Ampliar el alcance",
+              "why": "permitir una prueba de regresión específica del inventario que detecte el desfase en la base y mantener el cambio actual."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1878,
+      "answer": "¿Cómo resolver la clasificación bug que exige una prueba en el diff cuando solo se autorizó el inventario? → Ampliar el alcance con una prueba de regresión local que detecte el desfase antes de la CI y mantener el cambio actual (recomendado)",
+      "source": "user",
+      "resolved_at": "2026-12-28T07:27:44.208Z",
+      "resolved_turn": 1880
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T07:28:15.825Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/bun-tests.test.js": "sha256:4509d34f354e9a8b2c2326e94e0dacbe2763726153438ca8fa98c90cf97187d3"
+        },
+        "counterproof": [
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T07:30:08.742Z",
+      "detail": {
+        "tree": "sha256:95090610bc19c4b18927f37bb6563c36038ae82eca03be2d7df8076f745deffa",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T07:30:14.469Z"
+    }
+  ],
+  "base": "8ab46e45d74a67d0339e5c26c6784c8c0c0d2ce6",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "env PATH=\"$HOME/.local/share/mise/installs/node/22/bin:$PATH\" GITHUB_ACTIONS=true CI=true GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=sample/project GITHUB_RUN_ID=123 GITHUB_SHA=abc node --test --test-reporter=./scripts/bun-tests.js $(node -p \"require(\\\"./scripts/bun-tests.js\\\").select([]).join(\\\" \\\")\")",
+      "exit_code": 1,
+      "output_sha256": "sha256:f58aab36460fa3af42e914a0c1f9d0d2430b47c211a9df4ecd20e27549cca273",
+      "tree": "sha256:6ae67a993bb0a52cc0ead2f2bdfe265b2b24a8e80a12434f7130576c02bf4ff2",
+      "recorded_at": "2026-12-28T07:25:58.631Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "env PATH=\"$HOME/.local/share/mise/installs/node/22/bin:$PATH\" GITHUB_ACTIONS=true CI=true GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=sample/project GITHUB_RUN_ID=123 GITHUB_SHA=abc node --test --test-reporter=./scripts/bun-tests.js $(node -p \"require(\\\"./scripts/bun-tests.js\\\").select([]).join(\\\" \\\")\")",
+      "exit_code": 0,
+      "output_sha256": "sha256:01ac0bfbbc42dca83511baff9a4805e795c8a1684f45564439e6521c73db6001",
+      "tree": "sha256:019b9a94460f498baa46c17f867afa7bb3d97c2ee9ac3475f3e752758c23d667",
+      "recorded_at": "2026-12-28T07:26:12.938Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:6a244ddd008d3cd871a46f95701a2be07973628b5b312e0b63041ec23c2df757",
+      "tree": "sha256:e378194a0a07ab5dc52c4c940eca6525a2398794e9a8e203c435ef28e04d6dcd",
+      "recorded_at": "2026-12-28T07:28:08.534Z",
+      "tests_passed": 8,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:565a20b12eeb92bfc3ccb2fd2cfe3725b9f7bc280e45cbcdabd2859caf52d6ba",
+      "tree": "sha256:fce6431942960a9f9b69ef61db4e8ee5990e957a6aeb098749335c24973bb581",
+      "recorded_at": "2026-12-28T07:28:15.825Z",
+      "tests": 9,
+      "tests_passed": 9,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-5",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "8ab46e45d74a67d0339e5c26c6784c8c0c0d2ce6",
+      "mount": "sha256:4509d34f354e9a8b2c2326e94e0dacbe2763726153438ca8fa98c90cf97187d3",
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:29f58f6d0904592d7da40f53c4fc084368f45538ae80b3393b442490e7bb9efe",
+      "tree": "sha256:fce6431942960a9f9b69ef61db4e8ee5990e957a6aeb098749335c24973bb581",
+      "recorded_at": "2026-12-28T07:28:15.825Z",
+      "tests_passed": 8,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "8ab46e45d74a67d0339e5c26c6784c8c0c0d2ce6",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/bun-tests.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c40fc4c77a6fc8c280579bf37d4dea3d757832da5d005ad0bbdc350ecf13effc",
+      "tree": "sha256:fce6431942960a9f9b69ef61db4e8ee5990e957a6aeb098749335c24973bb581",
+      "recorded_at": "2026-12-28T07:28:15.825Z",
+      "tests": 8,
+      "tests_passed": 8,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:427cc08c010ac2fecd7f33f4f7f4ceea5e1eee9723dab3994ffdcb47525d30a6",
+      "tree": "sha256:95090610bc19c4b18927f37bb6563c36038ae82eca03be2d7df8076f745deffa",
+      "recorded_at": "2026-12-28T07:30:08.742Z",
+      "tests": 5897,
+      "tests_passed": 5886,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(ci): actualizar el recuento de reuse-validation en Bun",
+    "body": "La validación de inicio añadió un quinto caso. Ajustar el inventario a cinco para que la guardia compare la selección completa con Node."
+  },
+  "completes": "auto-start-evidence",
+  "closed_at": "2026-12-28T07:30:14.469Z"
+}
