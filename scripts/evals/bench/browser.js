@@ -155,17 +155,19 @@ function createPage(connection, sessionId, baseUrl, { loadTimeoutMs = LOAD_TIMEO
     }
   });
 
-  function loaded() {
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { stop(); reject(new Error("the page did not finish loading")); }, loadTimeoutMs);
-      const stop = connection.on((message) => {
-        if (message.sessionId === sessionId && message.method === "Page.loadEventFired") {
-          clearTimeout(timer);
-          stop();
-          resolve();
-        }
-      });
+  async function navigate(method, params) {
+    const load = Promise.withResolvers();
+    const stop = connection.on((message) => {
+      if (message.sessionId === sessionId && message.method === "Page.loadEventFired") load.resolve();
     });
+    const deadline = Promise.withResolvers();
+    const timer = setTimeout(() => deadline.reject(new Error("the page did not finish loading")), loadTimeoutMs);
+    try {
+      await Promise.race([Promise.all([load.promise, send(method, params)]), deadline.promise]);
+    } finally {
+      clearTimeout(timer);
+      stop();
+    }
   }
 
   async function evaluate(fn, ...args) {
@@ -204,10 +206,10 @@ function createPage(connection, sessionId, baseUrl, { loadTimeoutMs = LOAD_TIMEO
     evaluate,
     /** Opens `relative` (default index.html) of the served workspace, with an optional hash. */
     async open(relative = "index.html") {
-      await Promise.all([loaded(), send("Page.navigate", { url: new URL(relative, baseUrl).href })]);
+      await navigate("Page.navigate", { url: new URL(relative, baseUrl).href });
     },
     async reload() {
-      await Promise.all([loaded(), send("Page.reload", {})]);
+      await navigate("Page.reload", {});
     },
     async click(selector, index = 0) {
       const { x, y } = await centerOf(selector, index);
