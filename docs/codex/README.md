@@ -46,7 +46,9 @@ Si falla la consulta, supera los 30 segundos o el catálogo carece de opciones u
 
 Agrupa las comprobaciones de lectura que requieran los mismos permisos. Por ejemplo, si falla el catálogo, consulta juntas la versión de la CLI y el estado de la sesión. Pide permiso para ejecutar la orden a través del host. Ese permiso solo autoriza la ejecución. Si el usuario ya tomó una decisión y siguen vigentes su alcance y sus condiciones, evita preguntársela otra vez. Mantén todos los controles obligatorios y nunca uses un permiso como respuesta a un gate.
 
-Los roles necesitan acceso al proveedor del modelo. Si la sesión restringe la red, pide al host permiso para esa ejecución antes de iniciar el rol y respeta su decisión. No eludas la política de red. El proceso termina al alcanzar diez minutos. Una denegación, un fallo o un tiempo agotado dejan el rol bloqueado y no cuentan como evidencia de revisión.
+Los roles necesitan acceso al proveedor del modelo. Si la sesión restringe la red, pide al host permiso para esa ejecución antes de iniciar el rol y respeta su decisión. No eludas la política de red. Una denegación, una cancelación, un fallo o una revisión incompleta no aportan evidencia. No reintentes la revisión.
+
+El lanzador no fija un plazo para la ejecución de ningún rol de Codex. Las sondas y el catálogo conservan sus propios límites. En `ospec auto` se mantiene el límite predeterminado de 240 minutos por turno.
 
 En Linux, si la sesión ya está aislada, solicita al host la ejecución autorizada de `bin/ospec-agent` antes de lanzar el primer rol. El lanzador prueba el sandbox de solo lectura con `codex sandbox` y `/bin/true`, sin enviar la tarea al modelo. Si la prueba falla, el rol no arranca. Conserva siempre el aislamiento propio del rol. El explorador puede consultar archivos mediante comandos de lectura, sin editar ni ejecutar el código del proyecto o sus pruebas.
 

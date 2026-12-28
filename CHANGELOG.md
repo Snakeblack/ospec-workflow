@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Evitar que el lanzador de Codex interrumpa los roles a los diez minutos (role-execution-timeout)
+
 ## [2.237.0] - 2026-12-28
 
 ### Added
