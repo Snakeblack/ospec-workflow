@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.238.0] - 2026-12-28
+
+### Added
+- En Linux x64, el CLI de desarrollo `bin/ospec` prefiere Bun 1.5.0 para `status`, `next`, `team` y `auto status`. Elige Node antes de ejecutar cuando Bun no es compatible o falta. Los errores se devuelven sin repetir el comando. Se mantiene el lanzador autocontenido del plugin (bun-read-commands).
+
+**Verificación directa**: `node scripts/check.js` (5875 tests pasando, 0 fallos y 11 omitidos) y paridad de las consultas con Bun y Node.
+
 ## [2.237.1] - 2026-12-28
 
 ### Changed

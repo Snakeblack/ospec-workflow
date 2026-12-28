@@ -26,6 +26,24 @@ development) with the `ospec` CLI, and SDD stays available on request.
 - Use SDD (`/sdd-new`) only when you want the proposal, specs and design written
   and approved before any code.
 
+### Local CLI
+
+On Linux x64, the development launcher `bin/ospec` prefers Bun 1.5.0 on
+`PATH` for commands beginning with `status`, `next`, `team` or `auto status`.
+It disables automatic installs, Bun configuration, `BUN_OPTIONS` and dotenv
+loading, then runs the CLI in your working directory. Other invocations,
+platforms and failed or mismatched version probes use Node. A failed
+command runs only once. The verified plugin keeps its bundled Node launcher.
+
+With one open change and an active automatic run on Linux x64, median
+times in milliseconds for `node scripts/ospec.js` (Node 26.15.1) and
+`bin/ospec` (including selection) were 61.3 and 48.2 for `status`, 205.3
+and 161.2 for `next`, 60.5 and 45.7 for `team`, and 59.7 and 44.9 for
+`auto status`. To repeat, use `TMPDIR=/var/tmp` and `--json`, warm each
+once, alternate order over 12 pairs and compare both output streams and
+exit codes. These local timings depend on project state and cover only
+those queries.
+
 ## Tests
 
 Use the same local gate as CI (`ospec check` runs it):
