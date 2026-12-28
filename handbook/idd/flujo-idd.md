@@ -181,6 +181,8 @@ ospec auto start --host codex --item "Rechaza las páginas negativas" --item "Do
 - **Le da una vía de aviso:** ante un problema de la tarea o del entorno que no puede resolver, como una credencial, una herramienta o un fichero que falta, o un check que falla por algo ajeno al cambio, la sesión ejecuta `ospec auto alert --reason "<problema>"` y termina el turno. La ejecución para en esa petición como `blocked at alert` con el motivo, antes o después de abrir el cambio. Si en el mismo turno el guard paró una orden, para en `permission` con el motivo como causa; si el turno cierra el cambio, el aviso se descarta.
 - **Para** como `blocked` en un gate que solo respondes tú, `paused` si se agota la cuota del host y `failed` ante dos errores seguidos del host, un corte sin avance incluido, 30 turnos de una petición, dos turnos sin avance, un commit rechazado o el tope de gasto, si pusiste uno. Nunca salta a la petición siguiente. Tras dos turnos sin avance muestra los últimos 300 caracteres de la última respuesta del modelo en una línea `last reply:`.
 
+**Avance en archivos nuevos.** Si editas un archivo del plan que Git aún no sigue, el conductor detecta el cambio de contenido aunque el tamaño siga igual. Solo lee archivos regulares sin enlaces que Git muestra como nuevos. Por comparación examina hasta 128 archivos de 1 MiB cada uno, con un máximo total de 8 MiB. Si la lectura queda incompleta, un turno interrumpido cuenta como error del host.
+
 | Orden | Qué hace |
 | --- | --- |
 | `ospec auto status` | Muestra la última ejecución, cada petición y su bloqueo, con las opciones de cada pregunta, la recomendada primero |

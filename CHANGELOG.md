@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Rechazar baterías iniciales vacías en ospec auto (auto-empty-check)
+- Detectar avances en archivos nuevos del plan durante auto (auto-untracked-progress)
 
 ## [2.241.5] - 2026-12-28
 

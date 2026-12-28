@@ -929,6 +929,92 @@ test("[REQ-idd-031] a spent quota pauses the run; host errors, the turn limit an
   assert.deepEqual([raised.status, raised.limits.max_turns], ["done", 3]);
 });
 
+// El nombre y el tamaño no cambian entre turnos. Solo varían los bytes.
+async function newFileTurns(t, { cut = false, file = "docs/guía nueva.md", extra = [], prepare, edit } = {}) {
+  const { root } = runProject(t);
+  const events = [];
+  const write = text => writeFile(root, file, text);
+  const turn = text => () => {
+    if (edit) edit(root, text);
+    else write(text);
+    if (cut) return { is_error: true, timed_out: true, error: "timeout" };
+  };
+  const host = scriptedHost([
+    () => {
+      session(root, ...OPEN_DOCS("guide", "Update the guide."), "--path", file, ...extra.flatMap(name => ["--path", name]));
+      if (prepare) prepare(root, file);
+      else write("aaa");
+    },
+    turn("bbb"), turn("ccc"), () => ({ quota_exhausted: true }),
+  ]);
+  const run = await startRun({ root, items: ["guide"], host: "claude",
+    deps: { ...deps(host, events), ospec: () => ({ json: {} }) } });
+  return [run.status, run.reason, host.prompts.length, events.filter(line => line.includes("cut off with progress")).length];
+}
+
+test("[REQ-idd-031] archivo nuevo del plan progresa con ediciones de igual tamaño incluso en cortes", async t => {
+  for (const cut of [false, true]) {
+    assert.deepEqual(await newFileTurns(t, { cut }), ["paused", "host-quota", 4, cut ? 2 : 0]);
+  }
+});
+
+test("[REQ-idd-031] archivo nuevo sin cambios o ajeno al plan mantiene el freno", async t => {
+  for (const target of ["docs/guía nueva.md", "other.txt", "ignored.txt"]) {
+    const same = target.startsWith("docs/");
+    const prepare = root => {
+      writeFile(root, ".gitignore", "ignored.txt\n");
+      writeFile(root, target, "aaa");
+    };
+    const edit = (root, text) => writeFile(root, target, same ? "aaa" : text);
+    const file = target === "ignored.txt" ? target : "docs/guía nueva.md";
+    assert.deepEqual(await newFileTurns(t, { file, prepare, edit }), ["failed", "no-progress", 3, 0]);
+  }
+});
+
+test("[REQ-idd-031] archivo nuevo grande no acredita el progreso de un corte", async t => {
+  const edit = (root, text) => writeFile(root, "large", text.repeat(400000));
+  assert.deepEqual(await newFileTurns(t, { file: "large", cut: true, prepare: root => edit(root, "aaa"), edit }),
+    ["failed", "host-error", 3, 0]);
+});
+
+test("[REQ-idd-031] archivo nuevo que excede el presupuesto conjunto no acredita un corte", async t => {
+  for (const [count, size] of [[128, 0], [8, 1024 * 1024]]) {
+    const extra = Array.from({ length: count }, (_, n) => `a${n}.txt`);
+    const prepare = (root, file) => {
+      for (const name of extra) writeFile(root, name, Buffer.alloc(size));
+      writeFile(root, file, "aaa");
+    };
+    assert.deepEqual(await newFileTurns(t, { file: "z.txt", cut: true, extra, prepare }),
+      ["failed", "host-error", 3, 0]);
+  }
+});
+
+test("[REQ-idd-031] archivo nuevo ilegible impide acreditar un corte aunque haya otro avance", async t => {
+  const open = fs.openSync;
+  let denied = 0;
+  t.mock.method(fs, "openSync", (file, ...args) => {
+    if (path.basename(String(file)) === "unreadable.txt" && typeof args[0] === "number") {
+      denied++;
+      throw new Error("unreadable");
+    }
+    return open(file, ...args);
+  });
+  const edit = (root, text) => writeFile(root, "src/pages.txt", text);
+  assert.deepEqual(await newFileTurns(t, { file: "unreadable.txt", cut: true, edit }),
+    ["failed", "host-error", 3, 0]);
+  assert.ok(denied > 0);
+});
+
+test("[REQ-idd-031] archivo nuevo enlazado no revela cambios fuera del árbol", { skip: process.platform === "win32" }, async t => {
+  const outside = path.join(plainRoot(t), "outside");
+  const edit = (_, text) => fs.writeFileSync(outside, text);
+  const prepare = (root, file) => {
+    edit(root, "aaa");
+    fs.symlinkSync(outside, path.join(root, file));
+  };
+  assert.deepEqual(await newFileTurns(t, { file: "link", cut: true, prepare, edit }), ["failed", "host-error", 3, 0]);
+});
+
 test("[REQ-idd-031] after a turn cut at its time limit or ended by an error of the host the session is told which and sent to ospec next; two in a row fail the run", async (t) => {
   const { root } = runProject(t);
   const host = scriptedHost([

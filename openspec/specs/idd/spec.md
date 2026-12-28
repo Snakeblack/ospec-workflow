@@ -5346,6 +5346,17 @@ exit 0 only when the run is `done`.
   two turns that change nothing MUST still stop the run for no progress while
   `git diff HEAD` fails
 
+#### Scenario: Edits to planned untracked files count as progress
+
+- GIVEN a regular untracked file in the open change's plan
+- WHEN its content changes between observations, even at the same size
+- THEN ordinary and interrupted turns MUST count the edit as progress.
+  Rewriting identical bytes MUST NOT reset the no-progress counter.
+- The conductor MUST NOT follow links or read the contents of ignored or
+  unplanned new files. It MUST limit each observation to 128 planned new
+  files, 1 MiB per file and 8 MiB in total, without persisting the content.
+  An incomplete observation MUST NOT prove progress for a cut turn.
+
 #### Scenario: A process that does not close is killed and its turn ends
 
 - GIVEN a turn cut at a time limit, or stopped, whose process ignores SIGTERM
