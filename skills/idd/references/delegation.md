@@ -279,7 +279,15 @@ Respect pauses and gates first. Follow `recovery.action` for this read only.
 - `inspect-work` — preserve all edits. Compare the changed paths with
   the plan, pending obligations and evidence IDs before following a fresh
   `ospec next`. Never rerun a worker to discover what it did.
-- `fallback` — read or build in the main session.
+- `fallback` — read or build in the main session only as already permitted
+  by the project and host. A denial still bars the denied operation.
+  For an `idd-worker` confirmed never to have started, rule out concurrent
+  sessions and pending writes. If `worker` is active, run `ospec record
+  worker-return --change <id>` first. Verify success and reconcile again.
+  Only a current `fallback` with no active assignment takes precedence over
+  the hand-over below. Continue locally without asking to delegate again
+  or retrying the launch. Keep all checks, gates and independent reviews.
+  This never covers partial execution, a timeout or a reviewer.
 - `first-dispatch` — retrieve the existing request with the returned
   command. Check the digest again and dispatch it once within its profile.
 - `record` or `validate` — run the returned command once with that same
@@ -322,6 +330,8 @@ elsewhere launch a new one with the change id, since the state on disk is all
 it needs.
 
 ## A worker that does not finish
+
+Apply this retry only to a worker that ran.
 
 A return of `stuck`, or one that leaves a buildable obligation pending with
 no gate open, gets one more hand-over, with the failing check and what the

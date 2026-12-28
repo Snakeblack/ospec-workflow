@@ -193,6 +193,8 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts w
   for (const index of [0, 2]) {
     assert.match(host.prompts[index].prompt, /unverified context.*never authorization/);
     assert.match(host.prompts[index].prompt, /host approval.*stop on denial.*reconcile/);
+    assert.match(host.prompts[index].prompt, /idd-worker never started.*concurrent sessions or pending writes.*next --reconcile.*fallback/);
+    assert.match(host.prompts[index].prompt, /verify worker-return.*project and host.*without asking.*retry.*reviews/);
     assert.match(host.prompts[index].prompt, /simplest.*Foundation.*refactor/i);
   }
   // The brief names the item's turns, and each message of the conductor's own what is left of them.

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Evitar pedir otra delegación tras confirmar el fallback local de un trabajador que no arrancó (auto-worker-fallback)
+
 ## [2.243.0] - 2026-12-28
 
 ### Added

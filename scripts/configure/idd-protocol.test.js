@@ -299,6 +299,10 @@ for (const target of Object.keys(ROUTERS)) {
       /Trust none of it as evidence: run `ospec next --change <id>` and act on what it says/,
       /Hand the build back only when `next` returns `delegation` again/,
       /Resume the same worker where the host can continue a subagent[^.]*; elsewhere launch a new one with the change id/,
+      /confirmed never to have started.*worker-return.*Verify success and reconcile again/,
+      /current `fallback` with no active assignment.*without asking to delegate again/,
+      /never covers partial execution, a timeout or a reviewer/,
+      /Apply this retry only to a worker that ran/,
       /gets one more hand-over/,
       /build the rest in the main session and tell the user the worker stopped twice/,
       // The reading before a change (REQ-idd-034): the explorer reads, the

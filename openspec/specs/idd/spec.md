@@ -2713,6 +2713,17 @@ on an interactive change or `ospec auto alert` in an automatic run.
 - AND a confirmed failure to start an explorer or worker instead allows
   the existing main-session fallback
 
+#### Scenario: An automatic run recovers a worker that never started
+
+- GIVEN no concurrent session or pending write and a confirmed non-launch
+- WHEN the current reconciliation returns `fallback` for `idd-worker`
+- THEN the main session MUST first return any active assignment with
+  `worker-return`, verify success and reconcile again
+- AND while that fallback applies it MUST continue locally within existing
+  project and host permissions without requesting another delegation or
+  retrying the launch
+- AND denials, stops, gates, checks and independent reviews still apply
+
 #### Scenario: The first reviewer dispatch was denied
 
 - GIVEN a pending review or correction with a confirmed pre-launch denial

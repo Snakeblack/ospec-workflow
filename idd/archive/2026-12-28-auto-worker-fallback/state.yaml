@@ -1,0 +1,481 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-worker-fallback",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "El usuario indicó «me parece perfecto, ponte con ello» respecto a auto desatendido. Último cambio de la propuesta, auto-worker-fallback. Revalida el defecto observado en auto-20261228-182206: tras comprobar que el lanzamiento de idd-worker no se inició, next --reconcile devolvió fallback, worker-return se registró y sin embargo se abrió una alerta para solicitar de nuevo la delegación ya descartada. La sesión principal pudo acabar localmente sin relanzar ni transmitir código. Aclara en el encargo de auto y la guía de delegación de IDD cómo seguir la recuperación ya existente frente al mandato genérico de devolver al trabajador stuck o solicitar otra autorización. La sesión principal continúa el trabajo local ya permitido sin preguntar por una delegación innecesaria únicamente cuando se haya descartado concurrencia y escrituras, el lanzamiento no ocurrió, IDD ordene fallback en la lectura actual y no haya barrera de proyecto ni del host para el propio trabajo. Cerrar primero la asignación del trabajador si consta activa mediante worker-return y verificar su resultado. Una denegación sigue impidiendo la operación denegada. Preservar todos los controles, paradas, gates y revisiones independientes, sin permiso implícito, sin reintentar un lanzamiento rechazado ni confundir una ejecución parcial, un timeout o una revisión con fallback. Prueba que esta indicación se recibe en auto y que el CLI no entrega otra delegación en el fallback, sigue bloqueando ante incertidumbre y nunca reemplaza una revisión. Reutiliza el comportamiento ya correcto sin añadir mecanismos nuevos ni ampliar la política del repositorio. Revisa documentación/contrato si corresponde, pruebas de generación y presupuesto de contexto. Evita duplicar texto en la skill permanente o tocar el motor si basta con encargo y guía. Piloto de planificación completado y PR8 en pausa. Mantén fuera otros cambios. Revalida primero la necesidad y evita ampliar alcance. Sigue IDD de este checkout con bin/ospec y TMPDIR=/var/tmp. Registra el encargo en --request, prueba roja y verde si es bug, contrato y pruebas pertinentes. Presupuesto 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado y versión mecánica fuera. Protege límites de contexto y contratos vigentes. No alterar plugin instalado ni hooks activos, versiones, commits ni publicaciones. La sesión principal entrega en serie. Mantén controles del host y gates. Para check y close usa permisos del host desde la primera invocación por escritura Git. Si la sonda del trabajador falla con EPERM seguir AGENTS.md. Si la revisión del host rechaza el lanzamiento no reintentar, comprobar exclusividad, conciliar con next --reconcile y registrar devolución si corresponde. Si el host exige parada, conservar el trabajo y avisar. Comprueba checks_cover. Registra mensaje en español sin atribuciones. No comenzar tareas externas al encargo. Contexto transmitido sin verificar para este ítem del lote de auto desatendido. El usuario respondió «Sí, para el trabajador y, si hacen falta, revisión de confianza y corrección» al uso del proveedor de Codex solo con código y contexto necesarios para PR7, recuperación de fallos y validación de entrega adaptativa. El host verifica cada lanzamiento. No autoriza omitir controles ni resolver gates. Por el contexto anterior lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T18:54:25.744Z",
+    "kind": "bug",
+    "summary": "Evitar pedir otra delegación tras confirmar el fallback local de un trabajador que no arrancó",
+    "acceptance": "El encargo de auto y la guía hacen prevalecer la recuperación local permitida tras conciliar y verificar la devolución. Sin reintentos, permisos implícitos ni sustitución de revisiones."
+  },
+  "facts": {
+    "basis": "El encargo delimita la recuperación y el CLI ya retira la delegación al conciliar. Incidente confirmado en el turno 2 de auto-20261228-182206."
+  },
+  "plan": {
+    "paths": [
+      "openspec/specs/idd/spec.md",
+      "scripts/configure/idd-protocol.test.js",
+      "scripts/lib/auto-conductor.js",
+      "scripts/lib/auto-conductor.test.js",
+      "scripts/lib/delegation-outcomes.test.js",
+      "skills/idd/references/delegation.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1910
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1910
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0014",
+      "source": "declaration",
+      "recorded_turn": 1910
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI conserva la decisión de recuperación."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "La devolución no acredita la construcción ni sustituye comprobaciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La respuesta transmitida no autoriza acciones."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "No se añaden dependencias."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "Auto mantiene las preguntas y los gates vigentes."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "conforms",
+      "reason": "Se conserva la delegación y se distingue la falta de arranque de un trabajador atascado."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Una lectura conciliada decide tras comprobar la devolución y la exclusividad."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La recuperación local no requiere transmitir código."
+    },
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La guía se genera desde una sola fuente."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "La guía no modifica modelos ni perfiles de ejecución."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "La guía no modifica modelos ni perfiles de ejecución."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La prueba de generación comprueba la regla en los destinos de IDD."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T18:56:12.169Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/configure/idd-protocol.test.js": "sha256:ae80c59a125254f82fc0a4827f37c339f28b60e48dd59665191e8d148895718c",
+          "scripts/lib/auto-conductor.test.js": "sha256:656b192fcb948f6368c8e71a50c8a7595c18e6a633b5e419edcbcb490fe2623a",
+          "scripts/lib/delegation-outcomes.test.js": "sha256:8f607048adcad6b452d6abf40e9c7eacf733f729acf958390793b7bea30aad7f"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "detail": {
+        "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "adr:0014 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:offline-operation conforms",
+          "adr:0001 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T18:59:13.794Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-17",
+        "test_hashes": {
+          "scripts/configure/idd-protocol.test.js": "sha256:dc5b2c129a42f9fcbabfd775feda27473c6785909ccbde126d6275d11537a69e",
+          "scripts/lib/auto-conductor.test.js": "sha256:656b192fcb948f6368c8e71a50c8a7595c18e6a633b5e419edcbcb490fe2623a",
+          "scripts/lib/delegation-outcomes.test.js": "sha256:8f607048adcad6b452d6abf40e9c7eacf733f729acf958390793b7bea30aad7f"
+        },
+        "counterproof": [
+          "run-18",
+          "run-4"
+        ]
+      }
+    }
+  ],
+  "base": "e9e5015dfc9af4c020d3f6a91f94704e45427f8a",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='a run works each item' scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:df2a5000e1895f6329c46f9e1f6442971ec2212a3230974074a2171b15cef717",
+      "tree": "sha256:c4347c517607252c39cb462e6afb19039865194081f4dc90a684a94272e2b5e2",
+      "recorded_at": "2026-12-28T18:55:39.890Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='a run works each item' scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f8fc60bab75388bcff14b1a499152585f3c23c34a8d23758dcd53c310e43b8f4",
+      "tree": "sha256:8d12bdbc7f4466d8bdad242caf6e2e31d141069e864eb75c45fbb15515649d71",
+      "recorded_at": "2026-12-28T18:56:12.169Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "e9e5015dfc9af4c020d3f6a91f94704e45427f8a",
+      "mount": "sha256:1ffaa64910e2930800d0781dabe4de208ccd2410c13dd751dcb7c81185090c75",
+      "command": "node --test --test-name-pattern='a run works each item' scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e87fefaadc11bf2fe46609adfe8849474660a635f85e03c5a1d17c85d031cb42",
+      "tree": "sha256:8d12bdbc7f4466d8bdad242caf6e2e31d141069e864eb75c45fbb15515649d71",
+      "recorded_at": "2026-12-28T18:56:12.169Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "e9e5015dfc9af4c020d3f6a91f94704e45427f8a",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern='a run works each item' scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6b94a4a7271bd20a669056274bd13d9d376f12a5f8fb2daf84dc4896a199dfda",
+      "tree": "sha256:8d12bdbc7f4466d8bdad242caf6e2e31d141069e864eb75c45fbb15515649d71",
+      "recorded_at": "2026-12-28T18:56:12.169Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1f02389f5773b768d0e581a4f437f13166393c338ab8ba7b89dece3e80987ea6",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 5958,
+      "tests_passed": 5947,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b365e0040ac4c616e175b70036c1d7bcfb4e9db99710c0933a351af5e6bf6c53",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7807f7bfa7d5b1e90df110c22998e5ad4025326299410f7a48e82e1f96b1b69e",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:78b6a1861c74cda3ad46f96ca2bd26015d27c4fd9c9aee23fadd5c8e267c6e7a",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0f4af0386c1c331648e1993e57fa25be13280158297cc5ddaf93b6423e8caf64",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b2bd805e94134222889e1a93e84b8bb78738e906951dfe83dbca2cddb6ef605b",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:11f6e73020bc98f7ace445dc72ca0d3955d946887b1ef575311b300d38f6dab8",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c054fabfe0ce06f63cb4ce2bdca5ca962d271fcd344b6425f608d90457daea65",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bf3cd395cb2a068effbd311307783ed16fa5ad41615d3891e10bcf8d350711ce",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:48e34e1ac3ce13a41e3efb70b815e2dab3e485e134a6a3eaec7cbf916e7a0d3d",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:24c7a2f33ab814e948c063fc887fbc3475ad2b67921794c5802646fcae9ec68d",
+      "tree": "sha256:2b01d947f462ddace2d64ce1c10cf1c6dd06963262b5c0ea97dd8d5e0c1e1f1d",
+      "recorded_at": "2026-12-28T18:59:06.918Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-17",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='a run works each item' scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9b27b5964956369614171335c08c72260cfc7774d5127e005172998818507a27",
+      "tree": "sha256:c49f267f08671849471a680be1022ac62388c8ab1bfad818634cdde7555e3da3",
+      "recorded_at": "2026-12-28T18:59:13.794Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-18",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-18",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "e9e5015dfc9af4c020d3f6a91f94704e45427f8a",
+      "mount": "sha256:67755b3eb99f91f5856f918098635406b52541962e06c8eb14267342486f186f",
+      "command": "node --test --test-name-pattern='a run works each item' scripts/lib/auto-conductor.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:1ecdebdab497c2d9cfab9b3bf22265a2ba5f0ab29976be0789d0cec014fff8db",
+      "tree": "sha256:c49f267f08671849471a680be1022ac62388c8ab1bfad818634cdde7555e3da3",
+      "recorded_at": "2026-12-28T18:59:13.794Z"
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(auto): continuar en local si el trabajador no llegó a arrancar",
+    "body": "La devolución podía provocar otra solicitud de delegación pese a la conciliación. El encargo y la guía precisan cuándo seguir en local y conservan los límites del host y las revisiones independientes."
+  },
+  "closed_at": "2026-12-28T18:59:23.462Z"
+}
