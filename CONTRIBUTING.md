@@ -44,6 +44,33 @@ once, alternate order over 12 pairs and compare both output streams and
 exit codes. These local timings depend on project state and cover only
 those queries.
 
+### Starting a batch after a green push
+
+Follow the preflight in `AGENTS.md`, create the new branch at the freshly
+fetched `origin/main` and wait for **Validate Harness** on that push. From
+the clean repository root, opt in for this batch with the usual start options.
+
+```sh
+TMPDIR=/var/tmp node .github/auto-start.js --host codex --item "Describe the next change"
+```
+
+The launcher uses `gh api` to read the latest push to `main` and its jobs on
+`github.com/Snakeblack/ospec-workflow`. It sends no local SHA or request text.
+Use the official HTTPS or SSH origin ending in `.git`. A `checks on HEAD`
+link identifies reuse of the first attempt created within 24 hours for the
+exact commit and sole check `test: node scripts/check.js`. All eight shards
+and coverage must pass directly. Coverage requires passing platform cases.
+PR-only results, missing access or any doubt run the local checks. A changed
+base or dirty tree stops admission. Use `bin/ospec auto status` and
+`bin/ospec auto resume` as usual. Ordinary starts and change checks stay local.
+
+On Linux x64 at `eefd1172`, the provider alone took a median 8.56 ms with
+Node 22.24.0. To repeat, time 21 calls to `startEvidence` after one warm-up,
+using real Git reads and the successful simulated API responses from
+`scripts/ci/reuse-validation.test.js`. This excludes network and host checks.
+One live lookup of the latest push took 0.453 s, excluding the jobs request.
+Neither measurement establishes an end-to-end speedup.
+
 ## Tests
 
 Use the same local gate as CI (`ospec check` runs it):

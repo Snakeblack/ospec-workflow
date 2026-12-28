@@ -46,6 +46,7 @@ const REFUSALS = Object.freeze({
   "change-closed": 'a closed change takes no more records: open a new one with ospec record intent --change <new-id> --kind <kind> --summary "<what>" --acceptance "<observable result>"',
   "change-paused": "resume the change with ospec resume --change <id>, then run ospec auto resume",
   "change-mismatch": RESTORE_STATE,
+  "base-changed": "run git status, confirm the intended branch and HEAD, then start the run again",
   "checks-failing": "fix the failing check first, as its own change, then start the run again",
   "default-branch": NEW_BRANCH,
   "detached-head": NEW_BRANCH,

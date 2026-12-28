@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Reutilizar la matriz oficial verde de HEAD al iniciar un lote de desarrollo (auto-start-evidence)
+
 ## [2.239.0] - 2026-12-28
 
 ### Added

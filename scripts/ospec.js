@@ -2360,7 +2360,7 @@ function turnMinutes(values, flag) {
 
 // The automatic run (E1.108, REQ-idd-031). start and resume print a line per
 // step as they go, unless --json, and exit 0 only when the run is done.
-async function auto(root, [sub], values) {
+async function auto(root, [sub], values, startEvidence) {
   if (!AUTO_SUBCOMMANDS.includes(sub)) throw new UsageError(`auto takes one of ${AUTO_SUBCOMMANDS.join(", ")}`);
   if (sub === "status") return { auto: sub, run: selectRun(root, values.run), exit_code: 0 };
   if (sub === "stop") return { auto: sub, ...(await stopRun({ root, id: values.run })), exit_code: 0 };
@@ -2384,7 +2384,7 @@ async function auto(root, [sub], values) {
     }
     const host = values.host ?? "claude";
     const options = { model: values.model ?? null, effort: values.effort ?? null, turnIdleMinutes, turnMaxMinutes };
-    run = await startRun({ root, items: values.item, host, ...options, ...limits, deps: { host: createHost(host, options), onEvent } });
+    run = await startRun({ root, items: values.item, host, ...options, ...limits, deps: { host: createHost(host, options), onEvent, startEvidence } });
   } else {
     const stored = selectRun(root, values.run);
     await refusePausedAutoResume(root, stored);
@@ -2520,7 +2520,7 @@ function withRecovery(root, values, next, state) {
   });
 }
 
-async function run(command, positionals, values) {
+async function run(command, positionals, values, startEvidence) {
   const root = values.root || process.cwd();
   if (command === "status") {
     const states = await listChanges(root);
@@ -2596,7 +2596,7 @@ async function run(command, positionals, values) {
   if (command === "doctor") return runDoctor({ root, target: values.target ?? null, repair: values.repair === true });
   if (command === "registry") return runRegistry({ root });
   if (command === "router") return routerCommand(root, positionals, values);
-  if (command === "auto") return auto(root, positionals, values);
+  if (command === "auto") return auto(root, positionals, values, startEvidence);
   if (command === "foundation") return foundation(root, positionals, values);
   if (command === "team") return readTeam(root, values.mode ?? null);
   if (command === "snapshot") return snapshot(root, values);
@@ -3224,7 +3224,7 @@ function lenientArgs(argv) {
   }
 }
 
-async function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2), startEvidence) {
   if (argv[0] === "sdd") return require("./lib/sdd-cli.js").sdd(argv.slice(1));
   const wantsJson = argv.includes("--json");
   let command;
@@ -3236,7 +3236,7 @@ async function main(argv = process.argv.slice(2)) {
     }
     command = positionals[0];
     requireEveryArgument(positionals, tokens);
-    const result = await run(command, positionals.slice(1), values);
+    const result = await run(command, positionals.slice(1), values, startEvidence);
     // The snapshot and the content are JSON already: stdout holds them alone,
     // with or without --json.
     if ((command === "snapshot" || command === "content") && "text" in result) process.stdout.write(result.text);
