@@ -270,28 +270,83 @@ test("a request the browser never answers fails when its DevTools connection clo
   assert.match(outcome, /Browser\.getVersion: the browser closed its DevTools connection/);
 });
 
-// A DevTools connection that never answers a navigation or a reload, as a
-// Chromium waiting on the desktop keyring did (E1.56); every other command
-// succeeds.
-function stalledNavigation() {
+function navigation(t, send) {
+  const timers = new Set();
+  t.mock.method(globalThis, "setTimeout", (callback) => {
+    timers.add(callback);
+    return callback;
+  });
+  t.mock.method(globalThis, "clearTimeout", (timer) => timers.delete(timer));
+  const events = new EventEmitter();
+  const page = createPage({
+    on(listener) {
+      events.on("message", listener);
+      return () => events.off("message", listener);
+    },
+    send,
+  }, "session", "http://127.0.0.1:9/");
+  const permanent = events.listeners("message");
   return {
-    send: (method) => (method === "Page.navigate" || method === "Page.reload" ? new Promise(() => {}) : Promise.resolve({})),
-    on: () => () => {},
+    page,
+    load: (sessionId) => events.emit("message", { sessionId, method: "Page.loadEventFired" }),
+    expire() {
+      assert.equal(timers.size, 1);
+      const [timer] = timers;
+      timers.delete(timer);
+      timer();
+    },
+    clean() {
+      assert.deepEqual(events.listeners("message"), permanent);
+      assert.equal(timers.size, 0);
+    },
   };
 }
 
-test("open() and reload() fail with the load timeout when the browser never answers the navigation", async (t) => {
-  // The timeout used to reject with nobody awaiting it, and Node ended the
-  // check runner before it closed its browser and removed the profile.
-  const page = createPage(stalledNavigation(), "session", "http://127.0.0.1:9/", { loadTimeoutMs: 50 });
-  for (const action of [() => page.open(), () => page.reload()]) {
-    const outcome = await Promise.race([
-      action().then(() => "loaded", (error) => error.message),
-      stillPending(t, 2000),
-    ]);
-    assert.equal(outcome, "the page did not finish loading");
-  }
+test("navigation rejects an invalid URL before starting a load", async (t) => {
+  const nav = navigation(t, () => assert.fail("unexpected send"));
+  await assert.rejects(nav.page.open("http://["), { code: "ERR_INVALID_URL" });
+  nav.clean();
 });
+
+for (const [action, command] of [["open", "Page.navigate"], ["reload", "Page.reload"]]) {
+  for (const failure of ["throw", "reject"]) {
+    test(`navigation cleans up after ${command} ${failure}`, async (t) => {
+      const error = new Error("send failed");
+      const nav = navigation(t, (method) => {
+        assert.equal(method, command);
+        if (failure === "throw") throw error;
+        return Promise.reject(error);
+      });
+      await assert.rejects(nav.page[action](), (cause) => cause === error);
+      nav.clean();
+    });
+  }
+
+  test(`navigation catches an early load during ${command} and waits for the reply`, async (t) => {
+    const reply = Promise.withResolvers();
+    const nav = navigation(t, () => {
+      nav.load("session");
+      return reply.promise;
+    });
+    const result = nav.page[action]();
+    reply.resolve({});
+    await result;
+    nav.clean();
+  });
+
+  for (const session of [undefined, "session", "other"]) {
+    test(`navigation times out for ${command} with load from ${session ?? "nobody"}`, async (t) => {
+      const nav = navigation(t, () => session === "other" ? Promise.resolve({}) : new Promise(() => {}));
+      const result = nav.page[action]();
+      if (session) nav.load(session);
+      // Let an answered command settle before firing the deadline.
+      await new Promise(setImmediate);
+      nav.expire();
+      await assert.rejects(result, /the page did not finish loading/);
+      nav.clean();
+    });
+  }
+}
 
 test("a start waits up to 60 s before its retry, because a loaded CI runner outlasts 20 s twice", () => {
   // PR #328, Windows: under the rest of the suite, the first four starts of

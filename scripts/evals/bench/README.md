@@ -219,6 +219,12 @@ Defaults on agy: model `gemini-3.8-flash-high`, persona
 need a Chromium-family browser (`BENCH_CHROMIUM`, or Chromium or Chrome on the
 PATH or in its usual place).
 
+For each `open()` or `reload()`, the bench listens before sending the command
+and waits for both its reply and the same session’s `Page.loadEventFired`.
+The load event has a 15-second deadline even if the command never replies.
+An invalid URL fails before registration. A thrown or rejected command keeps
+its original error and releases the load listener and timer immediately.
+
 ## Metrics
 
 - **Tokens:** input, output, cache reads, and cache writes of every model in the
