@@ -63,7 +63,7 @@ const { addEntry, changelogEntry, proposeRelease, replaceUnreleasedEntry, unrele
 const { archiveChange, checksCover, closeChange, knowledgeRecords, livingDocStatus, renderEvidence, requireResumable, staleEvidence } = require("./lib/idd-close.js");
 const { CONFIG_FILE, IddConfigError, parseIddConfig } = require("./lib/idd-config.js");
 const { ABANDON_GATE, ARCHIVE_ROOT, CHANGE_ID_PATTERN, DECISIONS_ROOT, LIVING_DOC_FILE, STATE_FILE, changeSize, counterproofDetects, delegatedAnswers, executionProfile, isIntentAmbiguous, riskOf, validWorker } = require("./lib/idd-contract.js");
-const { TIMED_OUT_EXIT, captureCommand, dropRunOutputs, keepRunOutput, keptRunOutput, masked } = require("./lib/idd-exec.js");
+const { TIMED_OUT_EXIT, captureCommand, checkLines, dropRunOutputs, keepRunOutput, keptRunOutput, masked } = require("./lib/idd-exec.js");
 const { CATEGORY_IDS, FACTS_FILE, UI_CATEGORY_IDS, changedCiteWarning, changedCites, featureCoverageHow, hasLoadError, projectCategories, resolveFeatureCoverage, testCounts } = require("./lib/idd-facts.js");
 const { activeFacts, factCites, invalidCites, publishFacts, requireFacts, retireFact } = require("./lib/idd-fact-ledger.js");
 const { fitnessPlan, fitnessWarnings } = require("./lib/idd-fitness.js");
@@ -879,18 +879,6 @@ function featureCoverage(root, values, state) {
   const available = activeFacts(root, touchedComponents(readComponentMap(root), paths));
   const invalidFacts = new Set(invalidCites(previous, available).map(({ category }) => category));
   return { coverage, categories, available, invalidFacts };
-}
-
-// A package with tests can precede more empty packages than fit in the
-// output tail. Read one line at a time without retaining a second full log.
-function* checkLines(output) {
-  let start = 0;
-  while (start < output.length) {
-    const end = output.indexOf(10, start);
-    yield output.toString("utf8", start, end < 0 ? output.length : end);
-    if (end < 0) break;
-    start = end + 1;
-  }
 }
 
 function countedCheck(name, command, result, output) {

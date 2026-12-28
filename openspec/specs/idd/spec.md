@@ -4986,7 +4986,10 @@ while another run is running with a live conductor, blocked or paused,
 `origin/HEAD` or, without it, on `init.defaultBranch`, `main` or `master`,
 `dirty-tree`, `host-not-found`, `host-guard` when ospec's guard in the host
 may not stop a critical call for the user, and `checks-failing` when a check of
-`idd/config.yaml` fails on `HEAD`. On Claude Code, `host-guard` MUST refuse `start` and `resume`
+`idd/config.yaml` fails on `HEAD`. A local start check MUST also fail if IDD reads zero
+tests from its full output, including a suite with only skipped tests.
+A successful command without a count MAY pass. Start checks MUST NOT
+replace the checks for closing a change. On Claude Code, `host-guard` MUST refuse `start` and `resume`
 unless user or project `settings.json` or project `settings.local.json` enables
 `ospec-workflow@ospec-tools`. Any unreadable `settings*.json`, explicit plugin disablement,
 `disableAllHooks: true` or `env.DISABLE_AGENT_SHIELD=true` in the user configuration directory

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Rechazar baterías iniciales vacías en ospec auto (auto-empty-check)
+
 ## [2.241.5] - 2026-12-28
 
 ### Fixed

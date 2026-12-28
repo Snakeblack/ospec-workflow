@@ -25,7 +25,8 @@ const { unavailableReason } = require("./auto-hosts.js");
 const { ARCHIVE_ROOT, CHANGE_ROOT, CLOSE_TIME, STATE_FILE, delegatedAnswers, validateState } = require("./idd-contract.js");
 const { archiveName, requireResumable } = require("./idd-close.js");
 const { CONFIG_FILE, parseIddConfig } = require("./idd-config.js");
-const { runCommand } = require("./idd-exec.js");
+const { countTests } = require("./idd-facts.js");
+const { captureCommand, checkLines } = require("./idd-exec.js");
 const { listChanges } = require("./idd-store.js");
 const { GIT_MAX_BUFFER, snapshotTree } = require("./idd-workspace.js");
 const { countTurnEnd, turnsRoot } = require("./turn-fence.js");
@@ -155,7 +156,8 @@ function defaultChecks(root) {
     if (base.head && checks.length && startEvidence?.({ root, git, checks, onEvent, ...base }) === true) return null;
     for (const check of checks) {
       checkPending(pending);
-      if (runCommand(check.command, { cwd: root }).exit_code !== 0) return check;
+      const { result, output } = captureCommand(check.command, { cwd: root });
+      if (result.exit_code !== 0 || countTests(checkLines(output)) === 0) return check;
     }
     return null;
   };

@@ -1472,7 +1472,28 @@ test("[REQ-idd-031] reserva entregada conserva la parada anterior al primer turn
   assert.deepEqual(selectRun(root), run);
 });
 
-test("[REQ-idd-031] la evidencia solo sustituye la comprobación inicial y conserva la guarda del host", async t => {
+test("[REQ-idd-031] la batería inicial exige actividad si hay recuento y admite evidencia bajo la guarda del host", async t => {
+  for (const [summary, code, accepted] of [
+    ["# tests 0\n" + "final\n".repeat(25), 0, false],
+    ["# tests 2\n# pass 0\n# skipped 2", 0, false],
+    ["# tests 1\n# pass 1", 1, false],
+    ["# tests 1\n# pass 1", 0, true],
+    ["# tests 2\n# pass 1\n# skipped 1", 0, true],
+    ["lint ok", 0, true],
+  ]) {
+    const dir = plainRoot(t);
+    writeFile(dir, "idd/config.yaml", "checks:\n  test: node check.js\n");
+    writeFile(dir, "check.js", `console.log(${JSON.stringify(summary)}); process.exitCode = ${code};`);
+    const local = scriptedHost([() => ({ is_error: true, quota_exhausted: true })]);
+    const attempt = startRun({ root: dir, host: "claude", items: ["x"], deps: { git: baseGit, host: local } });
+    if (accepted) assert.equal((await attempt).status, "paused");
+    else {
+      await assert.rejects(attempt, { code: "checks-failing" });
+      assert.throws(() => selectRun(dir), { code: "no-run" });
+      assert.equal(local.prompts.length, 0);
+    }
+  }
+
   const root = plainRoot(t);
   writeFile(root, "idd/config.yaml", "checks:\n  test: node scripts/check.js\n");
   writeFile(root, "scripts/check.js", "process.exit(1)");
