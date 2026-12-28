@@ -152,6 +152,94 @@ test("startBrowser reports the timeout and stderr of a browser that never opens 
   assert.equal(fake.starts(), 2);
 });
 
+function cleanupClock(t) {
+  const pending = new Map();
+  t.mock.method(globalThis, "setTimeout", (fire, ms) => {
+    const timer = { fire };
+    pending.set(timer, ms);
+    return timer;
+  });
+  t.mock.method(globalThis, "clearTimeout", (timer) => pending.delete(timer));
+  return {
+    delays: () => [...pending.values()],
+    async expire(ms) {
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.deepEqual(this.delays(), [ms]);
+      const [timer] = pending.keys();
+      pending.delete(timer);
+      timer.fire();
+    },
+  };
+}
+
+test("failed starts release the exit and stderr timers before returning", async (t) => {
+  const fake = hangingBrowser(t);
+  const clock = cleanupClock(t);
+  await assert.rejects(startBrowser({ timeoutMs: 0, spawnProcess: fake.spawnProcess }), /within 0 ms/);
+  assert.equal(fake.starts(), 2);
+  assert.deepEqual(clock.delays(), []);
+});
+
+test("timers bound each failed start when exit and stderr close never arrive", async (t) => {
+  const fake = hangingBrowser(t);
+  const clock = cleanupClock(t);
+  const failure = assert.rejects(startBrowser({
+    timeoutMs: 0,
+    spawnProcess(...args) {
+      const child = fake.spawnProcess(...args);
+      child.kill = () => false;
+      return child;
+    },
+  }), /within 0 ms; stderr: start 2/);
+  for (const ms of [5000, 1000, 5000, 1000]) await clock.expire(ms);
+  await failure;
+  assert.deepEqual(clock.delays(), []);
+});
+
+function fakeLaunch(t, response) {
+  const fake = hangingBrowser(t, { opensPortOn: 1 });
+  t.mock.method(require("node:child_process"), "spawn", fake.spawnProcess);
+  t.mock.method(http, "createServer", () => Object.assign(new EventEmitter(), {
+    listen: (_port, _host, ready) => ready(),
+    address: () => ({ port: 9222 }),
+    close: (done) => done(),
+  }));
+  t.mock.method(globalThis, "WebSocket", function () {
+    const socket = new EventEmitter();
+    socket.addEventListener = socket.on;
+    socket.send = (json) => {
+      const { id } = JSON.parse(json);
+      if (response === "pending") return;
+      const reply = response === "error" ? { id, error: { message: "gone" } } : { id, result: {} };
+      queueMicrotask(() => socket.emit("message", { data: JSON.stringify(reply) }));
+    };
+    socket.close = () => socket.emit("close");
+    queueMicrotask(() => socket.emit("open"));
+    return socket;
+  });
+  // Capture the fake spawn only in this copy of the module.
+  const file = require.resolve("./browser.js");
+  const original = require.cache[file];
+  delete require.cache[file];
+  try {
+    return require(file).launchBrowser({ executable: "chromium" });
+  } finally {
+    require.cache[file] = original;
+  }
+}
+
+for (const response of ["success", "error", "pending"]) {
+  test(`Browser.close releases its timer on ${response} response`, async (t) => {
+    const browser = await fakeLaunch(t, response);
+    const clock = cleanupClock(t);
+    const closing = browser.close();
+    assert.deepEqual(clock.delays(), [2000]);
+    if (response === "pending") await clock.expire(2000);
+    await closing;
+    assert.deepEqual(clock.delays(), []);
+  });
+}
+
 // A DevTools endpoint that accepts the WebSocket handshake and drops the
 // connection on the first request, as a browser that dies mid-check does.
 async function closingDevTools(t) {
@@ -166,11 +254,18 @@ async function closingDevTools(t) {
   return `ws://127.0.0.1:${server.address().port}/devtools/browser/fake`;
 }
 
+function stillPending(t, ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms, "still pending");
+    t.after(() => clearTimeout(timer));
+  });
+}
+
 test("a request the browser never answers fails when its DevTools connection closes", async (t) => {
   const connection = await connect(await closingDevTools(t));
   const outcome = await Promise.race([
     connection.send("Browser.getVersion").then(() => "answered", (error) => error.message),
-    new Promise((resolve) => setTimeout(resolve, 3000, "still pending")),
+    stillPending(t, 3000),
   ]);
   assert.match(outcome, /Browser\.getVersion: the browser closed its DevTools connection/);
 });
@@ -185,14 +280,14 @@ function stalledNavigation() {
   };
 }
 
-test("open() and reload() fail with the load timeout when the browser never answers the navigation", async () => {
+test("open() and reload() fail with the load timeout when the browser never answers the navigation", async (t) => {
   // The timeout used to reject with nobody awaiting it, and Node ended the
   // check runner before it closed its browser and removed the profile.
   const page = createPage(stalledNavigation(), "session", "http://127.0.0.1:9/", { loadTimeoutMs: 50 });
   for (const action of [() => page.open(), () => page.reload()]) {
     const outcome = await Promise.race([
       action().then(() => "loaded", (error) => error.message),
-      new Promise((resolve) => setTimeout(resolve, 2000, "still pending")),
+      stillPending(t, 2000),
     ]);
     assert.equal(outcome, "the page did not finish loading");
   }
