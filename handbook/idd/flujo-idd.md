@@ -190,6 +190,10 @@ ospec auto start --host codex --item "Rechaza las páginas negativas" --item "Do
 | `ospec auto stop` | Manda la parada al turno en curso en menos de un segundo; el turno acaba cuando su proceso termina o, como mucho, 7 segundos después. La ejecución se puede reanudar |
 | `ospec auto alert --reason "<problema>"` | Solo dentro de una sesión de una ejecución en curso: avisa de un problema que la sesión no puede resolver, y la ejecución para en esa petición al terminar el turno |
 
+**Durante las comprobaciones iniciales**, `ospec auto status` muestra una reserva `starting` con identificador, hora de inicio en UTC y PID. Mientras dure, no puedes iniciar ni reanudar otro lote en ese directorio. Para cancelar solo ese inicio, usa `ospec auto stop --run <id>`. Verás `stopping` hasta que termine la comprobación en curso. Si cancelas o falla la admisión, no se crea ningún lote.
+
+Si el conductor murió y ves `interrupted`, repite `ospec auto start` con tus peticiones. El nuevo inicio recupera la reserva y repite las comprobaciones. Para consultar un lote anterior, indica su identificador con `--run`.
+
 **Entre el cierre y el commit**, el conductor compara el trabajo con el árbol que guardó el cierre para esa petición del lote. Un check omitido deja el árbol sin cobertura y tendrás que ejecutar las pruebas antes del push. Repetir el cierre de un cambio archivado conserva la identidad original.
 
 Git ejecuta los hooks de commit con `HEAD` e índice privados. Si falta la identidad, cambia el trabajo o un hook prepara otro árbol, el conductor se detiene sin sobrescribir tus archivos ni tu índice. Revisa `git status` y conserva tus cambios antes de volver al árbol del cierre y reintentar con `ospec auto resume`.

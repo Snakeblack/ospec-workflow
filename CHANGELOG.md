@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Reservar en exclusiva el inicio de auto durante las comprobaciones (auto-start-reservation)
+
 ## [2.241.2] - 2026-12-28
 
 ### Fixed

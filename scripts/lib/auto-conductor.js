@@ -18,6 +18,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const { writeFileAtomic } = require("./atomic-write.js");
+const { admit, checkPending, exclusive, stopReservation } = require("./auto-start.js");
 const { ALLOW_ENV, BLOCK_FILE, SESSION_ENV, callKey, describeCall, visible } = require("./auto-permission.js");
 const { AutoError, MAX_ITEMS, RUN_SCHEMA, activeRun, clearAlert, clearPermissionRequests, clearStop, isStale, newRunId, permissionRequests, processAlive, readCloseTree, requestStop, runDir, selectRun, stopRequested, takeAlert, writeRun } = require("./auto-run.js");
 const { unavailableReason } = require("./auto-hosts.js");
@@ -143,7 +144,7 @@ function defaultOspec(root, baseEnv = process.env) {
 // The checks of idd/config.yaml, run on the tree as it is; the first failing
 // one, or null.
 function defaultChecks(root) {
-  return (base, { git, startEvidence, onEvent }) => {
+  return (base, { git, startEvidence, onEvent }, pending) => {
     let text = "";
     try {
       text = fs.readFileSync(path.join(root, CONFIG_FILE), "utf8");
@@ -153,6 +154,7 @@ function defaultChecks(root) {
     const { checks } = parseIddConfig(text);
     if (base.head && checks.length && startEvidence?.({ root, git, checks, onEvent, ...base }) === true) return null;
     for (const check of checks) {
+      checkPending(pending);
       if (runCommand(check.command, { cwd: root }).exit_code !== 0) return check;
     }
     return null;
@@ -658,14 +660,6 @@ async function itemRefusal(root, git) {
 }
 
 async function drive(root, run, deps, firstMessage = null, approvals = []) {
-  run.status = "running";
-  run.reason = null;
-  delete run.block;
-  delete run.detail;
-  delete run.reply;
-  run.pid = deps.pid;
-  clearStop(root, run.id);
-  await writeRun(root, run);
   let message = firstMessage;
   while (run.current < run.items.length) {
     const item = run.items[run.current];
@@ -791,18 +785,9 @@ async function startRun({ root, items, host, model = null, effort = null, turnId
   const limits = limitsFrom({ maxTurns, maxCostUsd, maxTokens, maxAiCredits }, DEFAULT_LIMITS, deps.host);
   refuseEffort(effort, deps.host);
   const kind = spendOf(deps.host);
-  const base = await startBase(root, deps);
-  requireHost(deps, root);
-  const failing = deps.failingCheck(base, deps);
-  if (failing) throw new AutoError("checks-failing", `check ${failing.name} fails on HEAD (${failing.command}): the run starts from green checks`, "fix it first, as its own change");
-  const { branch, head, tree } = await startBase(root, deps);
-  if (branch !== base.branch || head !== base.head || tree !== base.tree) {
-    throw new AutoError("base-changed", "the branch or HEAD changed during checks", "check git status and start again");
-  }
-  requireHost(deps, root);
-
-  const created = deps.now();
-  const run = {
+  const active = activeRun(root, deps.alive);
+  if (active) refuseActive(active);
+  const create = (created, branch) => ({
     schema: RUN_SCHEMA,
     id: newRunId(created),
     host,
@@ -820,9 +805,23 @@ async function startRun({ root, items, host, model = null, effort = null, turnId
     created_at: created.toISOString(),
     current: 0,
     items: items.map((text) => ({ text, status: "pending", change: null, session_id: null, turns: 0, cost_usd: 0, ...(kind === "cost" ? {} : { [kind]: 0 }), delegated: 0, commit: null })),
-  };
-  if (fs.existsSync(path.join(runDir(root, run.id), "run.json"))) throw new AutoError("run-active", `the automatic run ${run.id} already exists`, "wait a second and start again");
-  await writeRun(root, run);
+  });
+  const run = await exclusive(root, deps, "starting", async pending => {
+    const base = await startBase(root, deps);
+    requireHost(deps, root);
+    checkPending(pending);
+    const failing = await deps.failingCheck(base, deps, pending);
+    checkPending(pending);
+    if (failing) throw new AutoError("checks-failing", `check ${failing.name} fails on HEAD (${failing.command}): the run starts from green checks`, "fix it first, as its own change");
+    requireHost(deps, root);
+    const { branch, head, tree } = await startBase(root, deps);
+    if (branch !== base.branch || head !== base.head || tree !== base.tree) {
+      throw new AutoError("base-changed", "the branch or HEAD changed during checks", "check git status and start again");
+    }
+    const candidate = create(deps.now(), branch);
+    admit(root, pending, candidate);
+    return candidate;
+  });
   const cap = limits.max_tokens !== undefined ? `and ${tokenCount(limits.max_tokens)} tokens` : limits.max_cost_usd !== undefined ? `and ${money(limits.max_cost_usd)}` : limits.max_ai_credits !== undefined ? `and ${creditCount(limits.max_ai_credits)}` : "with no spending cap";
   // A host that reviews actions only on some accounts says so in its own words.
   const review = deps.host.reviewsActions ? "" : `; ${deps.host.reviewNote || `${host} runs every action its configuration does not deny, without review`}`;
@@ -895,8 +894,15 @@ async function reconcileCursor(root, run, { git, now }) {
  * given. At a permission block, `allow` approves exactly the calls it stopped
  * for, for the next turn alone, and an answer without it declines them.
  */
-async function resumeRun({ root, id, answer, allow = false, maxTurns, maxCostUsd, maxTokens, maxAiCredits, deps: given = {} }) {
-  const deps = dependencies(root, given);
+async function resumeRun(options) {
+  const { root } = options;
+  const deps = dependencies(root, options.deps);
+  const { run, message, approvals } = await exclusive(root, deps, "resuming", () => prepareResume(options, deps));
+  deps.onEvent(`run ${run.id} resumed at item ${Math.min(run.current + 1, run.items.length)}/${run.items.length}`);
+  return drive(root, run, deps, message, approvals);
+}
+
+async function prepareResume({ root, id, answer, allow = false, maxTurns, maxCostUsd, maxTokens, maxAiCredits }, deps) {
   const run = selectRun(root, id);
   if (run.status === "done") throw new AutoError("run-done", `the automatic run ${run.id} is done: every item is closed`, "start a new one with ospec auto start");
   refuseHost(run.host);
@@ -928,8 +934,15 @@ async function resumeRun({ root, id, answer, allow = false, maxTurns, maxCostUsd
   } else if (requests && answer !== undefined) {
     message = own(declinedMessage(requests, answer));
   }
-  deps.onEvent(`run ${run.id} resumed at item ${Math.min(run.current + 1, run.items.length)}/${run.items.length}`);
-  return drive(root, run, deps, message, approvals);
+  run.status = "running";
+  run.reason = null;
+  delete run.block;
+  delete run.detail;
+  delete run.reply;
+  run.pid = deps.pid;
+  clearStop(root, run.id);
+  await writeRun(root, run);
+  return { run, message, approvals };
 }
 
 /**
@@ -938,6 +951,8 @@ async function resumeRun({ root, id, answer, allow = false, maxTurns, maxCostUsd
  */
 async function stopRun({ root, id, deps: given = {} }) {
   const deps = dependencies(root, given);
+  const pending = stopReservation(root, id, deps.alive);
+  if (pending) return pending;
   const run = selectRun(root, id);
   if (run.status === "running" && !isStale(run, deps.alive)) {
     requestStop(root, run.id);
