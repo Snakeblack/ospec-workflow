@@ -1357,6 +1357,121 @@ test("[REQ-idd-031] a session that opens two changes fails the run, and a refuse
 const head = "a".repeat(40), tree = "b".repeat(40);
 const baseGit = ([cmd]) => ({ status: 0, stdout: { branch: "feat/run", "rev-parse": head + "\n" + tree }[cmd] || "" });
 
+// Procesos independientes sin entrada interactiva. La salida queda en el proyecto simulado.
+function childResult(root, ...args) {
+  const file = path.join(root, "output");
+  const fd = fs.openSync(file, "w");
+  try {
+    const child = spawnSync(process.execPath, args, { cwd: root, env: SESSION_ENV, stdio: ["ignore", fd, "inherit"] });
+    if (child.error) throw child.error;
+    return [child.status, fs.readFileSync(file, "utf8").trim()];
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+const startStatus = (root, ...args) => JSON.parse(childResult(root, require.resolve("../ospec.js"), "auto", ...args, "--json")[1]);
+
+// Si alcanza los checks, sale sin ejecutar finally.
+function competingStart(root) {
+  return childResult(root, "-e", `
+    const { startRun } = require(process.argv[1]);
+    const head = "a".repeat(40), tree = "b".repeat(40);
+    startRun({ root: process.cwd(), host: "claude", items: ["second"], deps: {
+      git: ${baseGit}, host: { resolve() {} }, failingCheck: () => process.exit(42)
+    }}).catch(error => { console.log(error.code); process.exitCode = 1; });
+  `, require.resolve("./auto-conductor.js"));
+}
+
+test("[REQ-idd-031] reserva exclusiva ante otro proceso durante los checks", async t => {
+  const root = plainRoot(t);
+  const host = scriptedHost([]);
+  const failingCheck = () => {
+    assert.deepEqual(competingStart(root), [1, "run-active"]);
+    assert.throws(() => selectRun(root), { code: "no-run" });
+    return { name: "test", command: "verify" };
+  };
+  await assert.rejects(startRun({ root, host: "claude", items: ["first"], deps: { host, git: baseGit, failingCheck } }), { code: "checks-failing" });
+  assert.equal(startStatus(root, "status").error.code, "no-run");
+  assert.equal(host.prompts.length, 0);
+});
+
+test("[REQ-idd-031] reserva visible y cancelable durante la espera sin admitir un lote", async t => {
+  const root = plainRoot(t);
+  const host = scriptedHost([]);
+  const auto = (...args) => startStatus(root, ...args);
+  const now = () => new Date("2026-12-28T10:00:00Z");
+  writeFile(root, "idd/config.yaml", "checks:\n  test: node verify.js\n");
+  let previous;
+  const startEvidence = () => {
+    const status = auto("status");
+    assert.equal(status.reservation?.status, "starting", JSON.stringify(status));
+    assert.equal(status.reservation.created_at, now().toISOString());
+    const { id, pid } = status.reservation;
+    assert.equal(pid, process.pid);
+    assert.equal(status.run, undefined);
+    assert.equal(runIsRunning(root, id), false);
+    assert.match(childResult(root, require.resolve("../ospec.js"), "auto", "status", "--run", id)[1], /starting/);
+    if (previous) assert.equal(auto("stop", "--run", previous).error.code, "no-run");
+    assert.equal(auto("stop").stopping, true);
+    assert.equal(auto("status", "--run", id).reservation.status, "stopping");
+    assert.equal(auto("stop", "--run", id).stopping, true);
+    previous = id;
+    return true;
+  };
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(startRun({ root, items: ["x"], host: "claude", deps: { host, git: baseGit, startEvidence, now } }), { code: "no-run" });
+    assert.equal(auto("status").error.code, "no-run");
+  }
+  assert.equal(host.prompts.length, 0);
+});
+
+test("[REQ-idd-031] reserva interrumpida permite volver a empezar", async t => {
+  const root = plainRoot(t);
+  assert.deepEqual(competingStart(root), [42, ""]);
+  const status = startStatus(root, "status");
+  assert.equal(status.reservation.status, "interrupted");
+  assert.throws(() => selectRun(root), { code: "no-run" });
+  const host = scriptedHost([() => ({ quota_exhausted: true, is_error: true })]);
+  const run = await startRun({ root, host: "claude", items: ["retry"], deps: { ...deps(host), git: baseGit } });
+  assert.equal(run.status, "paused");
+  assert.equal(startStatus(root, "status").run.id, run.id);
+});
+
+test("[REQ-idd-031] reserva sustituida impide admitir y no se borra al salir", async t => {
+  const root = plainRoot(t);
+  const host = scriptedHost([]);
+  let replacement;
+  const failingCheck = () => {
+    const dir = path.join(root, ".ospec", "auto-start");
+    fs.renameSync(dir, dir + "-old");
+    assert.deepEqual(competingStart(root), [42, ""]);
+    replacement = startStatus(root, "status").reservation;
+  };
+  await assert.rejects(startRun({ root, host: "claude", items: ["x"], deps: { host, git: baseGit, failingCheck } }), { code: "run-invalid" });
+  assert.deepEqual(startStatus(root, "status").reservation, replacement);
+  assert.equal((await stopRun({ root })).reservation.status, "stopped");
+  assert.equal(host.prompts.length, 0);
+});
+
+test("[REQ-idd-031] reserva entregada conserva la parada anterior al primer turno", async t => {
+  const root = plainRoot(t);
+  const host = scriptedHost([]);
+  const onEvent = line => {
+    if (line.startsWith("run ") && line.includes(" started:")) assert.equal(startStatus(root, "stop").stopping, true);
+  };
+  const run = await startRun({ root, host: "claude", items: ["x"], deps: { ...deps(host), git: baseGit, onEvent } });
+  assert.equal(run.status, "stopped");
+  assert.equal(host.prompts.length, 0);
+  const failingCheck = async () => {
+    assert.equal(startStatus(root, "status", "--run", run.id).run.status, "stopped");
+    await assert.rejects(resumeRun({ root, deps: { ...deps(host), git: baseGit } }), { code: "run-active" });
+    await stopRun({ root });
+  };
+  await assert.rejects(startRun({ root, host: "claude", items: ["y"], deps: { host, git: baseGit, failingCheck } }), { code: "no-run" });
+  assert.deepEqual(selectRun(root), run);
+});
+
 test("[REQ-idd-031] la evidencia solo sustituye la comprobación inicial y conserva la guarda del host", async t => {
   const root = plainRoot(t);
   writeFile(root, "idd/config.yaml", "checks:\n  test: node scripts/check.js\n");

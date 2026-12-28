@@ -5179,6 +5179,21 @@ exit 0 only when the run is `done`.
   MUST repeat the admission guards and refuse a different branch, commit or
   tree (`base-changed`) or uncommitted paths (`dirty-tree`).
 
+#### Scenario: Exclusive reservation during admission
+
+- BEFORE waiting for local checks or development evidence, `start` MUST
+  reserve this checkout exclusively against another start or resumption
+  (`run-active`). The reservation MUST NOT authorize delegation or a turn.
+- DURING the wait, `status` and `stop` by default or by reservation ID MUST
+  report `reservation` with its unique `id`, UTC `created_at`, `pid` and `status` (`starting`,
+  `stopping` or `interrupted`) in place of `run`. Named runs remain addressable.
+- WHEN `stop` wins before publication, it MUST prevent admission (`no-run`)
+  even if the current check finishes successfully. A stop after publication
+  MUST survive the handoff to the first turn.
+- ON failure or cancellation, only that reservation MUST be released, with
+  no new run. After conductor death, `stop` MAY clear it as `stopped` and
+  a fresh `start` MUST be able to reclaim it and repeat admission.
+
 #### Scenario: Commit only the tree left by a verified close
 
 - WHEN a close compares the evidence for the current automatic item, it MUST

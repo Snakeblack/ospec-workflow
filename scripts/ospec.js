@@ -127,6 +127,7 @@ const { createHost } = require("./lib/auto-hosts.js");
 const { SESSION_ENV, visible } = require("./lib/auto-permission.js");
 const { executionMode } = require("./lib/auto-queue.js");
 const { AutoError, activeRun, recordAlert, saveCloseTree, selectRun, runIsRunning } = require("./lib/auto-run.js");
+const { reservation } = require("./lib/auto-start.js");
 const { IddStoreError, changeDir, listChanges, mutateChange, readChange, renderLivingDoc, serializeState } = require("./lib/idd-store.js");
 const { withFileLock } = require("./lib/ospec-state.js");
 const {
@@ -252,11 +253,13 @@ const USAGE = `Usage:
                    none elsewhere) or past --turn-max-minutes (by default 240), both kept on resume; a cut turn that
                    moved the change or the tree on is no host error
   ospec auto status [--run <id>]
+                    shows the reservation during initial checks, or an admitted run
   ospec auto resume [--run <id>] [--allow] [--answer <text>] [--max-turns <n>] [--max-cost-usd <usd> | --max-tokens <n> | --max-ai-credits <credits>]
                     continues a run that stopped; --answer goes to the session as the user's reply to its block;
                     at a permission block, --allow approves exactly the calls it stopped for, for the next turn alone,
                     and --answer without it declines them
   ospec auto stop [--run <id>]
+                  cancels a reservation after the current check or stops an admitted run
   ospec auto alert --reason <problem>
                    only in a session of an automatic run in progress: records a problem of the task or the
                    environment the session cannot solve; once its turn ends, the run stops on the item, blocked at alert
@@ -2373,7 +2376,10 @@ function turnMinutes(values, flag) {
 // step as they go, unless --json, and exit 0 only when the run is done.
 async function auto(root, [sub], values, startEvidence) {
   if (!AUTO_SUBCOMMANDS.includes(sub)) throw new UsageError(`auto takes one of ${AUTO_SUBCOMMANDS.join(", ")}`);
-  if (sub === "status") return { auto: sub, run: selectRun(root, values.run), exit_code: 0 };
+  if (sub === "status") {
+    const pending = reservation(root, values.run);
+    return { auto: sub, ...(pending ? { reservation: pending } : { run: selectRun(root, values.run) }), exit_code: 0 };
+  }
   if (sub === "stop") return { auto: sub, ...(await stopRun({ root, id: values.run })), exit_code: 0 };
   // The session's alert finds its run by the directory the conductor gave its turn.
   if (sub === "alert") {
@@ -2397,6 +2403,9 @@ async function auto(root, [sub], values, startEvidence) {
     const options = { model: values.model ?? null, effort: values.effort ?? null, turnIdleMinutes, turnMaxMinutes };
     run = await startRun({ root, items: values.item, host, ...options, ...limits, deps: { host: createHost(host, options), onEvent, startEvidence } });
   } else {
+    const pending = reservation(root, values.run);
+    if (pending?.status === "interrupted") throw new AutoError("no-run", "start was interrupted before admission", "repeat ospec auto start");
+    if (pending) throw new AutoError("run-active", `reservation ${pending.id} is ${pending.status}`, "check ospec auto status");
     const stored = selectRun(root, values.run);
     await refusePausedAutoResume(root, stored);
     const options = { model: stored.model, effort: stored.effort, turnIdleMinutes: stored.turn_idle_minutes, turnMaxMinutes: stored.turn_max_minutes };
@@ -2446,6 +2455,10 @@ function describeAutoRun(run) {
 }
 
 function describeAuto(result) {
+  if (result.reservation) {
+    const { id, pid, status, created_at } = result.reservation;
+    return `reservation ${id}: ${status} (pid ${pid}, started ${created_at}), no run admitted`;
+  }
   if (result.auto === "stop") {
     return result.stopping ? `run ${result.run.id}: stop requested; its conductor ends the turn in progress and stops` : `run ${result.run.id}: stopped`;
   }

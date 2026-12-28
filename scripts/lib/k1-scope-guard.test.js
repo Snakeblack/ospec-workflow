@@ -348,6 +348,7 @@ const SUCCESSOR_K2_EXACT = new Set([
   // bench and the generator.
   "scripts/lib/auto-conductor.js",
   "scripts/lib/auto-conductor.test.js",
+  "scripts/lib/auto-start.js",
   "scripts/lib/auto-hosts.js",
   "scripts/lib/auto-hosts.test.js",
   "scripts/lib/auto-run.js",

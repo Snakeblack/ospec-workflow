@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.241.3] - 2026-12-28
+
+### Fixed
+- Durante las comprobaciones iniciales, `ospec auto status` muestra el identificador de la reserva, su hora de inicio y el proceso. `ospec auto stop` permite cancelar el arranque al terminar la comprobación en curso. El mismo directorio de trabajo ya no admite otro inicio o reanudación durante la espera y puede recuperarse si el proceso se interrumpe (auto-start-reservation).
+
+**Verificación directa**: `node scripts/check.js` (5909 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.241.2] - 2026-12-28
 
 ### Fixed
