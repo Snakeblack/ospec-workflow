@@ -54,22 +54,29 @@ the clean repository root, opt in for this batch with the usual start options.
 TMPDIR=/var/tmp node .github/auto-start.js --host codex --item "Describe the next change"
 ```
 
-The launcher uses `gh api` to read the latest push to `main` and its jobs on
-`github.com/Snakeblack/ospec-workflow`. It sends no local SHA or request text.
-Use the official HTTPS or SSH origin ending in `.git`. A `checks on HEAD`
-link identifies reuse of the first attempt created within 24 hours for the
-exact commit and sole check `test: node scripts/check.js`. All eight shards
-and coverage must pass directly. Coverage requires passing platform cases.
-PR-only results, missing access or any doubt run the local checks. A changed
-base or dirty tree stops admission. Use `bin/ospec auto status` and
+Use the official HTTPS or SSH origin ending in `.git`. The launcher reads the
+latest push to `main` and its jobs with two `gh api` calls to
+`github.com/Snakeblack/ospec-workflow`. It sends no request text or unverified
+local SHA. The push must match HEAD and the sole check must be
+`test: node scripts/check.js`. The `checks on HEAD` link points to the run
+that passed all eight shards and coverage, including platform cases.
+
+If only `reuse` passed and Actions skipped the matrix and coverage, the
+launcher makes up to four more calls for the merged PR, its workflow run,
+its jobs and the commit they verified. Every run used must be a successful
+first attempt created within the last 24 hours.
+The tested merge must match the local tree and both parents in order.
+The PR head must contain that tree and validation controls must be unchanged
+from the first parent. Missing access or any doubt runs the local checks.
+A changed base or dirty tree stops admission. Use `bin/ospec auto status` and
 `bin/ospec auto resume` as usual. Ordinary starts and change checks stay local.
 
-On Linux x64 at `eefd1172`, the provider alone took a median 8.56 ms with
-Node 22.24.0. To repeat, time 21 calls to `startEvidence` after one warm-up,
-using real Git reads and the successful simulated API responses from
-`scripts/ci/reuse-validation.test.js`. This excludes network and host checks.
-One live lookup of the latest push took 0.453 s, excluding the jobs request.
-Neither measurement establishes an end-to-end speedup.
+On Linux x64 with Node 22.24.0 and base `d12cc6ee`, the provider alone took
+a median 8.66 ms for a direct push and 16.40 ms for PR reuse. To repeat, time
+21 calls to `startEvidence` after one warm-up per route. Use real Git reads and
+adapt the simulated successful responses in `scripts/ci/reuse-validation.test.js`
+to the checkout's merge, tree and parents. This excludes network and host
+checks and does not establish an end-to-end speedup.
 
 ## Tests
 

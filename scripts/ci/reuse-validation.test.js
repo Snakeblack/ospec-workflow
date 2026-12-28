@@ -112,7 +112,7 @@ test("ni el head ni los nombres de trabajos acreditan el árbol, los padres ni l
   ]) assert.equal(decide(change), null, String(change));
 });
 
-test("[REQ-idd-031] solo el push oficial reciente con las ocho particiones y cobertura acredita el check exacto", () => {
+test("[REQ-idd-031] el push oficial reciente exige las ocho particiones y cobertura propias o de su PR", () => {
   const head = "a".repeat(40), tree = "b".repeat(40);
   const { startEvidence } = require("../../.github/auto-start.js");
   const root = fs.realpathSync(path.resolve(__dirname, "../.."));
@@ -132,18 +132,29 @@ test("[REQ-idd-031] solo el push oficial reciente con las ocho particiones y cob
     return { ...ok, name, id: i + 1, run_id: 123, head_sha: head, run_attempt: 1, steps: steps.map(name => ({ ...ok, name })) };
   });
   const requests = [];
+  const events = [];
   function decide(change = () => {}) {
     requests.length = 0;
+    events.length = 0;
     const data = structuredClone({ run, jobs, count: jobs.length, origin: "https://github.com/Snakeblack/ospec-workflow.git",
       refs: [root, head, tree], files: "H scripts/check.js\0", checks: [{ name: "test", command: "node scripts/check.js" }] });
     change(data);
-    const git = ([cmd]) => ({ status: 0, stdout: { remote: data.origin, "--no-replace-objects": data.refs.join("\n"), "ls-files": data.files }[cmd] });
-    return startEvidence({ root, head, tree, checks: data.checks, git, onEvent() {} }, (cmd, args) => {
+    const git = ([cmd, op, arg, ...rest]) => {
+      if (cmd === "--no-replace-objects" && op === "diff") {
+        return { status: rest.includes(data.changed) ? 1 : 0, stdout: "" };
+      }
+      if (cmd === "--no-replace-objects" && arg !== "--show-toplevel") {
+        return { status: 0, stdout: arg === "HEAD" ? data.merge.join("\n") : data.merge[3] };
+      }
+      return { status: 0, stdout: { remote: data.origin, "--no-replace-objects": data.refs.join("\n"), "ls-files": data.files }[cmd] };
+    };
+    return startEvidence({ root, head, tree, checks: data.checks, git, onEvent: e => events.push(e) }, (cmd, args) => {
       requests.push([cmd, ...args].join(" "));
       if (data.unavailable) throw Error("offline");
       if (data.malformed) return "{";
+      if (requests.length > 2) return JSON.stringify(data.responses[args.at(-1)]);
       return JSON.stringify(requests.length === 1 ? { total_count: 7, workflow_runs: data.runs || [data.run] } : { total_count: data.count, jobs: data.jobs });
-    }, () => now + (data.expires && requests.length === 2 ? 1 : 0));
+    }, () => now + (requests.length === (data.expireAt || 2) && data.expires ? 1 : 0));
   }
   assert.equal(decide(), true);
   assert.deepEqual(requests, [
@@ -172,4 +183,56 @@ test("[REQ-idd-031] solo el push oficial reciente con las ocho particiones y cob
     c => c.jobs.forEach(j => j.conclusion = "skipped"), c => c.jobs[8].conclusion = "skipped",
     c => c.jobs[0].steps.pop(), c => c.jobs[8].steps.pop(), c => c.jobs[3].steps.at(-1).conclusion = "skipped",
   ]) assert.equal(decide(change), false, String(change));
+
+  const prHead = "d".repeat(40);
+  const routes = [`commits/${head}/pulls`, `actions/workflows/294649841/runs?event=pull_request&head_sha=${prHead}`,
+    "actions/runs/122/attempts/1/jobs", `git/commits/${tested}`].map(route => `repos/${repo.full_name}/${route}`);
+  function reused(change = () => {}) {
+    return decide(c => {
+      c.run.created_at = "2026-12-27T02:09:00Z";
+      c.merge = [head, tree, tree, base, prHead];
+      c.pr = { number: 762, merged_at: c.run.created_at, merge_commit_sha: head,
+        head: { ref: "fix/one", sha: prHead, repo }, base: { ref: "main", sha: base, repo } };
+      c.original = { ...run, id: 122, event: "pull_request", head_branch: "fix/one", head_sha: prHead,
+        updated_at: "2026-12-27T02:08:00Z", pull_requests: [] };
+      c.runsPR = { total_count: 1, workflow_runs: [c.original] };
+      c.matrix = c.jobs.map(job => ({ ...job, run_id: 122, head_sha: prHead,
+        conclusion: job.name === "reuse" ? "skipped" : "success",
+        steps: job.name === "reuse" ? [] : [...job.steps, { ...ok, name: `Verify ${tested} (refs/pull/762/merge into main)` }] }));
+      c.commit = { sha: tested, tree: { sha: tree }, parents: [{ sha: base }, { sha: prHead }] };
+      c.responses = { [routes[0]]: [c.pr], [routes[1]]: c.runsPR,
+        [routes[2]]: { total_count: 10, jobs: c.matrix }, [routes[3]]: c.commit };
+      const skipped = { ...c.jobs[0], conclusion: "skipped", steps: [] };
+      c.jobs = [c.jobs[9], { ...skipped, name: "Validate (${{ matrix.os }}${{ ((matrix.shard && format(' {0}', matrix.shard)) || '') }})" },
+        { ...skipped, id: 9, name: "coverage" }];
+      c.count = 3;
+      change(c);
+    });
+  }
+  assert.equal(reused(), true, "el push reutilizó la validación completa de la PR");
+  assert.deepEqual(events, [`checks on HEAD: https://github.com/${repo.full_name}/actions/runs/122`]);
+  assert.deepEqual(requests.slice(2), routes.map(route => `gh api --hostname github.com ${route}`));
+  for (const change of [
+    c => c.count++, c => c.jobs[0].conclusion = "skipped", c => c.jobs[1].name = "other",
+    c => c.jobs[2].conclusion = "failure", c => c.jobs[1].run_attempt++, c => c.jobs[2].id = 1,
+    c => c.jobs[2].run_id++, c => c.jobs[0].head_sha = tested, c => c.changed = ".github",
+    c => c.merge.push(head), c => c.merge[2] = head, c => c.merge[3] = tree,
+    c => c.responses[routes[0]].push(c.pr), c => c.pr.head.repo = { ...repo, id: 8 },
+    c => c.original.created_at = "2026-12-27T01:59:59Z", c => delete c.original.updated_at,
+    c => c.original.updated_at = "2026-12-27T02:11:00Z", c => c.original.pull_requests = {},
+    c => { c.expires = true; c.expireAt = 6; }, c => c.original.run_attempt++, c => c.runsPR.total_count++,
+    c => c.original.workflow_id++, c => c.original.conclusion = "failure", c => c.original.head_sha = tested,
+    c => c.matrix[0].steps.pop(), c => c.matrix[8].conclusion = "skipped", c => c.matrix[1].run_attempt++,
+    c => c.matrix[3].steps.shift(), c => c.matrix[8].steps.shift(), c => c.matrix[0].steps.shift(),
+    c => c.matrix[0].steps[4].conclusion = "skipped", c => c.matrix[1].steps.splice(2, 1),
+    c => { c.matrix.pop(); c.responses[routes[2]].total_count--; },
+    c => c.commit.tree.sha = base, c => c.commit.parents.reverse(), c => delete c.responses[routes[3]],
+  ]) {
+    assert.equal(reused(change), false, String(change));
+    assert.deepEqual(events, []);
+  }
+  assert.equal(reused(c => c.merge[4] = "f".repeat(40)), false);
+  assert.equal(requests.length, 3, "no consultar un segundo padre sin confirmar");
+  assert.equal(reused(c => c.run.head_sha = tree), false);
+  assert.equal(requests.length, 1, "no consultar el SHA local sin confirmar");
 });

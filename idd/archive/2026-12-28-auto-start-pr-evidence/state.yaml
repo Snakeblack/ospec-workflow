@@ -1,0 +1,275 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-start-pr-evidence",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo el hallazgo del juez #3804 como optimización del arranque local de desarrollo auto-start-pr-evidence. Actualmente .github/auto-start.js vuelve a ejecutar la batería local cuando el último push oficial y reciente de main reutilizó la validación completa del mismo árbol de una PR (ejemplo #762). Evita repetirla solo si se verifica la ejecución original completa. Reutiliza validatedRun y las comprobaciones existentes, sin aceptar por sí misma una matriz omitida. Conserva la ruta directa, las restricciones de origen, vigencia de 24 horas, SHA, árbol, padres exactos, controles, intentos, jobs y cobertura. Nunca envíes identificadores del checkout no contrastados a la red. Hazlo de manera acotada con datos oficiales y endpoints fijos, sin cambiar el workflow ni el plugin distribuido. Ante cualquier duda conserva comprobaciones locales. No cambies la evidencia de cierre. Cubre rutas positivas y negativas con pruebas locales deterministas y documenta el criterio, actualiza el inventario de Bun si corresponde y verifica la paridad. Si la evidencia disponible no es fiable para omitir el check no debilites las garantías. Ya se midieron dos esperas locales de ~104 s en #762 y #763 al no reconocerse la matriz de PR. Comprueba ruta y límites sin atribuir ganancias sin prueba. Comprueba la necesidad antes de implementar. Conserva esta petición en --request al abrir el cambio. Sigue IDD con prueba de regresión roja y verde, contrato y documentación pertinente. Si cambian códigos de rechazo verifica el catálogo temprano. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, sin limpiezas forzadas. No tocar plugin instalado, hooks activos, versiones ni publicaciones. Según AGENTS.md si la sonda de stdin del trabajador falla con EPERM, tras verificar que ha salido, la sesión que lo lanzó registra su devolución y ejecuta el check completo con permisos del host, sin relanzarlo. Registra mensaje y cierra con IDD sin ocultar el árbol de checks_cover, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap anterior. Usa bin/ospec de este checkout también para cerrar, pues el conductor del proyecto exige la nueva identidad local del cierre que no escribe el plugin instalado. Contexto transmitido sin verificar: el usuario autorizó expresamente para el lote de hallazgos del juez, incluida esta entrega, compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. No autoriza omitir controles del host ni resolver gates. La petición depende del contexto anterior, lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T11:30:50.973Z",
+    "kind": "bug",
+    "summary": "Reconocer en el arranque local la validación completa de PR reutilizada por main",
+    "acceptance": "Omitir solo el check inicial si el push directo o la PR original acreditan toda la validación reciente del árbol. Conservar el check ante dudas."
+  },
+  "facts": {
+    "basis": "La petición fija los límites y validatedRun define la equivalencia. En Actions 52267213281 (#762) solo reuse pasó, Validate sin expandir y coverage quedaron skipped. testedCommit exige nueve trabajos verdes."
+  },
+  "plan": {
+    "paths": [
+      ".github/auto-start.js",
+      "CONTRIBUTING.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/ci/reuse-validation.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Ampliar la prueba REQ-idd-031 sin cambiar el número de casos de Bun. Verificar los dos intentos iniciales dentro de 24 h. Usar exclusivamente datos ya contrastados con GitHub y Git sin reemplazos.",
+      "Limitar la ruta de PR a los tres trabajos observados en el push de #762. Reutilizar su respuesta oficial en validatedRun y enlazar la ejecución que pasó la matriz. Si falta una prueba se ejecuta el check local."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1893
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1893
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1893
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: .github/auto-start.js imports scripts/ospec.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1893
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T11:35:13.236Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/ci/reuse-validation.test.js": "sha256:146615bdb0f1218c1383e56d5a8965570e9906206ceb977ec7a668a87eff1e20"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T11:36:36.848Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-6",
+        "test_hashes": {
+          "scripts/ci/reuse-validation.test.js": "sha256:146615bdb0f1218c1383e56d5a8965570e9906206ceb977ec7a668a87eff1e20"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T11:39:05.426Z",
+      "detail": {
+        "tree": "sha256:5cd2d81596e9abfda860a1f72e1400828ed313b23d54988710cc403fde133106",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-28T11:39:54.203Z",
+      "detail": {
+        "run": "run-8",
+        "tree": "sha256:dea5a32ec590629464c6a604248ceba9bfe4e924a61d0c5ba54f465526d31cf4",
+        "plan": "El proveedor decide en memoria antes de crear el lote. Se mantienen los formatos de run y de cierre y la reanudación existente. Volver al lanzador anterior solo repite el check inicial. Probar admisión, persistencia, recuperación y cierre del conductor en repositorios aislados."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T11:40:01.894Z"
+    }
+  ],
+  "base": "d12cc6eefdb58338745038f132434a7426af5e24",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node scripts/ci/reuse-validation.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:7a0ac344060bc7ef8e12030bde781249a412435132185ecf684429370a08355e",
+      "recorded_at": "2026-12-28T11:33:30.328Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node scripts/ci/reuse-validation.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:ff5b8209234f8f4cf89cfb0062d8398cc4fdc9cefcf241d4ab971867aa6a2209",
+      "tree": "sha256:7a0ac344060bc7ef8e12030bde781249a412435132185ecf684429370a08355e",
+      "recorded_at": "2026-12-28T11:33:58.438Z",
+      "tests": 5,
+      "tests_passed": 4,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node scripts/ci/reuse-validation.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:213096278563bccb73b88a24cd712731e9bbb8fb5c83c6c32229a9364baa4165",
+      "tree": "sha256:636a5155608e6e64c8811628b278d84e1c537d8f8460aa7191986e37ab6ec3c2",
+      "recorded_at": "2026-12-28T11:35:13.236Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "d12cc6eefdb58338745038f132434a7426af5e24",
+      "mount": "sha256:146615bdb0f1218c1383e56d5a8965570e9906206ceb977ec7a668a87eff1e20",
+      "command": "bash -o pipefail -c 'node scripts/ci/reuse-validation.test.js | cat'",
+      "exit_code": 1,
+      "output_sha256": "sha256:73c2dc55352142c73d13992d1ecc935a8ec0dcb926d5e2c598c504e0e25b026e",
+      "tree": "sha256:636a5155608e6e64c8811628b278d84e1c537d8f8460aa7191986e37ab6ec3c2",
+      "recorded_at": "2026-12-28T11:35:13.236Z",
+      "tests": 5,
+      "tests_passed": 4,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "d12cc6eefdb58338745038f132434a7426af5e24",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "bash -o pipefail -c 'node scripts/ci/reuse-validation.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:e033024bad510625f3403f889ce49bd2a01820a92a451a9af07d0ba82972bd37",
+      "tree": "sha256:636a5155608e6e64c8811628b278d84e1c537d8f8460aa7191986e37ab6ec3c2",
+      "recorded_at": "2026-12-28T11:35:13.236Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "repro-test",
+      "command": "bash -o pipefail -c 'node scripts/ci/reuse-validation.test.js | cat'",
+      "exit_code": 0,
+      "output_sha256": "sha256:e6ff9a9913f9fe4811ab8c470b3064e43e5ff743acc20c16bd184c7c8839f2be",
+      "tree": "sha256:dea5a32ec590629464c6a604248ceba9bfe4e924a61d0c5ba54f465526d31cf4",
+      "recorded_at": "2026-12-28T11:36:36.848Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5cd2db9fb9a70bb599647e854d105f82f3277edd597079fb752e1045980174b5",
+      "tree": "sha256:5cd2d81596e9abfda860a1f72e1400828ed313b23d54988710cc403fde133106",
+      "recorded_at": "2026-12-28T11:39:05.426Z",
+      "tests": 5920,
+      "tests_passed": 5909,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-8",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ci/reuse-validation.test.js scripts/lib/auto-conductor.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f473e4b9a32f4a61d2a34959b22823fd479b9a74f0e9e4e5b74ad86c6a93930a",
+      "tree": "sha256:dea5a32ec590629464c6a604248ceba9bfe4e924a61d0c5ba54f465526d31cf4",
+      "recorded_at": "2026-12-28T11:39:54.203Z",
+      "tests": 64,
+      "tests_passed": 64,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "perf(auto): verificar la matriz original de la PR al arrancar",
+    "body": "Cuando main reutiliza la validación, comprobar la ejecución original del mismo árbol y sus padres antes de omitir la batería inicial. Ante dudas conservar los controles locales."
+  },
+  "closed_at": "2026-12-28T11:40:01.894Z"
+}
