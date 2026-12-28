@@ -15,7 +15,7 @@ const entries = `
 archive-move-fingerprint-contract:2 archive-transaction-run:5 ci/reuse-validation:5 ci/windows-filesystems-wsl:2
 clarify-signal-contract:5 cncf-landscape:3 commands-agents-contract:2 configure/claude-marketplace:18
 configure/install-engine:24 configure/install-output:13 configure/instruction-block:7 configure/setup-scripts:7
-configure/validate-antigravity:6 configure/validate-codex:16 cost-block-contract:7 delivery-skills-contract:7
+configure/validate-antigravity:6 configure/validate-codex:16 cost-block-contract:7 delivery-skills-contract:9
 design-system:2 docs-figures:9 docs-lint:4 evals/bench/checkpoint:14 evals/bench/hosts/cursor-persona:3
 evals/bench/persona:7 evals/bench/record:14 evals/bench/scenarios:16 evals/bench/stats:3 evals/lib/assertions:22
 evals/lib/benchmark:28 evals/lib/fixtures:13 federated-general-baseline:2 federation-baseline-contract:14

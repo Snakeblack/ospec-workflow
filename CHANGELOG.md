@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Alinear la entrega de lotes terminados con el orden del proyecto y validar el árbol final (auto-delivery-order)
+
 ## [2.242.1] - 2026-12-28
 
 ### Fixed

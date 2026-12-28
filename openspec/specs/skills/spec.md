@@ -449,6 +449,14 @@ The skill MUST also:
 - Follow the project's written delivery order, when `ospec team` prints one, for each step it decides, asking the user only what it reserves to them or leaves unsaid, and follow the other lines of `ospec team` where the order contradicts them. `work-unit-commits` and `chained-pr` follow it the same way for the commits and the chain.
 - Say what to hand the user when `gh` is missing or the host is not GitHub.
 
+#### Scenario: An automatic delivery under a written order
+
+- GIVEN the order groups changes from one automatic run
+- WHEN the main session prepares delivery
+- THEN it MUST wait for `done`, integrate a moved base before validation and reuse evidence only for the final tree
+- AND it MUST follow any replacement PR rule on CI failure
+- AND it MUST honor existing explicit approval only within scope, asking for missing decisions and preserving IDD gates including `checks-changed`
+
 #### Scenario: A project without a template or type labels
 
 - GIVEN a repository with no pull request template and no `type:*` label

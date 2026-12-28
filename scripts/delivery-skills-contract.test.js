@@ -112,3 +112,29 @@ test("issue-creation: the compact rules keep secrets and vulnerabilities out, an
   assert.doesNotMatch(ISSUE_CREATION, /unless they already asked/, "asking for an issue is not agreeing to its draft");
   assert.match(ISSUE_CREATION, /wait for the user's answer/);
 });
+
+test("branch-pr: la sesión principal entrega solo lotes terminados y respeta las aprobaciones", () => {
+  const rules = extractCompactRules(BRANCH_PR).join("\n");
+  assert.match(rules, /main session.*only.*`done`/);
+  assert.match(rules, /one change by default.*order.*group/);
+  assert.match(rules, /explicit approval.*same step/);
+  assert.match(BRANCH_PR, /push and opening separately/);
+  assert.match(BRANCH_PR, /never answers.*`checks-changed`/);
+  assert.match(read("skills/work-unit-commits/SKILL.md"), /commits they have not already authorized/);
+  assert.match(read("skills/chained-pr/SKILL.md"), /user already approved this chain/);
+  const checks = read("skills/idd/references/checks.md");
+  assert.match(checks, /runs nothing and opens `checks-changed`/);
+  assert.match(checks, /never resolve it before the user replies/);
+});
+
+test("branch-pr: integrar antes de validar y respetar la sustitución tras un fallo", () => {
+  const before = BRANCH_PR.slice(procedureOrder(BRANCH_PR, "Before the Pull Request"),
+    procedureOrder(BRANCH_PR, "The Pull Request"));
+  const merge = before.indexOf("git merge origin/<base>");
+  assert.ok(merge >= 0 && merge < before.indexOf("Prove the checks"));
+  assert.match(before, /checks_cover.*covered.*true/s);
+  assert.match(before, /git rev-parse HEAD\^\{tree\}.*otherwise run/s);
+  const after = BRANCH_PR.slice(procedureOrder(BRANCH_PR, "After Opening"));
+  assert.doesNotMatch(after, /Fix a failure with a new\s+commit/);
+  assert.match(after, /order.*replacement pull request.*ask/s);
+});
