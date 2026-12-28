@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Incluir las siete pruebas Git de vistas de diagnóstico en la batería Linux (ci-worktree-preview)
+- Detectar desfases del inventario de Bun durante la batería local (bun-inventory-preflight)
 
 ## [2.241.6] - 2026-12-28
 

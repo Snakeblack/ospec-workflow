@@ -134,7 +134,20 @@ their order over ten pairs. The sandbox grouped Node results by file.
 A separate comparison of individual names matched all 2,373 cases.
 These times cover only the selection.
 
-Keep using `node scripts/check.js` for the full gate. Validate Harness on
+The full local `node scripts/check.js` compares passing Node cases per file
+with the same Bun inventory during the existing parallel phase. It reads
+the working tree, including staged and unstaged edits and new selected
+files. A missing selected file fails. A new test file stays outside the
+inventory until explicitly selected. An index-only difference hidden by a
+later working-tree edit is checked only when that snapshot runs.
+
+The reporter scans Node events once and keeps one counter per selected
+file. It starts no extra tests, Bun or Git processes. Source copies work
+without Git. Distributions without `scripts/bun-tests.test.js`, shards,
+staged-only and release-only checks omit this comparison. Equal counts
+cannot detect renamed cases or runtime differences.
+
+Validate Harness on
 Ubuntu requires Bun 1.5.0 and adds `--bun-parity` to that command. One Bun
 process runs alongside the parallel Node phase. Its JUnit files and case
 names must match Node's passing cases exactly, without skips. Node still

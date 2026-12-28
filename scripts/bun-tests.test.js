@@ -31,10 +31,14 @@ test("only Linux x64 and the measured Bun qualify, and a broken probe fails", ()
   assert.throws(() => probe({ error: Error("permission") }), /permission/);
 });
 
-test("el inventario de Bun coincide con los casos de reuse-validation", async t => {
-  if (!available()) return t.skip("Requiere Bun 1.5.0 en Linux x64");
-  const results = await runBun(["scripts/ci/reuse-validation.test.js"], 1);
-  assert.ok(results.length > 0);
+test("el check local detecta casos añadidos, eliminados y archivos ausentes sin Bun", async () => {
+  const events = cases.map(([f, name]) => ({ type: "test:pass", data: { file: path.resolve(__dirname, "..", f), name } }));
+  const inventory = require("./bun-inventory.js");
+  const check = source => inventory(source, { files: [file] }).next();
+  await check(events);
+  for (const source of [[], events.slice(1), [...events, { type: "test:pass", data: { ...events[0].data, name: "extra" } }]]) {
+    await assert.rejects(check(source), error => error.message.includes(file));
+  }
 });
 
 test("local fallback keeps the files and Node failure, Bun failures never retry on Node", async t => {
@@ -118,8 +122,8 @@ test("CI compares names within each file, refuses missing Bun and propagates err
 test("parity leaves both Node phases and the check totals intact, and refuses a partial run", () => {
   const steps = [];
   let stdout = "", stderr = "", status = 0;
-  const check = argv => main({
-    argv, listTestFiles: () => [file, SERIAL_TESTS[0]], serialTests: [SERIAL_TESTS[0]],
+  const check = (argv, files = [file, SERIAL_TESTS[0]]) => main({
+    argv, listTestFiles: () => files, serialTests: [SERIAL_TESTS[0]],
     process: { stdout: { write: s => stdout += s }, stderr: { write: s => stderr += s }, exit: code => status = code },
     claudeCliAvailable: () => false, generateTarget: () => {},
     runStep(_, args) {
@@ -133,6 +137,12 @@ test("parity leaves both Node phases and the check totals intact, and refuses a 
   assert.deepEqual(steps.map(args => args.at(-1)), [file, SERIAL_TESTS[0]]);
   assert.deepEqual(steps.map(args => args.includes("--test-reporter=./scripts/bun-tests.js")), [true, false]);
   assert.match(stdout, /ℹ tests 4\nℹ pass 4/);
+  const reporter = "--test-reporter=./scripts/bun-inventory.js";
+  const checkout = [file, "scripts/bun-tests.test.js", SERIAL_TESTS[0]];
+  check([], checkout);
+  check([]);
+  check(["--shard=1/2"], checkout);
+  assert.deepEqual(steps.map(args => args.includes(reporter)), [false, false, true, false, false, false, false, false]);
   check(["--bun-parity", "--shard=1/2"]);
   assert.equal(status, 1);
   assert.match(stderr, /unsharded/);
