@@ -10,7 +10,7 @@ const { delegationOutcome, reconcileDelegation } = require("./delegation-outcome
 const { buildReceipt } = require("./review-receipt.js");
 const { citedCoverage } = require("./idd-facts.js");
 const { nextForChange, nextForProject, reconcileNext, statusOf } = require("./idd-next.js");
-const { recordGate, recordIntent, recordSignal } = require("./idd-record.js");
+const { recordGate, recordIntent, recordPlan, recordSignal } = require("./idd-record.js");
 const { buildCandidate, startTrustReview, recordTrustFindings, settleReviewFreshness, correctTrustReview, validateTrustCorrection } = require("./idd-review.js");
 
 function pendingReview() {
@@ -40,11 +40,21 @@ test("only a confirmed pre-launch failure permits the existing fallback", () => 
   assert.equal(reading.next_step.action, "open-change");
   assert.equal(reading.delegation, undefined);
   const worker = { ...denied, role: "idd-worker", change: "sample" };
-  const { state } = pendingReview();
-  assert.equal(reconcileDelegation(state, worker).action, "fallback");
+  const intent = recordIntent(null, { change: worker.change, kind: "bug", summary: "Fix dispatch.",
+    acceptance: "Resume locally.", noOpenFacts: true, basis: "The contract defines recovery." });
+  const { state } = recordPlan(intent.state, { paths: ["src/a.js"] });
+  const next = nextForChange(state, { delegation: "auto" });
+  assert.equal(next.delegation.agent, worker.role);
+  const local = reconcileNext(next, state, worker);
+  assert.equal(local.recovery.action, "fallback");
+  assert.equal(local.delegation, undefined);
+  assert.deepEqual(local.next_step, next.next_step);
   for (const change of [{ exclusive: false }, { exclusive: undefined }, { stage: "execution" }, { change: "other" },
     { process: "timed-out" }, { process: "running" }, { process: "unknown" }, { stage: undefined }]) {
-    assert.equal(reconcileDelegation(state, { ...worker, ...change }).action, "blocked");
+    const view = reconcileNext(next, state, { ...worker, ...change });
+    assert.equal(view.recovery.action, "blocked");
+    assert.equal(view.next_step.command, null);
+    assert.equal(view.delegation, undefined);
   }
 });
 

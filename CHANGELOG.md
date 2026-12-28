@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.1] - 2026-12-28
+
+### Fixed
+- La guía de `ospec auto` indica cómo continuar en la sesión principal sin volver a pedir una delegación si se confirma que el trabajador no arrancó, IDD permite la recuperación y el trabajo local ya está autorizado. Se conservan las comprobaciones, decisiones y revisiones independientes (auto-worker-fallback).
+
+**Verificación directa**: `node scripts/check.js` (5947 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.243.0] - 2026-12-28
 
 ### Added
