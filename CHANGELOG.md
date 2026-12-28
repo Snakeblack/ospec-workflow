@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.242.2] - 2026-12-28
+
+### Fixed
+- Las guías de entrega respetan las agrupaciones y aprobaciones del proyecto, comprueban el árbol final y siguen la política de correcciones o sustituciones ante fallos de CI. La sesión principal entrega solo lotes terminados (auto-delivery-order).
+
+**Verificación directa**: `node scripts/check.js` (5945 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.242.1] - 2026-12-28
 
 ### Fixed

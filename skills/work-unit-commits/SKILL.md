@@ -56,8 +56,8 @@ trailers stay as they are.
    | A fix the work ran into, outside the change | None: report it |
 
 4. Show the user the list, one line per commit: subject, files, and the check
-   that proves it. Wait for their answer, unless the delivery order decides
-   the commits.
+   that proves it. Wait only for commits they have not already authorized
+   and the delivery order does not decide.
 5. For each commit, stage its unit, confirm with `git diff --cached --stat`
    that nothing else is staged, and commit.
 6. Add the changed lines of the branch (`git diff --shortstat <base>...HEAD`).

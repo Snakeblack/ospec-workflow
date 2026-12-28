@@ -1,0 +1,305 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-delivery-order",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "PR7 del roadmap, auto-delivery-order. branch-pr impone una PR por cambio aunque el proyecto agrupe cambios de una ejecución done, prueba el árbol antes de integrar la base y pide commit ante fallo CI aunque el orden pida una PR de sustitución. Revalida también el flujo de aprobaciones de checks. Corrige las contradicciones en las guías de entrega y cubre con regresión. Respeta ospec team y el orden escrito solo en lo decidido, la autorización explícita existente sin repetir preguntas y los gates incl. checks-changed. Reutiliza evidencia únicamente si cubre el árbol final. Mantén la entrega en la sesión principal y no entregues lotes no terminados. En AGENTS.md de este repositorio aplica la propuesta aprobada para ospec auto de hasta dos correcciones locales por entrega, independientes de los dos intentos de CI. Solo para fallos de checks locales atribuibles al cambio con diagnóstico, corrección acotada y nueva validación, contando también sustituciones, sin debilitar tests, controles o límites. Si no hay nueva evidencia o se agota el presupuesto, parar, y conservar paradas por hooks principales, permisos del host, revisiones y decisiones IDD. Sin conceder autorizaciones a otros proyectos. Actualiza el roadmap al resolver PR7, conserva PR8 como siguiente en pausa por el trabajo solicitado de auto desatendido. No implementar PR8.",
+    "requested_at": "2026-12-28T17:56:38.139Z",
+    "kind": "bug",
+    "summary": "Alinear la entrega de lotes terminados con el orden del proyecto y validar el árbol final",
+    "acceptance": "La sesión principal entrega solo auto done según el orden y las aprobaciones vigentes, integra antes de validar y respeta sustituciones, gates y límites locales."
+  },
+  "facts": {
+    "basis": "El encargo fija los límites y AGENTS.md decide la entrega de este proyecto."
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md",
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/skills/spec.md",
+      "scripts/bun-tests.js",
+      "scripts/delivery-skills-contract.test.js",
+      "skills/branch-pr/SKILL.md",
+      "skills/chained-pr/SKILL.md",
+      "skills/work-unit-commits/SKILL.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1906
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1906
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component skills: ADR 0003, 0006 and quality scenario offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1906
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La guía consulta ospec team, auto status y checks_cover. El CLI sigue decidiendo estado y cobertura."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La entrega usa los registros de cada cambio y la autorización para el paso concreto. Ningún recuerdo resuelve gates."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "La regresión lee archivos locales y la guía conserva la alternativa sin gh. No cambia la ejecución del CLI."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T17:58:55.793Z",
+      "detail": {
+        "red": "run-4",
+        "green": "run-5",
+        "test_hashes": {
+          "scripts/delivery-skills-contract.test.js": "sha256:c0ada73d77281ae4d8554c9a77ec296ef013840864b85364c04d8cfdaf62907a"
+        },
+        "counterproof": [
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T18:00:52.394Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:0d2db4ec4160c7936c7de6d7bdfdfb61cec238432e9f5b3333f3496f57d999b0",
+        "fitness": [
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T18:03:37.293Z",
+      "detail": {
+        "tree": "sha256:3763d8ad79276196472350a3aff5309925d3522df58e0dd63cb576837571e16c",
+        "runs": [
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T18:03:37.293Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0006 conforms",
+          "scenario:offline-operation none"
+        ],
+        "records": [],
+        "tree": "sha256:3763d8ad79276196472350a3aff5309925d3522df58e0dd63cb576837571e16c",
+        "fitness": [
+          "run-11"
+        ]
+      }
+    }
+  ],
+  "base": "d7dd0f11fa0d8abe0952b6215c34b9010732cfb3",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/delivery-skills-contract.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:08c912fad218d691420ee359f5d24dab151d7a35ce01d3f5f05a199014c4cd6d",
+      "recorded_at": "2026-12-28T17:57:05.734Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node scripts/delivery-skills-contract.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:08c912fad218d691420ee359f5d24dab151d7a35ce01d3f5f05a199014c4cd6d",
+      "recorded_at": "2026-12-28T17:57:20.819Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --test-isolation=none scripts/delivery-skills-contract.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:08c912fad218d691420ee359f5d24dab151d7a35ce01d3f5f05a199014c4cd6d",
+      "recorded_at": "2026-12-28T17:57:31.972Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "node --test scripts/delivery-skills-contract.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:de7913b50e26349014342684ae308496d191d02b5160b2aa0abebcb75e072ced",
+      "tree": "sha256:08c912fad218d691420ee359f5d24dab151d7a35ce01d3f5f05a199014c4cd6d",
+      "recorded_at": "2026-12-28T17:57:42.309Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "repro-test",
+      "command": "node --test scripts/delivery-skills-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2cffd02b9ed54230b12c19d38d86db69d44a03e2676471f891defa0d96ee01ac",
+      "tree": "sha256:6182df57562ea2d517fc8273ca71579926226dac2e468d5fe435a8a711d3b248",
+      "recorded_at": "2026-12-28T17:58:55.793Z",
+      "tests": 9,
+      "tests_passed": 9,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-6",
+        "run-7"
+      ]
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "d7dd0f11fa0d8abe0952b6215c34b9010732cfb3",
+      "mount": "sha256:c0ada73d77281ae4d8554c9a77ec296ef013840864b85364c04d8cfdaf62907a",
+      "command": "node --test scripts/delivery-skills-contract.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:31b6313be4ce81e93249b246c9f0992d2a510f4d12efa96d5b42407ed782a597",
+      "tree": "sha256:6182df57562ea2d517fc8273ca71579926226dac2e468d5fe435a8a711d3b248",
+      "recorded_at": "2026-12-28T17:58:55.793Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "d7dd0f11fa0d8abe0952b6215c34b9010732cfb3",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/delivery-skills-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:65ed8c25e3f6dbf0b821695bb86845e1bab113debe00abf4623aaf586c82f9f8",
+      "tree": "sha256:6182df57562ea2d517fc8273ca71579926226dac2e468d5fe435a8a711d3b248",
+      "recorded_at": "2026-12-28T17:58:55.793Z",
+      "tests": 7,
+      "tests_passed": 7,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:9ca707cf981030a3f6fc5da4ce202ae2bb6d830d99ac56701463dfaca3a8f15a",
+      "tree": "sha256:0d2db4ec4160c7936c7de6d7bdfdfb61cec238432e9f5b3333f3496f57d999b0",
+      "recorded_at": "2026-12-28T18:00:52.394Z",
+      "tests": 5364,
+      "tests_passed": 5360,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0fe09356e55dd4a0cbec8a360ad846b3bb79be7397e878780041216ade20a011",
+      "tree": "sha256:0d2db4ec4160c7936c7de6d7bdfdfb61cec238432e9f5b3333f3496f57d999b0",
+      "recorded_at": "2026-12-28T18:00:52.394Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:256fa6e26411e912479456617f67cd826aa7acc8e6d5c652cb049cfa9ce45f3a",
+      "tree": "sha256:3763d8ad79276196472350a3aff5309925d3522df58e0dd63cb576837571e16c",
+      "recorded_at": "2026-12-28T18:03:37.293Z",
+      "tests": 5956,
+      "tests_passed": 5945,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:238cd19bac4b6671a3f3871bd4a7409eb36b1cac2c17a2702572deb007c37ab5",
+      "tree": "sha256:3763d8ad79276196472350a3aff5309925d3522df58e0dd63cb576837571e16c",
+      "recorded_at": "2026-12-28T18:03:37.293Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(entrega): respetar el orden del proyecto y validar el árbol final",
+    "body": "Evitar entregas parciales, pruebas obsoletas y correcciones incompatibles con la sustitución de una PR. Conservar las aprobaciones por paso y acotar las correcciones locales de auto en este repositorio."
+  },
+  "closed_at": "2026-12-28T18:03:47.212Z"
+}

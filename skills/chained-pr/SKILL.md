@@ -43,7 +43,7 @@ the budget, and this table only for what it leaves unsaid.
 - Re-target the next pull request before merging the one it stands on, never after: deleting a merged branch can close the pull requests based on it instead of re-targeting them, and a closed pull request cannot be re-targeted.
 - Version files and the changelog section of a release go in the last pull request only.
 - Each pull request body carries the chain block: position, base, what the slice leaves working and what waits for a later one.
-- Opening pull requests is the user's decision: show the chain and wait, unless the strategy is `auto-chain` or the project's written delivery order decides it.
+- Opening pull requests is the user's decision: show the chain and wait, unless the strategy is `auto-chain` or the project's written delivery order decides it or the user already approved this chain.
 
 ## Choosing the Shape
 
@@ -65,8 +65,8 @@ prints one. When SDD tasks name a `Chain strategy`, use that one.
 3. Check out the last commit of each slice and run the project's checks.
    Move the cut when a slice fails alone.
 4. Show the user the chain: for each slice its commits, its changed lines and
-   what it leaves working. Wait for their answer, unless the strategy or the
-   delivery order decides it.
+   what it leaves working. Wait only where the strategy and order leave
+   the choice open and the user has not already approved this chain.
 5. Create one branch per slice at its last commit, push them, and open the
    pull requests from the first slice on, as `references/chain-playbook.md`
    shows.
