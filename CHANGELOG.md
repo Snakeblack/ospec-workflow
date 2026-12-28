@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.241.7] - 2026-12-28
+
 ### Fixed
-- Incluir las siete pruebas Git de vistas de diagnóstico en la batería Linux (ci-worktree-preview)
-- Detectar desfases del inventario de Bun durante la batería local (bun-inventory-preflight)
+- La batería de Linux ejecuta los siete casos de conservación de worktrees de diagnóstico y la cobertura comprueba que todos tengan resultado (ci-worktree-preview).
+- La batería local completa contrasta los recuentos por archivo de la selección de Bun con las pruebas que ejecuta Node, sin lanzar una segunda batería. CI sigue comparando los nombres de los casos y la ejecución real de ambos runtimes (bun-inventory-preflight).
+
+**Verificación directa**: `node scripts/check.js` (5927 tests pasando, 0 fallos y 11 omitidos).
 
 ## [2.241.6] - 2026-12-28
 
