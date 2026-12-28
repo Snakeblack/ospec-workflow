@@ -1,0 +1,218 @@
+{
+  "schema": "idd-state/v1",
+  "change": "bun-read-commands",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Preferir Bun en el CLI de desarrollo bin/ospec para consultas compatibles medidas en Linux x64 (status, next, team y auto status). Bun 1.5.0 instalado en PATH, Node 26. Respaldo a Node ANTES de ejecutar si falta Bun, versión/plataforma no compatibles o comandos fuera de selección. Nunca reejecutar tras error, preservar argumentos, CWD, stdout, stderr y código, sin auto-instalar paquetes, ni cargar configuraciones o preloads de Bun en repo ajeno. No alterar rutas de escritura ni lanzador verificado autocontenido del plugin.",
+    "requested_at": "2026-12-28T01:05:23.520Z",
+    "kind": "feature",
+    "summary": "Preferir Bun 1.5.0 en cuatro consultas del CLI de desarrollo en Linux x64",
+    "acceptance": "Reducir la mediana con selección incluida y salidas idénticas. Node antes de ejecutar fuera del caso compatible. Sin reintentos, configuración ajena ni instalaciones."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "status, next, team y auto status"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "Nunca reejecutar tras error"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "No alterar rutas de escritura"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "stdout, stderr y código"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "Respaldo a Node ANTES de ejecutar"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      "CONTRIBUTING.md",
+      "bin/ospec",
+      "scripts/bun-read-commands.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "En 8792b941, 12 pares alternados por consulta con selector provisional de plataforma y versión dieron salidas y códigos iguales. Medianas en ms de Node a Bun para status, next, team y auto status respectivamente 60,1 a 42,0, 93,0 a 68,7, 62,3 a 43,0 y 61,9 a 42,1.",
+      "Una unidad con prueba real y negativas con dobles, documentación y medición final de extremo a extremo con límites. Máximo 400 líneas incluidas pruebas y change.md. Usar TMPDIR=/var/tmp y bin/ospec del repo, preservar exclusiones Git globales. Pruebas aisladas, sin tocar plugin instalado, hooks activos, versiones ni publicaciones.",
+      "Limitar la selección a prefijos literales y comprobar uname y el éxito de bun --version antes del único exec. Bun arranca en / sin configuración, entorno de proyecto, BUN_OPTIONS ni instalación automática y restaura el directorio antes de invocar main. Así se evitan también los diagnósticos de tsconfig.json o package.json ajenos."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1861
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1861
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0010 and quality scenario offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1861
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La selección solo prueba un ejecutable local opcional y conserva Node sin añadir dependencias ni descargas. El lanzador verificado se genera aparte."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La selección y las consultas funcionan sin red ni memoria externa. Bun se ejecuta con instalación automática desactivada y check y close siguen en Node."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "En el entorno sin red, next --json dio salida y código idénticos con Node 26.15.1 y el selector. La prueba aislada sin perfil comprobó también next. Con dobles, check y close siguen en Node sin consultar Bun. No se modifican hooks ni skills y --no-install impide instalaciones.",
+      "recorded_at": "2026-12-28T01:11:07.686Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T01:14:09.739Z",
+      "detail": {
+        "tree": "sha256:67d09a7f0a81f51459525b116ea93b11825ba753c9c4677b8164182bb39788b4",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T01:14:09.739Z",
+      "detail": {
+        "refs": [
+          "adr:0010 conforms",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:67d09a7f0a81f51459525b116ea93b11825ba753c9c4677b8164182bb39788b4",
+        "fitness": [
+          "run-2",
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T01:14:27.524Z"
+    }
+  ],
+  "base": "8792b941504ab5b3018b68348c7f83220820737f",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dc512a11a2f76ef840644925eda779c5d0dce03ba4e282046da51f1dabd8b126",
+      "tree": "sha256:67d09a7f0a81f51459525b116ea93b11825ba753c9c4677b8164182bb39788b4",
+      "recorded_at": "2026-12-28T01:14:09.739Z",
+      "tests": 5886,
+      "tests_passed": 5875,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:67d09a7f0a81f51459525b116ea93b11825ba753c9c4677b8164182bb39788b4",
+      "recorded_at": "2026-12-28T01:14:09.739Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:af426b7345da00859f05ba58f09d3ccef9493af9953dc54a3d6ffb2142586e2e",
+      "tree": "sha256:67d09a7f0a81f51459525b116ea93b11825ba753c9c4677b8164182bb39788b4",
+      "recorded_at": "2026-12-28T01:14:09.739Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "perf(cli): preferir Bun en cuatro consultas de desarrollo",
+    "body": "Reducir el tiempo de arranque en Linux x64 con Bun 1.5.0 aislado del proyecto. Mantener Node para escrituras y entornos incompatibles, sin repetir comandos fallidos. Incluir pruebas de paridad, dobles y mediciones locales."
+  },
+  "closed_at": "2026-12-28T01:14:27.524Z"
+}

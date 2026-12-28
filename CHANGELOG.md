@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Preferir Bun 1.5.0 en cuatro consultas del CLI de desarrollo en Linux x64 (bun-read-commands)
+
 ## [2.237.1] - 2026-12-28
 
 ### Changed
