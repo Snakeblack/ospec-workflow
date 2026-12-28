@@ -83,7 +83,7 @@ test("role outcomes distinguish startup, failure and timeout even with partial o
   assert.match(roleFailure({ error: { code: "ENOENT" } }), /not started.*ENOENT/);
   assert.match(roleFailure({ signal: "SIGTERM" }), /failed.*SIGTERM/);
   assert.match(roleFailure({ pid: 10, error: { code: "EPIPE" } }), /failed.*EPIPE/);
-  assert.match(roleFailure({ pid: 10, error: { code: "ETIMEDOUT" } }), /Role started.*timed out.*Do not retry/);
+  assert.match(roleFailure({ pid: 10, error: { code: "ETIMEDOUT" } }), /Role started.*Role timed out\. Do not retry/);
   assert.match(roleFailure({ error: { code: "EPIPE" } }), /start unknown.*Do not retry/);
   assert.match(roleFailure({ pid: 10, status: 17 }), /Role started.*cause unknown.*Do not retry/);
 });
@@ -173,4 +173,35 @@ test("Smoke cleanup preserves both failures and still reports cleanup-only failu
   assert.throws(() => withCleanup(fail, clean), error => error.errors?.[0] === removal && error.errors[1] === cleanup);
   assert.throws(() => withCleanup(fail, () => {}), error => error === removal);
   assert.throws(() => withCleanup(() => {}, clean), error => error === cleanup);
+});
+
+test("generated launcher accepts a role after eleven simulated minutes", t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "role duration "));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const root = require("./codex-marketplace.js").buildCodexMarketplace({ out: temp, validate: false });
+  const answer = "status: built\nnext: close\nfiles: a.js\nrisks: none";
+  const preload = path.join(temp, "simulate.cjs");
+  fs.writeFileSync(path.join(temp, "codex.exe"), "");
+  fs.writeFileSync(preload, `
+    require("node:child_process").spawnSync = (command, args, options) => {
+      if (options.env?.OSPEC_PLUGIN_ROLE) {
+        if (options.timeout && options.timeout < 660000) {
+          return { pid: 12, error: { code: "ETIMEDOUT" } };
+        }
+        return { status: 0, stdout: Buffer.from(${JSON.stringify(answer)}) };
+      }
+      if (options.stdio === "ignore") return { status: 0 };
+      return { status: 0, stdout: JSON.stringify({ models: [{
+        slug: "gpt-5", visibility: "list", supported_reasoning_levels: [{ effort: "medium" }]
+      }] }) };
+    };
+  `);
+  const input = fs.openSync(preload, "r");
+  t.after(() => fs.closeSync(input));
+  const result = require("node:child_process").spawnSync(process.execPath,
+    ["-r", preload, path.join(root, "codex-plugin-agent.js"), "idd-worker", "--model", "gpt-5", "--effort", "medium"],
+    { cwd: temp, stdio: [input, "pipe", "pipe"], encoding: "utf8",
+      env: { PATH: temp, HOME: temp, USERPROFILE: temp, XDG_CONFIG_HOME: temp } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, answer);
 });

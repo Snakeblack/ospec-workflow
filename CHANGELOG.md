@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.237.1] - 2026-12-28
+
+### Changed
+- En este repositorio, las entregas de `ospec auto` pueden corregir o reintentar CI hasta dos veces. Una entrega indivisible de 401 a 450 líneas puede usar `size:exception` si dividirla deja una parte que falla por separado (auto-delivery-recovery).
+
+### Fixed
+- El lanzador de roles de Codex deja de interrumpir el trabajo al cumplir diez minutos. Las sondas, el catálogo y el turno de `ospec auto` conservan sus propios límites (role-execution-timeout).
+
+**Verificación directa**: `node scripts/check.js` (5871 tests pasando, 0 fallos y 11 omitidos) y regresión del lanzador generado con once minutos simulados.
+
 ## [2.237.0] - 2026-12-28
 
 ### Added

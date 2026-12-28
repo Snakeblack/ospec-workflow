@@ -135,7 +135,7 @@ function roleFailure(child) {
   }
   const state = child.pid || child.signal || Number.isInteger(child.status) && !child.error
     ? "Role started" : "Role start unknown";
-  const reason = code === "ETIMEDOUT" ? "Role timed out after ten minutes" :
+  const reason = code === "ETIMEDOUT" ? "Role timed out" :
     "Role failed: " + (code ?? child.signal ?? child.status) + " (cause unknown)";
   return state + " (execution): " + reason + ". " + stop;
 }
@@ -211,7 +211,7 @@ function main(role, argv) {
   stage = "execution";
   const child = spawnSync(invocation.command, invocation.args, {
     input: guide + "\n\n## Assigned task\n" + input, shell: false, stdio: ["pipe", "pipe", "inherit"], maxBuffer: 16 * 1024 * 1024,
-    timeout: 10 * 60 * 1000, killSignal: "SIGKILL",
+    killSignal: "SIGKILL",
     env: { ...process.env, OSPEC_PLUGIN_ROLE: role },
   });
   // An update can retire the version whose paths the role received.

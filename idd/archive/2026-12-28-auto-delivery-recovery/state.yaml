@@ -1,0 +1,78 @@
+{
+  "schema": "idd-state/v1",
+  "change": "auto-delivery-recovery",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Permitir corregir o reintentar CI hasta DOS veces en total por entrega, incluyendo sustituciones, sin pedir otra autorización, CI siempre verde antes de merge, nada de reescribir ramas, mantener sustitución tras fallo de PR con versión para corregir código. Al agotarse parar. En auto permitir una PR de 401 a 450 líneas revisables con size:exception y motivo si dividir deja una parte que falla. Resto de casos sin cambios.",
+    "requested_at": "2026-12-28T00:38:55.322Z",
+    "kind": "docs",
+    "summary": "Documentar los límites de recuperación de CI y la excepción de tamaño en entregas de ospec auto",
+    "acceptance": "AGENTS.md limita ambas excepciones a auto, mantiene la sustitución para corregir código tras el commit de versión, los permisos del host, las puertas IDD y la parada por hooks de la sesión principal para reiniciar Codex."
+  },
+  "facts": {
+    "basis": "El usuario fija límites, condiciones y alcance en AGENTS.md. La guía define la entrega y el procedimiento de sustitución."
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1856
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T00:42:51.246Z",
+      "detail": {
+        "tree": "sha256:aaeef1e33a8191981833e28b6a44ae626e15cfacc01f43629249a3b3e2f362fd",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "536cf5da9b38bab199a7767db6b035bc93869031",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8adec0a977d16992bcea780074decb2456692e9cec20e17687c2fd40d19f26d9",
+      "tree": "sha256:aaeef1e33a8191981833e28b6a44ae626e15cfacc01f43629249a3b3e2f362fd",
+      "recorded_at": "2026-12-28T00:42:51.246Z",
+      "tests": 5882,
+      "tests_passed": 5871,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "docs(entrega): limitar los reintentos de CI y la excepción de tamaño en auto",
+    "body": "Permite recuperar una entrega sin pedir permiso en cada fallo de CI. Comparte dos intentos entre todas sus PR y admite hasta 450 líneas si una parte fallaría por separado."
+  },
+  "closed_at": "2026-12-28T00:42:58.261Z"
+}
