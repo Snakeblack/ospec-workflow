@@ -1890,7 +1890,10 @@ point into the repository MUST point the same way in the environment of every
 command the counterproof runs, its controls included.
 There it MUST run the same command, or for `boundary-tests` each check the
 `check` runs, in order, until one fails and detects the change, in the project root
-with a timeout of 10 minutes, and remove the worktree. A failing command MUST
+with a timeout of 10 minutes, and remove the worktree. Cleanup, including
+after a failed mount, MUST target only the temporary worktree and its Git
+registration. It MUST preserve unrelated registrations even when their
+directories are unavailable and Git lists them as prunable. A failing command MUST
 then run as its control on a worktree of the base alone, without the tests of
 the diff, with the same timeout; in the output of both, the path of the
 worktree reads as `<worktree>`. The counterproof detects the change only when

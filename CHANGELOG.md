@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.241.4] - 2026-12-28
+
 ### Fixed
-- Reconocer en el arranque local la validación completa de PR reutilizada por main (auto-start-pr-evidence)
+- Al retirar una contraprueba, IDD elimina únicamente el registro de su worktree temporal y conserva los de otros árboles, incluso si sus directorios están desconectados. La misma protección se aplica si falla el montaje (counterproof-worktree-cleanup).
+- El lanzador de desarrollo comprueba la ejecución original de la PR cuando `main` reutiliza su matriz. Si no puede acreditar el mismo árbol, los padres y todos los controles, conserva la verificación local (auto-start-pr-evidence).
+
+**Verificación directa**: `node scripts/check.js` (5910 tests pasando, 0 fallos y 11 omitidos).
 
 ## [2.241.3] - 2026-12-28
 

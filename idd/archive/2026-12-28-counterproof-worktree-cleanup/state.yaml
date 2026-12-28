@@ -1,0 +1,484 @@
+{
+  "schema": "idd-state/v1",
+  "change": "counterproof-worktree-cleanup",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Resuelve solo la primera parte del hallazgo del juez #3795 como bug counterproof-worktree-cleanup. mountCounterproof en scripts/lib/idd-workspace.js retira su directorio temporal y llama a git worktree prune de alcance global. Evita modificar registros de worktrees ajenos, incluso entradas caducadas. Debe retirarse únicamente la contraprueba privada creada por esa llamada y su registro Git, sin seguir enlaces ni ejecutar hooks, sin barridos globales, sin forzar eliminaciones ajenas y sin perder cambios del usuario. Asegura que la limpieza habitual y los fallos de montaje respeten el resto. Prueba con Git real en repositorios temporales que sobreviva otra entrada candidata a poda, y que desaparezca la propia. El helper de vista durante CI y la exclusión de conductores entre worktrees son otros alcances, no cambies nada de eso aquí. Verifica los controles relevantes y no ejecutes comandos destructivos sobre este checkout ni otros árboles del usuario. Si se ve imprescindible una operación irreversible aplica IDD. Respeta las comprobaciones y mantén la solución mínima. Comprueba la necesidad antes de implementar. Conserva esta petición en --request al abrir el cambio. Sigue IDD con prueba de regresión roja y verde, contrato y documentación pertinente. Si cambian códigos de rechazo verifica el catálogo temprano. Presupuesto de la entrega completa 400 líneas revisables incluidas pruebas y change.md, solo state.yaml generado queda fuera. Usa TMPDIR=/var/tmp y bin/ospec del repo, conserva las exclusiones Git globales. Pruebas aisladas, sin limpiezas forzadas. No tocar plugin instalado, hooks activos, versiones ni publicaciones. Según AGENTS.md si la sonda de stdin del trabajador falla con EPERM, tras verificar que ha salido, la sesión que lo lanzó registra su devolución y ejecuta el check completo con permisos del host, sin relanzarlo. Registra mensaje y cierra con IDD sin ocultar el árbol de checks_cover, commit a cargo del conductor y entrega de la sesión principal. Mantén en pausa el roadmap anterior. Usa bin/ospec de este checkout también para cerrar, pues el conductor del proyecto exige la nueva identidad local del cierre que no escribe el plugin instalado. Contexto transmitido sin verificar: el usuario autorizó expresamente para el lote de hallazgos del juez, incluida esta entrega, compartir con el proveedor de Codex solo el código y contexto necesarios para idd-worker y, si hacen falta, review-trust y review-correction. No autoriza omitir controles del host ni resolver gates. La petición depende del contexto anterior, lee en la sesión principal sin explorador.",
+    "requested_at": "2026-12-28T11:53:55.412Z",
+    "kind": "bug",
+    "summary": "Limitar la retirada de la contraprueba a su propio worktree",
+    "acceptance": "El registro privado desaparece al retirar o fallar el montaje y sobreviven incluso registros ajenos caducados."
+  },
+  "facts": {
+    "basis": "La petición delimita la propiedad y los fallos. El montaje actual poda todo el repositorio tras borrar su temporal."
+  },
+  "plan": {
+    "paths": [
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/idd-workspace.js",
+      "scripts/lib/idd-workspace.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Conservar la ruta absoluta de la contraprueba antes de borrar su temporal y pedir a Git que retire solo ese registro. Así la limpieza no necesita forzar la retirada ni podar otros worktrees, incluso si falla el montaje."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1894
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1894
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component idd-engine: ADR 0003, 0004, 0005, 0011, 0013, 0014, 0015, 0016, 0018, 0019, 0020, 0021 and quality scenario deterministic-resume",
+      "source": "declaration",
+      "recorded_turn": 1894
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1895
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La retirada concreta del registro se decide en mountCounterproof, con regresión de Git real."
+    },
+    {
+      "kind": "adr",
+      "id": "0004",
+      "impact": "none",
+      "reason": "Se mantienen la derivación de señales y las obligaciones de cada tipo de cambio."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "La limpieza posterior mantiene las condiciones de la contraprueba y su registro como evidencia."
+    },
+    {
+      "kind": "adr",
+      "id": "0011",
+      "impact": "none",
+      "reason": "La limpieza de Git no modifica el almacenamiento de los modos de desarrollo."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "La retirada del temporal no interviene en las respuestas delegadas."
+    },
+    {
+      "kind": "adr",
+      "id": "0014",
+      "impact": "none",
+      "reason": "El cambio no modifica la selección del trabajador ni su retorno."
+    },
+    {
+      "kind": "adr",
+      "id": "0015",
+      "impact": "none",
+      "reason": "El trabajo del explorador queda fuera del montaje de contrapruebas."
+    },
+    {
+      "kind": "adr",
+      "id": "0016",
+      "impact": "none",
+      "reason": "No cambia el cálculo del perfil de ejecución."
+    },
+    {
+      "kind": "adr",
+      "id": "0018",
+      "impact": "none",
+      "reason": "La limpieza no decide el modelo ni el esfuerzo."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles guardados permanecen intactos."
+    },
+    {
+      "kind": "adr",
+      "id": "0020",
+      "impact": "none",
+      "reason": "No se alteran los criterios de exploración con contexto previo."
+    },
+    {
+      "kind": "adr",
+      "id": "0021",
+      "impact": "none",
+      "reason": "No interviene en el registro ni la recuperación de revisiones parciales."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Se preservan los registros de otros árboles, sin cambios de formato ni del cálculo del siguiente paso."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "La regla de limpieza está en scripts/lib/idd-workspace.js. El run-2 ejecutó 11 casos de idd-workspace.test.js y run-3 reprodujo la pérdida del registro ajeno en la base. No se modifican skills.",
+      "recorded_at": "2026-12-28T12:32:53.820Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-28T12:32:03.109Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/lib/idd-workspace.test.js": "sha256:2353f3a9cec86caa25c2ed968576a02791a5a61cfd9907af685e19b1651557b4"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "detail": {
+        "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0004 none",
+          "adr:0005 conforms",
+          "adr:0011 none",
+          "adr:0013 none",
+          "adr:0014 none",
+          "adr:0015 none",
+          "adr:0016 none",
+          "adr:0018 none",
+          "adr:0019 none",
+          "adr:0020 none",
+          "adr:0021 none",
+          "scenario:deterministic-resume conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-28T12:35:39.865Z"
+    }
+  ],
+  "base": "dfbbc16618f11b9b7b23672a5c50f0af4298e3bc",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=counterproof scripts/lib/idd-workspace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:c36f80074a213d42b68c10b7a5038a54319259ee6a3e8c988edb4001b4d50d2d",
+      "tree": "sha256:23be0bdef6b22463114fbb54381d038f25c64fbf4515b08124e492cc485a007c",
+      "recorded_at": "2026-12-28T12:31:34.460Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=counterproof scripts/lib/idd-workspace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2229e934b8792b4cfca3259b52d250f134353ea9ac6e9a0f44cfd55c52b3100c",
+      "tree": "sha256:1ad42460672af4d39703eec59914459b18724740ab103af23121aefed9a6a1e0",
+      "recorded_at": "2026-12-28T12:32:03.109Z",
+      "tests": 11,
+      "tests_passed": 11,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "dfbbc16618f11b9b7b23672a5c50f0af4298e3bc",
+      "mount": "sha256:2353f3a9cec86caa25c2ed968576a02791a5a61cfd9907af685e19b1651557b4",
+      "command": "node --test --test-name-pattern=counterproof scripts/lib/idd-workspace.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:30833cf6d066a90b08366544d93770f2acd5fa7229f226d9e0ce3141cedb6086",
+      "tree": "sha256:1ad42460672af4d39703eec59914459b18724740ab103af23121aefed9a6a1e0",
+      "recorded_at": "2026-12-28T12:32:03.109Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "dfbbc16618f11b9b7b23672a5c50f0af4298e3bc",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=counterproof scripts/lib/idd-workspace.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:05640324d836a90ea0ddd9407e74a7cf6521e436f696d565f79550b54b5067f2",
+      "tree": "sha256:1ad42460672af4d39703eec59914459b18724740ab103af23121aefed9a6a1e0",
+      "recorded_at": "2026-12-28T12:32:03.109Z",
+      "tests": 10,
+      "tests_passed": 10,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4e6b200df96957ef7570abf59fc6183def9a8b4e9a360b7073e458711c4070ec",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 5921,
+      "tests_passed": 5910,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0004",
+      "command": "node --test scripts/lib/idd-signals.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d12588139d1a7b088e426d6d61ed5e81a0aa22e29335bf1ba8efa3dcc732b39d",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 71,
+      "tests_passed": 71,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f10d6fe4eea57e512131f954b33cef1e14affbe37b80b432c08c86c9db374b69",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0011",
+      "command": "node --test scripts/lib/idd-store.test.js scripts/lib/ospec-state.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ae93a5e8928ab0a1d9115653928bbb03ab652a04a87edda2f769d212bea77663",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 102,
+      "tests_passed": 99,
+      "tests_skipped": 3
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0c986626e66da9a6ba948caa2bfae2e669241e013e2431847a6cdd4e7f52e696",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0014",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:14b795e9161adb02185e259432ac32d5a3c785ae1148ba02f8eb7a20ace222ed",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0015",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e717590816d9195011044bf68ee24ad37a25843c366ff1db45a3c6065c1c411b",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0016",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2062d56f5ded7daf9f46a5aca52816116a97022ca25981b09b41c84a34ddb6b9",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 138,
+      "tests_passed": 138,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0018",
+      "command": "node --test scripts/lib/idd-contract.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:37044a6182de9c86394638afbcb0f293ca522e5c37202f3fdbfba9fe7b1557e5",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 149,
+      "tests_passed": 149,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:41dbec63b15217cf3c9201c337fe04f7f9d6982fca07be3e0270d728dfec404f",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0020",
+      "command": "node --test scripts/lib/idd-next.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a2d91ab763fff8082e584a5663b0c74b8cf84e9ec61dbe470ad9ebb97363b970",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 65,
+      "tests_passed": 65,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0021",
+      "command": "node --test scripts/lib/idd-review.test.js scripts/lib/idd-next.test.js scripts/ospec.review.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:779ea3a6bd65e87368262dcdb519651ccbf5d44cbeec0cd052ba3da35f165142",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:45289763eb45f026128c958125cc45904f33838ff1cecbe12b13cf4111cef01e",
+      "tree": "sha256:1492ec51d14847c7d7d5763f10a873c39871be4f91bcf5b2e72f636a1508274b",
+      "recorded_at": "2026-12-28T12:35:39.670Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(idd): retirar solo el worktree de la contraprueba",
+    "body": "La poda global eliminaba registros de otros árboles no disponibles. Se conserva la ruta de la contraprueba y se retira únicamente su registro, también al fallar el montaje."
+  },
+  "closed_at": "2026-12-28T12:35:39.865Z"
+}
