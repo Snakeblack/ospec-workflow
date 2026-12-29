@@ -1,0 +1,863 @@
+{
+  "schema": "idd-state/v1",
+  "change": "windows-review-sandbox",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "ponte con la solución definitiva para Windows, manteniendo todas las restricciones de seguridad",
+    "requested_at": "2026-12-29T12:10:29.825Z",
+    "kind": "bug",
+    "summary": "Restaurar las lecturas aisladas de los revisores y el explorador del plugin de Codex en Windows nativo",
+    "acceptance": "En win32 los roles de solo lectura especifican el aislamiento de Windows incluso con --ignore-user-config. Antes del catálogo de despacho y del modelo se verifica una lectura local sin tarea con perfil de solo lectura y política administrada. Un fallo detiene el primer lanzamiento con diagnóstico y sin evidencia. Conservar approval_policy=never, MCP vacío, sin subagentes ni cambios de configuración, sin degradar permisos, repetir revisiones ni afectar al trabajador, Linux o macOS. Cubrir ejecutable nativo y shim npm, errores y flujo correcto. Documentar el diagnóstico separado del hook Stop."
+  },
+  "facts": {
+    "basis": "La petición acepta la corrección propuesta y exige mantener todas las restricciones. El lanzador ya limita los roles y distingue fallo previo de revisión iniciada. El CLI 0.179.0 fijado en CI admite el perfil :read-only con requisitos administrados. La guía oficial de Windows describe prefer_mxc con alternativa elevated. Se descarta cualquier selección de unelevated por su menor aislamiento."
+  },
+  "plan": {
+    "paths": [
+      "docs/codex/README.md",
+      "docs/plugin-installation.md",
+      "scripts/configure/codex-marketplace.test.js",
+      "scripts/configure/codex-plugin-agent.js",
+      "scripts/configure/codex-plugin-runtime.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "En Windows solo en los roles que aíslan la configuración, pasar a sandbox y exec los mismos ajustes fijos windows.sandbox=\"elevated\" y features.prefer_mxc=true para que Codex use MXC según disponibilidad y política o el aislamiento con cuentas restringidas. Nunca solicitar unelevated, cambiar la máquina, importar el perfil personal ni eludir requisitos. Usar sandbox --include-managed-config --permission-profile :read-only con PowerShell del sistema sin perfil ni interacción y una lectura fija con salida comprobada, plazo y sin tarea. Mantener el shim npm y shell:false. Distinguir el sondeo de una garantía de ejecución o de una revisión real."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1918
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1918
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1918
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1918
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 1918
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "Se edita la fuente del lanzador que copia el generador del paquete y se prueba el resultado generado."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La comprobación usa solo la biblioteca estándar y las herramientas del host, sin descargas."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "El catálogo de modelos y su vocabulario se mantienen intactos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "conforms",
+      "reason": "La selección de modelo y los mínimos de los perfiles se conservan."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El sondeo lee el directorio local sin iniciar el modelo. El CLI IDD y sus hooks conservan su funcionamiento sin red."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "El ajuste se limita a la ejecución en Windows nativo del paquete Codex y no altera los demás destinos."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff se limita al lanzador de roles del paquete, su prueba y dos guías. El sondeo de lectura no usa el modelo ni Engram y su stdin está cerrado. next, check, close, los hooks y las skills IDD no cambian. La reproducción con dobles del CLI pasó sin proveedor.",
+      "recorded_at": "2026-12-29T12:39:57.801Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3",
+        "ev-7"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Cómo continuar tras los seis fallos del contador de turnos en la batería local, con un .git en la raíz temporal del host?",
+      "options": [
+        {
+          "question": "¿Cómo continuar tras los seis fallos del contador de turnos en la batería local, con un .git en la raíz temporal del host?",
+          "options": [
+            {
+              "label": "Revalidar con TMPDIR=/var/tmp",
+              "why": "aislar las pruebas de la raíz Git temporal, renovar la reproducción y repetir todos los controles sin modificar el entorno global"
+            },
+            {
+              "label": "Mantener pendiente",
+              "why": "conservar los cambios sin repetir las pruebas ni iniciar la revisión hasta investigar el entorno"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1918,
+      "answer": "¿Cómo continuar tras los seis fallos del contador de turnos en la batería local, con un .git en la raíz temporal del host? → Revalidar con TMPDIR=/var/tmp: aislar las pruebas de la raíz Git temporal, renovar la reproducción y repetir todos los controles sin modificar el entorno global",
+      "source": "user-unverified",
+      "resolved_at": "2026-12-29T12:37:35.234Z",
+      "resolved_turn": 1918,
+      "declared_source": "user",
+      "unverified_reason": "no turn ended between the gate's opening and the answer"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-29T12:12:38.578Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/configure/codex-plugin-runtime.test.js": "sha256:abadc05e7869f0f679ea01648001fdfe73c4ac1ecb10f79cdd636d71ea8c043e"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-29T12:15:04.299Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-29T12:37:45.164Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-12",
+        "test_hashes": {
+          "scripts/configure/codex-plugin-runtime.test.js": "sha256:194df0f4ce5923a9820179b75248e9d5c2e1aac1f3d1645a4a76fa3bcee8c4ea"
+        },
+        "counterproof": [
+          "run-13",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-29T12:39:51.569Z",
+      "detail": {
+        "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-29T12:39:51.569Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-29T12:42:18.422Z",
+      "detail": {
+        "lineage_id": "sha256:b72437051c2033453d5d3b38cd002999bda34fcca3dc6d656d9b444cf9171b5d",
+        "candidate_id": "sha256:2d57eaf76fefb07adb28753148973122d38b291bd13b1ebecd6986788329730e",
+        "candidate_tree": "2bdee2aad7e37bcaf7b3fa3d4577310092afbd60",
+        "findings_digest": "sha256:55390474626be1a1a3e1df385467975bc540cc4bafffc25abace5eb1c02d1aa8",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-29T12:42:49.629Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-21",
+        "test_hashes": {
+          "scripts/configure/codex-marketplace.test.js": "sha256:26092ce7c51cb6a021efb0335b7278cd30233e19b8f27ae91fffff0b84920c13",
+          "scripts/configure/codex-plugin-runtime.test.js": "sha256:194df0f4ce5923a9820179b75248e9d5c2e1aac1f3d1645a4a76fa3bcee8c4ea"
+        },
+        "counterproof": [
+          "run-22",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-29T12:44:51.648Z",
+      "detail": {
+        "tree": "sha256:0fc0814ddd11b4c5a59713f530c00737b5ed8e2dcedb83bbefddfa4a9a935c87",
+        "runs": [
+          "run-23"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-29T12:44:51.648Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 conforms",
+          "adr:0019 conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:0fc0814ddd11b4c5a59713f530c00737b5ed8e2dcedb83bbefddfa4a9a935c87",
+        "fitness": [
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-29T12:44:59.574Z"
+    }
+  ],
+  "base": "48a0fed25ccbe20521c20e057cf8d843e6f313f7",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='Windows isolated roles' scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ed037aeb0b579951de0685035fc0caf259c74bdfcf9acc7867c603f5868852c0",
+      "tree": "sha256:b2ddb86d6482faf4553dff9b62119f1c75aa9e365439c545123b057329f4afbf",
+      "recorded_at": "2026-12-29T12:12:12.759Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='Windows isolated roles' scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9804f4129c2fd40d8165cf0191ac03432fde648b08577a4d265945774b307d8e",
+      "tree": "sha256:95dce0003fe50c0d9f8ca82b2e9a99fb2e071bcf05556f7e0d1736183b34a4ff",
+      "recorded_at": "2026-12-29T12:12:38.578Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "48a0fed25ccbe20521c20e057cf8d843e6f313f7",
+      "mount": "sha256:abadc05e7869f0f679ea01648001fdfe73c4ac1ecb10f79cdd636d71ea8c043e",
+      "command": "node --test --test-name-pattern='Windows isolated roles' scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:6a9045f572dbd3113f013454f973b04c64b41677f6fe96a3a466e299f00891e8",
+      "tree": "sha256:95dce0003fe50c0d9f8ca82b2e9a99fb2e071bcf05556f7e0d1736183b34a4ff",
+      "recorded_at": "2026-12-29T12:12:38.578Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "48a0fed25ccbe20521c20e057cf8d843e6f313f7",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern='Windows isolated roles' scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:810dd4232f0b207959ed973d9574fa132663759bd91fff1f536584ac10ff82a8",
+      "tree": "sha256:95dce0003fe50c0d9f8ca82b2e9a99fb2e071bcf05556f7e0d1736183b34a4ff",
+      "recorded_at": "2026-12-29T12:12:38.578Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7d15d1d4bbef4987e5ec34a40bbb52adfbe34741e68f879a1d8ece97198d621c",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:15:04.299Z",
+      "tests": 5373,
+      "tests_passed": 5363,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ddedf9cfe60f7881cb6ced43055d12f4da58290ce82a7d85c9fa05074463a7a0",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:15:04.299Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:15:04.299Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7a142397f51b13a53cb9f79f8b689cd79f8cf53d7bfe2d72accb2f87eefacbe2",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:15:04.299Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d7cfd5cae9c8fb23652b6b823a57f9ff476d81b3f8714c9251e72f8bc4702254",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:15:04.299Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b43198e33edadaa5a22dbaa93bf5775b65db07186bf92168e45de0f8ba928cb0",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:15:04.299Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7203f35d1a15faea82cb7a3916f2b788473d5f55e25f9329ab1136757b297db4",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:15:04.299Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-12",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='Windows isolated roles' scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1df1caed7b9c6fbe7947945348366dff9bae61c8eb27f1e63c41889d1ea2691c",
+      "tree": "sha256:6c6920a75337330521d996388bab0c4901aca998502106be09b9e4770e036899",
+      "recorded_at": "2026-12-29T12:37:45.164Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-13",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-13",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "48a0fed25ccbe20521c20e057cf8d843e6f313f7",
+      "mount": "sha256:194df0f4ce5923a9820179b75248e9d5c2e1aac1f3d1645a4a76fa3bcee8c4ea",
+      "command": "node --test --test-name-pattern='Windows isolated roles' scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:3b79faac4bd266ad2195bd272968966bb5abe6d6135d37e22b015b7f6d3ab9f2",
+      "tree": "sha256:6c6920a75337330521d996388bab0c4901aca998502106be09b9e4770e036899",
+      "recorded_at": "2026-12-29T12:37:45.164Z"
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:044185d24e1c5a379719adfab10782c2ed18d05c3be0caa94b618983b451d34e",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:39:51.569Z",
+      "tests": 5966,
+      "tests_passed": 5955,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5e8c92417c78737917826904b8707b440b34d8037fc732bc897e2ce7037ea08b",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:39:51.569Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:39:51.569Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d6751524113a1c8afcbd3886aa5c7619607539f6fc430a5ab92de38751887b9a",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:39:51.569Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b4728507521a564746dafdd96628b56dffb2dbff402110d463dc036ab9b47d45",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:39:51.569Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9c6db0805506bd09b402693e48f66ab87357905adac54a305053b9ff6ab8d0ac",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:39:51.569Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:88f87b1b0f0ff640b8287484de9084c70bb98318b940b11b8342368721ba1707",
+      "tree": "sha256:611726fc9f927bcabba27a2eb5af0f481c62a3c7ce1d6bca7fe8cbb01dc3d496",
+      "recorded_at": "2026-12-29T12:39:51.569Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-21",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern='Windows isolated roles' scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:68b19709be1f614e019aea849035c70be68662f9c64f03be984007b17a7ff0b4",
+      "tree": "sha256:83423658ca4b3da807b8f87cf6ed320143236489bf79c884a315fcbff5ba1509",
+      "recorded_at": "2026-12-29T12:42:49.629Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-22",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-22",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "48a0fed25ccbe20521c20e057cf8d843e6f313f7",
+      "mount": "sha256:98f33f549423281e73d51b9208660c1587fe07acd66e1a955ed76130a9456614",
+      "command": "node --test --test-name-pattern='Windows isolated roles' scripts/configure/codex-plugin-runtime.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:49bde680999414f0a19af7924d4c036c6aef9639094e49650fb5101db05d08a0",
+      "tree": "sha256:83423658ca4b3da807b8f87cf6ed320143236489bf79c884a315fcbff5ba1509",
+      "recorded_at": "2026-12-29T12:42:49.629Z"
+    },
+    {
+      "id": "run-23",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8567c9ebe476ff479c2b88ec8dd2f9eb66051b2f7099da5aaca49636cd77f7cf",
+      "tree": "sha256:0fc0814ddd11b4c5a59713f530c00737b5ed8e2dcedb83bbefddfa4a9a935c87",
+      "recorded_at": "2026-12-29T12:44:51.648Z",
+      "tests": 5966,
+      "tests_passed": 5955,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:daced4400e0979276a49f203fb2e3dedc75b40a32aa650be5770cb38df5880b9",
+      "tree": "sha256:0fc0814ddd11b4c5a59713f530c00737b5ed8e2dcedb83bbefddfa4a9a935c87",
+      "recorded_at": "2026-12-29T12:44:51.648Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:0fc0814ddd11b4c5a59713f530c00737b5ed8e2dcedb83bbefddfa4a9a935c87",
+      "recorded_at": "2026-12-29T12:44:51.648Z"
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6648df5eabad74903ac24ebba50652f26098820ede3ed3cc0d3999d620e44140",
+      "tree": "sha256:0fc0814ddd11b4c5a59713f530c00737b5ed8e2dcedb83bbefddfa4a9a935c87",
+      "recorded_at": "2026-12-29T12:44:51.648Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fd3b2576eb68cf24a34fa3f46e08ae5aa065ef1b8aad6650236bc8f5aa7b5920",
+      "tree": "sha256:0fc0814ddd11b4c5a59713f530c00737b5ed8e2dcedb83bbefddfa4a9a935c87",
+      "recorded_at": "2026-12-29T12:44:51.648Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:925e874c877e5962aed262f6d28ba4a5f7f1b804b68a0caa1b060281ce791735",
+      "tree": "sha256:0fc0814ddd11b4c5a59713f530c00737b5ed8e2dcedb83bbefddfa4a9a935c87",
+      "recorded_at": "2026-12-29T12:44:51.648Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:629e8367ff7553f4c9ec2dabff337a3739f7353593a32c53829db98d6bfab1d2",
+      "tree": "sha256:0fc0814ddd11b4c5a59713f530c00737b5ed8e2dcedb83bbefddfa4a9a935c87",
+      "recorded_at": "2026-12-29T12:44:51.648Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:b72437051c2033453d5d3b38cd002999bda34fcca3dc6d656d9b444cf9171b5d",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "7b9f317556f1a020fb230f48207d5692c6cf5b6e",
+          "candidate_tree": "2bdee2aad7e37bcaf7b3fa3d4577310092afbd60",
+          "paths": [
+            "docs/codex/README.md",
+            "docs/plugin-installation.md",
+            "scripts/configure/codex-plugin-agent.js",
+            "scripts/configure/codex-plugin-runtime.test.js"
+          ],
+          "diff_hash": "sha256:d0406adcb7cc545d998dd913dd37eac126c40acb43041c1d0a62dd282a7faf25",
+          "paths_digest": "sha256:53d34b9b19bd12243a4d87283cb3618cc52cfb677311a75224a9dd67f8600dbe",
+          "authored_lines": 130,
+          "original_changed_lines": 132
+        },
+        "candidate_id": "sha256:2d57eaf76fefb07adb28753148973122d38b291bd13b1ebecd6986788329730e",
+        "paths": [
+          "docs/codex/README.md",
+          "docs/plugin-installation.md",
+          "scripts/configure/codex-plugin-agent.js",
+          "scripts/configure/codex-plugin-runtime.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "2bdee2aad7e37bcaf7b3fa3d4577310092afbd60",
+        "original_changed_lines": 132,
+        "authored_lines": 130
+      },
+      "current_candidate_id": "sha256:2d57eaf76fefb07adb28753148973122d38b291bd13b1ebecd6986788329730e",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "7b9f317556f1a020fb230f48207d5692c6cf5b6e",
+        "candidate_tree": "2bdee2aad7e37bcaf7b3fa3d4577310092afbd60",
+        "paths": [
+          "docs/codex/README.md",
+          "docs/plugin-installation.md",
+          "scripts/configure/codex-plugin-agent.js",
+          "scripts/configure/codex-plugin-runtime.test.js"
+        ],
+        "diff_hash": "sha256:d0406adcb7cc545d998dd913dd37eac126c40acb43041c1d0a62dd282a7faf25",
+        "paths_digest": "sha256:53d34b9b19bd12243a4d87283cb3618cc52cfb677311a75224a9dd67f8600dbe",
+        "authored_lines": 130,
+        "original_changed_lines": 132
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "windows-review-sandbox:lens-start:1:0",
+          "result_digest": "sha256:2ba8a50917211c694d75d4977bda00e5f4024898bdfb256d0f5f4f52062b094f",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "El nuevo requisito de salida exacta en scripts/configure/codex-plugin-agent.js:65 rompe en Windows el doble npm existente de scripts/configure/codex-marketplace.test.js:216, que termina el sondeo con código cero y stdout vacío. El lanzamiento se detiene antes de comprobar el rechazo de informes parciales, la confidencialidad de los diagnósticos y la validación del catálogo. La nueva prueba simula el marcador correcto mediante otro doble y no detecta esta incompatibilidad.",
+                "acceptance_criteria": "En Windows, el doble npm de las pruebas existentes debe representar una lectura satisfactoria con el marcador esperado y permitir que se comprueben los diagnósticos, los informes parciales, los resultados malformados y el catálogo. Las pruebas deben seguir demostrando que una salida vacía, un fallo o un timeout impiden el despacho sin producir evidencia. Conservar la validación estricta del lanzador."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "windows-review-sandbox:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-f43dcbcb866e866e",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "El nuevo requisito de salida exacta en scripts/configure/codex-plugin-agent.js:65 rompe en Windows el doble npm existente de scripts/configure/codex-marketplace.test.js:216, que termina el sondeo con código cero y stdout vacío. El lanzamiento se detiene antes de comprobar el rechazo de informes parciales, la confidencialidad de los diagnósticos y la validación del catálogo. La nueva prueba simula el marcador correcto mediante otro doble y no detecta esta incompatibilidad.",
+          "acceptance_criteria": "En Windows, el doble npm de las pruebas existentes debe representar una lectura satisfactoria con el marcador esperado y permitir que se comprueben los diagnósticos, los informes parciales, los resultados malformados y el catálogo. Las pruebas deben seguir demostrando que una salida vacía, un fallo o un timeout impiden el despacho sin producir evidencia. Conservar la validación estricta del lanzador.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:55390474626be1a1a3e1df385467975bc540cc4bafffc25abace5eb1c02d1aa8",
+      "correction_budget": {
+        "limit_lines": 66,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "risk_raise": {
+    "level": "high",
+    "reason": "El lanzador controla el aislamiento del código revisado en Windows y debe detenerse ante cualquier fallo del sondeo."
+  },
+  "closed_at": "2026-12-29T12:44:59.574Z"
+}
