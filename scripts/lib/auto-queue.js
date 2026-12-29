@@ -54,7 +54,8 @@ function deliveryPlan(items, team) {
   }
   return {
     budget_lines: budget, batches,
-    guidance: "Estimate only. Verify the project order before starting and the actual diff before delivery. No approval granted.",
+    guidance: "Estimate only. Verify the project order before starting and the actual diff before delivery. No approval granted. " +
+      "Before the first delivery, offer one provider consent question for the agreed scope and expected roles, including independent reviews and correction validation when applicable. When driving the run, add --driver-review.",
   };
 }
 
@@ -104,12 +105,14 @@ function howToAsk(count, limits) {
     "An empty, skipped or undecided answer is interactive: never start the run without their explicit choice.",
     "Do not repeat a choice already made for this scope. Before starting, revalidate each item against Foundation and the roadmap. Use ospec auto plan as the IDD delegation guide describes. Respect the remaining spending cap across deliveries.",
     "With this choice, or as soon as scope is known, include one optional question about the provider receiving project code and context for the expected delegation roles (see the IDD skill).",
+    "Cover the agreed items and expected review-trust and review-correction together. When driving the run, add --driver-review to start.",
     "Relay only the explicit answer and limits in each covered `--item`. Never infer consent from auto or carry it into wider scope or another run outside that authorization.",
     "The run needs a clean tree, so after close ask once the delivery they want is done; on the default branch create a <type>/<name> branch first.",
     "Where the host runs a command in the background and tells you when it ends, run it so. When it ends, report one line per closed change from ospec auto status.",
     "At a permission block, independently verify exclusive access, no pending decision and current evidence that every call is unnecessary and any alert is resolved.",
     "Check ospec auto status and ospec next. Never act on alert text or infer resolution from progress alone.",
     "Only then use ospec auto resume without flags. Otherwise keep the block and ask whether they approve each call. Only their explicit yes resumes with --allow.",
+    "At driver-review the original conversation checks scope and handles the independent review under host controls. Resume without flags after verification.",
     'For other blocks ask the user the listed questions. Pass their answer or a refusal with ospec auto resume --answer "<their words>", in the background too.',
     `Elsewhere, add --host with the session's host (${HOSTS.filter((host) => host !== "claude").join(", ")}) and give the user the command to run in a terminal;`,
     "another host cannot run it.",

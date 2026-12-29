@@ -82,6 +82,87 @@ function scriptedHost(turns, traits = {}) {
 
 const deps = (host, events = []) => ({ host, failingCheck: () => null, onEvent: (line) => events.push(line) });
 
+function prepareReview(root, change) {
+  const { openFeature, FEATURE_COVER } = require("./test-support/ospec-cli.js");
+  openFeature(root, "record", "intent", "--change", change, "--kind", "feature",
+    "--summary", "Rotate tokens.", "--acceptance", "Old tokens expire.", ...FEATURE_COVER);
+  writeFile(root, "src/pages.txt", "2");
+  writeFile(root, "src/auth/tokens.js", "module.exports = { ttl: 3600 };\n");
+  writeFile(root, "src/auth/tokens.test.js", "test('ttl', () => {});\n");
+  session(root, "check", "--change", change);
+}
+
+test("[REQ-idd-031] driver review keeps both independent requests in the original conversation", async (t) => {
+  const { root, git } = runProject(t);
+  const { BLOCKER, recordAnswer, review } = require("./test-support/ospec-cli.js");
+  const change = "rotate-tokens";
+  const events = [];
+  const host = scriptedHost([
+    () => prepareReview(root, change),
+    () => assert.fail("the pending review belongs to the driving session"),
+  ]);
+  const options = { root, deps: deps(host, events) };
+  const run = await startRun({ ...options, host: "claude", driverReview: true, items: ["Rotate tokens.", "Check docs."] });
+  assert.equal(run.status, "blocked");
+  assert.equal(run.block.gate, "driver-review");
+  assert.equal(readRun(root, run.id).driver_review, true);
+  assert.match(host.prompts[0].prompt, /driver-review.*end your turn/i);
+  assert.ok(!events.some(line => /--allow|--answer|--resume/.test(line)));
+  assert.equal(stateOf(root, change).reviews?.length ?? 0, 0);
+  const status = session(root, "auto", "status").stdout;
+  assert.match(status, /driver-review.*\n.*original conversation/);
+  assert.doesNotMatch(status, /--allow|--answer/);
+  const persisted = readRun(root, run.id);
+  for (const flags of [{}, { answer: "yes" }, { allow: true }]) {
+    await assert.rejects(resumeRun({ ...options, ...flags }), error => ["still-blocked", "invalid-answer", "invalid-allow"].includes(error.code));
+    assert.deepEqual(readRun(root, run.id), persisted);
+  }
+  const fromChild = ospecWith({ ...SESSION_ENV, ...host.vars[0] }, root, "review", "start", "--change", change, "--json");
+  assert.equal(fromChild.json.error.code, "run-active");
+  assert.equal(stateOf(root, change).reviews?.length ?? 0, 0);
+  const frozen = recordAnswer(root, [BLOCKER]);
+  const [finding] = frozen.json.review.findings;
+  await assert.rejects(resumeRun(options), { code: "still-blocked" });
+  writeFile(root, "src/auth/tokens.js", "module.exports = { ttl: 3600, rejectExpired: true };\n");
+  const { validate } = review(root, "correct").json.review;
+  await assert.rejects(resumeRun(options), { code: "still-blocked" });
+  assert.equal(host.prompts.length, 1);
+  const result = { request_digest: validate.request_digest, reviewed: [{ path: "src/auth/tokens.js", cites: ["src/auth/tokens.js:1"] }],
+    outcomes: [{ id: finding.id, status: "resolved" }], regression: { detected: false, evidence: ["expired tokens rejected"] } };
+  assert.equal(review(root, "validate", "--result", JSON.stringify(result)).json.review.status, "approved");
+  closeChange(root, change);
+  const next = scriptedHost([({ prompt }) => {
+    assert.match(prompt, /driver-review/);
+    session(root, ...OPEN_DOCS("check-docs", "Check docs."));
+    writeFile(root, "NOTES.md", "Ready.\n");
+    closeChange(root, "check-docs");
+  }]);
+  const done = await resumeRun({ root, deps: deps(next) });
+  assert.equal(done.status, "done", done.detail);
+  assert.deepEqual(done.items.map(item => item.turns), [1, 1]);
+  assert.equal(next.vars[0].OSPEC_AUTO_ALLOW, undefined);
+  assert.equal(git("status", "--porcelain").trim(), "");
+});
+
+test("[REQ-idd-031] driver review resumes the original item after approval without an answer or permission", async (t) => {
+  const { root } = runProject(t);
+  const { recordAnswer } = require("./test-support/ospec-cli.js");
+  const change = "rotate-tokens";
+  const host = scriptedHost([
+    () => prepareReview(root, change),
+    () => closeChange(root, change),
+  ]);
+  const options = { root, deps: deps(host) };
+  const blocked = await startRun({ ...options, host: "claude", driverReview: true, items: ["Rotate tokens."] });
+  assert.equal(blocked.block.gate, "driver-review");
+  assert.equal(recordAnswer(root).json.review.status, "approved");
+  const done = await resumeRun(options);
+  assert.equal(done.status, "done", done.detail);
+  assert.equal(host.prompts[1].sessionId, "s-1");
+  assert.equal(host.vars[1].OSPEC_AUTO_ALLOW, undefined);
+  assert.doesNotMatch(host.prompts[1].prompt, /approved|user said/i);
+});
+
 test("[REQ-idd-031] run timings count the initial check, reported turns and each wait once", async (t) => {
   const { root } = runProject(t);
   let ms = Date.now();

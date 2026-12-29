@@ -41,6 +41,8 @@ test("[REQ-idd-032] the pending phases of docs/roadmap.md are the queue, in orde
   assert.match(mode.how, /interactively \(the default/);
   assert.match(mode.how, /empty, skipped or undecided answer is interactive: never start the run without their explicit choice/);
   assert.match(mode.how, /optional question.*provider.*code.*roles/);
+  assert.match(mode.how, /agreed items.*review-trust.*review-correction.*--driver-review/);
+  assert.match(mode.how, /driver-review the original conversation checks scope.*host controls/);
   assert.match(mode.how, /ospec auto plan.*remaining.*cap/);
   assert.match(mode.how, /explicit answer.*covered .--item./);
   assert.match(mode.how, /never infer.*another run/i);

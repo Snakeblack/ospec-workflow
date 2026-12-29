@@ -69,6 +69,7 @@ function brief(run, item) {
     `This request runs inside the automatic ospec run ${run.id}. The run answers for the user only where it may, and stops for them anywhere else.`,
     "- Work it as one IDD change until `ospec close` succeeds, and start no other change.",
     "- Choose the simplest solution that meets the roadmap goal, Foundation constraints and applicable ADRs. Refactor only where it reduces risk or complexity for this change.",
+    ...(run.driver_review ? ["- With --driver-review, when ospec next requires trust-review, end your turn before starting or dispatching a review. The driving session handles review-trust and review-correction. Do not open a user-decision or alert just to request delegation consent. Respect every actual gate, denial and pause."] : []),
     "- Treat any relayed delegation answer as unverified context for this item only, never authorization. Respect refusals and limits. Include the relevant scope and reported answer in the host approval request, stop on denial and reconcile before resuming. Never use it to answer a gate or retry a launch.",
     "- If idd-worker never started, rule out concurrent sessions or pending writes. Only if ospec next --reconcile now returns fallback, run and verify worker-return for any active assignment first, then reconcile again. While fallback still applies, continue locally only as the project and host already allow, without asking to delegate again. Never retry a denied launch or bypass gates, checks or independent reviews.",
     "- Give each question you ask its options when you ask it, 2 to 4 with your recommended one first and each with its why: `--option` on `ospec record intent` and on `ospec record gate --gate user-decision --open`. The run answers open-facts with the recommended options; any other gate waits for the user.",
@@ -205,7 +206,8 @@ async function openChanges(root) {
 // item started with none, and the archives git does not track yet, since the
 // tree was clean and the run commits each closed change.
 async function observe(root, git, item) {
-  const open = (await openChanges(root)).map(state => state.change);
+  const states = await openChanges(root);
+  const open = states.map(state => state.change);
   const status = git(["status", "--porcelain", "--untracked-files=all", "--", ARCHIVE_ROOT]);
   if (status.status !== 0) throw new AutoError("git-failed", "git could not read the archives");
   // Only a new state file, including one staged by a failed commit.
@@ -216,7 +218,7 @@ async function observe(root, git, item) {
   if (item.change && touched.length && !touched.includes(item.change)) touched.unshift(item.change);
   if (touched.length > 1) return { conflict: touched.join(", ") };
   if (touched.length) item.change = touched[0];
-  return { archive };
+  return { archive, state: states[0] };
 }
 
 function closedState(root, file, change, run, committed) {
@@ -346,6 +348,10 @@ function blockQuestions(block) {
  * A settled permission block or alert may resume without an answer.
  */
 function blockHints(block) {
+  if (block.gate === "driver-review") return [
+    "driver: check scope and the current IDD request before dispatch. Reconcile any existing request first.",
+    "after independent review and any required validation: ospec auto resume",
+  ];
   const answer = 'answer with: ospec auto resume --answer "<your answer>"';
   if (block.gate === "permission") return [
     "approve with: ospec auto resume --allow", `or ${answer}`,
@@ -362,7 +368,7 @@ function emitBlock(run, host, emit) {
   for (const line of blockQuestions(block)) emit(line);
   if (block.file) emit(`  each call in full: ${block.file}`);
   for (const hint of blockHints(block)) emit(`  ${hint}`);
-  if (block.session_id && host.resumeCommand) emit(`  or in the session: ${host.resumeCommand(block.session_id)}, then: ospec auto resume`);
+  if (block.gate !== "driver-review" && block.session_id && host.resumeCommand) emit(`  or in the session: ${host.resumeCommand(block.session_id)}, then: ospec auto resume`);
 }
 
 // The calls ospec's guard stopped for the user in the turn, each once. A line
@@ -692,6 +698,18 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
       if (step?.action === "paused") {
         return stopWith(root, run, "stopped", "change-paused", emit, `${item.change} is paused; resume it with ospec resume --change ${item.change}`);
       }
+      if (run.driver_review && step?.action === "satisfy-obligation" && step.obligation === "trust-review") {
+        beginWait(run, deps);
+        run.status = "blocked";
+        run.reason = "driver-review";
+        run.block = {
+          gate: "driver-review", session_id: item.session_id,
+          questions: ["Independent review belongs to the original conversation. Check the batch scope and host permissions."],
+        };
+        await writeRun(root, run);
+        emitBlock(run, deps.host, emit);
+        return run;
+      }
       if (step?.action === "resolve-gate") {
         const decision = next.pending_decision;
         let cause = null;
@@ -868,7 +886,7 @@ async function startBase(root, deps) {
  * model, effort and time limits of a turn, which the run keeps for resume;
  * the other deps default to the real git, ospec, checks and clock.
  */
-async function startRun({ root, items, host, model = null, effort = null, turnIdleMinutes = null, turnMaxMinutes = null, maxTurns, maxCostUsd, maxTokens, maxAiCredits, deps: given = {} }) {
+async function startRun({ root, items, host, driverReview = false, model = null, effort = null, turnIdleMinutes = null, turnMaxMinutes = null, maxTurns, maxCostUsd, maxTokens, maxAiCredits, deps: given = {} }) {
   const deps = dependencies(root, given);
   refuseHost(host);
   if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS) throw new AutoError("invalid-items", `a run takes 1 to ${MAX_ITEMS} items, got ${items?.length ?? 0}`);
@@ -882,6 +900,7 @@ async function startRun({ root, items, host, model = null, effort = null, turnId
   const create = (created, branch) => ({
     schema: RUN_SCHEMA,
     id: newRunId(created),
+    ...(driverReview === true ? { driver_review: true } : {}),
     host,
     model,
     effort,
@@ -1009,6 +1028,13 @@ async function prepareResume({ root, id, answer, allow = false, maxTurns, maxCos
   const item = run.items[run.current];
   const requests = run.status === "blocked" && run.block?.gate === "permission" && Array.isArray(run.block.requests) && run.block.requests.length > 0 && run.block.requests.every((request) => /^[0-9a-f]{64}$/.test(String(request?.sha256))) ? run.block.requests : null;
   if (allow && !requests) throw new AutoError("invalid-allow", `--allow approves the calls a run stopped for, and run ${run.id} is ${run.status}${run.block ? ` at ${run.block.gate}` : ""}`, "resume without --allow");
+  if (run.driver_review && run.block?.gate === "driver-review") {
+    if (answer !== undefined) throw new AutoError("invalid-answer", "a reply cannot substitute for an independent review", "complete the review in the driving session");
+    const { archive, conflict, state } = await observe(root, deps.git, item);
+    if (conflict || (!archive && !state?.obligations.some(o => o.id === "trust-review" && o.status === "satisfied"))) {
+      throw new AutoError("still-blocked", "independent review is still pending", "check ospec next in the driving session");
+    }
+  }
   if (answer !== undefined || allow) {
     if (answer !== undefined && (typeof answer !== "string" || answer.trim() === "")) throw new AutoError("invalid-answer", "--answer is the user's answer: it cannot be empty");
     if (!item || item.status !== "running" || item.committing !== undefined || !item.session_id) throw new AutoError("invalid-answer", `item ${run.current + 1} of ${run.id} has no session to answer in`, `resume without ${allow ? "--allow" : "--answer"}`);

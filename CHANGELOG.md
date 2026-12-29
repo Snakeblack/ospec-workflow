@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.2] - 2026-12-29
+
+### Fixed
+- Con `ospec auto start --driver-review`, el hilo que recibió el consentimiento del lote gestiona la revisión independiente y la validación de correcciones. La sesión de cada tarea se detiene antes del envío y solo continúa con la evidencia de IDD. Se mantienen los permisos del host y los lotes anteriores (auto-review-handoff).
+
+**Verificación directa**: `node scripts/check.js` (5949 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.243.1] - 2026-12-28
 
 ### Fixed
