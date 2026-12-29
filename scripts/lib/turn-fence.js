@@ -90,7 +90,9 @@ function physicalRoot(root) {
 /** Count the workspace, its linked main repository and enclosing projects once. */
 function workspaceTurn(root) {
   const workspace = physicalRoot(root);
-  const main = mainRepositoryRoot(workspace);
+  // A relative gitdir may use the caller's spelling (e.g. /var on macOS).
+  // Resolving symlinks first can change how many parents ".." traverses.
+  const main = mainRepositoryRoot(root) ?? (workspace !== path.resolve(root) ? mainRepositoryRoot(workspace) : null);
   const mainRoot = main && physicalRoot(main);
   let turn = readTurn(workspace);
   if (mainRoot && mainRoot !== workspace) {

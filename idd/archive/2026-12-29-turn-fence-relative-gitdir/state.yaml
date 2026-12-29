@@ -1,0 +1,249 @@
+{
+  "schema": "idd-state/v1",
+  "change": "turn-fence-relative-gitdir",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "autorizo",
+    "requested_at": "2026-12-29T11:44:29.919Z",
+    "kind": "bug",
+    "summary": "Conservar los turnos del repositorio principal cuando el worktree usa un gitdir relativo y su ruta pasa por un enlace.",
+    "acceptance": "Con 7 turnos en el worktree y 3 en el principal, workspaceTurn devuelve 10 al acceder por un alias de directorio tanto si gitdir se expresa respecto al alias como si parte de la ruta física. Mantener el recuento único de cada contenedor."
+  },
+  "facts": {
+    "basis": "La autorización se refiere a corregir el fallo de macOS en la PR #777. REQ-idd-008 y la prueba de worktrees con gitdir relativo exigen sumar una sola vez el contador principal."
+  },
+  "plan": {
+    "paths": [
+      "scripts/lib/turn-fence.js",
+      "scripts/lib/turn-fence.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Resolver el enlace de Git con la ruta del worktree antes de normalizar las raíces para evitar duplicados. Conservar también la resolución física cuando el gitdir relativo se calculó desde ella."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1918
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1918
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1918
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0003 and quality scenario deterministic-resume",
+      "source": "declaration",
+      "recorded_turn": 1918
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI resuelve el enlace de Git y conserva el cálculo común de gates y señales sin trasladar reglas al agente."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El mismo enlace relativo conserva el contador principal al acceder por un alias de directorio. Se mantiene el formato del estado."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "scripts/lib/turn-fence.test.js cubre las dos bases de gitdir relativo. La prueba falla en 642088a1 y pasa con la corrección. Los comandos del CLI y sus reglas no cambian.",
+      "recorded_at": "2026-12-29T11:45:20.271Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-29T11:45:04.136Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/lib/turn-fence.test.js": "sha256:7bbbd54d4130ff1f36eb2d6ffc319bbdc4640e8d77040c943e68e605113f6eb7"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-29T11:47:10.282Z",
+      "detail": {
+        "tree": "sha256:3ddcff5842b74cf53e3ac1b3c098ee59e00657e0ba9692bbcf585f18239648d8",
+        "runs": [
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-29T11:47:10.282Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "scenario:deterministic-resume conforms"
+        ],
+        "records": [],
+        "tree": "sha256:3ddcff5842b74cf53e3ac1b3c098ee59e00657e0ba9692bbcf585f18239648d8",
+        "fitness": [
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-29T11:47:10.467Z"
+    }
+  ],
+  "base": "642088a16f8a01e769ada593b8ad5f65213898f3",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=worktree.alias scripts/lib/turn-fence.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7e2d6640b9eedeeef3d0012854751d1ba732f0653eef5c270509be72de538fe1",
+      "tree": "sha256:3eaf604947d59551551d3329d337fd7a92412afa119b26506b053cff28214a05",
+      "recorded_at": "2026-12-29T11:44:52.712Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=worktree.alias scripts/lib/turn-fence.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7d6d53f0f98df12226e5cba09eda2901837e11242ab655a3d891351cacb9427c",
+      "tree": "sha256:bade2a060d5ccbce192940bdd6575373ee0ca8a59684ec666b193edb5ea6ce34",
+      "recorded_at": "2026-12-29T11:45:04.136Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "642088a16f8a01e769ada593b8ad5f65213898f3",
+      "mount": "sha256:7bbbd54d4130ff1f36eb2d6ffc319bbdc4640e8d77040c943e68e605113f6eb7",
+      "command": "node --test --test-name-pattern=worktree.alias scripts/lib/turn-fence.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:6a515812afb08a3c73cfc5b4b0ce911d11d80436a99dc23dfb8d43f98812d6c0",
+      "tree": "sha256:bade2a060d5ccbce192940bdd6575373ee0ca8a59684ec666b193edb5ea6ce34",
+      "recorded_at": "2026-12-29T11:45:04.136Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "642088a16f8a01e769ada593b8ad5f65213898f3",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=worktree.alias scripts/lib/turn-fence.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5001fa9143fb9a461ad869445196cb1b0bdf54c3429deaf1f228b673ff88c186",
+      "tree": "sha256:bade2a060d5ccbce192940bdd6575373ee0ca8a59684ec666b193edb5ea6ce34",
+      "recorded_at": "2026-12-29T11:45:04.136Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2b9c305fa46953d7b8007b9271fbcd129e68c5106f33631a689652c425f7aaf8",
+      "tree": "sha256:3ddcff5842b74cf53e3ac1b3c098ee59e00657e0ba9692bbcf585f18239648d8",
+      "recorded_at": "2026-12-29T11:47:10.282Z",
+      "tests": 5965,
+      "tests_passed": 5954,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:30d263be113525f79bcad2ac4f6b35b93d54f87a7677b82acd773b09c7812227",
+      "tree": "sha256:3ddcff5842b74cf53e3ac1b3c098ee59e00657e0ba9692bbcf585f18239648d8",
+      "recorded_at": "2026-12-29T11:47:10.282Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "completes": "turn-fence-nested-repos",
+  "closed_at": "2026-12-29T11:47:10.467Z"
+}

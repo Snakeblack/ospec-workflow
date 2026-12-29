@@ -100,6 +100,31 @@ test("a linked worktree counts its own turn ends plus the main repository's", (t
   assert.strictEqual(workspaceTurn(worktree), 10);
 });
 
+test("a relative gitdir can be based on the worktree alias or its physical path", (t) => {
+  const root = fs.realpathSync(workspace(t));
+  const main = path.join(root, "main");
+  fs.mkdirSync(main);
+  const git = gitRepo(main);
+  const worktree = path.join(root, "deep", "wt");
+  git("worktree", "add", "-q", "-b", "wt", worktree);
+  const alias = path.join(root, "alias");
+  fs.symlinkSync(worktree, alias, "junction");
+  writeTurns(main, "3");
+  writeTurns(worktree, "7");
+  const gitFile = path.join(worktree, ".git");
+  const gitDir = git("-C", worktree, "rev-parse", "--absolute-git-dir").trim();
+  for (const base of [alias, worktree]) {
+    const fd = fs.openSync(gitFile, "r+");
+    try {
+      fs.ftruncateSync(fd, 0);
+      fs.writeSync(fd, `gitdir: ${path.relative(base, gitDir)}\n`);
+    } finally {
+      fs.closeSync(fd);
+    }
+    assert.strictEqual(workspaceTurn(alias), 10, base);
+  }
+});
+
 test("nested repositories ignore loose and sibling counts and keep the fence until a turn ends", (t) => {
   const outer = workspace(t);
   gitRepo(outer);
