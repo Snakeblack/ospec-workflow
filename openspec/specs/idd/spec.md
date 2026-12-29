@@ -4973,6 +4973,17 @@ MUST name its source `delegated, run <run>`. The CLI cannot verify who sets
 `ospec auto start --item <request>...` MUST work each request, from 1 to 20 in
 the given order, as one IDD change in a new headless session of the host.
 
+For Codex the installed conductor MUST probe Git write access before
+starting or resuming work and again before closing. A Codex item marked
+by `OSPEC_AUTO_SESSION` MUST refuse both `close` and `check --close`
+before mutation even when it cannot see the conductor PID. It MUST record
+the commit message and end its turn when ready. Only after a successful
+turn without a stop, permission block or alert, when `next` reports
+`close` (including the close command for `living-doc`), the conductor MUST
+run the normal CLI close, observe the archive
+and apply the existing verified tree and hook checks. An alert grants
+no authority. Other hosts retain session closure.
+
 When a conversation drives the run, it SHOULD offer one scoped provider
 question before the first delivery, including expected workers, independent
 trust reviews and correction validation. Only the original conversation

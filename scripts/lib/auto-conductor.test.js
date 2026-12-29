@@ -1983,3 +1983,71 @@ test("[REQ-idd-031] árboles vinculados no recuperan un PID invisible de otro á
   assert.deepEqual(fs.readdirSync(shared), [foreign]);
   assert.equal(fs.existsSync(path.join(root, ".ospec", "auto-start")), false);
 });
+
+test("[REQ-idd-031] Codex-close reserves both close routes for the conductor", async t => {
+  const { root, git } = runProject(t);
+  const change = "fix-pages";
+  const host = scriptedHost([({ vars, prompt }) => {
+    session(root, ...OPEN_DOCS(change, "Fix pages."));
+    writeFile(root, "src/pages.txt", "2");
+    const file = path.join(root, "idd", change, "state.yaml");
+    const before = fs.readFileSync(file, "utf8");
+    const child = (...args) => ospecWith({ ...SESSION_ENV, ...vars }, root, ...args, "--change", change, "--json");
+    assert.equal(child("check", "--close").json.error?.code, "run-active");
+    assert.equal(fs.readFileSync(file, "utf8"), before);
+    assert.equal(child("check").json.verdict, "ready");
+    assert.equal(child("close").json.error?.code, "run-active");
+    assert.equal(child("record", "commit-message", "--subject", "fix: corregir páginas", "--body", "Actualizar el total.").code, 0);
+    assert.match(prompt, /end your turn.*conductor.*close/i);
+  }], { name: "codex" });
+  const run = await startRun({ root, host: "codex", items: ["Fix pages."], deps: deps(host) });
+  assert.equal(run.status, "done");
+  assert.equal(git("log", "-1", "--format=%s").trim(), "fix: corregir páginas");
+});
+
+test("[REQ-idd-031] Codex-close confirms the living document without a second turn", async t => {
+  const { root } = runProject(t);
+  const host = scriptedHost([() => {
+    session(root, ...OPEN_DOCS("pages", "Fix pages."), "--path", "src/pages.txt", "--decision", "Keep a single page count.");
+    writeFile(root, "src/pages.txt", "2");
+    session(root, "check", "--change", "pages");
+    const step = session(root, "next", "--change", "pages", "--json").json.next_step;
+    assert.equal(step.obligation, "living-doc");
+    session(root, "record", "commit-message", "--change", "pages", "--subject", "docs: corregir páginas", "--body", "Actualizar el total.");
+  }], { name: "codex" });
+  const run = await startRun({ root, host: "codex", items: ["Fix pages."], deps: deps(host) });
+  assert.equal(run.status, "done");
+  assert.equal(host.prompts.length, 1);
+});
+
+test("[REQ-idd-031] Codex-close probes Git before checks and turns", async t => {
+  const { root } = runProject(t);
+  const host = scriptedHost([], { name: "codex" });
+  const git = args => {
+    if (args.includes("--git-path") && args.includes("objects")) {
+      return { status: 0, stdout: [path.join(root, "missing"), path.join(root, ".git/index"), path.join(root, ".git/refs")].join("\n") };
+    }
+    return spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  };
+  await assert.rejects(startRun({ root, host: "codex", items: ["Fix pages."],
+    deps: { ...deps(host), git, failingCheck: () => assert.fail("ran checks") },
+  }), /writable Git metadata/);
+  assert.equal(host.prompts.length, 0);
+});
+
+for (const reason of ["alert", "host-error"]) {
+  test(`[REQ-idd-031] Codex-close leaves a ready change open on ${reason}`, async t => {
+    const { root, git } = runProject(t);
+    const host = scriptedHost([({ vars }) => {
+      session(root, ...OPEN_DOCS("pages", "Fix pages."));
+      writeFile(root, "src/pages.txt", "2");
+      assert.equal(session(root, "check", "--change", "pages", "--json").json.verdict, "ready");
+      if (reason === "host-error") return { is_error: true, session_id: null };
+      assert.equal(ospecWith({ ...SESSION_ENV, ...vars }, root, "auto", "alert", "--reason", "ospec close --change pages").code, 0);
+    }], { name: "codex" });
+    const run = await startRun({ root, host: "codex", items: ["Fix pages."], deps: deps(host) });
+    assert.equal(run.reason, reason);
+    assert.equal(git("log", "-1", "--format=%s").trim(), "base");
+    assert.equal(session(root, "next", "--change", "pages", "--json").json.next_step.action, "close");
+  });
+}

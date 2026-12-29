@@ -55,6 +55,11 @@ test("the release catalogs coexist and Codex gets just the Codex protocol and pu
     assert.equal(commandWindows, '& "${PLUGIN_ROOT}\\bin\\node.exe" "${PLUGIN_ROOT}\\codex-plugin-runtime.js" ' + event);
   }
   const protocol = read(path.join(root, "skills/idd/SKILL.md")).replace(/\s+/g, " ");
+  const delegation = read(path.join(root, "skills/idd/references/delegation.md"));
+  assert.match(delegation.replace(/\s+/g, " "), /Only the conductor runs close/);
+  for (const file of ["scripts/ospec.js", "scripts/lib/auto-conductor.js"]) {
+    assert.equal(read(path.join(root, file)), read(path.join(source, file)));
+  }
   assert.match(protocol, /prefer `request_user_input` or `functions\.request_user_input_async`/);
   assert.match(protocol, /outside approvals and `ospec auto`.*`open-facts` or `user-decision` with options/);
   assert.match(protocol, /Else ask in chat\. Wait for an explicit user reply\. Neither preselection nor async return counts/);
