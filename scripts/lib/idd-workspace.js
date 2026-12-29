@@ -727,10 +727,15 @@ function readBaseConfig(root, base) {
 }
 
 /** Identity for a check run: the source tree plus the effective verifier list. */
-function readCheckTreeFingerprint(root, checks = parseIddConfig(readIddConfig(root) ?? "").checks) {
+function readCheckFingerprints(root, checks = parseIddConfig(readIddConfig(root) ?? "").checks) {
+  const tree = readTreeFingerprint(root);
   const hash = crypto.createHash("sha256");
-  hash.update(`check-tree\0${readTreeFingerprint(root)}\0${JSON.stringify(checks)}`);
-  return `sha256:${hash.digest("hex")}`;
+  hash.update(`check-tree\0${tree}\0${JSON.stringify(checks)}`);
+  return { tree, checkTree: `sha256:${hash.digest("hex")}` };
+}
+
+function readCheckTreeFingerprint(root, checks) {
+  return readCheckFingerprints(root, checks).checkTree;
 }
 
 /**
@@ -1214,6 +1219,7 @@ module.exports = {
   mountCounterproof,
   readArchitecture,
   readBaseConfig,
+  readCheckFingerprints,
   readCheckTreeFingerprint,
   readComponentMap,
   readDecisionRecords,

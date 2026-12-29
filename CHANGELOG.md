@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.5] - 2026-12-29
+
+### Changed
+- `ospec check` y `ospec run` cuando cuenta como único check leen el árbol una vez antes de ejecutar y otra después. Ambas huellas de cada punto usan la misma lectura y conservan el formato anterior (pr8-check-fingerprints).
+
+**Verificación directa**: `node scripts/check.js` (5955 tests pasando, 0 fallos y 11 omitidos). Pruebas de compatibilidad y cierre superadas.
+
 ## [2.243.4] - 2026-12-29
 
 ### Fixed

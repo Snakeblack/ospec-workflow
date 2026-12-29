@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.243.4, 2026-12-29.
+> **Versión de referencia:** v2.243.5, 2026-12-29.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,15 +115,17 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · **PR8 · Revisar duplicación, código sin uso y coste de las pruebas (en pausa)**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · **PR8 · Revisar duplicación, código sin uso y coste de las pruebas**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
-**Cola en pausa antes de PR8** por el trabajo solicitado de auto desatendido. La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
+**PR8 reanudada el 2026-12-29.** En PR8a (`pr8-check-fingerprints`), `check` y `run` con un único check derivan ambas huellas de una lectura del árbol antes de ejecutar y de otra después. Queda pendiente revisar las demás duplicaciones, el código sin uso y el coste de las pruebas y sus datos de referencia. La suite ya está dividida y las pruebas de navegador se ejecutan en serie. Se conserva la cobertura.
+
+La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
 Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre el envío de código al proveedor. La espera de 6 h 08 en E1.96 y las pausas de PR5 y PR6 motivan agruparla por lote. El host conserva la decisión sobre cada lanzamiento.
 
-**PR7 resuelta** · `auto-delivery-order` alinea la entrega de lotes terminados con el orden escrito, la validación del árbol final y las aprobaciones tras E1.136. PR7 y PR8 son números internos de la revisión del 29 de octubre. Revalidar PR8 antes de programarla.
+**PR7 resuelta** · `auto-delivery-order` alinea la entrega de lotes terminados con el orden escrito, la validación del árbol final y las aprobaciones tras E1.136. PR7 y PR8 son números internos de la revisión del 29 de octubre.
 
 **Seguimiento separado de PR5** · Avisos sin bloqueo en las revisiones del 27 de diciembre.
 
