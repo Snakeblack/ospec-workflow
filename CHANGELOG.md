@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Compartir el lector de marcadores de federación con el atlas (shared-marker-reader)
+
 ## [2.243.7] - 2026-12-30
 
 ### Changed

@@ -1,0 +1,118 @@
+{
+  "schema": "idd-state/v1",
+  "change": "shared-marker-reader",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "PR8c shared-marker-reader. Reutiliza en scripts/lib/workspace-atlas.js el parseMarker ya exportado por scripts/lib/federation-marker.js y quita el analizador duplicado de marcadores. Mantén parseAtlas y sus utilidades necesarias para el subconjunto de workspace.yaml, interfaces, advertencias, lectura sin escritura, errores, ficheros generados y cobertura actuales. Anota el avance en docs/roadmaps/harness-evolution.md, queda pendiente el resto de PR8.",
+    "requested_at": "2026-12-29T23:39:43.711Z",
+    "kind": "refactor",
+    "summary": "Compartir el lector de marcadores de federación con el atlas",
+    "acceptance": "El atlas usa parseMarker de federation-marker.js y conserva parseAtlas, interfaces, advertencias, errores, lectura sin escritura, archivos generados y cobertura. PR8 sigue pendiente."
+  },
+  "facts": {
+    "basis": "La petición exige conservar el comportamiento. Ambos lectores usan el mismo subconjunto de YAML y loadMarkerFromMember mantiene la validación y los avisos."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/lib/k1-scope-guard.test.js",
+      "scripts/lib/workspace-atlas.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1930
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-29T23:42:39.232Z",
+      "detail": {
+        "tree": "sha256:420afcab721698003e69ecea43e60fb981541448e11bc2c8818d4cf5203e688d",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-29T23:46:46.413Z",
+      "detail": {
+        "tree": "sha256:536fa4a7ef4175fc274338b347aa701a003831bbb4c7c27589f146697e33d321",
+        "runs": [
+          "run-3"
+        ]
+      }
+    }
+  ],
+  "base": "4f4e8683d0f3c18a92a29e60deafac3f3ab7755e",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7b7cf40a47d4b483dc929ec5c10a46feac5e57f3104c664eea36fa92cd9fbcd0",
+      "tree": "sha256:420afcab721698003e69ecea43e60fb981541448e11bc2c8818d4cf5203e688d",
+      "recorded_at": "2026-12-29T23:42:39.232Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7e66355b68bd44e13122f58ffec9320ffcdc2f2317e63c6c0121b86459208962",
+      "tree": "sha256:9a2b00906e4aafe2bf467ff216a335783488a0d1544d4e550ae17a7c979832e8",
+      "recorded_at": "2026-12-29T23:44:06.941Z",
+      "tests": 5378,
+      "tests_passed": 5372,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b0fc76ffd28e7ce67b0924a8ad38f4e4456f73ea39b31b6386ebca9f7b39fb0d",
+      "tree": "sha256:536fa4a7ef4175fc274338b347aa701a003831bbb4c7c27589f146697e33d321",
+      "recorded_at": "2026-12-29T23:46:46.413Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "refactor(federación): compartir la lectura de marcadores con el atlas",
+    "body": "El alta y el atlas usan el mismo analizador para los marcadores de miembros. Se conservan las reglas de lectura de la caché y los avisos del atlas."
+  },
+  "closed_at": "2026-12-29T23:46:51.432Z"
+}
