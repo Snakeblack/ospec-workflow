@@ -139,11 +139,6 @@ function findCodexBin(deps = {}) {
   return null;
 }
 
-function copyTree(sourceDir, destDir, fsImpl = fs) {
-  fsImpl.mkdirSync(path.dirname(destDir), { recursive: true });
-  fsImpl.cpSync(sourceDir, destDir, { recursive: true, force: true });
-}
-
 function copyCodexRuntime(outDir, runtimeDir, deps = {}) {
   const fsImpl = deps.fs || fs;
   const result = { updated: [], unchanged: [] };

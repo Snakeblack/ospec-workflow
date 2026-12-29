@@ -1,0 +1,367 @@
+{
+  "schema": "idd-state/v1",
+  "change": "unused-install-helpers",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "PR8b unused-install-helpers. Quitar únicamente tres funciones privadas sin consumidores en la instalación, confirmando su falta de referencias incluso en pruebas: copyTree en scripts/configure/install-codex.js, isSafeRelativePath en scripts/configure/validate-codex.js y quotePluginRootPath en scripts/lib/target-transform.js. Conservar API, rutas y comportamiento, sin editar artefactos generados.",
+    "requested_at": "2026-12-29T23:02:49.235Z",
+    "kind": "refactor",
+    "summary": "Retirar tres funciones privadas sin uso de la instalación",
+    "acceptance": "Desaparecen solo copyTree, isSafeRelativePath y quotePluginRootPath sin cambiar API, rutas, comportamiento ni artefactos generados."
+  },
+  "facts": {
+    "basis": "La búsqueda en Git solo encuentra las definiciones en JavaScript. Las pruebas Go usan su propia función copyTree. Las menciones históricas son documentales."
+  },
+  "plan": {
+    "paths": [
+      "scripts/configure/install-codex.js",
+      "scripts/configure/validate-codex.js",
+      "scripts/lib/target-transform.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1924
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1924
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "none",
+      "reason": "Se eliminan solo declaraciones privadas de la fuente canónica sin alterar la transformación ni los árboles generados."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "No cambian dependencias, binarios ni la copia activa mediante syncTreeByContent."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Ninguna de las funciones interviene en la selección o validación de modelos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles guardados y su resolución no usan estas funciones."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "none",
+      "reason": "No cambia ningún camino de ejecución ni se incorpora acceso a la red o a memoria."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "none",
+      "reason": "Las tres funciones no tienen llamadas ni se exportan, por lo que todos los destinos conservan su salida."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Solo se retiran declaraciones locales sin llamadas ni exportaciones. No se modifican las dependencias, la red ni la carga de memoria.",
+      "recorded_at": "2026-12-29T23:06:35.772Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-29T23:06:22.916Z",
+      "detail": {
+        "tree": "sha256:cd811351dce24c796a7df7374eb52517984730fb1efcf6f47a004959591e6435",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-29T23:06:22.916Z",
+      "detail": {
+        "refs": [
+          "adr:0001 none",
+          "adr:0010 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity none"
+        ],
+        "records": [],
+        "tree": "sha256:cd811351dce24c796a7df7374eb52517984730fb1efcf6f47a004959591e6435",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-29T23:08:39.002Z",
+      "detail": {
+        "tree": "sha256:9e56d4ec212f14d266208e33f21de92353a7abbea223cd646a8614459552f01a",
+        "runs": [
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-29T23:08:39.002Z",
+      "detail": {
+        "refs": [
+          "adr:0001 none",
+          "adr:0010 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation none",
+          "scenario:target-parity none"
+        ],
+        "records": [],
+        "tree": "sha256:9e56d4ec212f14d266208e33f21de92353a7abbea223cd646a8614459552f01a",
+        "fitness": [
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    }
+  ],
+  "base": "d92a69a99e4ac7d2747f233fe55e81eb64592721",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:41f61f978230be0f5aee909581b9683b18e867c5bfce69aa59c8111ebe761779",
+      "tree": "sha256:cd811351dce24c796a7df7374eb52517984730fb1efcf6f47a004959591e6435",
+      "recorded_at": "2026-12-29T23:06:22.916Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d498ca4e5cfb6fa5bccfe32fcb3fd250a9ad3757ed4d4d73e14f9f484c9941fb",
+      "tree": "sha256:cd811351dce24c796a7df7374eb52517984730fb1efcf6f47a004959591e6435",
+      "recorded_at": "2026-12-29T23:06:22.916Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:cd811351dce24c796a7df7374eb52517984730fb1efcf6f47a004959591e6435",
+      "recorded_at": "2026-12-29T23:06:22.916Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:169a800173785f49c6ba3a94befe7fe2dd1000bc883a8870f78ac5b19e10240b",
+      "tree": "sha256:cd811351dce24c796a7df7374eb52517984730fb1efcf6f47a004959591e6435",
+      "recorded_at": "2026-12-29T23:06:22.916Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2a2228dedad866e467ed7a4910a78f8db1c4523e66099e744383598187341393",
+      "tree": "sha256:cd811351dce24c796a7df7374eb52517984730fb1efcf6f47a004959591e6435",
+      "recorded_at": "2026-12-29T23:06:22.916Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3df6dd51dbfc4b6e28957767d9a5f21350034357995bc1795f628e17096342d5",
+      "tree": "sha256:cd811351dce24c796a7df7374eb52517984730fb1efcf6f47a004959591e6435",
+      "recorded_at": "2026-12-29T23:06:22.916Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c2eb5020a143dfa5109170981ca63a8b4242ba00500c86904db15a63efe4710f",
+      "tree": "sha256:cd811351dce24c796a7df7374eb52517984730fb1efcf6f47a004959591e6435",
+      "recorded_at": "2026-12-29T23:06:22.916Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-8",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d0e97fe7fb6db7b8a5585d3b911669f733dcfeca0974c679f74c7cc98f610e18",
+      "tree": "sha256:9e56d4ec212f14d266208e33f21de92353a7abbea223cd646a8614459552f01a",
+      "recorded_at": "2026-12-29T23:08:39.002Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c8c2bf3a5d1e1ef577c81a43aa9c24d94c2147b3e7c9d5fba84d5a69bec9da54",
+      "tree": "sha256:9e56d4ec212f14d266208e33f21de92353a7abbea223cd646a8614459552f01a",
+      "recorded_at": "2026-12-29T23:08:39.002Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:9e56d4ec212f14d266208e33f21de92353a7abbea223cd646a8614459552f01a",
+      "recorded_at": "2026-12-29T23:08:39.002Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:62e7438d0279192492dac41e8270a931be8e7ffe00b7804a65108794a3f8de0d",
+      "tree": "sha256:9e56d4ec212f14d266208e33f21de92353a7abbea223cd646a8614459552f01a",
+      "recorded_at": "2026-12-29T23:08:39.002Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:27bc8a2379adb285962692016793f20a9625b8788a245982fe909f7ed767ca63",
+      "tree": "sha256:9e56d4ec212f14d266208e33f21de92353a7abbea223cd646a8614459552f01a",
+      "recorded_at": "2026-12-29T23:08:39.002Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9461f54038b025e36788351da18cb62de097381536a1d6234cd9bd756fbf24fa",
+      "tree": "sha256:9e56d4ec212f14d266208e33f21de92353a7abbea223cd646a8614459552f01a",
+      "recorded_at": "2026-12-29T23:08:39.002Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ba8aa1e633a9c07001ca41cf4ed96f40ec5723c02ad46dad9ef1cbd1c0d17fc4",
+      "tree": "sha256:9e56d4ec212f14d266208e33f21de92353a7abbea223cd646a8614459552f01a",
+      "recorded_at": "2026-12-29T23:08:39.002Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "commit_message": {
+    "subject": "refactor(instalación): retirar tres funciones privadas sin uso",
+    "body": "La copia de archivos y la adaptación de comandos ya usan otras rutas. El validador tampoco invoca la antigua función de rutas relativas."
+  },
+  "closed_at": "2026-12-29T23:08:44.872Z"
+}

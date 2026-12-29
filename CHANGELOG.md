@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Retirar tres funciones privadas sin uso de la instalación (unused-install-helpers)
+
 ## [2.243.6] - 2026-12-29
 
 ### Fixed

@@ -118,22 +118,6 @@ function parseJsonFile(root, rel, errors, readFile = readUtf8) {
   }
 }
 
-// REQ-generator-004 / ADR-001: true when `value` is a safe "./"-relative
-// path — no ".." traversal segment, and not resolvable to an absolute
-// filesystem path (POSIX leading "/" or a Windows drive letter).
-function isSafeRelativePath(value) {
-  if (typeof value !== "string" || !value.startsWith("./")) {
-    return false;
-  }
-  if (value.startsWith("/") || value.startsWith("\\") || /^[a-zA-Z]:[\\/]/.test(value)) {
-    return false;
-  }
-  const segments = value.split(/[\\/]/);
-  return !segments.includes("..");
-}
-
-
-
 function validateForbiddenPaths(root, errors) {
   for (const rel of FORBIDDEN_PATHS) {
     if (exists(root, rel)) {
