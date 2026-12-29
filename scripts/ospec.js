@@ -126,7 +126,7 @@ const { blockHints, blockQuestions, resumeRun, spent, startRun, stopRun, timings
 const { createHost } = require("./lib/auto-hosts.js");
 const { SESSION_ENV, visible } = require("./lib/auto-permission.js");
 const { deliveryPlan, executionMode } = require("./lib/auto-queue.js");
-const { AutoError, activeRun, recordAlert, saveCloseTree, selectRun, runIsRunning } = require("./lib/auto-run.js");
+const { AutoError, activeRun, recordAlert, runDir, saveCloseTree, selectRun, runIsRunning } = require("./lib/auto-run.js");
 const { reservation } = require("./lib/auto-start.js");
 const { IddStoreError, changeDir, listChanges, mutateChange, readChange, renderLivingDoc, serializeState } = require("./lib/idd-store.js");
 const { withFileLock } = require("./lib/ospec-state.js");
@@ -241,9 +241,10 @@ const USAGE = `Usage:
                 without --reason or --cancel it finishes an archive that was interrupted
   ospec auto start --item <request>... [--host <host>] [--model <model>] [--effort <level>] [--max-turns <n>]
                    [--max-cost-usd <usd> | --max-tokens <n> | --max-ai-credits <credits>]
-                   [--turn-idle-minutes <n>] [--turn-max-minutes <n>]
+                   [--turn-idle-minutes <n>] [--turn-max-minutes <n>] [--driver-review]
                    works each request as one IDD change in a new headless session, in order: answers
                    open-facts with the recommended options, stops at any other gate and commits each closed change;
+                   --driver-review hands independent reviews to the driving session before dispatch
                    --host is claude (the default), cursor, opencode, codex, github-copilot or antigravity;
                    --effort is a level the host's CLI lists, kept on resume; cursor and opencode take none, since
                    the name of their --model carries it; a spending cap is optional:
@@ -403,6 +404,7 @@ const OPTIONS = {
   "max-ai-credits": { type: "string" },
   "turn-idle-minutes": { type: "string" },
   "turn-max-minutes": { type: "string" },
+  "driver-review": { type: "boolean" },
   run: { type: "string" },
   json: { type: "boolean" },
   help: { type: "boolean", short: "h" },
@@ -1984,6 +1986,11 @@ async function review(root, positionals, values) {
     throw new UsageError(`unknown review action: ${action ?? "(none)"}; expected start, incomplete, record, correct or validate`);
   }
   if (!values.change) throw new UsageError(`review ${action} needs --change <id>`);
+  const sessionDir = process.env[SESSION_ENV];
+  if (sessionDir && path.resolve(sessionDir) === runDir(root, path.basename(sessionDir)) &&
+      selectRun(root, path.basename(sessionDir)).driver_review) {
+    throw new AutoError("run-active", "independent review belongs to the driving session", "end this turn without dispatching a reviewer");
+  }
   const result = ["incomplete", "record", "validate"].includes(action) ? readResult(values.result) : null;
   const executionId = values["execution-id"];
   // The configuration comes before the change (E1.137).
@@ -2399,7 +2406,7 @@ async function auto(root, [sub], values, startEvidence) {
     }
     const host = values.host ?? "claude";
     const options = { model: values.model ?? null, effort: values.effort ?? null, turnIdleMinutes, turnMaxMinutes };
-    run = await startRun({ root, items: values.item, host, ...options, ...limits, deps: { host: createHost(host, options), onEvent, startEvidence } });
+    run = await startRun({ root, items: values.item, host, driverReview: values["driver-review"], ...options, ...limits, deps: { host: createHost(host, options), onEvent, startEvidence } });
   } else {
     const pending = reservation(root, values.run);
     if (pending?.status === "interrupted") throw new AutoError("no-run", "start was interrupted before admission", "repeat ospec auto start");
@@ -2432,7 +2439,7 @@ async function refusePausedAutoResume(root, stored) {
 function describeAutoRun(run) {
   const closed = run.items.filter((item) => item.status === "closed").length;
   const at = run.status === "done" ? "" : ` at item ${Math.min(run.current + 1, run.items.length)}/${run.items.length}`;
-  const reason = run.reason && !["gate", "permission", "alert"].includes(run.reason) ? ` (${run.reason}${run.detail ? `: ${run.detail}` : ""})` : "";
+  const reason = run.reason && !["gate", "permission", "alert", "driver-review"].includes(run.reason) ? ` (${run.reason}${run.detail ? `: ${run.detail}` : ""})` : "";
   const lines = [`run ${run.id}: ${run.status}${reason}${at}, ${closed}/${run.items.length} closed, ${spent(run)} on ${run.host}`];
   if (run.timings) {
     const { initial_check_ms, turns_ms, wait_ms } = run.timings;

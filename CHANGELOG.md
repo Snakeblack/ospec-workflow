@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Devolver las revisiones de auto al hilo que recibió el consentimiento del lote (auto-review-handoff)
+
 ## [2.243.1] - 2026-12-28
 
 ### Fixed

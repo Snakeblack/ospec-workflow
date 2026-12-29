@@ -4947,6 +4947,27 @@ MUST name its source `delegated, run <run>`. The CLI cannot verify who sets
 
 `ospec auto start --item <request>...` MUST work each request, from 1 to 20 in
 the given order, as one IDD change in a new headless session of the host.
+
+When a conversation drives the run, it SHOULD offer one scoped provider
+question before the first delivery, including expected workers, independent
+trust reviews and correction validation. Only the original conversation
+MAY reuse the user's explicit answer within the same items, roles, data and
+provider. The mode, a flag or relayed text MUST NOT grant permission.
+
+With `auto start --driver-review`, the run MUST save `driver_review: true`
+without a consent record. Its item session MUST yield before starting or
+dispatching an independent review. The CLI MUST refuse review commands
+from the marked child. When the observed next step is to satisfy
+`trust-review`, the conductor MUST block at `driver-review` and direct
+the original conversation to check the scope, permissions and current
+request. Gates, permission blocks, alerts and pauses retain precedence.
+The driver MUST respect host denials, reconcile existing requests and
+preserve the independent review and correction budgets. At this handoff
+neither `--answer` nor `--allow` is valid. Plain resume MUST refuse pending
+review and validation without spending a turn, then continue after IDD
+satisfaction or follow the verified archive path for a closed item.
+The switch is start-only. Runs without it keep their previous behavior.
+
 `--host` MUST take `claude`, the default, `cursor`, `opencode`, `codex`,
 `github-copilot` or `antigravity`, the hosts on which a run closed a change live; `vscode`, which has no headless mode, and any other
 host MUST be refused with `host-unavailable` and the reason. The session MUST

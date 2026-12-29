@@ -83,6 +83,7 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 // Every rule a run record keeps; the first broken one, or null.
 function runProblem(run, id) {
   if (!isObject(run)) return "it is not a JSON object";
+  if (run.driver_review !== undefined && typeof run.driver_review !== "boolean") return "invalid driver_review flag";
   if (run.schema !== RUN_SCHEMA) return `its schema is ${JSON.stringify(run.schema)}, not ${RUN_SCHEMA}`;
   if (run.id !== id) return `it names the run ${JSON.stringify(run.id)}`;
   if (!RUN_STATUSES.includes(run.status)) return `its status ${JSON.stringify(run.status)} is none of ${RUN_STATUSES.join(", ")}`;

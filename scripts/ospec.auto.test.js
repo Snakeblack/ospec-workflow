@@ -40,6 +40,8 @@ test("[REQ-idd-031] ospec auto names its subcommands and refuses a bad call befo
   assert.match(ospec(root, "auto", "start").stderr, /auto start needs --item <request>, once per request/);
   assert.match(ospec(root, "auto", "start", "--item", "x", "--max-turns", "many").stderr, /--max-turns takes a whole number, got "many"/);
   assert.match(ospec(root, "auto", "status", "--item", "x").stderr, /auto status does not take --item/);
+  assert.match(ospec(root, "auto", "resume", "--driver-review").stderr, /auto resume does not take --driver-review/);
+  assert.equal(ospec(root, "auto", "start", "--driver-review", "--item", "x", "--json").json.error.code, "default-branch");
   const agy = ospec(root, "auto", "start", "--item", "x", "--host", "agy", "--json");
   assert.strictEqual(agy.code, 1);
   assert.deepStrictEqual([agy.json.error.code, agy.json.error.how], ["host-unavailable", "pass --host with a host ospec auto drives (ospec --help lists them), or leave it out for claude"]);
@@ -116,6 +118,7 @@ test("[REQ-idd-032] auto plan splits ten candidates in order without starting a 
   assert.deepStrictEqual(batches.map(b => b.ids), [["A1", "A2"], ["B1", "B2"], ["C1"], ["C2"], ["D1"], ["D2"], ["E1"], ["E2"]]);
   assert.deepStrictEqual(batches.map(b => b.lines), [400, 173, 1, 1, 200, 201, 15, 10]);
   assert.match(guidance, /actual diff/);
+  assert.match(guidance, /one provider consent question.*correction validation.*--driver-review/);
   const text = ospec(root, "auto", "plan", ...args).stdout;
   assert.match(text, /A1, A2.*400.*compatible/);
   assert.match(text, /D1.*over budget/);
@@ -167,6 +170,8 @@ test("[REQ-idd-031] ospec auto status reports the latest run, its block and each
   const none = ospec(root, "auto", "status", "--json");
   assert.deepStrictEqual([none.code, none.json.error.code], [1, "no-run"]);
 
+  writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify({ ...RUN, driver_review: "true" }));
+  assert.equal(ospec(root, "auto", "status", "--json").json.error.code, "run-invalid");
   writeFile(root, `.ospec/auto/${RUN.id}/run.json`, JSON.stringify(RUN));
   const status = ospec(root, "auto", "status");
   assert.strictEqual(status.code, 0, status.stderr);
