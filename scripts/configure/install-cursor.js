@@ -12,6 +12,8 @@ const { validateInstalled: validateInstalledCursor } = require("./validate-curso
 const {
   MANIFEST_FILENAME,
   toPosix,
+  lstatIfExists,
+  filesMatch,
   readOwnershipManifest,
   writeOwnershipManifest,
   pruneStaleFiles,
@@ -51,17 +53,6 @@ function parseArgs(argv) {
     }
   }
   return args;
-}
-
-function lstatIfExists(targetPath, fsImpl = fs) {
-  try {
-    return fsImpl.lstatSync(targetPath);
-  } catch (error) {
-    if (error.code === "ENOENT") {
-      return null;
-    }
-    throw error;
-  }
 }
 
 function realpathIfExists(targetPath, fsImpl = fs) {
@@ -104,14 +95,6 @@ function assertCursorPathSafe(cursorRoot, managedPath = cursorRoot, fsImpl = fs)
     if (relative.startsWith("..") || path.isAbsolute(relative)) {
       throw new Error(`refusing path that escapes the approved Cursor root: ${resolvedManaged}`);
     }
-  }
-}
-
-function filesMatch(source, destination, fsImpl = fs) {
-  try {
-    return fsImpl.readFileSync(source).equals(fsImpl.readFileSync(destination));
-  } catch {
-    return false;
   }
 }
 

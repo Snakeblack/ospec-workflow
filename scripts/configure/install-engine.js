@@ -594,6 +594,8 @@ function syncTargetFile(
 module.exports = {
   MANIFEST_FILENAME,
   toPosix,
+  lstatIfExists,
+  filesMatch,
   assertPathSafe,
   createRollbackJournal,
   readOwnershipManifest,

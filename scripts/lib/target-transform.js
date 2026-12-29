@@ -504,10 +504,6 @@ function validateHookEntries(file, event, entries) {
   }
 }
 
-function quotePluginRootPath(command) {
-  return command.replace(/(?<!")\$PLUGIN_ROOT\/[^\s"]+/g, (match) => `"${match}"`);
-}
-
 function rewriteCodexCommand(file, event, index, entry) {
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
     throw new Error(`${file.path}: hooks.${event}[${index}] must be an object`);
