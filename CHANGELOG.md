@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Reutilizar la lectura del árbol en cada punto de check y run con check único (pr8-check-fingerprints)
+
 ## [2.243.4] - 2026-12-29
 
 ### Fixed

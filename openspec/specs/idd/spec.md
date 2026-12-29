@@ -1854,6 +1854,12 @@ cannot start or ends by a signal MUST NOT count as passing.
 every declared check that ran passed on that tree, the tree current when the
 checks finished, or the run that counts as the only check (E4.15).
 
+Both commands take a fresh source-tree fingerprint before and after execution.
+At each point the check identity uses that same fingerprint and the effective
+verifier list at that point, including any configuration changes after the run.
+The stored `sha256:` digest covers `check-tree`, the source-tree fingerprint
+and the JSON serialization of the list, separated by NUL bytes.
+
 A scoped check (E1.67) MUST run only when a path of the change's diff against
 its base, whatever `--base` the diff takes, matches one of its `paths`: an
 added, modified or deleted path, either side of a rename or an untracked file,

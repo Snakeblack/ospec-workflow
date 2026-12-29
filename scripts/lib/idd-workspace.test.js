@@ -6,6 +6,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -21,6 +22,7 @@ const {
   counterproofPaths,
   mountCounterproof,
   readArchitecture,
+  readCheckFingerprints,
   readCheckTreeFingerprint,
   readDecisionRecords,
   readFitnessSources,
@@ -511,6 +513,7 @@ test("the source tree ignores the changes under idd/ and counts idd/config.yaml,
   write(root, "idd/archive/2026-01-01-old/state.yaml", "{}\n");
   assert.strictEqual(readTreeFingerprint(root), clean, "IDD state is not part of the tree");
   const noChecks = readCheckTreeFingerprint(root);
+  assert.deepStrictEqual(readCheckFingerprints(root), { tree: clean, checkTree: noChecks });
   assert.strictEqual(readCheckTreeFingerprint(root), noChecks, "check identity is stable");
   write(root, "idd/fix/state.yaml", "{\"status\":\"closed\"}\n");
   assert.strictEqual(readCheckTreeFingerprint(root), noChecks, "CLI state writes do not invalidate check evidence");
@@ -520,6 +523,10 @@ test("the source tree ignores the changes under idd/ and counts idd/config.yaml,
   const configured = readTreeFingerprint(root);
   assert.notStrictEqual(configured, clean, "a change to idd/config.yaml changes the tree");
   assert.notStrictEqual(readCheckTreeFingerprint(root), noChecks, "and the tree a check ran on");
+  write(root, "idd/config.yaml", "checks:\n  test: npm test\n");
+  const tree = readTreeFingerprint(root);
+  const legacy = createHash("sha256").update(`check-tree\0${tree}\0[{"name":"test","command":"npm test"}]`).digest("hex");
+  assert.deepStrictEqual(readCheckFingerprints(root), { tree, checkTree: `sha256:${legacy}` });
   write(root, "idd/config.yaml", "strict_tdd: true\n");
   assert.strictEqual(readTreeFingerprint(root), clean, "back to the committed configuration");
   write(root, "idd/notes.txt", "kept by the team\n");

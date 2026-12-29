@@ -141,6 +141,7 @@ const {
   mountCounterproof,
   readArchitecture,
   readBaseConfig,
+  readCheckFingerprints,
   readCheckTreeFingerprint,
   readComponentMap,
   readDecisionRecords,
@@ -1214,8 +1215,7 @@ async function check(root, values) {
 
   const inputs = readCheckInputs(root, values, current, context);
   if (!checksApproved(current, inputs.configChange) || inputs.removal || inputs.declarations.length > 0) return awaitBeforeRun(root, values, context, inputs);
-  const treeBefore = readTreeFingerprint(root);
-  const checkTreeBefore = readCheckTreeFingerprint(root, context.checks);
+  const { tree: treeBefore, checkTree: checkTreeBefore } = readCheckFingerprints(root, context.checks);
   const { run: scoped, skipped } = inputs.scope;
   const outputs = [];
   const checks = scoped.map(({ name, command }) => {
@@ -1226,8 +1226,7 @@ async function check(root, values) {
   const fitnessRuns = inputs.fitness.checks.map((check) => runFitness(root, current.base, check));
   // A skipped check runs nowhere in this check, its counterproof included.
   const counterproof = settlesBoundary(current, inputs.diff, checks) ? runCounterproof(root, current, { diff: inputs.diff, commands: scoped, checks: scoped, context }) : null;
-  const tree = readTreeFingerprint(root);
-  const checkTree = readCheckTreeFingerprint(root);
+  const { tree, checkTree } = readCheckFingerprints(root);
   const recordedAt = new Date().toISOString();
   const outcome = readCheckOutcome(root, values, current, context, inputs.diff);
 
@@ -1337,8 +1336,9 @@ async function runObligation(root, values) {
       [undeclared, inputs] = [inputs, null];
     }
   }
-  const tree = readTreeFingerprint(root);
-  const checkTreeBefore = inputs ? readCheckTreeFingerprint(root, context.checks) : null;
+  const { tree, checkTree: checkTreeBefore } = inputs
+    ? readCheckFingerprints(root, context.checks)
+    : { tree: readTreeFingerprint(root), checkTree: null };
   const pairing = !migration && pairRed(current.runs || [], { purpose, command: values.command, unit: values.unit, tree });
   const pairDiff = pairing ? inputs?.diff ?? readGitDiff(root, { base: diffBase(values, current) }) : null;
   const tests = pairDiff ? pairTestHashes(root, pairDiff) : {};
@@ -1346,7 +1346,7 @@ async function runObligation(root, values) {
   const recordedAt = new Date().toISOString();
   const extra = values.unit ? { unit: values.unit } : {};
   const after = inputs
-    ? { tree: readTreeFingerprint(root), checkTree: readCheckTreeFingerprint(root), outcome: readCheckOutcome(root, values, current, context, inputs.diff) }
+    ? { ...readCheckFingerprints(root), outcome: readCheckOutcome(root, values, current, context, inputs.diff) }
     : null;
   const checkResult = inputs ? countedCheck(onlyCheck.name, onlyCheck.command, result, wholeOutput) : null;
   // E1.48: a passing run that would close its pair needs a test in the diff
