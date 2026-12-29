@@ -2626,6 +2626,14 @@ async function run(command, positionals, values, startEvidence) {
     return { change: state.change, changed, next: nextAfterWrite(root, state) };
   }
   if (command === "signals") return signals(root, values);
+  // The sandbox may not see the conductor PID. Read the session's run directly.
+  if (command === "close" || (command === "check" && values.close)) {
+    const dir = process.env[SESSION_ENV];
+    if (dir && path.resolve(dir) === runDir(root, path.basename(dir)) &&
+        selectRun(root, path.basename(dir)).host === "codex") {
+      throw new AutoError("run-active", "the Codex conductor owns close", "run check without --close and end your turn when ready");
+    }
+  }
   if (command === "check") return values.close ? checkAndClose(root, values) : check(root, values);
   if (command === "run") return runObligation(root, values);
   if (command === "review") return review(root, positionals, values);

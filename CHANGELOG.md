@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Reservar al conductor el cierre de ospec auto en Codex (auto-codex-close)
+
 ## [2.243.5] - 2026-12-29
 
 ### Changed

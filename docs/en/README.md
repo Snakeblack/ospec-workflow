@@ -53,6 +53,11 @@ and archives it under `idd/archive/`.
 - **Proportional ceremony**: a one-line fix owes checks; a schema migration
   owes a migration test and a rollback plan.
 
+With `--host codex`, start and resume from the main session with host
+permission to write Git metadata. The child checks without `--close`,
+records the commit message and yields. After a successful turn the
+conductor checks `next`, closes when ready and commits the verified tree.
+
 ## Install (Claude Code)
 
 ```bash
