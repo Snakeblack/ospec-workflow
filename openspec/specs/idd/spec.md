@@ -540,7 +540,17 @@ count is its own plus the one of its main repository, found by following its
 `.git` file to `commondir` without running git, since a session whose `cwd`
 stays in the project counts its turn ends there; with only one of them it is
 that one. A sibling worktree adds nothing, and neither does a bare main
-repository nor a `.git` file without `commondir`. A gate the write opens, or changes while
+repository nor a `.git` file without `commondir`.
+
+For a nested repository the CLI MUST also add each enclosing project's
+count once, even when the main repository is an ancestor. Walk physical
+parents up to but excluding the home, temporary and filesystem roots.
+A parent qualifies with a Git marker or, outside Git, the Stop session
+trace. Ignore loose counters, symlinks for the enclosing `.ospec` or
+`turns`, non-regular files and counters larger than 64 bytes. No readable
+count or a sum above the safe integer range means no count.
+
+A gate the write opens, or changes while
 open (a `checks-changed` asked again about other checks, an
 `irreversible-operation` that takes in another operation), MUST keep the count
 as `opened_turn`, 0 without one, since `.ospec/turns` appears with the first
@@ -701,6 +711,15 @@ confirmed SPKI key in base64 as a session-specific read-only file mount at
   `user-unverified`
 - AND a gate opened next and resolved with `--source user` after the project's
   count rose to 4 MUST keep `source` `user` with `resolved_turn` 11
+
+#### Scenario: Stop runs in the project enclosing an independent repository
+
+- GIVEN a gate and a signal recorded inside a nested repository with no
+  local count while the enclosing project has counted 454 turns
+- WHEN the parent counts one more turn and the CLI records both answers
+  in the nested repository with `--source user`
+- THEN the gate and the retraction MUST keep `user` and record 454 and 455
+- AND a turn in a sibling alone MUST leave both answers `user-unverified`
 
 #### Scenario: A gate answer names a known source
 

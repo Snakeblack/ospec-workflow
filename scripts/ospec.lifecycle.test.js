@@ -252,6 +252,42 @@ test("[E1.49] without a turn count the ambiguous intent answered user is recorde
   assert.deepStrictEqual([gate.source, gate.declared_source, gate.opened_turn, gate.resolved_turn], ["user-unverified", "user", 0, null]);
 });
 
+test("[REQ-idd-008] a Stop in the enclosing workspace fences a nested repository's gates and retractions", async (t) => {
+  const { countTurn, runStop } = require("./hooks/stop.js");
+  const { countTurnEnd } = require("./lib/turn-fence.js");
+  for (const git of [true, false]) {
+    const outer = git ? tempRoot(t) : plainRoot(t);
+    const root = path.join(outer, "services", "nested");
+    fs.mkdirSync(path.dirname(root));
+    fs.renameSync(project(t).root, root);
+    const input = { cwd: outer };
+    const stop = async () => {
+      // The test runner's temporary directory may itself be a Git root.
+      // Simulate the non-Git fallback without writing into that repository.
+      if (git) assert.strictEqual(await countTurn(input), null);
+      else await countTurnEnd(outer);
+      await runStop({ input });
+    };
+    await stop();
+    ospec(root, "record", "intent", "--change", "fix-readme", "--kind", "refactor", "--summary", "Inline the formula.",
+      "--acceptance", "The total is unchanged.", "--no-open-facts", "--basis", "The formula is fixed.", "--path", "src/report.js");
+    writeFile(root, "src/report.js", "const FORMULA = '1 + 2';\nmodule.exports = () => eval(FORMULA);\n");
+    const check = ospec(root, "check", "--change", "fix-readme", "--json");
+    assert.ok(check.json.added.signals.includes("security-boundary"), check.stdout);
+    ospec(root, ...OPEN_IRREVERSIBLE);
+    await stop();
+    assert.strictEqual(fs.existsSync(path.join(root, ".ospec/turns")), false);
+    const answer = ospec(root, ...RESOLVE_IRREVERSIBLE, "--json");
+    assert.strictEqual(answer.code, 0, answer.stdout);
+    const retract = ospec(root, "record", "retract", "--change", "fix-readme", "--signal", "security-boundary",
+      "--reason", "the formula is a constant", "--answer", "It is constant.", "--source", "user", "--json");
+    assert.strictEqual(retract.code, 0, retract.stdout);
+    const { gates: [gate], retracted: [entry] } = stateOf(root, "fix-readme");
+    assert.deepStrictEqual([entry.answer_source, entry.recorded_turn, entry.resolved_turn], ["user", 1, 2]);
+    assert.deepStrictEqual([gate.source, gate.opened_turn, gate.resolved_turn], ["user", 1, 2]);
+  }
+});
+
 // E1.61 turn-fence-worktree: in a linked worktree outside the project the
 // session's cwd stays in the project, so the hook counts the turn ends there.
 test("[E1.61] in a worktree outside the project the turn ends counted in the main repository fence its gates", (t) => {
