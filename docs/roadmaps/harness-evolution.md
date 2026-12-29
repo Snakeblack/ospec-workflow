@@ -119,6 +119,8 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 **PR8 reanudada el 2026-12-29.** En PR8a (`pr8-check-fingerprints`), `check` y `run` con un único check derivan ambas huellas de una lectura del árbol antes de ejecutar y de otra después. Queda pendiente revisar las demás duplicaciones, el código sin uso y el coste de las pruebas y sus datos de referencia. La suite ya está dividida y las pruebas de navegador se ejecutan en serie. Se conserva la cobertura.
 
+**PR8b · Instaladores.** `unused-install-helpers` retira tres funciones privadas sin llamadas. En `shared-install-helpers`, los instaladores de Codex y Cursor usan el motor común para consultar los atributos de un archivo y comparar su contenido. Cada uno mantiene su forma de resolver las rutas que aún no existen.
+
 La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.

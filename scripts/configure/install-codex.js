@@ -12,6 +12,8 @@ const { assertSafeDest } = require("./install-target.js");
 const { removeRouterBlock, writeRouterBlock } = require("./instruction-block.js");
 const { RUNTIME_DIR_MARKER, SHARED_DIR_MARKER, ospecCliValue, renderRuntimeDir, renderSharedDir, runtimeDirValue, sharedDirValue } = require("./shared-dir.js");
 const {
+  lstatIfExists,
+  filesMatch,
   readOwnershipManifest,
   writeOwnershipManifest,
   withTransientFsRetries,
@@ -166,14 +168,6 @@ function copyCodexRuntime(outDir, runtimeDir, deps = {}) {
     syncFileByContent(modelsSource, path.join(runtimeDir, "models.yaml"), fsImpl, result);
   }
   return result;
-}
-
-function filesMatch(source, destination, fsImpl = fs) {
-  try {
-    return fsImpl.readFileSync(source).equals(fsImpl.readFileSync(destination));
-  } catch {
-    return false;
-  }
 }
 
 function syncTreeByContent(sourceDir, destDir, fsImpl = fs, result = { updated: [], unchanged: [] }) {
@@ -823,17 +817,6 @@ function repairCodexConfig(configPath, codexBin, deps = {}, transform = transfor
     }
   } finally {
     removeRepairArtifact(lockPath, fsImpl);
-  }
-}
-
-function lstatIfExists(targetPath, fsImpl = fs) {
-  try {
-    return fsImpl.lstatSync(targetPath);
-  } catch (error) {
-    if (error.code === "ENOENT") {
-      return null;
-    }
-    throw error;
   }
 }
 

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Retirar tres funciones privadas sin uso de la instalación (unused-install-helpers)
+- Compartir lstatIfExists y filesMatch entre el motor y los instaladores de Codex y Cursor (shared-install-helpers)
 
 ## [2.243.6] - 2026-12-29
 
