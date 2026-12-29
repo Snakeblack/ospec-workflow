@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.7] - 2026-12-30
+
 ### Changed
-- Retirar tres funciones privadas sin uso de la instalación (unused-install-helpers)
-- Compartir lstatIfExists y filesMatch entre el motor y los instaladores de Codex y Cursor (shared-install-helpers)
+- Se retiran tres funciones privadas sin uso de la copia de archivos, la validación del paquete y la adaptación de comandos (unused-install-helpers).
+- Los instaladores de Codex y Cursor consultan atributos y comparan archivos con las funciones del motor común. Cada uno conserva su resolución de rutas (shared-install-helpers).
+
+**Verificación directa**: `node scripts/check.js` (5960 tests pasando, 0 fallos y 11 omitidos). Pruebas de compatibilidad del motor y de ambos instaladores superadas.
 
 ## [2.243.6] - 2026-12-29
 
