@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.3] - 2026-12-29
+
 ### Fixed
-- Reconocer desde un repositorio Git anidado los fines de turno que Stop cuenta en el proyecto contenedor de la sesión. (turn-fence-nested-repos)
+- Al trabajar en un repositorio anidado, el CLI reconoce los turnos que el hook Stop cuenta en el proyecto abierto en el editor. Así, las respuestas a gates y las confirmaciones de `record retract` conservan `user` tras un fin de turno en el contenedor. Los repositorios hermanos quedan fuera y cada worktree suma su repositorio principal una sola vez (turn-fence-nested-repos).
+
+**Verificación directa**: `node scripts/check.js` (5953 tests pasando, 0 fallos y 11 omitidos).
 
 ## [2.243.2] - 2026-12-29
 
