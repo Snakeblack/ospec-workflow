@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.6] - 2026-12-29
+
 ### Fixed
-- Reservar al conductor el cierre de ospec auto en Codex (auto-codex-close)
+- En `ospec auto --host codex`, el conductor comprueba si puede escribir en Git antes de iniciar, reanudar y cerrar el lote. El proceso aislado deja el cierre al conductor para que el archivo IDD conserve el árbol verificado (auto-codex-close).
+- La instalación incluye este comportamiento sin cambios de permisos en `config.toml`. Las alertas, revisiones y decisiones pendientes siguen deteniendo el lote.
+
+**Verificación directa**: `node scripts/check.js` (5960 tests pasando, 0 fallos y 11 omitidos). Contraprueba en la base y pruebas de reanudación, contexto y empaquetado superadas.
 
 ## [2.243.5] - 2026-12-29
 
