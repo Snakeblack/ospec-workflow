@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.4] - 2026-12-29
+
 ### Fixed
-- Restaurar las lecturas aisladas de los revisores y el explorador del plugin de Codex en Windows nativo (windows-review-sandbox)
+- En Windows nativo, los revisores y el explorador del plugin de Codex conservan el aislamiento de solo lectura al ignorar la configuración personal. El lanzador solicita MXC cuando el equipo y las políticas lo permiten, con el sandbox `elevated` como alternativa (windows-review-sandbox).
+- Antes de enviar la tarea, el lanzador comprueba que PowerShell puede leer el directorio de trabajo. Si la lectura falla, supera el plazo o no se confirma, el rol queda sin iniciar y el mensaje indica qué revisar.
+
+**Verificación directa**: `node scripts/check.js` (5955 tests pasando, 0 fallos y 11 omitidos). Reproducción contrastada con la base y revisión independiente de seguridad.
 
 ## [2.243.3] - 2026-12-29
 
