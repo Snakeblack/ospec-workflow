@@ -1,0 +1,318 @@
+{
+  "schema": "idd-state/v1",
+  "change": "turn-fence-nested-repos",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "hay que hacer la solución definitiva",
+    "requested_at": "2026-12-29T09:42:39.722Z",
+    "kind": "bug",
+    "summary": "Reconocer desde un repositorio Git anidado los fines de turno que Stop cuenta en el proyecto contenedor de la sesión.",
+    "acceptance": "Con el CLI en DatosExternos y Stop en ecosistema, tanto una respuesta a un gate como record retract --answer conservan user tras un turno real en el contenedor. Sin cambio de contador siguen user-unverified. Cubrir contenedor con y sin Git, subdirectorios intermedios, contador propio y worktrees sin duplicar, sin sumar hermanos ni alterar los hooks."
+  },
+  "facts": {
+    "basis": "La captura identifica la discrepancia entre la raíz del host y el repositorio anidado. REQ-hooks-030 fija dónde cuenta Stop con o sin Git. REQ-idd-008 define el contador compartido, la suma en worktrees y la comprobación idéntica de gates y retiradas."
+  },
+  "plan": {
+    "paths": [
+      "handbook/idd/flujo-idd.md",
+      "openspec/specs/hooks/spec.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/turn-fence.js",
+      "scripts/lib/turn-fence.test.js",
+      "scripts/ospec.lifecycle.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Sumar en workspaceTurn los contadores de los proyectos contenedores una sola vez, junto al propio y al principal del worktree. Recorrer solo los antecesores físicos de la raíz, sin explorar hermanos ni escribir fuera del repositorio. Omitir enlaces y archivos no regulares al descubrir contadores externos y conservar el límite de entero seguro. Probar el flujo del CLI con Stop y mantener el formato de estado y el contrato de contador compartido.",
+      "Una cuenta suelta no identifica un proyecto. Exigir Git o la traza de Stop y detenerse antes del directorio personal, el temporal y la raíz. En la reproducción, incluir el temporal y la carpeta personal añadía 284 turnos ajenos."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1911
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1911
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1911
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0003 and quality scenario deterministic-resume",
+      "source": "declaration",
+      "recorded_turn": 1911
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI calcula la cuenta en workspaceTurn para gates y retiradas, independientemente de las instrucciones del agente."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "Se conserva el estado con turnos numéricos. La misma raíz física y los mismos contadores dan la misma cuenta tras reanudar."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "scripts/ospec.lifecycle.test.js ejecuta record gate y record retract tras Stop. La contraprueba falla con el CLI anterior y pasa con la corrección. No se modifica la skill.",
+      "recorded_at": "2026-12-29T09:45:40.289Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-2"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-29T09:45:29.050Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/ospec.lifecycle.test.js": "sha256:1e1e1984da60b6ca4216ddb5602a25766b9a4961404fc3f85ff654f77c428868"
+        },
+        "counterproof": [
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-29T09:46:17.156Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-7",
+        "test_hashes": {
+          "scripts/lib/turn-fence.test.js": "sha256:502725ab452ab88cd43fcade8aefda32b37a9d03c8600c017efce6c697acaa4b",
+          "scripts/ospec.lifecycle.test.js": "sha256:49b0aa2ec71bfb6976932a4dbfdf070d18e87ed8487f0822ba7f8d197d332a3d"
+        },
+        "counterproof": [
+          "run-8",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-29T09:48:30.758Z",
+      "detail": {
+        "tree": "sha256:031372791643af8d7ed6074146b5489cb7f624612da14efdad2027d01d6a12a6",
+        "runs": [
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-29T09:48:30.758Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "scenario:deterministic-resume conforms"
+        ],
+        "records": [],
+        "tree": "sha256:031372791643af8d7ed6074146b5489cb7f624612da14efdad2027d01d6a12a6",
+        "fitness": [
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-29T09:48:49.904Z"
+    }
+  ],
+  "base": "1c51c7240ed5876c5a3633a93f33cdeaafd76c71",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=enclosing.workspace scripts/ospec.lifecycle.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:730fb17c49281406b29c67705ad75cd6a645299930cbb52c0bb4720eae228b35",
+      "tree": "sha256:ecb91da8649008e279245be9f00de758c492c117b5d18ab0cc407d3e4173a551",
+      "recorded_at": "2026-12-29T09:44:12.864Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=enclosing.workspace scripts/ospec.lifecycle.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:20461d512211ab9f4db093e8e5a1852f19a6966de59156cf7b3bc026c650f36e",
+      "tree": "sha256:b9113e30fc1627788440d94ae78269e5e3b1d2d05b78f617d90402364d1370da",
+      "recorded_at": "2026-12-29T09:44:46.716Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=enclosing.workspace scripts/ospec.lifecycle.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:2e51ddc038dc246024114e07161e97be22bd6abc1d2527f9808abf4b30d55d79",
+      "tree": "sha256:6700dd3e9ba8ea8b2d0f0312fd4a18063ad9e41b6f198758ca94c9e17804d5d0",
+      "recorded_at": "2026-12-29T09:45:06.414Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=enclosing.workspace scripts/ospec.lifecycle.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ff29c2915c7065fbb364233e946e1ebd1006622b0839c7ca4ea76bf42750dc15",
+      "tree": "sha256:6700dd3e9ba8ea8b2d0f0312fd4a18063ad9e41b6f198758ca94c9e17804d5d0",
+      "recorded_at": "2026-12-29T09:45:29.050Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-5",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "1c51c7240ed5876c5a3633a93f33cdeaafd76c71",
+      "mount": "sha256:1e1e1984da60b6ca4216ddb5602a25766b9a4961404fc3f85ff654f77c428868",
+      "command": "node --test --test-name-pattern=enclosing.workspace scripts/ospec.lifecycle.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ada1cf660daccc7dc8ae2f272e511e6a2ea8bfc6e42e319ed692c4e6ebca9a02",
+      "tree": "sha256:6700dd3e9ba8ea8b2d0f0312fd4a18063ad9e41b6f198758ca94c9e17804d5d0",
+      "recorded_at": "2026-12-29T09:45:29.050Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "1c51c7240ed5876c5a3633a93f33cdeaafd76c71",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=enclosing.workspace scripts/ospec.lifecycle.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e234805291498cd18c84be259663d8496c7213007be262337ce78cd8a9a7dc52",
+      "tree": "sha256:6700dd3e9ba8ea8b2d0f0312fd4a18063ad9e41b6f198758ca94c9e17804d5d0",
+      "recorded_at": "2026-12-29T09:45:29.050Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=enclosing.workspace scripts/ospec.lifecycle.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bbe56d05fec4bb5025fcf385816236a23c7e8df7ed995fee7279eef7a8ce23fa",
+      "tree": "sha256:871b31876521fd91721bdea7bc306950dc0a197b49b1c9402f40d3d5fff44acb",
+      "recorded_at": "2026-12-29T09:46:17.156Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-8",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-8",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "1c51c7240ed5876c5a3633a93f33cdeaafd76c71",
+      "mount": "sha256:3ebacda2a7e72270a699bbe35e385f481f0814526b8d111c045ce6f52264eba0",
+      "command": "node --test --test-name-pattern=enclosing.workspace scripts/ospec.lifecycle.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:9b96453a62cb1dd4540b821973eaa5e61a951544de43e8dfe9f9f2b2972730c1",
+      "tree": "sha256:871b31876521fd91721bdea7bc306950dc0a197b49b1c9402f40d3d5fff44acb",
+      "recorded_at": "2026-12-29T09:46:17.156Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3dbe0351136b9b2d7616e413a3ee709c7e4980b1bc895ed3e363dea8fdb8bf2b",
+      "tree": "sha256:031372791643af8d7ed6074146b5489cb7f624612da14efdad2027d01d6a12a6",
+      "recorded_at": "2026-12-29T09:48:30.758Z",
+      "tests": 5964,
+      "tests_passed": 5953,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e6e5a80049be39a51390f5a48dea32cb3240af469f7a994080cc53e777415aa1",
+      "tree": "sha256:031372791643af8d7ed6074146b5489cb7f624612da14efdad2027d01d6a12a6",
+      "recorded_at": "2026-12-29T09:48:30.758Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-29T09:48:49.904Z"
+}

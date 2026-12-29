@@ -100,6 +100,53 @@ test("a linked worktree counts its own turn ends plus the main repository's", (t
   assert.strictEqual(workspaceTurn(worktree), 10);
 });
 
+test("nested repositories ignore loose and sibling counts and keep the fence until a turn ends", (t) => {
+  const outer = workspace(t);
+  gitRepo(outer);
+  const group = path.join(outer, "services");
+  const inner = path.join(group, "inner");
+  fs.mkdirSync(inner, { recursive: true });
+  gitRepo(inner);
+  writeTurns(group, "17");
+  assert.strictEqual(workspaceTurn(inner), null);
+  writeTurns(outer, "454");
+  writeTurns(inner, "2");
+  const open = state({ id: "open-facts", status: "open" });
+  fenceGates(null, open, workspaceTurn(inner));
+  assert.strictEqual(open.gates[0].opened_turn, 456);
+  writeTurns(path.join(group, "sibling"), "1");
+  const answer = state({ ...open.gates[0], status: "resolved", source: "user", answer: "Yes." });
+  fenceGates(open, answer, workspaceTurn(inner));
+  assert.strictEqual(answer.gates[0].source, "user-unverified");
+  writeTurns(inner, "3");
+  assert.strictEqual(workspaceTurn(inner), 457);
+  writeTurns(outer, "broken");
+  assert.strictEqual(workspaceTurn(inner), 3);
+  writeTurns(outer, String(Number.MAX_SAFE_INTEGER));
+  assert.strictEqual(workspaceTurn(inner), null);
+});
+
+test("a worktree nested in its main repository includes that count only once", (t) => {
+  const main = workspace(t);
+  const git = gitRepo(main);
+  const worktree = path.join(main, "wt");
+  git("worktree", "add", "-q", "-b", "wt", worktree);
+  writeTurns(main, "3");
+  writeTurns(worktree, "2");
+  assert.strictEqual(workspaceTurn(worktree), 5);
+});
+
+test("a parent cannot redirect the count to a sibling", { skip: process.platform === "win32" }, (t) => {
+  const other = workspace(t);
+  writeTurns(other, "7");
+  const outer = workspace(t);
+  gitRepo(outer);
+  const inner = path.join(outer, "inner");
+  fs.mkdirSync(inner);
+  fs.symlinkSync(path.join(other, ".ospec"), path.join(outer, ".ospec"));
+  assert.strictEqual(workspaceTurn(inner), null);
+});
+
 test("a worktree of a bare repository, and a .git file with no commondir, read only their own count", (t) => {
   const bare = path.join(workspace(t), "repo.git");
   fs.mkdirSync(bare);

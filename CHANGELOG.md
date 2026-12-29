@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Reconocer desde un repositorio Git anidado los fines de turno que Stop cuenta en el proyecto contenedor de la sesión. (turn-fence-nested-repos)
+
 ## [2.243.2] - 2026-12-29
 
 ### Fixed

@@ -10,6 +10,7 @@
 // that some turn ended, not that the user answered.
 
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const { writeFileAtomic } = require("./atomic-write.js");
@@ -58,17 +59,54 @@ function mainRepositoryRoot(root) {
   }
 }
 
-/**
- * The turns that ended for the IDD workspace `root`: its own count plus, in a
- * linked worktree, the main repository's. Both only grow, so any turn end in
- * either moves the sum. Null when neither has a count.
- */
+// A loose counter in a shared directory (e.g. /tmp) is not a project.
+// Outside Git, Stop writes its session trace alongside the count. Check
+// only for its presence, never read the contents of another session.
+function enclosingTurn(dir) {
+  try {
+    if (!fs.lstatSync(path.join(dir, ".ospec"), { throwIfNoEntry: false })?.isDirectory()) return null;
+    const file = fs.lstatSync(turnsPath(dir), { throwIfNoEntry: false });
+    if (!file?.isFile() || file.size > 64) return null;
+    if (!fs.existsSync(path.join(dir, ".git"))) {
+      const { latestSession } = require("./artifact-store.js").ARTIFACT_STORE_RELATIVE_PATHS;
+      if (!fs.lstatSync(path.join(dir, latestSession), { throwIfNoEntry: false })?.isFile()) return null;
+    }
+    return readTurn(dir);
+  } catch {
+    return null;
+  }
+}
+
+// Use physical paths so a linked worktree inside its main repository
+// counts that repository once, even through a directory alias.
+function physicalRoot(root) {
+  try {
+    return fs.realpathSync(root);
+  } catch {
+    return path.resolve(root);
+  }
+}
+
+/** Count the workspace, its linked main repository and enclosing projects once. */
 function workspaceTurn(root) {
-  const own = readTurn(root);
-  const mainRoot = mainRepositoryRoot(root);
-  const main = mainRoot === null ? null : readTurn(mainRoot);
-  if (own === null || main === null) return own ?? main;
-  const turn = own + main;
+  const workspace = physicalRoot(root);
+  const main = mainRepositoryRoot(workspace);
+  const mainRoot = main && physicalRoot(main);
+  let turn = readTurn(workspace);
+  if (mainRoot && mainRoot !== workspace) {
+    const count = readTurn(mainRoot);
+    if (count !== null) turn = (turn ?? 0) + count;
+  }
+  // Both the home directory and the host's temporary directory can have
+  // their own Git metadata and session history unrelated to this project.
+  const home = physicalRoot(os.homedir());
+  const temp = physicalRoot(os.tmpdir());
+  for (let dir = path.dirname(workspace); dir !== path.dirname(dir); dir = path.dirname(dir)) {
+    if (dir === home || dir === temp) break;
+    if (dir === mainRoot) continue;
+    const count = enclosingTurn(dir);
+    if (count !== null) turn = (turn ?? 0) + count;
+  }
   return Number.isSafeInteger(turn) ? turn : null;
 }
 
