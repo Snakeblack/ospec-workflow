@@ -213,7 +213,10 @@ function packagedLauncher(t) {
   fs.writeFileSync(shim, `
     const fs = require("node:fs");
     const args = process.argv.slice(2);
-    if (args[0] === "sandbox") process.exit(0);
+    if (args[0] === "sandbox") {
+      if (process.platform === "win32") fs.writeFileSync(1, "ospec-read-ok\\r\\n");
+      process.exit(0);
+    }
     if (args.join(" ") === "debug models") {
       if (fs.readFileSync(0, "utf8")) throw Error("task leaked");
       fs.writeFileSync(2, fs.existsSync("diagnostic") ? fs.readFileSync("diagnostic") : "private diagnostic");
@@ -244,6 +247,7 @@ function packagedLauncher(t) {
         [path.join(root, "codex-plugin-agent.js"), ...args], {
           cwd: out, stdio, env: {
             PATH: out, HOME: out, NODE: process.execPath, SHIM: shim, OSPEC_PROFILES_FILE: profiles, CATALOG_STATUS: String(status),
+            SystemRoot: process.env.SystemRoot,
           },
         });
       assert.ifError(result.error);

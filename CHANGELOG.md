@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Restaurar las lecturas aisladas de los revisores y el explorador del plugin de Codex en Windows nativo (windows-review-sandbox)
+
 ## [2.243.3] - 2026-12-29
 
 ### Fixed

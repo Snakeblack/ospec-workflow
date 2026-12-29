@@ -78,6 +78,96 @@ test("roles fail closed and prohibit nested reviews", () => {
   assert.equal(worker[worker.indexOf("--sandbox") + 1], "workspace-write");
 });
 
+test("Windows isolated roles verify read access before dispatch with the native CLI and npm shim", t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ospec windows ñ "));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const root = require("./codex-marketplace.js").buildCodexMarketplace({ out: temp, validate: false });
+  const native = path.join(temp, "codex.exe");
+  const shim = path.join(temp, "node_modules/@openai/codex/bin/codex.js");
+  const preload = path.join(temp, "simulate.cjs");
+  const log = path.join(temp, "calls");
+  fs.writeFileSync(preload, `
+    Object.defineProperty(process, "platform", { value: "win32" });
+    require("node:child_process").spawnSync = (command, args, options) => {
+      const { input, stdio, shell, timeout } = options;
+      require("node:fs").appendFileSync("calls", JSON.stringify({command,args,input,stdio,shell,timeout}) + "\\n");
+      if (args.includes("sandbox")) {
+        if (process.env.PROBE === "timeout") return { error: { code: "ETIMEDOUT" } };
+        return { status: process.env.PROBE === "denied" ? 1 : 0,
+          stdout: process.env.PROBE === "empty" ? "" : "ospec-read-ok\\r\\n", stderr: "private diagnostic" };
+      }
+      if (args.includes("debug")) return { status: 0, stdout: JSON.stringify({ models: [{
+        slug: "chosen", visibility: "list", supported_reasoning_levels: [{ effort: "high" }]
+      }] }) };
+      if (options.env.OSPEC_PLUGIN_ROLE === "review-trust") return { status: 0, stdout: Buffer.from(JSON.stringify({
+        request_digest: "sha256:" + "a".repeat(64), reviewed: [{ path: "a.js", cites: ["a.js:1"] }], findings: []
+      })) };
+      return { status: 0, stdout: Buffer.from("kind: bug\\nambiguity: none\\npaths: a.js\\ncites: a.js:1\\nopen facts: none\\nout of scope: none") };
+    };
+  `);
+  const launch = (role, probe) => {
+    fs.writeFileSync(log, "");
+    const fd = fs.openSync(preload, "r");
+    try {
+      const result = require("node:child_process").spawnSync(process.execPath,
+        ["-r", preload, path.join(root, "codex-plugin-agent.js"), role, "--model", "chosen", "--effort", "high"],
+        { cwd: temp, stdio: [fd, "pipe", "pipe"], encoding: "utf8",
+          env: { PATH: temp, HOME: temp, USERPROFILE: temp, XDG_CONFIG_HOME: temp,
+            SystemRoot: process.env.SystemRoot || temp, PROBE: probe } });
+      assert.ifError(result.error);
+      return { ...result, calls: fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) };
+    } finally {
+      fs.closeSync(fd);
+    }
+  };
+  fs.writeFileSync(native, "");
+  for (const [role, failure] of [["review-trust", "denied"], ["review-correction", "timeout"], ["idd-explorer", "empty"]]) {
+    const result = launch(role, failure);
+    assert.equal(result.calls.length, 1, result.stderr);
+    assert.equal(result.calls[0].args[0], "sandbox");
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /not started.*sandbox.*Windows.*No review evidence/i);
+    assert.doesNotMatch(result.stderr, /private diagnostic/);
+    assert.equal(result.stdout, "");
+  }
+  fs.mkdirSync(path.dirname(shim), { recursive: true });
+  fs.writeFileSync(shim, "");
+  for (const npm of [false, true]) {
+    if (npm) fs.unlinkSync(native);
+    const result = launch(npm ? "idd-explorer" : "review-trust", "ready");
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.calls.map(c => c.args[npm ? 1 : 0]), ["sandbox", "debug", "exec"]);
+    const [probe, catalog, exec] = result.calls;
+    for (const call of [probe, exec]) {
+      assert.equal(call.shell, false);
+      assert.equal(call.command, npm ? process.execPath : native);
+      if (npm) assert.equal(call.args[0], shim);
+      assert.ok(call.args.includes('windows.sandbox="elevated"'));
+      assert.ok(call.args.includes("features.prefer_mxc=true"));
+      assert.doesNotMatch(call.args.join(" "), /unelevated|workspace-write|danger-full-access|bypass/i);
+    }
+    assert.equal(probe.input, undefined);
+    assert.equal(probe.stdio[0], "ignore");
+    assert.ok(probe.timeout > 0);
+    assert.ok(probe.args.includes("--include-managed-config"));
+    assert.equal(probe.args[probe.args.indexOf("--permission-profile") + 1], ":read-only");
+    assert.match(probe.args[probe.args.indexOf("--") + 1], /[\\/]powershell\.exe$/i);
+    assert.ok(probe.args.includes("-NoProfile") && probe.args.includes("-NonInteractive"));
+    assert.match(probe.args.at(-1), /Get-ChildItem -LiteralPath \./);
+    if (!npm && process.platform === "win32") {
+      const [command, ...args] = probe.args.slice(probe.args.indexOf("--") + 1);
+      const output = require("node:child_process").execFileSync(command, args,
+        { cwd: temp, encoding: "utf8", timeout: probe.timeout });
+      assert.equal(output.trim(), "ospec-read-ok");
+    }
+    assert.equal(catalog.input, undefined);
+    assert.match(exec.input, /## Assigned task/);
+    for (const flag of ["read-only", "--ignore-user-config", "--no-subagents", 'approval_policy="never"', "mcp_servers={}"]) {
+      assert.ok(exec.args.includes(flag), flag);
+    }
+  }
+});
+
 test("role outcomes distinguish startup, failure and timeout even with partial output", () => {
   assert.equal(roleFailure({ status: 0 }), null);
   assert.match(roleFailure({ error: { code: "ENOENT" } }), /not started.*ENOENT/);

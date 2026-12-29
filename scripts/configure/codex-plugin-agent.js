@@ -9,6 +9,10 @@ const { parseArgs } = require("node:util");
 
 const usage = "Choose a concrete model and effort for this task: ospec-agent ROLE --model MODEL --effort EFFORT";
 
+// --ignore-user-config also drops the Windows sandbox selector. Let Codex
+// enforce managed policy and prefer MXC over the provisioned legacy sandbox.
+const windowsIsolation = ["-c", 'windows.sandbox="elevated"', "-c", "features.prefer_mxc=true"];
+
 function roleCommand(role, roles, profile, root) {
   if (!Object.hasOwn(roles, role)) throw new Error("Unknown ospec role");
   const spec = roles[role];
@@ -24,7 +28,10 @@ function roleCommand(role, roles, profile, root) {
   const args = ["exec", "--ephemeral", "--no-subagents", "--sandbox", spec.sandbox,
     "-c", 'approval_policy="never"', "-c", "agents.max_depth=0",
     "-c", "developer_instructions=" + JSON.stringify(instructions)];
-  if (reviewer) args.push("--ignore-user-config", "-c", "mcp_servers={}");
+  if (reviewer) {
+    args.push("--ignore-user-config", "-c", "mcp_servers={}");
+    if (process.platform === "win32") args.push(...windowsIsolation);
+  }
   if (!profile?.model || !profile.effort) throw new Error(usage);
   return [...args, "--model", profile.model, "-c", "model_reasoning_effort=" + JSON.stringify(profile.effort), "-"];
 }
@@ -41,6 +48,25 @@ function codexInvocation(args, platform = process.platform, searchPath = process
     throw new Error("Cannot find Codex executable or npm entry point");
   }
   return { command: "codex", args };
+}
+
+function checkWindowsReadAccess() {
+  const system = process.env.SystemRoot;
+  if (!system || !path.isAbsolute(system)) throw new Error("Windows sandbox requires an absolute SystemRoot");
+  const powershell = path.join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  // Read the working directory without printing names or executing project code.
+  const probe = codexInvocation(["sandbox", ...windowsIsolation, "--include-managed-config",
+    "--permission-profile", ":read-only", "--", powershell, "-NoProfile", "-NonInteractive", "-Command",
+    "Get-ChildItem -LiteralPath . -Name -ErrorAction Stop | Select-Object -First 1 | Out-Null; 'ospec-read-ok'"]);
+  const result = spawnSync(probe.command, probe.args, {
+    shell: false, windowsHide: true, stdio: ["ignore", "pipe", "ignore"], encoding: "utf8",
+    timeout: 15000, killSignal: "SIGKILL", maxBuffer: 4096,
+  });
+  if (result.error || result.status !== 0 || result.stdout?.trim() !== "ospec-read-ok") {
+    const reason = result.error?.code === "ETIMEDOUT" ? "timed out" : "failed";
+    throw new Error("Windows read-only sandbox probe " + reason +
+      ". Check Codex CLI version, managed policy, MXC or elevated sandbox setup and PowerShell");
+  }
 }
 
 function concreteModel(model) {
@@ -174,6 +200,10 @@ function main(role, argv) {
   const guide = roles[role].instructions.replaceAll("<plugin-root>", () => __dirname);
   stage = "executable";
   const invocation = codexInvocation(args);
+  if (process.platform === "win32" && args.includes("--ignore-user-config")) {
+    stage = "sandbox preflight";
+    checkWindowsReadAccess();
+  }
   if (process.platform === "linux") {
     // A nested sandbox can fail before the role's first tool call. Probe it
     // locally without the task or a model request, keeping the role policy intact.
