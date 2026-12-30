@@ -1,7 +1,6 @@
 "use strict";
 
-const crypto = require("node:crypto");
-const { sha256Fingerprint } = require("./canonical-json.js");
+const { stableSerialize, sha256Fingerprint: digest } = require("./canonical-json.js");
 const { validateCandidateV2, computeCandidateId } = require("./execution-identities/index.js");
 const { countCanonicalCandidateDiff, validateK7ReviewBinding, createK7ReviewSelection } = require("./review-k7-binding.js");
 const { QUALITY_DOMAINS, LEGACY_DIMENSIONS, detectMixedTaxonomy } = require("./review-taxonomy.js");
@@ -21,17 +20,6 @@ const K7_BINDING_IDENTITY_FIELDS = Object.freeze([
   "assurance_graph_id",
   "residual_digest",
 ]);
-
-function stableSerialize(value) {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableSerialize).join(",")}]`;
-  const keys = Object.keys(value).sort();
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableSerialize(value[key])}`).join(",")}}`;
-}
-
-function digest(domain, value) {
-  return `sha256:${crypto.createHash("sha256").update(`${domain}\0${stableSerialize(value)}`).digest("hex")}`;
-}
 
 function canonicalPath(value) {
   if (typeof value !== "string" || value.length === 0 || value.includes("\0")) throw new TypeError("candidate path must be a non-empty string");
@@ -266,7 +254,7 @@ function normalizeK7Genesis(binding, reducerContext, meta = {}) {
   if (!reducerContext || typeof reducerContext !== "object" || Array.isArray(reducerContext) || Object.keys(reducerContext).length !== 1 || typeof reducerContext.candidate_diff !== "string") {
     throw new TypeError("reducerContext must contain exactly canonical candidate_diff text");
   }
-  const diffHash = sha256Fingerprint("candidate-diff/v1", reducerContext.candidate_diff);
+  const diffHash = digest("candidate-diff/v1", reducerContext.candidate_diff);
   if (diffHash !== binding.candidate.diff_hash) throw new TypeError("reducerContext candidate_diff digest does not match K7 binding Candidate");
   const counted = countCanonicalCandidateDiff(reducerContext.candidate_diff);
   const candidatePaths = new Set(binding.candidate.paths);
@@ -319,7 +307,7 @@ function assertK7BindingIdentity(binding) {
   const { binding_id, ...body } = binding || {};
   if (
     !binding || binding.schema_version !== 1 || binding.kind !== "k7-review-binding/v1" ||
-    typeof binding_id !== "string" || binding_id !== sha256Fingerprint("k7-review-binding/v1", body) ||
+    typeof binding_id !== "string" || binding_id !== digest("k7-review-binding/v1", body) ||
     !binding.candidate || !validateCandidateV2(binding.candidate) ||
     binding.candidate_id !== binding.candidate.candidate_id || binding.candidate_id !== computeCandidateId(binding.candidate) ||
     !binding.selection || binding.selection.kind !== "k7-review-selection/v1" || binding.selection.schema_version !== 1 ||

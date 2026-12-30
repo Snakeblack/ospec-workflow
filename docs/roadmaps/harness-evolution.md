@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.243.9, 2026-12-30.
+> **Versión de referencia:** v2.243.10, 2026-12-30.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -124,6 +124,8 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 **PR8c · Marcadores de federación.** En `shared-marker-reader`, el atlas y el proceso de alta leen `federation.member.yaml` con el mismo analizador. El atlas mantiene la lectura de `workspace.yaml` y los avisos por marcadores ausentes o inválidos.
 
 **PR8c · Validadores de contratos.** En `contract-checker-files`, nueve validadores comparten la conversión de rutas y dos reutilizan la lectura de cabeceras. Se mantienen los diagnósticos y las interfaces de los validadores.
+
+**PR8c · Identidad de las revisiones.** En `lineage-canonical-json`, los linajes de revisión y verificación usan las funciones de `canonical-json.js` para serializar los datos y obtener sus huellas. Se mantienen los dominios y el formato de los registros existentes.
 
 La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
 

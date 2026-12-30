@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.10] - 2026-12-30
+
+### Changed
+- La revisión y la verificación usan las mismas funciones para serializar JSON y calcular las huellas de sus registros. Conservan los identificadores y el formato anterior (lineage-canonical-json).
+
+**Verificación directa**: `node scripts/check.js` (5960 tests pasando, 0 fallos y 11 omitidos). Comprobación del ciclo de revisión acotada del ADR 0007 superada.
+
 ## [2.243.9] - 2026-12-30
 
 ### Changed
