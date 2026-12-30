@@ -3336,7 +3336,7 @@ remain separate from session observations and operation probes. The Claude
 mod marker only identifies a process signal. Session hook execution and
 delegation without a trace MUST remain `unknown` (source `none`). Only a
 successful `hook-responds` check verifies its synthetic PreToolUse operation
-(Claude Read or Antigravity write_file denial). A failed check reports
+(Claude Read, Antigravity write_file or OpenCode shell denial). A failed check reports
 `failed`, an absent probe `unknown`. The report MUST add no queries or
 change check counts or exit status.
 
@@ -3462,6 +3462,14 @@ The checks MUST cover at least:
   `agent-files` (`warn` when `chat.agentFilesLocations` names a directory inside
   the plugin) and, for the first registered build, `runtime`, `markers`,
   `router`, `budget`, `hooks` and `engram` as above.
+- For `opencode`, check the external native CLI for a stable version of at
+  least 2.0.32. Check every ospec copy under `plugins/` and `plugin/` in
+  the user, additional configuration and project directories. Never import
+  the plugin. Each verified guard must deny and record a synthetic shell
+  request in isolation before reporting `hook-responds` as verified.
+  Warn on multiple copies and duplicate ospec skills in compatibility
+  directories. Explain that an existing background service does not inherit
+  terminal variables. Report a corrective action for each failure.
 - `models`, for every checked host, `claude` included, whose models the user's
   map (REQ-install-020) assigns, and for no other (E1.156): the host's entry in
   `scripts/lib/model-vocabulary.js` decides how. A host whose CLI lists its

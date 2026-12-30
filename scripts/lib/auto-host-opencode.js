@@ -65,29 +65,30 @@ function configDirs({ root, home, env }) {
 }
 
 /** The copies of ospec's plugin OpenCode loads in `root`: each `ospec.js` of their plugin directories that is a regular file. */
-function ospecPluginCopies({ root, home, env }) {
+function ospecPluginCopies({ root, home, env }, unreadable) {
   return configDirs({ root, home, env }).flatMap((dir) => PLUGIN_DIRS.map((name) => path.join(dir, name, "ospec.js"))).filter((file) => {
     try {
       return fs.statSync(file).isFile();
-    } catch {
+    } catch (error) {
+      if (error.code !== "ENOENT") unreadable?.push(file);
       return false;
     }
   });
 }
 
 // Probe both paths a linked plugin can see. Either missing guard blocks auto.
-function pluginBinaries(plugin, { extension = process.platform === "win32" ? ".exe" : "", exists = fs.existsSync, realpath = fs.realpathSync } = {}) {
+function pluginBinaries(plugin, { extension = process.platform === "win32" ? ".exe" : "", exists = fs.existsSync, realpath = fs.realpathSync, home } = {}) {
   let real = plugin;
   try {
     real = realpath(plugin);
   } catch {
-    // An unreadable link keeps the plugin's own path.
+    return [];
   }
   const found = new Map();
-  for (const file of new Set([plugin, real])) {
+  for (const file of new Set([path.resolve(plugin), path.resolve(real)])) {
     const binary = opencodeHook(path.dirname(file), "pre-tool-use", extension, path, exists);
     // Validate each spelling before deduplication can hide a redirected path.
-    if (!exists(binary) || !usableHook(binary, fs)) return [];
+    if (!exists(binary) || !usableHook(binary, fs, home)) return [];
     let key = binary;
     try {
       key = realpath(binary);
@@ -136,16 +137,16 @@ function guardEnv(root, env) {
  * a marked turn and leaves its request in the turn's directory, as the guard
  * of the run's permission policy does.
  */
-function stopsCriticalCall(binary, { root, baseEnv }) {
+function stopsCriticalCall(binary, { root, baseEnv, home, spawn = spawnSync, cwd = root, interpreter }) {
   return stopsProbe((marks) => {
     const input = JSON.stringify({ tool_name: "shell", tool_input: { command: PROBE_COMMAND } });
     const script = binary.endsWith(".js");
-    if (!usableHook(binary, fs)) return false;
+    if (!usableHook(binary, fs, home)) return false;
     try { baseEnv = guardEnv(root, baseEnv); } catch { return false; }
-    const executable = script ? hookNode(baseEnv, path, fs.existsSync) : binary;
+    const executable = script ? (interpreter ?? hookNode(baseEnv, path, fs.existsSync)) : binary;
     if (!executable) return false;
-    const result = spawnSync(executable, [script ? binary : "pre-tool-use"], {
-      cwd: root, input, env: sessionEnv(baseEnv, { ...marks, OSPEC_OUTPUT_REDACTION: "1" }), encoding: "utf8",
+    const result = spawn(executable, [script ? binary : "pre-tool-use"], {
+      cwd, input, env: sessionEnv(baseEnv, { ...marks, OSPEC_OUTPUT_REDACTION: "1" }), encoding: "utf8",
       timeout: PROBE_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 1024 * 1024, windowsHide: true, shell: false,
     });
     if (result.error || result.signal || result.status !== 0) return false;
@@ -215,4 +216,4 @@ function createOpencodeHost({ model = null, baseEnv = process.env, resolveExecut
   return { name: "opencode", reportsCost: true, reviewsActions: false, resolve, turn, guardRefusal, resumeCommand: (sessionId) => `opencode --session ${sessionId}` };
 }
 
-module.exports = { GUARD_MARKS, createOpencodeHost, guardsCalls, opencodeGuardRefusal, opencodeTurnArgs, ospecPluginCopies, pluginBinaries, stopsCriticalCall, summarizeOpencodeTurn };
+module.exports = { GUARD_MARKS, configDirs, createOpencodeHost, guardsCalls, opencodeGuardRefusal, opencodeTurnArgs, ospecPluginCopies, pluginBinaries, stopsCriticalCall, summarizeOpencodeTurn };

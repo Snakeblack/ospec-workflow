@@ -414,10 +414,171 @@ function routerChecks(host, add, budgetBytes, parseJsonc) {
     : { id: "budget", status: "ok", detail: `${bytes} B` });
 }
 
+// A script without a shebang can still be interpreted by a POSIX shell.
+function nativeImage(file, platform) {
+  const fd = fs.openSync(file, "r");
+  try {
+    const bytes = Buffer.alloc(64);
+    if (fs.readSync(fd, bytes, 0, 64, 0) !== 64) return false;
+    if (platform === "win32") return bytes.readUInt16LE() === 0x5a4d;
+    const size = fs.fstatSync(fd).size, magic = bytes.readUInt32BE();
+    if (platform === "darwin") {
+      if (magic === 0xcffaedfe) return bytes.readUInt32LE(12) === 2 && bytes.readUInt32LE(16) > 0 && 32 + bytes.readUInt32LE(20) <= size;
+      const count = bytes.readUInt32BE(4);
+      return [0xcafebabe, 0xcafebabf].includes(magic) && count > 0 && count <= 32 && 8 + count * (magic === 0xcafebabe ? 20 : 32) < size;
+    }
+    const offset = Number(bytes.readBigUInt64LE(32)), count = bytes.readUInt16LE(56);
+    return magic === 0x7f454c46 && bytes[4] === 2 && bytes[5] === 1 && bytes[6] === 1 &&
+      [2, 3].includes(bytes.readUInt16LE(16)) && bytes.readUInt16LE(52) === 64 &&
+      offset >= 64 && bytes.readUInt16LE(54) === 56 && count > 0 && offset + count * 56 <= size;
+  } finally { fs.closeSync(fd); }
+}
+
+function outsideProject(root, file) {
+  const project = fs.realpathSync.native(root);
+  function outside(base, candidate) {
+    const rel = path.relative(base, candidate);
+    return path.isAbsolute(rel) || rel === ".." || rel.startsWith(".." + path.sep);
+  }
+  return outside(root, file) && outside(project, file) && outside(project, fs.realpathSync.native(file));
+}
+
+function npmImage(file, platform, stat) {
+  if (stat.nlink === 1n) return true;
+  const modules = path.resolve(file, "../../../..");
+  if (stat.nlink !== 2n || !stat.ino || path.basename(modules) !== "node_modules" ||
+      path.join(modules, "@opencode/cli/bin/opencode.exe") !== file) return false;
+  for (const dir of [modules, path.join(modules, "@opencode/cli/node_modules")]) {
+    for (const suffix of ["", "-baseline", "-musl", "-baseline-musl"]) {
+      const peer = path.join(dir, "@opencode/cli-" + platform + "-" + process.arch + suffix, "bin/opencode");
+      const other = fs.lstatSync(peer, { bigint: true, throwIfNoEntry: false });
+      if (other?.isFile() && other.dev === stat.dev && other.ino === stat.ino && fs.realpathSync(peer) === peer) return true;
+    }
+  }
+  return false;
+}
+
+function opencodeCli({ root, platform, env }) {
+  const pathEnv = env.PATH ?? env.Path ?? "";
+  const found = require("./auto-hosts.js").resolveCli("opencode", { root, platform, pathEnv });
+  if (!path.isAbsolute(found) || !outsideProject(root, found)) throw new Error("Use an external OpenCode CLI");
+  if (platform === "win32") return found;
+  // Arch packages put a shell wrapper on PATH. Only use the fixed native path.
+  let file = fs.realpathSync(found);
+  if (file === "/usr/bin/opencode" && !nativeImage(file, platform)) file = "/usr/lib/opencode/opencode";
+  const stat = fs.lstatSync(file, { bigint: true });
+  if (!stat.isFile() || !npmImage(file, platform, stat) || !outsideProject(root, file) || !nativeImage(file, platform)) {
+    throw new Error("Expected a native OpenCode executable outside the project");
+  }
+  return fs.realpathSync(file);
+}
+
+function printableCheck(emit) {
+  const escape = text => text.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+  return row => emit(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === "string" ? escape(v) : v])));
+}
+
+function compatibilitySkills(context, add) {
+  const dirs = require("./auto-host-opencode.js").configDirs(context);
+  const skill = (dir, name) => path.join(dir, "skills", name, "SKILL.md");
+  function content(file) {
+    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    return stat?.isFile() && stat.size <= 1024 * 1024 ? readText(file) : null;
+  }
+  const others = [context.home, context.root].flatMap(base => [".claude", ".agents"].map(c => path.join(base, c)));
+  for (const dir of others) {
+    const compat = path.basename(dir);
+    let names;
+    try { names = fs.readdirSync(path.join(dir, "skills")); } catch { continue; }
+    for (const name of names) {
+      const file = skill(dir, name);
+      try {
+        const text = content(file);
+        if (text === null) continue;
+        const sources = [...dirs, ...others].map(d => skill(d, name)).filter(f => f !== file && fs.existsSync(f));
+        if (!sources.length || (!/^(idd|foundation)$/.test(name) && !/ospec/i.test(text) && !sources.some(f => /ospec/i.test(content(f))))) continue;
+        const difference = sources.some(f => content(f) !== text) ? "different content" : "same content";
+        add({ id: "opencode-compat", subject: name, status: "warn",
+          cause: file + " duplicates " + sources.join(", ") + " (" + difference + ")",
+          action: "Align the ospec installations." + (compat === ".claude" ? " Optionally set OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1 to hide all Claude skills." : "") });
+      } catch { /* An unreadable skill cannot be compared. */ }
+    }
+  }
+}
+
+function opencodeChecks(context, emit) {
+  const add = printableCheck(emit);
+  const { root, home, platform, spawn } = context;
+  const { ospecPluginCopies, pluginBinaries, guardsCalls, stopsCriticalCall } = require("./auto-host-opencode.js");
+  const failed = [];
+  const copies = ospecPluginCopies(context, failed);
+  const action = setupAction("opencode") + " For a repository install, run npm run install:opencode -- <repo>.";
+  if (copies.length > 1) add({ id: "opencode-copies", status: "warn",
+    cause: "Only one plugin with id ospec loads from " + copies.join(", "), action: "Keep one current copy. " + action });
+  compatibilitySkills(context, add);
+  add({ id: "opencode-service", status: "info", detail: "A running background service does not inherit terminal variables (OSPEC_*, DISABLE_*, OPENCODE_CONFIG_DIR).",
+    action: "Use opencode run --standalone or restart the service with those variables." });
+  let cwd;
+  try {
+    const temp = os.tmpdir();
+    if (!path.isAbsolute(temp) || !outsideProject(root, temp)) throw new Error("Set an absolute temporary directory outside the project");
+    const interpreter = process.execPath;
+    if (!path.isAbsolute(interpreter) || !outsideProject(root, interpreter)) throw new Error("Run doctor with Node outside the project");
+    cwd = fs.mkdtempSync(path.join(temp, "ospec-doctor-"));
+    const baseEnv = { HOME: cwd, USERPROFILE: cwd, PATH: path.dirname(process.execPath),
+      ...(process.platform === "win32" && { SystemRoot: process.env.SystemRoot, TEMP: cwd, TMP: cwd }),
+      OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1", OPENCODE_DISABLE_PROJECT_CONFIG: "1",
+      OPENCODE_DISABLE_DEFAULT_PLUGINS: "1", OPENCODE_CONFIG_DIR: cwd };
+    // execve never retries malformed native images through a POSIX shell.
+    const launch = (file, args, options) => platform === "win32" || file === interpreter
+      ? spawn(file, args, options)
+      : spawn(interpreter, ["-e", "process.execve(process.argv[1], process.argv.slice(1), process.env)", "--", file, ...args], options);
+    let cli;
+    const id = "opencode-version", upgrade = "Install OpenCode >= 2.0.32 on PATH outside the project.";
+    try {
+      cli = opencodeCli(context);
+      const result = launch(cli, ["--version"], { cwd, env: baseEnv, shell: false, windowsHide: true, timeout: 5000, killSignal: "SIGKILL", maxBuffer: 4096 });
+      const version = result.stdout?.trim().replace(/^(?:opencode )?v/, "");
+      if (result.status !== 0 || result.error || result.signal || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
+        throw new Error("No stable version from " + cli + " --version");
+      }
+      const supported = require("./progress-snapshot-v3.js").compareVersions(version, "2.0.32") >= 0;
+      add(supported
+        ? { id, status: "ok", detail: version + " at " + cli }
+        : { id, status: "error", cause: "Unsupported OpenCode " + version, action: upgrade });
+      if (!supported) cli = null;
+    } catch (error) { cli = null; add({ id, status: "error", cause: error.message, action: upgrade }); }
+    for (const plugin of copies) {
+      const binaries = guardsCalls(plugin) ? pluginBinaries(plugin, { extension: platform === "win32" ? ".exe" : "", home }) : [];
+      const denied = binaries.map(file => {
+        if (!file.endsWith(".js") && (!outsideProject(root, home) || !nativeImage(file, platform))) return false;
+        return stopsCriticalCall(file, { root, home, baseEnv, cwd, spawn: launch, interpreter });
+      });
+      const ok = denied.length && denied.every(Boolean);
+      if (!ok) failed.push(plugin);
+      add({ id: "opencode-copy", subject: plugin, ...(ok ? { status: "ok", detail: binaries.join(", ") }
+        : { status: "error", cause: binaries.length ? "No recorded critical denial from " + binaries.join(", ") : "Unverified plugin or guard at " + plugin, action }) });
+    }
+    add(copies.length && !failed.length
+      ? { id: "hook-responds", status: "ok", detail: "All verified guards denied and recorded the synthetic shell request" }
+      : { id: "hook-responds", status: "error", cause: failed.length ? "Cannot confirm denial for " + failed.join(", ") : "Missing ospec plugin", action });
+    // Both consumers use the same result, never a second lookup on the original PATH.
+    let listing;
+    const isolated = { ...context, spawn: (_, args, options) => {
+      if (!cli) return { status: 1 };
+      return listing ??= launch(cli, args, { ...options, cwd, env: baseEnv, shell: false });
+    } };
+    modelsCheck("opencode", isolated, add);
+    profileCheck("opencode", isolated, add);
+  } catch (error) {
+    add({ id: "hook-responds", status: "error", cause: error.message, action });
+  } finally { if (cwd) fs.rmSync(cwd, { force: true, recursive: true }); }
+}
+
 function opencodeFallback(plugin, context, add) {
   const paths = new Set([plugin]);
   try { paths.add(fs.realpathSync(plugin)); } catch { /* report the local path */ }
-  for (const file of paths) checkRuntime(file, context, add);
+  for (const file of paths) checkRuntime(file, context, printableCheck(add));
 }
 
 function checkRuntime(plugin, { platform, home }, add) {
@@ -591,6 +752,7 @@ function missingHost(target, context, add) {
 function hostChecks(target, host, context, add) {
   if (!host) {
     missingHost(target, context, add);
+    if (target === "opencode" && require("./auto-host-opencode.js").ospecPluginCopies(context).length) opencodeChecks(context, add);
     return;
   }
   if (target === "vscode") {
@@ -610,6 +772,7 @@ function hostChecks(target, host, context, add) {
     antigravitySandboxCheck(context, add);
   }
   if (context.memoryCheck) context.memoryCheck(target, add);
+  if (target === "opencode") return opencodeChecks(context, add);
   modelsCheck(target, context, add);
   profileCheck(target, context, add);
 }
