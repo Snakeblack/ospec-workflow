@@ -26,9 +26,18 @@ function tempDir(t, prefix) {
   return dir;
 }
 
+// A simulated POSIX PATH splits off a Windows drive letter. Keep its
+// rooted paths on the temporary volume even with a different checkout drive.
+test.beforeEach(t => {
+  if (process.platform !== "win32") return;
+  const cwd = process.cwd();
+  process.chdir(os.tmpdir());
+  t.after(() => process.chdir(cwd));
+});
+
 function write(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, typeof content === "string" ? content : `${JSON.stringify(content, null, 2)}\n`);
+  fs.writeFileSync(file, typeof content === "string" || Buffer.isBuffer(content) ? content : `${JSON.stringify(content, null, 2)}\n`);
 }
 
 function treeDigest(dir) {
@@ -45,11 +54,22 @@ function treeDigest(dir) {
   return hash.digest("hex");
 }
 
+// A minimal ELF64 image with a program header for the injected launcher.
+const elf = Buffer.alloc(128);
+elf.set([127, 69, 76, 70, 2, 1, 1]);
+elf.set([2, 0, 62, 0, 1], 16);
+elf[32] = 64;
+elf.set([64, 0, 56, 0, 1], 52);
+elf.set([1, 0, 0, 0, 5], 64);
+
 function makeSpawn({ commands = {} } = {}) {
   const calls = [];
-  const spawn = (bin, args) => {
+  const spawn = (bin, args, options) => {
+    if (args[1]?.startsWith("process.execve(")) [bin, ...args] = args.slice(3);
     const key = [bin, ...args].join(" ");
     calls.push(key);
+    if (args[0] === "--version" && path.basename(bin).startsWith("opencode")) return { status: 0, stdout: "2.5.1" };
+    if (options?.env?.OSPEC_AUTO_SESSION) return guardAnswer(options);
     if (bin === "git" && args[0] === "check-ignore") return { status: 0, stdout: "", stderr: "" };
     if (Object.hasOwn(commands, key)) return { status: 0, stdout: "", stderr: "", ...commands[key] };
     return { error: Object.assign(new Error(`spawn ${bin} ENOENT`), { code: "ENOENT" }) };
@@ -91,8 +111,10 @@ function install(home, target, { version = "2.0.0", runtime = true, shim = runti
   if (hooks) write(path.join(root, layout.hooks), "{}\n");
   if (hooks && target === "opencode") {
     const file = "release/dist/ospec-hooks";
-    write(path.join(root, file), "native");
-    write(require("./opencode-config.js").nativeReceipt(root, fs, home), { [file]: crypto.createHash("sha256").update("native").digest("hex") });
+    write(path.join(root, "plugins/ospec.js"), require("./target-profiles/opencode-plugin.js").PLUGIN_SOURCE);
+    write(path.join(home, "bin/opencode"), elf);
+    write(path.join(root, file), elf);
+    write(require("./opencode-config.js").nativeReceipt(root, fs, home), { [file]: crypto.createHash("sha256").update(elf).digest("hex") });
   }
   write(path.join(root, "agents", target === "codex" ? "review-trust.toml" : "review-trust.md"), "reviewer\n");
   if (sdd) write(path.join(root, layout.sdd), "phase\n");
@@ -122,7 +144,7 @@ function setup(t) {
 }
 
 function doctor({ root, home }, options = {}) {
-  return runDoctor({ root, home, env: {}, platform: "linux", arch: "x64", spawn: makeSpawn(), ...options });
+  return runDoctor({ root, home, env: { PATH: path.join(home, "bin") }, platform: "linux", arch: "x64", spawn: makeSpawn(), ...options });
 }
 
 function find(result, scope, id, subject) {
@@ -603,27 +625,266 @@ function userModels(home, text) {
   write(path.join(home, ".config", "ospec", "models.yaml"), text);
 }
 
-// A fake `opencode` first on the PATH: `opencode models --standalone` lists
-// two models, and any other call fails.
+// Simulate the native CLI and guard at the process boundary on every OS.
+function guardAnswer({ env, input }, decision = "deny", record = true) {
+  const { tool_name: tool, tool_input } = JSON.parse(input);
+  if (record) write(path.join(env.OSPEC_AUTO_SESSION, "permission-requests.jsonl"), JSON.stringify({ tool, input: tool_input }));
+  return { status: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision } }) };
+}
+
 function fakeOpencode(t, lines = ["anthropic/claude-x", "zai/glm-5"]) {
   const dir = tempDir(t, "ospec-doctor-fake-opencode-");
-  write(path.join(dir, "opencode"), `#!/bin/sh\n[ "$1 $2" = "models --standalone" ] || exit 3\nprintf '%s\\n' ${lines.map((line) => `'${line}'`).join(" ")}\n`);
-  fs.chmodSync(path.join(dir, "opencode"), 0o755);
-  return dir;
+  write(path.join(dir, "opencode"), elf);
+  return { env: { PATH: dir }, spawn: makeSpawn({ commands: {
+    [path.join(fs.realpathSync(dir), "opencode") + " models --standalone"]: { stdout: lines.join("\n") },
+  } }) };
 }
 
-// The doctor's own spawn, without a shell, for the fake host CLI only.
-function spawnFake(dir) {
-  const others = makeSpawn();
-  return (bin, args, options = {}) => bin.startsWith(dir) ? require("node:child_process").spawnSync(bin, args, { encoding: "utf8", shell: false, ...options }) : others(bin, args, options);
-}
+test("OpenCode checks the stable CLI, isolates probes and rejects shims or project executables", async t => {
+  const box = setup(t), config = install(box.home, "opencode");
+  const bin = path.join(box.home, "bin"), dirs = [], other = makeSpawn();
+  let version = "2.0.32", decision = "deny", record = true, calls = 0;
+  const listings = [];
+  const spawn = (file, args, opts) => {
+    if (args[1]?.startsWith("process.execve(")) [file, ...args] = args.slice(3);
+    if (args[0] === "models") {
+      listings.push({ file, opts });
+      return { status: 0, stdout: "zai/test\n" };
+    }
+    if (!opts?.env?.OSPEC_AUTO_SESSION && args[0] !== "--version") return other(file, args, opts);
+    dirs.push(opts.cwd);
+    assert.equal(opts.shell, false);
+    assert.equal(opts.env.NODE_OPTIONS, undefined);
+    assert.equal(opts.env.SECRET, undefined);
+    assert.notEqual(opts.cwd, box.root);
+    if (args[0] === "--version") { calls++; return { status: 0, stdout: version }; }
+    return guardAnswer(opts, decision, record);
+  };
+  const check = (PATH = bin) => doctor(box, { target: "opencode", spawn, env: { PATH, NODE_OPTIONS: "-r bad", SECRET: ["pri", "vate"].join("") } });
+  const healthy = await check();
+  assert.equal(healthy.exit_code, 0);
+  assert.equal(find(healthy, "opencode", "opencode-version").status, "ok");
+  assert.match(find(healthy, "opencode", "opencode-service").action, /--standalone/);
+  assert.equal(healthy.capabilities.opencode.find(r => r.scope === "operation").value, "verified");
+  version = "opencode v2.5.1\r\n";
+  assert.equal(find(await check(), "opencode", "opencode-version").status, "ok");
+  for (version of ["2.0.31", "1.99.0", "2.0.32-beta", "garbage"]) {
+    const error = find(await check(), "opencode", "opencode-version");
+    assert.equal(error.status, "error");
+    assert.match(error.action, /2\.0\.32/);
+  }
+  version = "2.5.1";
+  decision = "allow";
+  assert.equal(find(await check(), "opencode", "hook-responds").status, "error");
+  decision = "deny"; record = false;
+  assert.equal(find(await check(), "opencode", "hook-responds").status, "error");
+  assert.ok(dirs.every(dir => !fs.existsSync(dir)));
+  userModels(box.home, "opencode:\n  cheap: zai/test\n");
+  write(path.join(box.home, ".config/ospec/profiles.yaml"), "active: local\nprofiles:\n  local:\n    worker:\n      model: zai/test\n");
+  const configured = await check();
+  assert.equal(find(configured, "opencode", "models").status, "ok");
+  assert.ok(find(configured, "opencode", "profile"));
+  assert.equal(listings.length, 1);
+  assert.equal(listings[0].file, fs.realpathSync(path.join(bin, "opencode")));
+  assert.equal(listings[0].opts.env.SECRET, undefined);
+  assert.equal(listings[0].opts.shell, false);
+  assert.equal(listings[0].opts.cwd, listings[0].opts.env.HOME);
+  write(path.join(box.root, "opencode"), elf);
+  write(path.join(bin, "opencode"), "#!/bin/sh");
+  calls = 0;
+  for (const dir of [box.root, bin]) assert.equal(find(await check(dir), "opencode", "opencode-version").status, "error");
+  write(path.join(bin, "opencode"), "\x7fELF" + "echo shim\n".repeat(12));
+  assert.equal(find(await check(), "opencode", "opencode-version").status, "error");
+  assert.equal(calls, 0);
+  assert.equal(listings.length, 1, "a rejected CLI cannot be launched by a saved profile");
+  assert.ok(fs.existsSync(path.join(config, "plugins/ospec.js")));
+});
 
-test("OpenCode: a model of the map that `opencode models` no longer lists is a warning with the fix", { skip: process.platform === "win32" && "a POSIX fake executable" }, async (t) => {
+test("OpenCode accepts the npm platform link but rejects an unrelated hard link", async t => {
+  const box = setup(t);
+  install(box.home, "opencode");
+  const modules = path.join(box.home, "node_modules/@opencode");
+  const bin = path.join(modules, "cli/bin"), file = path.join(bin, "opencode");
+  const exe = path.join(bin, "opencode.exe"), peer = path.join(modules, "cli-linux-" + process.arch, "bin/opencode");
+  write(peer, elf);
+  fs.mkdirSync(bin, { recursive: true });
+  fs.linkSync(peer, exe);
+  const check = async () => find(await doctor(box, { env: { PATH: bin } }), "opencode", "opencode-version");
+  fs.linkSync(peer, file);
+  assert.equal((await check()).status, "error");
+  fs.unlinkSync(file);
+  if (process.platform === "win32") {
+    const cli = path.join(box.home, "node_modules/@opencode/cli-windows-x64/bin/opencode.exe");
+    fs.mkdirSync(path.dirname(cli), { recursive: true });
+    fs.copyFileSync(process.execPath, cli);
+    fs.unlinkSync(exe);
+    fs.linkSync(cli, exe);
+    write(path.join(box.home, "opencode.cmd"), "@exit /b 1");
+    const guard = "release/dist/ospec-hooks.exe";
+    const config = path.join(box.home, ".config/opencode");
+    const small = path.join(process.env.SystemRoot, "System32/where.exe");
+    fs.copyFileSync(small, path.join(config, guard));
+    const hash = crypto.createHash("sha256").update(fs.readFileSync(small)).digest("hex");
+    write(require("./opencode-config.js").nativeReceipt(config, fs, box.home), { [guard]: hash });
+    const checkWin = async PATH => {
+      const spy = makeSpawn();
+      const spawn = (cmd, args, options) => {
+        if (cmd === exe || options?.env?.OSPEC_AUTO_SESSION) {
+          assert.equal(options.shell, false);
+          assert.notEqual(options.cwd, box.root);
+        }
+        return spy(cmd, args, options);
+      };
+      const result = await doctor(box, { target: "opencode", platform: "win32", env: { PATH }, spawn });
+      assert.ok(!spy.calls.some(line => line.includes(".cmd")));
+      assert.equal(find(result, "opencode", "hook-responds").status, "ok");
+      return find(result, "opencode", "opencode-version").status;
+    };
+    for (const dir of [bin, box.home]) assert.equal(await checkWin(dir), "ok");
+    fs.renameSync(cli, path.join(box.root, "other"));
+    assert.equal(await checkWin(box.home), "error");
+    fs.renameSync(bin, path.join(box.root, "moved"));
+    fs.symlinkSync(path.join(box.root, "moved"), bin, "junction");
+    assert.equal(await checkWin(box.home), "error");
+  } else {
+    fs.symlinkSync(exe, file);
+    assert.equal((await check()).status, "ok");
+    fs.renameSync(peer, path.join(box.root, "other"));
+    assert.equal((await check()).status, "error");
+  }
+});
+
+test("OpenCode probes the same absolute guard for relative roots", t => {
+  const { pluginBinaries } = require("./auto-host-opencode.js");
+  const box = setup(t), dir = install(box.home, "opencode");
+  const plugin = path.relative(process.cwd(), path.join(dir, "plugins/ospec.js"));
+  const options = { extension: "", home: box.home };
+  assert.deepEqual(pluginBinaries(plugin, options), [path.join(dir, "release/dist/ospec-hooks")]);
+  fs.unlinkSync(path.join(dir, "release/dist/ospec-hooks"));
+  for (const part of ["scripts/hooks", "scripts/lib", "schemas"]) {
+    fs.cpSync(path.join(__dirname, "../..", part), path.join(dir, part), { recursive: true });
+  }
+  assert.deepEqual(pluginBinaries(plugin, options), [path.join(dir, "scripts/hooks/pre-tool-use.js")]);
+});
+
+test("OpenCode pins the external interpreter instead of a sibling node shim", async t => {
+  const box = setup(t), dir = install(box.home, "opencode");
+  fs.unlinkSync(path.join(dir, "release/dist/ospec-hooks"));
+  for (const part of ["scripts/hooks", "scripts/lib", "schemas"]) {
+    fs.cpSync(path.join(__dirname, "../..", part), path.join(dir, part), { recursive: true });
+  }
+  const original = process.execPath;
+  const interpreter = process.platform === "win32" ? original : path.join(box.home, "bin/node22");
+  if (interpreter !== original) {
+    write(interpreter, elf);
+    write(path.join(box.home, "bin/node"), "#!/bin/sh\nexit 1");
+  }
+  const other = makeSpawn(), calls = [];
+  const spawn = (cmd, args, opts) => {
+    if (opts?.env?.OSPEC_AUTO_SESSION) calls.push([cmd, args[0], opts.cwd, opts.env.OSPEC_AUTO_SESSION]);
+    return other(cmd, args, opts);
+  };
+  try {
+    process.execPath = interpreter;
+    assert.equal(find(await doctor(box, { spawn }), "opencode", "hook-responds").status, "ok");
+  } finally { process.execPath = original; }
+  assert.equal(calls.length, 1);
+  const [[cmd, script, cwd, session]] = calls;
+  assert.equal(cmd, interpreter);
+  assert.equal(script, path.join(dir, "scripts/hooks/pre-tool-use.js"));
+  assert.ok([cwd, session].every(f => path.isAbsolute(f) && !fs.existsSync(f)));
+});
+
+test("OpenCode rejects a relative profile before probing", async t => {
+  const box = setup(t), spawn = makeSpawn();
+  install(box.home, "opencode");
+  const mock = t.mock.method(os, "tmpdir", () => "../relative");
+  const check = find(await doctor(box, { spawn }), "opencode", "hook-responds");
+  mock.mock.restore();
+  assert.equal(check.status, "error");
+  assert.match(check.cause, /absolute temporary directory/);
+  assert.ok(!spawn.calls.some(cmd => /pre-tool-use|opencode --version/.test(cmd)));
+});
+
+test("OpenCode reports both sides of a plugin link and refuses an unresolved target", async t => {
+  const box = setup(t), dir = install(box.home, "opencode");
+  const targetHome = path.join(box.home, process.platform === "win32" ? "other" : "other\n\x1b");
+  const dest = install(targetHome, "opencode");
+  const proof = require("./opencode-config.js").nativeReceipt;
+  fs.copyFileSync(proof(dest, fs, targetHome), proof(dest, fs, box.home));
+  const plugins = path.join(dir, "plugins");
+  fs.renameSync(plugins, plugins + "-saved");
+  fs.symlinkSync(path.join(dest, "plugins"), plugins, process.platform === "win32" ? "junction" : "dir");
+  const spawn = makeSpawn(), healthy = await doctor(box, { spawn });
+  const result = find(healthy, "opencode", "opencode-copy");
+  assert.equal(result.status, "ok");
+  assert.doesNotMatch(result.detail, /[\x1b\n]/);
+  assert.equal(spawn.calls.filter(s => s.endsWith(" pre-tool-use")).length, 2);
+  const real = fs.realpathSync;
+  for (const code of ["EACCES", "EIO"]) {
+    const mock = t.mock.method(fs, "realpathSync", (file, ...rest) => {
+      if (file === path.join(plugins, "ospec.js")) throw Object.assign(new Error(code), { code });
+      return real(file, ...rest);
+    });
+    const report = await doctor(box);
+    mock.mock.restore();
+    assert.equal(find(report, "opencode", "opencode-copy").status, "error");
+    assert.equal(find(report, "opencode", "hook-responds").status, "error");
+  }
+});
+
+test("OpenCode refuses inaccessible copies and diagnoses compatibility-only conflicts", async t => {
+  const box = setup(t);
+  install(box.home, "opencode");
+  const unavailable = path.join(box.root, ".opencode/plugin/ospec.js"), stat = fs.statSync;
+  for (const code of ["EACCES", "EIO"]) {
+    const mock = t.mock.method(fs, "statSync", (file, ...rest) => {
+      if (file === unavailable) throw Object.assign(new Error(code), { code });
+      return stat(file, ...rest);
+    });
+    const row = find(await doctor(box), "opencode", "hook-responds");
+    mock.mock.restore();
+    assert.equal(row.status, "error");
+    assert.ok(row.cause.includes(unavailable));
+  }
+  const name = process.platform === "win32" ? "ospec-demo" : "ospec\n\x1btest";
+  write(path.join(box.home, ".claude/skills", name, "SKILL.md"), "ospec");
+  assert.equal(find(await doctor(box), "opencode", "opencode-compat"), undefined);
+  write(path.join(box.root, ".agents/skills", name, "SKILL.md"), "ospec changed");
+  const row = find(await doctor(box), "opencode", "opencode-compat");
+  assert.match(row.cause, /different content/);
+  assert.doesNotMatch(row.subject + row.cause, /[\n\x1b]/);
+});
+
+test("OpenCode lists all six copies and flags conflicting compatibility skills without changing them", async t => {
+  const box = setup(t), custom = install(box.home, "opencode");
+  const xdg = path.join(box.home, "xdg"), repo = path.join(box.root, ".opencode");
+  const paths = [custom, path.join(xdg, "opencode"), repo].flatMap(dir => ["plugin", "plugins"].map(d => path.join(dir, d, "ospec.js")));
+  for (const file of paths) write(file, require("./target-profiles/opencode-plugin.js").PLUGIN_SOURCE);
+  write(paths[0], "throw Error('foreign')");
+  write(path.join(box.home, ".claude/skills/idd/SKILL.md"), SKILL);
+  write(path.join(box.root, ".agents/skills/idd/SKILL.md"), SKILL + "old");
+  const before = [box.home, box.root].map(treeDigest);
+  const spawn = makeSpawn();
+  const result = await doctor(box, { target: "opencode", spawn, env: { XDG_CONFIG_HOME: xdg, OPENCODE_CONFIG_DIR: custom } });
+  const copies = result.checks.filter(row => row.id === "opencode-copy");
+  assert.deepEqual(copies.map(c => c.subject).sort(), paths.sort());
+  assert.equal(copies.filter(c => c.status === "error").length, 5);
+  assert.equal(spawn.calls.filter(call => call.endsWith(" pre-tool-use")).length, 1);
+  assert.equal(find(result, "opencode", "hook-responds").status, "error");
+  const skills = result.checks.filter(row => row.id === "opencode-compat");
+  assert.deepEqual(skills.map(c => c.status), ["warn", "warn"]);
+  assert.ok(skills.some(c => c.action.includes("OPENCODE_DISABLE_CLAUDE_CODE_SKILLS")));
+  assert.ok(skills.some(c => c.cause.includes("different")));
+  assert.deepEqual([box.home, box.root].map(treeDigest), before);
+});
+
+test("OpenCode: a model of the map that `opencode models` no longer lists is a warning with the fix", async (t) => {
   const env = setup(t);
   install(env.home, "opencode");
   userModels(env.home, "opencode:\n  premium: \"anthropic/claude-x#high\"\n  cheap: \"zai/glm-4\"\n");
   const bin = fakeOpencode(t);
-  const result = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  const result = await doctor(env, bin);
   const warn = find(result, "opencode", "models", "cheap");
   assertActionable(warn, "opencode models");
   assert.equal(warn.status, "warn");
@@ -633,18 +894,18 @@ test("OpenCode: a model of the map that `opencode models` no longer lists is a w
   assert.equal(result.exit_code, 0, "a warning never fails the doctor");
 
   userModels(env.home, "opencode:\n  premium: \"zai/glm-5\"\n");
-  const healthy = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  const healthy = await doctor(env, bin);
   assert.equal(find(healthy, "opencode", "models").status, "ok");
 });
 
 // Before `opencode auth login` the list holds only the free opencode/* models,
 // so it says nothing of the providers the user has not configured yet.
-test("OpenCode: a model whose provider the list does not name is an info per tier with the fix, and no ok", { skip: process.platform === "win32" && "a POSIX fake executable" }, async (t) => {
+test("OpenCode: a model whose provider the list does not name is an info per tier with the fix, and no ok", async (t) => {
   const env = setup(t);
   install(env.home, "opencode");
   userModels(env.home, "opencode:\n  premium: \"anthropic/claude-x#high\"\n  default: \"opencode/free-a\"\n  cheap: \"opencode/gone\"\n  session: glm-local\n");
   const bin = fakeOpencode(t, ["opencode/free-a", "opencode/free-b"]);
-  const result = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  const result = await doctor(env, bin);
   const models = result.checks.filter((check) => check.scope === "opencode" && check.id === "models");
   assert.deepEqual(Object.fromEntries(models.map((check) => [check.subject, check.status])), { premium: "info", cheap: "warn", session: "info" });
   assert.equal(models.length, 3, "the default tier is listed, and no ok");
@@ -658,16 +919,16 @@ test("OpenCode: a model whose provider the list does not name is an info per tie
 
   // The ok means every assigned model was checked and listed.
   userModels(env.home, "opencode:\n  premium: \"anthropic/claude-x\"\n  default: \"opencode/free-a\"\n");
-  const partial = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  const partial = await doctor(env, bin);
   assert.deepEqual(partial.checks.filter((check) => check.scope === "opencode" && check.id === "models").map((check) => check.status), ["info"]);
 });
 
-test("OpenCode: output without a <provider>/<model> line is no list, so the map is not checked", { skip: process.platform === "win32" && "a POSIX fake executable" }, async (t) => {
+test("OpenCode: output without a <provider>/<model> line is no list, so the map is not checked", async (t) => {
   const env = setup(t);
   install(env.home, "opencode");
   userModels(env.home, "opencode:\n  cheap: \"zai/glm-4\"\n");
   const bin = fakeOpencode(t, ["Database migration complete.", "no-provider", "/no-provider"]);
-  const result = await doctor(env, { env: { PATH: bin }, spawn: spawnFake(bin) });
+  const result = await doctor(env, bin);
   const models = result.checks.filter((check) => check.scope === "opencode" && check.id === "models");
   assert.deepEqual(models.map((check) => check.status), ["info"]);
   assert.match(models[0].detail, /`opencode models --standalone` listed no models; the models of the map are not checked/);
@@ -677,7 +938,7 @@ test("a host that cannot list its models is an info, and a host with no model in
   const env = setup(t);
   for (const target of ["opencode", "codex", "cursor", "github-copilot"]) install(env.home, target);
   userModels(env.home, "opencode:\n  cheap: \"zai/glm-4\"\ncodex:\n  premium: \"gpt-sol\"\ncursor:\n  cheap: composer\n");
-  const result = await doctor(env);
+  const result = await doctor(env, { env: {} });
   assert.equal(find(result, "opencode", "models").status, "info");
   assert.match(find(result, "opencode", "models").detail, /`opencode models --standalone` cannot run: opencode is not on the PATH/);
   for (const target of ["codex", "cursor"]) {

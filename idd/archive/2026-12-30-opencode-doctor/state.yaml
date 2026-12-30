@@ -1,0 +1,1516 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-doctor",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Solo E1.149 opencode-doctor según docs/roadmaps/harness-evolution.md, tras E1.148 publicada. Objetivo del usuario: ospec-workflow en OpenCode 2 en todos los entornos, especial atención Windows. Diagnosticar versión mínima CLI, todas las copias plugin y plugins en configuración y repositorio, skills ospec duplicadas en rutas de compatibilidad, variables de terminal vs servicio de fondo, y comprobar que el guard verificado deniega una petición sintética crítica. Reutiliza resolución y verificación de E1.146/E1.148, sin ejecutar plugins, shims ni código de proyecto no autenticado, sin shell, sin enviar datos, sin efectos en el repo. Mantener doctor de solo lectura y comprobaciones de otros targets intactas. Pruebas simuladas multiplataforma aisladas de config personal y sin omitir en Windows. El conductor se ocupa de la prueba viva Linux 2.5.1, no afirmarla realizada. Actualizar contratos y roadmap.",
+    "requested_at": "2026-12-30T16:43:15.080Z",
+    "kind": "feature",
+    "summary": "Diagnosticar la instalación y la denegación del guard de OpenCode 2 en doctor",
+    "acceptance": "Con perfiles simulados, doctor --target opencode identifica la versión, cada copia y conflictos de skills, explica el entorno del servicio y solo acredita guardias verificados que deniegan y registran la petición en aislamiento."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué versión mínima estable de la CLI exige doctor?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "todas las copias plugin y plugins en configuración y repositorio"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "Mantener doctor de solo lectura"
+        }
+      },
+      {
+        "category": "copy",
+        "question": "¿Debe sugerir OPENCODE_DISABLE_CLAUDE_CODE_SKILLS al encontrar duplicados de Claude?"
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué gravedad tiene una skill ospec duplicada en una ruta de compatibilidad?"
+      }
+    ],
+    "components": [
+      "auto-conductor"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/idd/spec.md",
+      "scripts/lib/auto-host-opencode.js",
+      "scripts/lib/ospec-doctor-hosts.js",
+      "scripts/lib/ospec-doctor-hosts.test.js",
+      "scripts/lib/ospec-doctor.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Sondear la CLI nativa externa y los guards verificados en un perfil temporal limpio. Exigir tanto la denegación como la petición de la sesión sintética y mantener desconocida la ejecución real del host."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1978
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 1978
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0008 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1978
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1980
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La resolución y el diagnóstico permanecen en módulos del CLI que se prueban sin cargar el plugin."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "El doctor informa del resultado de su propia sonda. No añade evidencia de cierre ni cambia el árbol."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Solo se verifica la operación si cada guard autenticado registra y deniega la petición sintética."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Las sondas solo usan módulos de Node y las funciones de verificación y resolución incluidas en el runtime."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "No se modifica el transporte ni la validación de respuestas delegadas."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "El diagnóstico conserva el estado de las sesiones y aísla los recibos de prueba. Las rutas por defecto de auto no cambian."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Una copia no verificable, un permiso concedido o un recibo ausente dejan el diagnóstico en error."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La sonda local y la CLI 2.5.1 funcionan con red desactivada, sin modelo ni memoria de sesión."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "conforms",
+      "reason": "Se conserva el vocabulario de modelos y se restringe la sonda de OpenCode a la CLI externa verificada."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff del CLI comparte la detección de copias con auto. Las pruebas de ospec-doctor-hosts.test.js verifican la versión, las seis rutas y la petición denegada.",
+      "recorded_at": "2026-12-30T16:51:52.958Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "En Linux, instalación sin Go en perfil temporal mediante bwrap --unshare-net. OpenCode 2.5.1, doctor sin avisos y detección de un script alterado, sin cambios en git status.",
+      "recorded_at": "2026-12-30T16:51:53.258Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué versión mínima estable de la CLI exige doctor?",
+          "options": [
+            {
+              "label": "2.0.32",
+              "why": "primera referencia 2.x probada del guard en REQ-idd-031"
+            },
+            {
+              "label": "2.5.1",
+              "why": "limitar el soporte a partir de la versión auditada más reciente"
+            }
+          ]
+        },
+        {
+          "question": "¿Debe sugerir OPENCODE_DISABLE_CLAUDE_CODE_SKILLS al encontrar duplicados de Claude?",
+          "options": [
+            {
+              "label": "Sí, como alternativa opcional",
+              "why": "evita borrar skills compartidas y explica el alcance"
+            },
+            {
+              "label": "Solo alinear versiones",
+              "why": "mantiene todas las skills de Claude visibles"
+            }
+          ]
+        },
+        {
+          "question": "¿Qué gravedad tiene una skill ospec duplicada en una ruta de compatibilidad?",
+          "options": [
+            {
+              "label": "Aviso",
+              "why": "varias instalaciones pueden coexistir y conviene identificar las rutas"
+            },
+            {
+              "label": "Error",
+              "why": "exigir una sola copia antes de continuar"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1978,
+      "recommendations": [
+        {
+          "question": "¿Qué versión mínima estable de la CLI exige doctor?",
+          "answer": "2.0.32: primera referencia 2.x probada del guard en REQ-idd-031"
+        },
+        {
+          "question": "¿Debe sugerir OPENCODE_DISABLE_CLAUDE_CODE_SKILLS al encontrar duplicados de Claude?",
+          "answer": "Sí, como alternativa opcional: evita borrar skills compartidas y explica el alcance"
+        },
+        {
+          "question": "¿Qué gravedad tiene una skill ospec duplicada en una ruta de compatibilidad?",
+          "answer": "Aviso: varias instalaciones pueden coexistir y conviene identificar las rutas"
+        }
+      ],
+      "answer": "¿Qué versión mínima estable de la CLI exige doctor? → 2.0.32: primera referencia 2.x probada del guard en REQ-idd-031\n¿Debe sugerir OPENCODE_DISABLE_CLAUDE_CODE_SKILLS al encontrar duplicados de Claude? → Sí, como alternativa opcional: evita borrar skills compartidas y explica el alcance\n¿Qué gravedad tiene una skill ospec duplicada en una ruta de compatibilidad? → Aviso: varias instalaciones pueden coexistir y conviene identificar las rutas",
+      "source": "delegated",
+      "run": "auto-20261230-164216",
+      "resolved_at": "2026-12-30T16:43:32.550Z",
+      "resolved_turn": 1980
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Autorizas una tercera corrección local de E1.149 para construir en ejecución el valor ficticio de la prueba de aislamiento, mantener el escáner y todas las aserciones, repetir las validaciones y continuar en auto?",
+      "options": [
+        {
+          "question": "¿Autorizas una tercera corrección local de E1.149 para construir en ejecución el valor ficticio de la prueba de aislamiento, mantener el escáner y todas las aserciones, repetir las validaciones y continuar en auto?",
+          "options": [
+            {
+              "label": "Autorizar la corrección puntual",
+              "why": "conserva el control y la prueba de aislamiento y permite repetir la batería"
+            },
+            {
+              "label": "Pausar E1.149",
+              "why": "deja el trabajo conservado hasta nueva decisión"
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1982,
+      "answer": "Opción 1. Autorizar la corrección puntual para conservar el control y la prueba de aislamiento, repetir la batería y continuar en auto.",
+      "source": "user",
+      "resolved_at": "2026-12-30T16:58:59.518Z",
+      "resolved_turn": 1983
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "detail": {
+        "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+        "runs": [
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "adr:0017 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+        "fitness": [
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "detail": {
+        "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+        "runs": [
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "adr:0017 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+        "fitness": [
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "detail": {
+        "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+        "runs": [
+          "run-28"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "adr:0017 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+        "fitness": [
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34",
+          "run-35",
+          "run-36"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "detail": {
+        "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+        "runs": [
+          "run-37"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "detail": {
+        "refs": [
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "adr:0017 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+        "fitness": [
+          "run-38",
+          "run-39",
+          "run-40",
+          "run-41",
+          "run-42",
+          "run-43",
+          "run-44",
+          "run-45"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-30T17:27:08.715Z",
+      "detail": {
+        "lineage_id": "sha256:5085d697a9d53c98eb200bac9d7c0a0adefb0c763cc21b3385366a3b83d25545",
+        "candidate_id": "sha256:104c1cab69764f3163702de5d4b3fe6975fd03afed06c65cd8b4a14ef44b894c",
+        "candidate_tree": "fae03dc5cf20ce5f8372d19def24122e5d6d66ea",
+        "findings_digest": "sha256:efa047ee284dce8f2cbb3c50f8b06dd654d15657d429456bba912f66e4385996",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-30T17:28:19.516Z"
+    }
+  ],
+  "base": "835c3ff36788eb1b89f626ed971cf8cf343a36ea",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:c08cac7e1b20776bd79b5cc77ed9172a1d20dbf15973843bd8ab8c85db87b617",
+      "tree": "sha256:8826f922fb0e157baa8b37a6fd574494a9ff19d004fa82297f9c1216ba202bb9",
+      "recorded_at": "2026-12-30T16:53:01.614Z",
+      "tests": 5368,
+      "tests_passed": 5363,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3833aae58affe6610bb4a4a24de3f12eef942afe2fa852131f4cc7a9bed24d77",
+      "tree": "sha256:8826f922fb0e157baa8b37a6fd574494a9ff19d004fa82297f9c1216ba202bb9",
+      "recorded_at": "2026-12-30T16:53:01.614Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c3233218d1ec9402896335a07d8686843a7831a7a0dd3a28c5a2a1cda2c5e592",
+      "tree": "sha256:8826f922fb0e157baa8b37a6fd574494a9ff19d004fa82297f9c1216ba202bb9",
+      "recorded_at": "2026-12-30T16:53:01.614Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:8826f922fb0e157baa8b37a6fd574494a9ff19d004fa82297f9c1216ba202bb9",
+      "recorded_at": "2026-12-30T16:53:01.614Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9fd52dbfad89d8935bfb94f9394c71086a3fb44765281304d3ddb81039487f7a",
+      "tree": "sha256:8826f922fb0e157baa8b37a6fd574494a9ff19d004fa82297f9c1216ba202bb9",
+      "recorded_at": "2026-12-30T16:53:01.614Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4c33b0604f34393c7804256dfab59134d1186f07a37a9e0373de029dba5f777",
+      "tree": "sha256:8826f922fb0e157baa8b37a6fd574494a9ff19d004fa82297f9c1216ba202bb9",
+      "recorded_at": "2026-12-30T16:53:01.614Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:85b630f6e3d35f941b0d9232ba572c408ed49c259689757d1f4351e50805f3ea",
+      "tree": "sha256:8826f922fb0e157baa8b37a6fd574494a9ff19d004fa82297f9c1216ba202bb9",
+      "recorded_at": "2026-12-30T16:53:01.614Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8bd75084c58c5343b4d0419e02093d9fa0cef85c20d5e1fd00732b08b59f1895",
+      "tree": "sha256:8826f922fb0e157baa8b37a6fd574494a9ff19d004fa82297f9c1216ba202bb9",
+      "recorded_at": "2026-12-30T16:53:01.614Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c74844d371080e84c0ac620fce555265ae4f9f7ca9dfeab42a70726661cc409b",
+      "tree": "sha256:8826f922fb0e157baa8b37a6fd574494a9ff19d004fa82297f9c1216ba202bb9",
+      "recorded_at": "2026-12-30T16:53:01.614Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:190a8702b20a7d1acae2f0137588dbc3e8087a8a75eca1c3de5f39df1309dac3",
+      "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "tests": 6007,
+      "tests_passed": 5996,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fda4422e60073372e9fe0e37c385e20f8774c74feacf09dd3eb8b90d0fdf5e80",
+      "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:46a69ca046ab3c68f1ef3f6a18d5dd68c8d5e3416fe26ff1abaeef032bce64e6",
+      "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+      "recorded_at": "2026-12-30T17:01:14.912Z"
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1892ef221a75a6765464ecfb8e8bb7cbd32b59602ff776d4fb80e70f18ccf723",
+      "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2003f8b33a2555d9fc0cf69d17f7fa95f98e1eeb093f508e62977896f42ec99",
+      "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2d78b7990ea147480c4466256d293f22bc657136e71fea63f3067dc36ef3827",
+      "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0a2c8d990f682915a903bebf7395be2b60f63fcaa700d58a76c7c8829dff5e4b",
+      "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8d7514d545ac9d4895553776f42b0aae221a1382e0e148eb23efc5b7af124994",
+      "tree": "sha256:fd46ac80bf291c3e50711df4183ebaccc53c4d8f594b39659373c6bc0c869c05",
+      "recorded_at": "2026-12-30T17:01:14.912Z",
+      "tests": 75,
+      "tests_passed": 75,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:16ac81e3fddcdc1933fe786a03bbba2f7a641063f8cf0f69b190f8b04607f516",
+      "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "tests": 6009,
+      "tests_passed": 5998,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4cbe97410c747b087cbdcc19c8b0fc88d76e64656dda4a87b7b3ecfb05506490",
+      "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f4ad4ea8fd8e248e3b55bdd39eaef5e8634ab98d793903eb61f7c8e00bd74958",
+      "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+      "recorded_at": "2026-12-30T17:11:45.305Z"
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:16fd22730c4bc0a2fd6e4fdda533725cffc88f131a8f79b42582393b3b51151a",
+      "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e58b37ab2c496abc7fb96696d432d38027ed56aee4a78f4f60e466a05898fdb2",
+      "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cfccdd06725f36815e674331ad51ed93f3d9290ad0570f113b846892a2636746",
+      "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:862a895ba1ebfb8b0a046216077f1700c252cf5eda7a8f0152caac12a316774f",
+      "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0783f3936322219fb408533ba978646c3520afc20c4a4a568a03277bc54bff22",
+      "tree": "sha256:5c40fbf28a485ee991bb399aea291ba9d07798c4788b09eb51ab672ded4d1788",
+      "recorded_at": "2026-12-30T17:11:45.305Z",
+      "tests": 77,
+      "tests_passed": 77,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3eb19e7a94c17289493a1434bc8f8c4980d08d28613c88425b2a95e8bf4e5461",
+      "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "tests": 6009,
+      "tests_passed": 5998,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7cd4704d07b5eed6f79e90040afd0baea3e6d27aef3de45fcb6e9b018ca37778",
+      "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5c050685047a92a9f7e47f7615d2de2c9517de47632cf5e6150f33014d9b5f67",
+      "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+      "recorded_at": "2026-12-30T17:16:02.895Z"
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bed3a224dc1c2d008290f9dd6860b47bdc87d6b06e436d6d5c1eb7c9dac2ead3",
+      "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1058d81f692c10582f80990abf1def9a94a957d887e14e67624f1ba7efc05f18",
+      "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1a19dc9dd812719976146bd462c889c5b1bf212bdf9da8d388d36808ed1d4132",
+      "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ad30c4cf2390135373ce785686c054a90c2711db8521f8580c3bf38f878e725e",
+      "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:10c7580411d2b3d851b1112ba8ccd6de76f5de0c327be7c92a034c746db92628",
+      "tree": "sha256:54c8d385a4613074f6fcdb708134cf3ca5882856f241f0287d3ac589581d3b5b",
+      "recorded_at": "2026-12-30T17:16:02.895Z",
+      "tests": 77,
+      "tests_passed": 77,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-37",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:65367bbc419b5ee242411d4cf397cb729148737faa0202ccccece46c07be795c",
+      "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "tests": 6012,
+      "tests_passed": 6001,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-38",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a2de8aba60001ac0a143244fefac1e35541b8f6aec0eaafcd0411c4ec4af4297",
+      "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-39",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d4bc315fd750abda346cefb9eee089db5ab786af8c397e6732838b108a57f6be",
+      "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-40",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+      "recorded_at": "2026-12-30T17:25:51.023Z"
+    },
+    {
+      "id": "run-41",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:47432dd7d0aa1948e2462ab5a5d7d34d1ce20756f9103cc968a8854adc1426a8",
+      "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-42",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1bf79d475fff1e9f497a6aa79b94e95d8c2989621f436806f2444706a42a41b3",
+      "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-43",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:50901b72c322db5f4dc1d5a374320c31d41aab2406748990726c3f7dcfc377c3",
+      "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-44",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1f1dcb4f57fe46d670c827aeb8aac50be4b090d83f43065b1ac6781b005ceab5",
+      "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-45",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4b771ec0cce6388f2afaf96876d79c9f9be67da2ea4ff631c49c6c70482e4838",
+      "tree": "sha256:dfdf2502af5381a2f8662645e8e0c284e778d9768f633838583ee3ea92f486c7",
+      "recorded_at": "2026-12-30T17:25:51.023Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:74a97aa209bbcb86a0c64c2c9647b392cb74e66b74c0a5f3425722c8660a1287",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 7,
+      "status": "escalated",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "e86ab19af78a29d4a5b6e4f7c25e1c61a261ac46",
+          "candidate_tree": "97f418688b1786f12dde96c9fa356d7409b6f267",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "openspec/specs/idd/spec.md",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/ospec-doctor-hosts.js",
+            "scripts/lib/ospec-doctor-hosts.test.js"
+          ],
+          "diff_hash": "sha256:e9f532080377507a7c3a7ccc1bc81c0322150b2dae958b7801f421b00496c635",
+          "paths_digest": "sha256:7bd504e61f820ec8f124ca1d645c9a02a8dbfe2c5a359bb7a336ac3b66195001",
+          "authored_lines": 269,
+          "original_changed_lines": 320
+        },
+        "candidate_id": "sha256:9b2979c4235d8dda65fcc2e8b0261ade2eeb6c99736516f17004312ae4b983d0",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor-hosts.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "97f418688b1786f12dde96c9fa356d7409b6f267",
+        "original_changed_lines": 320,
+        "authored_lines": 269
+      },
+      "current_candidate_id": "sha256:86391e70da02b11656704d69514bbcdcc2b711ddfe6369d7ae7654a79f2261ff",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "e86ab19af78a29d4a5b6e4f7c25e1c61a261ac46",
+        "candidate_tree": "e5564f2709165f60383ac35a6e55b4a3b6f0b874",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor-hosts.test.js"
+        ],
+        "diff_hash": "sha256:b6c1cc7a003b2b2a63973b09dc396d7f92fe5f674d78500c400e16fb2bae04f2",
+        "paths_digest": "sha256:7bd504e61f820ec8f124ca1d645c9a02a8dbfe2c5a359bb7a336ac3b66195001",
+        "authored_lines": 269,
+        "original_changed_lines": 320
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-doctor:lens-start:1:0",
+          "result_digest": "sha256:fcbad1bf154c76b555cba43c87789ce72295046b30460f5b5d31645a5b032df6",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/auto-host-opencode.js:87-99,139-149 and scripts/lib/ospec-doctor-hosts.js:526-532 allow a relative --root to separate guard verification from execution. pluginBinaries retains the first relative spelling after deduplication. usableHook verifies it against the caller's working directory, then doctor changes cwd to its temporary profile and passes the relative path unchanged. With --root ../repo, another file under the temporary directory's parent can consequently run without verification, for either the native guard or Node fallback.",
+                "acceptance_criteria": "For relative roots including . and ../repo, both native and Node probes execute exactly the absolute guard that passed validation while keeping the isolated working directory. A different file reachable by interpreting the original relative path from the temporary cwd is never executed or credited. Existing linked-copy checks and automatic-run behavior remain intact.",
+                "location": "scripts/lib/auto-host-opencode.js:147"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/ospec-doctor-hosts.js:417-424,452-464,515-516 accepts a POSIX executable based solely on four magic bytes. Executable text beginning with an accepted prefix passes this check even when it is not a native image. On POSIX launch implementations that fall back to a shell after ENOEXEC, the version probe can consequently interpret a shim despite shell:false. The new positive fixtures themselves contain only the four ELF bytes.",
+                "acceptance_criteria": "Malformed or truncated images and executable text carrying an accepted magic prefix cannot reach a shell through the version or model probe. Valid supported native installations, including the permitted npm link and Arch distribution path, still work. Simulated tests distinguish a structurally valid image from a magic prefix alone.",
+                "location": "scripts/lib/ospec-doctor-hosts.js:424"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/auto-host-opencode.js:68-75 silently discards every stat failure during copy discovery. The new aggregate check at scripts/lib/ospec-doctor-hosts.js:497,539-541 can report verified when one copy answers correctly but another candidate path could not be inspected because of EACCES or an I/O failure. This leaves an unknown installation outside the claimed guard coverage.",
+                "acceptance_criteria": "An inaccessible candidate location produces an actionable diagnostic and prevents aggregate verification, even when another copy passes. Genuinely absent optional locations remain permissible. Simulated permission and I/O failures exercise this distinction without changing other hosts."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/ospec-doctor-hosts.test.js:128-129,625-685 runs the new doctor process-boundary assertions with platform linux and omits the successful npm link and relocated-peer assertions on Windows. The request explicitly requires simulated cross-platform verification without Windows omissions. The existing Windows fallback and model tests do not establish that the new doctor flow launches only the validated Windows executable in an isolated profile.",
+                "acceptance_criteria": "Portable simulated doctor cases exercise the Windows native CLI and npm locator, valid and unrelated links, redirected targets, isolated guard execution and the absence of shell or shim execution. The relevant assertions run on Windows without requiring symlink privileges or personal configuration."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/ospec-doctor-hosts.js:474-488 discards a compatibility skill whenever no same-named skill exists in an OpenCode configuration directory. Two competing ospec skills in .claude/skills and .agents/skills therefore receive no warning when the native copy is absent, even when their contents differ. The compatibility directories are independent sources of instructions covered by E1.149.",
+                "acceptance_criteria": "Two same-named ospec skills in compatibility locations produce an actionable warning identifying their paths and content agreement or difference even without a native counterpart. A single compatibility skill remains free of duplicate warnings, and Claude-specific disable guidance stays optional."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/ospec-doctor-hosts.js:477-488 copies repository-controlled skill directory names and paths directly into diagnostic subjects and causes. On filesystems permitting control characters, matching project compatibility and OpenCode skill directories can inject new lines or terminal escape sequences into the human-readable doctor report.",
+                "acceptance_criteria": "Repository-controlled names containing line breaks or terminal control characters render as inert, identifiable text without introducing additional diagnostic lines or terminal operations. Ordinary paths and structured diagnostic information remain usable."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-doctor:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-3a382c6bc0c1c7b2",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/auto-host-opencode.js:87-99,139-149 and scripts/lib/ospec-doctor-hosts.js:526-532 allow a relative --root to separate guard verification from execution. pluginBinaries retains the first relative spelling after deduplication. usableHook verifies it against the caller's working directory, then doctor changes cwd to its temporary profile and passes the relative path unchanged. With --root ../repo, another file under the temporary directory's parent can consequently run without verification, for either the native guard or Node fallback.",
+          "acceptance_criteria": "For relative roots including . and ../repo, both native and Node probes execute exactly the absolute guard that passed validation while keeping the isolated working directory. A different file reachable by interpreting the original relative path from the temporary cwd is never executed or credited. Existing linked-copy checks and automatic-run behavior remain intact.",
+          "location": "scripts/lib/auto-host-opencode.js:147",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-09d046cd2c7e6701",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/ospec-doctor-hosts.js:417-424,452-464,515-516 accepts a POSIX executable based solely on four magic bytes. Executable text beginning with an accepted prefix passes this check even when it is not a native image. On POSIX launch implementations that fall back to a shell after ENOEXEC, the version probe can consequently interpret a shim despite shell:false. The new positive fixtures themselves contain only the four ELF bytes.",
+          "acceptance_criteria": "Malformed or truncated images and executable text carrying an accepted magic prefix cannot reach a shell through the version or model probe. Valid supported native installations, including the permitted npm link and Arch distribution path, still work. Simulated tests distinguish a structurally valid image from a magic prefix alone.",
+          "location": "scripts/lib/ospec-doctor-hosts.js:424",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-97278c5dc108a10e",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/auto-host-opencode.js:68-75 silently discards every stat failure during copy discovery. The new aggregate check at scripts/lib/ospec-doctor-hosts.js:497,539-541 can report verified when one copy answers correctly but another candidate path could not be inspected because of EACCES or an I/O failure. This leaves an unknown installation outside the claimed guard coverage.",
+          "acceptance_criteria": "An inaccessible candidate location produces an actionable diagnostic and prevents aggregate verification, even when another copy passes. Genuinely absent optional locations remain permissible. Simulated permission and I/O failures exercise this distinction without changing other hosts.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-bb11108077b50cbb",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/ospec-doctor-hosts.test.js:128-129,625-685 runs the new doctor process-boundary assertions with platform linux and omits the successful npm link and relocated-peer assertions on Windows. The request explicitly requires simulated cross-platform verification without Windows omissions. The existing Windows fallback and model tests do not establish that the new doctor flow launches only the validated Windows executable in an isolated profile.",
+          "acceptance_criteria": "Portable simulated doctor cases exercise the Windows native CLI and npm locator, valid and unrelated links, redirected targets, isolated guard execution and the absence of shell or shim execution. The relevant assertions run on Windows without requiring symlink privileges or personal configuration.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-6871a7b82c29d969",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/ospec-doctor-hosts.js:474-488 discards a compatibility skill whenever no same-named skill exists in an OpenCode configuration directory. Two competing ospec skills in .claude/skills and .agents/skills therefore receive no warning when the native copy is absent, even when their contents differ. The compatibility directories are independent sources of instructions covered by E1.149.",
+          "acceptance_criteria": "Two same-named ospec skills in compatibility locations produce an actionable warning identifying their paths and content agreement or difference even without a native counterpart. A single compatibility skill remains free of duplicate warnings, and Claude-specific disable guidance stays optional.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-ea5c9e78bf4b7357",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/ospec-doctor-hosts.js:477-488 copies repository-controlled skill directory names and paths directly into diagnostic subjects and causes. On filesystems permitting control characters, matching project compatibility and OpenCode skill directories can inject new lines or terminal escape sequences into the human-readable doctor report.",
+          "acceptance_criteria": "Repository-controlled names containing line breaks or terminal control characters render as inert, identifiable text without introducing additional diagnostic lines or terminal operations. Ordinary paths and structured diagnostic information remain usable.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:4f9e36e513b7912a1091a604b82347e7c4124d9daf1d3e3e1cbca6481f8547fc",
+      "correction_budget": {
+        "limit_lines": 160,
+        "used_lines": 147,
+        "failed_attempts": 1,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "opencode-doctor:correction-start:1:3",
+          "finding_ids": [
+            "F-09d046cd2c7e6701",
+            "F-3a382c6bc0c1c7b2"
+          ],
+          "paths": [
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/ospec-doctor-hosts.js",
+            "scripts/lib/ospec-doctor-hosts.test.js"
+          ],
+          "base_candidate_id": "sha256:9b2979c4235d8dda65fcc2e8b0261ade2eeb6c99736516f17004312ae4b983d0",
+          "forecast_lines": 147,
+          "record_request_id": "opencode-doctor:correction-record:1:4",
+          "actual_changed_lines": 147,
+          "corrected_candidate_id": "sha256:86391e70da02b11656704d69514bbcdcc2b711ddfe6369d7ae7654a79f2261ff",
+          "status": "failed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "opencode-doctor:validation:1:5",
+          "request_digest": "sha256:e08d63eb3d71eeba4d23737b0d9fd89319faf72f258a83e026d7237fb40f8e4a",
+          "outcomes": [
+            {
+              "id": "F-3a382c6bc0c1c7b2",
+              "status": "resolved"
+            },
+            {
+              "id": "F-09d046cd2c7e6701",
+              "status": "unresolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "F-3a382c6bc0c1c7b2: auto-host-opencode.js:88-100 resolves both plugin spellings before validation and deduplication. Lines 144-150 revalidate and pass the same absolute native executable or Node script into the isolated probe. Tests at ospec-doctor-hosts.test.js:733-744 assert both absolute paths.",
+              "F-09d046cd2c7e6701: ospec-doctor-hosts.js:418-474 and 524-558 structurally check native images and use execve for the version and model-map probes. The npm and Arch paths remain supported. Tests at ospec-doctor-hosts.test.js:48-54,634-675,679-731 distinguish an ELF fixture from prefixed text and exercise npm links.",
+              "The model-probe criterion remains unmet. ospec-doctor-hosts.js:761-763 passes the original context to profileCheck after opencodeChecks. With an active saved model, lines 838-865 call listHostModels with the original PATH and spawn even after CLI rejection. This bypasses nativeImage and execve, retaining the POSIX shell-fallback exposure. The rejection assertion at ospec-doctor-hosts.test.js:639-646,670-675 counts only version calls.",
+              "Static inspection of the corrected candidate found no evidenced correction-induced regression against a passed slice. Tests were not executed."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "failed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "the one bounded correction did not resolve the frozen findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:5085d697a9d53c98eb200bac9d7c0a0adefb0c763cc21b3385366a3b83d25545",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:74a97aa209bbcb86a0c64c2c9647b392cb74e66b74c0a5f3425722c8660a1287",
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "e86ab19af78a29d4a5b6e4f7c25e1c61a261ac46",
+          "candidate_tree": "4dfed21603185f0d5511dd5655b8c55735dc190a",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "openspec/specs/idd/spec.md",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/ospec-doctor-hosts.js",
+            "scripts/lib/ospec-doctor-hosts.test.js"
+          ],
+          "diff_hash": "sha256:6fb116107bdc7e32a31ad238eceaef373cdff617435468b824f6d1e766439cb9",
+          "paths_digest": "sha256:7bd504e61f820ec8f124ca1d645c9a02a8dbfe2c5a359bb7a336ac3b66195001",
+          "authored_lines": 392,
+          "original_changed_lines": 446
+        },
+        "candidate_id": "sha256:84f6565fd4b0870317d39b157ce91bd56c38338339bc9448848299111c787dd4",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor-hosts.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "4dfed21603185f0d5511dd5655b8c55735dc190a",
+        "original_changed_lines": 446,
+        "authored_lines": 392
+      },
+      "current_candidate_id": "sha256:104c1cab69764f3163702de5d4b3fe6975fd03afed06c65cd8b4a14ef44b894c",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "e86ab19af78a29d4a5b6e4f7c25e1c61a261ac46",
+        "candidate_tree": "fae03dc5cf20ce5f8372d19def24122e5d6d66ea",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/idd/spec.md",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/ospec-doctor-hosts.js",
+          "scripts/lib/ospec-doctor-hosts.test.js"
+        ],
+        "diff_hash": "sha256:98e9e25bd1f2f88a19a3a637b1025f266ffdce8e78d8945ffe3d211fa7cc58c5",
+        "paths_digest": "sha256:7bd504e61f820ec8f124ca1d645c9a02a8dbfe2c5a359bb7a336ac3b66195001",
+        "authored_lines": 392,
+        "original_changed_lines": 446
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-doctor:lens-start:2:0",
+          "result_digest": "sha256:b291647e8d87c6f91d3e316adbd0640d49b51fbddd51ef43659c676803dd2c44",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/ospec-doctor-hosts.js:520,547-549 checks process.execPath for the Node fallback, but scripts/lib/auto-host-opencode.js:145-148 independently selects the executable named node from PATH. On POSIX, when the running interpreter has a different basename, a sibling node shim or a node link into the project can run without the external-interpreter check. This breaks the requirement to execute no shims or unauthenticated project code.",
+                "acceptance_criteria": "With a version-named POSIX Node interpreter and a different sibling node executable, a shell shim or link into the inspected project is never launched or credited. A valid external interpreter still runs the verified absolute fallback in the isolated working directory, and existing automatic-run behavior remains intact.",
+                "location": "scripts/lib/ospec-doctor-hosts.js:547"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/auto-host-opencode.js:81-88 silently keeps only the lexical plugin path when resolving its real path fails. The new doctor caller at scripts/lib/ospec-doctor-hosts.js:544-558 can consequently report hook-responds as verified after probing only the guard beside a readable link, without establishing the guard behind the link.",
+                "acceptance_criteria": "When reading a linked plugin succeeds but resolving its target returns EIO or EACCES, doctor identifies the affected copy and reports hook-responds as failed. Successfully resolved links still require both guards to deny and record the request, with identical verified binaries probed once."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/ospec-doctor-hosts.js:518-523 accepts a relative temporary directory outside the project and passes the resulting relative profile path as both cwd and HOME, USERPROFILE and OPENCODE_CONFIG_DIR. Changing cwd changes the meaning of those environment paths. The synthetic session created through scripts/lib/auto-host-opencode.js:141 can also be relative, which prevents the verified Node guard from recording its request.",
+                "acceptance_criteria": "For a relative temporary-directory setting outside the repository, doctor either rejects it before starting any probe or supplies absolute isolated profile and session paths that resolve identically in parent and child. The real guard's absolute-session requirement is satisfied, and no probe data remains outside the cleaned temporary directories."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/ospec-doctor-hosts.js:553-554 inserts resolved guard paths directly into diagnostic detail and cause. A repository-controlled plugin link can resolve to a directory containing line breaks or terminal control characters, allowing those characters to alter the human-readable doctor report.",
+                "acceptance_criteria": "A linked plugin with an otherwise valid guard under a target directory containing newline or escape characters produces a readable diagnostic with escaped control characters and cannot introduce additional rendered check lines or terminal control sequences."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-doctor:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-7463d643a6165edf",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/ospec-doctor-hosts.js:520,547-549 checks process.execPath for the Node fallback, but scripts/lib/auto-host-opencode.js:145-148 independently selects the executable named node from PATH. On POSIX, when the running interpreter has a different basename, a sibling node shim or a node link into the project can run without the external-interpreter check. This breaks the requirement to execute no shims or unauthenticated project code.",
+          "acceptance_criteria": "With a version-named POSIX Node interpreter and a different sibling node executable, a shell shim or link into the inspected project is never launched or credited. A valid external interpreter still runs the verified absolute fallback in the isolated working directory, and existing automatic-run behavior remains intact.",
+          "location": "scripts/lib/ospec-doctor-hosts.js:547",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-7147f544b411afde",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/auto-host-opencode.js:81-88 silently keeps only the lexical plugin path when resolving its real path fails. The new doctor caller at scripts/lib/ospec-doctor-hosts.js:544-558 can consequently report hook-responds as verified after probing only the guard beside a readable link, without establishing the guard behind the link.",
+          "acceptance_criteria": "When reading a linked plugin succeeds but resolving its target returns EIO or EACCES, doctor identifies the affected copy and reports hook-responds as failed. Successfully resolved links still require both guards to deny and record the request, with identical verified binaries probed once.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-db49756a5d93cbe9",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/ospec-doctor-hosts.js:518-523 accepts a relative temporary directory outside the project and passes the resulting relative profile path as both cwd and HOME, USERPROFILE and OPENCODE_CONFIG_DIR. Changing cwd changes the meaning of those environment paths. The synthetic session created through scripts/lib/auto-host-opencode.js:141 can also be relative, which prevents the verified Node guard from recording its request.",
+          "acceptance_criteria": "For a relative temporary-directory setting outside the repository, doctor either rejects it before starting any probe or supplies absolute isolated profile and session paths that resolve identically in parent and child. The real guard's absolute-session requirement is satisfied, and no probe data remains outside the cleaned temporary directories.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-a7ebfad5ad1047a2",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/ospec-doctor-hosts.js:553-554 inserts resolved guard paths directly into diagnostic detail and cause. A repository-controlled plugin link can resolve to a directory containing line breaks or terminal control characters, allowing those characters to alter the human-readable doctor report.",
+          "acceptance_criteria": "A linked plugin with an otherwise valid guard under a target directory containing newline or escape characters produces a readable diagnostic with escaped control characters and cannot introduce additional rendered check lines or terminal control sequences.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:efa047ee284dce8f2cbb3c50f8b06dd654d15657d429456bba912f66e4385996",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 113,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "opencode-doctor:correction-start:2:3",
+          "finding_ids": [
+            "F-7463d643a6165edf"
+          ],
+          "paths": [
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/ospec-doctor-hosts.js",
+            "scripts/lib/ospec-doctor-hosts.test.js"
+          ],
+          "base_candidate_id": "sha256:84f6565fd4b0870317d39b157ce91bd56c38338339bc9448848299111c787dd4",
+          "forecast_lines": 113,
+          "record_request_id": "opencode-doctor:correction-record:2:4",
+          "actual_changed_lines": 113,
+          "corrected_candidate_id": "sha256:104c1cab69764f3163702de5d4b3fe6975fd03afed06c65cd8b4a14ef44b894c",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "opencode-doctor:validation:2:5",
+          "request_digest": "sha256:7a86b08acf48d3c41b8fe8d3b8f3eaab6646fc9f8f6d80f74d6e3a5ec1f6ed65",
+          "outcomes": [
+            {
+              "id": "F-7463d643a6165edf",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Static inspection confirms doctor validates the absolute running interpreter against both lexical and resolved project paths, then passes that exact interpreter to stopsCriticalCall. The JavaScript fallback bypasses PATH lookup, excluding both sibling shell shims and sibling links into the project.",
+              "The assertions at scripts/lib/ospec-doctor-hosts.test.js:770-796 require exactly one marked invocation using the version-named interpreter and absolute verified fallback, successful denial, and cleanup of the absolute working and session directories. Lines 643-681 also assert rejection of an allow verdict or missing request record.",
+              "Automatic runs still omit the interpreter override at scripts/lib/auto-host-opencode.js:170-177, retaining hookNode selection and the original working directory. Native guard selection and denial verification remain intact. Unresolvable plugin targets now fail closed.",
+              "The three inspected files match corrected candidate tree fae03dc5cf20ce5f8372d19def24122e5d6d66ea. Validation was static. No tests were executed."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(opencode): diagnosticar la CLI, las copias y la respuesta del guard",
+    "body": "La presencia del plugin no demuestra que su guard bloquee una acción crítica. Verifica la CLI y cada copia en aislamiento, exige la denegación y el registro de la petición sintética y avisa de conflictos de skills y del entorno del servicio."
+  },
+  "closed_at": "2026-12-30T17:28:19.516Z"
+}

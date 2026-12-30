@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Diagnosticar la instalación y la denegación del guard de OpenCode 2 en doctor (opencode-doctor)
+
 ## [2.243.16] - 2026-12-30
 
 ### Fixed

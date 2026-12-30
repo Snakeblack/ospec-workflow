@@ -115,7 +115,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · [**E1.149 · Diagnóstico de OpenCode**](#e1149--opencode-doctor). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · [**E1.150 · Subagentes en segundo plano de OpenCode**](#e1150--opencode-background-subagents). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 **PR8 resuelta el 2026-12-30.** La revisión mantuvo las pruebas de navegador en serie y la suite del CLI dividida por áreas. Se conservan las variantes de resolución de rutas de cada instalador y los módulos [congelados por el inventario del kernel](../analysis/2026-10-05-inventario-cableado-kernel.md). Las garantías de revisión siguen en [E1.52](#e152--review-frozen-tree) y la compatibilidad con linajes antiguos en E5.7.
 
@@ -134,7 +134,6 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 | Ficha | Prioridad | Etiquetas | OpenCode 2 · Reactivado el 30 de diciembre |
 | --- | --- | --- | --- |
-| [E1.149](#e1149--opencode-doctor) | P2 | `OpenCode` `diagnóstico` | Verificar versión, copias, binario y respuesta ante una orden crítica. |
 | [E1.150](#e1150--opencode-background-subagents) | P2 | `OpenCode` `delegación` | Permitir revisiones en segundo plano y coordinar el aviso de fin de turno. |
 | [E1.151](#e1151--opencode-uninstall-router) | P2 | `OpenCode` `instalación` | Gestionar el bloque de enrutamiento y desinstalar desde el manifiesto. |
 | [E1.152](#e1152--opencode-event-parity) | P2 | `OpenCode` `eventos` | Equiparar reanudación, recibos y eventos con Claude donde lo permita el host. |
@@ -390,6 +389,7 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 | `done` | **E1.143** | `opencode-session-start-race` (en OpenCode 2.x, el plugin registra el hook `prompt` de `ctx.session` y, en el primer prompt de cada sesión raíz que ni ese hook ni `session.created` iniciaron en el proceso, corre `session-start` con su `session_id` e inyecta los cambios abiertos como la entrada `ospec-open-changes`; un subagente, una sesión ilegible o un runtime sin entradas de instrucciones no reciben nada por ese camino, y `session.created` ya no repite una sesión iniciada; una sesión reanudada en un proceso nuevo recibe la lista otra vez y la entrada con la misma clave sustituye a la anterior; `validate-opencode.js` exige el hook; verificado en vivo en 2.5.1 con `opencode run --standalone` en frío y al reanudar, sin verificar en vivo en Windows; de la auditoría de paridad, hallazgo O-1) | bugfix |
 | `done` | **E1.144** | `opencode-agent-permissions-v2` (permisos por agente, acceso del orquestador al CLI y nombres de herramientas de OpenCode 2, verificados en Linux con 2.6.4 y con pruebas portables para Windows) | bugfix |
 | `done` | **E1.147** | `opencode-config-safe-write` (copia privada, edición atómica de JSON y JSONC y propiedad por servidor MCP) | bugfix |
+| `done` | **E1.149** | `opencode-doctor` (versión de la CLI, copias, conflictos de skills y denegación del guard) | feature |
 | `done` | **E1.148** | `opencode-auto-windows` (arranque de la CLI de npm y verificación de cada guard de OpenCode) | bugfix |
 | `done` | **E1.146** | `opencode-hook-fallback` (hooks locales con Node, sonda de auto y empaquetado ARM64 para Linux y Windows) | bugfix |
 | `done` | **E1.145** | `opencode-hook-timeout` (4 s y 1 MiB por hook, denegación previa y retención de salida si falla la censura, con pruebas portables de procesos colgados) | bugfix |
@@ -2638,23 +2638,9 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.149 — `opencode-doctor`
 
-- **Origen:** O-2 a O-4 y O-13:
-  - `ospec doctor` no sondea el hook de OpenCode, cuando sí lo hace con Antigravity (`scripts/lib/ospec-doctor-hosts.js:415-442`);
-  - no mira la versión de OpenCode ni el binario;
-  - solo detecta la sombra entre el plugin global y el del repositorio (`:614-630`);
-  - OpenCode lee por compatibilidad `~/.claude/skills`, `~/.agents/skills` y `CLAUDE.md`, donde puede haber otra versión de las skills de ospec;
-  - `opencode plugin list` no muestra el plugin de ospec aunque esté activo.
-- **Alcance:**
-  - Comprobar la versión mínima de OpenCode.
-  - Comprobar el binario o el respaldo de E1.146 y su respuesta a una orden crítica, como `antigravityHookProbe`.
-  - Encontrar todas las copias del plugin: `plugins/` y `plugin/`, global, `OPENCODE_CONFIG_DIR` y repositorio.
-  - Detectar skills de ospec duplicadas o con otra versión en las carpetas de compatibilidad.
-  - Avisar de que las variables de la terminal no llegan al servicio de fondo.
-- **Hechos abiertos:**
-  - La versión mínima que se exige.
-  - Si una skill duplicada es un error o un aviso.
-  - Si `doctor` propone `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`.
-- **Hecho cuando:** con instalaciones simuladas, `ospec doctor --target opencode` informa de cada uno de esos casos con su acción, y en vivo en 2.5.1 da verde con la instalación buena.
+- **Origen:** O-2 a O-4 y O-13. El listado de plugins no demuestra qué copia está activa.
+- **Decisión:** exigir OpenCode estable desde 2.0.32. Comprobar cada copia con una petición ficticia que debe quedar denegada y registrada. Avisar de skills duplicadas y explicar el entorno del servicio de fondo.
+- **Cobertura:** con OpenCode 2.5.1 en Linux, sin red y con perfil vacío, el diagnóstico verificó el respaldo de Node y detectó su alteración. Esto acredita la operación de prueba, sin inferir la ejecución de hooks en una sesión real.
 - **Depende de:** E1.148.
 
 ### E1.150 — `opencode-background-subagents`
