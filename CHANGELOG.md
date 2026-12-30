@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.16] - 2026-12-30
+
 ### Fixed
-- Arrancar auto con OpenCode de npm en Windows y comprobar cada guard con la resolución de configuración compartida (opencode-auto-windows)
+- En Windows, `ospec auto` localiza el ejecutable nativo de OpenCode 2 instalado por npm sin ejecutar `opencode.cmd`. Comprueba la ruta y la identidad del archivo tanto en instalaciones directas como en las de npm (opencode-auto-windows).
+- El modo automático usa la misma resolución de configuración que el instalador y comprueba las copias del plugin de usuario, del proyecto y del directorio personalizado. En Windows da prioridad al intérprete de Node externo al proyecto al comprobar y ejecutar los hooks.
+- La prueba de permisos comprueba la ruta exacta de Node en las sesiones de Windows (opencode-windows-session-path).
+
+**Verificación directa**: `node scripts/check.js` (5993 tests pasando, 0 fallos y 11 omitidos). Superadas la revisión de confianza, la validación de correcciones y las pruebas de compatibilidad de sesiones.
 
 ## [2.243.15] - 2026-12-30
 
