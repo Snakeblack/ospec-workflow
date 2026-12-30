@@ -52,6 +52,21 @@ con un directorio personal vacío y sin modelos configurados. En un proyecto
 aislado con las cabeceras generadas y una skill ficticia global, `idd-worker`
 recuperó la palabra de control y `review-trust` no pudo crear el archivo.
 
+**Límites de los hooks de OpenCode (E1.145).** Cada ejecución tiene un plazo
+de 4 s y un límite de salida de 1 MiB. Si se supera alguno, el plugin termina
+el proceso y descarta su respuesta. Antes de usar la herramienta, deniega la
+acción e indica el motivo. Después, sustituye las cadenas del resultado por
+un aviso de retención sin bloquear la herramienta. El inicio de sesión y el
+fin de turno continúan sin usar la respuesta fallida.
+
+En Linux, las [pruebas del plugin generado](../scripts/lib/target-profiles/opencode-plugin.test.js)
+ejecutaron los callbacks de OpenCode 2 con procesos de Node que ignoraban
+`SIGTERM` o excedían el límite por `stdout` o `stderr`. Con Bun 1.5.0 se
+comprobaron también el plazo y el exceso por `stdout`. Se usaron datos
+ficticios sin inferencia. Las pruebas de Node se asignan a una de las cuatro
+particiones de Windows. El diagnóstico de ausencia de `ospec-hooks.exe`
+se probó con Windows simulado. Queda sin verificar en vivo en Windows.
+
 En Codex, tanto en Marketplace como en la instalación nativa, la skill IDD
 prefiere `request_user_input` o `functions.request_user_input_async` para
 aclaraciones interactivas del hilo principal y para las preguntas con opciones

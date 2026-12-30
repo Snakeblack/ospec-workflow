@@ -235,6 +235,7 @@ for (const file of [
   "scripts/hooks/pre-tool-use-auto.test.js",
   "scripts/configure/codex-marketplace.test.js",
   "scripts/configure/codex-plugin-runtime.test.js",
+  "scripts/lib/target-profiles/opencode-plugin.test.js",
 ]) {
   test(`${file} runs once in the serial phase across four Windows shards`, () => {
     const files = listTestFiles();

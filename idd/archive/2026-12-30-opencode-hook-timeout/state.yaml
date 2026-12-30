@@ -1,0 +1,1004 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-hook-timeout",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Solo E1.145 opencode-hook-timeout según docs/roadmaps/harness-evolution.md, tras E1.144. windowsHide ya existe. Aplica límites reales de tiempo y salida, sin shell, pruebas portables con proceso colgado en Linux y Windows. Conserva pre-tool-use cerrado ante fallo y post-tool-use sin bloquear pero reteniendo salida si no se puede censurar (ADR 0008). E1.146 separado. Usa cambios acotados. Petición: necesito que ospec-workflow funcione correctamente en opencode 2 y en todos los entornos (pero especial atención a windows que suele dar problemas) ya hay cosas en el roadmap pero la idea es que funcione perfecto, hazlo en modo auto. Evitar depender de configuración personal, usar entornos limpios y datos ficticios. Sin inferencia externa para pruebas. Actualizar roadmap, contrato y matriz de capacidades con la evidencia real.",
+    "requested_at": "2026-12-30T08:52:35.745Z",
+    "kind": "bug",
+    "summary": "Limitar el tiempo y la salida de los hooks de OpenCode sin abrir el guard ni exponer resultados sin censura",
+    "acceptance": "Con un proceso colgado o con exceso de salida, pre-tool-use deniega con motivo, post-tool-use retiene las cadenas sin bloquear y los hooks informativos descartan respuestas incompletas. Pruebas portables sin shell y diagnóstico para Windows sin .exe."
+  },
+  "facts": {
+    "open": [
+      "¿Qué límites de tiempo y salida se aplican por invocación del hook en OpenCode?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/generator/spec.md",
+      "scripts/check.js",
+      "scripts/check.test.js",
+      "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+      "scripts/lib/target-profiles/opencode-plugin.js",
+      "scripts/lib/target-profiles/opencode-plugin.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener la búsqueda de ospec-hooks.exe sin shell en Windows e indicar cómo instalar el ejecutable si falta. No lanzar archivos .cmd.",
+      "Incluir las pruebas con plazo real en SERIAL_TESTS para evitar la contención del arranque en Windows y comprobar que se ejecutan exactamente una vez entre las cuatro particiones."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1945
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1945
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1945
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0008 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1945
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/check.js imports scripts/ci/platform-coverage.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 1947
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 1947
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "El guard deniega si el proceso falla o supera un límite. Si falla la censura, se retienen las cadenas sin impedir que termine la herramienta. El inicio de sesión y Stop descartan resultados fallidos."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Las pruebas del plugin generado confirman que un proceso que ignora SIGTERM o excede la salida no puede autorizar una acción ni entregar texto sin censurar."
+    },
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La referencia se genera desde el adaptador de OpenCode con runConfigure."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Los límites usan spawnSync de la biblioteca estándar y el ejecutable local."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Se mantienen los nombres de modelos y sus comandos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles de ejecución guardados no intervienen en el proceso del hook."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El control de tiempo y salida funciona sin conexión con procesos locales."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "El límite de cuatro segundos conserva la denegación del guard y la retención del resultado si falla la censura."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff sin llamadas de red ni cambios en next, check o close del CLI. Prueba local con HOME temporal y entorno vacío, sin memoria ni proveedor, en Node 26 y Bun 1.5.0. El plugin deniega antes y retiene después al vencer el plazo o desbordar la salida.",
+      "recorded_at": "2026-12-30T09:00:44.431Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-7"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-12"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué límites de tiempo y salida se aplican por invocación del hook en OpenCode?",
+          "options": [
+            {
+              "label": "4 segundos y 1 MiB",
+              "why": "mantiene el plazo del lanzador de Claude y el límite de salida predeterminado de Node."
+            },
+            {
+              "label": "8 segundos y 2 MiB",
+              "why": "da más margen al antivirus y a respuestas grandes a costa de mayor espera y consumo."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1945,
+      "recommendations": [
+        {
+          "question": "¿Qué límites de tiempo y salida se aplican por invocación del hook en OpenCode?",
+          "answer": "4 segundos y 1 MiB: mantiene el plazo del lanzador de Claude y el límite de salida predeterminado de Node."
+        }
+      ],
+      "answer": "¿Qué límites de tiempo y salida se aplican por invocación del hook en OpenCode? → 4 segundos y 1 MiB: mantiene el plazo del lanzador de Claude y el límite de salida predeterminado de Node.",
+      "source": "delegated",
+      "run": "auto-20261230-085104",
+      "resolved_at": "2026-12-30T08:52:51.142Z",
+      "resolved_turn": 1946
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T08:55:36.728Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-3",
+        "test_hashes": {
+          "scripts/lib/target-profiles/opencode-plugin.test.js": "sha256:dba29b5708da752bd091780e7ca5370af7b3152a3bc4716a9f2a66752a971c67"
+        },
+        "counterproof": [
+          "run-4",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T08:58:58.866Z",
+      "detail": {
+        "run": "run-6",
+        "tree": "sha256:048b89d835af43d9a5c63b5c66476af711c398d6a85d1b6ff8a6973c277d8f23",
+        "plan": "Conservar el formato de los fragmentos de cobertura y la agregación de las cuatro particiones. La planificación de la suite del plugin pasa a serie sin cambiar los datos existentes. Se puede revertir el cambio sin migrar archivos."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T09:00:12.915Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "scenario:guard-fail-closed conforms"
+        ],
+        "records": [],
+        "tree": "sha256:2636dc1e5f59604fedcc1d9b15b16d66be9ee0160b3e18a91eefbfc4cff8a069",
+        "fitness": [
+          "run-8",
+          "run-9"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T09:00:51.490Z",
+      "detail": {
+        "run": "run-10",
+        "tree": "sha256:435d52feae8f8426abf5543ecc57e355077b5e82fc8e39c6c7f2872550d20a7f",
+        "plan": "Conservar el formato de los fragmentos de cobertura y la agregación de las cuatro particiones. La planificación de la suite del plugin pasa a serie sin cambiar los datos existentes. Se puede revertir el cambio sin migrar archivos."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "detail": {
+        "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+        "runs": [
+          "run-11"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+        "fitness": [
+          "run-12",
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T09:08:01.704Z",
+      "detail": {
+        "red": "run-2",
+        "green": "run-20",
+        "test_hashes": {
+          "scripts/check.test.js": "sha256:3324cadf305df9821d1065990b42509d712797a648c6f563591271f04f1fcd6f",
+          "scripts/lib/target-profiles/opencode-plugin.test.js": "sha256:70d883a0ac22c76f228017c767b76c47957dcbde072f25c3b815f46a7a582b90"
+        },
+        "counterproof": [
+          "run-21",
+          "run-5"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T09:08:12.825Z",
+      "detail": {
+        "run": "run-22",
+        "tree": "sha256:1185d2acf8be67b89fa3b10a654f98b78969e2542b585ece54e927eb1795cccf",
+        "plan": "Conservar el formato de los fragmentos de cobertura y la agregación de las cuatro particiones. La planificación de la suite del plugin pasa a serie sin cambiar los datos existentes. Se puede revertir el cambio sin migrar archivos."
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "detail": {
+        "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+        "runs": [
+          "run-23"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "detail": {
+        "refs": [
+          "adr:0008 conforms",
+          "scenario:guard-fail-closed conforms",
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+        "fitness": [
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-30T09:11:44.165Z",
+      "detail": {
+        "lineage_id": "sha256:7cce2784d3692be6d54c1f96df32c684ec31a133006884b169eada8d738cdffc",
+        "candidate_id": "sha256:f80b56b1b20fa2f8ba8f11f613745b2c4f08eafbbe510fd4927d4e75dd4e39b8",
+        "candidate_tree": "cefda5b3cf6db3eb124c00875d81c176019af429",
+        "findings_digest": "sha256:b0eee7fda9d9493477979dcc497b1c046183d543fe3128288e94f7ea21f0b3d4",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-30T09:12:47.554Z"
+    }
+  ],
+  "base": "7b4c0501feaedafed2267bc216bfcd1886e6a8da",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:c8ec9f6904ab536697f5ae6468172827601a33aa3c7fae4bdf0c8e26fffe2915",
+      "tree": "sha256:ac8245659fc653ad59681cfc9160b53249a1d6eabf12b1c6ea378c45ccfcee80",
+      "recorded_at": "2026-12-30T08:54:15.155Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:15ca53371d8bc06cd22ed0df79b0f217944cc02ea04715210f0e04afe1666526",
+      "tree": "sha256:65395ccf1e54a15b803c740ab5ee1f5c1029efdbef50f4f6fb92f54bca73ce82",
+      "recorded_at": "2026-12-30T08:54:58.652Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2dd20011d9534c941fe616488c83a978a993fb64d4df8131dfdca08b76bfeacf",
+      "tree": "sha256:0ea4481d8cbfb96224bcc6eacafa9fe89ceb5c7dd17e2b0ebb1021f8b185ef55",
+      "recorded_at": "2026-12-30T08:55:36.728Z",
+      "tests": 34,
+      "tests_passed": 34,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-4",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "7b4c0501feaedafed2267bc216bfcd1886e6a8da",
+      "mount": "sha256:dba29b5708da752bd091780e7ca5370af7b3152a3bc4716a9f2a66752a971c67",
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ff38dcd53920227c2d35e761e566b1f541cde8674b266fe78fd17e8043a74168",
+      "tree": "sha256:0ea4481d8cbfb96224bcc6eacafa9fe89ceb5c7dd17e2b0ebb1021f8b185ef55",
+      "recorded_at": "2026-12-30T08:55:36.728Z"
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "7b4c0501feaedafed2267bc216bfcd1886e6a8da",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9f52cb18dece9fb6c83d9469af2458ce2f7f620af44d085f575c3072a7541447",
+      "tree": "sha256:0ea4481d8cbfb96224bcc6eacafa9fe89ceb5c7dd17e2b0ebb1021f8b185ef55",
+      "recorded_at": "2026-12-30T08:55:36.728Z",
+      "tests": 29,
+      "tests_passed": 29,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "migration-test",
+      "command": "node --test scripts/check.test.js scripts/ci/platform-coverage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f2d332d25dd0163c82d7199b1213ae25f8041d6164679eff027c7a4f18401ca9",
+      "tree": "sha256:048b89d835af43d9a5c63b5c66476af711c398d6a85d1b6ff8a6973c277d8f23",
+      "recorded_at": "2026-12-30T08:58:58.866Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:455e6c9a8d21b96c329d6b5cf054c522ce25b0b19c256e5cdf91f3fd6b0542af",
+      "tree": "sha256:2636dc1e5f59604fedcc1d9b15b16d66be9ee0160b3e18a91eefbfc4cff8a069",
+      "recorded_at": "2026-12-30T09:00:12.915Z",
+      "tests": 5353,
+      "tests_passed": 5348,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6879c3ed889cc9d22a3ec81fd31368daee3d13dfe2c11d7f187f02a493f816ea",
+      "tree": "sha256:2636dc1e5f59604fedcc1d9b15b16d66be9ee0160b3e18a91eefbfc4cff8a069",
+      "recorded_at": "2026-12-30T09:00:12.915Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:24675dab560d71a85b07d36e1832de4ff316c0332323d94cd399494f0cf442c7",
+      "tree": "sha256:2636dc1e5f59604fedcc1d9b15b16d66be9ee0160b3e18a91eefbfc4cff8a069",
+      "recorded_at": "2026-12-30T09:00:12.915Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "migration-test",
+      "command": "node --test scripts/check.test.js scripts/ci/platform-coverage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8447d035cda462dbc313eb60b74d82b3f37a54cbe7166f12fff9bbca12f506fc",
+      "tree": "sha256:435d52feae8f8426abf5543ecc57e355077b5e82fc8e39c6c7f2872550d20a7f",
+      "recorded_at": "2026-12-30T09:00:51.490Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1be58d211efc36819c69addd101f3a6f579a481db9b10fbab56af93d0a85419a",
+      "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "tests": 5980,
+      "tests_passed": 5969,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e7c78d4eb98d6c60d365773e86d81bfd022f8dde7ba0d7073168ef91861133d8",
+      "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5c942024b514afb8f9b08d718983256ee88b20a6a38b83554f6a1c5ac65a1544",
+      "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7356f433695bb598e096468d95e3453b2c37a8c7ec160f6e4479454afe609ecb",
+      "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+      "recorded_at": "2026-12-30T09:03:01.696Z"
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2e0b1460c07a2ee2a08eb3e91c9369c137abfb96176824c8c03973fd7552e469",
+      "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8a120267f49948cd158765073d75037ad0f9bf92ef024e8b347941a316d3cff1",
+      "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1ab26ce3b876d5e6bdecf925f39c9366ae3dd1018c2cff4ddbdfffd435a66527",
+      "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0abadc8c8c428853f35b3e06325c6997572ea16a0a7e0125487ba2db0162fd90",
+      "tree": "sha256:d4ee8a7a44af06a5397eaaa14eab8b712941235b6b078edd3aa1e823cddf3df1",
+      "recorded_at": "2026-12-30T09:03:01.696Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-20",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2ebf0a7a96cb1e28dfdac9c5741a36fcfbb7e18f811d26660ca19db82e557d88",
+      "tree": "sha256:1185d2acf8be67b89fa3b10a654f98b78969e2542b585ece54e927eb1795cccf",
+      "recorded_at": "2026-12-30T09:08:01.704Z",
+      "tests": 35,
+      "tests_passed": 35,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-21",
+        "run-5"
+      ]
+    },
+    {
+      "id": "run-21",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "7b4c0501feaedafed2267bc216bfcd1886e6a8da",
+      "mount": "sha256:397140eef3384ef5333814fa873a39bf282fc20c0cfabd89c12f25b24cf151af",
+      "command": "node --test scripts/lib/target-profiles/opencode-plugin.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:572c53b4a03822df70ad0f9e783ee90c16d4fb3039532f566172537753a895a9",
+      "tree": "sha256:1185d2acf8be67b89fa3b10a654f98b78969e2542b585ece54e927eb1795cccf",
+      "recorded_at": "2026-12-30T09:08:01.704Z"
+    },
+    {
+      "id": "run-22",
+      "purpose": "migration-test",
+      "command": "node --test scripts/check.test.js scripts/ci/platform-coverage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4a45d2ecc61168d8bd7d35e17ef53fbce23f524c5ea63db9d58689d9c4a40d9c",
+      "tree": "sha256:1185d2acf8be67b89fa3b10a654f98b78969e2542b585ece54e927eb1795cccf",
+      "recorded_at": "2026-12-30T09:08:12.825Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4da978de0f507b285ad7d6ddc4cae36624bfaba6f1e4c18afcdd10defbdbbbd7",
+      "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "tests": 5981,
+      "tests_passed": 5970,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:256cc16c6dab5705d4f70d2924030270fd913f62f9acab9062f221a8205f3a1a",
+      "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:68fc99ef5a6e024c7c10d24d55f4919042f7a167ee8cd843762788cc69c731ae",
+      "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c1e7bfb1392ce3c38a5d696ddbb9bde6d8ebdc1c34b02b2eb1d37481647f7c6a",
+      "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+      "recorded_at": "2026-12-30T09:10:22.677Z"
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3e37206815df82d71728464c19748d9df7e512c5e5417e2a9341b19527ed255f",
+      "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3f5c5b751a95f1d360c51d52b150bf6caf9b991eeb52444f99f3411a79353a7d",
+      "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ac26b0b56fd7af23a80801885dcb6899a8cacc7c31c2cc3bf31ce7f99c593077",
+      "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:872f70a7c10c6efcd227543d8407f119d4297139adf44159caeab4c317715560",
+      "tree": "sha256:028f433880a6a23592564412f0f4a9ebbb7aabaeadec75aea4c842aea1d8dbc2",
+      "recorded_at": "2026-12-30T09:10:22.677Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:7cce2784d3692be6d54c1f96df32c684ec31a133006884b169eada8d738cdffc",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "baea43fb046db01d28e1cc3a308c3ae9b1cbade5",
+          "candidate_tree": "85e727b48c45ce3078c1e4ac4e0a5ae3af7fae53",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "openspec/specs/generator/spec.md",
+            "scripts/check.js",
+            "scripts/check.test.js",
+            "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+            "scripts/lib/target-profiles/opencode-plugin.js",
+            "scripts/lib/target-profiles/opencode-plugin.test.js"
+          ],
+          "diff_hash": "sha256:907e1edcd38d16c4e29ee4ad0b6531e63164cd80cb2a6fd8a0b22973d3f60705",
+          "paths_digest": "sha256:d2819814fd5802113c74b8378cd8c1939ffd1f66e7022f9a0246ca3364c8c7d2",
+          "authored_lines": 200,
+          "original_changed_lines": 279
+        },
+        "candidate_id": "sha256:0a07b682efe1e1060fb4a5103f197603354a9e3d228e115fd5e0a4c37be1afc9",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/generator/spec.md",
+          "scripts/check.js",
+          "scripts/check.test.js",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+          "scripts/lib/target-profiles/opencode-plugin.js",
+          "scripts/lib/target-profiles/opencode-plugin.test.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "85e727b48c45ce3078c1e4ac4e0a5ae3af7fae53",
+        "original_changed_lines": 279,
+        "authored_lines": 200
+      },
+      "current_candidate_id": "sha256:f80b56b1b20fa2f8ba8f11f613745b2c4f08eafbbe510fd4927d4e75dd4e39b8",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "baea43fb046db01d28e1cc3a308c3ae9b1cbade5",
+        "candidate_tree": "cefda5b3cf6db3eb124c00875d81c176019af429",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/generator/spec.md",
+          "scripts/check.js",
+          "scripts/check.test.js",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+          "scripts/lib/target-profiles/opencode-plugin.js",
+          "scripts/lib/target-profiles/opencode-plugin.test.js"
+        ],
+        "diff_hash": "sha256:0ba431e6acf37257e39cc4e139645222ec0b3920fd80a825a4a747ee1abf5f24",
+        "paths_digest": "sha256:d2819814fd5802113c74b8378cd8c1939ffd1f66e7022f9a0246ca3364c8c7d2",
+        "authored_lines": 200,
+        "original_changed_lines": 279
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-hook-timeout:lens-start:1:0",
+          "result_digest": "sha256:e7f66098c90386e599eba52b4a469b2e887bc026138aa8de5469c0726fe25a76",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/target-profiles/opencode-plugin.js:149-150 acepta una respuesta no vacía de PreToolUse sin veredicto válido. Con estado 0 y stdout `null`, `{}` o un objeto de error, hookVerdict devuelve un valor falsy y blockOrAllow permite continuar en las líneas 197-200 y 393-401. En modo automático, una respuesta ilegible del guard puede dejar pasar la herramienta sin decisión de seguridad, contra ADR 0008 y REQ-hooks-035.",
+                "acceptance_criteria": "En ambos puntos de entrada, una respuesta no vacía con estado 0 que carezca de una decisión PreToolUse válida debe bloquear la llamada con un diagnóstico seguro, también con OSPEC_AUTO_SESSION. Deben conservarse la salida vacía legítima, el aviso automático válido y las decisiones válidas allow, ask y deny. Las pruebas del módulo generado deben demostrar estos casos sin reproducir el contenido inválido en el diagnóstico.",
+                "location": "scripts/lib/target-profiles/opencode-plugin.js:150"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/target-profiles/opencode-plugin.js:127-136 omite result.signal. Si el proceso termina por una señal sin result.error, el guard bloquea correctamente, pero comunica `status null` en vez del motivo disponible. El contrato actualizado exige una denegación con motivo ante fallos del proceso.",
+                "acceptance_criteria": "Con una terminación por señal sin código de error, PreToolUse debe denegar indicando la señal disponible y PostToolUse debe retener las cadenas sin revelar stdout ni stderr. Deben conservarse los diagnósticos específicos de timeout, exceso de salida y ejecutable ausente."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-hook-timeout:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-c83db2bd528d082a",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/target-profiles/opencode-plugin.js:149-150 acepta una respuesta no vacía de PreToolUse sin veredicto válido. Con estado 0 y stdout `null`, `{}` o un objeto de error, hookVerdict devuelve un valor falsy y blockOrAllow permite continuar en las líneas 197-200 y 393-401. En modo automático, una respuesta ilegible del guard puede dejar pasar la herramienta sin decisión de seguridad, contra ADR 0008 y REQ-hooks-035.",
+          "acceptance_criteria": "En ambos puntos de entrada, una respuesta no vacía con estado 0 que carezca de una decisión PreToolUse válida debe bloquear la llamada con un diagnóstico seguro, también con OSPEC_AUTO_SESSION. Deben conservarse la salida vacía legítima, el aviso automático válido y las decisiones válidas allow, ask y deny. Las pruebas del módulo generado deben demostrar estos casos sin reproducir el contenido inválido en el diagnóstico.",
+          "location": "scripts/lib/target-profiles/opencode-plugin.js:150",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-183363617a746ece",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/target-profiles/opencode-plugin.js:127-136 omite result.signal. Si el proceso termina por una señal sin result.error, el guard bloquea correctamente, pero comunica `status null` en vez del motivo disponible. El contrato actualizado exige una denegación con motivo ante fallos del proceso.",
+          "acceptance_criteria": "Con una terminación por señal sin código de error, PreToolUse debe denegar indicando la señal disponible y PostToolUse debe retener las cadenas sin revelar stdout ni stderr. Deben conservarse los diagnósticos específicos de timeout, exceso de salida y ejecutable ausente.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:b0eee7fda9d9493477979dcc497b1c046183d543fe3128288e94f7ea21f0b3d4",
+      "correction_budget": {
+        "limit_lines": 140,
+        "used_lines": 84,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "opencode-hook-timeout:correction-start:1:3",
+          "finding_ids": [
+            "F-c83db2bd528d082a"
+          ],
+          "paths": [
+            "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+            "scripts/lib/target-profiles/opencode-plugin.js",
+            "scripts/lib/target-profiles/opencode-plugin.test.js"
+          ],
+          "base_candidate_id": "sha256:0a07b682efe1e1060fb4a5103f197603354a9e3d228e115fd5e0a4c37be1afc9",
+          "forecast_lines": 84,
+          "record_request_id": "opencode-hook-timeout:correction-record:1:4",
+          "actual_changed_lines": 84,
+          "corrected_candidate_id": "sha256:f80b56b1b20fa2f8ba8f11f613745b2c4f08eafbbe510fd4927d4e75dd4e39b8",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "opencode-hook-timeout:validation:1:5",
+          "request_digest": "sha256:142ac6ffaee5e48e1beea5fa279ad2978086bef45a7cb093c934f90e67aafe20",
+          "outcomes": [
+            {
+              "id": "F-c83db2bd528d082a",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Both entrypoints propagate hookVerdict failures. The generator and golden fixture reject malformed JSON, missing verdicts, incorrect event names and unknown decisions with a fixed diagnostic that excludes stdout.",
+              "Generated-module assertions at opencode-plugin.test.js:362-398 exercise both entrypoints, reject invalid responses during automatic sessions, reject standalone advisories outside automatic sessions and preserve empty output, valid automatic advisories and allow.",
+              "Assertions at opencode-plugin.test.js:247-264,283-309,332-337 preserve native ask, fail-closed ask without native support and hard denial. Both entrypoints retain the shared blockOrAllow behavior.",
+              "Supplied run-20 records 35 passing tests and zero skipped for node --test scripts/lib/target-profiles/opencode-plugin.test.js. Validation was read-only and executed no tests."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(opencode): limitar el tiempo y la salida de los hooks",
+    "body": "Un proceso colgado podía congelar la herramienta y los hooks de sesión podían usar respuestas parciales. Limitar cada ejecución a 4 s y 1 MiB sin shell, denegar ante fallos o decisiones inválidas del guard y retener el texto si falla la censura. Cubrir procesos reales y el reparto de pruebas en Windows."
+  },
+  "closed_at": "2026-12-30T09:12:47.554Z"
+}

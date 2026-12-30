@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Limitar el tiempo y la salida de los hooks de OpenCode sin abrir el guard ni exponer resultados sin censura (opencode-hook-timeout)
+
 ## [2.243.11] - 2026-12-30
 
 ### Changed

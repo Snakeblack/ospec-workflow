@@ -98,6 +98,7 @@ const SERIAL_TESTS = Object.freeze([
   "scripts/configure/codex-marketplace.test.js",
   "scripts/configure/codex-plugin-runtime.test.js",
   "scripts/lib/headless-session.test.js",
+  "scripts/lib/target-profiles/opencode-plugin.test.js",
 ]);
 
 // Added for Windows contention in 020215a7. Keep the canonical order for

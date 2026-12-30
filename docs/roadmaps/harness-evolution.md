@@ -115,7 +115,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · [**E1.145 · Limitar el tiempo y la salida de los hooks de OpenCode**](#e1145--opencode-hook-timeout). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · [**E1.146 · Ejecutar el hook interpretado si falta el binario de OpenCode**](#e1146--opencode-hook-fallback). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 **PR8 resuelta el 2026-12-30.** La revisión mantuvo las pruebas de navegador en serie y la suite del CLI dividida por áreas. Se conservan las variantes de resolución de rutas de cada instalador y los módulos [congelados por el inventario del kernel](../analysis/2026-10-05-inventario-cableado-kernel.md). Las garantías de revisión siguen en [E1.52](#e152--review-frozen-tree) y la compatibilidad con linajes antiguos en E5.7.
 
@@ -134,7 +134,6 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 | Ficha | Prioridad | Etiquetas | OpenCode 2 · Reactivado el 30 de diciembre |
 | --- | --- | --- | --- |
-| [E1.145](#e1145--opencode-hook-timeout) | P1 | `OpenCode` `hooks` | Limitar el tiempo y la salida de los hooks y denegar si no responden. |
 | [E1.146](#e1146--opencode-hook-fallback) | P1 | `OpenCode` `hooks` | Ejecutar el equivalente interpretado si falta el binario de la plataforma. |
 | [E1.147](#e1147--opencode-config-safe-write) | P1 | `OpenCode` `configuración` | Conservar comentarios y aceptar BOM al actualizar la configuración de forma atómica. |
 | [E1.148](#e1148--opencode-auto-windows) | P2 | `OpenCode` `Windows` `auto` | Arrancar la instalación npm y resolver el directorio de configuración una sola vez. |
@@ -393,6 +392,7 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 | `done` | **E1.142** | `design-system-generic-styles` (la lista de «AI Slop Detection» de `design-system` conserva sus siete entradas y suma, una por línea, los patrones genéricos de los modelos actuales: tipografía y paleta por defecto, texto con degradado, emojis como iconos, rejillas de tarjetas iguales, sombras y bordes de acento, fondos decorativos, prueba social inventada y texto de relleno; los ejemplos dejan `/design-system generate --palette`, `audit --url` y `slop-check`, que nada define, por peticiones en lenguaje natural que nombran el modo 1, 2 o 3, y `scripts/design-system.test.js` comprueba las dos cosas; de E4.19, hallazgos P-14 y P-15, detrás de E1.141) | bugfix |
 | `done` | **E1.143** | `opencode-session-start-race` (en OpenCode 2.x, el plugin registra el hook `prompt` de `ctx.session` y, en el primer prompt de cada sesión raíz que ni ese hook ni `session.created` iniciaron en el proceso, corre `session-start` con su `session_id` e inyecta los cambios abiertos como la entrada `ospec-open-changes`; un subagente, una sesión ilegible o un runtime sin entradas de instrucciones no reciben nada por ese camino, y `session.created` ya no repite una sesión iniciada; una sesión reanudada en un proceso nuevo recibe la lista otra vez y la entrada con la misma clave sustituye a la anterior; `validate-opencode.js` exige el hook; verificado en vivo en 2.5.1 con `opencode run --standalone` en frío y al reanudar, sin verificar en vivo en Windows; de la auditoría de paridad, hallazgo O-1) | bugfix |
 | `done` | **E1.144** | `opencode-agent-permissions-v2` (permisos por agente, acceso del orquestador al CLI y nombres de herramientas de OpenCode 2, verificados en Linux con 2.6.4 y con pruebas portables para Windows) | bugfix |
+| `done` | **E1.145** | `opencode-hook-timeout` (4 s y 1 MiB por hook, denegación previa y retención de salida si falla la censura, con pruebas portables de procesos colgados) | bugfix |
 | `done` | **E1.156** | `model-vocabulary-as-data` (el vocabulario de cada host vive en una entrada de `scripts/lib/model-vocabulary.js`, que viaja en el runtime: niveles de effort, alias conocidos, forma de alias y la orden que lista sus modelos; los niveles de `ospec auto` salen de ahí, y Codex suma `max` y `ultra`, que su referencia ya nombra; ningún validador lleva una lista de nombres: el mapa del usuario solo exige una línea de 1 a 200 caracteres, y en Antigravity un valor con forma de alias se escribe, también uno nuevo, y un ID concreto omite `model` y el agente usa el de la sesión; el instalador de OpenCode consulta `opencode models` y omite con aviso el modelo que no lista; `ospec doctor` gana la comprobación `models`, que avisa con `npm run setup:<target> -- --model <tier>=<nuevo>` de un modelo que `opencode models` ya no lista o de un nombre de Antigravity fuera de sus alias, y solo informa en los hosts que no listan; la sección 9 de `docs/target-capabilities.md` da el caso de cada target; ADR 0017 amplía E4.12; REQ-generator-029, REQ-install-020, REQ-idd-019 y REQ-idd-031) | feature |
 | `done` | **E1.157** | `auto-turn-idle-cap` (un turno de `ospec auto` se corta cuando su transcripción lleva un rato sin crecer, no a los 60 minutos fijos, con un tope duro alto de último recurso, y un turno cortado que avanzó el cambio o el árbol no cuenta como error del host; detrás de E1.82 y delante de la superficie de edición de E4.13) | feature |
 | `done` | **E1.158** | `gate-dialog-options` (cada pregunta de `open-facts` y `user-decision` nace con sus opciones, de 2 a 4, la recomendada primero y cada una con su porqué; el chat, el diálogo de `ospec-workflow-mod` y `ospec auto` leen las mismas; el diálogo pregunta sin la frase fija en inglés del CLI, con los botones en el idioma de la sesión, y un sí o un no sueltos no resuelven una pregunta con opciones; sustituye a `ospec record recommendation`; detrás de E1.157) | feature |
@@ -2609,18 +2609,10 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.145 — `opencode-hook-timeout`
 
-- **Origen:** O-8 y O-9. El plugin lanza `ospec-hooks` con `spawnSync` sin `timeout`, `windowsHide` ni `maxBuffer` (`opencode-plugin.js:94-110`), y el último recurso del PATH solo prueba `ospec-hooks.exe` (`:62-74`).
-- **Alcance:**
-  - Un tiempo límite en cada llamada.
-  - `windowsHide` y `maxBuffer`.
-  - Un `pre-tool-use` que no responde a tiempo deniega con un motivo claro en vez de congelar la herramienta.
-  - Los demás hooks no bloquean.
-- **Hechos abiertos:**
-  - Los valores del tiempo límite; el lanzador de Claude usa uno en el hijo y otro en el host.
-  - Qué hace un `ospec-hooks.cmd` en el PATH: rechazarlo con un mensaje que diga cómo arreglarlo, o lanzarlo de otra forma.
-- **Hecho cuando:**
-  - Con un binario simulado que no responde, `pre-tool-use` deniega al agotar el tiempo y `post-tool-use` deja pasar.
-  - Esos tests corren también en los shards de Windows.
+- **Origen:** O-8 y O-9. El plugin ya ocultaba la consola, pero podía esperar indefinidamente al binario.
+- **Decisión:** cada llamada a `ospec-hooks` tiene 4 s y 1 MiB de salida. Se conserva `windowsHide` y se ejecuta sin shell. Si Windows no encuentra el ejecutable, el diagnóstico indica dónde instalar `ospec-hooks.exe` y por qué un `.cmd` no sirve.
+- **Ante un fallo:** `pre-tool-use` deniega con el motivo. `post-tool-use` retiene el texto sin bloquear. `session-start` y `stop` descartan cualquier respuesta parcial.
+- **Pruebas:** proceso colgado y exceso de salida en Linux. Las pruebas se ejecutan en serie dentro de la matriz de Windows. Véase la [evidencia por entorno](../target-capabilities.md).
 - **Depende de:** E1.144.
 
 ### E1.146 — `opencode-hook-fallback`
