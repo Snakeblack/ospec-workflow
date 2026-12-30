@@ -9,6 +9,19 @@ const { pathToFileURL } = require("node:url");
 
 const { PLUGIN_SOURCE } = require("./opencode-plugin.js");
 
+test("the emitted plugin matches the LF golden when embedded functions use CRLF", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-plugin-crlf-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const config = fs.readFileSync(require.resolve("../opencode-config.js"), "utf8");
+  fs.writeFileSync(path.join(dir, "opencode-config.js"), config.replace(/\r?\n/g, "\r\n"));
+  const generator = path.join(dir, "target-profiles", "opencode-plugin.js");
+  fs.mkdirSync(path.dirname(generator));
+  fs.copyFileSync(require.resolve("./opencode-plugin.js"), generator);
+
+  const golden = path.join(__dirname, "../../configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js");
+  assert.equal(require(generator).PLUGIN_SOURCE, fs.readFileSync(golden, "utf8"));
+});
+
 function extractResolveBinary() {
   const { opencodeHook } = require("../opencode-config.js");
   return ({ here, extension, exists }) => opencodeHook(here, "pre-tool-use", extension, path.win32, exists);
