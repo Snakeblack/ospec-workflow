@@ -147,6 +147,15 @@ test("does not rewrite a cache whose fingerprint is unchanged", async (t) => {
   assert.equal(await fs.readFile(cachePath, "utf8"), originalCache);
 });
 
+test("OpenCode's Node fallback uses the installed project skills", async (t) => {
+  const { pluginRoot, workspace } = await createFixture(t);
+  const local = path.join(pluginRoot, ".opencode");
+  await fs.mkdir(local);
+  await fs.rename(path.join(pluginRoot, "skills"), path.join(local, "skills"));
+  const result = await runSessionStart({ input: { cwd: workspace, plugin_root: local }, pluginRoot });
+  assert.equal(result.registry.status, "generated");
+});
+
 test("installed Codex runtime in a custom home discovers the shared user skills", async (t) => {
   const { pluginRoot, root, workspace } = await createFixture(t);
   const homeDir = path.join(root, "home");

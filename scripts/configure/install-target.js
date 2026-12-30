@@ -132,7 +132,7 @@ function ensureRuntimeBinary(sourceDir, deps = {}) {
 }
 
 // Where copyBinaryToTree puts the binary in a target's tree, POSIX-relative:
-//   opencode   -> release/dist/ospec-hooks[.exe]  (plugin resolveBinary priority 1)
+//   opencode   -> release/dist/ospec-hooks[.exe]  (local plugin runtime)
 //   everything -> scripts/hooks/ospec-hooks[.exe]  (CLAUDE_PLUGIN_ROOT-relative shell hook)
 function treeBinaryPath(target, ext = hostBinarySuffix().ext) {
   return target === "opencode" ? `release/dist/ospec-hooks${ext}` : `scripts/hooks/ospec-hooks${ext}`;
@@ -140,11 +140,9 @@ function treeBinaryPath(target, ext = hostBinarySuffix().ext) {
 
 // Copy the platform-appropriate ospec-hooks binary into the generated output
 // tree. For claude/vscode/github-copilot the binary lands in scripts/hooks/;
-// for opencode it lands in release/dist/ (where the plugin's resolveBinary()
+// for opencode it lands in release/dist/ (where the plugin
 // looks first). If the source binary is absent (pre-CI dev environment),
-// attempt automatic compilation with local Go or print a warning / fail. A
-// stale one that cannot be rebuilt stays out of every tree but OpenCode's,
-// whose plugin runs nothing but the binary; ensureRuntimeBinary warns.
+// attempt local compilation. OpenCode and Copilot have local Node hooks.
 function copyBinaryToTree(outDir, target, sourceDir, deps = {}) {
   const fsImpl = deps.fs || fs;
   const stdout = deps.stdout || process.stdout;
@@ -152,9 +150,13 @@ function copyBinaryToTree(outDir, target, sourceDir, deps = {}) {
   const required = Boolean(deps.required);
   const { os: goos, arch, ext } = hostBinarySuffix();
   const sourceBin = path.join(sourceDir, "release", "dist", `ospec-hooks-${goos}-${arch}${ext}`);
-  const srcBin = ensureRuntimeBinary(sourceDir, { ...deps, allowStale: target === "opencode" });
+  const srcBin = ensureRuntimeBinary(sourceDir, { ...deps, allowStale: false });
 
   if (!srcBin) {
+    const previous = path.join(outDir, treeBinaryPath(target, ext));
+    if (target === "opencode" && fsImpl.existsSync(previous) && repoFileExists(outDir, treeBinaryPath(target, ext), fsImpl)) {
+      fsImpl.unlinkSync(previous);
+    }
     if (fsImpl.existsSync(sourceBin)) {
       return;
     }
@@ -162,7 +164,7 @@ function copyBinaryToTree(outDir, target, sourceDir, deps = {}) {
       throw new Error(`no se encontró el binario ospec-hooks, obligatorio para este target, en ${sourceBin}. Ejecuta 'npm run build:hooks' (o el build de CI build-hooks.yml) y reintenta.`);
     }
     stderr.write(
-      `aviso: no se encontró el binario ospec-hooks en ${sourceBin}; se omite la copia.\n` +
+      `aviso: no se encontró el binario ospec-hooks en ${sourceBin}; se omite la copia.${target === "opencode" ? " Los hooks usan Node." : ""}\n` +
         "  Ejecuta 'npm run build:hooks' (o el build de CI build-hooks.yml) y reintenta.\n",
     );
     return;
@@ -182,7 +184,7 @@ function copyBinaryToTree(outDir, target, sourceDir, deps = {}) {
       stdout.write(`  + ospec-hooks${ext} -> ${path.relative(outDir, dest)}\n`);
       return true;
     } catch (err) {
-      if (required) {
+      if (required || target === "opencode") {
         throw err;
       }
       stderr.write(`aviso: no se pudo copiar ospec-hooks a ${dest}: ${err.message}. Se continúa.\n`);
@@ -489,7 +491,7 @@ function repoPlan({ summary, binary, receipt, sourceDir, outDir, destDir, args, 
     .map(entry => toPosix(path.relative(outDir, path.join(entry.parentPath, entry.name)))));
   const executable = treeBinaryPath(args.target);
   if (binary) generated.add(executable);
-  const shadows = args.target === "opencode" ? [".opencode/" + executable]
+  const shadows = args.target === "opencode" ? [".opencode/" + executable, ".opencode/scripts/ospec.js"]
     : require("../hooks/ospec-hooks-launch.js").binaryCandidates("scripts/hooks").slice(0, 2).map(toPosix);
   for (const file of shadows) {
     if (repoFileExists(destDir, file, fsImpl)) throw new Error("Ejecutable ajeno: " + file);
@@ -497,10 +499,28 @@ function repoPlan({ summary, binary, receipt, sourceDir, outDir, destDir, args, 
   const entries = [];
   const removals = [];
   const configName = args.target === "opencode" ? "opencode.json" : ".mcp.json";
+  let dependencies = new Set();
+  if (args.target === "opencode" && (generated.has(".opencode/plugins/ospec.js") || generated.has("scripts/hooks/pre-tool-use.js"))) {
+    dependencies = require("../lib/opencode-config.js").hookFiles(outDir, fsImpl, generated);
+    // Keep the installed CommonJS modules local to their own scopes in ESM repositories.
+    if (repoFileExists(destDir, "package.json", fsImpl) &&
+        JSON.parse(fsImpl.readFileSync(path.join(destDir, "package.json"), "utf8")).type === "module") {
+      for (const dir of ["scripts/hooks", "scripts/lib"]) {
+        const name = dir + "/package.json";
+        const file = path.join(outDir, name);
+        const body = '{"type":"commonjs"}\n';
+        if (repoFileExists(outDir, name, fsImpl)) {
+          if (fsImpl.readFileSync(file, "utf8") !== body) throw new Error("Archivo ajeno: " + name);
+        } else fsImpl.writeFileSync(file, body, { flag: "wx" });
+        generated.add(name);
+        dependencies.add(name);
+      }
+    }
+  }
   function intact(file) {
     const expected = previous?.hashes[file];
     if (typeof expected === "string" && expected === receipt?.[file] && expected === digest(path.join(destDir, file), fsImpl)) return true;
-    if (file === executable || file.startsWith("scripts/hooks/") || file.startsWith(".opencode/plugins/")) {
+    if (dependencies.has(file) || file === executable || file.startsWith("scripts/hooks/") || file.startsWith(".opencode/plugins/")) {
       throw new Error("Runtime ajeno o modificado: " + file);
     }
     stderr.write(`aviso: se conserva ${file} por ser ajeno o haber cambiado.\n`);
@@ -627,14 +647,9 @@ function main(argv, deps = {}) {
     return;
   }
 
-  // Copy the platform binary into the generated tree before syncing. Copilot's
-  // hooks fall back to Node, so for it this is best-effort: an absent binary
-  // (pre-CI dev) only warns. OpenCode's plugin runs nothing but the binary:
-  // without it every tool is blocked and no turn end is counted (E1.49), so an
-  // install requires it, as the global one does; a dry run only warns.
   let binary;
   try {
-    binary = copyBinaryToTree(outDir, args.target, sourceDir, { ...deps, required: args.target === "opencode" && !args.dryRun });
+    binary = copyBinaryToTree(outDir, args.target, sourceDir, { ...deps, required: false });
   } catch (error) {
     stderr.write(`\n${error.message}\nnothing synced\n`);
     exitCodeTarget.exitCode = 2;

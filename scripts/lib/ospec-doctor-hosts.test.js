@@ -89,6 +89,11 @@ function install(home, target, { version = "2.0.0", runtime = true, shim = runti
   if (target === "opencode") write(path.join(root, "opencode.json"), { $schema: "https://opencode.ai/config.json" });
   if (target === "antigravity") write(path.join(root, ".antigravity-plugin", "plugin.json"), { name: "ospec-workflow", version });
   if (hooks) write(path.join(root, layout.hooks), "{}\n");
+  if (hooks && target === "opencode") {
+    const file = "release/dist/ospec-hooks";
+    write(path.join(root, file), "native");
+    write(require("./opencode-config.js").nativeReceipt(root, fs, home), { [file]: crypto.createHash("sha256").update("native").digest("hex") });
+  }
   write(path.join(root, "agents", target === "codex" ? "review-trust.toml" : "review-trust.md"), "reviewer\n");
   if (sdd) write(path.join(root, layout.sdd), "phase\n");
   if (skill !== null) write(path.join(skills, "idd", "SKILL.md"), skill);
@@ -132,6 +137,47 @@ function assertActionable(check, label) {
 
 test("the doctor covers all seven hosts", () => {
   assert.deepEqual([...DOCTOR_TARGETS].sort(), ["antigravity", "claude", "codex", "cursor", "github-copilot", "opencode", "vscode"]);
+});
+
+test("OpenCode reports a complete Node fallback and flags missing hooks", async (t) => {
+  const env = setup(t);
+  const root = install(env.home, "opencode");
+  write(path.join(root, "plugins/ospec.js"), require("./target-profiles/opencode-plugin.js").PLUGIN_SOURCE);
+  const check = async () => find(await doctor(env, { platform: "win32" }), "opencode", "opencode-fallback");
+  assert.equal((await check()).status, "error");
+  const restore = hook => write(path.join(root, "scripts/hooks", hook + ".js"),
+    fs.readFileSync(path.join(__dirname, "../hooks", hook + ".js"), "utf8"));
+  // Stage only the runtime directories. The checkout manifests below are synthetic.
+  for (const dir of ["scripts/hooks", "scripts/lib", "schemas"]) {
+    fs.cpSync(path.join(__dirname, "../..", dir), path.join(root, dir), { recursive: true });
+  }
+  for (const file of ["scripts/lib/auto-permission.js", "scripts/hooks/lib/secret-redact.js"]) {
+    fs.unlinkSync(path.join(root, file));
+    assert.ok((await check()).cause.includes(file));
+    fs.copyFileSync(path.join(__dirname, "../..", file), path.join(root, file));
+  }
+  fs.copyFileSync(path.join(root, "scripts/hooks/post-tool-use.js"), path.join(root, "scripts/hooks/pre-tool-use.js"));
+  assert.equal((await check()).status, "error");
+  restore("pre-tool-use");
+  assert.equal((await check()).status, "info");
+  fs.appendFileSync(path.join(root, "scripts/hooks/post-tool-use.js"), "\n// changed\n");
+  assert.equal((await check()).status, "error");
+  restore("post-tool-use");
+  const open = fs.openSync;
+  const denied = t.mock.method(fs, "openSync", (file, ...args) => {
+    if (file === path.join(root, "scripts/hooks/stop.js")) throw Object.assign(new Error("denied"), { code: "EACCES" });
+    return open(file, ...args);
+  });
+  assert.equal((await check()).status, "error");
+  denied.mock.restore();
+  assert.equal((await check()).status, "info");
+  write(path.join(root, "scripts/hooks/pre-tool-use.js"), "");
+  assert.equal((await check()).status, "error");
+  write(path.join(root, "scripts/hooks/pre-tool-use.js"), '#!/usr/bin/env node\n\n"use strict";\n');
+  assert.equal((await check()).status, "error");
+  restore("pre-tool-use");
+  write(path.join(root, "plugins/ospec.js"), "x".repeat(1024 * 1024 + 1));
+  assert.equal((await check()).status, "error");
 });
 
 test("a healthy installation of each manifest host passes every host check", async (t) => {
@@ -372,6 +418,9 @@ test("a project OpenCode plugin shadowed by the global one is always a warning",
   fs.copyFileSync(path.join(repo.root, ".opencode", "plugins", "ospec.js"), path.join(globalRoot, "plugins", "ospec.js"));
   const shadowed = find(await doctor(repo), "project", "opencode-plugin");
   assert.equal(shadowed.status, "warn", "identical files still run the global runtime");
+  assert.equal(find(await doctor(repo), "project", "opencode-fallback").status, "error");
+  write(path.join(globalRoot, "release/dist/ospec-hooks"), "changed");
+  assert.match(find(await doctor(repo), "opencode", "opencode-fallback").cause, /Unverified native/);
   assertActionable(shadowed, "opencode plugin");
   assert.ok(shadowed.cause.includes(path.join(globalRoot, "plugins", "ospec.js")));
   assert.match(shadowed.cause, /2\.130\.0/);
@@ -380,6 +429,17 @@ test("a project OpenCode plugin shadowed by the global one is always a warning",
   const elsewhere = setup(t);
   install(elsewhere.home, "opencode");
   assert.equal(find(await doctor(elsewhere), "project", "opencode-plugin"), undefined, "a global install alone is not a project concern");
+});
+
+test("doctor checks the runtime behind a linked OpenCode plugin", async t => {
+  const env = setup(t), root = install(env.home, "opencode");
+  const link = path.join(root, "plugins"), target = path.join(env.root, "plugins");
+  fs.renameSync(link, target);
+  fs.symlinkSync(target, link, process.platform === "win32" ? "junction" : "dir");
+  write(path.join(env.root, "release/dist/ospec-hooks"), "untrusted");
+  const check = find(await doctor(env), "opencode", "opencode-fallback");
+  assert.equal(check.status, "error");
+  assert.ok(check.cause.includes(fs.realpathSync(env.root)));
 });
 
 test("a repository Codex install without the IDD protocol is a warning, unless the global install provides it", async (t) => {

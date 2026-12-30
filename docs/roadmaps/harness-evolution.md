@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.243.13, 2026-12-30.
+> **Versión de referencia:** v2.243.14, 2026-12-30.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,7 +115,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · [**E1.146 · Ejecutar el hook interpretado si falta el binario de OpenCode**](#e1146--opencode-hook-fallback). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · [**E1.147 · Actualizar la configuración de OpenCode de forma segura**](#e1147--opencode-config-safe-write). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 **PR8 resuelta el 2026-12-30.** La revisión mantuvo las pruebas de navegador en serie y la suite del CLI dividida por áreas. Se conservan las variantes de resolución de rutas de cada instalador y los módulos [congelados por el inventario del kernel](../analysis/2026-10-05-inventario-cableado-kernel.md). Las garantías de revisión siguen en [E1.52](#e152--review-frozen-tree) y la compatibilidad con linajes antiguos en E5.7.
 
@@ -134,7 +134,6 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 | Ficha | Prioridad | Etiquetas | OpenCode 2 · Reactivado el 30 de diciembre |
 | --- | --- | --- | --- |
-| [E1.146](#e1146--opencode-hook-fallback) | P1 | `OpenCode` `hooks` | Ejecutar el equivalente interpretado si falta el binario de la plataforma. |
 | [E1.147](#e1147--opencode-config-safe-write) | P1 | `OpenCode` `configuración` | Conservar comentarios y aceptar BOM al actualizar la configuración de forma atómica. |
 | [E1.148](#e1148--opencode-auto-windows) | P2 | `OpenCode` `Windows` `auto` | Arrancar la instalación npm y resolver el directorio de configuración una sola vez. |
 | [E1.149](#e1149--opencode-doctor) | P2 | `OpenCode` `diagnóstico` | Verificar versión, copias, binario y respuesta ante una orden crítica. |
@@ -392,6 +391,7 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 | `done` | **E1.142** | `design-system-generic-styles` (la lista de «AI Slop Detection» de `design-system` conserva sus siete entradas y suma, una por línea, los patrones genéricos de los modelos actuales: tipografía y paleta por defecto, texto con degradado, emojis como iconos, rejillas de tarjetas iguales, sombras y bordes de acento, fondos decorativos, prueba social inventada y texto de relleno; los ejemplos dejan `/design-system generate --palette`, `audit --url` y `slop-check`, que nada define, por peticiones en lenguaje natural que nombran el modo 1, 2 o 3, y `scripts/design-system.test.js` comprueba las dos cosas; de E4.19, hallazgos P-14 y P-15, detrás de E1.141) | bugfix |
 | `done` | **E1.143** | `opencode-session-start-race` (en OpenCode 2.x, el plugin registra el hook `prompt` de `ctx.session` y, en el primer prompt de cada sesión raíz que ni ese hook ni `session.created` iniciaron en el proceso, corre `session-start` con su `session_id` e inyecta los cambios abiertos como la entrada `ospec-open-changes`; un subagente, una sesión ilegible o un runtime sin entradas de instrucciones no reciben nada por ese camino, y `session.created` ya no repite una sesión iniciada; una sesión reanudada en un proceso nuevo recibe la lista otra vez y la entrada con la misma clave sustituye a la anterior; `validate-opencode.js` exige el hook; verificado en vivo en 2.5.1 con `opencode run --standalone` en frío y al reanudar, sin verificar en vivo en Windows; de la auditoría de paridad, hallazgo O-1) | bugfix |
 | `done` | **E1.144** | `opencode-agent-permissions-v2` (permisos por agente, acceso del orquestador al CLI y nombres de herramientas de OpenCode 2, verificados en Linux con 2.6.4 y con pruebas portables para Windows) | bugfix |
+| `done` | **E1.146** | `opencode-hook-fallback` (hooks locales con Node, sonda de auto y empaquetado ARM64 para Linux y Windows) | bugfix |
 | `done` | **E1.145** | `opencode-hook-timeout` (4 s y 1 MiB por hook, denegación previa y retención de salida si falla la censura, con pruebas portables de procesos colgados) | bugfix |
 | `done` | **E1.156** | `model-vocabulary-as-data` (el vocabulario de cada host vive en una entrada de `scripts/lib/model-vocabulary.js`, que viaja en el runtime: niveles de effort, alias conocidos, forma de alias y la orden que lista sus modelos; los niveles de `ospec auto` salen de ahí, y Codex suma `max` y `ultra`, que su referencia ya nombra; ningún validador lleva una lista de nombres: el mapa del usuario solo exige una línea de 1 a 200 caracteres, y en Antigravity un valor con forma de alias se escribe, también uno nuevo, y un ID concreto omite `model` y el agente usa el de la sesión; el instalador de OpenCode consulta `opencode models` y omite con aviso el modelo que no lista; `ospec doctor` gana la comprobación `models`, que avisa con `npm run setup:<target> -- --model <tier>=<nuevo>` de un modelo que `opencode models` ya no lista o de un nombre de Antigravity fuera de sus alias, y solo informa en los hosts que no listan; la sección 9 de `docs/target-capabilities.md` da el caso de cada target; ADR 0017 amplía E4.12; REQ-generator-029, REQ-install-020, REQ-idd-019 y REQ-idd-031) | feature |
 | `done` | **E1.157** | `auto-turn-idle-cap` (un turno de `ospec auto` se corta cuando su transcripción lleva un rato sin crecer, no a los 60 minutos fijos, con un tope duro alto de último recurso, y un turno cortado que avanzó el cambio o el árbol no cuenta como error del host; detrás de E1.82 y delante de la superficie de edición de E4.13) | feature |
@@ -2617,21 +2617,9 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.146 — `opencode-hook-fallback`
 
-- **Origen:** O-10. Sin el binario de la plataforma, el instalador de OpenCode falla (`scripts/configure/install-target.js:148-163`), y en un clon sin Go no hay binario. Además, la release no compila Windows ARM64 ni Linux ARM64 (`.github/workflows/publish-marketplace.yml:73`).
-  - [ADR 0010](../architecture/decisions/0010-runtime-autocontenido.md) pide que, sin binario, corra el hook interpretado equivalente, y el lanzador de Claude lo hace (REQ-hooks-031).
-  - Descargar el binario al instalar iría contra ese ADR.
-- **Alcance:**
-  - Sin binario para la plataforma, el plugin corre el hook interpretado de `scripts/hooks/`, que ya se instala, con la misma política que el binario.
-  - El instalador avisa, pero no falla.
-  - La release compila también Windows ARM64 y Linux ARM64.
-- **Hechos abiertos:**
-  - Lanzar el hook interpretado con Node, que hace falta en la máquina, o cargarlo dentro del proceso del plugin.
-  - Si el instalador sigue exigiendo el binario cuando hay Go.
-  - Cómo informa `ospec doctor` de que se usa el respaldo.
-- **Hecho cuando:**
-  - En un runner sin Go, en Linux y en Windows, `setup:opencode` instala y el guard deniega una orden crítica con el hook interpretado.
-  - La paridad entre el binario y el respaldo sigue en verde (`scripts/hooks/parity-contract.test.js`).
-  - La release publica los binarios ARM64.
+- **Origen:** O-10. Las instalaciones sin Go fallaban y el plugin podía ejecutar un binario ajeno desde `PATH`.
+- **Decisión:** si no se puede obtener un binario local vigente, ambos instaladores avisan e instalan los scripts. Node ejecuta cada hook en un proceso hijo con los límites de E1.145. El guard falla cerrado y la sonda de auto exige una denegación con petición registrada en cada copia.
+- **Distribución:** las matrices de compilación y publicación incluyen Linux y Windows ARM64. Véase la [evidencia por entorno](../target-capabilities.md).
 - **Depende de:** E1.145.
 
 ### E1.147 — `opencode-config-safe-write`

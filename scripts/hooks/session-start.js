@@ -114,6 +114,8 @@ async function runSessionStart({
   gitRunner = undefined,
   env = process.env,
 } = {}) {
+  // OpenCode installs project skills beside plugins/, one level below scripts' root.
+  if (input?.plugin_root === path.join(pluginRoot, ".opencode")) pluginRoot = input.plugin_root;
   const workspace = resolveWorkspace(input, fallbackCwd);
   // E1.51: an IDD project needs no openspec/config.yaml, so the open changes
   // are read before the ospec detection.

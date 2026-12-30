@@ -141,7 +141,7 @@ test("renderSharedDir refuses an empty value or one that still holds the marker"
 
 function stageRealSource(t) {
   const sourceDir = path.join(tmpDir(t, "ospec-shared-src-"), "source");
-  for (const rel of ["agents", "bin", "commands", "rules", "skills", "hooks", "scripts/hooks", "scripts/lib"]) {
+  for (const rel of ["agents", "bin", "commands", "rules", "skills", "hooks", "schemas", "scripts/hooks", "scripts/lib"]) {
     fs.cpSync(path.join(ROOT, rel), path.join(sourceDir, rel), { recursive: true });
   }
   for (const name of fs.readdirSync(path.join(ROOT, "scripts"))) {

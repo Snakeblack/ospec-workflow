@@ -5079,9 +5079,9 @@ directory OpenCode loads plugins from (the user's `opencode` directory under
 repository's `.opencode`) holds ospec's plugin, `ospec.js` in `plugin/` or
 `plugins/` read only as a regular file, when one of those copies is not the
 plugin ospec generates for OpenCode 2.x (its `setup` entry point and its
-`execute.before` hook), when one has no `ospec-hooks` binary of its own, found as the plugin finds it from the copy's
-path and from its real path, without the plugin's fallback to the `PATH`, or
-when one of those binaries, run as the plugin runs it with a critical command
+`execute.before` hook and local resolver), when a copy lacks its own guard
+(binary or local Node script) from its path or its real path, or
+when one of those guards, run as the plugin runs it with a critical command
 of a marked turn in a temporary directory, does not deny it and leave its
 request: OpenCode 2.0.32 applies a single copy, the user's when there is one,
 so every copy must stop it. On Antigravity, `host-guard` MUST refuse `start`
@@ -5538,7 +5538,7 @@ exit 0 only when the run is `done`.
   OpenCode, with no run written
 - AND once that copy denies the call and leaves its request, a copy in the
   repository's `.opencode/plugins/` that answers it with an `ask`, that has
-  no `ospec-hooks` of its own while one that denies is on the `PATH`, or whose
+  no local guard while a binary that denies is on the `PATH`, or whose
   `ospec.js` lacks OpenCode 2.x's `setup` entry point, MUST still refuse the
   run
 
