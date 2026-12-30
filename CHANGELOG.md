@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.14] - 2026-12-30
+
 ### Fixed
-- Ejecutar los hooks locales de OpenCode sin binario propio y empaquetar Windows y Linux ARM64 (opencode-hook-fallback)
+- OpenCode ejecuta los cuatro hooks locales con Node cuando falta un binario vigente, tanto en el proyecto como en la instalación global. Conserva los límites de tiempo y salida y bloquea la acción si falla la comprobación previa (opencode-hook-fallback).
+- El plugin y el modo automático verifican la huella del binario con un registro externo al proyecto. El diagnóstico revisa también las copias duplicadas y enlazadas. Tras mover una instalación nativa o perder el registro, hay que reinstalar desde una fuente de confianza.
+- La instalación global conserva una copia de un `models.yaml` ajeno antes de reemplazarlo. El empaquetado incluye los binarios ARM64 de Windows y Linux.
+
+**Verificación directa**: `node scripts/check.js` (5984 tests pasando, 0 fallos y 11 omitidos). Comprobaciones de arquitectura y revisión de confianza superadas. Pruebas aisladas en Linux con Node y Bun, con y sin binario.
 
 ## [2.243.13] - 2026-12-30
 
