@@ -9,6 +9,7 @@
 // `context.memoryCheck`, with `context.parseJsonc` for VS Code's settings.
 
 const fs = require("node:fs");
+const { enabledBundle } = require("./codex-config.js");
 const os = require("node:os");
 const path = require("node:path");
 const { BROKEN_GLOBAL_INSTRUCTIONS_GLOB, opencodeConfigDir } = require("./opencode-config.js");
@@ -147,6 +148,16 @@ function detectManifestHost(target, context) {
     manifestFile = path.join(root, MANIFEST);
     text = readText(manifestFile);
     layout = "legacy";
+  }
+  if (text === null && target === "codex" && !fs.existsSync(manifestFile)) {
+    const bundle = enabledBundle(fs, path.join(root, "config.toml"), "ospec-workflow", "ospec-tools");
+    if (!bundle || bundle.manifest.hooks !== "./hooks/hooks.json") return null;
+    return {
+      ...bundle, target, layout: "plugin",
+      skills: path.join(bundle.root, "skills"),
+      agents: path.join(bundle.root, "agents"),
+      spec: { runtime: "scripts/ospec.js", router: { file: "AGENTS.md" }, hooks: "hooks/hooks.json" },
+    };
   }
   if (text === null) return null;
   let manifest = null;

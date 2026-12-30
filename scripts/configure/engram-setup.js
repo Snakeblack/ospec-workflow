@@ -615,7 +615,7 @@ function runEngramStep({
     const spec = targetSpec(target);
     const enabled = !(Array.isArray(argv) && argv.includes("--no-engram"));
     const probe = () => detectEngram({ target, spawn, hostBin: hostBin || claudeBin, fs: fsImpl, homedir, env, platform, timeoutMs, includeDoctor: false });
-    const detection = probe();
+    let detection = probe();
     if (enabled) updateNoticeStep({ binary: detection.binary, spawn, fs: fsImpl, env, homedir, stdout, detail });
 
     const plan = planEngramActions(detection, { enabled, homedir });
@@ -633,20 +633,30 @@ function runEngramStep({
         stdout.write(`  - ${describe(action)}: ok\n`);
       }
       // Confirm every piece actually landed (mem_* tools + memory protocol).
-      const after = probe();
-      configured = isConfigured(after);
+      detection = probe();
+      configured = isConfigured(detection);
       if (configured && target === "codex") {
-        stdout.write(guidance(spec, after, enabled));
+        stdout.write(guidance(spec, detection, enabled));
       } else if (configured) {
         stdout.write(`  - Engram configurado para ${spec.label}. Reinicia ${spec.label} para cargar las herramientas mem_*.\n`);
       } else {
         stderr.write(
-          `aviso: Engram sigue incompleto para ${spec.label} (falta: ${missingPieces(spec, after).join(", ") || "estado ilegible"}).\n` +
+          `aviso: Engram sigue incompleto para ${spec.label} (falta: ${missingPieces(spec, detection).join(", ") || "estado ilegible"}).\n` +
             `  Ejecuta ${manualFix(spec)} a mano y revisa su salida. Engram es opcional.\n`,
         );
       }
     }
 
+    if (enabled && configured && detection.hookRisks?.length) {
+      const risks = {
+        prompt: "UserPromptSubmit puede agotar sus 2 s al arrancar PowerShell.",
+        end: "SessionEnd puede superar el máximo de 3 s al abrir otro PowerShell.",
+        pin: "El lanzador de Engram busca la ruta del ejecutable en la primera línea de config.toml. Revisa la ruta antes de ejecutar engram setup codex.",
+        unreadable: "No se han podido leer los hooks de Engram para Windows.",
+      };
+      for (const key of detection.hookRisks) stderr.write("aviso: Engram en Windows. " + risks[key] + "\n");
+      stderr.write("Revisa los comandos de Engram y su confianza en /hooks. Puedes continuar sin memoria opcional.\n");
+    }
     if (enabled && target === "cursor") {
       projectCursorMemoryRule({ fs: fsImpl, homedir, stdout, stderr });
     }

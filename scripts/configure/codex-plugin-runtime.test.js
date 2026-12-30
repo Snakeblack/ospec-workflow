@@ -21,6 +21,9 @@ test("SessionStart adds defaults through a single event and names the bundled ex
   assert.doesNotMatch(text, /control/);
   assert.match(text, /host-approved execution before dispatch/);
   assert.match(text, /no review evidence/);
+  assert.match(text, /only an optional Engram memory hook fails.*continue from repository state without memory/);
+  assert.match(text, /Skip memory writes without confirmed session identity/);
+  assert.match(text, /Never infer the source from a timeout alone or bypass a guard/);
   assert.match(text, /ospec-agent ROLE --model MODEL --effort EFFORT/);
   assert.match(text, /ospec-agent --models/);
   assert.match(text, /codex debug models/);

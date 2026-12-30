@@ -590,6 +590,30 @@ function resolveCodexBin({ spawn, env, platform, execPath }) {
   return null;
 }
 
+function codexMemoryIssues(detection) {
+  const issues = [];
+  if (detection.doctor === "timeout") {
+    issues.push({ cause: "Engram store diagnostic timed out", action: "Run engram doctor separately. This does not identify a failed hook." });
+  }
+  if (detection.lifecycle === "unknown") {
+    const probes = detection.lifecycleChecks.filter(c => c.state === "unknown").map(c => c.action + " (" + c.reason + ")");
+    issues.push({ cause: "Unverified Engram hooks: " + probes.join(", "), action: "Check Engram and review /hooks in Codex." });
+  }
+  const causes = {
+    prompt: "UserPromptSubmit can exceed 2 s starting PowerShell",
+    end: "SessionEnd can exceed the 3 s cap starting another PowerShell",
+    pin: "Engram's Windows executable marker is not on the first line of config.toml",
+    unreadable: "Cannot read Engram's Windows hooks",
+  };
+  if (detection.hookRisks?.length) {
+    issues.push({
+      cause: detection.hookRisks.map(key => causes[key]).join("; "),
+      action: "Review Engram in /hooks. Check the installed launcher and config.toml before running engram setup codex. Optional memory can be skipped.",
+    });
+  }
+  return issues;
+}
+
 function hostEngramCheck(target, context, add) {
   const spec = ENGRAM_TARGETS[target];
   const detection = detectEngram({
@@ -639,6 +663,7 @@ function hostEngramCheck(target, context, add) {
       detection.doctor === "warn" || detection.doctor === "error"
         ? { cause: `\`engram doctor\` reports ${detection.doctor}`, action: "Run `engram doctor` and follow its advice." }
         : null,
+      ...(target === "codex" ? codexMemoryIssues(detection) : []),
       target === "antigravity" ? antigravityEngramAllowRulesIssue(context.home) : null,
     ].filter(Boolean);
     add(issues.length > 0

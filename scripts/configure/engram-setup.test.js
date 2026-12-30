@@ -1117,3 +1117,40 @@ test("Codex listing timeout needs enabled local Engram, installed manifest and M
   files.store.delete(manifest);
   assert.equal(detect().protocol, "unknown");
 });
+
+test("Windows Codex warns about fragile Engram hooks without altering the plugin or trust", () => {
+  const root = home("profile");
+  const cache = path.join(root, "plugins/cache/engram/engram");
+  const dir = path.join(cache, "0.1.5");
+  const config = path.join(root, "config.toml");
+  const file = path.join(dir, "hooks/hooks.json");
+  const marker = '# engram-windows-hook-command-v1: "C:\\\\private\\\\engram.exe"\r\n';
+  const enabled = '[plugins."engram@engram"]\r\nenabled = true\r\n[mcp_servers.engram]\r\n';
+  const hook = (commandWindows, timeout) => [{ hooks: [{ type: "command", commandWindows, timeout }] }];
+  const hooks = { UserPromptSubmit: hook("powershell.exe -EncodedCommand private", 2),
+    SessionEnd: hook("powershell.exe -File session-end.ps1", 3) };
+  const files = makeFs({
+    [config]: 'model = "x"\r\n' + marker + enabled,
+    [path.join(dir, ".codex-plugin/plugin.json")]: JSON.stringify({ name: "engram", version: "0.1.5", hooks: "./hooks/hooks.json" }),
+    [file]: JSON.stringify({ hooks }),
+  });
+  files.readdirSync = folder => folder === cache ? ["0.1.5"] : [];
+  const spawn = makeSpawn({ ...ENGRAM, "codex plugin list": ok("engram@engram\n"), "engram hook": ok() });
+  const setup = (platform = "win32") => run({ target: "codex", hostBin: "codex", env: { CODEX_HOME: root }, spawn, fs: files, platform }).stderr;
+  const warnings = setup();
+  assert.match(warnings, /UserPromptSubmit.*2 s/);
+  assert.match(warnings, /SessionEnd.*3 s/);
+  assert.match(warnings, /primera línea/);
+  assert.match(warnings, /\/hooks/);
+  assert.doesNotMatch(warnings, /private/);
+  assert.doesNotMatch(setup("linux"), /UserPromptSubmit/);
+  files.store.set(config, "\uFEFF" + marker + enabled);
+  files.store.set(file, JSON.stringify({ hooks: { UserPromptSubmit: hook("powershell.exe", 10), SessionEnd: hook("engram.exe hook codex-session-end", 3) } }));
+  assert.doesNotMatch(setup(), /UserPromptSubmit|SessionEnd|primera línea/);
+  files.store.set(file, "{private");
+  const malformed = setup();
+  assert.match(malformed, /No se han podido leer/);
+  assert.doesNotMatch(malformed, /private/);
+  assert.deepEqual(files.writes, []);
+  assert.deepEqual(mutations(spawn.calls), []);
+});

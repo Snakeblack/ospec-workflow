@@ -32,6 +32,37 @@ function tapSummary(counts) {
   return `TAP version 13\n# tests 99\n${Object.entries(counts).map(([key, value]) => `# ${key} ${value}`).join("\n")}\n# duration_ms 1\n`;
 }
 
+test("runStep isolates personal Git excludes only for test repositories", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-check-ignore-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const ignore = path.join(dir, "personal");
+  fs.writeFileSync(ignore, "idd/\nopenspec/\n");
+  fs.writeFileSync(path.join(dir, ".gitignore"), "private/\n");
+  const env = { ...process.env, GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "core.excludesFile",
+    GIT_CONFIG_VALUE_0: ignore, GIT_CONFIG_KEY_1: "user.name", GIT_CONFIG_VALUE_1: "Fixture" };
+  const git = (settings, ...args) => require("node:child_process").execFileSync("git", args, {
+    cwd: dir, env: settings, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  }).trim().split(/\r?\n/);
+  git(env, "init", "-q");
+  const ignored = settings => git(settings, "check-ignore", "--no-index", "idd/config.yaml", "openspec/config.yaml", "private/file");
+  const personal = ["idd/config.yaml", "openspec/config.yaml", "private/file"];
+  assert.deepEqual(ignored(env), personal);
+  let child;
+  const spawnSync = (bin, args, opts) => { child = opts.env || env; return { status: 0 }; };
+  runStep("test", ["--test"], { spawnSync, env });
+  assert.deepEqual(ignored(child), ["private/file"]);
+  for (const file of personal) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), "");
+  }
+  git(child, "add", "-A");
+  assert.deepEqual(git(child, "ls-files", "idd", "openspec"), personal.slice(0, 2));
+  assert.deepEqual(git(child, "config", "user.name"), ["Fixture"]);
+  assert.deepEqual(ignored(env), personal);
+  runStep("generate", ["scripts/configure/cli.js"], { spawnSync, env });
+  assert.deepEqual(ignored(child), personal);
+});
+
 test("runStep throws a clear error when spawnSync cannot start", () => {
   const stdout = [];
   const stderr = [];
@@ -236,6 +267,8 @@ for (const file of [
   "scripts/configure/codex-marketplace.test.js",
   "scripts/configure/codex-plugin-runtime.test.js",
   "scripts/lib/target-profiles/opencode-plugin.test.js",
+  "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+  "scripts/hooks/pre-tool-use-auto-cursor.test.js",
 ]) {
   test(`${file} runs once in the serial phase across four Windows shards`, () => {
     const files = listTestFiles();

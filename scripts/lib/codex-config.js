@@ -1,5 +1,7 @@
 "use strict";
 
+const path = require("node:path");
+
 function scanTomlLine(line, initialState) {
   const content = line.replace(/(?:\r\n|\n)$/, "");
   let state = initialState;
@@ -85,4 +87,30 @@ function enabledPluginLine(text, id) {
   return state === "normal" ? found : -1;
 }
 
-module.exports = { scanTomlLine, enabledPluginLine };
+// A cache can outlive a plugin. Do not guess which version is active.
+function enabledBundle(fs, config, name, market) {
+  try {
+    const text = fs.readFileSync(config, "utf8");
+    if (enabledPluginLine(text, name + "@" + market) < 0) return null;
+    const cache = path.join(path.dirname(config), "plugins", "cache", market, name);
+    let match = null;
+    for (const version of fs.readdirSync(cache)) {
+      const root = path.join(cache, version);
+      const manifestFile = path.join(root, ".codex-plugin", "plugin.json");
+      let manifest;
+      try {
+        manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+      } catch {
+        continue;
+      }
+      if (manifest?.name !== name || manifest.version !== version) continue;
+      if (match) return null;
+      match = { root, manifest, manifestFile, version };
+    }
+    return match;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { scanTomlLine, enabledPluginLine, enabledBundle };

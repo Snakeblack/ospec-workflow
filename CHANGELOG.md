@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Corregir la detección de Codex marketplace y aislar los fallos de los hooks opcionales de Engram en Windows (resiliencia-hooks-codex)
+
 ## [2.243.12] - 2026-12-30
 
 ### Fixed

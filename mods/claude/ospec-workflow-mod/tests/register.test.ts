@@ -1175,7 +1175,9 @@ function workers(on: On) {
   })) }))
   on('session.cwd', () => ({ value: '/work' }))
   on('fs.stat', ($, e) => {
-    const realPath = files.get(e.path)
+    // The Windows test engine expands /work to a drive-qualified path.
+    const key = e.path.replace(/^[a-z]:[\\/]work(?=[\\/]|$)/i, '/work').replace(/\\/g, '/')
+    const realPath = files.get(key)
     if (!realPath) return { deny: 'stat failed: ENOENT' }
     if (realPath === 'denied') return { deny: 'permission denied' }
     return { value: { kind: e.path.endsWith('.ts') ? 'file' : 'dir', size: 0, mtimeMs: 1, isLink: false, ...(e.resolve ? { realPath } : {}) } }

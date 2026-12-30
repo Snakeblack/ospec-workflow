@@ -7,7 +7,7 @@
 // lives in the runtime. Nothing here writes; spawning, the filesystem, the
 // home directory and the platform are injected.
 
-const { enabledPluginLine } = require("./codex-config.js");
+const { enabledBundle } = require("./codex-config.js");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -246,28 +246,39 @@ function copilotMcpFile(homedir) {
   return path.join(homedir(), ".copilot", "mcp-config.json");
 }
 
-// A cached plugin alone may be disabled or left over after removal.
-function probeCodex({ spawn, hostBin, fsImpl, homedir, env, timeoutMs }) {
+// Check configuration only. Running a real prompt or session hook here
+// could write memory or close a live session.
+function windowsHookRisks(fs, config, root) {
+  try {
+    const { hooks } = JSON.parse(fs.readFileSync(path.join(root, "hooks", "hooks.json"), "utf8"));
+    const commands = (event) => hooks[event]?.flatMap(group => group.hooks)
+      .filter(hook => typeof hook.commandWindows === "string") || [];
+    const prompt = commands("UserPromptSubmit");
+    const risks = [];
+    if (prompt.some(h => h.timeout === 2 && /powershell\.exe/i.test(h.commandWindows))) risks.push("prompt");
+    if (commands("SessionEnd").some(h => /powershell\.exe.*session-end\.ps1/i.test(h.commandWindows) && h.timeout === 3)) {
+      risks.push("end");
+    }
+    const marker = "# engram-windows-hook-command-v1: ";
+    const text = fs.readFileSync(config, "utf8").replace(/^\uFEFF/, "");
+    if (prompt.some(h => /powershell\.exe/i.test(h.commandWindows)) && !text.startsWith(marker) && text.includes("\n" + marker)) risks.push("pin");
+    return risks;
+  } catch {
+    return ["unreadable"];
+  }
+}
+
+function probeCodex({ spawn, hostBin, fsImpl, homedir, env, timeoutMs, platform }) {
   const config = codexConfigPath(homedir, env);
   const mcp = probeFile(fsImpl, config, content => CODEX_MCP_RE.test(content));
   const protocol = probeList(spawn, hostBin, ["plugin", "list", "--marketplace", "engram"], PLUGIN_RE, Math.min(timeoutMs, 5000));
-  if (protocol !== "unknown" || mcp !== "registered" ||
-      probeFile(fsImpl, config, content => enabledPluginLine(content, "engram@engram") >= 0) !== "registered") {
+  if (protocol === "absent" || mcp !== "registered" || (protocol !== "unknown" && platform !== "win32")) {
     return { protocol, mcp };
   }
-  const cache = path.join(path.dirname(config), "plugins", "cache", "engram", "engram");
-  try {
-    for (const version of fsImpl.readdirSync(cache)) {
-      const file = path.join(cache, version, ".codex-plugin", "plugin.json");
-      if (probeFile(fsImpl, file, content => {
-        const manifest = JSON.parse(content);
-        return manifest.name === "engram" && manifest.version === version;
-      }) === "registered") return { protocol: "registered", mcp };
-    }
-  } catch {
-    // An unreadable cache cannot establish the state of the plugin.
-  }
-  return { protocol, mcp };
+  const bundle = enabledBundle(fsImpl, config, "engram", "engram");
+  if (!bundle) return { protocol, mcp };
+  const hookRisks = platform === "win32" ? windowsHookRisks(fsImpl, config, bundle.root) : [];
+  return { protocol: "registered", mcp, hookRisks };
 }
 
 // `mcp` provides the mem_* tools; `protocol` delivers the memory protocol to the host.
@@ -279,7 +290,7 @@ function probeHost(target, { spawn, hostBin, fs: fsImpl, homedir, env, platform,
         mcp: probeList(spawn, hostBin, ["mcp", "list"], CLAUDE_MCP_RE, timeoutMs),
       };
     case "codex":
-      return probeCodex({ spawn, hostBin, fsImpl, homedir, env, timeoutMs });
+      return probeCodex({ spawn, hostBin, fsImpl, homedir, env, timeoutMs, platform });
     case "antigravity": {
       const gemini = path.join(homedir(), ".gemini");
       return {
