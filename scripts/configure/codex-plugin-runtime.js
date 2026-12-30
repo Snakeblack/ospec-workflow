@@ -21,6 +21,7 @@ function startup(root, output) {
   const context = [
     "ospec-workflow plugin defaults. Defer to the user's and project's instructions. Never replace or edit their AGENTS.md for installation.",
     router,
+    "If only an optional Engram memory hook fails, report it once and continue from repository state without memory. Skip memory writes without confirmed session identity. Check /hooks for the plugin and event. Never infer the source from a timeout alone or bypass a guard, host denial or project stop rule.",
     "Use the ospec-workflow: prefix for the plugin's skills. Resolve <plugin-root> to " + JSON.stringify(root) + ". Quote absolute paths.",
     "Invoke bundled scripts via <plugin-root>/bin/node. On Windows use bin/node.exe and bin/ospec.cmd.",
     "Before each idd-explorer, idd-worker or review-* launch, read skills/idd/references/delegation.md and run <plugin-root>/bin/ospec-agent --models (visible choices from codex debug models). The main session picks a current slug and one of its listed efforts for the task within the profile floors and xhigh cap. Tell the user the role, model, effort and why. Stop dispatch if the catalog is unavailable.",

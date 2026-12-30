@@ -1,0 +1,1341 @@
+{
+  "schema": "idd-state/v1",
+  "change": "resiliencia-hooks-codex",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "quiero saber exactamente por que ha pasado estos fallos, y por que ospec-workflow no esta preparado para esto, debe ser más resiliente, a ver si lo podemos resolver de raiz, engram no es mio no puedo hacer nada ademas no se si tengo la ultima version instalada pero bueno, la cuestion es no depender de eso si no que ospec-wokflow te asegure o minimice estos errores, cuando lo tengas todo solo haz la PR no hagas merge",
+    "requested_at": "2026-12-30T08:24:22.470Z",
+    "kind": "bug",
+    "summary": "Corregir la detección de Codex marketplace y aislar los fallos de los hooks opcionales de Engram en Windows",
+    "acceptance": "doctor --target codex y la autodetección reconocen el plugin de ospec habilitado e instalado por marketplace sin manifiesto nativo. El diagnóstico y setup:codex advierten sin bloquear de los riesgos observados de Engram en Windows, con pasos de recuperación concretos. Los fallos confirmados de memoria opcional no fuerzan el bucle de reinicios ni eluden guardas. Sin escrituras en Engram, cambios de confianza o dependencias nuevas."
+  },
+  "facts": {
+    "basis": "REQ-idd-019 y el instalador marketplace vigente exigen diagnosticar la instalación real. REQ-install-028 a 030 y ADR 0006 establecen memoria opcional, fallo no fatal y registro idempotente. El usuario quiere independencia de Engram. Se conserva la parada ante fallos de ospec, de seguridad o sin atribución inequívoca. Solo PR, sin merge."
+  },
+  "plan": {
+    "paths": [
+      "AGENTS.md",
+      "docs/plugin-installation.md",
+      "mods/claude/ospec-workflow-mod/tests/register.test.ts",
+      "scripts/check.js",
+      "scripts/check.test.js",
+      "scripts/configure/codex-plugin-runtime.js",
+      "scripts/configure/codex-plugin-runtime.test.js",
+      "scripts/configure/engram-setup.js",
+      "scripts/configure/engram-setup.test.js",
+      "scripts/lib/codex-config.js",
+      "scripts/lib/engram-detect.js",
+      "scripts/lib/ospec-doctor-hosts.js",
+      "scripts/lib/ospec-doctor-hosts.test.js",
+      "scripts/lib/ospec-doctor.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener las comprobaciones de Engram de solo lectura y no fatales. Usar el CODEX_HOME activo. Advertir sobre el lanzador de Windows con límite de 2 s, el comentario de ruta desplazado que impide invocar el binario, el coste del cierre con doble PowerShell y la revisión en /hooks. No ejecutar hooks con datos de sesión, confiar automáticamente, parchear cachés ni mostrar datos sensibles.",
+      "Reconocer el marketplace habilitado con evidencia de instalación, sin confundir cachés desactivadas con instalaciones ni romper el flujo nativo. En doctor, no informar ok si la sonda de ciclo de vida devuelve unknown.",
+      "Proponer en AGENTS.md que solo el fallo inequívoco de memoria opcional degrade la memoria sin detener la entrega. Conservar la parada para cualquier guarda o fallo no identificado y omitir escrituras sin identidad confirmada. Mantener el cambio pequeño para una sola PR de hasta 400 líneas revisables.",
+      "El plugin de Codex entrega la pauta de recuperación en SessionStart a los proyectos consumidores sin editar sus instrucciones y sin procesos adicionales por mensaje.",
+      "Mantener las exclusiones personales de idd/ y openspec/ en el repositorio y en ospec. Aislar el fichero global de exclusiones únicamente en los procesos de la batería que crean repositorios de prueba. Verificar que se siguen aplicando sus reglas propias y que el entorno del usuario no cambia.",
+      "Limitar la adaptación de Claude al mapa de rutas simuladas de fs.stat en las pruebas de Windows. Mantener intactas las comprobaciones de permisos y el módulo publicado.",
+      "Aislar en la fase en serie del ejecutor las dos pruebas de permisos con plazo real de 4 s que fallaron por ETIMEDOUT en paralelo y pasaron por separado. Ejecutar cada archivo una sola vez, sin cambiar los límites ni los adaptadores."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 66
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 66
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 66
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0006",
+      "source": "declaration",
+      "recorded_turn": 66
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/check.js imports scripts/ci/platform-coverage.js, which uses writeFile",
+      "source": "diff",
+      "recorded_turn": 68
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El diagnóstico lee los artefactos generados sin modificar la fuente de otros destinos."
+    },
+    {
+      "kind": "adr",
+      "id": "0006",
+      "impact": "conforms",
+      "reason": "La memoria es opcional, un fallo atribuido solo a ella no decide la entrega. Se mantienen los controles y la identidad de sesión."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo se usa la biblioteca estándar y se comparte el lector de Codex ya empaquetado."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No cambia el vocabulario de modelos de ningún host."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "No cambia la selección ni el almacenamiento de perfiles."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La inspección local no necesita red ni almacén de memoria. Las sondas de Engram siguen sin bloquear la instalación."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La detección se acota a Codex y conserva el flujo de los demás destinos."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisado el diff: el CLI inspecciona el manifiesto y config.toml con fs y conserva los sondeos locales. SessionStart solo añade instrucciones. No hay llamadas de red nuevas en next, check, close ni en los hooks. La comprobación de ADR 0006 pasó en ospec check. El diagnóstico sin binario mantiene memoria opcional y la sonda no concluyente no bloquea la salida.",
+      "recorded_at": "2026-12-30T10:16:40.423Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-13"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-12"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "AGENTS.md exige parar ante una comprobación fallida fuera de ospec auto. Cuatro pruebas de codex-plugin-runtime fallaron al limpiar .plugin.configure.lock en Windows. ¿Autorizas investigar el bloqueo y repetir la validación para abrir solo la PR sin merge?",
+      "options": [
+        {
+          "question": "AGENTS.md exige parar ante una comprobación fallida fuera de ospec auto. Cuatro pruebas de codex-plugin-runtime fallaron al limpiar .plugin.configure.lock en Windows. ¿Autorizas investigar el bloqueo y repetir la validación para abrir solo la PR sin merge?",
+          "options": [
+            {
+              "label": "Investigar y continuar",
+              "why": "comprobar el origen de los bloqueos, corregir la causa si está dentro del alcance y repetir la validación sin relajar controles. Abrir la PR solo si pasa, sin merge."
+            },
+            {
+              "label": "Mantener la pausa",
+              "why": "conservar los cambios locales y no repetir las pruebas ni abrir la PR por ahora."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 66,
+      "answer": "¿Autorizas investigar el bloqueo y repetir la validación para abrir solo la PR sin merge? → Investigar y continuar: comprobar el origen de los bloqueos, corregir la causa si está dentro del alcance y repetir la validación sin relajar controles. Abrir la PR solo si pasa, sin merge.",
+      "source": "user",
+      "resolved_at": "2026-12-30T09:40:36.187Z",
+      "resolved_turn": 67
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "Los cuatro bloqueos se resolvieron con Node 22.24. La batería completa falló en 21 archivos con 232 fallos. El ignore global de Git excluye idd y openspec, y el mod de Claude rechaza asignaciones en sus pruebas. AGENTS.md exige parar ante fallos nuevos fuera del alcance. ¿Autorizas aislar la configuración de Git solo en las pruebas, diagnosticar los fallos restantes y repetir la validación completa sin cambiar controles ni componentes ajenos?",
+      "options": [
+        {
+          "question": "Los cuatro bloqueos se resolvieron con Node 22.24. La batería completa falló en 21 archivos con 232 fallos. El ignore global de Git excluye idd y openspec, y el mod de Claude rechaza asignaciones en sus pruebas. AGENTS.md exige parar ante fallos nuevos fuera del alcance. ¿Autorizas aislar la configuración de Git solo en las pruebas, diagnosticar los fallos restantes y repetir la validación completa sin cambiar controles ni componentes ajenos?",
+          "options": [
+            {
+              "label": "Aislar y validar",
+              "why": "usar un entorno de pruebas limpio sin modificar la configuración global, contrastar los fallos con la base y abrir solo la PR si pasa todo. Parar si hace falta corregir otro componente."
+            },
+            {
+              "label": "Mantener la pausa",
+              "why": "conservar la rama y las pruebas actuales sin publicar."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 67,
+      "answer": "¿Autorizas aislar la configuración de Git solo en las pruebas, diagnosticar los fallos restantes y repetir la validación completa sin cambiar controles ni componentes ajenos? → Aislar y validar: usar un entorno de pruebas limpio sin modificar la configuración global, contrastar los fallos con la base y abrir solo la PR si pasa todo. Parar si hace falta corregir otro componente.",
+      "source": "user",
+      "resolved_at": "2026-12-30T10:11:31.800Z",
+      "resolved_turn": 68
+    },
+    {
+      "id": "base-moved",
+      "status": "resolved",
+      "reason": "Las entregas independientes de OpenCode de las PR 787 y 788 ya publicaron las versiones 2.243.11 y 2.243.12 en main. El control de versiones exige ambas entradas en el changelog. Los seis commits intermedios ya estaban integrados en main y no corresponden a este cambio.",
+      "from": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "to": "f005306c404a7807cfe41bd08393fda77e47f99a",
+      "commits": 6,
+      "paths": [
+        ".claude-plugin/plugin.json",
+        ".plugin.json",
+        "CHANGELOG.md",
+        "docs/roadmaps/harness-evolution.md",
+        "docs/target-capabilities.md",
+        "openspec/config.yaml",
+        "openspec/specs/generator/spec.md",
+        "package.json",
+        "scripts/check.js",
+        "scripts/check.test.js",
+        "scripts/configure/__fixtures__/golden/opencode/.opencode/agents/ospec-workflow.md",
+        "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+        "scripts/configure/install-engine.js",
+        "scripts/configure/install-global-opencode.js",
+        "scripts/configure/opencode-discovery.test.js",
+        "scripts/configure/shared-dir.js",
+        "scripts/configure/validate-opencode.js",
+        "scripts/fixtures/context-baseline.json",
+        "scripts/lib/target-profiles/opencode-plugin.js",
+        "scripts/lib/target-profiles/opencode-plugin.test.js",
+        "scripts/lib/target-profiles/opencode.js",
+        "scripts/lib/target-transform.js"
+      ],
+      "archived": [
+        "2026-12-30-opencode-agent-permissions-v2",
+        "2026-12-30-opencode-hook-timeout"
+      ],
+      "opened_turn": 68,
+      "answer": "Opción 1. Aprobar la nueva base de main. Los seis commits de las PR 787 y 788 pertenecen a otras entregas.",
+      "source": "user",
+      "resolved_at": "2026-12-30T10:47:28.654Z",
+      "resolved_turn": 69
+    },
+    {
+      "id": "user-decision",
+      "status": "resolved",
+      "reason": "¿Autorizas adaptar únicamente la simulación de rutas de las pruebas de Claude para Windows, volver a validar y abrir solo la PR si pasa todo?",
+      "options": [
+        {
+          "question": "¿Autorizas adaptar únicamente la simulación de rutas de las pruebas de Claude para Windows, volver a validar y abrir solo la PR si pasa todo?",
+          "options": [
+            {
+              "label": "Adaptar la prueba",
+              "why": "reconocer la ruta de Windows en el sistema de archivos simulado sin tocar el módulo publicado ni relajar sus controles. Repetir la validación y abrir la PR sin merge si pasa todo."
+            },
+            {
+              "label": "Mantener la pausa",
+              "why": "dejar intacta la prueba de Claude y la PR pendiente hasta que se solucione aparte."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 68,
+      "answer": "¿Autorizas adaptar únicamente la simulación de rutas de las pruebas de Claude para Windows, volver a validar y abrir solo la PR si pasa todo? → Adaptar la prueba: reconocer la ruta de Windows en el sistema de archivos simulado sin tocar el módulo publicado ni relajar sus controles. Repetir la validación y abrir la PR sin merge si pasa todo.",
+      "source": "user",
+      "resolved_at": "2026-12-30T10:47:30.861Z",
+      "resolved_turn": 69
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T08:30:49.490Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-2",
+        "test_hashes": {
+          "scripts/configure/engram-setup.test.js": "sha256:6762dd89aad151467c712f96064ba8cc5b35dc765de8dde29785cce08a27a5c7",
+          "scripts/lib/ospec-doctor-hosts.test.js": "sha256:24bc97866d9076302fde76f13e9e654d8297f2281085f32fe1e5a450339bf6b7"
+        },
+        "counterproof": [
+          "run-3",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T09:50:13.876Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:3e62845e4ee37a7583c1ed2224ac2a0c599f366da65126a2c00b4553bfbce177",
+        "fitness": [
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T10:11:53.688Z",
+      "detail": {
+        "red": "run-1",
+        "green": "run-13",
+        "test_hashes": {
+          "scripts/configure/codex-plugin-runtime.test.js": "sha256:5105f315d1d833077cf082d7be08ae0f8deb6d0c7de76490d1c1495ded498100",
+          "scripts/configure/engram-setup.test.js": "sha256:ac4282e567074aa8672f37c28a250f83ee1720b42c24adfdbcde4fe76003ee13",
+          "scripts/lib/ospec-doctor-hosts.test.js": "sha256:a467c830f872c0bf398c5175705fb8f7507d2adb81998cb08ea7c396487b777e"
+        },
+        "counterproof": [
+          "run-14",
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T10:15:09.173Z",
+      "detail": {
+        "red": "run-15",
+        "green": "run-16",
+        "test_hashes": {
+          "scripts/check.test.js": "sha256:18604aaeb59a447a9c27347f0c93ba37b85da9d8d5f0694d9fd6507bb180fd39",
+          "scripts/configure/codex-plugin-runtime.test.js": "sha256:5105f315d1d833077cf082d7be08ae0f8deb6d0c7de76490d1c1495ded498100",
+          "scripts/configure/engram-setup.test.js": "sha256:ac4282e567074aa8672f37c28a250f83ee1720b42c24adfdbcde4fe76003ee13",
+          "scripts/lib/ospec-doctor-hosts.test.js": "sha256:a467c830f872c0bf398c5175705fb8f7507d2adb81998cb08ea7c396487b777e"
+        },
+        "counterproof": [
+          "run-17",
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T10:23:27.596Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:0b161e9f6e81e41117db1a86a2411909cf82dae168fe7a26a0be17220eb58d53",
+        "fitness": [
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T10:24:24.895Z",
+      "detail": {
+        "red": "run-27",
+        "green": "run-28",
+        "test_hashes": {
+          "scripts/check.test.js": "sha256:e4e3a217f0487a066f1c6972ff047548ee632f2545104b44e0a6bf696bb83c78",
+          "scripts/configure/codex-plugin-runtime.test.js": "sha256:5105f315d1d833077cf082d7be08ae0f8deb6d0c7de76490d1c1495ded498100",
+          "scripts/configure/engram-setup.test.js": "sha256:ac4282e567074aa8672f37c28a250f83ee1720b42c24adfdbcde4fe76003ee13",
+          "scripts/lib/ospec-doctor-hosts.test.js": "sha256:a467c830f872c0bf398c5175705fb8f7507d2adb81998cb08ea7c396487b777e"
+        },
+        "counterproof": [
+          "run-29",
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T10:24:59.687Z",
+      "detail": {
+        "run": "run-30",
+        "tree": "sha256:7e1f94f94ae5107a8cbdcc0f8f09eb82237feade8bcbe795b4343a1fb8930e75",
+        "plan": "Conservar el formato de platform.json y del resumen de CI. Las pruebas leen las particiones existentes y verifican el informe restaurado. La exclusión de Git solo cambia en el entorno de los subprocesos de prueba. Revertir el cambio restaura el entorno anterior sin migrar archivos ni preferencias."
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T11:03:51.212Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:234c31f992e1e09bf40f8379398e746fd04079182fca08c625b70b962db9008e",
+        "fitness": [
+          "run-40",
+          "run-41",
+          "run-42",
+          "run-43",
+          "run-44",
+          "run-45",
+          "run-46"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T11:05:04.845Z",
+      "detail": {
+        "red": "run-47",
+        "green": "run-48",
+        "test_hashes": {
+          "mods/claude/ospec-workflow-mod/tests/register.test.ts": "sha256:79aaa57f81c71c78d2b01c03ef61c650f47c9409d1b67105a0efd2179ac81ae5",
+          "scripts/check.test.js": "sha256:4fda430344b20807487acc487c7935898c590bffebf035657a362ad0e5d89dfd",
+          "scripts/configure/codex-plugin-runtime.test.js": "sha256:5105f315d1d833077cf082d7be08ae0f8deb6d0c7de76490d1c1495ded498100",
+          "scripts/configure/engram-setup.test.js": "sha256:ac4282e567074aa8672f37c28a250f83ee1720b42c24adfdbcde4fe76003ee13",
+          "scripts/lib/ospec-doctor-hosts.test.js": "sha256:a467c830f872c0bf398c5175705fb8f7507d2adb81998cb08ea7c396487b777e"
+        },
+        "counterproof": [
+          "run-49",
+          "run-50"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T11:05:52.174Z",
+      "detail": {
+        "run": "run-51",
+        "tree": "sha256:0d6258d0715687ac655f50056ac77abc1518e5da2e53912de8f98c3fb4f9a280",
+        "plan": "Conservar el formato de platform.json y del resumen de CI. Las pruebas leen las particiones existentes y verifican el informe restaurado. La exclusión de Git solo cambia en el entorno de los subprocesos de prueba. Revertir el cambio restaura el entorno anterior sin migrar archivos ni preferencias."
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T11:26:30.158Z",
+      "detail": {
+        "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+        "runs": [
+          "run-52"
+        ]
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T11:26:30.158Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0006 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+        "fitness": [
+          "run-53",
+          "run-54",
+          "run-55",
+          "run-56",
+          "run-57",
+          "run-58",
+          "run-59"
+        ]
+      }
+    },
+    {
+      "id": "ev-13",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-30T11:26:44.432Z"
+    }
+  ],
+  "base": "f005306c404a7807cfe41bd08393fda77e47f99a",
+  "base_moves": [
+    {
+      "from": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "to": "f005306c404a7807cfe41bd08393fda77e47f99a",
+      "reason": "Las entregas independientes de OpenCode de las PR 787 y 788 ya publicaron las versiones 2.243.11 y 2.243.12 en main. El control de versiones exige ambas entradas en el changelog. Los seis commits intermedios ya estaban integrados en main y no corresponden a este cambio.",
+      "moved_at": "2026-12-30T10:47:28.654Z"
+    }
+  ],
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/ospec-doctor-hosts.test.js scripts/configure/engram-setup.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:9457e28bb1c9e5cb9c2abf45e17da8c45e87915b8a1469fc99c37f08ecffd70c",
+      "tree": "sha256:b9753c88990f2af6a5538692d20cff81097edaa9092c97a95a7bc4e28a2f2ed5",
+      "recorded_at": "2026-12-30T08:28:47.561Z",
+      "tests": 116,
+      "tests_passed": 109,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/ospec-doctor-hosts.test.js scripts/configure/engram-setup.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:88d309061aef2e6e41dbf9e9c1d989aca31e74857cada37d296da9faed3c7026",
+      "tree": "sha256:bf616f736c1f65b3a9aec5556f2c05f16416d7fdec6559219afcf899999bacc8",
+      "recorded_at": "2026-12-30T08:30:49.490Z",
+      "tests": 116,
+      "tests_passed": 112,
+      "tests_skipped": 4,
+      "counterproof": [
+        "run-3",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-3",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:788e4c391536b358c1ccd31ecb394ac278e6647ab143654f4701f42f09692b1e",
+      "command": "node --test scripts/lib/ospec-doctor-hosts.test.js scripts/configure/engram-setup.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f53c1e5bc76e305923631e534b6f9a8a87f12b1ebd4d64a79c7ab3de9a79f9d8",
+      "tree": "sha256:bf616f736c1f65b3a9aec5556f2c05f16416d7fdec6559219afcf899999bacc8",
+      "recorded_at": "2026-12-30T08:30:49.490Z",
+      "tests": 116,
+      "tests_passed": 109,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-4",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/lib/ospec-doctor-hosts.test.js scripts/configure/engram-setup.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e35ef7d57c6147009659eb42eff6a20bcfb79f3b6eddc9a8dab3ed0c7a7bf5b6",
+      "tree": "sha256:bf616f736c1f65b3a9aec5556f2c05f16416d7fdec6559219afcf899999bacc8",
+      "recorded_at": "2026-12-30T08:30:49.490Z",
+      "tests": 113,
+      "tests_passed": 109,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-5",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:8f35d74bc1777391831dcbc51c1aa56b8a2ff46243aee43349aabab68545c49f",
+      "tree": "sha256:3e62845e4ee37a7583c1ed2224ac2a0c599f366da65126a2c00b4553bfbce177",
+      "recorded_at": "2026-12-30T09:50:13.876Z",
+      "tests": 5330,
+      "tests_passed": 5050,
+      "tests_skipped": 48
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:16e63ae1a76c13039b2adc4ce33860c8fae427f428c3fefc4260c29f75120eba",
+      "tree": "sha256:3e62845e4ee37a7583c1ed2224ac2a0c599f366da65126a2c00b4553bfbce177",
+      "recorded_at": "2026-12-30T09:50:13.876Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9e048861f4a0f29142b50535858bc325bb602c0c725f457af9f34a80213a394a",
+      "tree": "sha256:3e62845e4ee37a7583c1ed2224ac2a0c599f366da65126a2c00b4553bfbce177",
+      "recorded_at": "2026-12-30T09:50:13.876Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:3e62845e4ee37a7583c1ed2224ac2a0c599f366da65126a2c00b4553bfbce177",
+      "recorded_at": "2026-12-30T09:50:13.876Z"
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ae73b5c64e6ab2cf502085fc616f0ecae9b24d999e11f42a16f4a00347dd80b3",
+      "tree": "sha256:3e62845e4ee37a7583c1ed2224ac2a0c599f366da65126a2c00b4553bfbce177",
+      "recorded_at": "2026-12-30T09:50:13.876Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ff95d6b528db85af75c59b80576ad82c5a672ad3c295df533109e27fef28bc01",
+      "tree": "sha256:3e62845e4ee37a7583c1ed2224ac2a0c599f366da65126a2c00b4553bfbce177",
+      "recorded_at": "2026-12-30T09:50:13.876Z",
+      "tests": 70,
+      "tests_passed": 64,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5bb96def5052c737c2655ba368b83cf1415a0aaa98608e925cbc0006022a7549",
+      "tree": "sha256:3e62845e4ee37a7583c1ed2224ac2a0c599f366da65126a2c00b4553bfbce177",
+      "recorded_at": "2026-12-30T09:50:13.876Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e51f7b25982046e22478eb392fe2f1b7a2b44a1b8be6a2667b12217103a1d233",
+      "tree": "sha256:3e62845e4ee37a7583c1ed2224ac2a0c599f366da65126a2c00b4553bfbce177",
+      "recorded_at": "2026-12-30T09:50:13.876Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "repro-test",
+      "command": "node --test scripts/lib/ospec-doctor-hosts.test.js scripts/configure/engram-setup.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:90efdf1103af937c97df9de30a181d3d6c13ed1bec3697c1fe171694121e61ab",
+      "tree": "sha256:62d6d5ac1ba0d9279c03ee120a9ea4e8b2ae1025113594a04775ce6e16dbdfcd",
+      "recorded_at": "2026-12-30T10:11:53.688Z",
+      "tests": 117,
+      "tests_passed": 113,
+      "tests_skipped": 4,
+      "counterproof": [
+        "run-14",
+        "run-4"
+      ]
+    },
+    {
+      "id": "run-14",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:4250ac17aab4611554d71074637e577465876ea8db8d7d76a9bc1709446db979",
+      "command": "node --test scripts/lib/ospec-doctor-hosts.test.js scripts/configure/engram-setup.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:4363ef4dd29f5f06ea831c70a676af292c2fe95e82b4c162662a8c44dfa6451a",
+      "tree": "sha256:62d6d5ac1ba0d9279c03ee120a9ea4e8b2ae1025113594a04775ce6e16dbdfcd",
+      "recorded_at": "2026-12-30T10:11:53.688Z",
+      "tests": 117,
+      "tests_passed": 109,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-15",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f0d93ce321723e510fdec9034fedec67d0b22247f941a9d0aba6350ed504938c",
+      "tree": "sha256:0a201496f2ad6e069b0e22c35eaa92f829e50c15faac230c8975ad5f961362a1",
+      "recorded_at": "2026-12-30T10:14:35.309Z",
+      "tests": 46,
+      "tests_passed": 45,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b3489b394e37868d782b77445e6c45d98baf104e6e07540fe9d6335d7a6d44a5",
+      "tree": "sha256:e31c214a84e32b1c352a7ea370f9a868d1c04ef8e31c6ed66ac61a8fc1dcdab2",
+      "recorded_at": "2026-12-30T10:15:09.173Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-17",
+        "run-18"
+      ]
+    },
+    {
+      "id": "run-17",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:f9f3a63a4d5f992d03d6c0607a5767c617490e0d7c24e82d4d4a3324d99e5bcb",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:bfe5977fc6261e2c80f0fdd9ab810eaa46bb13d5bb35b36b8d0842e105322905",
+      "tree": "sha256:e31c214a84e32b1c352a7ea370f9a868d1c04ef8e31c6ed66ac61a8fc1dcdab2",
+      "recorded_at": "2026-12-30T10:15:09.173Z",
+      "tests": 46,
+      "tests_passed": 45,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eb89dbffcbbbc31da025ceb40f77b4128a3da284256c7520593f5135e58d2213",
+      "tree": "sha256:e31c214a84e32b1c352a7ea370f9a868d1c04ef8e31c6ed66ac61a8fc1dcdab2",
+      "recorded_at": "2026-12-30T10:15:09.173Z",
+      "tests": 45,
+      "tests_passed": 45,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:dc367c594f54e0eecadf43e3e3bc2b7db812b67c053d4ccf0eac540ae34e559b",
+      "tree": "sha256:0b161e9f6e81e41117db1a86a2411909cf82dae168fe7a26a0be17220eb58d53",
+      "recorded_at": "2026-12-30T10:23:27.596Z",
+      "tests": 5331,
+      "tests_passed": 4840,
+      "tests_skipped": 45
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c794502e9a07dbf3120c3b0fac99a391c6ff9841759f3160fc669257ef896c7b",
+      "tree": "sha256:0b161e9f6e81e41117db1a86a2411909cf82dae168fe7a26a0be17220eb58d53",
+      "recorded_at": "2026-12-30T10:23:27.596Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2a6458e418e189045ef6f5ff2a2b2ce84335d683378e3007afb0149688f47b8d",
+      "tree": "sha256:0b161e9f6e81e41117db1a86a2411909cf82dae168fe7a26a0be17220eb58d53",
+      "recorded_at": "2026-12-30T10:23:27.596Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:0b161e9f6e81e41117db1a86a2411909cf82dae168fe7a26a0be17220eb58d53",
+      "recorded_at": "2026-12-30T10:23:27.596Z"
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a3ed046eb0da02d477bd1d4a775c0bd885a4dfc8e318c14fe6307bc8c2e6f18a",
+      "tree": "sha256:0b161e9f6e81e41117db1a86a2411909cf82dae168fe7a26a0be17220eb58d53",
+      "recorded_at": "2026-12-30T10:23:27.596Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7a65a36134ac22ac728f107f926248fe43a547b2e24e0b6237ec77b3b4e5940a",
+      "tree": "sha256:0b161e9f6e81e41117db1a86a2411909cf82dae168fe7a26a0be17220eb58d53",
+      "recorded_at": "2026-12-30T10:23:27.596Z",
+      "tests": 70,
+      "tests_passed": 64,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2440f42c6825c777d2df64c68ef2d9e7237dfb0f8559b74426beeae4c58eb41b",
+      "tree": "sha256:0b161e9f6e81e41117db1a86a2411909cf82dae168fe7a26a0be17220eb58d53",
+      "recorded_at": "2026-12-30T10:23:27.596Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fb68bd53ce709020561d6c5f7cfd7a5a463865aacbbd62c22638a2af53a03b2d",
+      "tree": "sha256:0b161e9f6e81e41117db1a86a2411909cf82dae168fe7a26a0be17220eb58d53",
+      "recorded_at": "2026-12-30T10:23:27.596Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ceeab33ba59e03b4b8c670e73e49d6d7da1b229afa3ad3e2d5e3ecbba2a896e5",
+      "tree": "sha256:373f2bc73bdc25a81893bd81217806f3a43af4b239e965b2ac71feff4edc8e08",
+      "recorded_at": "2026-12-30T10:23:56.593Z",
+      "tests": 46,
+      "tests_passed": 45,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0a4bf4c8e02359ab8062788275eba1a62a33fb9c7dfd6cf8a58d596247a1459d",
+      "tree": "sha256:7e1f94f94ae5107a8cbdcc0f8f09eb82237feade8bcbe795b4343a1fb8930e75",
+      "recorded_at": "2026-12-30T10:24:24.895Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-29",
+        "run-18"
+      ]
+    },
+    {
+      "id": "run-29",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:026e1abf7a8faa1bcf33b8cf9fa5aa6de7c4a7da06a46522469351c34bedf200",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:0cc8e254093f961f92722602a3d87bf30014c633218e237326fb87a21d70e129",
+      "tree": "sha256:7e1f94f94ae5107a8cbdcc0f8f09eb82237feade8bcbe795b4343a1fb8930e75",
+      "recorded_at": "2026-12-30T10:24:24.895Z",
+      "tests": 46,
+      "tests_passed": 45,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ci/platform-coverage.test.js scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:38d4df1dc0f4b299a62a85f76a141de5ee51e7193db811cfe2a536b43e089efe",
+      "tree": "sha256:7e1f94f94ae5107a8cbdcc0f8f09eb82237feade8bcbe795b4343a1fb8930e75",
+      "recorded_at": "2026-12-30T10:24:59.687Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f3f4b1d1541fb66939c4027059602be119f7f919f6d3663887a657f3dd695dcb",
+      "tree": "sha256:80c21ea0084830449c3ec57babed641aa696b6967cd81b9c38e51f9e59885c20",
+      "recorded_at": "2026-12-30T10:40:24.643Z",
+      "tests": 5275,
+      "tests_passed": 5179,
+      "tests_skipped": 48
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "baseline": {
+        "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+        "ref": "adr:0001",
+        "command": "node --test scripts/configure/cli.test.js",
+        "exit_code": 1,
+        "output_sha256": "sha256:9903c58e359f2d88a07f699951566a6711ecd48efd60152b6ddc425284e773d6"
+      },
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:83df8c2d0ecce94bd34b61c206221ae29901d7dd77899590a33beb69ce9b8659",
+      "tree": "sha256:80c21ea0084830449c3ec57babed641aa696b6967cd81b9c38e51f9e59885c20",
+      "recorded_at": "2026-12-30T10:40:24.643Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:70f3abdd6e317382a108652eeca423874791978456e2ce184d46adae43737aac",
+      "tree": "sha256:80c21ea0084830449c3ec57babed641aa696b6967cd81b9c38e51f9e59885c20",
+      "recorded_at": "2026-12-30T10:40:24.643Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:80c21ea0084830449c3ec57babed641aa696b6967cd81b9c38e51f9e59885c20",
+      "recorded_at": "2026-12-30T10:40:24.643Z"
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fb84bae0c4153b46ab0052dc528f4c1364c3229d0769f4f9be94bd76c59c5ed1",
+      "tree": "sha256:80c21ea0084830449c3ec57babed641aa696b6967cd81b9c38e51f9e59885c20",
+      "recorded_at": "2026-12-30T10:40:24.643Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2cd157c7694cf5a1211f8d5b0dafcfcea5b92ee81e2c13b5a20aa49036ae1767",
+      "tree": "sha256:80c21ea0084830449c3ec57babed641aa696b6967cd81b9c38e51f9e59885c20",
+      "recorded_at": "2026-12-30T10:40:24.643Z",
+      "tests": 70,
+      "tests_passed": 64,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e90a31574686f4dca569fcfa5e6db4e0b0d7bb93a81f75954a7e69ba767b0828",
+      "tree": "sha256:80c21ea0084830449c3ec57babed641aa696b6967cd81b9c38e51f9e59885c20",
+      "recorded_at": "2026-12-30T10:40:24.643Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-38",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f6b3274f6c6df07036d5a894ccb8262dbc5267f15ecba61abd5af8af4b53e081",
+      "tree": "sha256:80c21ea0084830449c3ec57babed641aa696b6967cd81b9c38e51f9e59885c20",
+      "recorded_at": "2026-12-30T10:40:24.643Z",
+      "tests": 1,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-39",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:2b0a77a4b3971a930c0f6bf8e0b7c0ba8f98ba91d6cac272116566ab32a65e7b",
+      "tree": "sha256:234c31f992e1e09bf40f8379398e746fd04079182fca08c625b70b962db9008e",
+      "recorded_at": "2026-12-30T11:03:51.212Z",
+      "tests": 5306,
+      "tests_passed": 5256,
+      "tests_skipped": 48
+    },
+    {
+      "id": "run-40",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:259ba07c2b676139e39f0f98ec97042b3ba4775d01a141f845809495ff7be617",
+      "tree": "sha256:234c31f992e1e09bf40f8379398e746fd04079182fca08c625b70b962db9008e",
+      "recorded_at": "2026-12-30T11:03:51.212Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-41",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7692f42955a22fec3685439269cff4ae6dfa57fbac2df292f24ffc9373db59ba",
+      "tree": "sha256:234c31f992e1e09bf40f8379398e746fd04079182fca08c625b70b962db9008e",
+      "recorded_at": "2026-12-30T11:03:51.212Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-42",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:234c31f992e1e09bf40f8379398e746fd04079182fca08c625b70b962db9008e",
+      "recorded_at": "2026-12-30T11:03:51.212Z"
+    },
+    {
+      "id": "run-43",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b9715173ae67dda97a1dd45dbdd51d3056540de511ac968b86842874bd63a9bf",
+      "tree": "sha256:234c31f992e1e09bf40f8379398e746fd04079182fca08c625b70b962db9008e",
+      "recorded_at": "2026-12-30T11:03:51.212Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-44",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7e4ba2b70c4422168d80ea7c989d4c89a5d663b9ce26fe0d76f6938be2e22d53",
+      "tree": "sha256:234c31f992e1e09bf40f8379398e746fd04079182fca08c625b70b962db9008e",
+      "recorded_at": "2026-12-30T11:03:51.212Z",
+      "tests": 70,
+      "tests_passed": 64,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-45",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e25ac9abe22382b96dd70a65fbb631524c899c6ebde2bff09cc9a4be848e1e59",
+      "tree": "sha256:234c31f992e1e09bf40f8379398e746fd04079182fca08c625b70b962db9008e",
+      "recorded_at": "2026-12-30T11:03:51.212Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-46",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a35d5d0422406d9db9abd2d8ee6fa73f5c1cce8cacd5f27306c92199b78e0c44",
+      "tree": "sha256:234c31f992e1e09bf40f8379398e746fd04079182fca08c625b70b962db9008e",
+      "recorded_at": "2026-12-30T11:03:51.212Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-47",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:87bbd9a67dcb6c2705cce7329b77504f35dfb5132d4e8e64d5cf60b624ed7b62",
+      "tree": "sha256:e78583643d867d9183238cbbc601c529895e6142ece943f35c73dd6e7891924f",
+      "recorded_at": "2026-12-30T11:04:30.542Z",
+      "tests": 49,
+      "tests_passed": 47,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-48",
+      "purpose": "repro-test",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ba93c2daa083c3cc4f6ed8afef07496ae842c9c67547495cb06352cc8c6e3819",
+      "tree": "sha256:0d6258d0715687ac655f50056ac77abc1518e5da2e53912de8f98c3fb4f9a280",
+      "recorded_at": "2026-12-30T11:05:04.845Z",
+      "tests": 49,
+      "tests_passed": 49,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-49",
+        "run-50"
+      ]
+    },
+    {
+      "id": "run-49",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "f005306c404a7807cfe41bd08393fda77e47f99a",
+      "mount": "sha256:dab8816164a96c6de18b4d33f09023a801697f797a43c4b681c70022dcaa7e2a",
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:759310235f06e097c73f043789d8aca509ed4095e12e56059c188e5d3afb5f18",
+      "tree": "sha256:0d6258d0715687ac655f50056ac77abc1518e5da2e53912de8f98c3fb4f9a280",
+      "recorded_at": "2026-12-30T11:05:04.845Z",
+      "tests": 49,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-50",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "f005306c404a7807cfe41bd08393fda77e47f99a",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9c3e65609ed24b92b7692d549bb180a94f5c6475bcb72cb0acf69ee07588ade4",
+      "tree": "sha256:0d6258d0715687ac655f50056ac77abc1518e5da2e53912de8f98c3fb4f9a280",
+      "recorded_at": "2026-12-30T11:05:04.845Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-51",
+      "purpose": "migration-test",
+      "command": "node --test scripts/ci/platform-coverage.test.js scripts/check.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8f64756eafd38e082df0b5f5ad94dcce705716c34df337768569adb8f7cc9490",
+      "tree": "sha256:0d6258d0715687ac655f50056ac77abc1518e5da2e53912de8f98c3fb4f9a280",
+      "recorded_at": "2026-12-30T11:05:52.174Z",
+      "tests": 52,
+      "tests_passed": 52,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-52",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:233d5eb1254626bd2775d6df8ca3e2b46b9ef03e0bce5fba70c7737ad3632ea8",
+      "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+      "recorded_at": "2026-12-30T11:26:30.158Z",
+      "tests": 5985,
+      "tests_passed": 5917,
+      "tests_skipped": 68
+    },
+    {
+      "id": "run-53",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:edf516cc5871ef427d938c4e8964c5b3624c5aba21fdf7aba4318773d4150ebc",
+      "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+      "recorded_at": "2026-12-30T11:26:30.158Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-54",
+      "purpose": "fitness",
+      "ref": "adr:0006",
+      "command": "node --test scripts/lib/memory-boundary.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fde8c509804f5a3df3ca87e0879d8f6bc8d196ba0ce3fa94c4d108bc57696fe7",
+      "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+      "recorded_at": "2026-12-30T11:26:30.158Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-55",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+      "recorded_at": "2026-12-30T11:26:30.158Z"
+    },
+    {
+      "id": "run-56",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:79d9231446c78fa765fc3e4da0f0bc7728c8c175b49cda6cd0c34ecd56f0bac9",
+      "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+      "recorded_at": "2026-12-30T11:26:30.158Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-57",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:44c664b32daff732a17bfaecb913c4364082783865228ec6016c3c8cce3bd4bf",
+      "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+      "recorded_at": "2026-12-30T11:26:30.158Z",
+      "tests": 70,
+      "tests_passed": 64,
+      "tests_skipped": 6
+    },
+    {
+      "id": "run-58",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5fafd37af6efa1a43ed8b80a2847f42ccf28b8a68944a349f7b72ae5f7e25bb6",
+      "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+      "recorded_at": "2026-12-30T11:26:30.158Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-59",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:05e73e6c99d8282486218f5c80d0e8beacb79869a0e5b17e7d240a59e3208d87",
+      "tree": "sha256:84a453caf8cc244155ca6938a4900c0c942e92d8f6a0996f6e1a233627854c9b",
+      "recorded_at": "2026-12-30T11:26:30.158Z",
+      "tests": 57,
+      "tests_passed": 57,
+      "tests_skipped": 0
+    }
+  ],
+  "closed_at": "2026-12-30T11:26:44.432Z"
+}

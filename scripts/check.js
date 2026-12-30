@@ -16,8 +16,19 @@ function runStep(name, args, deps = {}) {
   const stderr = deps.stderr || process.stderr;
 
   stdout.write(`\n==> ${name}\n`);
+  const env = { ...(deps.env || process.env) };
+  // Git reads the personal ignore file even with an empty global config.
+  // Limit the override to the test process and keep existing Git settings.
+  if (args[0] === "--test") {
+    const index = Number(env.GIT_CONFIG_COUNT || 0);
+    env.GIT_CONFIG_COUNT = String(index + 1);
+    env[`GIT_CONFIG_KEY_${index}`] = "core.excludesFile";
+    // Git for Windows accepts /dev/null, but 'git add' rejects NUL.
+    env[`GIT_CONFIG_VALUE_${index}`] = "/dev/null";
+  }
   const result = spawn(process.execPath, args, {
     cwd: ROOT,
+    env,
     stdio: "inherit",
     shell: false,
     windowsHide: true,
@@ -99,6 +110,8 @@ const SERIAL_TESTS = Object.freeze([
   "scripts/configure/codex-plugin-runtime.test.js",
   "scripts/lib/headless-session.test.js",
   "scripts/lib/target-profiles/opencode-plugin.test.js",
+  "scripts/hooks/pre-tool-use-auto-antigravity.test.js",
+  "scripts/hooks/pre-tool-use-auto-cursor.test.js",
 ]);
 
 // Added for Windows contention in 020215a7. Keep the canonical order for

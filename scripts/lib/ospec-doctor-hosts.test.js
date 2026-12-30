@@ -717,3 +717,79 @@ test("E1.172: doctor warns with subject precedence on staticOverridesLaunch host
   assert.equal(cursorEffort?.status, "warn");
   assert.match(cursorEffort.action, /Copilot CLI/);
 });
+
+test("Codex marketplace uses the enabled bundle in CODEX_HOME without a native manifest", async (t) => {
+  const env = setup(t);
+  const home = path.join(env.home, "profile");
+  const opts = { env: { CODEX_HOME: home }, platform: "win32" };
+  const config = path.join(home, "config.toml");
+  const plugin = path.join(home, "plugins/cache/ospec-tools/ospec-workflow/2.1.0");
+  const manifest = path.join(plugin, ".codex-plugin/plugin.json");
+  const enabled = '[plugins."ospec-workflow@ospec-tools"]\nenabled = true\n';
+  write(manifest, { name: "ospec-workflow", version: "2.1.0", hooks: "./hooks/hooks.json" });
+  write(path.join(plugin, "scripts/ospec.js"), "runtime");
+  writeShim(path.join(plugin, "scripts/ospec.js"));
+  write(path.join(plugin, "AGENTS.md"), ROUTER);
+  write(path.join(plugin, "hooks/hooks.json"), {});
+  write(config, enabled.replace("true", "false"));
+  assert.equal(find(await doctor(env, opts), "codex", "install"), undefined);
+  write(config, enabled);
+  const before = treeDigest(home);
+  for (const target of [undefined, "codex"]) {
+    const result = await doctor(env, { ...opts, target });
+    for (const id of ["install", "runtime", "router", "hooks"]) assert.equal(find(result, "codex", id)?.status, "ok", id);
+    assert.equal(find(result, "codex", "engram").status, "info");
+    assert.equal(result.exit_code, 0);
+  }
+  assert.equal(treeDigest(home), before);
+  fs.unlinkSync(path.join(plugin, "hooks/hooks.json"));
+  assert.equal(find(await doctor(env, opts), "codex", "hooks").status, "error");
+  write(path.join(plugin, "../2.0.0/.codex-plugin/plugin.json"), { name: "ospec-workflow", version: "2.0.0", hooks: "./hooks/hooks.json" });
+  assert.equal(find(await doctor(env, opts), "codex", "install"), undefined, "ambiguous cache");
+  write(path.join(plugin, "../2.0.0/.codex-plugin/plugin.json"), "{");
+  write(manifest, { name: "other", version: "2.1.0" });
+  assert.equal(find(await doctor(env, opts), "codex", "install"), undefined);
+});
+
+test("Codex: an inconclusive Engram hook probe is actionable and never blocks ospec", async (t) => {
+  const env = setup(t);
+  const root = install(env.home, "codex");
+  write(path.join(root, "config.toml"), "[mcp_servers.engram]\n");
+  const spawn = makeSpawn({ commands: {
+    "codex --version": {}, "codex plugin list --marketplace engram": { stdout: "engram@engram\n" },
+    "engram version": { stdout: "engram 3.6.1" }, "engram doctor --json": { stdout: "{}" },
+    "engram hook codex-register": {}, "engram hook codex-session-end": {},
+    "engram hook codex-resolve": { error: { code: "ETIMEDOUT" }, stderr: "private" },
+  } });
+  const result = await doctor(env, { spawn, target: "codex" });
+  const check = find(result, "codex", "engram");
+  assert.equal(check.status, "warn");
+  assert.match(check.cause, /codex-resolve.*ETIMEDOUT/);
+  assert.doesNotMatch(JSON.stringify(check), /private/);
+  assert.match(check.action, /\/hooks/);
+  assert.equal(result.exit_code, 0);
+});
+
+test("Windows Codex reports the Engram launcher risk separately from the store", async (t) => {
+  const env = setup(t);
+  const root = install(env.home, "codex");
+  const plugin = path.join(root, "plugins/cache/engram/engram/0.1.5");
+  write(path.join(root, "config.toml"), '[plugins."engram@engram"]\nenabled = true\n[mcp_servers.engram]\n');
+  write(path.join(plugin, ".codex-plugin/plugin.json"), { name: "engram", version: "0.1.5" });
+  write(path.join(plugin, "hooks/hooks.json"), { hooks: {
+    UserPromptSubmit: [{ hooks: [{ commandWindows: "powershell.exe -EncodedCommand private", timeout: 2 }] }],
+  } });
+  const spawn = makeSpawn({ commands: {
+    "codex --version": {}, "codex plugin list --marketplace engram": { error: { code: "ETIMEDOUT" } },
+    "engram version": { stdout: "engram 3.6.1" }, "engram doctor --json": { error: { code: "ETIMEDOUT" } },
+    "engram hook codex-register": {}, "engram hook codex-session-end": {}, "engram hook codex-resolve": {},
+  } });
+  const result = await doctor(env, { spawn, target: "codex", platform: "win32" });
+  const check = find(result, "codex", "engram");
+  assert.equal(check.status, "warn");
+  assert.match(check.cause, /store diagnostic timed out/);
+  assert.match(check.cause, /UserPromptSubmit.*2 s/);
+  assert.doesNotMatch(JSON.stringify(check), /private/);
+  assert.match(check.action, /\/hooks/);
+  assert.equal(result.exit_code, 0);
+});

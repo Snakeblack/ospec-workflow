@@ -534,6 +534,18 @@ When the binary reports a release version, the step also asks GitHub for the lat
 
 For a recurring `Hook failed`, capture the hook event, command, exit status and stderr from the host. A store-wide `engram doctor --json` warning does not identify which hook failed or prove that the current session is registered.
 
+### Troubleshooting Codex memory on Windows
+
+Run `ospec doctor --target codex` from the active installation. The doctor checks the native install first. Otherwise it looks for the enabled marketplace plugin and a matching bundle under `CODEX_HOME` (by default `~/.codex`). A disabled plugin or an ambiguous cache cannot establish the active version.
+
+Use `/hooks` to identify the plugin and event. Review changed commands before trusting them. Only Codex can confirm that a trusted hook actually ran. A warning from setup or doctor flags a configuration risk, not an observed timeout.
+
+- **UserPromptSubmit** can spend its two seconds starting PowerShell before Engram responds. A different failure can produce an empty response with exit code zero. The Windows adapter that uses `# engram-windows-hook-command-v1` reads only the first line of `config.toml`. Verify the executable path against the installed Engram binary before running `engram setup codex` to restore the marker.
+- **SessionEnd** has a three-second cap in Codex. A second PowerShell process can consume most of it. Increasing the configured timeout above three seconds has no effect.
+- **SessionStart** must confirm the runtime identity before memory writes. A successful CLI probe cannot establish that identity.
+
+If an optional memory hook repeatedly times out, you can disable that Engram hook in `/hooks` and continue from the repository without memory. Keep ospec guards enabled. `--no-engram` skips setup changes and leaves existing plugins in place. The diagnostics never edit the plugin cache or approve hooks.
+
 ## How to verify agents and skills loaded
 
 Start with the visible entry points and inspect further detail only if something is missing.
