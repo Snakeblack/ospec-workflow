@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Arrancar auto con OpenCode de npm en Windows y comprobar cada guard con la resolución de configuración compartida (opencode-auto-windows)
+
 ## [2.243.15] - 2026-12-30
 
 ### Fixed

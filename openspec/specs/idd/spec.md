@@ -5073,9 +5073,18 @@ repository (`.cursor/hooks.json`), read only as a regular file, runs ospec's
 `preToolUse` hook, or when none of those hooks, run as Cursor runs a hook with
 a critical command of a marked turn in a temporary directory, denies it and
 leaves its request (REQ-hooks-035), as one older than the permission policy
-does. On OpenCode, `host-guard` MUST refuse `start` and `resume` when no
+does. On Windows, OpenCode MUST resolve from absolute PATH entries outside
+the project, checking both lexical and real paths. For npm's `opencode.cmd`
+it MUST launch `@opencode/cli/bin/opencode.exe` directly under the prefix's
+`node_modules` or the parent of `node_modules/.bin`. It MUST NOT read or
+execute the shim or use a shell. A missing, redirected or non-native target
+MUST fail with `host-not-found` and instructions to reinstall the CLI.
+The installed executable may be a copy or a hard link to its matching
+Windows platform binary in the same npm installation.
+On OpenCode, `host-guard` MUST refuse `start` and `resume` when no
 directory OpenCode loads plugins from (the user's `opencode` directory under
-`$XDG_CONFIG_HOME` or `~/.config`, `OPENCODE_CONFIG_DIR` when set and the
+`$XDG_CONFIG_HOME` if absolute or `~/.config` otherwise, additionally
+`OPENCODE_CONFIG_DIR` when set, resolved from the repository root, and the
 repository's `.opencode`) holds ospec's plugin, `ospec.js` in `plugin/` or
 `plugins/` read only as a regular file, when one of those copies is not the
 plugin ospec generates for OpenCode 2.x (its `setup` entry point and its

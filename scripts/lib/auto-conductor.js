@@ -818,7 +818,7 @@ async function drive(root, run, deps, firstMessage = null, approvals = []) {
 // before the run goes on (E1.111): a run never starts without it.
 function requireHost(deps, root) {
   try {
-    deps.host.resolve();
+    deps.host.resolve(root);
   } catch (error) {
     throw new AutoError("host-not-found", `the ${deps.host.name} host cannot run: ${error.message}`, "install it and sign in, then run again");
   }
