@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.12] - 2026-12-30
+
 ### Fixed
-- Limitar el tiempo y la salida de los hooks de OpenCode sin abrir el guard ni exponer resultados sin censura (opencode-hook-timeout)
+- OpenCode limita cada hook a 4 segundos y 1 MiB de salida. Si el guard falla o devuelve una respuesta no vacía sin una decisión válida ni un aviso automático reconocido, la herramienta se bloquea. Si falla la censura, se retiene el resultado sensible (opencode-hook-timeout).
+- En Windows se indica cómo instalar el ejecutable si falta. Los hooks siguen ejecutándose sin shell y sin abrir una consola.
+
+**Verificación directa**: `node scripts/check.js` (5970 tests pasando, 0 fallos y 11 omitidos). Comprobaciones de arquitectura, revisión de confianza y validación de la corrección superadas. Pruebas aisladas de tiempo y salida en Node y Bun sobre Linux.
 
 ## [2.243.11] - 2026-12-30
 
