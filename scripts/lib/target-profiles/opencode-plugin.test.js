@@ -117,7 +117,7 @@ test("the plugin hands the binary the bundle root and the workspace cwd", () => 
   assert.match(PLUGIN_SOURCE, /redactedResult\(event\.tool, event\.input, event\.result, directory\)/);
 });
 
-test("the emitted plugin spawns ospec-hooks with windowsHide so Windows opens no console window", async (t) => {
+test("the emitted plugin bounds the child without a shell or a Windows console", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-plugin-hide-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "ospec.mjs");
@@ -127,8 +127,9 @@ test("the emitted plugin spawns ospec-hooks with windowsHide so Windows opens no
   ));
   const seen = [];
   globalThis.__ospecHideStub = (options) => {
-    seen.push(options.windowsHide);
-    return { status: 0, stdout: "{}" };
+    const { windowsHide, shell, timeout, killSignal, maxBuffer } = options;
+    seen.push({ windowsHide, shell, timeout, killSignal, maxBuffer });
+    return { status: 0, stdout: "" };
   };
   t.after(() => {
     delete globalThis.__ospecHideStub;
@@ -137,7 +138,7 @@ test("the emitted plugin spawns ospec-hooks with windowsHide so Windows opens no
   const hooks = await mod.default.server({ directory: "/repo" });
   await hooks["tool.execute.before"]({ tool: "bash" }, { args: { command: "pwd" } });
 
-  assert.deepEqual(seen, [true]);
+  assert.deepEqual(seen, [{ windowsHide: true, shell: false, timeout: 4000, killSignal: "SIGKILL", maxBuffer: 1048576 }]);
 });
 
 test("emitted plugin loads as ESM and exercises both the v1 and v2 entrypoints", async (t) => {
@@ -192,7 +193,7 @@ async function loadStubbedPlugin(t, verdict) {
   assert.notEqual(stubbed, PLUGIN_SOURCE, "plugin source must spawn the hook through the stubbable call");
   globalThis.__ospecHookStub = () => ({
     status: 0,
-    stdout: JSON.stringify(verdict ? { hookSpecificOutput: verdict } : {}),
+    stdout: verdict ? JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", ...verdict } }) : "",
   });
   t.after(() => {
     delete globalThis.__ospecHookStub;
@@ -339,11 +340,11 @@ test("v1 keeps collapsing ask to a hard block (no native surface)", async (t) =>
 // --- tool result redaction (E1.27) ------------------------------------------
 
 // Drives the emitted module with a stub that answers each hook subcommand.
-async function loadPluginWithStub(t, stub) {
+async function loadPluginWithStub(t, stub, source = PLUGIN_SOURCE) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-plugin-redact-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "ospec.mjs");
-  fs.writeFileSync(file, PLUGIN_SOURCE.replace(
+  fs.writeFileSync(file, source.replace(
     "return spawnSync(resolveBinary(), [subcommand], options);",
     "return globalThis.__ospecRedactStub(subcommand, options);",
   ));
@@ -357,6 +358,44 @@ async function loadPluginWithStub(t, stub) {
   });
   return { mod: await import(pathToFileURL(file).href), calls };
 }
+
+test("v1 and v2 reject nonempty invalid decisions even during auto without echoing output", async (t) => {
+  const saved = process.env.OSPEC_AUTO_SESSION;
+  t.after(() => {
+    if (saved === undefined) delete process.env.OSPEC_AUTO_SESSION;
+    else process.env.OSPEC_AUTO_SESSION = saved;
+  });
+  let answer;
+  const { mod } = await loadPluginWithStub(t, () => answer);
+  const v1 = await mod.default.server({ directory: "/repo" });
+  const ctx = fakeContext();
+  t.after(await mod.default.setup(ctx));
+  const before = [() => v1["tool.execute.before"]({ tool: "read" }, { args: {} }),
+    () => findHook(ctx, "tool", "execute.before")(toolEvent())];
+  const advisory = '{"systemMessage":"[ospec advisory] note"}';
+  for (const run of before) {
+    delete process.env.OSPEC_AUTO_SESSION;
+    answer = { status: 0, stdout: advisory };
+    await assert.rejects(run, /invalid output/);
+    process.env.OSPEC_AUTO_SESSION = "test";
+    for (const stdout of ["null", "{}", " ", '{"error":"private"}', '{"hookSpecificOutput":false}',
+      '{"hookSpecificOutput":{"hookEventName":"Stop","permissionDecision":"allow"}}',
+      '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"private"}}']) {
+      answer = { status: 0, stdout };
+      await assert.rejects(run, { message: "[ospec-workflow] pre-tool-use invalid output" });
+    }
+    for (const stdout of ["", advisory, '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}']) {
+      answer = { status: 0, stdout };
+      await run();
+    }
+    answer = { status: null, signal: "SIGTERM", stdout: "private", stderr: "private" };
+    await assert.rejects(run, /failed: SIGTERM$/);
+  }
+  const event = shellResult();
+  await findHook(ctx, "tool", "execute.after")(event);
+  assert.match(event.result.output.output, /Salida retenida.*SIGTERM/);
+  assert.doesNotMatch(JSON.stringify(event.result), /private|s3cr3t-Pass/);
+});
 
 const REDACTED_RESULT = {
   output: { exit: 0, output: "DB_PASSWORD=[REDACTED:assigned-secret]\n" },
@@ -379,6 +418,77 @@ function shellResult() {
     },
   };
 }
+
+// Run a fixture with a clean environment. Keep the emitted spawn limits.
+async function realHookContext(t, script) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec hook á-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "ospec.mjs");
+  fs.writeFileSync(path.join(dir, "hook.cjs"), script);
+  const source = PLUGIN_SOURCE.replace(
+    "spawnSync(resolveBinary(), [subcommand], options)",
+    'spawnSync(process.execPath, [join(here, "hook.cjs"), subcommand], { ...options, env: { SystemRoot: process.env.SystemRoot } })',
+  );
+  assert.notEqual(source, PLUGIN_SOURCE);
+  fs.writeFileSync(file, source);
+  const mod = await import(pathToFileURL(file).href);
+  const ctx = fakeContext();
+  ctx.location.directory = dir;
+  t.after(await mod.default.setup(ctx));
+  return ctx;
+}
+
+test("v2 kills a hung hook, denies before use and withholds output after use", async (t) => {
+  const ctx = await realHookContext(t, `
+    process.on("SIGTERM", () => {});
+    require("node:fs").writeFileSync(process.argv[2], "started");
+    setTimeout(() => {}, 10000);
+  `);
+  const start = performance.now();
+  await assert.rejects(findHook(ctx, "tool", "execute.before")(toolEvent()), /pre-tool-use.*timed out/i);
+  assert.ok(performance.now() - start < 10000, "pre hook ran until the fixture's safety timer");
+  assert.deepEqual(ctx.registrations.asserts, []);
+  const event = shellResult();
+  const after = performance.now();
+  await findHook(ctx, "tool", "execute.after")(event);
+  assert.ok(performance.now() - after < 10000, "post hook ran until the fixture's safety timer");
+  for (const hook of ["pre-tool-use", "post-tool-use"]) {
+    assert.ok(fs.existsSync(path.join(ctx.location.directory, hook)));
+  }
+  assert.match(event.result.output.output, /Salida retenida.*timed out/i);
+  assert.equal(event.result.output.exit, 0);
+  assert.doesNotMatch(JSON.stringify(event.result), /s3cr3t-Pass/);
+});
+
+test("v2 rejects oversized stdout and withholds on oversized stderr even with empty stdout", async (t) => {
+  const ctx = await realHookContext(t, `
+    const stream = process.argv[2] === "pre-tool-use" ? process.stdout : process.stderr;
+    stream.write(" ".repeat(2 * 1024 * 1024));
+  `);
+  await assert.rejects(findHook(ctx, "tool", "execute.before")(toolEvent()), /pre-tool-use.*output limit/i);
+  const event = shellResult();
+  await findHook(ctx, "tool", "execute.after")(event);
+  assert.match(event.result.content[0].text, /Salida retenida.*output limit/i);
+  assert.doesNotMatch(JSON.stringify(event.result), /s3cr3t-Pass/);
+});
+
+test("Windows explains how to replace a .cmd when the native guard is missing", async (t) => {
+  const windows = PLUGIN_SOURCE.replace('process.platform === "win32"', "true");
+  const { mod } = await loadPluginWithStub(t, () => ({ error: { code: "ENOENT" }, status: null }), windows);
+  const ctx = fakeContext();
+  await mod.default.setup(ctx);
+  await assert.rejects(findHook(ctx, "tool", "execute.before")(toolEvent()), /ospec-hooks\.exe.*PATH.*\.cmd/);
+});
+
+test("v2 withholds malformed redaction output without echoing parser excerpts", async (t) => {
+  const { mod } = await loadPluginWithStub(t, () => ({ status: 0, stdout: "s3cr3t-Pass" }));
+  const ctx = fakeContext();
+  await mod.default.setup(ctx);
+  const event = shellResult();
+  await findHook(ctx, "tool", "execute.after")(event);
+  assert.match(event.result.output.output, /Salida retenida/);
+  assert.doesNotMatch(JSON.stringify(event.result), /s3cr3t-Pass/);
+});
 
 test("v2 replaces a completed tool result with the redacted one", async (t) => {
   const { mod, calls } = await loadPluginWithStub(t, redactingStub);
@@ -490,6 +600,19 @@ test("v2 runs the Stop hook when the root session's execution ends, never for a 
 // IDD changes without starting a turn.
 const ASK = '{"decision":"block","reason":"ospec: continue fix-a"}';
 const CONTEXT = '{"status":"ok","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"ospec: fix-a is open"}}';
+
+test("session-start and stop ignore even valid JSON written before the deadline failure", async (t) => {
+  const { mod, calls } = await loadPluginWithStub(t, (subcommand) => ({
+    status: null, error: { code: "ETIMEDOUT" }, stdout: subcommand === "stop" ? ASK : CONTEXT,
+  }));
+  const prompts = [];
+  const session = { get: async () => ({ data: ROOT_SESSION }), prompt: (request) => prompts.push(request) };
+  const hooks = await mod.default.server({ directory: "/repo", client: { session } });
+  await hooks.event({ event: { type: "session.created", properties: { info: ROOT_SESSION } } });
+  await hooks.event({ event: { type: "session.idle", properties: { sessionID: ROOT_SESSION.id } } });
+  assert.deepEqual(calls.map((call) => call.subcommand), ["session-start", "stop"]);
+  assert.deepEqual(prompts, []);
+});
 
 test("v1 sends the Stop hook's reason as the next prompt and marks the turn it starts", async (t) => {
   let answer = ASK;

@@ -43,12 +43,15 @@ export function resolvePluginRoot({ here: pluginDir = here, exists = existsSync 
   return globalRoot;
 }
 
-function runHook(subcommand, payload, { cwd, env } = {}) {
+function spawnHook(subcommand, payload, { cwd, env } = {}) {
   const options = {
     input: JSON.stringify(payload),
     encoding: "utf8",
     shell: false,
     windowsHide: true,
+    timeout: 4000,
+    killSignal: "SIGKILL",
+    maxBuffer: 1024 * 1024,
   };
   // Pin the child to the session workspace: the binary resolves relative bundle
   // paths and the git collaboration guard against its process cwd, which for a
@@ -62,28 +65,50 @@ function runHook(subcommand, payload, { cwd, env } = {}) {
   return spawnSync(resolveBinary(), [subcommand], options);
 }
 
+// A failed child can leave a complete-looking JSON answer in the pipe.
+// Only pre-tool-use propagates the failure to the host.
+function runHook(subcommand, payload, options) {
+  const result = spawnHook(subcommand, payload, options);
+  if (!result.error && !result.signal && result.status === 0) {
+    return result.stdout || "";
+  }
+  const code = result.error && result.error.code;
+  let detail = code || result.signal || "status " + result.status;
+  if (code === "ETIMEDOUT") {
+    detail = "timed out after 4 seconds";
+  } else if (code === "ENOBUFS") {
+    detail = "exceeded the 1 MiB output limit";
+  } else if (isWin && code === "ENOENT") {
+    detail = "install ospec-hooks.exe in release/dist or on PATH (.cmd files require a shell and are unsupported)";
+  }
+  throw new Error("[ospec-workflow] " + subcommand + " hook failed: " + detail);
+}
+
 // outputRedaction tells the guard that this runtime rewrites tool results
 // (v2 execute.after), so a non-shell read of a secret needs no prompt; any
 // other caller clears an inherited value.
 function hookVerdict(toolName, toolInput, directory, outputRedaction = false) {
-  const result = runHook(
+  const stdout = runHook(
     "pre-tool-use",
     { tool_name: toolName, tool_input: toolInput || {} },
     { cwd: directory, env: { OSPEC_OUTPUT_REDACTION: outputRedaction ? "1" : "" } },
   );
-  if (result.error) {
-    throw new Error("[ospec-workflow] pre-tool-use hook failed: " + result.error.message);
-  }
-  if (result.status !== 0) {
-    throw new Error("[ospec-workflow] pre-tool-use hook failed with status " + result.status);
-  }
-  let verdict = null;
+  if (stdout === "") return null;
+  const invalid = new Error("[ospec-workflow] pre-tool-use invalid output");
+  let parsed;
   try {
-    const parsed = JSON.parse(result.stdout || "{}");
-    verdict = parsed && parsed.hookSpecificOutput;
-  } catch (err) {
-    throw new Error("[ospec-workflow] pre-tool-use invalid output: " + err.message);
+    parsed = JSON.parse(stdout);
+  } catch {
+    throw invalid;
   }
+  // REQ-hooks-035: only automatic advisories have a message without a decision.
+  const prefix = "[ospec advisory] ";
+  if (process.env.OSPEC_AUTO_SESSION && typeof parsed?.systemMessage === "string" &&
+      parsed.systemMessage.startsWith(prefix) && parsed.systemMessage.slice(prefix.length).trim() &&
+      Object.keys(parsed).length === 1) return null;
+  const verdict = parsed?.hookSpecificOutput;
+  if (verdict?.hookEventName !== "PreToolUse" ||
+      !["allow", "ask", "deny"].includes(verdict.permissionDecision)) throw invalid;
   return verdict;
 }
 
@@ -106,23 +131,21 @@ function withheldResult(value, notice) {
 // tool_input names the file read, so a .env or credentials file is
 // redacted in sensitive-file mode.
 function redactedResult(toolName, toolInput, response, directory) {
-  let detail;
+  let detail = "invalid output";
   try {
-    const result = runHook("post-tool-use", { tool_name: toolName, tool_input: toolInput, tool_response: response }, { cwd: directory });
-    if (!result.error && result.status === 0) {
-      if (!(result.stdout || "").trim()) {
-        return null;
-      }
-      const output = JSON.parse(result.stdout).hookSpecificOutput;
-      if (output && output.hookEventName === "PostToolUse" && output.updatedToolOutput !== undefined) {
-        return output.updatedToolOutput;
-      }
-      detail = "invalid output";
-    } else {
-      detail = result.error ? result.error.message : "status " + result.status;
+    const stdout = runHook("post-tool-use", { tool_name: toolName, tool_input: toolInput, tool_response: response }, { cwd: directory });
+    if (!stdout.trim()) {
+      return null;
+    }
+    const output = JSON.parse(stdout)?.hookSpecificOutput;
+    if (output && output.hookEventName === "PostToolUse" && output.updatedToolOutput != null) {
+      return output.updatedToolOutput;
     }
   } catch (err) {
-    detail = err.message;
+    // A JSON parse error can quote the very secret we must withhold.
+    if (!(err instanceof SyntaxError)) {
+      detail = err.message;
+    }
   }
   return withheldResult(response, "[ospec] Salida retenida: la censura de secretos falló (" + detail + ").");
 }
@@ -197,7 +220,7 @@ function sessionStart(directory, sessionID) {
     if (sessionID) {
       payload.session_id = sessionID;
     }
-    const answer = lastJson(runHook("session-start", payload, { cwd: directory }).stdout);
+    const answer = lastJson(runHook("session-start", payload, { cwd: directory }));
     const context = answer && answer.hookSpecificOutput && answer.hookSpecificOutput.additionalContext;
     return typeof context === "string" ? context.trim() : "";
   } catch {
@@ -226,7 +249,7 @@ const continued = new Set();
 function turnEnd(directory, sessionID) {
   const active = continued.delete(sessionID);
   try {
-    const answer = lastJson(runHook("stop", { cwd: directory, session_id: sessionID, stop_hook_active: active }, { cwd: directory }).stdout);
+    const answer = lastJson(runHook("stop", { cwd: directory, session_id: sessionID, stop_hook_active: active }, { cwd: directory }));
     const reason = answer && answer.decision === "block" ? answer.reason : "";
     return typeof reason === "string" ? reason.trim() : "";
   } catch {
