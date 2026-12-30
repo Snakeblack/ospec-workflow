@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Proteger la configuración de OpenCode al reinstalar en proyecto y global (opencode-config-safe-write)
+
 ## [2.243.14] - 2026-12-30
 
 ### Fixed

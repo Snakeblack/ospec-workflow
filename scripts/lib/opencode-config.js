@@ -94,10 +94,29 @@ function extractMcpServersV2(mcp) {
  * Fusiona la sección `mcp` existente con la generada en formato V2 (`mcp.servers`),
  * migrando cualquier entrada V1 del documento previo para no mezclar esquemas.
  */
-function mergeOpencodeMcpV2(existingMcp, generatedMcp, preferExisting = false) {
+function mergeOpencodeMcpV2(existingMcp, generatedMcp, { mode, previous, receipt, owned, stderr } = {}) {
   const existing = extractMcpServersV2(existingMcp);
   const generated = extractMcpServersV2(generatedMcp);
-  const mergedServers = preferExisting ? { ...generated, ...existing } : { ...existing, ...generated };
+  const fingerprint = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  // The original global V1 pin predates receipts. Migrate only the exact
+  // shipped pair, without claiming ownership for future updates or removals.
+  const equal = require("node:util").isDeepStrictEqual;
+  const pin = version => ({ type: "local", command: ["uvx", "markitdown-mcp@0.0.1a" + version] });
+  if (mode === "global" && !existingMcp?.servers && equal(existingMcp?.markitdown, { ...pin(4), enabled: true }) &&
+      equal(generated.markitdown, pin(7))) {
+    existing.markitdown = generated.markitdown;
+    delete generated.markitdown;
+  }
+  // Only unchanged V2 definitions from this file can be replaced or retired.
+  for (const [name, server] of Object.entries(existingMcp?.servers ?? {})) {
+    const hash = fingerprint(server);
+    if (previous?.servers?.[name] === hash && receipt?.servers?.[name] === hash) delete existing[name];
+  }
+  for (const [name, server] of Object.entries(generated)) {
+    if (Object.hasOwn(existing, name)) stderr?.write(`aviso: se conserva el MCP del usuario ${name}.\n`);
+    else if (owned) owned.servers[name] = fingerprint(server);
+  }
+  const mergedServers = { ...generated, ...existing };
   const timeout = isPlainObject(existingMcp) && existingMcp.timeout !== undefined
     ? existingMcp.timeout
     : isPlainObject(generatedMcp) && generatedMcp.timeout !== undefined
@@ -113,6 +132,13 @@ function mergeOpencodeMcpV2(existingMcp, generatedMcp, preferExisting = false) {
   return next;
 }
 
+function cleanGlobalInstructions(doc) {
+  if (!Array.isArray(doc.instructions) || !doc.instructions.includes(BROKEN_GLOBAL_INSTRUCTIONS_GLOB)) return doc;
+  const next = { ...doc, instructions: doc.instructions.filter(v => v !== BROKEN_GLOBAL_INSTRUCTIONS_GLOB) };
+  if (!next.instructions.length) delete next.instructions;
+  return next;
+}
+
 /**
  * Fusiona un documento `opencode.json`/`opencode.jsonc` existente con el generado:
  * - conserva claves ajenas del usuario y `$schema`
@@ -120,7 +146,7 @@ function mergeOpencodeMcpV2(existingMcp, generatedMcp, preferExisting = false) {
  * - en modo global retira el glob relativo roto `instructions/*.md`
  * - en modo proyecto conserva las entradas existentes y añade las generadas sin duplicar
  */
-function mergeOpencodeConfigDoc(existingDoc, generatedDoc, { mode = "global" } = {}) {
+function mergeOpencodeConfigDoc(existingDoc, generatedDoc, { mode = "global", ...ownership } = {}) {
   const existing = isPlainObject(existingDoc) ? existingDoc : {};
   const generated = isPlainObject(generatedDoc) ? generatedDoc : {};
   const next = { ...existing };
@@ -129,21 +155,15 @@ function mergeOpencodeConfigDoc(existingDoc, generatedDoc, { mode = "global" } =
     next.$schema = (typeof generated.$schema === "string" && generated.$schema) || OPENCODE_SCHEMA;
   }
 
-  const mergedMcp = mergeOpencodeMcpV2(existing.mcp, generated.mcp, mode === "project");
+  const mergedMcp = mergeOpencodeMcpV2(existing.mcp, generated.mcp, { mode, ...ownership });
   if (mergedMcp !== undefined) {
     next.mcp = mergedMcp;
+  } else if (Object.keys(existing.mcp?.servers ?? {}).length) {
+    delete next.mcp;
   }
 
-  if (mode === "global") {
-    if (Array.isArray(existing.instructions)) {
-      const cleaned = existing.instructions.filter((entry) => entry !== BROKEN_GLOBAL_INSTRUCTIONS_GLOB);
-      if (cleaned.length > 0) {
-        next.instructions = cleaned;
-      } else {
-        delete next.instructions;
-      }
-    }
-  } else if (mode === "project") {
+  if (mode === "global") return cleanGlobalInstructions(next);
+  if (mode === "project") {
     const existingList = Array.isArray(existing.instructions) ? [...existing.instructions] : [];
     const generatedList = Array.isArray(generated.instructions) ? generated.instructions : [];
     for (const entry of generatedList) {
@@ -255,6 +275,7 @@ module.exports = {
   hookNode,
   BROKEN_GLOBAL_INSTRUCTIONS_GLOB,
   OPENCODE_SCHEMA,
+  cleanGlobalInstructions,
   extractMcpServersV2,
   mergeOpencodeConfigDoc,
   mergeOpencodeMcpV2,

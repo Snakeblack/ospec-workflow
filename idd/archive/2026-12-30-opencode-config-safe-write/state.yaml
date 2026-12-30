@@ -1,0 +1,820 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-config-safe-write",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Proteger opencode.json y opencode.jsonc en instalación de proyecto y global, aceptar BOM, conservar comentarios y entradas de usuario con aviso ante colisión MCP, copia fechada antes del primer cambio, no reescribir configuración idéntica, propiedad MCP en manifiesto y retirar solo los propios sin alterar servidores modificados por el usuario. Reutiliza publishSettings y mergeProjectJsonc y verifica lo ya satisfecho, no nuevas dependencias. Comprobar interrupción de escritura y CRLF. Considera que el manifiesto del proyecto puede ser ajeno, hay recibo externo. Protege copias y secretos.",
+    "requested_at": "2026-12-30T14:29:35.070Z",
+    "kind": "bug",
+    "summary": "Proteger la configuración de OpenCode al reinstalar en proyecto y global",
+    "acceptance": "Ambos instaladores conservan BOM, CRLF, comentarios y servidores ajenos, avisan en colisiones, respaldan antes del cambio, omiten escrituras idénticas y solo retiran MCP propios intactos."
+  },
+  "facts": {
+    "open": [
+      "¿Dónde y cuándo guardar la copia fechada de la configuración previa?"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/plugin-installation.es.md",
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/install/spec.md",
+      "scripts/configure/install-engine.test.js",
+      "scripts/configure/install-global-opencode.js",
+      "scripts/configure/install-target.js",
+      "scripts/configure/install-target.test.js",
+      "scripts/configure/opencode-discovery.test.js",
+      "scripts/lib/opencode-config.js",
+      "tests/integration/mcp-pin-upgrade.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Ambos instaladores comparten el editor JSONC de proyecto y publishSettings, que ya comprueba cambios concurrentes y revierte con el diario. Guardar la copia fuera del destino evita versionar credenciales.",
+      "El manifiesto guarda el fichero y huellas de servidores instalados. En proyecto cada huella requiere el recibo externo porque el repositorio puede alterar su manifiesto. Sin prueba se conserva la entrada."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1963
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1963
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1963
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1965
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/install-target.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1967
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La fuente generada sigue siendo única. Ambos instaladores comparten la fusión al aplicar el resultado."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "El editor JSONC y la publicación local solo usan la biblioteca estándar de Node."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Se conservan los modelos del usuario sin consultar el catálogo."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "La escritura de ajustes de OpenCode no cambia los perfiles de agente."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La fusión, la copia y el cotejo de huellas usan archivos locales."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Ambas instalaciones usan el mismo editor y los demás destinos conservan su formato."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisado el diff del instalador y del editor. No introduce acceso a red, memoria de sesión ni cambios en next, check, close, hooks o skills. Las cuatro pruebas reproducen el ciclo con generador local y perfiles vacíos.",
+      "recorded_at": "2026-12-30T14:35:41.147Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1",
+        "ev-3",
+        "ev-7"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Dónde y cuándo guardar la copia fechada de la configuración previa?",
+          "options": [
+            {
+              "label": "En la caché privada fuera del destino al cambiar un fichero existente",
+              "why": "evita publicar secretos y permite recuperar cada versión."
+            },
+            {
+              "label": "Guardar solo la primera copia en la caché privada",
+              "why": "limita el número de copias pero pierde ediciones posteriores."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1963,
+      "recommendations": [
+        {
+          "question": "¿Dónde y cuándo guardar la copia fechada de la configuración previa?",
+          "answer": "En la caché privada fuera del destino al cambiar un fichero existente: evita publicar secretos y permite recuperar cada versión."
+        }
+      ],
+      "answer": "¿Dónde y cuándo guardar la copia fechada de la configuración previa? → En la caché privada fuera del destino al cambiar un fichero existente: evita publicar secretos y permite recuperar cada versión.",
+      "source": "delegated",
+      "run": "auto-20261230-142818",
+      "resolved_at": "2026-12-30T14:29:57.981Z",
+      "resolved_turn": 1965
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T14:35:27.907Z",
+      "detail": {
+        "red": "run-4",
+        "green": "run-5",
+        "test_hashes": {
+          "scripts/configure/install-engine.test.js": "sha256:70412cde60185f6a5811a14cd6cac67627700f8defbec7d893366fe9496bffef",
+          "scripts/configure/opencode-discovery.test.js": "sha256:8231c34aa3cfb3b8e73cc7163c491cb0dbec1401221fa16cef41fecae84fab0e"
+        },
+        "counterproof": [
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T14:38:48.303Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:67a17cb167eb909632f143233612c7673e815ca545372701cc2bb1b996acfe61",
+        "fitness": [
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T14:39:49.998Z",
+      "detail": {
+        "red": "run-4",
+        "green": "run-15",
+        "test_hashes": {
+          "scripts/configure/install-engine.test.js": "sha256:70412cde60185f6a5811a14cd6cac67627700f8defbec7d893366fe9496bffef",
+          "scripts/configure/opencode-discovery.test.js": "sha256:748c854f97bc1cfdaaa8df86735ea4e8cbf66a1c530cfe8acb63cb274b7b94fe"
+        },
+        "counterproof": [
+          "run-16",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T14:39:52.682Z",
+      "detail": {
+        "run": "run-17",
+        "tree": "sha256:99c0062489f694421d56f5903dd18bc58594a9bb4e730c56a9b8616738da892c",
+        "plan": "Conservar BOM, comentarios y CRLF, respetar MCP ajenos y migrar solo la definición V1 global original de MarkItDown de a4 a a7 sin adquirir su propiedad. Si falla la escritura se conserva el original. Para deshacer, restaurar la copia fechada externa antes de reinstalar la versión previa."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T14:41:45.020Z",
+      "detail": {
+        "tree": "sha256:518039636dfea4f4da48422e6a65891852d3d193171f4584c37698672d4195ab",
+        "runs": [
+          "run-18"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T14:41:45.020Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:518039636dfea4f4da48422e6a65891852d3d193171f4584c37698672d4195ab",
+        "fitness": [
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T14:42:17.847Z",
+      "detail": {
+        "red": "run-4",
+        "green": "run-25",
+        "test_hashes": {
+          "scripts/configure/install-engine.test.js": "sha256:70412cde60185f6a5811a14cd6cac67627700f8defbec7d893366fe9496bffef",
+          "scripts/configure/opencode-discovery.test.js": "sha256:748c854f97bc1cfdaaa8df86735ea4e8cbf66a1c530cfe8acb63cb274b7b94fe",
+          "tests/integration/mcp-pin-upgrade.test.js": "sha256:a82f4eaa9c7729d1cd4c42dc72f889f037f141ca3b81ac53a2691fdbdb5de98e"
+        },
+        "counterproof": [
+          "run-26",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T14:42:20.333Z",
+      "detail": {
+        "run": "run-27",
+        "tree": "sha256:c21711419585da807d86e0e7da73888ab4f6c23e1cc019eb766198d520eab999",
+        "plan": "Conservar BOM, comentarios y CRLF, respetar MCP ajenos y migrar solo la definición V1 global original de MarkItDown de a4 a a7 sin adquirir su propiedad. Si falla la escritura se conserva el original. Para deshacer, restaurar la copia fechada externa antes de reinstalar la versión previa."
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T14:44:12.654Z",
+      "detail": {
+        "tree": "sha256:0fe1751bfddb7e1d58a133a5c5d07436045f04cab23f746055e5cc9baf5646f5",
+        "runs": [
+          "run-28"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T14:44:12.654Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:0fe1751bfddb7e1d58a133a5c5d07436045f04cab23f746055e5cc9baf5646f5",
+        "fitness": [
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-30T14:45:30.007Z"
+    }
+  ],
+  "base": "9811b9a4ff088245dea3f8374a24e5a38ceedffd",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:06013b1c6eb7c08e234dc4535fdc67a52d8561852eb2969061f6edc64e5df163",
+      "recorded_at": "2026-12-30T14:31:10.545Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 9,
+      "output_sha256": "sha256:af08f1b87953183e179b82f2c8ef3a8614c5fc2156e4ffff9b75d18c2f7df2dd",
+      "tree": "sha256:b97b30bf8404d70c610a5538729131002121d77a2a2fb9c20d62906c7c8056fc",
+      "recorded_at": "2026-12-30T14:31:31.994Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --experimental-test-isolation=none --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:b97b30bf8404d70c610a5538729131002121d77a2a2fb9c20d62906c7c8056fc",
+      "recorded_at": "2026-12-30T14:31:41.599Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b8a67cfd346013f6347ced24362d0fd8156c9bcec6d61440f5a740c22e5b62d6",
+      "tree": "sha256:b97b30bf8404d70c610a5538729131002121d77a2a2fb9c20d62906c7c8056fc",
+      "recorded_at": "2026-12-30T14:32:08.132Z",
+      "tests": 4,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:934cc6db009515871587a5d0a9446059d95f87b3d5dcf835a10b29fcdc5fa73a",
+      "tree": "sha256:ffc077aae18e9aa2b2a483365139f6ac3b5b8ad6ea8ee667be1b91dfc0652767",
+      "recorded_at": "2026-12-30T14:35:27.907Z",
+      "tests": 4,
+      "tests_passed": 4,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-6",
+        "run-7"
+      ]
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "9811b9a4ff088245dea3f8374a24e5a38ceedffd",
+      "mount": "sha256:5c3d324eebbaa155673cb93340b23c6e8e3a9d9253611a11601e4fd32a0ab3ae",
+      "command": "node --test --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:1ef17845a0b2122057d53bdb1ec574e06266bc9726e4884fcf31ad17eeafb520",
+      "tree": "sha256:ffc077aae18e9aa2b2a483365139f6ac3b5b8ad6ea8ee667be1b91dfc0652767",
+      "recorded_at": "2026-12-30T14:35:27.907Z",
+      "tests": 4,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "9811b9a4ff088245dea3f8374a24e5a38ceedffd",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ff8b5ba57b2e1669e9c7c4065daf778ca8cf06d7e9b0fb524d6c5d6fd08babfe",
+      "tree": "sha256:ffc077aae18e9aa2b2a483365139f6ac3b5b8ad6ea8ee667be1b91dfc0652767",
+      "recorded_at": "2026-12-30T14:35:27.907Z",
+      "tests": 1,
+      "tests_passed": 1,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:f26d5cbc157b3b9a8832b1c665e4f5d92a4cd2d769c2ac40730188352738e6a6",
+      "tree": "sha256:67a17cb167eb909632f143233612c7673e815ca545372701cc2bb1b996acfe61",
+      "recorded_at": "2026-12-30T14:38:48.303Z",
+      "tests": 5361,
+      "tests_passed": 5356,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:eed4edfe6a21dcc6e88f6643056804502ab3294c7d5cace0fe1df69a1910447d",
+      "tree": "sha256:67a17cb167eb909632f143233612c7673e815ca545372701cc2bb1b996acfe61",
+      "recorded_at": "2026-12-30T14:38:48.303Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:67a17cb167eb909632f143233612c7673e815ca545372701cc2bb1b996acfe61",
+      "recorded_at": "2026-12-30T14:38:48.303Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:70dd90184fef7962822f039b12a1100bc29ce5251d5cbbc7f5c93115cab185fb",
+      "tree": "sha256:67a17cb167eb909632f143233612c7673e815ca545372701cc2bb1b996acfe61",
+      "recorded_at": "2026-12-30T14:38:48.303Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a71a750c47f3422718205361b4bad4ffccdf3cdbd9cbdc0dc2c1e58fc67e296a",
+      "tree": "sha256:67a17cb167eb909632f143233612c7673e815ca545372701cc2bb1b996acfe61",
+      "recorded_at": "2026-12-30T14:38:48.303Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a392b2f0a53cabae261cc53d187e51edd6b799e2aaaad8bb0373728df8087fd6",
+      "tree": "sha256:67a17cb167eb909632f143233612c7673e815ca545372701cc2bb1b996acfe61",
+      "recorded_at": "2026-12-30T14:38:48.303Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5db296cc0628f5058a5e14798bc31200e8747bf4dfeef8c3f9e122910bdce798",
+      "tree": "sha256:67a17cb167eb909632f143233612c7673e815ca545372701cc2bb1b996acfe61",
+      "recorded_at": "2026-12-30T14:38:48.303Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-15",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ab978aec4f3d8cae9802b07aa0f84f2324af08926fb2868417b90053585185de",
+      "tree": "sha256:99c0062489f694421d56f5903dd18bc58594a9bb4e730c56a9b8616738da892c",
+      "recorded_at": "2026-12-30T14:39:49.998Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-16",
+        "run-7"
+      ]
+    },
+    {
+      "id": "run-16",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "9811b9a4ff088245dea3f8374a24e5a38ceedffd",
+      "mount": "sha256:1423211c2eeb76f4f2ee68a86dada935af5b106aab2b89185ee534020865c8b4",
+      "command": "node --test --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:63b1e51fa661a4f734d54d887717a46feb290f0f8085efc86fe52cd61bcb9ec4",
+      "tree": "sha256:99c0062489f694421d56f5903dd18bc58594a9bb4e730c56a9b8616738da892c",
+      "recorded_at": "2026-12-30T14:39:49.998Z"
+    },
+    {
+      "id": "run-17",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/opencode-discovery.test.js tests/integration/mcp-pin-upgrade.test.js scripts/configure/install-engine.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b528abac15cac9aab7ab6d1250bb8b4da7832e64f8bb480b6f55eab7246cad86",
+      "tree": "sha256:99c0062489f694421d56f5903dd18bc58594a9bb4e730c56a9b8616738da892c",
+      "recorded_at": "2026-12-30T14:39:52.682Z",
+      "tests": 42,
+      "tests_passed": 42,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c56ca6fc5e78f6097456126e41bfdda73ab46784a7cb7289d22a5f5efae03fb7",
+      "tree": "sha256:518039636dfea4f4da48422e6a65891852d3d193171f4584c37698672d4195ab",
+      "recorded_at": "2026-12-30T14:41:45.020Z",
+      "tests": 6001,
+      "tests_passed": 5990,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e43c605a73458932bf6719fe9c733f36507c74751dd52ccbd555ed7a14180af6",
+      "tree": "sha256:518039636dfea4f4da48422e6a65891852d3d193171f4584c37698672d4195ab",
+      "recorded_at": "2026-12-30T14:41:45.020Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:518039636dfea4f4da48422e6a65891852d3d193171f4584c37698672d4195ab",
+      "recorded_at": "2026-12-30T14:41:45.020Z"
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b2825621706b4563cdc03aa1df207afd54fdddc64e58878012e3f37728bec349",
+      "tree": "sha256:518039636dfea4f4da48422e6a65891852d3d193171f4584c37698672d4195ab",
+      "recorded_at": "2026-12-30T14:41:45.020Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1040b9c7257bc04b40fd0a7867dd7b4c4b8bae19700857a5a74ace001637d03f",
+      "tree": "sha256:518039636dfea4f4da48422e6a65891852d3d193171f4584c37698672d4195ab",
+      "recorded_at": "2026-12-30T14:41:45.020Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f707b210c0f1ae56677495638628d2da7e1480c41fb6403fb6ee913f4320f011",
+      "tree": "sha256:518039636dfea4f4da48422e6a65891852d3d193171f4584c37698672d4195ab",
+      "recorded_at": "2026-12-30T14:41:45.020Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d5238839001739ed0635d39f76bafbb34f7444211f528b8b15ed580fc90af004",
+      "tree": "sha256:518039636dfea4f4da48422e6a65891852d3d193171f4584c37698672d4195ab",
+      "recorded_at": "2026-12-30T14:41:45.020Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-25",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4226a8401df8d465452a34b17ee282cb63df7dc9eb4e65c2964bc5284c13eb50",
+      "tree": "sha256:c21711419585da807d86e0e7da73888ab4f6c23e1cc019eb766198d520eab999",
+      "recorded_at": "2026-12-30T14:42:17.847Z",
+      "tests": 5,
+      "tests_passed": 5,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-26",
+        "run-7"
+      ]
+    },
+    {
+      "id": "run-26",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "9811b9a4ff088245dea3f8374a24e5a38ceedffd",
+      "mount": "sha256:c6e27ed80a11939e1b47d5d904b0bcabfe0891766af778d3e3ab1c8498860a66",
+      "command": "node --test --test-name-pattern=E1.147 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:b3402fd1e54320122a9073359afa2791ca74041a6487a08ed426915a880b97c7",
+      "tree": "sha256:c21711419585da807d86e0e7da73888ab4f6c23e1cc019eb766198d520eab999",
+      "recorded_at": "2026-12-30T14:42:17.847Z"
+    },
+    {
+      "id": "run-27",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/opencode-discovery.test.js tests/integration/mcp-pin-upgrade.test.js scripts/configure/install-engine.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1111cbec6f643366686bad6003ccf34b601389dd72233b6535ce8329485cc5b7",
+      "tree": "sha256:c21711419585da807d86e0e7da73888ab4f6c23e1cc019eb766198d520eab999",
+      "recorded_at": "2026-12-30T14:42:20.333Z",
+      "tests": 42,
+      "tests_passed": 42,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:03b25d00fb541e603fb9524c17e3d9ace6203e88f5305f3d3fa8d9a225db7b7e",
+      "tree": "sha256:0fe1751bfddb7e1d58a133a5c5d07436045f04cab23f746055e5cc9baf5646f5",
+      "recorded_at": "2026-12-30T14:44:12.654Z",
+      "tests": 6001,
+      "tests_passed": 5990,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d14b49c4f9b93130cbfdb359cf47ccd5a8bb71e193100e42a2ae7d5a1961eca5",
+      "tree": "sha256:0fe1751bfddb7e1d58a133a5c5d07436045f04cab23f746055e5cc9baf5646f5",
+      "recorded_at": "2026-12-30T14:44:12.654Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:0fe1751bfddb7e1d58a133a5c5d07436045f04cab23f746055e5cc9baf5646f5",
+      "recorded_at": "2026-12-30T14:44:12.654Z"
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8ea9dbc747b8cb1b4be951fdb8726bad0481495196aa7d40fe5c17e77f83d39e",
+      "tree": "sha256:0fe1751bfddb7e1d58a133a5c5d07436045f04cab23f746055e5cc9baf5646f5",
+      "recorded_at": "2026-12-30T14:44:12.654Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:68d2ef31d5ec2b82d64fb654ffeec3c8ed135ac8bf77c49f4617ec966dd6e041",
+      "tree": "sha256:0fe1751bfddb7e1d58a133a5c5d07436045f04cab23f746055e5cc9baf5646f5",
+      "recorded_at": "2026-12-30T14:44:12.654Z",
+      "tests": 72,
+      "tests_passed": 72,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ac984764250b8e651ba0d9a0cc83a71fd7422aacf500c98eab586d8e5d8130a9",
+      "tree": "sha256:0fe1751bfddb7e1d58a133a5c5d07436045f04cab23f746055e5cc9baf5646f5",
+      "recorded_at": "2026-12-30T14:44:12.654Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e308564a7a25e34256401339db87748939701b2a89f27550bcf7545ec89b4ea6",
+      "tree": "sha256:0fe1751bfddb7e1d58a133a5c5d07436045f04cab23f746055e5cc9baf5646f5",
+      "recorded_at": "2026-12-30T14:44:12.654Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(opencode): conservar la configuración y los servidores MCP del usuario al actualizar",
+    "body": "La reinstalación fallaba con BOM y podía perder comentarios o sustituir servidores ajenos. Ambos instaladores guardan una copia privada antes de la escritura atómica y omiten cambios idénticos. Las huellas del manifiesto y el recibo externo del proyecto protegen las entradas personalizadas."
+  },
+  "closed_at": "2026-12-30T14:45:30.007Z"
+}
