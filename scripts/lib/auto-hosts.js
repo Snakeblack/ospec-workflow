@@ -93,12 +93,91 @@ function unavailableReason(name) {
   return UNAVAILABLE[name] || `it is not a host ospec knows (${[...HOSTS, ...Object.keys(UNAVAILABLE)].join(", ")})`;
 }
 
-/** The host's CLI on the PATH; throws when it is missing or cannot be spawned without a shell. */
-function resolveCli(bin, { platform = process.platform, pathEnv, fsImpl } = {}) {
-  const found = resolveBinFromPath(bin, {
-    platform, pathEnv, fsImpl,
-    accept: (candidate) => !isWindowsInteropPath(candidate, platform),
+// Detect a placeholder left by a skipped postinstall without running it.
+function hasPEHeader(io, exe) {
+  const fd = io.openSync(exe, "r");
+  try {
+    const header = Buffer.alloc(264);
+    if (io.readSync(fd, header, 0, 64, 0) !== 64 || header.readUInt16LE() !== 0x5a4d) return false;
+    const offset = header.readUInt32LE(60);
+    if (offset < 64 || io.readSync(fd, header, 0, header.length, offset) !== header.length ||
+        header.readUInt32LE() !== 0x4550) return false;
+    const sections = header.readUInt16LE(6), optional = header.readUInt16LE(20);
+    const machine = header.readUInt16LE(4), flags = header.readUInt16LE(22);
+    const x86 = machine === 0x14c;
+    if ((!x86 && ![0x8664, 0xaa64].includes(machine)) || (flags & 0x2002) !== 2 ||
+        !sections || sections > 96 || optional !== (x86 ? 224 : 240) ||
+        header.readUInt16LE(24) !== (x86 ? 0x10b : 0x20b)) return false;
+    const entry = header.readUInt32LE(40), size = io.statSync(exe).size;
+    const table = offset + 24 + optional;
+    if (!entry || entry >= header.readUInt32LE(80) || table + sections * 40 > size) return false;
+    let executable = false;
+    for (let i = 0; i < sections; i++) {
+      if (io.readSync(fd, header, 0, 40, table + i * 40) !== 40) return false;
+      const bytes = header.readUInt32LE(16), start = header.readUInt32LE(20);
+      if (bytes && (start < table + sections * 40 || start + bytes > size)) return false;
+      const delta = entry - header.readUInt32LE(12);
+      if (delta >= 0 && delta < bytes && (header.readUInt32LE(36) & 0x20000000)) executable = true;
+    }
+    return executable;
+  } finally { io.closeSync(fd); }
+}
+
+// npm's .cmd is only a locator. Never read it or resolve a package from cwd.
+function windowsOpenCode(root, pathEnv, io) {
+  const win = path.win32;
+  const real = io.realpathSync.native || io.realpathSync;
+  const project = real(root);
+  const outside = (base, file) => {
+    const relative = win.relative(base, file);
+    return win.isAbsolute(relative) || relative === ".." || relative.startsWith("..\\");
+  };
+  const external = file => outside(root, file) && outside(project, file) && outside(project, real(win.dirname(file))) && outside(project, real(file));
+  const found = resolveBinFromPath("opencode", {
+    platform: "win32", fsImpl: io,
+    pathEnv: pathEnv.split(";").filter(dir => /^[a-z]:[\\/]/i.test(dir)).join(";"),
+    accept: file => /\.(exe|cmd|bat)$/i.test(file) && external(file),
   });
+  if (!found) throw new Error("opencode CLI not found on PATH outside the project. Add the absolute directory of opencode.exe or npm's global bin to PATH");
+  if (/\.bat$/i.test(found)) return found;
+  const direct = /\.exe$/i.test(found);
+  const dir = win.dirname(found);
+  const directPackage = direct && /\\node_modules\\@opencode\\cli\\bin$/i.test(dir);
+  const modules = directPackage ? win.resolve(dir, "../../..") : win.basename(dir).toLowerCase() === ".bin" && win.basename(win.dirname(dir)).toLowerCase() === "node_modules"
+    ? win.dirname(dir) : win.join(dir, "node_modules");
+  const exe = direct ? found : win.join(modules, "@opencode", "cli", "bin", "opencode.exe");
+  const inPackage = file => external(file) && win.relative(real(dir), real(file)) === win.relative(dir, file);
+  // @opencode/cli links its optional dependency first and copies on failure.
+  function installedBinary() {
+    const stat = io.lstatSync(exe, { bigint: true });
+    if (!stat.isFile() || !inPackage(exe)) return false;
+    if (Number(stat.nlink) === 1) return true;
+    if ((direct && !directPackage) || Number(stat.nlink) !== 2 || !stat.ino) return false;
+    for (const base of [modules, win.join(modules, "@opencode/cli/node_modules")]) {
+      for (const arch of ["x64", "x64-baseline", "arm64"]) {
+        const source = win.join(base, "@opencode/cli-windows-" + arch, "bin/opencode.exe");
+        const peer = io.lstatSync(source, { bigint: true, throwIfNoEntry: false });
+        if (peer?.isFile() && peer.dev === stat.dev && peer.ino === stat.ino && inPackage(source)) return true;
+      }
+    }
+    return false;
+  }
+  try {
+    if (!win.relative(dir, real(dir)) && io.lstatSync(found).isFile() && installedBinary() && hasPEHeader(io, exe)) return exe;
+  } catch {
+    // Missing or unreadable installation.
+  }
+  throw new Error("Cannot use " + exe + " for " + found + ". Please reinstall @opencode/cli with postinstall enabled or put opencode.exe on PATH outside the project");
+}
+
+/** The host's CLI on the PATH; throws when it is missing or cannot be spawned without a shell. */
+function resolveCli(bin, { platform = process.platform, pathEnv = process.env.PATH || "", fsImpl = fs, root = process.cwd() } = {}) {
+  const found = platform === "win32" && bin === "opencode"
+    ? windowsOpenCode(root, pathEnv, fsImpl)
+    : resolveBinFromPath(bin, {
+      platform, pathEnv, fsImpl,
+      accept: (candidate) => !isWindowsInteropPath(candidate, platform),
+    });
   if (!found) throw new Error(`${bin} CLI not found on PATH`);
   if (/\.(cmd|bat)$/i.test(found)) throw new Error(`${found} is a shell shim, which the run cannot start without a shell`);
   return found;

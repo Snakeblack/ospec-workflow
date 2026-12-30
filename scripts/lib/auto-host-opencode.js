@@ -18,7 +18,7 @@ const { spawnSync } = require("node:child_process");
 const { PROBE_COMMAND, TURN_LIMIT_MS, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
 
-const { opencodeHook, hookNode, usableHook } = require("./opencode-config.js");
+const { opencodeConfigDir, opencodeHook, hookNode, usableHook } = require("./opencode-config.js");
 
 const EXPORT_TIMEOUT_MS = 60 * 1000;
 const QUOTA = /rate limit|usage limit|quota|\b429\b|insufficient (credits|balance)/i;
@@ -60,8 +60,8 @@ function summarizeOpencodeTurn(bytes) {
 
 /** OpenCode's configuration directories: the user's, OPENCODE_CONFIG_DIR when set and the repository's. */
 function configDirs({ root, home, env }) {
-  const user = path.resolve(root, env.XDG_CONFIG_HOME || path.join(home, ".config"), "opencode");
-  return [...new Set([user, ...(env.OPENCODE_CONFIG_DIR ? [path.resolve(root, env.OPENCODE_CONFIG_DIR)] : []), path.join(root, ".opencode")])];
+  const config = vars => opencodeConfigDir({ homedir: () => home, env: vars, cwd: root });
+  return [...new Set([config({ XDG_CONFIG_HOME: env.XDG_CONFIG_HOME }), config(env), path.join(root, ".opencode")])];
 }
 
 /** The copies of ospec's plugin OpenCode loads in `root`: each `ospec.js` of their plugin directories that is a regular file. */
@@ -113,6 +113,24 @@ function guardsCalls(plugin) {
   }
 }
 
+// The plugin selects Node from PATH. Pin the running interpreter first in
+// both marked processes, including when Windows supplied several PATH keys.
+function guardEnv(root, env) {
+  if (process.platform !== "win32") return env;
+  const node = fs.realpathSync.native(process.execPath);
+  const dir = path.dirname(node);
+  const outside = base => {
+    const rel = path.relative(base, node);
+    return path.isAbsolute(rel) || rel.startsWith(".." + path.sep);
+  };
+  if (!outside(root) || !outside(fs.realpathSync.native(root)) || dir.includes(";") ||
+      path.basename(node).toLowerCase() !== "node.exe" || fs.lstatSync(node).nlink !== 1) {
+    throw new Error("Run ospec with an external Node installation");
+  }
+  const clean = Object.fromEntries(Object.entries(env).filter(([key]) => !/^(path|node_options|node_path)$/i.test(key)));
+  return { ...clean, PATH: [dir, env.PATH ?? env.Path].filter(Boolean).join(";") };
+}
+
 /**
  * True when `binary`, run as ospec's plugin runs it, denies a critical call of
  * a marked turn and leaves its request in the turn's directory, as the guard
@@ -123,6 +141,7 @@ function stopsCriticalCall(binary, { root, baseEnv }) {
     const input = JSON.stringify({ tool_name: "shell", tool_input: { command: PROBE_COMMAND } });
     const script = binary.endsWith(".js");
     if (!usableHook(binary, fs)) return false;
+    try { baseEnv = guardEnv(root, baseEnv); } catch { return false; }
     const executable = script ? hookNode(baseEnv, path, fs.existsSync) : binary;
     if (!executable) return false;
     const result = spawnSync(executable, [script ? binary : "pre-tool-use"], {
@@ -159,16 +178,20 @@ function opencodeGuardRefusal({ root, home = os.homedir(), baseEnv = process.env
   return failures.length === 0 ? null : { reason: failures.join("; "), fix: UPDATE };
 }
 
-function createOpencodeHost({ model = null, baseEnv = process.env, resolveExecutable = () => resolveCli("opencode"), run = runProcess, turnTimeoutMs = TURN_LIMIT_MS, turnIdleMs = null, home = os.homedir(), stops = stopsCriticalCall } = {}) {
+function createOpencodeHost({ model = null, baseEnv = process.env, resolveExecutable, run = runProcess, turnTimeoutMs = TURN_LIMIT_MS, turnIdleMs = null, home = os.homedir(), stops = stopsCriticalCall } = {}) {
   let executable = null;
-  const resolve = () => {
-    executable = executable || resolveExecutable();
+  const resolve = (root) => {
+    // Checks or a previous turn may have redirected a Windows PATH entry.
+    if (!resolveExecutable && process.platform === "win32") {
+      return resolveCli("opencode", { root, pathEnv: baseEnv.PATH ?? baseEnv.Path ?? "" });
+    }
+    executable = executable || (resolveExecutable ? resolveExecutable() : resolveCli("opencode", { pathEnv: baseEnv.PATH ?? "" }));
     return executable;
   };
 
   // The session's cost so far, in USD.
   async function sessionCost(cwd, env, sessionId) {
-    const exported = await run({ executable: resolve(), args: ["session", "export", "--standalone", sessionId], cwd, env, input: "", timeoutMs: EXPORT_TIMEOUT_MS });
+    const exported = await run({ executable: resolve(cwd), args: ["session", "export", "--standalone", sessionId], cwd, env, input: "", timeoutMs: EXPORT_TIMEOUT_MS });
     if (exported.code !== 0) throw new Error(`opencode session export failed: ${exported.stderr.trim() || `exit ${exported.code}`}`);
     const cost = Number(JSON.parse(exported.stdout)?.info?.cost);
     if (!Number.isFinite(cost)) throw new Error("opencode session export gave no cost");
@@ -176,8 +199,8 @@ function createOpencodeHost({ model = null, baseEnv = process.env, resolveExecut
   }
 
   function turn({ cwd, prompt, sessionId = null, transcriptPath, signal = null, vars = {} }) {
-    const env = sessionEnv(baseEnv, vars);
-    return headlessTurn({ run, executable: resolve(), args: opencodeTurnArgs({ model, sessionId }), cwd, env, input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, idleMs: turnIdleMs, signal }, async (bytes) => {
+    const env = guardEnv(cwd, sessionEnv(baseEnv, vars));
+    return headlessTurn({ run, executable: resolve(cwd), args: opencodeTurnArgs({ model, sessionId }), cwd, env, input: prompt, transcriptPath, timeoutMs: turnTimeoutMs, idleMs: turnIdleMs, signal }, async (bytes) => {
       const summary = summarizeOpencodeTurn(bytes);
       if (!summary.session_id || signal?.aborted) return summary;
       try {

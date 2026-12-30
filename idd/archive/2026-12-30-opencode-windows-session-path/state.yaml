@@ -1,0 +1,344 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-windows-session-path",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "Ajustar SOLO el test compartido de marcas en scripts/lib/auto-hosts.test.js para exigir mediante comparación exacta que únicamente OpenCode en win32 anteponga path.dirname(fs.realpathSync.native(process.execPath)) + \";/bin\" como hace el test propio de auto-host-opencode, todos los demás conservan /bin, manteniendo las marcas exactas y la exclusión de marcas heredadas.",
+    "requested_at": "2026-12-30T16:13:17.934Z",
+    "kind": "refactor",
+    "summary": "Ajustar la expectativa de PATH en la prueba compartida de marcas de sesión",
+    "acceptance": "La comparación exacta del entorno exige el directorio real de Node seguido de ;/bin solo para OpenCode en win32 y /bin en los demás casos. Mantiene las marcas del turno y excluye las heredadas."
+  },
+  "facts": {
+    "basis": "La petición fija todos los casos y scripts/lib/auto-host-opencode.test.js ya exige ese PATH exacto en Windows. El producto conserva su comportamiento."
+  },
+  "plan": {
+    "paths": [
+      "scripts/lib/auto-hosts.test.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1974
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component auto-conductor: ADR 0003, 0005, 0010, 0013 and quality scenario deterministic-resume, offline-operation",
+      "source": "declaration",
+      "recorded_turn": 1974
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "none",
+      "reason": "Solo se ajusta un valor esperado. Las órdenes y reglas del CLI se mantienen."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "none",
+      "reason": "La comprobación del entorno no modifica la evidencia exigida para cerrar."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La prueba usa node:fs y node:path ya importados."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "La igualdad exacta del entorno conserva las marcas del turno y excluye las heredadas."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "No cambia el estado persistido ni el cálculo del siguiente paso."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "El PATH esperado depende solo del host, la plataforma y el ejecutable local."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El diff se limita al valor esperado de PATH en scripts/lib/auto-hosts.test.js. No añade órdenes ni traslada lógica del CLI a las skills. La prueba exacta de marcas de sesión pasa en Linux.",
+      "recorded_at": "2026-12-30T16:16:41.245Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "La prueba usa run inyectado y solo resuelve la ruta local de Node en Windows. El diff no cambia el CLI, los hooks, las skills ni las dependencias de red o memoria de next, check y close.",
+      "recorded_at": "2026-12-30T16:16:41.631Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T16:16:19.252Z",
+      "detail": {
+        "tree": "sha256:1b0760c9a647d1d7feaf9dc0cd526d55f436808ec539f2d602592b92bfdc1b8e",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T16:16:19.252Z",
+      "detail": {
+        "refs": [
+          "adr:0003 none",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:1b0760c9a647d1d7feaf9dc0cd526d55f436808ec539f2d602592b92bfdc1b8e",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T16:18:30.304Z",
+      "detail": {
+        "tree": "sha256:2ba6673c293ce23fe8b034cf6131fecab0be52325b36eced4e6abe5fe8e6825e",
+        "runs": [
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T16:18:30.304Z",
+      "detail": {
+        "refs": [
+          "adr:0003 none",
+          "adr:0005 none",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms"
+        ],
+        "records": [],
+        "tree": "sha256:2ba6673c293ce23fe8b034cf6131fecab0be52325b36eced4e6abe5fe8e6825e",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12"
+        ]
+      }
+    }
+  ],
+  "base": "7a0c11d1f6702f12a8f33ea7959331d4f4bdeb8a",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:45720b1c2d9595ed239050647e9c0c3e4802699fe34c41ab468d7917e466e591",
+      "tree": "sha256:1b0760c9a647d1d7feaf9dc0cd526d55f436808ec539f2d602592b92bfdc1b8e",
+      "recorded_at": "2026-12-30T16:16:19.252Z",
+      "tests": 6004,
+      "tests_passed": 5993,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d88c1c51b3e833cc32180612645361cea82c2c5c1658ee7e5cb76db51547ba30",
+      "tree": "sha256:1b0760c9a647d1d7feaf9dc0cd526d55f436808ec539f2d602592b92bfdc1b8e",
+      "recorded_at": "2026-12-30T16:16:19.252Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:1b0760c9a647d1d7feaf9dc0cd526d55f436808ec539f2d602592b92bfdc1b8e",
+      "recorded_at": "2026-12-30T16:16:19.252Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3defbc42eaa958f9211589dff4390c91ef223fba2ebe3b48a649f7ac5d0c9f93",
+      "tree": "sha256:1b0760c9a647d1d7feaf9dc0cd526d55f436808ec539f2d602592b92bfdc1b8e",
+      "recorded_at": "2026-12-30T16:16:19.252Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:888f2ce67aa13000013317abfcd2e1b2eb081de9db96365b8fc6a87623893ac4",
+      "tree": "sha256:1b0760c9a647d1d7feaf9dc0cd526d55f436808ec539f2d602592b92bfdc1b8e",
+      "recorded_at": "2026-12-30T16:16:19.252Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0ae598217b846debe3c39ea41d3d6cf4d0761a91d036ee275dbb52e4e4408672",
+      "tree": "sha256:1b0760c9a647d1d7feaf9dc0cd526d55f436808ec539f2d602592b92bfdc1b8e",
+      "recorded_at": "2026-12-30T16:16:19.252Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ddd00da44ee9e73af5ccc02588ac7bc80597c8a9e9e7e72874377d99c7aae682",
+      "tree": "sha256:2ba6673c293ce23fe8b034cf6131fecab0be52325b36eced4e6abe5fe8e6825e",
+      "recorded_at": "2026-12-30T16:18:30.304Z",
+      "tests": 6004,
+      "tests_passed": 5993,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a8ea0961d5a592a94361a65b64ba111ad99b175bd81fe1d055910f5be6c86049",
+      "tree": "sha256:2ba6673c293ce23fe8b034cf6131fecab0be52325b36eced4e6abe5fe8e6825e",
+      "recorded_at": "2026-12-30T16:18:30.304Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:2ba6673c293ce23fe8b034cf6131fecab0be52325b36eced4e6abe5fe8e6825e",
+      "recorded_at": "2026-12-30T16:18:30.304Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:85c77417af346e56b65e9bb6558deb05593f2442241b303525b416cd4604d474",
+      "tree": "sha256:2ba6673c293ce23fe8b034cf6131fecab0be52325b36eced4e6abe5fe8e6825e",
+      "recorded_at": "2026-12-30T16:18:30.304Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f438541dec6af3d41e1b941f93e7bb45cb072e9cd2ff0e0e3833cc3961d6e95c",
+      "tree": "sha256:2ba6673c293ce23fe8b034cf6131fecab0be52325b36eced4e6abe5fe8e6825e",
+      "recorded_at": "2026-12-30T16:18:30.304Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bd9b320c45203394b9ee6002e2d7e9c147ab09325a3c6dbee22d30ad52becab1",
+      "tree": "sha256:2ba6673c293ce23fe8b034cf6131fecab0be52325b36eced4e6abe5fe8e6825e",
+      "recorded_at": "2026-12-30T16:18:30.304Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "test(opencode): comprobar la ruta de Node y las marcas de sesión en Windows",
+    "body": "La prueba compartida esperaba /bin en todos los hosts. Solo OpenCode en Windows antepone el directorio real de Node. La comparación exacta del entorno conserva las marcas del turno y excluye las heredadas."
+  },
+  "completes": "opencode-auto-windows",
+  "closed_at": "2026-12-30T16:19:30.581Z"
+}
