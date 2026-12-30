@@ -2,12 +2,9 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { toPosix } = require("./files.js");
 
 const CHECKER = "k5-budget-structure";
-
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join("/");
-}
 
 function findJsonFiles(dir, files = []) {
   if (!fs.existsSync(dir)) return files;

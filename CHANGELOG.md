@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.9] - 2026-12-30
+
+### Changed
+- Los validadores de contratos comparten la conversión de rutas y la lectura de cabeceras UTF-8. Conservan los separadores de cada plataforma y los mensajes de diagnóstico (contract-checker-files).
+
+**Verificación directa**: `node scripts/check.js` (5960 tests pasando, 0 fallos y 11 omitidos).
+
 ## [2.243.8] - 2026-12-30
 
 ### Changed

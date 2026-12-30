@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { toPosix } = require("./files.js");
 
 const CHECKER = "k4a-microscopic-nodes";
 const FORBIDDEN_OPERATIONS = new Set([
@@ -12,10 +13,6 @@ const FORBIDDEN_OPERATIONS = new Set([
   "bash_run",
   "grep",
 ]);
-
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join("/");
-}
 
 function findGraphFiles(dir, files = []) {
   if (!fs.existsSync(dir)) return files;

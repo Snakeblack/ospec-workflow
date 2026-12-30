@@ -18,8 +18,9 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { readFrontmatter } = require("./files.js");
 
-const { parse, getField } = require("../frontmatter.js");
+const { getField } = require("../frontmatter.js");
 
 // Parse the "3.2 Command Roster" markdown table, returning a map from the
 // command file's basename (e.g. "sdd-init.prompt.md") to a
@@ -48,11 +49,6 @@ function parseCommandRoster(specText) {
   }
 
   return roster;
-}
-
-function readFrontmatter(filePath) {
-  const text = fs.readFileSync(filePath, "utf8");
-  return parse(text).frontmatter;
 }
 
 /**

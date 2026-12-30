@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { toPosix } = require("./files.js");
 
 const CHECKER = "k1-emission";
 const CATALOG_REL = "scripts/lib/emission-catalogs/k1-emitted.json";
@@ -33,10 +34,6 @@ const SOURCE_REGISTRY = Object.freeze({
     },
   }),
 });
-
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join("/");
-}
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);

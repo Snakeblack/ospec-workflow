@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { toPosix } = require("./files.js");
 
 const CHECKER = "k1-prose-authority";
 const SCOPED_EXACT_FILES = ["AGENTS.md"];
@@ -23,10 +24,6 @@ const COMMAND_TARGET_RE = /\b(?:command|comando)\b/i;
 const COMMAND_DERIVATION_RE = /\b(?:infer|derive|determin(?:e|ing)|obtain|recover|extract|reconstruct|pars(?:e|ing)|interpret(?:ing)?|inferir|derivar|determinar|obtener|recuperar|extraer|reconstruir|interpretar)\b/i;
 const SOURCE_RELATION_RE = /\b(?:from|by|using|based\s+on|through|via|instead(?:\s+of)?|fallback|when\s+(?:the\s+)?\w+\s+is\s+missing|if\s+[^.\n]{0,60}\s+missing|desde|mediante|usando|basad[oa]\s+en|a\s+partir\s+de|si\s+falta)\b/i;
 const PROHIBITION_RE = /\b(?:must|shall|should|do|does|can)\s+not\b|\bnever\b|\b(?:reject(?:s|ed|ing)?|forbid(?:s|den)?|prohibit(?:s|ed|ing)?|disallow(?:s|ed|ing)?)\b|\b(?:must|shall)\s+(?:reject|report|fail)\b|\boffender\b|\bno\s+(?:fallback|authority)\b|\bwithout\s+(?:falling\s+back|using|interpreting|relying)\b|\b(?:no\s+(?:debe|puede|se)|ning[uú]n(?:a|o)?|nunca|ausencia\s+de|rechaz(?:a|ar)|proh[ií]b(?:e|ir)|sin\s+(?:recurrir|usar|interpretar))\b/i;
-
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join("/");
-}
 
 function walkMarkdown(directory, root, output) {
   let entries;

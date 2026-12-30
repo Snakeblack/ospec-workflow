@@ -15,8 +15,9 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { readFrontmatter, toPosix } = require("./files.js");
 
-const { parse, getField } = require("../frontmatter.js");
+const { getField } = require("../frontmatter.js");
 
 // Canonical set of the 14 SDD-phase skills, sourced by name from
 // `openspec/specs/skills/spec.md` §1.1. This is a literal copy of the spec's
@@ -74,19 +75,10 @@ function parseRuntimeCapabilities(frontmatter) {
   return capabilities;
 }
 
-function readFrontmatter(filePath) {
-  const text = fs.readFileSync(filePath, "utf8");
-  return parse(text).frontmatter;
-}
-
 function readToolsGrant(agentPath) {
   const frontmatter = readFrontmatter(agentPath);
   const toolsField = getField(frontmatter, "tools");
   return Array.isArray(toolsField && toolsField.value) ? toolsField.value : [];
-}
-
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join("/");
 }
 
 // Discovers which agent files, under `${root}/agents`, textually reference
