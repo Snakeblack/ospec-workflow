@@ -13,13 +13,44 @@ Fuente de mapeo de tools: `scripts/lib/target-profiles/*.js` (`toolMap`).
 | Capacidad | claude (Claude Code) | vscode (Copilot Chat) | github-copilot (CLI) | opencode | codex | cursor | antigravity (`agy 1.5+`) |
 |---|---|---|---|---|---|---|---|
 | Preguntas estructuradas | `AskUserQuestion` | `vscode/askQuestions` | `ask_user` | `question` | [Selector nativo si la sesión lo permite](roadmaps/targets/target-codex.md) o chat | chat gate (degrade) | `ask_question` |
-| Sub-agentes delegados | ✅ (`Task`/agents) | ✅ (`agent`) | parcial (sesión única) | ✅ (`task`) | ✅ (spawn) | ✅ (`Task`) | ✅ (`invoke_subagent`) |
+| Sub-agentes delegados | ✅ (`Task`/agents) | ✅ (`agent`) | parcial (sesión única) | ✅ (`subagent` en 2.x) | ✅ (spawn) | ✅ (`Task`) | ✅ (`invoke_subagent`) |
 | Sub-agentes en paralelo | ✅ | ❌ (secuencial) | ❌ | ❌ | ❌ | parcial (Task async) | ✅ (`invoke_subagent` / `run_workflow`) |
 | Background tasks | ✅ (`run_in_background`) | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ (`invoke_subagent` / `run_command`) |
 | Lifecycle hooks del plugin | ✅ (los 6) | parcial (todos menos `PostToolUse`) | parcial (`sessionStart`, `preToolUse`, `subagentStop`, `agentStop`) | parcial (`SessionStart`, `PreToolUse`, fin de turno; `PostToolUse` en 2.x) | ✅ (bridge; global y de repo) | parcial (camelCase map; sin `SubagentStop`) | parcial (`SessionStart`, `PreToolUse`, `PostToolUse` sin `toolOutput`, `Stop`) |
 | Modelo por tier ([E4.12](model-routing.md)) | alias de `models.yaml` o el del usuario | el del usuario; sin él, hereda | el del usuario; sin él, hereda | el del usuario; sin él, hereda | Marketplace IDD elige por tarea. La instalación nativa usa el del usuario con el effort del tier y, sin él, hereda (fijar `--model` fija techo además de suelo) | el del usuario; sin él, hereda (`inherit`) | alias de tier de `models.yaml` (`inherit` en `premium`/`default`, `flash` en `cheap`) o del usuario, también uno nuevo; un ID concreto omite `model` y hereda (fijar `--model` fija techo además de suelo) |
 | Modelo y effort al lanzar un agente ([REQ-idd-036](model-routing.md)) | los dos: `model` y `effort` de `Agent` mandan sobre el frontmatter (verificado en vivo en 2.1.346: `probe-opus` con `model: opus`/`effort: high` invocada con `model: haiku`/`effort: low` resolvió `claude-haiku-5-5` con 0 llamadas a `opus`) | solo el modelo: `model` de `runSubagent`, por encima del del agente; sin effort (docs oficiales; sin verificar en vivo) | ninguno al lanzar; en frontmatter admite `model` y `reasoning-effort` (verificado en `copilot help agents` 1.0.125; lanzamiento sin verificar en vivo) | ninguno al lanzar; solo la definición del agente (`model` y `variant`; docs oficiales; sin verificar en vivo) | En Marketplace IDD, `ospec-agent --models` muestra las opciones visibles de `codex debug models`. Para los ocho roles, `ospec-agent ROLE --model MODEL --effort EFFORT` comprueba la pareja de nuevo antes de ejecutar. En la instalación nativa, `model` y `reasoning_effort` al lanzar, pero `model` y `model_reasoning_effort` del TOML del agente pisan el lanzamiento (fijan techo además de suelo; docs/CLI; sin verificar en vivo) | sin documentación oficial al lanzar; según su foro, solo `fast` (sin verificar en vivo) | `Model` (modelo y effort) en `invoke_subagent` cuando el agente omite `model:` (por defecto en `premium`/`default`/`session`); un `model:` estático en el frontmatter pisa `invoke_subagent.Model` (verificado en vivo en `agy 1.6.1`: `review-trust` sin `model:` ejecutó `gemini-4-neon-xhigh` desde sesión `gemini-helium-low`, `idd-explorer` ejecutó `gemini-helium-high` e `idd-worker` `gemini-4-neon-high`) |
 | Perfil guardado por rol ([E1.171](model-routing.md#perfiles-guardados-por-rol-profilesyaml-e1171)) | `model` + `effort` en frontmatter y al lanzar | `model` en definición y al lanzar; sin campo de effort (avisa) | `model` + `reasoning-effort` en definición (pide reinstalar) | `model` + `variant` en definición (omite no listados con aviso; pide reinstalar) | Marketplace IDD lee los mínimos al lanzar y admite subir hasta `xhigh`. Instalación nativa con `model` + `model_reasoning_effort` en TOML (fija techo además de suelo: avisa; pide reinstalar) | `model` en definición; sin campo de effort (avisa; pide reinstalar) | alias de `model` en definición (omite IDs concretos con aviso; fija techo además de suelo: avisa); sin campo de effort (avisa; pide reinstalar) |
+
+**Permisos de OpenCode 2 (E1.144).** El mapa `permission` empieza por denegar todo.
+Los revisores y `idd-explorer` solo reciben `read`, `grep` y `glob`. Los revisores
+llevan su procedimiento incorporado. Solo tres roles necesitan cargar otra skill.
+
+| Agente | Skill permitida | Archivos de apoyo bajo `skills/` |
+| --- | --- | --- |
+| `idd-worker` | `idd` | `idd/`, incluido `SKILL.md` si falla la carga |
+| `foundation` | `cncf-landscape` | `foundation/assets/scenarios/` |
+| `handbook` | `cognitive-doc-design` | `handbook/assets/web-doc-template/` |
+| `ospec-workflow` | Ninguna | `_shared/` |
+
+En el repositorio las skills están en `.opencode/skills/` y los agentes no reciben
+acceso externo. En la instalación global, `external_directory` permite las carpetas
+indicadas y `bin/` a quien ejecuta el CLI. El instalador usa rutas físicas y rechaza
+destinos con `*` o `?`. La regla final de `edit` protege el runtime global.
+Según los [permisos de OpenCode](https://opencode.ai/docs/permissions/),
+`shell` conserva la autoridad del usuario del sistema. Los agentes de solo lectura
+carecen de esta herramienta.
+
+En el descubrimiento delegado, el orquestador ejecuta `ospec foundation next`,
+entrega la ronda a Foundation y registra cada respuesta del usuario con
+`ospec foundation record`. Foundation conserva el acceso de edición al proyecto
+sin permiso para ejecutar órdenes.
+
+Las pruebas portables cubren unidades Windows, rutas UNC, espacios, acentos y
+`ospec.cmd`. La ejecución real en Windows queda sin verificar. En Linux con
+OpenCode 2.6.4, `debug agents --standalone` reconoció los permisos instalados
+con un directorio personal vacío y sin modelos configurados. En un proyecto
+aislado con las cabeceras generadas y una skill ficticia global, `idd-worker`
+recuperó la palabra de control y `review-trust` no pudo crear el archivo.
 
 En Codex, tanto en Marketplace como en la instalación nativa, la skill IDD
 prefiere `request_user_input` o `functions.request_user_input_async` para

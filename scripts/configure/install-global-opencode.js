@@ -19,7 +19,7 @@ const { runEngramStep, withEngramStep } = require("./engram-setup.js");
 const { copyBinaryToTree } = require("./install-target.js");
 const { writeRouterBlock } = require("./instruction-block.js");
 const { warnIfUvxMissing } = require("./mcp-prereqs.js");
-const { renderRuntimeDir, renderSharedDir, runtimeDirValue, sharedDirValue } = require("./shared-dir.js");
+const { RUNTIME_DIR_MARKER, renderRuntimeDir, renderSharedDir, runtimeDirValue, sharedDirValue } = require("./shared-dir.js");
 const {
   MANIFEST_FILENAME,
   toPosix,
@@ -99,8 +99,14 @@ function install(argv = process.argv.slice(2), deps = {}) {
   const globalDir = path.resolve(args.dest || opencodeConfigDir({ homedir, env, cwd }));
   const outDir = path.join(sourceDir, "dist", "opencode");
 
+  let permissionRoot;
   try {
-    assertPathSafe(globalDir, globalDir, fsImpl);
+    permissionRoot = runtimeDirValue(assertPathSafe(globalDir, globalDir, fsImpl));
+    // Permission resources are patterns. A wildcard or a literal POSIX
+    // backslash (normalized as a separator) would authorize another path.
+    if ([permissionRoot, runtimeDirValue(globalDir)].some((dir) => /[?*\\\r\n]/.test(dir) || dir.includes(RUNTIME_DIR_MARKER))) {
+      throw new Error("Unsafe OpenCode permission path: wildcard, literal backslash, line break or runtime marker");
+    }
   } catch (error) {
     stderr.write(`${error.message}\n`);
     return 1;
@@ -171,7 +177,7 @@ function install(argv = process.argv.slice(2), deps = {}) {
     // E0.4 (b): the orchestrator names the installed _shared directory.
     const shared = renderSharedDir(outDir, sharedDirValue(path.join(globalDir, "skills")), fsImpl);
     // E1.6 (a): the IDD protocol names the installed ospec CLI.
-    const runtime = renderRuntimeDir(outDir, runtimeDirValue(globalDir), fsImpl);
+    const runtime = renderRuntimeDir(outDir, runtimeDirValue(globalDir), fsImpl, { permissionRoot });
     let globalRulesBody = "";
     try {
       for (const remap of remappings) {

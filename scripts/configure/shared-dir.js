@@ -28,26 +28,49 @@ function renderSharedDir(rootDir, value, fsImpl = fs) {
 // Codex, which keeps it under ~/.codex/ospec-workflow). A Codex repository
 // install (E1.14) names its own copy relative to the repository root, where
 // the protocol runs `ospec`, so the committed files work on every clone.
-function runtimeDirValue(dir, { relative = false } = {}) {
-  return (relative ? String(dir) : path.resolve(dir)).split(path.sep).join("/");
+function runtimeDirValue(dir, { relative = false, platform = process.platform } = {}) {
+  const paths = platform === "win32" ? path.win32 : path.posix;
+  return (relative ? String(dir) : paths.resolve(dir)).split(paths.sep).join("/");
 }
 
 // E1.45 (B5): the protocol names the CLI as one word, the shim beside the
 // runtime: `bin/ospec.cmd` for a Windows install, which PowerShell, cmd and
-// Git Bash all run, and `bin/ospec` elsewhere. Only a path with a space is
-// quoted, since PowerShell runs a quoted path only after `&`.
+// Git Bash all run, and `bin/ospec` elsewhere. Keep simple paths unquoted,
+// since PowerShell runs a quoted path only after `&`.
 const OSPEC_SHIM = "bin/ospec";
 
 function ospecCliValue(dir, { platform = process.platform } = {}) {
   const shim = `${dir}/${OSPEC_SHIM}${platform === "win32" ? ".cmd" : ""}`;
+  if (platform !== "win32" && /[^\p{L}\p{N} ./_:-]/u.test(shim)) {
+    return "'" + shim.replaceAll("'", "'\\''") + "'";
+  }
   return /\s/.test(shim) ? `"${shim}"` : shim;
 }
 
-function renderRuntimeDir(rootDir, value, fsImpl = fs, { platform = process.platform } = {}) {
+function renderRuntimeDir(rootDir, value, fsImpl = fs, { platform = process.platform, permissionRoot = value } = {}) {
   const shim = `${RUNTIME_DIR_MARKER}/${OSPEC_SHIM}`;
-  return renderMarker(rootDir, RUNTIME_DIR_MARKER, value, "runtime directory", fsImpl, (content) =>
-    content.split(shim).join(ospecCliValue(value, { platform })).split(RUNTIME_DIR_MARKER).join(value),
-  );
+  const agents = path.join(rootDir, ".opencode", "agents");
+  return renderMarker(rootDir, RUNTIME_DIR_MARKER, value, "runtime directory", fsImpl, (content, file) => {
+    if (path.dirname(file) === agents) {
+      // An in-workspace global runtime is reachable even without external_directory.
+      if (value !== ".") {
+        content = content.replace(/^  edit: allow$/m, () =>
+          '  edit: {"*":"allow","__OSPEC_RUNTIME_DIR__/*":"deny"}');
+      }
+      // The generated permission resources are JSON strings inside YAML.
+      // A repository install needs no external access or absolute edit rule.
+      content = content.replace(/^  (edit|external_directory): \{.*\}(\r?\n)/gm, (line, action, eol) => {
+        const assets = "__OSPEC_AGENT_ASSETS__";
+        if (!line.includes(RUNTIME_DIR_MARKER) && !line.includes(assets)) return line;
+        if (value === ".") return action === "edit" ? "  edit: allow" + eol : "";
+        const agent = path.basename(file, ".md");
+        return line.replace(/__OSPEC_AGENT_ASSETS__|__OSPEC_RUNTIME_DIR__/g, (marker) =>
+          JSON.stringify(marker === assets ? `${permissionRoot}/skills/${agent}/assets` : permissionRoot).slice(1, -1));
+      });
+      if (value === ".") content = content.split(`${RUNTIME_DIR_MARKER}/skills/`).join(".opencode/skills/");
+    }
+    return content.split(shim).join(ospecCliValue(value, { platform })).split(RUNTIME_DIR_MARKER).join(value);
+  });
 }
 
 // `restore()` writes back the content this render read. When a file carries
@@ -61,7 +84,7 @@ function renderMarker(rootDir, marker, value, label, fsImpl, render = (content) 
   for (const file of markerFiles(rootDir, marker, fsImpl)) {
     const content = fsImpl.readFileSync(file, "utf8");
     originals.push({ file, content });
-    fsImpl.writeFileSync(file, render(content));
+    fsImpl.writeFileSync(file, render(content, file));
   }
   return {
     files: originals.map(({ file }) => file),
@@ -79,7 +102,9 @@ function markerFiles(rootDir, marker, fsImpl) {
     for (const entry of fsImpl.readdirSync(dir, { withFileTypes: true })) {
       const absolute = path.join(dir, entry.name);
       if (entry.isDirectory()) visit(absolute);
-      else if (entry.isFile() && /\.(md|toml)$/.test(entry.name) && fsImpl.readFileSync(absolute, "utf8").includes(marker)) {
+      else if (entry.isFile() && /\.(md|toml)$/.test(entry.name) &&
+        ((marker === RUNTIME_DIR_MARKER && dir === path.join(rootDir, ".opencode", "agents")) ||
+         fsImpl.readFileSync(absolute, "utf8").includes(marker))) {
         found.push(absolute);
       }
     }

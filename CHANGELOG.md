@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.11] - 2026-12-30
+
 ### Changed
-- Compartir los scripts de referencia de los cinco destinos de configure (shared-script-goldens)
+- Los cinco destinos de configure comparten una copia de los scripts de referencia para evitar que sus pruebas diverjan (shared-script-goldens).
+
+### Fixed
+- En OpenCode 2, cada agente carga solo las skills que necesita. El trabajador puede cargar IDD y el orquestador ejecuta el CLI para Foundation. Los revisores conservan solo lectura (opencode-agent-permissions-v2).
+- La instalación global limita el acceso a las rutas físicas necesarias y protege el runtime frente a la edición. La instalación de proyecto usa sus propias skills. El validador rechaza los nombres antiguos de herramientas.
+
+**Verificación directa**: `node scripts/check.js` (5963 tests pasando, 0 fallos y 11 omitidos). Pruebas de migración, revisión de confianza y validación de correcciones superadas. Prueba aislada con OpenCode 2.6.4 en Linux.
 
 ## [2.243.10] - 2026-12-30
 

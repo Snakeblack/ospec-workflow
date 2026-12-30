@@ -805,10 +805,12 @@ function handleAgent(file, profile, models) {
 
   if (profile.toolMap) {
     frontmatter = profile.toolsAsPermissionMap
-      ? mapToolsFrontmatterAsPermissionMap(frontmatter, profile.permissionMap || profile.toolMap, profile.dropTools)
+      ? mapToolsFrontmatterAsPermissionMap(frontmatter, profile, agentName, body)
       : profile.toolsAsMap
         ? mapToolsFrontmatterAsMap(frontmatter, profile.toolMap, profile.dropTools)
         : mapToolsFrontmatter(frontmatter, profile.toolMap, profile.dropTools);
+    const handoff = profile.agentRuntime?.[agentName]?.handoff;
+    if (handoff && (agentName === "foundation" || sourceTools?.includes("execute"))) body += "\n" + handoff + "\n";
     body = substituteProse(body, profile.toolMap);
   }
 
@@ -1261,10 +1263,10 @@ function mapToolsFrontmatterAsMap(frontmatter, toolMap, dropTools) {
   return setBlockMap(frontmatter, "tools", entries);
 }
 
-// Replaces `tools:` with an OpenCode `permission:` block map starting with
-// `"*": deny` followed by each allowed V2 action mapped to `allow`, enforcing
-// read-only and least-privilege agent boundaries in OpenCode 1.x and 2.x.
-function mapToolsFrontmatterAsPermissionMap(frontmatter, permissionMap, dropTools) {
+// Keep the OpenCode 1.x map syntax with the action names of OpenCode 2.
+// Start with a blanket denial and add only the role's capabilities.
+function mapToolsFrontmatterAsPermissionMap(frontmatter, profile, agentName, body) {
+  const { permissionMap = profile.toolMap, dropTools } = profile;
   const field = getField(frontmatter, "tools");
   if (!field || !Array.isArray(field.value)) {
     return frontmatter;
@@ -1290,6 +1292,19 @@ function mapToolsFrontmatterAsPermissionMap(frontmatter, permissionMap, dropTool
     }
   }
 
+  const runtime = profile.agentRuntime?.[agentName];
+  if (runtime?.skill) entries.push(["skill", JSON.stringify({ [runtime.skill]: "allow" })]);
+  const directories = [...(runtime?.directories || [])];
+  if (seen.has("shell") && body.includes(`${OSPEC_RUNTIME}/bin/ospec`)) directories.push("bin");
+  if (directories.length || runtime?.assets) {
+    // external_directory also gates writes. Keep the installed tree read-only
+    // even for agents which edit the project. OpenCode uses the last match.
+    const edit = entries.find(([key]) => key === "edit");
+    if (edit) edit[1] = JSON.stringify({ "*": "allow", [`${RUNTIME_DIR_MARKER}/*`]: "deny" });
+    const allowed = directories.map((dir) => [`${RUNTIME_DIR_MARKER}/${dir}/*`, "allow"]);
+    if (runtime?.assets) allowed.push([`__OSPEC_AGENT_ASSETS__/${runtime.assets}/*`, "allow"]);
+    entries.push(["external_directory", JSON.stringify(Object.fromEntries(allowed))]);
+  }
   return setBlockMap(stripKeys(frontmatter, ["tools"]), "permission", entries);
 }
 
@@ -1538,6 +1553,10 @@ function tokenRegExp(key) {
 // spans, where they are explicit tool references — never in bare prose.
 function substituteProse(body, toolMap) {
   let out = body;
+  if (toolMap.task === "subagent" && toolMap.bash === "shell") {
+    out = out.replace(/\btool\s+["'“‘]?(task|bash)\b|\b(task|bash)\b["'”’]?\s+tool\b/gi,
+      (match) => match.replace(/task|bash/i, (name) => toolMap[name.toLowerCase()]));
+  }
   const keys = Object.keys(toolMap).sort((a, b) => b.length - a.length);
 
   for (const key of keys) {

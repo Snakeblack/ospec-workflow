@@ -21,6 +21,7 @@ const { commandNames } = require("./mcp-prereqs.js");
 const { runDoctor } = require("../lib/ospec-doctor.js");
 const { detectEngram } = require("../lib/engram-detect.js");
 const { parse, getField } = require("../lib/frontmatter.js");
+const { renderRuntimeDir, runtimeDirValue } = require("./shared-dir.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const SOURCE_FIXTURE = path.join(__dirname, "__fixtures__", "source");
@@ -212,6 +213,119 @@ test("dist/opencode y install:opencode colocan skills en .opencode/skills/ y fus
   assert.ok(jsoncCfg.mcp.servers.markitdown);
 });
 
+test("E1.144: solo las skills necesarias y lectura externa acotada al instalar", (t) => {
+  const out = mkBox(t);
+  runConfigure({ sourceDir: ROOT, target: "opencode", outDir: out, validate: false, withSdd: true });
+  const agents = path.join(out, ".opencode", "agents");
+  const read = (name) => fs.readFileSync(path.join(agents, name + ".md"), "utf8");
+  const worker = read("idd-worker");
+  function checkDiscovery() {
+    assert.doesNotMatch(read("foundation"), /^  shell:/m);
+    assert.match(read("foundation"), /orchestrator runs ospec foundation next and ospec foundation record/);
+    assert.match(read("ospec-workflow"), /^  shell: allow$/m);
+    assert.match(read("ospec-workflow"), /ospec foundation next .*ospec foundation record for each user answer/);
+  }
+  assert.match(worker, /^  skill: \{"idd":"allow"\}$/m);
+  assert.match(read("foundation"), /^  skill: \{"cncf-landscape":"allow"\}$/m);
+  assert.match(read("handbook"), /^  skill: \{"cognitive-doc-design":"allow"\}$/m);
+  for (const file of fs.readdirSync(agents).filter((name) => /^(review-|idd-explorer)/.test(name))) {
+    const fm = parse(read(file.slice(0, -3))).frontmatter;
+    assert.deepEqual(getField(fm, "permission").rawLines.slice(1),
+      ['  "*": deny', "  read: allow", "  grep: allow", "  glob: allow"], file);
+  }
+  for (const [platform, dest] of [
+    ["win32", "C:\\Users\\Ana María\\AppData\\Roaming\\opencode"],
+    ["win32", "\\\\server\\share\\Área de trabajo"],
+    ["linux", '/opt/Config #1 "dev"'],
+  ]) {
+    const root = runtimeDirValue(dest, { platform });
+    assert.equal(root, dest.replaceAll("\\", "/"));
+    const rendered = renderRuntimeDir(out, root, fs, { platform });
+    checkDiscovery();
+    for (const file of fs.readdirSync(agents)) {
+      const edit = read(file.slice(0, -3)).match(/^  edit: (.+)$/m);
+      if (edit) assert.deepEqual(JSON.parse(edit[1]), { "*": "allow", [root + "/*"]: "deny" }, file);
+    }
+    const text = read("idd-worker");
+    const map = (action) => JSON.parse(text.match(new RegExp("^  " + action + ": (.+)$", "m"))[1]);
+    assert.deepEqual(map("external_directory"), { [root + "/skills/idd/*"]: "allow", [root + "/bin/*"]: "allow" });
+    assert.deepEqual(Object.entries(map("edit")), [["*", "allow"], [root + "/*", "deny"]]);
+    assert.ok(text.includes(root + "/skills/idd/SKILL.md"));
+    const command = platform === "win32" ? `"${root}/bin/ospec.cmd"` : `'${root}/bin/ospec'`;
+    assert.ok(text.includes(command));
+    if (platform === "linux" && process.platform !== "win32") {
+      const { execFileSync } = require("node:child_process");
+      assert.equal(execFileSync("/bin/sh", ["-c", "printf %s " + command], { encoding: "utf8" }), root + "/bin/ospec");
+    }
+    const orchestrator = read("ospec-workflow");
+    assert.deepEqual(JSON.parse(orchestrator.match(/^  external_directory: (.+)$/m)[1]), {
+      [root + "/skills/_shared/*"]: "allow",
+      [root + "/bin/*"]: "allow",
+    });
+    assert.ok(orchestrator.includes(command));
+    assert.ok(read("foundation").includes(JSON.stringify(root + "/skills/foundation/assets/scenarios/*")));
+    assert.ok(read("handbook").includes(JSON.stringify(root + "/skills/handbook/assets/web-doc-template/*")));
+    rendered.restore();
+    assert.equal(read("idd-worker"), worker);
+  }
+  renderRuntimeDir(out, ".");
+  checkDiscovery();
+  assert.doesNotMatch(read("ospec-workflow"), /external_directory|__OSPEC_RUNTIME_DIR__/);
+  assert.match(read("sdd-tasks"), /^  edit: allow$/m);
+  assert.match(read("idd-worker"), /\x60\.opencode\/skills\/idd\/SKILL\.md\x60/);
+  assert.doesNotMatch(read("idd-worker"), /external_directory|__OSPEC_RUNTIME_DIR__/);
+  assert.match(read("idd-worker"), /^  edit: allow$/m);
+  for (const role of ["foundation", "handbook"]) assert.doesNotMatch(read(role), /external_directory|__OSPEC_AGENT_ASSETS__/);
+});
+
+test("OpenCode usa rutas físicas para permisos y rechaza destinos con comodines", (t) => {
+  const box = mkBox(t);
+  const source = path.join(box, "source");
+  const physical = path.join(box, "datos");
+  const alias = path.join(box, "alias");
+  fs.mkdirSync(source);
+  fs.mkdirSync(physical);
+  fs.symlinkSync(physical, alias, process.platform === "win32" ? "junction" : "dir");
+  const dest = path.join(alias, "Open Code");
+  assert.equal(runGlobalInstall(source, ["--dest", dest]), 0);
+  const worker = fs.readFileSync(path.join(dest, "agents/idd-worker.md"), "utf8");
+  const root = fs.realpathSync(dest).split(path.sep).join("/");
+  assert.ok(worker.includes(JSON.stringify(root + "/skills/idd/*")));
+  assert.ok(worker.includes(JSON.stringify(root + "/*") + ':"deny"'));
+  for (const suffix of ["*", "?"]) {
+    const unsafe = path.join(box, "config" + suffix);
+    assert.equal(runGlobalInstall(source, ["--dest", unsafe]), 1);
+    assert.equal(fs.existsSync(unsafe), false);
+  }
+});
+
+test("E1.144: el validador distingue las herramientas antiguas de tareas y bloques de código", (t) => {
+  const out = mkBox(t);
+  runConfigure({ sourceDir: ROOT, target: "opencode", outDir: out, validate: false, withSdd: true, withExtras: true });
+  const append = (rel, text) => fs.appendFileSync(path.join(out, ".opencode", rel), text);
+  append("skills/idd/SKILL.md", "\nOne task per file.\n```bash\npwd\n```\n");
+  assert.deepEqual(validateOpencode(out).errors, []);
+  append("agents/idd-worker.md", '\nUse the "task" tool.\n');
+  append("skills/idd/SKILL.md", '\nCall the "bash" tool.\n');
+  append("commands/sdd-apply.md", "\nUse tool ‘task’.\n");
+  const quoted = validateOpencode(out).errors.join("\n");
+  for (const file of ["idd-worker.md", "idd/SKILL.md", "sdd-apply.md"]) assert.ok(quoted.includes(file), file);
+  runConfigure({ sourceDir: ROOT, target: "opencode", outDir: out, validate: false, withSdd: true, withExtras: true });
+  append("agents/idd-worker.md", "\nUse the **task** tool.\n");
+  append("skills/idd/SKILL.md", "\nCall the **bash** tool.\n");
+  append("commands/sdd-apply.md", "\nUse tool _task_.\n");
+  const emphasized = validateOpencode(out).errors.join("\n");
+  for (const file of ["idd-worker.md", "idd/SKILL.md", "sdd-apply.md"]) assert.ok(emphasized.includes(file), file);
+  runConfigure({ sourceDir: ROOT, target: "opencode", outDir: out, validate: false, withSdd: true, withExtras: true });
+  append("agents/idd-worker.md", "\nCall `task`.\n");
+  append("skills/idd/SKILL.md", "\nUse `bash`.\n");
+  append("commands/sdd-apply.md", "\nUse the task tool.\n");
+  writeFile(path.join(out, ".opencode/agents/legacy.md"),
+    '---\nmode: subagent\npermission:\n  "*": deny\n  bash: allow\n---\n');
+  const errors = validateOpencode(out).errors.join("\n");
+  for (const file of ["idd-worker.md", "idd/SKILL.md", "sdd-apply.md", "legacy.md"]) assert.ok(errors.includes(file), file);
+});
+
 test("agentes de OpenCode omiten name: y tools:, emiten mapa permission: con \"*\": deny y validate-opencode lo exige", (t) => {
   const out = mkBox(t, "opencode-agents-");
   const built = runConfigure({ sourceDir: ROOT, target: "opencode", outDir: out, validate: true, withSdd: true });
@@ -239,8 +353,9 @@ test("agentes de OpenCode omiten name: y tools:, emiten mapa permission: con \"*
     "  read: allow",
     "  grep: allow",
     "  glob: allow",
-    "  edit: allow",
+    '  edit: {"*":"allow","__OSPEC_RUNTIME_DIR__/*":"deny"}',
     "  shell: allow",
+    '  external_directory: {"__OSPEC_RUNTIME_DIR__/bin/*":"allow"}',
   ]);
 
   const orch = parse(fs.readFileSync(path.join(out, ".opencode", "agents", "ospec-workflow.md"), "utf8")).frontmatter;

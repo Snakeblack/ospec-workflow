@@ -142,6 +142,7 @@ function assertPathSafe(targetRoot, managedPath = targetRoot, fsImpl = fs, canon
       throw new Error(`refusing path that escapes target root: ${resolvedManaged}`);
     }
   }
+  return canonicalRoot;
 }
 
 function filesMatch(source, destination, fsImpl = fs) {
