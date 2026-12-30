@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.15] - 2026-12-30
+
 ### Fixed
-- Proteger la configuración de OpenCode al reinstalar en proyecto y global (opencode-config-safe-write)
+- Al actualizar OpenCode en un proyecto o en el perfil global se conservan el BOM, los comentarios de JSONC y los saltos de línea CRLF. Los archivos que cambian se guardan de forma atómica tras crear una copia fechada en `~/.cache/ospec-workflow/` (opencode-config-safe-write).
+- Se conservan los servidores MCP del usuario y se avisa si coincide el nombre. Para actualizar o retirar los del plugin se verifica su huella. La migración de MarkItDown de a4 a a7 se limita a la definición global V1 original.
+
+**Verificación directa**: `node scripts/check.js` (5990 tests pasando, 0 fallos y 11 omitidos). Superadas las pruebas de migración, interrupción de escritura y reinstalación con configuración aislada.
 
 ## [2.243.14] - 2026-12-30
 
