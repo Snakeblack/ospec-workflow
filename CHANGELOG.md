@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.244.0] - 2026-12-31
+
 ### Added
-- Diagnosticar la instalación y la denegación del guard de OpenCode 2 en doctor (opencode-doctor)
+- `ospec doctor --target opencode` comprueba la versión de la CLI y cada copia del plugin. Verifica que el guard deniegue y registre una petición ficticia en un perfil temporal aislado (opencode-doctor).
+- El diagnóstico avisa de conflictos entre skills, identifica rutas inaccesibles y explica cómo afectan las variables de la terminal al servicio de fondo. En Linux y macOS, las sondas nativas usan `process.execve` y requieren una versión de Node que incluya esa función.
+
+**Verificación directa**: `node scripts/check.js` (6001 tests pasando, 0 fallos y 11 omitidos). Revisión de confianza aprobada. Pruebas sin red con OpenCode 2.5.1 en Linux, con binario nativo y con el respaldo de Node.
 
 ## [2.243.16] - 2026-12-30
 
