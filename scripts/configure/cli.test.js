@@ -213,13 +213,20 @@ test("defaultRunValidator runs the validator without a shell, passing {out} as o
 // Golden snapshots
 // ---------------------------------------------------------------------------
 
+// Keep the expected scripts independent of both the source and the generator.
+const sharedGolden = withoutModelPolicy(readTree(path.join(FIXTURES, "golden", "shared")));
+
 for (const target of ["claude", "github-copilot", "opencode", "codex", "cursor"]) {
   test(`generated ${target} tree matches the committed golden`, (t) => {
     const out = tmpOut(t);
     runConfigure({ sourceDir: SOURCE, target, outDir: out, validate: false, withSdd: true });
 
     const generated = withoutModelPolicy(readTree(out));
-    const golden = withoutModelPolicy(readTree(path.join(FIXTURES, "golden", target)));
+    const specific = withoutModelPolicy(readTree(path.join(FIXTURES, "golden", target)));
+    for (const file of Object.keys(specific)) {
+      assert.ok(!Object.hasOwn(sharedGolden, file), `duplicate golden for ${target}: ${file}`);
+    }
+    const golden = { ...sharedGolden, ...specific };
 
     assert.deepEqual(Object.keys(generated).sort(), Object.keys(golden).sort());
     for (const file of Object.keys(golden)) {

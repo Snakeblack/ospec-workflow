@@ -1,0 +1,461 @@
+{
+  "schema": "idd-state/v1",
+  "change": "shared-script-goldens",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "PR8d shared-script-goldens. Refactor solo de pruebas y documentación. En scripts/configure/__fixtures__/golden los cinco destinos claude, codex, cursor, github-copilot y opencode tienen exactamente el mismo árbol generado scripts, verificado por Git 0b783d8a6ceba33e0065babf8cba2524e2519513. Consolidarlo sin cambiar un byte en golden/shared/scripts y conservar todas las referencias específicas de cada destino. En scripts/configure/cli.test.js leer una vez la referencia común independiente, comprobar que no haya colisiones y mantener comparación completa de nombres y contenidos para cada destino. Sin tocar source ni el generador. El plan debe declarar las rutas exactas de los 60 archivos y los 12 destinos, el test y docs/roadmaps/harness-evolution.md. Las copias generadas se excluyen del presupuesto según AGENTS.md. Actualizar roadmap para cerrar la revisión PR8 con los resultados, conservar decisiones de congelación previas y dejar E1.52 como siguiente sin empezarlo. No atribuir ahorro de tiempo sin medirlo. La reducción son 48 archivos y 863580 bytes de datos repetidos. Verificar los árboles antes de retirar solo duplicados versionados.",
+    "requested_at": "2026-12-30T01:06:15.364Z",
+    "kind": "refactor",
+    "summary": "Compartir los scripts de referencia de los cinco destinos de configure",
+    "acceptance": "Mismo árbol Git en shared/scripts, 48 archivos y 863580 bytes repetidos menos, comparación completa sin colisiones por destino y PR8 cerrada en el roadmap."
+  },
+  "facts": {
+    "basis": "Los cinco árboles Git coinciden y cli.test.js fija la normalización de modelos y comparación por ruta."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/configure/__fixtures__/golden/claude/scripts/hooks/pre-tool-use.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/hooks/session-start.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/archive-plan.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/canonical-json.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/change-classification.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/ospec-state.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/review-gate-state.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/review-lineage.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/review-taxonomy.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/lib/route-dispatcher.js",
+      "scripts/configure/__fixtures__/golden/claude/scripts/route-dispatch-run.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/hooks/pre-tool-use.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/hooks/session-start.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/archive-plan.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/canonical-json.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/change-classification.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/ospec-state.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/review-gate-state.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/review-lineage.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/review-taxonomy.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/lib/route-dispatcher.js",
+      "scripts/configure/__fixtures__/golden/codex/scripts/route-dispatch-run.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/hooks/pre-tool-use.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/hooks/session-start.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/archive-plan.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/canonical-json.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/change-classification.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/ospec-state.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/review-gate-state.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/review-lineage.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/review-taxonomy.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/lib/route-dispatcher.js",
+      "scripts/configure/__fixtures__/golden/cursor/scripts/route-dispatch-run.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/hooks/pre-tool-use.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/hooks/session-start.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/archive-plan.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/canonical-json.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/change-classification.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/ospec-state.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/review-gate-state.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/review-lineage.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/review-taxonomy.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/lib/route-dispatcher.js",
+      "scripts/configure/__fixtures__/golden/github-copilot/scripts/route-dispatch-run.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/hooks/pre-tool-use.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/hooks/session-start.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/archive-plan.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/canonical-json.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/change-classification.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/ospec-state.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/review-gate-state.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/review-lineage.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/review-taxonomy.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/lib/route-dispatcher.js",
+      "scripts/configure/__fixtures__/golden/opencode/scripts/route-dispatch-run.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/hooks/pre-tool-use.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/hooks/session-start.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/lib/archive-plan.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/lib/canonical-json.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/lib/change-classification.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/lib/ospec-state.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/lib/review-dimensions.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/lib/review-gate-state.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/lib/review-lineage.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/lib/review-taxonomy.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/lib/route-dispatcher.js",
+      "scripts/configure/__fixtures__/golden/shared/scripts/route-dispatch-run.js",
+      "scripts/configure/cli.test.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener una referencia común versionada independiente de source y del generador para detectar divergencias en cualquiera de los cinco destinos."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1938
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1938
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0001 and quality scenario target-parity",
+      "source": "declaration",
+      "recorded_turn": 1938
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La generación desde la fuente canónica sigue intacta y cada destino conserva su referencia específica."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "Solo se reorganizan referencias de pruebas, sin alterar dependencias, vocabulario de modelos ni perfiles de agentes."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Solo se reorganizan referencias de pruebas, sin alterar dependencias, vocabulario de modelos ni perfiles de agentes."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Solo se reorganizan referencias de pruebas, sin alterar dependencias, vocabulario de modelos ni perfiles de agentes."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La comparación usa exclusivamente archivos locales versionados."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Cada salida se compara con todas las rutas y contenidos esperados, incluidos los doce scripts idénticos."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del plan y de readTree en scripts/configure/cli.test.js. Solo se leen archivos locales con fs. Las 74 rutas se limitan a referencias, prueba y roadmap. Ninguna modifica las llamadas de red ni la lógica de next, check, close, hooks o skills.",
+      "recorded_at": "2026-12-30T01:07:00.310Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T01:10:06.771Z",
+      "detail": {
+        "tree": "sha256:39547dc53b5644aca1a678f1fcbd60472d7ee580bd3ff76570fad656b0dbdf0c",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T01:10:06.771Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:39547dc53b5644aca1a678f1fcbd60472d7ee580bd3ff76570fad656b0dbdf0c",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T01:13:00.003Z",
+      "detail": {
+        "tree": "sha256:2ba892cb9eeeba08bf019f3dd8f9fc6b783fca423cfab9712be2c4cb1eca3b7d",
+        "runs": [
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T01:13:00.003Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:2ba892cb9eeeba08bf019f3dd8f9fc6b783fca423cfab9712be2c4cb1eca3b7d",
+        "fitness": [
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-30T01:13:06.581Z"
+    }
+  ],
+  "base": "c75bfcd2ba29fcd9e76ba991a660170d2d25bc2e",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5cc384f944f485d4658a1377d2c12c074fd7a7a6aa1236fe5c753502d62011ee",
+      "tree": "sha256:39547dc53b5644aca1a678f1fcbd60472d7ee580bd3ff76570fad656b0dbdf0c",
+      "recorded_at": "2026-12-30T01:10:06.771Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1c92ff048ac33cfc81c07858f463ebc5e8172761af4e9140241cede86ad927a9",
+      "tree": "sha256:39547dc53b5644aca1a678f1fcbd60472d7ee580bd3ff76570fad656b0dbdf0c",
+      "recorded_at": "2026-12-30T01:10:06.771Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:39547dc53b5644aca1a678f1fcbd60472d7ee580bd3ff76570fad656b0dbdf0c",
+      "recorded_at": "2026-12-30T01:10:06.771Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3963e02056f428b42ef65b59b6e5935a9c02f06f10936bfad61bf7602fc3abce",
+      "tree": "sha256:39547dc53b5644aca1a678f1fcbd60472d7ee580bd3ff76570fad656b0dbdf0c",
+      "recorded_at": "2026-12-30T01:10:06.771Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:22615cc1a96e1730862717fabce91fa9e2b2cf03077d3e892eb5227573dc35ff",
+      "tree": "sha256:39547dc53b5644aca1a678f1fcbd60472d7ee580bd3ff76570fad656b0dbdf0c",
+      "recorded_at": "2026-12-30T01:10:06.771Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:00a758b23146f2e8d9442e194c8be50d9f24ea6d615a9e6002c556f16ac09714",
+      "tree": "sha256:39547dc53b5644aca1a678f1fcbd60472d7ee580bd3ff76570fad656b0dbdf0c",
+      "recorded_at": "2026-12-30T01:10:06.771Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6d5dc0fc88c95531ffd11f87f3b7e4d1be3931bc792598839d9b275a8df489c7",
+      "tree": "sha256:39547dc53b5644aca1a678f1fcbd60472d7ee580bd3ff76570fad656b0dbdf0c",
+      "recorded_at": "2026-12-30T01:10:06.771Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-8",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5a09ea7964b0b141f695d44ad10615e78d11fdd72492042759b0e4942a507c4a",
+      "tree": "sha256:2ba892cb9eeeba08bf019f3dd8f9fc6b783fca423cfab9712be2c4cb1eca3b7d",
+      "recorded_at": "2026-12-30T01:13:00.003Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:37b74a5c4938d1e15164a5e5692496a3a4dbfe3dc3b3c8826a3837f682e221f4",
+      "tree": "sha256:2ba892cb9eeeba08bf019f3dd8f9fc6b783fca423cfab9712be2c4cb1eca3b7d",
+      "recorded_at": "2026-12-30T01:13:00.003Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:2ba892cb9eeeba08bf019f3dd8f9fc6b783fca423cfab9712be2c4cb1eca3b7d",
+      "recorded_at": "2026-12-30T01:13:00.003Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e5f9c9a63257a45690b995969ffd297ccdb798eae34213156d9899537ffe8b1c",
+      "tree": "sha256:2ba892cb9eeeba08bf019f3dd8f9fc6b783fca423cfab9712be2c4cb1eca3b7d",
+      "recorded_at": "2026-12-30T01:13:00.003Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:11df3de8e0b87c38370affb17a37c44cbbedc21d06ab0b9f13f5e6c8e119fd86",
+      "tree": "sha256:2ba892cb9eeeba08bf019f3dd8f9fc6b783fca423cfab9712be2c4cb1eca3b7d",
+      "recorded_at": "2026-12-30T01:13:00.003Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:75d4794ff8a5bb38a9e15b6f523f5092e18347ba4d3c65b3fa06e118b572b12b",
+      "tree": "sha256:2ba892cb9eeeba08bf019f3dd8f9fc6b783fca423cfab9712be2c4cb1eca3b7d",
+      "recorded_at": "2026-12-30T01:13:00.003Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:842c29edf9fc7d27d91860cdc1e56dc26cfd03ce22e897f4e4aca215f7b88e92",
+      "tree": "sha256:2ba892cb9eeeba08bf019f3dd8f9fc6b783fca423cfab9712be2c4cb1eca3b7d",
+      "recorded_at": "2026-12-30T01:13:00.003Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "commit_message": {
+    "subject": "refactor(pruebas): compartir los scripts de referencia del generador",
+    "body": "Los cinco destinos comparan las mismas doce salidas con una referencia común e independiente. Se rechazan las rutas duplicadas y se mantienen las comprobaciones por destino."
+  },
+  "closed_at": "2026-12-30T01:13:06.581Z"
+}

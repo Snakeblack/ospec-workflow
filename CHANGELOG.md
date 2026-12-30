@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Compartir los scripts de referencia de los cinco destinos de configure (shared-script-goldens)
+
 ## [2.243.10] - 2026-12-30
 
 ### Changed

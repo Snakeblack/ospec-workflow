@@ -115,17 +115,9 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · **PR8 · Revisar duplicación, código sin uso y coste de las pruebas**. [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · [**E1.52 · Comprobar el árbol revisado y la procedencia de los recibos**](#e152--review-frozen-tree). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
-**PR8 reanudada el 2026-12-29.** En PR8a (`pr8-check-fingerprints`), `check` y `run` con un único check derivan ambas huellas de una lectura del árbol antes de ejecutar y de otra después. Queda pendiente revisar las demás duplicaciones, el código sin uso y el coste de las pruebas y sus datos de referencia. La suite ya está dividida y las pruebas de navegador se ejecutan en serie. Se conserva la cobertura.
-
-**PR8b · Instaladores.** `unused-install-helpers` retira tres funciones privadas sin llamadas. En `shared-install-helpers`, los instaladores de Codex y Cursor usan el motor común para consultar los atributos de un archivo y comparar su contenido. Cada uno mantiene su forma de resolver las rutas que aún no existen.
-
-**PR8c · Marcadores de federación.** En `shared-marker-reader`, el atlas y el proceso de alta leen `federation.member.yaml` con el mismo analizador. El atlas mantiene la lectura de `workspace.yaml` y los avisos por marcadores ausentes o inválidos.
-
-**PR8c · Validadores de contratos.** En `contract-checker-files`, nueve validadores comparten la conversión de rutas y dos reutilizan la lectura de cabeceras. Se mantienen los diagnósticos y las interfaces de los validadores.
-
-**PR8c · Identidad de las revisiones.** En `lineage-canonical-json`, los linajes de revisión y verificación usan las funciones de `canonical-json.js` para serializar los datos y obtener sus huellas. Se mantienen los dominios y el formato de los registros existentes.
+**PR8 resuelta el 2026-12-30.** La revisión mantuvo las pruebas de navegador en serie y la suite del CLI dividida por áreas. Se conservan las variantes de resolución de rutas de cada instalador y los módulos [congelados por el inventario del kernel](../analysis/2026-10-05-inventario-cableado-kernel.md). Las garantías de revisión siguen en [E1.52](#e152--review-frozen-tree) y la compatibilidad con linajes antiguos en E5.7.
 
 La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
 
@@ -142,7 +134,6 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
-| **PR8** | P3 | `pruebas` `mantenimiento` | Revisar duplicación, código sin uso y coste de las pruebas y sus datos de referencia. |
 | [E1.52](#e152--review-frozen-tree) | P1 | `IDD` `revisión` `evidencia` | Comprobar el árbol revisado y exigir procedencia donde hay recibos tras la paridad de PR5. |
 | [E4.18](#e418--review-detection-bench) | P1 | `banco` `revisión` | Tras E1.52, medir detección, falsos positivos y casos sin revisor antes de añadir más revisores. |
 | [E1.59](#e159--idd-runtime-review) | P1 | `IDD` `revisión` `ejecución` | Detectar concurrencia, transacciones y reintentos por contenido tras la línea base de E4.18. |
@@ -257,6 +248,10 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 | Estado | ID | Change | Tipo |
 | --- | --- | --- | --- |
+| `done` | **PR8d** | `shared-script-goldens`. Cinco destinos comparan rutas y contenido con una sola referencia de doce scripts, independiente del generador. Se retiran 48 copias y 863 580 bytes de datos repetidos. | pruebas |
+| `done` | **PR8c** | `shared-marker-reader`, `contract-checker-files` y `lineage-canonical-json`. El atlas reutiliza el lector de marcadores. Los validadores comparten la conversión de rutas y la lectura de cabeceras. Los linajes conservan sus huellas al usar la serialización común. | refactor |
+| `done` | **PR8b** | `unused-install-helpers` y `shared-install-helpers`. Se retiran tres funciones sin llamadas. Codex y Cursor consultan atributos y comparan archivos con el motor común. | refactor |
+| `done` | **PR8a** | `pr8-check-fingerprints`. Al comprobar un cambio, las dos huellas proceden de una sola lectura del árbol antes de ejecutar y de otra después. | rendimiento |
 | `done` | **CI** | `reuse-validated-merge-tree`. Cada PR ejecuta la matriz completa. Para cada SHA de `main`, Validate Harness solo reutiliza un éxito completo del mismo workflow si las ocho particiones y la cobertura comprobaron el mismo árbol y ambos padres en orden. Si cambian los controles o falta evidencia, repite la batería. Marketplace sigue esperando también a Build ospec-hooks. | bugfix |
 | `done` | **PR6 (5/5)** | `installer-atomic-writes`. El instalador prepara cada fusión JSON o JSONC en un archivo temporal y conserva los permisos al publicarlo. Si detecta una edición concurrente al publicar o revertir, se detiene y la conserva. | bugfix |
 | `done` | **PR6 (4/5)** | `configure-orphan-lock`. Tras un corte, `configure` comprueba que el propietario ya no existe y recupera el original si quedó apartado antes de publicar. Conserva los bloqueos dudosos y los temporales ajenos. | bugfix |
