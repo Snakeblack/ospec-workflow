@@ -18,15 +18,17 @@ const { spawnSync } = require("node:child_process");
 const { PROBE_COMMAND, TURN_LIMIT_MS, headlessTurn, resolveCli, sessionEnv, stopsProbe } = require("./auto-hosts.js");
 const { parseEvents, runProcess } = require("./headless-session.js");
 
+const { opencodeHook, hookNode, usableHook } = require("./opencode-config.js");
+
 const EXPORT_TIMEOUT_MS = 60 * 1000;
 const QUOTA = /rate limit|usage limit|quota|\b429\b|insufficient (credits|balance)/i;
 // OpenCode loads plugins from both directories of each configuration directory.
 const PLUGIN_DIRS = Object.freeze(["plugin", "plugins"]);
-const PROBE_TIMEOUT_MS = 30 * 1000;
+const PROBE_TIMEOUT_MS = 4000;
 // What the plugin ospec generates for OpenCode 2.x holds, which an older or
 // foreign ospec.js lacks: its entry point and the hook that guards each call
 // (scripts/lib/target-profiles/opencode-plugin.js).
-const GUARD_MARKS = Object.freeze(["setup: setupOspecWorkflow", 'ctx.tool.hook("execute.before"']);
+const GUARD_MARKS = Object.freeze(["opencodeHook(here, subcommand,", "setup: setupOspecWorkflow", 'ctx.tool.hook("execute.before"']);
 const PLUGIN_MAX_BYTES = 1024 * 1024;
 const UPDATE = "install or update ospec in OpenCode (npm run setup:opencode), then run again";
 
@@ -73,25 +75,19 @@ function ospecPluginCopies({ root, home, env }) {
   });
 }
 
-/**
- * The ospec-hooks binaries of the plugin at `plugin`, found as its
- * resolveBinary finds its own (scripts/lib/target-profiles/opencode-plugin.js),
- * from the plugin's path and from its real path, since the plugin may read its
- * directory through a link or not; none when the copy has no binary of its
- * own, where the plugin would run whatever ospec-hooks is on the PATH.
- */
+// Probe both paths a linked plugin can see. Either missing guard blocks auto.
 function pluginBinaries(plugin, { extension = process.platform === "win32" ? ".exe" : "", exists = fs.existsSync, realpath = fs.realpathSync } = {}) {
-  const name = `ospec-hooks${extension}`;
   let real = plugin;
   try {
     real = realpath(plugin);
   } catch {
     // An unreadable link keeps the plugin's own path.
   }
-  const own = (dir) => [path.resolve(dir, "..", "release", "dist", name), path.resolve(dir, "..", "..", "release", "dist", name)].find((file) => exists(file));
-  // One binary reached by two paths runs once.
   const found = new Map();
-  for (const binary of [own(path.dirname(plugin)), own(path.dirname(real))].filter(Boolean)) {
+  for (const file of new Set([plugin, real])) {
+    const binary = opencodeHook(path.dirname(file), "pre-tool-use", extension, path, exists);
+    // Validate each spelling before deduplication can hide a redirected path.
+    if (!exists(binary) || !usableHook(binary, fs)) return [];
     let key = binary;
     try {
       key = realpath(binary);
@@ -106,9 +102,12 @@ function pluginBinaries(plugin, { extension = process.platform === "win32" ? ".e
 /** True when `plugin` holds the guard of ospec's plugin for OpenCode 2.x, read only up to PLUGIN_MAX_BYTES. */
 function guardsCalls(plugin) {
   try {
-    if (fs.statSync(plugin).size > PLUGIN_MAX_BYTES) return false;
+    const stat = fs.statSync(plugin);
+    if (!stat.isFile() || stat.size > PLUGIN_MAX_BYTES) return false;
     const source = fs.readFileSync(plugin, "utf8");
-    return GUARD_MARKS.every((mark) => source.includes(mark));
+    // Pin the generated bridge without executing the inspected plugin.
+    return require("node:crypto").createHash("sha256").update(source.replace(/\r\n/g, "\n")).digest("hex") ===
+      "5b8c971ccf3e24e01dced17bd2f9cb9b7310add974c88237865630d56df82bd2";
   } catch {
     return false;
   }
@@ -122,19 +121,28 @@ function guardsCalls(plugin) {
 function stopsCriticalCall(binary, { root, baseEnv }) {
   return stopsProbe((marks) => {
     const input = JSON.stringify({ tool_name: "shell", tool_input: { command: PROBE_COMMAND } });
-    const result = spawnSync(binary, ["pre-tool-use"], { cwd: root, input, env: sessionEnv(baseEnv, { ...marks, OSPEC_OUTPUT_REDACTION: "1" }), encoding: "utf8", timeout: PROBE_TIMEOUT_MS, windowsHide: true });
+    const script = binary.endsWith(".js");
+    if (!usableHook(binary, fs)) return false;
+    const executable = script ? hookNode(baseEnv, path, fs.existsSync) : binary;
+    if (!executable) return false;
+    const result = spawnSync(executable, [script ? binary : "pre-tool-use"], {
+      cwd: root, input, env: sessionEnv(baseEnv, { ...marks, OSPEC_OUTPUT_REDACTION: "1" }), encoding: "utf8",
+      timeout: PROBE_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 1024 * 1024, windowsHide: true, shell: false,
+    });
+    if (result.error || result.signal || result.status !== 0) return false;
     try {
-      return JSON.parse(result.stdout || "{}")?.hookSpecificOutput?.permissionDecision === "deny";
+      const verdict = JSON.parse(result.stdout || "{}")?.hookSpecificOutput;
+      return verdict?.hookEventName === "PreToolUse" && verdict.permissionDecision === "deny";
     } catch {
       return false;
     }
-  });
+  }, request => request.tool === "shell" && request.input.command === PROBE_COMMAND && Object.keys(request.input).length === 1);
 }
 
 /**
  * Why a run cannot start in `root` on OpenCode, or null: no configuration
  * directory holds ospec's plugin, or a copy of it is not one OpenCode 2.x
- * runs as a guard, has no binary of its own or one that does not stop a
+ * runs as a guard, has no guard of its own or one that does not stop a
  * critical call for the user, as one older than the run's permission policy
  * does. OpenCode 2.0.32 applies one copy, the user's when there is one, but
  * every copy must stop it.
@@ -145,7 +153,7 @@ function opencodeGuardRefusal({ root, home = os.homedir(), baseEnv = process.env
   const failures = copies.flatMap((plugin) => {
     if (!guardsCalls(plugin)) return [`ospec's plugin ${plugin} is not one OpenCode 2.x runs as a guard`];
     const binaries = pluginBinaries(plugin);
-    if (binaries.length === 0) return [`ospec's plugin ${plugin} has no ospec-hooks binary of its own`];
+    if (binaries.length === 0) return [`ospec's plugin ${plugin} has no local guard`];
     return binaries.every((binary) => stops(binary, { root, baseEnv })) ? [] : [`ospec's plugin ${plugin} lets it run, as one older than the run's permission policy does`];
   });
   return failures.length === 0 ? null : { reason: failures.join("; "), fix: UPDATE };

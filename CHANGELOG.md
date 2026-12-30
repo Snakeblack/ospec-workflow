@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Ejecutar los hooks locales de OpenCode sin binario propio y empaquetar Windows y Linux ARM64 (opencode-hook-fallback)
+
 ## [2.243.13] - 2026-12-30
 
 ### Fixed

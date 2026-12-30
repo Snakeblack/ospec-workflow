@@ -9,6 +9,7 @@
 
 const fs = require("node:fs");
 const os = require("node:os");
+const { createHash } = require("node:crypto");
 const path = require("node:path");
 
 const OPENCODE_SCHEMA = "https://opencode.ai/config.json";
@@ -158,7 +159,100 @@ function mergeOpencodeConfigDoc(existingDoc, generatedDoc, { mode = "global" } =
   return next;
 }
 
+// Also embedded in the standalone plugin. Project skills live under
+// .opencode, but its runtime lives at the repository root.
+function opencodeHook(dir, subcommand, extension, paths, exists) {
+  const config = paths.dirname(dir);
+  const project = paths.basename(config) === ".opencode" && !exists(paths.join(config, "scripts", "ospec.js"));
+  const root = project ? paths.dirname(config) : config;
+  const binary = paths.join(root, "release", "dist", "ospec-hooks" + extension);
+  return exists(binary) ? binary : paths.join(root, "scripts", "hooks", subcommand + ".js");
+}
+
+// Bind the fallback to this release, not to a replaceable project manifest.
+// Hash each relative name and LF-normalized source in hookFiles traversal order.
+function nativeReceipt(root, io, home) {
+  const real = io.realpathSync(root);
+  const id = createHash("sha256").update(real).digest("hex");
+  const cache = path.join(io.realpathSync(home), ".cache");
+  const dir = path.join(cache, "ospec-workflow");
+  const relative = path.relative(real, dir);
+  if (!path.isAbsolute(relative) && !relative.startsWith(".." + path.sep)) throw new Error("Registro dentro del destino");
+  for (const folder of [cache, dir]) {
+    const stat = io.lstatSync(folder, { throwIfNoEntry: false });
+    if (stat && !stat.isDirectory()) throw new Error("Registro desviado");
+  }
+  return path.join(dir, "opencode-" + id + ".json");
+}
+
+function usableHook(file, io, home = os.homedir()) {
+  try {
+    const root = path.resolve(file, "../../..");
+    if (!file.endsWith(".js")) {
+      const proof = nativeReceipt(root, io, home);
+      const record = io.lstatSync(proof);
+      if (!record.isFile() || record.nlink !== 1 || record.size > 1024 * 1024 ||
+          !io.lstatSync(path.join(root, "release")).isDirectory() ||
+          !io.lstatSync(path.join(root, "release/dist")).isDirectory()) return false;
+      const stat = io.lstatSync(file);
+      if (!stat.isFile() || stat.nlink !== 1 || !stat.size || stat.size > 64 * 1024 * 1024) return false;
+      const expected = JSON.parse(io.readFileSync(proof, "utf8"))["release/dist/" + path.basename(file)];
+      return typeof expected === "string" && createHash("sha256").update(io.readFileSync(file)).digest("hex") === expected;
+    }
+    const hash = createHash("sha256");
+    hookFiles(root, io, null, hash);
+    return hash.digest("hex") === "8c29d24a1f5fef58bea87ab2a5e8d22b641bf8bd53e11e242d809dd88c284a41";
+  } catch { return false; }
+}
+
+// Traverse the same literal imports as configure, without loading project code.
+function hookFiles(root, io, generated, hash) {
+  const files = new Set(["pre-tool-use", "post-tool-use", "stop", "session-start"].map(n => "scripts/hooks/" + n + ".js"));
+  const dirs = new Set();
+  let bytes = 0, refs = 0;
+  for (const file of files) {
+    const fail = () => { throw new Error("Dependencia ausente del hook: " + file); };
+    if (file.startsWith("../") || (generated && !generated.has(file))) fail();
+    const absolute = path.join(root, file);
+    try {
+      for (let dir = path.dirname(absolute); dir !== root && !dirs.has(dir); dir = path.dirname(dir)) {
+        if (dir === path.dirname(dir) || !io.lstatSync(dir).isDirectory()) fail();
+        dirs.add(dir);
+      }
+      const stat = io.lstatSync(absolute);
+      if (!stat.isFile() || !stat.size || stat.size > 1024 * 1024 || (bytes += stat.size) > 8388608) fail();
+      const fd = io.openSync(absolute, io.constants.O_RDONLY | (io.constants.O_NONBLOCK || 0) | (io.constants.O_NOFOLLOW || 0));
+      const data = Buffer.alloc(stat.size);
+      try {
+        if (!io.fstatSync(fd).isFile() || io.readSync(fd, data, 0, stat.size, 0) !== stat.size) fail();
+      } finally { io.closeSync(fd); }
+      const source = data.toString("utf8").replace(/\r\n/g, "\n");
+      if (hash) hash.update(JSON.stringify([file, source]));
+      if (!file.endsWith(".js")) continue;
+      for (const [, ref] of source.matchAll(/\brequire\(\s*["'](\.[^"']+)["']\s*\)/g)) {
+        if (++refs > 4096 || ref.length > 512 || /[\\:]/.test(ref)) fail();
+        files.add(path.posix.join(path.posix.dirname(file), /\.(js|json)$/.test(ref) ? ref : ref + ".js"));
+        if (files.size > 192) fail();
+      }
+    } catch { fail(); }
+  }
+  return files;
+}
+
+// OpenCode can be a standalone executable, so its execPath need not be Node.
+// An absolute executable avoids searching the workspace first on Windows.
+function hookNode(env, paths, exists) {
+  const key = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
+  return (env[key] || "").split(paths.delimiter).filter((dir) => paths.isAbsolute(dir))
+    .map((dir) => paths.join(dir, paths.sep === "/" ? "node" : "node.exe")).find(exists);
+}
+
 module.exports = {
+  opencodeHook,
+  nativeReceipt,
+  usableHook,
+  hookFiles,
+  hookNode,
   BROKEN_GLOBAL_INSTRUCTIONS_GLOB,
   OPENCODE_SCHEMA,
   extractMcpServersV2,

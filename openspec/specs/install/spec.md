@@ -236,7 +236,7 @@ The installation process integrates the platform-appropriate pre-compiled Go bin
 - **Best-Effort Delivery (default)**: If the source binary is absent under `release/dist/` (e.g. pre-CI development environment), a warning is written to stderr and installation proceeds without failure unless callers set `required: true`.
 - **Required Delivery**: When `deps.required` is true, a missing source binary or copy failure MUST throw and abort the install path.
 - **Platform Detection**: Platform and architecture are resolved (`hostBinarySuffix()`) to locate the source binary `ospec-hooks-${goos}-${arch}${ext}`.
-- **Freshness (E1.22)**: `ensureRuntimeBinary` MUST treat the source binary as stale when its modification time is older than the newest file under `cmd/`, `internal/`, `go.mod` or `go.sum` of the source checkout. A missing or stale binary MUST be compiled with the local Go toolchain when `go` is available; a fresh one MUST be reused without compiling. Without Go, a stale binary MUST NOT be returned, so no tree gets it and the hooks run on Node, and a warning naming it as possibly outdated MUST be written to stderr; a caller that passes `allowStale` (OpenCode, REQ-install-042) gets it back with the warning. If the modification time cannot be read, the binary is reused as before.
+- **Freshness (E1.22)**: `ensureRuntimeBinary` MUST treat the source binary as stale when its modification time is older than the newest file under `cmd/`, `internal/`, `go.mod` or `go.sum` of the source checkout. A missing or stale binary MUST be compiled with the local Go toolchain when `go` is available; a fresh one MUST be reused without compiling. Without Go, a stale binary MUST NOT be returned, so no tree gets it and the hooks run on Node, and a warning naming it as possibly outdated MUST be written to stderr; a caller that explicitly passes `allowStale` gets it back with the warning. If the modification time cannot be read, the binary is reused as before.
 - **Target-Specific Destination**:
   - For target `opencode`, the binary is copied to `release/dist/ospec-hooks${ext}` in the output tree.
   - For all other targets (including `claude`, `vscode`, `github-copilot`), the binary is copied to `scripts/hooks/ospec-hooks${ext}`.
@@ -717,14 +717,14 @@ Antigravity MUST be a first-class compiler target defined in `scripts/lib/target
 
 ---
 
-### Requirement: OpenCode Fail-Closed Security Policy & Binary Requirement {#REQ-install-012}
+### Requirement: OpenCode Fail-Closed Security Policy & Local Fallback {#REQ-install-012}
 
-The OpenCode target plugin (`.opencode/plugins/ospec.js`) and installer (`install-global-opencode.js`) MUST enforce fail-closed security. The installer MUST require the `ospec-hooks` binary. If the binary is missing or `tool.execute.before` hook execution fails, the tool call MUST be blocked (deny) rather than silently permitted.
+OpenCode global and repository installers MUST prefer a fresh local binary. Without one after optional local compilation, both MUST warn and install the Node hooks. A copy error MUST abort. When the guard fails, the plugin MUST block the tool.
 
-#### Scenario: Missing binary fails installation
-- GIVEN `release/dist/ospec-hooks` is absent
+#### Scenario: Fresh clone without Go
+- GIVEN no platform binary and no Go
 - WHEN `npm run setup:opencode` runs
-- THEN the installer MUST fail with exit code non-zero unless binary resolution succeeds
+- THEN installation succeeds and the local Node guard denies a critical command in a marked automatic session
 
 #### Scenario: Plugin denies tool execution when hook process returns non-zero error
 - GIVEN OpenCode plugin intercepts `tool.execute.before`
@@ -762,7 +762,7 @@ Codex MCP installation in `scripts/configure/install-codex.js` MUST derive serve
 #### Scenario: Fresh clone builds binary when Go is installed
 - GIVEN a fresh repository clone where `release/dist/` has no pre-compiled binaries
 - AND `go` is available on PATH
-- WHEN `npm run setup:opencode` (or any setup requiring binary) is executed
+- WHEN `npm run setup:opencode` is executed
 - THEN `ospec-hooks` binary MUST be automatically compiled to `release/dist/` and copied to the target tree
 
 ---
@@ -1509,7 +1509,7 @@ A filesystem mutation that still fails with `EPERM`, `EACCES` or `EBUSY` after i
 
 ### Requirement: A Stale Hooks Binary Stays Out Of Trees With A Node Fallback {#REQ-install-042}
 
-A hooks binary older than the Go sources that the installer cannot rebuild (section 4.5, E1.22) runs logic the hooks no longer have, ahead of the Node hooks that do. `copyBinaryToTree` MUST leave it out of the tree of every target whose hooks go through `ospec-hooks-launch.js` (Claude, VS Code, GitHub Copilot, Cursor and Antigravity), so they run on Node, even where the target requires the binary (`required: true`, which still fails when there is no binary at all). OpenCode's plugin runs nothing but the binary, so its tree MUST still get the stale binary, with the warning. Only that warning is written: the one for a missing binary is not. A repository install (`install-target`) merges its tree into the repository, so when the tree ships no binary it MUST delete the `ospec-hooks` binary an earlier install left at the same path (`scripts/hooks/ospec-hooks[.exe]`, or `release/dist/ospec-hooks[.exe]` for OpenCode), and nothing else, inside the transactional sync, so a rollback restores it. `--dry-run` MUST list the deletion and delete nothing. The global installers already prune it through their ownership manifest.
+A hooks binary older than the Go sources that the installer cannot rebuild (section 4.5, E1.22) runs logic the hooks no longer have, ahead of the Node hooks that do. `copyBinaryToTree` MUST leave it out of the tree of every target whose hooks go through `ospec-hooks-launch.js` (Claude, VS Code, GitHub Copilot, Cursor and Antigravity), so they run on Node, even where the target requires the binary (`required: true`, which still fails when there is no binary at all). OpenCode MUST also omit stale binaries and warn. Only that warning is written: the one for a missing binary is not. A repository install (`install-target`) merges its tree into the repository, so when the tree ships no binary it MUST delete the `ospec-hooks` binary an earlier install left at the same path (`scripts/hooks/ospec-hooks[.exe]`, or `release/dist/ospec-hooks[.exe]` for OpenCode), and nothing else, inside the transactional sync, so a rollback restores it. `--dry-run` MUST list the deletion and delete nothing. The global installers already prune it through their ownership manifest.
 
 #### Scenario: A repository install without Go drops the stale binary
 
@@ -1518,11 +1518,11 @@ A hooks binary older than the Go sources that the installer cannot rebuild (sect
 - THEN the generated tree MUST hold no binary, `<repo>/scripts/hooks/ospec-hooks` MUST not exist and every other file in `<repo>/scripts/hooks/` MUST stay
 - AND with `--dry-run` the output MUST name `scripts/hooks/ospec-hooks` as a deletion and the file MUST stay
 
-#### Scenario: OpenCode keeps the stale binary
+#### Scenario: OpenCode excludes the stale binary
 
 - GIVEN a stale source binary and no `go`
 - WHEN `copyBinaryToTree` runs for `opencode`
-- THEN the tree MUST hold `release/dist/ospec-hooks` AND the warning MUST say that it is used anyway
+- THEN the tree MUST omit `release/dist/ospec-hooks` AND the warning MUST name the Node fallback
 
 ### Requirement: The Claude Code Router Is A Rules File That `ospec router` Manages {#REQ-install-045}
 

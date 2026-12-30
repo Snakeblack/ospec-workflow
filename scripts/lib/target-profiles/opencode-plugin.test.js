@@ -10,13 +10,8 @@ const { pathToFileURL } = require("node:url");
 const { PLUGIN_SOURCE } = require("./opencode-plugin.js");
 
 function extractResolveBinary() {
-  const match = PLUGIN_SOURCE.match(/export function resolveBinary\(([^)]*)\) \{([\s\S]*?)\n\}/);
-  assert.ok(match, "plugin must export resolveBinary for layout tests");
-  return new Function("resolve", "join", "existsSync", `return function resolveBinary(${match[1]}) {${match[2]}\n};`)(
-    path.win32.resolve,
-    path.win32.join,
-    () => false,
-  );
+  const { opencodeHook } = require("../opencode-config.js");
+  return ({ here, extension, exists }) => opencodeHook(here, "pre-tool-use", extension, path.win32, exists);
 }
 
 function extractResolvePluginRoot() {
@@ -52,12 +47,12 @@ test("resolveBinary falls back to the project-local release directory", () => {
   );
 });
 
-test("resolveBinary uses PATH only when neither managed layout contains a binary", () => {
+test("resolveBinary uses the local script without a binary", () => {
   const resolveBinary = extractResolveBinary();
 
   assert.equal(
     resolveBinary({ here: "C:\\repos\\proyecto\\.opencode\\plugins", extension: ".exe", exists: () => false }),
-    "ospec-hooks.exe",
+    "C:\\repos\\proyecto\\scripts\\hooks\\pre-tool-use.js",
   );
 });
 
@@ -122,7 +117,7 @@ test("the emitted plugin bounds the child without a shell or a Windows console",
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "ospec.mjs");
   fs.writeFileSync(file, PLUGIN_SOURCE.replace(
-    "return spawnSync(resolveBinary(), [subcommand], options);",
+    "return spawnSync(executable, hookArgs(hook, subcommand), options);",
     "return globalThis.__ospecHideStub(options);",
   ));
   const seen = [];
@@ -187,7 +182,7 @@ async function loadStubbedPlugin(t, verdict) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "ospec.mjs");
   const stubbed = PLUGIN_SOURCE.replace(
-    "return spawnSync(resolveBinary(), [subcommand], options);",
+    "return spawnSync(executable, hookArgs(hook, subcommand), options);",
     "return globalThis.__ospecHookStub(options);",
   );
   assert.notEqual(stubbed, PLUGIN_SOURCE, "plugin source must spawn the hook through the stubbable call");
@@ -345,7 +340,7 @@ async function loadPluginWithStub(t, stub, source = PLUGIN_SOURCE) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, "ospec.mjs");
   fs.writeFileSync(file, source.replace(
-    "return spawnSync(resolveBinary(), [subcommand], options);",
+    "return spawnSync(executable, hookArgs(hook, subcommand), options);",
     "return globalThis.__ospecRedactStub(subcommand, options);",
   ));
   const calls = [];
@@ -426,7 +421,7 @@ async function realHookContext(t, script) {
   const file = path.join(dir, "ospec.mjs");
   fs.writeFileSync(path.join(dir, "hook.cjs"), script);
   const source = PLUGIN_SOURCE.replace(
-    "spawnSync(resolveBinary(), [subcommand], options)",
+    "spawnSync(executable, hookArgs(hook, subcommand), options)",
     'spawnSync(process.execPath, [join(here, "hook.cjs"), subcommand], { ...options, env: { SystemRoot: process.env.SystemRoot } })',
   );
   assert.notEqual(source, PLUGIN_SOURCE);
@@ -477,7 +472,7 @@ test("Windows explains how to replace a .cmd when the native guard is missing", 
   const { mod } = await loadPluginWithStub(t, () => ({ error: { code: "ENOENT" }, status: null }), windows);
   const ctx = fakeContext();
   await mod.default.setup(ctx);
-  await assert.rejects(findHook(ctx, "tool", "execute.before")(toolEvent()), /ospec-hooks\.exe.*PATH.*\.cmd/);
+  await assert.rejects(findHook(ctx, "tool", "execute.before")(toolEvent()), /ospec-hooks\.exe.*Node.*\.cmd/);
 });
 
 test("v2 withholds malformed redaction output without echoing parser excerpts", async (t) => {
@@ -488,6 +483,34 @@ test("v2 withholds malformed redaction output without echoing parser excerpts", 
   await findHook(ctx, "tool", "execute.after")(event);
   assert.match(event.result.output.output, /Salida retenida/);
   assert.doesNotMatch(JSON.stringify(event.result), /s3cr3t-Pass/);
+});
+
+test("v1 and v2 reject empty or non-regular local guards and withhold the result", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-empty-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, "plugins/ospec.mjs");
+  fs.mkdirSync(path.dirname(file));
+  fs.writeFileSync(file, PLUGIN_SOURCE);
+  fs.mkdirSync(path.join(root, "scripts/hooks"), { recursive: true });
+  const plugin = (await import(pathToFileURL(file).href)).default;
+  const v1 = await plugin.server({ directory: root });
+  const ctx = fakeContext();
+  ctx.location.directory = root;
+  t.after(await plugin.setup(ctx));
+  for (const create of [p => fs.writeFileSync(p, ""), p => fs.mkdirSync(p),
+    (p, i) => fs.copyFileSync(path.join(__dirname, "../../hooks", i ? "pre-tool-use.js" : "post-tool-use.js"), p),
+    p => fs.writeFileSync(p, '#!/usr/bin/env node\n\n"use strict";\n')]) {
+    const files = ["pre", "post"].map(name => path.join(root, "scripts/hooks", name + "-tool-use.js"));
+    files.forEach(create);
+    await assert.rejects(v1["tool.execute.before"]({ tool: "read" }, {}), /invalid Node hook/);
+    await assert.rejects(findHook(ctx, "tool", "execute.before")(toolEvent()), /invalid Node hook/);
+    const output = { output: "private" }, event = shellResult();
+    await v1["tool.execute.after"]({ tool: "read" }, output);
+    await findHook(ctx, "tool", "execute.after")(event);
+    assert.match(output.output, /Salida retenida/);
+    assert.doesNotMatch(JSON.stringify(event.result), /s3cr3t-Pass/);
+    files.forEach(p => fs.rmSync(p, { recursive: true }));
+  }
 });
 
 test("v2 replaces a completed tool result with the redacted one", async (t) => {

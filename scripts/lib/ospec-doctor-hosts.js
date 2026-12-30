@@ -12,7 +12,7 @@ const fs = require("node:fs");
 const { enabledBundle } = require("./codex-config.js");
 const os = require("node:os");
 const path = require("node:path");
-const { BROKEN_GLOBAL_INSTRUCTIONS_GLOB, opencodeConfigDir } = require("./opencode-config.js");
+const { BROKEN_GLOBAL_INSTRUCTIONS_GLOB, opencodeConfigDir, opencodeHook } = require("./opencode-config.js");
 const { compareEntriesWithList, knownAlias, listHostModels, modelVocabulary, unlistedModels, unlistedProviders, writableModel } = require("./model-vocabulary.js");
 const { INFERRED_PROFILE, PROFILE_ROLES } = require("./user-profiles.js");
 const HOOK_PROBE_TIMEOUT_MS = 5000;
@@ -414,6 +414,31 @@ function routerChecks(host, add, budgetBytes, parseJsonc) {
     : { id: "budget", status: "ok", detail: `${bytes} B` });
 }
 
+function opencodeFallback(plugin, context, add) {
+  const paths = new Set([plugin]);
+  try { paths.add(fs.realpathSync(plugin)); } catch { /* report the local path */ }
+  for (const file of paths) checkRuntime(file, context, add);
+}
+
+function checkRuntime(plugin, { platform, home }, add) {
+  const script = opencodeHook(path.dirname(plugin), "pre-tool-use", platform === "win32" ? ".exe" : "", path, fs.existsSync);
+  if (!script.endsWith(".js")) {
+    if (!require("./opencode-config.js").usableHook(script, fs, home)) {
+      add({ id: "opencode-fallback", status: "error", cause: "Unverified native hook: " + script, action: setupAction("opencode") });
+    }
+    return;
+  }
+  try { require("./opencode-config.js").hookFiles(path.resolve(script, "../../.."), fs); }
+  catch (error) {
+    add({ id: "opencode-fallback", status: "error", cause: error.message, action: setupAction("opencode") });
+    return;
+  }
+  const missing = !require("./opencode-config.js").usableHook(script, fs, home) && path.dirname(script);
+  add(missing || !require("./auto-host-opencode.js").guardsCalls(plugin)
+    ? { id: "opencode-fallback", status: "error", cause: "Incomplete Node fallback: " + (missing || plugin), action: setupAction("opencode") }
+    : { id: "opencode-fallback", status: "info", detail: "No native ospec-hooks. Node fallback: " + script });
+}
+
 function hooksCheck(host, add) {
   const file = path.join(host.root, host.spec.hooks);
   add(fs.existsSync(file)
@@ -578,6 +603,7 @@ function hostChecks(target, host, context, add) {
   markersCheck(host, add);
   routerChecks(host, add, context.budgetBytes, context.parseJsonc);
   hooksCheck(host, add);
+  if (target === "opencode") opencodeFallback(path.join(host.root, host.spec.hooks), context, add);
   if (target === "antigravity") {
     antigravityPluginChecks(host, add);
     if (context.spawn && context.execPath) antigravityHookProbe(host, context, add);
@@ -812,6 +838,7 @@ function opencodeRepoCheck(root, hosts, context, add) {
       action: "Run `npm run setup:opencode` in the ospec-workflow checkout so the global install matches, or delete the global plugin if you only use repository installs.",
     });
   }
+  opencodeFallback(project, context, add);
   // E1.121 (#580): earlier local installs placed skills at <repo>/skills/ where
   // OpenCode does not discover them unless .opencode/skills/ or config `skills` exists.
   const dotSkill = path.join(root, ".opencode", "skills", "idd", "SKILL.md");

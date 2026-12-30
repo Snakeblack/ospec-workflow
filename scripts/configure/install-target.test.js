@@ -308,22 +308,34 @@ function writeSourceBinary(sourceDir) {
   fs.writeFileSync(binary, "binary\n");
 }
 
-// E1.49: OpenCode's plugin has no Node fallback, so without the binary it
-// would block every tool and count no turn end.
-test("main: an opencode install without the ospec-hooks binary fails and writes nothing", (t) => {
+function stageHooks(root) {
+  fs.mkdirSync(path.join(root, "scripts/hooks"), { recursive: true });
+  for (const name of ["session-start", "stop", "pre-tool-use", "post-tool-use"]) {
+    fs.writeFileSync(path.join(root, "scripts/hooks", name + ".js"), "// fixture");
+  }
+}
+
+test("main: an opencode install without the ospec-hooks binary warns and installs", (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "install-target-no-binary-"));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const sourceDir = path.join(base, "source");
   const destination = path.join(base, "destination");
   fs.mkdirSync(sourceDir);
   fs.mkdirSync(destination);
-  const run = (args) => {
+  const run = (args, omitDependency = false) => {
     const err = [];
     const exitObj = { exitCode: 0 };
     main(["opencode", destination, "--source", sourceDir, ...args], {
       runConfigure({ outDir }) {
         fs.mkdirSync(outDir, { recursive: true });
         fs.writeFileSync(path.join(outDir, "opencode.json"), "{}\n");
+        for (const dir of ["scripts/hooks", "scripts/lib"]) fs.mkdirSync(path.join(outDir, dir), { recursive: true });
+        stageHooks(outDir);
+        fs.writeFileSync(path.join(outDir, "scripts/hooks/pre-tool-use.js"), 'require("../lib/auto-permission.js")');
+        const dependency = path.join(outDir, "scripts/lib/auto-permission.js");
+        if (omitDependency === "stop") fs.unlinkSync(path.join(outDir, "scripts/hooks/stop.js"));
+        else if (omitDependency) fs.unlinkSync(dependency);
+        else fs.writeFileSync(dependency, "owned");
         return { exitCode: 0, validation: null };
       },
       stdout: { write() {} },
@@ -337,9 +349,41 @@ test("main: an opencode install without the ospec-hooks binary fails and writes 
   assert.equal(dryRun.exitCode, 0, "a dry run only warns");
   assert.match(dryRun.stderr, /no se encontró el binario ospec-hooks/);
   const install = run([]);
-  assert.equal(install.exitCode, 2);
-  assert.match(install.stderr, /obligatorio para este target.*nothing synced/s);
-  assert.deepEqual(fs.readdirSync(destination), []);
+  assert.equal(install.exitCode, 0, install.stderr);
+  assert.match(install.stderr, /no se encontró el binario ospec-hooks.*Node/);
+  assert.ok(fs.existsSync(path.join(destination, "opencode.json")));
+  const dep = path.join(destination, "scripts/lib/auto-permission.js");
+  fs.writeFileSync(dep, "modified");
+  const conflict = run([]);
+  assert.notEqual(conflict.exitCode, 0);
+  assert.match(conflict.stderr, /Runtime ajeno o modificado: scripts\/lib\/auto-permission/);
+  assert.equal(fs.readFileSync(dep, "utf8"), "modified");
+  writeSourceBinary(sourceDir);
+  assert.match(run([]).stderr, /Runtime ajeno o modificado: scripts\/lib\/auto-permission/);
+  assert.equal(fs.readFileSync(dep, "utf8"), "modified");
+  assert.equal(fs.existsSync(path.join(destination, "release/dist/ospec-hooks" + hostBinarySuffix().ext)), false);
+  assert.match(run([], true).stderr, /Dependencia ausente del hook/);
+  assert.match(run([], "stop").stderr, /Dependencia ausente del hook: scripts\/hooks\/stop.js/);
+  assert.equal(fs.readFileSync(dep, "utf8"), "modified");
+});
+
+test("the Node fallback works in an ESM project without changing its package", t => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-esm-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const source = path.join(base, "source"), root = path.join(base, "repo");
+  fs.mkdirSync(source);
+  fs.mkdirSync(root);
+  const pkg = path.join(root, "package.json");
+  fs.writeFileSync(pkg, '{"type":"module"}');
+  const result = { exitCode: 0 };
+  main(["opencode", root, "--source", source], {
+    runConfigure: options => require("./cli.js").runConfigure({ ...options, sourceDir: path.resolve(__dirname, "../.."), validate: false }),
+    exitCodeTarget: result, stdout: { write() {} }, stderr: { write() {} },
+  });
+  assert.equal(result.exitCode, 0);
+  assert.equal(fs.readFileSync(pkg, "utf8"), '{"type":"module"}');
+  const env = { PATH: path.dirname(process.execPath), SystemRoot: process.env.SystemRoot };
+  assert.equal(require("../lib/auto-host-opencode.js").opencodeGuardRefusal({ root, home: base, baseEnv: env }), null);
 });
 
 test("main: an opencode install warns when a global ospec plugin shadows the project's", (t) => {
@@ -352,6 +396,7 @@ test("main: an opencode install warns when a global ospec plugin shadows the pro
   fs.mkdirSync(destination);
   writeSourceBinary(sourceDir);
   const runConfigure = ({ outDir }) => {
+    stageHooks(outDir);
     fs.mkdirSync(path.join(outDir, ".opencode", "plugins"), { recursive: true });
     fs.writeFileSync(path.join(outDir, ".opencode", "plugins", "ospec.js"), "export default { id: \"ospec\" };\n");
     return { exitCode: 0, validation: null };
@@ -720,8 +765,8 @@ test("E1.22: without Go a stale binary is left out, unless the caller allows it"
 });
 
 // REQ-install-042: a target with a Node fallback runs on Node instead of a
-// stale binary; OpenCode, which runs nothing but the binary, still gets it.
-test("copyBinaryToTree leaves a stale binary out of a tree with a Node fallback and keeps it for opencode", (t) => {
+// stale binary.
+test("copyBinaryToTree leaves a stale binary out of a tree with a Node fallback including opencode", (t) => {
   const { tempDir, binPath } = staleBinaryFixture(t);
   const old = new Date(Date.now() - 3600 * 1000);
   fs.utimesSync(binPath, old, old);
@@ -742,9 +787,9 @@ test("copyBinaryToTree leaves a stale binary out of a tree with a Node fallback 
   assert.equal(fs.existsSync(path.join(copilot.outDir, "scripts", "hooks", `ospec-hooks${ext}`)), false);
   assert.match(copilot.warnings, /no se usa: los hooks usan Node/);
   assert.doesNotMatch(copilot.warnings, /no se encontró/);
-  const opencode = run("opencode", true);
-  assert.equal(fs.readFileSync(path.join(opencode.outDir, "release", "dist", `ospec-hooks${ext}`), "utf8"), "old binary");
-  assert.match(opencode.warnings, /se usa igualmente/);
+  const opencode = run("opencode", false);
+  assert.equal(fs.existsSync(path.join(opencode.outDir, "release", "dist", `ospec-hooks${ext}`)), false);
+  assert.match(opencode.warnings, /no se usa: los hooks usan Node/);
 });
 
 // REQ-install-042: the sync merges into the repository, so a binary an earlier
@@ -805,6 +850,7 @@ for (const target of ["opencode", "github-copilot"]) {
     }
     writeSourceBinary(source);
     const open = target === "opencode";
+    if (open) stageHooks(source);
     const root = open ? ".opencode" : ".github";
     const agent = name => root + "/agents/" + name + (open ? ".md" : ".agent.md");
     const manifest = root + "/.ospec-workflow-install.json";

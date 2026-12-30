@@ -171,7 +171,7 @@ Only agents that need a separate skill MAY allow `skill`, restricted to its ID. 
 Repository installs MUST use `.opencode/skills/idd/SKILL.md` for fallback without external access. Global installs MUST restrict `external_directory` to the canonical runtime subdirectories each role needs, including `bin` for agents running the installed CLI, and deny `edit` under that runtime. Destinations containing permission wildcards MUST fail before installation.
 Generated tool references MUST use `subagent` and `shell`. Validation MUST reject legacy `task` and `bash` tool names in agent permissions and Markdown instructions while accepting ordinary task prose and Bash code fences.
 
-The OpenCode bridge MUST invoke each hook without a shell, with `windowsHide`, a 4-second timeout, `SIGKILL` and a 1 MiB `maxBuffer`. On Windows a missing executable MUST produce guidance to install `ospec-hooks.exe` instead of running a `.cmd` shim.
+The OpenCode bridge MUST invoke each hook without a shell, with `windowsHide`, a 4-second timeout, `SIGKILL` and a 1 MiB `maxBuffer`. This applies to both the local binary and the Node fallback. Never execute a Windows `.cmd` shim or search PATH for ospec-hooks.
 On timeout, output overflow or process failure the bridge MUST discard even syntactically complete partial output. `pre-tool-use` MUST deny the call with a reason. `post-tool-use` MUST let the tool finish and replace every result string with a notice if redaction fails. The notice MUST NOT quote raw hook output. `session-start` and `stop` MUST continue without injecting context or requesting another turn from a failed response.
 
 ### Scenario 10: Stale artifact pruning

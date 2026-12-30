@@ -224,13 +224,13 @@ The JSON stdin/stdout contract MUST be identical across all targets.
 
 ### Requirement: opencode SpawnSync Invocation Contract
 
-The opencode plugin (`.opencode/plugins/ospec.js`) MUST bridge the Go binary via
+The opencode plugin (`.opencode/plugins/ospec.js`) MUST bridge the local binary or equivalent Node script via
 `spawnSync` because opencode has no shell-command hook surface. This implements
 approval decision `opencode-coupling-O1-002` (Option A: spawnSync).
 
 The generated plugin MUST:
 
-1. For `session.created` events: call `spawnSync` with the binary and subcommand
+1. For `session.created` events: call `spawnSync` for
    `session-start`, pass `{"cwd": directory, "plugin_root": <bundle root>}` as UTF-8
    JSON to stdin, parse stdout as JSON. Any failure MUST be swallowed; session-start
    is best-effort. On OpenCode 2.x with `ctx.session.hook` and instructions
@@ -284,11 +284,8 @@ native ask UI" — a pre-tool-use spawn failure left the tool call unblocked
 (fail-open), and the module exported the v1 `server` entrypoint only, which
 OpenCode v2 refuses to load.)
 
-**Binary and bundle-root path resolution**: The plugin MUST resolve the binary using the following priority order:
-1. `{plugin_dir}/../release/dist/ospec-hooks` (`.exe` suffix on Windows) — the global OpenCode layout (`~/.config/opencode/plugins` beside `release/`).
-2. `{plugin_dir}/../../release/dist/ospec-hooks` (`.exe` suffix on Windows) — the project-local `.opencode/plugins` layout produced by the CI build step.
-3. `ospec-hooks` on `$PATH` — fallback for developer environments that have the binary installed globally.
-The bundle root (`plugin_root`) passed to `session-start` MUST follow the same global-then-project priority (`{plugin_dir}/..` when it carries `skills/`, else `{plugin_dir}/../..`, falling back to `{plugin_dir}/..`). The binary is NOT committed to the repo; it is built and archived under `release/dist/` by CI.
+**Runtime resolution (E1.146)**. Resolve the runtime beside global plugins or at the repository root for project plugins under `.opencode`. Prefer its own `release/dist/ospec-hooks[.exe]`. If absent, run the matching `scripts/hooks/<subcommand>.js` with Node from an absolute search directory. Never search PATH for ospec-hooks, use a shell, or retry a failed hook with another implementation. Both paths MUST retain the same stdin, workspace, redaction flag, timeout and output limits.
+For session-start, `plugin_root` points to the directory holding skills (including `.opencode` for project installs), independently of the runtime root.
 
 #### Scenario: opencode asks natively for an ask-level command
 
@@ -324,14 +321,14 @@ The bundle root (`plugin_root`) passed to `session-start` MUST follow the same g
 
 #### Scenario: session-start failure is non-fatal
 
-- GIVEN the binary is absent or returns an error during `session.created`
+- GIVEN the selected hook fails during `session.created`
 - WHEN the plugin calls spawnSync
 - THEN it MUST swallow the error
 - AND the session MUST start normally
 
 #### Scenario: pre-tool-use spawn failure blocks the call (fail-closed)
 
-- GIVEN the binary cannot be found at `tool.execute.before` time
+- GIVEN neither local implementation is available at `tool.execute.before` time
 - WHEN spawnSync fails with ENOENT or equivalent
 - THEN the plugin MUST throw
 - AND MUST NOT let the tool call proceed
@@ -371,7 +368,7 @@ migration, schema change, or `.ospec/` file modification is required.
 
 ### Session 2026-06-14
 
-- Q: Binary distribution: build-step in CI (recommended) vs. check-in binaries per target/platform? → A: Build-step in CI. CI compiles and cross-compiles `ospec-hooks` per platform; artifacts live in `release/dist`; binaries are NOT committed to the repo. The opencode plugin resolves the binary path from the known dist path (`release/dist/ospec-hooks`) or from `$PATH`.
+- Q: Binary distribution: build-step in CI (recommended) vs. check-in binaries per target/platform? → A: Build-step in CI. CI compiles and cross-compiles `ospec-hooks` per platform; artifacts live in `release/dist`; binaries are NOT committed to the repo. E1.146 supersedes the former OpenCode PATH lookup. The plugin uses its own binary or verified local Node hooks.
 - Q: Binary shape: single `ospec-hooks <subcommand>` dispatcher (recommended) vs. 5 separate per-hook binaries? → A: Single binary `ospec-hooks` dispatched by subcommand (`os.Args[1]`). All targets and the opencode plugin reference this single binary name. Adding a hook requires only a new subcommand file; no dispatch edits are needed (OCP).
 - Q: DENY/ASK rules: compile-time `go:embed` (recommended) vs. external `rules.json` editable at runtime? → A: Embedded at compile time with `go:embed`. Changing the rule policy requires recompilation; provides parity with the currently hardcoded JS rules.
 - Q: Platform matrix: Windows + macOS (arm64+amd64) + Linux amd64 day one (recommended) vs. a subset? → A: Full matrix day one — Windows amd64, macOS arm64, macOS amd64, Linux amd64.

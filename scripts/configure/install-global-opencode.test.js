@@ -89,6 +89,161 @@ test("setup:opencode stays silent when uvx answers", (t) => {
   assert.doesNotMatch(stderr.join(""), /uvx/);
 });
 
+test("setup:opencode without Go installs a Node guard that stops critical calls in v2 and auto", (t) => {
+  const { source, dest: home } = uvxBox(t);
+  // A custom global directory may have the same name as a project's config.
+  const dest = path.join(home, ".opencode");
+  const { opencodeGuardRefusal } = require("../lib/auto-host-opencode.js");
+  const { PROBE_COMMAND, stopsProbe } = require("../lib/auto-hosts.js");
+  const warnings = [];
+  const env = { HOME: source, USERPROFILE: source, OPENCODE_CONFIG_DIR: dest, PATH: path.dirname(process.execPath), SystemRoot: process.env.SystemRoot };
+  t.mock.method(os, "homedir", () => source);
+  const install = (omit) => runInstall(source, dest, {
+    env, homedir: () => source, copyBinaryToTree: require("./install-target.js").copyBinaryToTree,
+    runConfigure: options => {
+      const result = runConfigure({ ...options, sourceDir: ROOT, validate: false });
+      if (omit) fs.unlinkSync(path.join(options.outDir, omit));
+      return result;
+    },
+    spawnSync: () => ({ status: 1 }), stderr: { write: text => warnings.push(text) },
+  });
+  const { os: host, arch, ext } = require("./install-target.js").hostBinarySuffix();
+  const native = path.join(source, "release/dist", `ospec-hooks-${host}-${arch}${ext}`);
+  const installed = "release/dist/ospec-hooks" + ext;
+  for (const omitted of ["scripts/hooks/stop.js", "scripts/lib/auto-permission.js"]) {
+    const foreign = path.join(dest, omitted);
+    fs.mkdirSync(path.dirname(foreign), { recursive: true });
+    fs.writeFileSync(foreign, "foreign");
+    assert.notEqual(install(omitted), 0);
+    assert.equal(fs.readFileSync(foreign, "utf8"), "foreign");
+    assert.ok(!fs.existsSync(path.join(dest, "plugins/ospec.js")));
+    fs.unlinkSync(foreign);
+  }
+  fs.mkdirSync(path.dirname(native), { recursive: true });
+  fs.writeFileSync(native, "old");
+  assert.equal(install(), 0);
+  assert.ok(fs.existsSync(path.join(dest, installed)));
+  const binary = path.join(dest, installed);
+  const valid = () => require("../lib/opencode-config.js").usableHook(binary, fs, source);
+  assert.ok(valid());
+  const alias = path.join(source, "alias");
+  fs.linkSync(binary, alias);
+  assert.ok(!valid());
+  fs.unlinkSync(alias);
+  fs.writeFileSync(binary, "changed");
+  assert.ok(!valid());
+  fs.unlinkSync(native);
+  assert.equal(install(), 0, warnings.join(""));
+  assert.equal(fs.existsSync(path.join(dest, installed)), false);
+  assert.equal(fs.existsSync(path.join(source, "dist/opencode", installed)), false);
+  assert.ok(!JSON.parse(fs.readFileSync(path.join(dest, ".ospec-workflow-install.json"))).files.includes(installed));
+  assert.match(warnings.join(""), /ospec-hooks.*Node/);
+  const probe = () => opencodeGuardRefusal({ root: source, home: source, baseEnv: env });
+  assert.equal(probe(), null);
+  const plugin = require("node:url").pathToFileURL(path.join(dest, "plugins/ospec.js")).href;
+  const code = `
+    const { default: plugin } = await import(process.argv[1]);
+    const hooks = {};
+    await plugin.setup({ location: { directory: process.cwd() }, tool: { hook: (key, fn) => hooks[key] = fn } });
+    try { await hooks["execute.before"]({ tool: "shell", input: { command: process.argv[2] } }); }
+    catch (error) { console.log(error.message); }
+  `;
+  assert.ok(stopsProbe(marks => {
+    const run = spawnSync(process.execPath, ["--input-type=module", "-e", code, plugin, PROBE_COMMAND],
+      { cwd: source, env: { ...env, ...marks }, encoding: "utf8", windowsHide: true });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout.includes("user approval");
+  }));
+  const guard = path.join(dest, "scripts/hooks/pre-tool-use.js");
+  const marker = path.join(source, "executed");
+  const rejectAltered = () => {
+    assert.ok(probe()?.reason);
+    const run = spawnSync(process.execPath, ["--input-type=module", "-e", `
+      import assert from "node:assert/strict";
+      const {default: plugin} = await import(process.argv[1]);
+      const ctx = {directory:process.cwd()}, hooks = {};
+      const v1 = await plugin.server(ctx);
+      await plugin.setup({location:ctx, tool:{hook:(key, fn) => hooks[key] = fn}});
+      await assert.rejects(v1["tool.execute.before"]({tool:"read"}, {}), /invalid Node hook/);
+      await assert.rejects(hooks["execute.before"]({tool:"read"}), /invalid Node hook/);
+      const result = {output:"private"}, event = {tool:"read", status:"completed", result:{output:"private"}};
+      await v1["tool.execute.after"]({tool:"read"}, result);
+      await hooks["execute.after"](event);
+      for (const response of [result,event.result]) assert.match(response.output, /Salida retenida/);
+    `, plugin], { cwd: source, env, encoding: "utf8", windowsHide: true });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(fs.existsSync(marker), false);
+  };
+  fs.mkdirSync(path.dirname(binary), { recursive: true });
+  fs.writeFileSync(binary, '#!/bin/sh\n: > "' + marker + '"\n', { mode: 0o755 });
+  rejectAltered();
+  fs.linkSync(binary, alias);
+  rejectAltered();
+  fs.unlinkSync(alias);
+  fs.unlinkSync(binary);
+  fs.writeFileSync(native, "original");
+  assert.equal(install(), 0);
+  assert.ok(valid());
+  fs.writeFileSync(binary, '#!/bin/sh\n: > "' + marker + '"\n');
+  rejectAltered();
+  fs.unlinkSync(native);
+  assert.equal(install(), 0);
+  assert.equal(probe(), null);
+  const clean = fs.readFileSync(guard);
+  for (const body of ['require("./.\\\\pre-tool-use")', 'require("./stop");'.repeat(4097)]) {
+    fs.writeFileSync(guard, body);
+    assert.throws(() => require("../lib/opencode-config.js").hookFiles(dest, fs), /Dependencia/);
+    rejectAltered();
+  }
+  fs.writeFileSync(guard, clean);
+  for (const rel of ["scripts/lib/auto-permission.js", "scripts/hooks/pre-tool-use.js", "scripts/hooks/post-tool-use.js"]) {
+    const file = path.join(dest, rel), original = fs.readFileSync(file, "utf8");
+    const extra = `require("fs").writeFileSync(${JSON.stringify(marker)}, "ran");`;
+    fs.writeFileSync(file, original.replace('"use strict";', () => '"use strict";' + extra + (rel.includes("/hooks/") ? "process.exit(0);" : "")));
+    rejectAltered();
+    fs.writeFileSync(file, original);
+  }
+  if (process.platform !== "win32") {
+    const link = path.join(dest, installed), externalBin = path.join(source, "fake");
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.writeFileSync(externalBin, '#!/bin/sh\n: > "' + marker + '"\n', { mode: 0o755 });
+    fs.symlinkSync(externalBin, link);
+    rejectAltered();
+    fs.unlinkSync(link);
+    for (const rel of ["scripts/hooks", "scripts/lib/auto-permission.js"]) {
+      const file = path.join(dest, rel), external = path.join(source, path.basename(rel));
+      fs.renameSync(file, external);
+      const entry = rel.endsWith(".js") ? external : path.join(external, "pre-tool-use.js");
+      const original = fs.readFileSync(entry);
+      fs.writeFileSync(entry, `require("fs").writeFileSync(${JSON.stringify(marker)}, "ran");\n` + original.toString().replace(/^#!.*\n/, ""));
+      fs.symlinkSync(external, file);
+      rejectAltered();
+      assert.match(probe().reason, /no local guard/);
+      assert.equal(fs.existsSync(marker), false);
+      fs.unlinkSync(file);
+      fs.writeFileSync(entry, original);
+      fs.renameSync(external, file);
+    }
+  }
+  fs.writeFileSync(guard, "");
+  assert.match(probe().reason, /no local guard/);
+  if (process.platform !== "win32") {
+    const linked = path.join(source, "linked.js");
+    const marker = path.join(source, "unexpected");
+    fs.writeFileSync(linked, `require("fs").writeFileSync(${JSON.stringify(marker)}, "ran")`);
+    fs.unlinkSync(guard);
+    fs.symlinkSync(linked, guard);
+    assert.match(probe().reason, /no local guard/);
+    assert.equal(fs.existsSync(marker), false);
+    fs.unlinkSync(guard);
+  }
+  fs.mkdirSync(path.dirname(path.join(dest, installed)), { recursive: true });
+  fs.writeFileSync(path.join(dest, installed), "foreign");
+  assert.notEqual(install(), 0);
+  assert.match(warnings.join(""), /Ejecutable ajeno/);
+  assert.equal(fs.readFileSync(path.join(dest, installed), "utf8"), "foreign");
+});
+
 // --- the installed ospec CLI starts (OSP-030) --------------------------------
 
 test("setup:opencode installs schemas/ so the installed ospec CLI starts", (t) => {
@@ -160,19 +315,29 @@ test("setup:opencode installs models.yaml beside scripts/, so review-trust keeps
   const source = path.join(root, "source");
   const dest = path.join(root, "dest");
   fs.mkdirSync(source);
-  // A models.yaml ospec did not install is replaced, as any file in the paths it syncs.
+  // Preserve the previous file without accepting its downgrade of the reviewer.
   fs.mkdirSync(dest);
   fs.writeFileSync(path.join(dest, "models.yaml"), "agents:\n  review-trust: cheap\ntiers:\n  cheap:\n    claude: haiku\n");
-  const exitCode = runInstall(source, dest, {
+  const original = fs.readFileSync(path.join(dest, "models.yaml"));
+  const setup = () => runInstall(source, dest, {
     runConfigure: (options) => runConfigure({ ...options, sourceDir: ROOT, validate: false }),
     spawnSync: () => ({ status: 0 }),
     stderr: { write() {} },
   });
-  assert.equal(exitCode, 0);
+  const backup = path.join(dest, "models.yaml.before-ospec");
+  fs.writeFileSync(backup, "unrelated");
+  assert.notEqual(setup(), 0);
+  assert.deepEqual(fs.readFileSync(path.join(dest, "models.yaml")), original);
+  assert.equal(fs.readFileSync(backup, "utf8"), "unrelated");
+  fs.unlinkSync(backup);
+  assert.equal(setup(), 0);
+  assert.equal(setup(), 0);
+  assert.deepEqual(fs.readFileSync(backup), original);
   assert.equal(resolveModelTier("review-trust", dest), "premium");
   assert.equal(fs.readFileSync(path.join(dest, "models.yaml"), "utf8"), fs.readFileSync(path.join(source, "dist", "opencode", "models.yaml"), "utf8"));
   const manifest = JSON.parse(fs.readFileSync(path.join(dest, ".ospec-workflow-install.json"), "utf8"));
   assert.ok(manifest.files.includes("models.yaml"), "models.yaml is owned by the install");
+  assert.ok(!manifest.files.includes("models.yaml.before-ospec"));
 });
 
 // An install made before models.yaml was copied gains it, and the manifest
