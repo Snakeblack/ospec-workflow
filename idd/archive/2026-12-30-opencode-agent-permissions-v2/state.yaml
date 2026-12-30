@@ -1,0 +1,1636 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-agent-permissions-v2",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "E1.144 opencode-agent-permissions-v2 únicamente, del bloque OpenCode 2 reactivado por el usuario en docs/roadmaps/harness-evolution.md. Petición: necesito que ospec-workflow funcione correctamente en opencode 2 y en todos los entornos (pero especial atención a windows que suele dar problemas) ya hay cosas en el roadmap pero la idea es que funcione perfecto, hazlo en modo auto. Aplica el alcance de E1.144 con permisos mínimos, pruebas portables incluidas rutas Windows, validador, documentación y roadmap sin reactivar otras líneas. OpenCode instalado 2.6.4. No envíes el repo a OpenCode ni invoques inferencia externa para pruebas, la sesión conductora se encarga de la prueba viva aislada Linux.",
+    "requested_at": "2026-12-30T07:49:55.530Z",
+    "kind": "bug",
+    "summary": "Corregir los permisos y nombres de herramientas de los agentes de OpenCode 2",
+    "acceptance": "El trabajador puede cargar idd y leer su procedimiento instalado. Los revisores conservan solo lectura. El validador rechaza los nombres de herramientas antiguos. Las pruebas cubren rutas Windows y la documentación distingue la comprobación en vivo."
+  },
+  "facts": {
+    "basis": "El contrato openspec/specs/generator/spec.md:169 exige el mapa permission con denegación inicial. El mínimo privilegio pedido descarta la lectura externa general. Los encargos de agents/ y E1.144 fijan las habilidades, las herramientas y los límites."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/generator/spec.md",
+      "scripts/configure/__fixtures__/golden/opencode/.opencode/agents/ospec-workflow.md",
+      "scripts/configure/__fixtures__/golden/opencode/.opencode/agents/sdd-apply.md",
+      "scripts/configure/install-engine.js",
+      "scripts/configure/install-global-opencode.js",
+      "scripts/configure/opencode-discovery.test.js",
+      "scripts/configure/shared-dir.js",
+      "scripts/configure/validate-opencode.js",
+      "scripts/fixtures/context-baseline.json",
+      "scripts/lib/target-profiles/opencode.js",
+      "scripts/lib/target-transform.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Mantener el mapa permission con denegación inicial. Limitar skill a los nombres requeridos y la excepción externa a directorios instalados concretos de solo lectura. Los procedimientos incrustados no necesitan habilitar la skill del rol.",
+      "Distinguir la instalación local en .opencode/skills, que no requiere lectura externa, de la global. Proteger los destinos que contienen comodines y denegar la edición por herramienta del runtime.",
+      "Usar la ruta física del destino para los permisos porque OpenCode coteja rutas externas canónicas. Conservar en la prosa la ruta elegida al instalar."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1942
+    },
+    {
+      "id": "bug-fix",
+      "reason": "the intent is a bug fix",
+      "source": "declaration",
+      "recorded_turn": 1942
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1942
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1942
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 1942
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/configure/shared-dir.js adds writeFile",
+      "source": "diff",
+      "recorded_turn": 1944
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La transformación pura genera permisos y nombres a partir del perfil de OpenCode y las fuentes de agentes. La instalación concreta las rutas. La prueba golden de OpenCode pasa."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La instalación y la validación usan las bibliotecas estándar y el motor de rutas existente, sin descargas ni dependencias nuevas."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Se modifica el mapa de herramientas de OpenCode. El vocabulario y la resolución de modelos siguen intactos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los permisos se derivan del encargo, independientemente de los perfiles de modelo y esfuerzo guardados."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La generación e instalación resuelven archivos locales y no consultan servicios de memoria o red."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Las comparaciones golden, los contratos de generación con el repositorio y las pruebas de permisos pasaron para el perfil actualizado y las demás salidas."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Revisé el diff de generación, instalación y validación. No añade llamadas de red, dependencias de memoria ni cambios en next, check o close. Las pruebas de instalación usan archivos temporales sin conectar con OpenCode.",
+      "recorded_at": "2026-12-30T07:59:15.040Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-19"
+      ]
+    },
+    {
+      "id": "repro-test",
+      "signal": "bug-fix",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6",
+        "ev-8",
+        "ev-12",
+        "ev-17"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-20"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-22"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-21"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-18"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T07:56:47.337Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-4",
+        "test_hashes": {
+          "scripts/configure/opencode-discovery.test.js": "sha256:f0f9d9e6226427c2a5809d9ead9ed8db15d563d6ae9aea088e0b97dbfe9bec57"
+        },
+        "counterproof": [
+          "run-5",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T08:01:52.162Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:93e5c802a8463ebe0aa684f097ebc0ae3a6ca130025bb781516378db1ab1111d",
+        "fitness": [
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T08:03:11.833Z",
+      "detail": {
+        "run": "run-14",
+        "tree": "sha256:08c772d236137de4863c91eefbfe8c5b40b2c3374f6de37ab988f08de4240acc",
+        "plan": "Actualizar el runtime desde el manifiesto preservando AGENTS.md y la configuración JSON y JSONC. El journal restaura la instalación previa ante un fallo. Verificar actualización desde instalaciones antiguas, regeneración y restauración de marcadores."
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T08:05:26.077Z",
+      "detail": {
+        "tree": "sha256:544c9f168e07c52bba332227b03f8cbb966683ecd9512ee892c0f017f8effb46",
+        "runs": [
+          "run-15"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T08:05:26.077Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:544c9f168e07c52bba332227b03f8cbb966683ecd9512ee892c0f017f8effb46",
+        "fitness": [
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T08:05:33.611Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-22",
+        "test_hashes": {
+          "scripts/configure/opencode-discovery.test.js": "sha256:e5da33d862c4354d632b12d405818ffebf017bf97e1e4cebfe7e3e071a0f08c0"
+        },
+        "counterproof": [
+          "run-23",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-30T08:09:50.067Z",
+      "detail": {
+        "lineage_id": "sha256:6198bb45a12d7d347298b90d884679196b2bf219a74700ca94a9547ab0f970e1",
+        "candidate_id": "sha256:1829d33c42ff708822f54d23560192d7985582e7fe30b2b044dcf3b02915da72",
+        "candidate_tree": "224f040937ce21d20a733569ec795cd89e616d09",
+        "findings_digest": "sha256:eb127579d0c1c48bd73fd05c271dcbf14169ac4b6dad9df6447d820c03bd89dd",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T08:11:10.042Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-24",
+        "test_hashes": {
+          "scripts/configure/opencode-discovery.test.js": "sha256:4831ead561a6c629f4ac76a282a44d6e9ee83172cb004b245b883b6b59d861ac"
+        },
+        "counterproof": [
+          "run-25",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T08:11:13.687Z",
+      "detail": {
+        "run": "run-26",
+        "tree": "sha256:8ca268ec3f57980c81aa5c77263d12e01f90dfe3305e0bf119e3d8df787bb9cc",
+        "plan": "Actualizar el runtime desde el manifiesto preservando AGENTS.md y la configuración JSON y JSONC. El journal restaura la instalación previa ante un fallo. Verificar actualización desde instalaciones antiguas, regeneración y restauración de marcadores."
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T08:13:20.047Z",
+      "detail": {
+        "tree": "sha256:4d7d187596e3868ca65b7364349152d0d4b43a3b6dd3444076e629b0a56a0820",
+        "runs": [
+          "run-27"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T08:13:20.047Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:4d7d187596e3868ca65b7364349152d0d4b43a3b6dd3444076e629b0a56a0820",
+        "fitness": [
+          "run-28",
+          "run-29",
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33"
+        ]
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T08:18:03.659Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-34",
+        "test_hashes": {
+          "scripts/configure/opencode-discovery.test.js": "sha256:b4a99aad3e7a938923bbea49f54d4c4e84b8acf9627c2ae77a1315ed73f2f99f"
+        },
+        "counterproof": [
+          "run-35",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-13",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T08:18:07.411Z",
+      "detail": {
+        "run": "run-36",
+        "tree": "sha256:9d6f0215275ac7122d1d6e4aa2a2e6097c37068b17710c9c5d6746f74eb6d04d",
+        "plan": "Actualizar el runtime desde el manifiesto preservando AGENTS.md y la configuración JSON y JSONC. El journal restaura la instalación previa ante un fallo. Verificar actualización desde instalaciones antiguas, regeneración y restauración de marcadores."
+      }
+    },
+    {
+      "id": "ev-14",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T08:20:06.191Z",
+      "detail": {
+        "tree": "sha256:4a3d769755e4139c60b8cf2e8cba47655fa10192fa8d124bc94d139ff26a9228",
+        "runs": [
+          "run-37"
+        ]
+      }
+    },
+    {
+      "id": "ev-15",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T08:20:06.191Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:4a3d769755e4139c60b8cf2e8cba47655fa10192fa8d124bc94d139ff26a9228",
+        "fitness": [
+          "run-38",
+          "run-39",
+          "run-40",
+          "run-41",
+          "run-42",
+          "run-43"
+        ]
+      }
+    },
+    {
+      "id": "ev-16",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-30T08:23:53.643Z",
+      "detail": {
+        "lineage_id": "sha256:7927bc61aada59151505b0c3657d67f149928d9347f43ef0db2295e60a5d8455",
+        "candidate_id": "sha256:0d6f620dcaf57462a72b2ebcea8b36a6039f286a5a19531c28c17ed91bd9ceef",
+        "candidate_tree": "db30db50cf944fa4cc06fc837a50dc57579b8470",
+        "findings_digest": "sha256:1e76103f871feca81af4722c2a8c94e7e65a3790b592e5cd7637ca47ec2a2761",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-17",
+      "kind": "repro-run-pair",
+      "obligation": "repro-test",
+      "recorded_at": "2026-12-30T08:24:27.146Z",
+      "detail": {
+        "red": "run-3",
+        "green": "run-44",
+        "test_hashes": {
+          "scripts/configure/opencode-discovery.test.js": "sha256:be8c7a0f103bd2e6209d200b15e598a8d9f80ef5258a31ff0634cb80281c7030"
+        },
+        "counterproof": [
+          "run-45",
+          "run-6"
+        ]
+      }
+    },
+    {
+      "id": "ev-18",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-30T08:24:30.988Z",
+      "detail": {
+        "run": "run-46",
+        "tree": "sha256:a82d7d0d3461dfd179f36b6859c096a8a7c29e01bf4616641460b0ddb5c61baf",
+        "plan": "Actualizar el runtime desde el manifiesto preservando AGENTS.md y la configuración JSON y JSONC. El journal restaura la instalación previa ante un fallo. Verificar actualización desde instalaciones antiguas, regeneración y restauración de marcadores."
+      }
+    },
+    {
+      "id": "ev-19",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T08:26:29.807Z",
+      "detail": {
+        "tree": "sha256:40eee5c3c243cdbf9957bbdbef1fc523850d55ebf1b2cb0d116616bb6bfcfb8a",
+        "runs": [
+          "run-47"
+        ]
+      }
+    },
+    {
+      "id": "ev-20",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T08:26:29.807Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:40eee5c3c243cdbf9957bbdbef1fc523850d55ebf1b2cb0d116616bb6bfcfb8a",
+        "fitness": [
+          "run-48",
+          "run-49",
+          "run-50",
+          "run-51",
+          "run-52",
+          "run-53"
+        ]
+      }
+    },
+    {
+      "id": "ev-21",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-30T08:27:32.336Z",
+      "detail": {
+        "lineage_id": "sha256:7927bc61aada59151505b0c3657d67f149928d9347f43ef0db2295e60a5d8455",
+        "candidate_id": "sha256:0d6f620dcaf57462a72b2ebcea8b36a6039f286a5a19531c28c17ed91bd9ceef",
+        "candidate_tree": "fc61a8953504670f26259ae5bcb32ba816602934",
+        "findings_digest": "sha256:1e76103f871feca81af4722c2a8c94e7e65a3790b592e5cd7637ca47ec2a2761",
+        "correction": "advisory",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-22",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-30T08:28:42.007Z"
+    }
+  ],
+  "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "repro-test",
+      "command": "node --test --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:a33cbc9c0c713cf04be0fb3ceeb1c2f2803c13823c27d417e886c9e65c25893d",
+      "recorded_at": "2026-12-30T07:52:11.124Z"
+    },
+    {
+      "id": "run-2",
+      "purpose": "repro-test",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:a33cbc9c0c713cf04be0fb3ceeb1c2f2803c13823c27d417e886c9e65c25893d",
+      "recorded_at": "2026-12-30T07:52:32.020Z"
+    },
+    {
+      "id": "run-3",
+      "purpose": "repro-test",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ae50424e418f46a376b17dc0dda7a7c1ec8483b3a17069dca5f15d1e1777506e",
+      "tree": "sha256:a33cbc9c0c713cf04be0fb3ceeb1c2f2803c13823c27d417e886c9e65c25893d",
+      "recorded_at": "2026-12-30T07:53:29.813Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "repro-test",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c96d7439506ccd119a691e0de76b110d76701245f9461ad4afcd18eaf3fd979a",
+      "tree": "sha256:6add5679d15e2a197b7f00ccf1211001d79b96370114d71ae37accc13e708b37",
+      "recorded_at": "2026-12-30T07:56:47.337Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-5",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-5",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:f64c24a6307407ce065393866a4f36a05bfb04efd3a18ad63a83392d1d9c8265",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:6e6a58c20e5f9c0406ca69676703ccdb58178b151292d456b934f3dbc6a6e5c7",
+      "tree": "sha256:6add5679d15e2a197b7f00ccf1211001d79b96370114d71ae37accc13e708b37",
+      "recorded_at": "2026-12-30T07:56:47.337Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:946171e9ac79eb83def81860433978ef203aad422d05de17ad9142639f514f4e",
+      "tree": "sha256:6add5679d15e2a197b7f00ccf1211001d79b96370114d71ae37accc13e708b37",
+      "recorded_at": "2026-12-30T07:56:47.337Z",
+      "tests": 0,
+      "tests_passed": 0,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:800192a23e45279cff461d2d8daeba3465871bc62b907cfc107bfe594670e271",
+      "tree": "sha256:93e5c802a8463ebe0aa684f097ebc0ae3a6ca130025bb781516378db1ab1111d",
+      "recorded_at": "2026-12-30T08:01:52.162Z",
+      "tests": 5381,
+      "tests_passed": 5376,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:891b385f8c68ad80bfc1c3328b02999721d55d7594002902ae2cbde5fdcb7631",
+      "tree": "sha256:93e5c802a8463ebe0aa684f097ebc0ae3a6ca130025bb781516378db1ab1111d",
+      "recorded_at": "2026-12-30T08:01:52.162Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:93e5c802a8463ebe0aa684f097ebc0ae3a6ca130025bb781516378db1ab1111d",
+      "recorded_at": "2026-12-30T08:01:52.162Z"
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0f2f380448b99258a29bc6ecef6613d06a28e8d0142a9de7d36b14128fb9a7d7",
+      "tree": "sha256:93e5c802a8463ebe0aa684f097ebc0ae3a6ca130025bb781516378db1ab1111d",
+      "recorded_at": "2026-12-30T08:01:52.162Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0846a7cd616033396c136e9213c8192d576a9f18aebc7515d3a26f977d6c1227",
+      "tree": "sha256:93e5c802a8463ebe0aa684f097ebc0ae3a6ca130025bb781516378db1ab1111d",
+      "recorded_at": "2026-12-30T08:01:52.162Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7f270c7845aa4fb289907b352a9db345fa9248c02abcda096b6cbc92f6fe3270",
+      "tree": "sha256:93e5c802a8463ebe0aa684f097ebc0ae3a6ca130025bb781516378db1ab1111d",
+      "recorded_at": "2026-12-30T08:01:52.162Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:730feed8e66efd0a3c7ae0d8f2f91e6334c5b33feeabb2fd9e2ac68471643386",
+      "tree": "sha256:93e5c802a8463ebe0aa684f097ebc0ae3a6ca130025bb781516378db1ab1111d",
+      "recorded_at": "2026-12-30T08:01:52.162Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js scripts/lib/agent-embed.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9d76e25a0d7aa9d430c4ca8dfff16cc9ed96f960be9189d9201b8cc664d9f8c4",
+      "tree": "sha256:08c772d236137de4863c91eefbfe8c5b40b2c3374f6de37ab988f08de4240acc",
+      "recorded_at": "2026-12-30T08:03:11.833Z",
+      "tests": 34,
+      "tests_passed": 34,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-15",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a81df835c6c70f022af69e083b2218a2abf1cfc1664cb27bf40f827e7453f68e",
+      "tree": "sha256:544c9f168e07c52bba332227b03f8cbb966683ecd9512ee892c0f017f8effb46",
+      "recorded_at": "2026-12-30T08:05:26.077Z",
+      "tests": 5974,
+      "tests_passed": 5963,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f6832553b49404855311d8decc191ec0705ad0342d175e4c7e2aaa5fa2a3a4e3",
+      "tree": "sha256:544c9f168e07c52bba332227b03f8cbb966683ecd9512ee892c0f017f8effb46",
+      "recorded_at": "2026-12-30T08:05:26.077Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:544c9f168e07c52bba332227b03f8cbb966683ecd9512ee892c0f017f8effb46",
+      "recorded_at": "2026-12-30T08:05:26.077Z"
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8d8f44640e47f4cfea84fdffe0204f682b9565be33205759d8a9155078b05a78",
+      "tree": "sha256:544c9f168e07c52bba332227b03f8cbb966683ecd9512ee892c0f017f8effb46",
+      "recorded_at": "2026-12-30T08:05:26.077Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:25d396e3ac67694099c689e078b853edf8c06646d17d0d20edfc39ecc81e3b81",
+      "tree": "sha256:544c9f168e07c52bba332227b03f8cbb966683ecd9512ee892c0f017f8effb46",
+      "recorded_at": "2026-12-30T08:05:26.077Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c0bbf004db0343a5373ab11b653774d12d6bce34f31f6d29d03bad20b2076528",
+      "tree": "sha256:544c9f168e07c52bba332227b03f8cbb966683ecd9512ee892c0f017f8effb46",
+      "recorded_at": "2026-12-30T08:05:26.077Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fa81a5610b54d498f3c8a09d6f66d80b16d1e225b52bed5e0809c0cc3e9c3f68",
+      "tree": "sha256:544c9f168e07c52bba332227b03f8cbb966683ecd9512ee892c0f017f8effb46",
+      "recorded_at": "2026-12-30T08:05:26.077Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-22",
+      "purpose": "repro-test",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f7a1dcb3cc83a2548c16982c91ca85a86723b3af80090b97fdfd2d0a6e2e1dd5",
+      "tree": "sha256:08c772d236137de4863c91eefbfe8c5b40b2c3374f6de37ab988f08de4240acc",
+      "recorded_at": "2026-12-30T08:05:33.611Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-23",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-23",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:50b8451195850e6dee1a9c3b63035d3908b587b83fec3869ae342575924b837f",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:7fe2051966a11c8d82bae25be25cb540c741cd5a363eb0b1af1851d2d0f58182",
+      "tree": "sha256:08c772d236137de4863c91eefbfe8c5b40b2c3374f6de37ab988f08de4240acc",
+      "recorded_at": "2026-12-30T08:05:33.611Z"
+    },
+    {
+      "id": "run-24",
+      "purpose": "repro-test",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a2000d5f62bd05f111ea483ef8fd94d66479c57b5c74f2fad324668b575d6a17",
+      "tree": "sha256:8ca268ec3f57980c81aa5c77263d12e01f90dfe3305e0bf119e3d8df787bb9cc",
+      "recorded_at": "2026-12-30T08:11:10.042Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-25",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-25",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:a99f8eddd2437e5f486bb6da7df11d53a9229635cbfbcf1ade143971a7e5f9de",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:a8b6ee674907c952388dc86c9888c897f767f2089d8e485a5233802176df2c68",
+      "tree": "sha256:8ca268ec3f57980c81aa5c77263d12e01f90dfe3305e0bf119e3d8df787bb9cc",
+      "recorded_at": "2026-12-30T08:11:10.042Z"
+    },
+    {
+      "id": "run-26",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js scripts/lib/agent-embed.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0eb0f2745f037a281aaab90d0f24682a2d99849c42828f8b27357ec48735a667",
+      "tree": "sha256:8ca268ec3f57980c81aa5c77263d12e01f90dfe3305e0bf119e3d8df787bb9cc",
+      "recorded_at": "2026-12-30T08:11:13.687Z",
+      "tests": 34,
+      "tests_passed": 34,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6eb3c00efdf7366f155dc5d3dec8c2329385cb30b68b2ba941c5981595f753c5",
+      "tree": "sha256:4d7d187596e3868ca65b7364349152d0d4b43a3b6dd3444076e629b0a56a0820",
+      "recorded_at": "2026-12-30T08:13:20.047Z",
+      "tests": 5974,
+      "tests_passed": 5963,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f3eed05cf295e50de9e80716a274d5dda2ff226e491d4ea414469245ae21f285",
+      "tree": "sha256:4d7d187596e3868ca65b7364349152d0d4b43a3b6dd3444076e629b0a56a0820",
+      "recorded_at": "2026-12-30T08:13:20.047Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-29",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:4d7d187596e3868ca65b7364349152d0d4b43a3b6dd3444076e629b0a56a0820",
+      "recorded_at": "2026-12-30T08:13:20.047Z"
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:55ba3678fb3d78d56b7da7cf2bfc149043ec66ef543591878c71422d27e9efd3",
+      "tree": "sha256:4d7d187596e3868ca65b7364349152d0d4b43a3b6dd3444076e629b0a56a0820",
+      "recorded_at": "2026-12-30T08:13:20.047Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ac10d336cbf34f839392ce3ed2033bbe1bf1959176656905083eb20d5ff0c748",
+      "tree": "sha256:4d7d187596e3868ca65b7364349152d0d4b43a3b6dd3444076e629b0a56a0820",
+      "recorded_at": "2026-12-30T08:13:20.047Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5081fc47440167d9c46f64ef888414d07431e1f6e07bfd978b17ecf3b853aefa",
+      "tree": "sha256:4d7d187596e3868ca65b7364349152d0d4b43a3b6dd3444076e629b0a56a0820",
+      "recorded_at": "2026-12-30T08:13:20.047Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9a34c4231efd084c443281d7f62995ffeafe82842b53db8a69b60acb39efeea2",
+      "tree": "sha256:4d7d187596e3868ca65b7364349152d0d4b43a3b6dd3444076e629b0a56a0820",
+      "recorded_at": "2026-12-30T08:13:20.047Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-34",
+      "purpose": "repro-test",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0861d2313e546e6e62a7e78dce96c35956fb9838d5688ef39b90c7dfbd322b21",
+      "tree": "sha256:9d6f0215275ac7122d1d6e4aa2a2e6097c37068b17710c9c5d6746f74eb6d04d",
+      "recorded_at": "2026-12-30T08:18:03.659Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-35",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-35",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:525dec1e81765dbc4c6ce15ae79a0dba65224225747a6d0a49c6733f3c28e690",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:6232928376e203d59266dfdc4572fa1fb8621351affcbe21894628fc82a95874",
+      "tree": "sha256:9d6f0215275ac7122d1d6e4aa2a2e6097c37068b17710c9c5d6746f74eb6d04d",
+      "recorded_at": "2026-12-30T08:18:03.659Z"
+    },
+    {
+      "id": "run-36",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js scripts/lib/agent-embed.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:862d02a6982ca2fa90bc6f9eb76d837509ef1187299322204d5895005f97b0d5",
+      "tree": "sha256:9d6f0215275ac7122d1d6e4aa2a2e6097c37068b17710c9c5d6746f74eb6d04d",
+      "recorded_at": "2026-12-30T08:18:07.411Z",
+      "tests": 34,
+      "tests_passed": 34,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-37",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7ad92f3b01576ac1b664d72813bfbdf80c9e6bde204b6d2f39aac935f53cccce",
+      "tree": "sha256:4a3d769755e4139c60b8cf2e8cba47655fa10192fa8d124bc94d139ff26a9228",
+      "recorded_at": "2026-12-30T08:20:06.191Z",
+      "tests": 5974,
+      "tests_passed": 5963,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-38",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5ce2e0f040a07a0fa6924ea0a4764befc8c4f32cfb20ca027209ef252c5ebdb7",
+      "tree": "sha256:4a3d769755e4139c60b8cf2e8cba47655fa10192fa8d124bc94d139ff26a9228",
+      "recorded_at": "2026-12-30T08:20:06.191Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-39",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:4a3d769755e4139c60b8cf2e8cba47655fa10192fa8d124bc94d139ff26a9228",
+      "recorded_at": "2026-12-30T08:20:06.191Z"
+    },
+    {
+      "id": "run-40",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f535272ea25eac359011d0a8b2c4264de8562ef32430ef3770286f22ac82e4e3",
+      "tree": "sha256:4a3d769755e4139c60b8cf2e8cba47655fa10192fa8d124bc94d139ff26a9228",
+      "recorded_at": "2026-12-30T08:20:06.191Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-41",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:53a4c513c9a439cfac3f639186024ba16fff1eeb7ddf7d6c3f3be877775f52b7",
+      "tree": "sha256:4a3d769755e4139c60b8cf2e8cba47655fa10192fa8d124bc94d139ff26a9228",
+      "recorded_at": "2026-12-30T08:20:06.191Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-42",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3e0d4cf722728d0f221caeb482a1576350a6e3c29f478b607547d3426f8d6d6f",
+      "tree": "sha256:4a3d769755e4139c60b8cf2e8cba47655fa10192fa8d124bc94d139ff26a9228",
+      "recorded_at": "2026-12-30T08:20:06.191Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-43",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1ca0a0758c57888db94d0e5e241177a57c728e61726d5190b7b3dae95219ec49",
+      "tree": "sha256:4a3d769755e4139c60b8cf2e8cba47655fa10192fa8d124bc94d139ff26a9228",
+      "recorded_at": "2026-12-30T08:20:06.191Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-44",
+      "purpose": "repro-test",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5aef4979625ca3faee48a4504ed3a5354f3524d927ed775f880ada3cfbdb3c99",
+      "tree": "sha256:a82d7d0d3461dfd179f36b6859c096a8a7c29e01bf4616641460b0ddb5c61baf",
+      "recorded_at": "2026-12-30T08:24:27.146Z",
+      "tests": 2,
+      "tests_passed": 2,
+      "tests_skipped": 0,
+      "counterproof": [
+        "run-45",
+        "run-6"
+      ]
+    },
+    {
+      "id": "run-45",
+      "purpose": "counterproof",
+      "obligation": "repro-test",
+      "base": "c6aac3c1881a3a5f11b083c363987791fbe7dc54",
+      "mount": "sha256:59c73c67a0b80e137b1a46471306c52f01b21937ab315b64ab95e85bb70e1c7b",
+      "command": "node --test --test-isolation=none --test-name-pattern=E1.144 scripts/configure/opencode-discovery.test.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:53c72b197c1aab9bc1b5a0bba92e1282c1911ed9422a31d584aa8af7fc5e62f0",
+      "tree": "sha256:a82d7d0d3461dfd179f36b6859c096a8a7c29e01bf4616641460b0ddb5c61baf",
+      "recorded_at": "2026-12-30T08:24:27.146Z"
+    },
+    {
+      "id": "run-46",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js scripts/lib/agent-embed.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4641e74a2db49e683ab6ef693d5e3c5bf120a0acf93a318ed65def79ae6d04c4",
+      "tree": "sha256:a82d7d0d3461dfd179f36b6859c096a8a7c29e01bf4616641460b0ddb5c61baf",
+      "recorded_at": "2026-12-30T08:24:30.988Z",
+      "tests": 34,
+      "tests_passed": 34,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-47",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:579780a040f2e54f151903a3113f4be5534677c95188c0f2ca66d5de03db2289",
+      "tree": "sha256:40eee5c3c243cdbf9957bbdbef1fc523850d55ebf1b2cb0d116616bb6bfcfb8a",
+      "recorded_at": "2026-12-30T08:26:29.807Z",
+      "tests": 5974,
+      "tests_passed": 5963,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-48",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:78a14769cb2fc6c6b7512daf4398d83f40f64f08ddce5af778191cea1c9c67aa",
+      "tree": "sha256:40eee5c3c243cdbf9957bbdbef1fc523850d55ebf1b2cb0d116616bb6bfcfb8a",
+      "recorded_at": "2026-12-30T08:26:29.807Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-49",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:40eee5c3c243cdbf9957bbdbef1fc523850d55ebf1b2cb0d116616bb6bfcfb8a",
+      "recorded_at": "2026-12-30T08:26:29.807Z"
+    },
+    {
+      "id": "run-50",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:710b76a5addbd5d86e70db01447112bb4d45a4f653bbb9561ae6ae04a8b11179",
+      "tree": "sha256:40eee5c3c243cdbf9957bbdbef1fc523850d55ebf1b2cb0d116616bb6bfcfb8a",
+      "recorded_at": "2026-12-30T08:26:29.807Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-51",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fa779a6510115cfbb359ecff0d04fa6c3d4ef1b1481426b8b61fed0c2a73a9ff",
+      "tree": "sha256:40eee5c3c243cdbf9957bbdbef1fc523850d55ebf1b2cb0d116616bb6bfcfb8a",
+      "recorded_at": "2026-12-30T08:26:29.807Z",
+      "tests": 67,
+      "tests_passed": 67,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-52",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fd9116a26e313290a50afdb2e7721090ad551a6e32ea0ae010364fedc197f818",
+      "tree": "sha256:40eee5c3c243cdbf9957bbdbef1fc523850d55ebf1b2cb0d116616bb6bfcfb8a",
+      "recorded_at": "2026-12-30T08:26:29.807Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-53",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:71c4fa8661b92413aacb87b8c6a46f7fa6d96a20b6c70b67e9fccf67d426e33e",
+      "tree": "sha256:40eee5c3c243cdbf9957bbdbef1fc523850d55ebf1b2cb0d116616bb6bfcfb8a",
+      "recorded_at": "2026-12-30T08:26:29.807Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:6198bb45a12d7d347298b90d884679196b2bf219a74700ca94a9547ab0f970e1",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "b3344b4fff57135e7610d14f15dc74635972365b",
+          "candidate_tree": "224f040937ce21d20a733569ec795cd89e616d09",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "openspec/specs/generator/spec.md",
+            "scripts/configure/__fixtures__/golden/opencode/.opencode/agents/ospec-workflow.md",
+            "scripts/configure/install-engine.js",
+            "scripts/configure/install-global-opencode.js",
+            "scripts/configure/opencode-discovery.test.js",
+            "scripts/configure/shared-dir.js",
+            "scripts/configure/validate-opencode.js",
+            "scripts/fixtures/context-baseline.json",
+            "scripts/lib/target-profiles/opencode.js",
+            "scripts/lib/target-transform.js"
+          ],
+          "diff_hash": "sha256:3be8bf9c381a746ab0ee4d7a08d52aefc3a9273219c802bb360a1a3415689040",
+          "paths_digest": "sha256:4fb233d5c444e03bb568d1a3828579f93f9b72f31182a316bce00e3304858c55",
+          "authored_lines": 217,
+          "original_changed_lines": 263
+        },
+        "candidate_id": "sha256:1829d33c42ff708822f54d23560192d7985582e7fe30b2b044dcf3b02915da72",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/generator/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/agents/ospec-workflow.md",
+          "scripts/configure/install-engine.js",
+          "scripts/configure/install-global-opencode.js",
+          "scripts/configure/opencode-discovery.test.js",
+          "scripts/configure/shared-dir.js",
+          "scripts/configure/validate-opencode.js",
+          "scripts/fixtures/context-baseline.json",
+          "scripts/lib/target-profiles/opencode.js",
+          "scripts/lib/target-transform.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "224f040937ce21d20a733569ec795cd89e616d09",
+        "original_changed_lines": 263,
+        "authored_lines": 217
+      },
+      "current_candidate_id": "sha256:1829d33c42ff708822f54d23560192d7985582e7fe30b2b044dcf3b02915da72",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "b3344b4fff57135e7610d14f15dc74635972365b",
+        "candidate_tree": "224f040937ce21d20a733569ec795cd89e616d09",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/generator/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/agents/ospec-workflow.md",
+          "scripts/configure/install-engine.js",
+          "scripts/configure/install-global-opencode.js",
+          "scripts/configure/opencode-discovery.test.js",
+          "scripts/configure/shared-dir.js",
+          "scripts/configure/validate-opencode.js",
+          "scripts/fixtures/context-baseline.json",
+          "scripts/lib/target-profiles/opencode.js",
+          "scripts/lib/target-transform.js"
+        ],
+        "diff_hash": "sha256:3be8bf9c381a746ab0ee4d7a08d52aefc3a9273219c802bb360a1a3415689040",
+        "paths_digest": "sha256:4fb233d5c444e03bb568d1a3828579f93f9b72f31182a316bce00e3304858c55",
+        "authored_lines": 217,
+        "original_changed_lines": 263
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-agent-permissions-v2:lens-start:1:0",
+          "result_digest": "sha256:140d6e8d7227c310e0365c568b42323c191e3aad5fed92955f26c902cc924ca7",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/target-transform.js:1297-1301 conditions the global runtime edit denial on an external directory grant. Editing roles such as sdd-tasks consequently retain unrestricted edit permissions. When OPENCODE_CONFIG_DIR resolves inside the active workspace, the external directory restriction provides no protection for the installed runtime, contrary to openspec/specs/generator/spec.md:171.",
+                "acceptance_criteria": "For a global installation with SDD enabled, every role possessing edit must deny edits beneath the canonical runtime root, including sdd-tasks and other roles without external grants. Verify that ordinary project edits remain available and that repository installations retain their intended permissions."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/target-profiles/opencode.js:69 and scripts/lib/target-transform.js:1293-1297 leave the delegated foundation agent without an authorized way to run its required discovery commands. Its embedded procedure requires ospec foundation next and record, while its generated permissions deny shell and omit the global bin directory.",
+                "acceptance_criteria": "Demonstrate that delegated foundation discovery can obtain rounds and record answers through an explicitly authorized execution path in both global and repository installations. Preserve least privilege, including the absence of unrestricted shell authority where the orchestrator performs those operations."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/configure/validate-opencode.js:148-151 accepts explicit legacy tool instructions such as 'Use the \"task\" tool.' and 'Call the \"bash\" tool.' The transform also leaves these references unchanged, allowing generated instructions that violate openspec/specs/generator/spec.md:172 to pass validation.",
+                "acceptance_criteria": "Validation rejects explicit quoted references to task and bash as tools in generated agent, command and skill instructions, while continuing to accept ordinary task prose and Bash code fences. Existing permission-key rejection remains intact."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-agent-permissions-v2:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-a47be66010353a0e",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/target-transform.js:1297-1301 conditions the global runtime edit denial on an external directory grant. Editing roles such as sdd-tasks consequently retain unrestricted edit permissions. When OPENCODE_CONFIG_DIR resolves inside the active workspace, the external directory restriction provides no protection for the installed runtime, contrary to openspec/specs/generator/spec.md:171.",
+          "acceptance_criteria": "For a global installation with SDD enabled, every role possessing edit must deny edits beneath the canonical runtime root, including sdd-tasks and other roles without external grants. Verify that ordinary project edits remain available and that repository installations retain their intended permissions.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-9dccd0dd32483e0e",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/target-profiles/opencode.js:69 and scripts/lib/target-transform.js:1293-1297 leave the delegated foundation agent without an authorized way to run its required discovery commands. Its embedded procedure requires ospec foundation next and record, while its generated permissions deny shell and omit the global bin directory.",
+          "acceptance_criteria": "Demonstrate that delegated foundation discovery can obtain rounds and record answers through an explicitly authorized execution path in both global and repository installations. Preserve least privilege, including the absence of unrestricted shell authority where the orchestrator performs those operations.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-7f6f16f24ed300b8",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/configure/validate-opencode.js:148-151 accepts explicit legacy tool instructions such as 'Use the \"task\" tool.' and 'Call the \"bash\" tool.' The transform also leaves these references unchanged, allowing generated instructions that violate openspec/specs/generator/spec.md:172 to pass validation.",
+          "acceptance_criteria": "Validation rejects explicit quoted references to task and bash as tools in generated agent, command and skill instructions, while continuing to accept ordinary task prose and Bash code fences. Existing permission-key rejection remains intact.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:eb127579d0c1c48bd73fd05c271dcbf14169ac4b6dad9df6447d820c03bd89dd",
+      "correction_budget": {
+        "limit_lines": 132,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:7927bc61aada59151505b0c3657d67f149928d9347f43ef0db2295e60a5d8455",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:6198bb45a12d7d347298b90d884679196b2bf219a74700ca94a9547ab0f970e1",
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "b3344b4fff57135e7610d14f15dc74635972365b",
+          "candidate_tree": "db30db50cf944fa4cc06fc837a50dc57579b8470",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "openspec/specs/generator/spec.md",
+            "scripts/configure/__fixtures__/golden/opencode/.opencode/agents/ospec-workflow.md",
+            "scripts/configure/install-engine.js",
+            "scripts/configure/install-global-opencode.js",
+            "scripts/configure/opencode-discovery.test.js",
+            "scripts/configure/shared-dir.js",
+            "scripts/configure/validate-opencode.js",
+            "scripts/fixtures/context-baseline.json",
+            "scripts/lib/target-profiles/opencode.js",
+            "scripts/lib/target-transform.js"
+          ],
+          "diff_hash": "sha256:682368a166a3d49cded30bb25574cf00a8d42ade1bfd99cab510590dbc07a632",
+          "paths_digest": "sha256:4fb233d5c444e03bb568d1a3828579f93f9b72f31182a316bce00e3304858c55",
+          "authored_lines": 267,
+          "original_changed_lines": 314
+        },
+        "candidate_id": "sha256:0d6f620dcaf57462a72b2ebcea8b36a6039f286a5a19531c28c17ed91bd9ceef",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/generator/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/agents/ospec-workflow.md",
+          "scripts/configure/install-engine.js",
+          "scripts/configure/install-global-opencode.js",
+          "scripts/configure/opencode-discovery.test.js",
+          "scripts/configure/shared-dir.js",
+          "scripts/configure/validate-opencode.js",
+          "scripts/fixtures/context-baseline.json",
+          "scripts/lib/target-profiles/opencode.js",
+          "scripts/lib/target-transform.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "db30db50cf944fa4cc06fc837a50dc57579b8470",
+        "original_changed_lines": 314,
+        "authored_lines": 267
+      },
+      "current_candidate_id": "sha256:0d6f620dcaf57462a72b2ebcea8b36a6039f286a5a19531c28c17ed91bd9ceef",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "b3344b4fff57135e7610d14f15dc74635972365b",
+        "candidate_tree": "db30db50cf944fa4cc06fc837a50dc57579b8470",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/generator/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/agents/ospec-workflow.md",
+          "scripts/configure/install-engine.js",
+          "scripts/configure/install-global-opencode.js",
+          "scripts/configure/opencode-discovery.test.js",
+          "scripts/configure/shared-dir.js",
+          "scripts/configure/validate-opencode.js",
+          "scripts/fixtures/context-baseline.json",
+          "scripts/lib/target-profiles/opencode.js",
+          "scripts/lib/target-transform.js"
+        ],
+        "diff_hash": "sha256:682368a166a3d49cded30bb25574cf00a8d42ade1bfd99cab510590dbc07a632",
+        "paths_digest": "sha256:4fb233d5c444e03bb568d1a3828579f93f9b72f31182a316bce00e3304858c55",
+        "authored_lines": 267,
+        "original_changed_lines": 314
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-agent-permissions-v2:lens-start:2:0",
+          "result_digest": "sha256:cfb3390845a978fb76644fc2e1a053e3770ec03fd17626f2d16ad2ad83a65d53",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "scripts/configure/shared-dir.js:42-44,69 renders the installed CLI path with unescaped double quotes. The accepted Linux destination `/opt/Config #1 \"dev\"` in opencode-discovery.test.js:239 consequently produces a shell word resolving to `/opt/Config #1 dev/bin/ospec`, a different executable path from the installed and authorized one.",
+                "acceptance_criteria": "For the existing Linux fixture containing literal double quotes, the rendered command resolves to exactly the installed shim, or installation rejects the destination before writing files. Preserve the existing Windows drive, UNC, whitespace and accented-path cases and the canonical permission rules."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/configure/validate-opencode.js:148-151 and scripts/lib/target-transform.js:1554-1581 leave explicit Markdown instructions such as `Use the **task** tool.` and `Call the **bash** tool.` unchanged and accepted, contrary to openspec/specs/generator/spec.md:172.",
+                "acceptance_criteria": "Explicit emphasized task and bash tool references in agent, command and skill Markdown are rewritten to subagent and shell or rejected by validation. Ordinary task prose, Bash code fences, and the existing quoted-reference and permission-key checks retain their expected behavior."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-agent-permissions-v2:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-dbf973fb5005b46f",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/configure/shared-dir.js:42-44,69 renders the installed CLI path with unescaped double quotes. The accepted Linux destination `/opt/Config #1 \"dev\"` in opencode-discovery.test.js:239 consequently produces a shell word resolving to `/opt/Config #1 dev/bin/ospec`, a different executable path from the installed and authorized one.",
+          "acceptance_criteria": "For the existing Linux fixture containing literal double quotes, the rendered command resolves to exactly the installed shim, or installation rejects the destination before writing files. Preserve the existing Windows drive, UNC, whitespace and accented-path cases and the canonical permission rules.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-dd974bf14c5c7877",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/configure/validate-opencode.js:148-151 and scripts/lib/target-transform.js:1554-1581 leave explicit Markdown instructions such as `Use the **task** tool.` and `Call the **bash** tool.` unchanged and accepted, contrary to openspec/specs/generator/spec.md:172.",
+          "acceptance_criteria": "Explicit emphasized task and bash tool references in agent, command and skill Markdown are rewritten to subagent and shell or rejected by validation. Ordinary task prose, Bash code fences, and the existing quoted-reference and permission-key checks retain their expected behavior.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:1e76103f871feca81af4722c2a8c94e7e65a3790b592e5cd7637ca47ec2a2761",
+      "correction_budget": {
+        "limit_lines": 157,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "incomplete_reviews": [
+    {
+      "lineage_id": "sha256:6198bb45a12d7d347298b90d884679196b2bf219a74700ca94a9547ab0f970e1",
+      "generation": 1,
+      "role": "review-correction",
+      "request_digest": "sha256:9c5c7987871e9f3c146327c1eb3eafc48fcf55defb35d54924dfd1aac9a3824f",
+      "candidate_tree": "36e3d99c99e04008c445e6c13411ed8e776473bf",
+      "execution_digest": "sha256:f043110c225000f0e0d038ae322a66ecbc8cf67ce2a7ddfc18d438320f5359c4",
+      "cause": "The six permitted paths do not establish the global CLI grant. Original orchestrator body outside permitted slice. Read-only validator cannot run tests.",
+      "verified": [
+        "F-7f6f16f24ed300b8 legacy names, ordinary prose and fences: scripts/configure/validate-opencode.js:140-152,186-192 and scripts/configure/opencode-discovery.test.js:291-310",
+        "F-a47be66010353a0e global edit denial and repository permissions: scripts/configure/shared-dir.js:47-69,96-110 and scripts/configure/opencode-discovery.test.js:236-289",
+        "F-9dccd0dd32483e0e delegated discovery and no Foundation shell: scripts/lib/target-profiles/opencode.js:67-78 and scripts/configure/opencode-discovery.test.js:216-267"
+      ],
+      "pending": [
+        "F-9dccd0dd32483e0e effective global bin grant for the orchestrator derived before handoff in scripts/lib/target-transform.js:1295-1306. Missing assertion for that role in scripts/configure/opencode-discovery.test.js:249-257."
+      ],
+      "recorded_at": "2026-12-30T08:16:03.428Z"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:6198bb45a12d7d347298b90d884679196b2bf219a74700ca94a9547ab0f970e1",
+      "status": "validating",
+      "finding_ids": [
+        "F-7f6f16f24ed300b8",
+        "F-9dccd0dd32483e0e",
+        "F-a47be66010353a0e"
+      ],
+      "paths": [
+        "docs/target-capabilities.md",
+        "scripts/configure/opencode-discovery.test.js",
+        "scripts/configure/shared-dir.js",
+        "scripts/configure/validate-opencode.js",
+        "scripts/lib/target-profiles/opencode.js",
+        "scripts/lib/target-transform.js"
+      ],
+      "changed_lines": 51,
+      "candidate_tree": "36e3d99c99e04008c445e6c13411ed8e776473bf",
+      "diff_hash": "sha256:2f84fc3cce56ef5cfc0fb9d29ed385d4206008cba7f73e9b939f7a097fc52a85",
+      "recorded_at": "2026-12-30T08:13:27.768Z"
+    },
+    {
+      "lineage_id": "sha256:7927bc61aada59151505b0c3657d67f149928d9347f43ef0db2295e60a5d8455",
+      "status": "passed",
+      "finding_ids": [
+        "F-dbf973fb5005b46f",
+        "F-dd974bf14c5c7877"
+      ],
+      "paths": [
+        "scripts/configure/opencode-discovery.test.js",
+        "scripts/configure/shared-dir.js",
+        "scripts/configure/validate-opencode.js"
+      ],
+      "changed_lines": 25,
+      "candidate_tree": "fc61a8953504670f26259ae5bcb32ba816602934",
+      "diff_hash": "sha256:794b21016cd696202f4f61f550d90c24b551b743a0fcc1460cbb72c0ad698b88",
+      "recorded_at": "2026-12-30T08:26:37.263Z",
+      "validation": {
+        "recorded_at": "2026-12-30T08:27:32.336Z",
+        "outcomes": [
+          {
+            "id": "F-dbf973fb5005b46f",
+            "status": "resolved"
+          },
+          {
+            "id": "F-dd974bf14c5c7877",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "shared-dir.js:42-47,72 renders the Linux fixture as '/opt/Config #1 \"dev\"/bin/ospec', preserving literal double quotes in one POSIX shell word. Windows drive and UNC paths retain double-quoted .cmd rendering. opencode-discovery.test.js:236-269 asserts both rendered agents and exact shell expansion.",
+            "shared-dir.js:50-70 keeps permissionRoot independently JSON-escaped. opencode-discovery.test.js:245-278,281-300 checks ordered edit denial, scoped external access, repository installation, canonical physical paths and wildcard rejection.",
+            "validate-opencode.js:140-153 strips matching emphasis delimiters before checking legacy tool references across OpenCode Markdown. Lines 187-193 preserve permission-key rejection. opencode-discovery.test.js:302-327 asserts emphasized, quoted and backtick references across agents, commands and skills, plus acceptance of ordinary task prose and a Bash fence.",
+            "Static inspection of source, diff and test assertions only. No tests were executed."
+          ]
+        },
+        "follow_ups": []
+      }
+    }
+  ],
+  "commit_message": {
+    "subject": "fix(opencode): limitar los permisos de los agentes y habilitar las skills necesarias en OpenCode 2",
+    "body": "La denegación por defecto impedía que idd-worker cargara su procedimiento. Autorizar las skills y carpetas necesarias por rol, proteger el runtime global de la edición y mantener a los revisores en solo lectura.\n\nUsar subagent y shell en las instrucciones y rechazar los nombres antiguos en el validador. Cubrir instalaciones locales y globales, rutas Windows y la delegación de Foundation."
+  },
+  "closed_at": "2026-12-30T08:28:42.007Z"
+}

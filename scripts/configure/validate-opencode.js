@@ -145,6 +145,12 @@ function validateForbiddenText(root, errors) {
     } catch {
       continue;
     }
+    if (file.startsWith(".opencode/") && file.endsWith(".md")) {
+      // Match tool references, not ordinary tasks or a Bash fence.
+      const prose = text.replace(/(\*{1,3}|_{1,3})(task|bash)\1/gi, "$2");
+      const legacy = prose.match(/(?<!`)`(task|bash)`(?!`)|\b(task|bash)\b["'”’]?\s+tool\b|\btool\s+["'“‘]?(task|bash)\b/i);
+      if (legacy) addError(errors, `legacy OpenCode tool ${legacy[0]} in ${file}`);
+    }
     for (const rule of FORBIDDEN_TEXT) {
       if (rule.pattern.test(text)) {
         addError(errors, `${rule.label} in ${file}`);
@@ -179,8 +185,11 @@ function validateAgents(root, errors) {
       }
     }
     const permission = getField(fm, "permission");
-    if (permission && !permission.rawLines.some((line) => /^\s+["']\*["']:\s*deny\s*$/.test(line))) {
+    if (!permission || !/^\s+["']\*["']:\s*deny\s*$/.test(permission.rawLines[1])) {
       addError(errors, `${file} permission map must start with "*": deny`);
+    }
+    if (permission?.rawLines.some((line) => /^\s+["']?(task|bash)["']?\s*:/i.test(line))) {
+      addError(errors, `legacy OpenCode tool permission in ${file}`);
     }
   }
 }

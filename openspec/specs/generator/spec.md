@@ -167,6 +167,9 @@ Then the generator MUST produce:
 And `.mcp.json` itself MUST be dropped from the opencode output (consumed by the config synthesizer).
 And skills MUST be emitted under `.opencode/skills/` (native project-local discovery in OpenCode 1.x and 2.x) instead of root `skills/`.
 And generated agent files under `.opencode/agents/*.md` MUST omit `name:` and `tools:`, emitting a least-privilege `permission:` block map starting with `"*": deny` followed by `allow` entries for the agent's mapped V2 tool permissions (`read`, `grep`, `glob`, `edit`, `shell`, `subagent`, `question`).
+Only agents that need a separate skill MAY allow `skill`, restricted to its ID. In particular, `idd-worker` MUST allow only `idd`. Reviewers and `idd-explorer` MUST retain only `read`, `grep` and `glob`.
+Repository installs MUST use `.opencode/skills/idd/SKILL.md` for fallback without external access. Global installs MUST restrict `external_directory` to the canonical runtime subdirectories each role needs, including `bin` for agents running the installed CLI, and deny `edit` under that runtime. Destinations containing permission wildcards MUST fail before installation.
+Generated tool references MUST use `subagent` and `shell`. Validation MUST reject legacy `task` and `bash` tool names in agent permissions and Markdown instructions while accepting ordinary task prose and Bash code fences.
 
 ### Scenario 10: Stale artifact pruning
 

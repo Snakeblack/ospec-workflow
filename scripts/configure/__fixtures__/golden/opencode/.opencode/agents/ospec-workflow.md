@@ -6,6 +6,7 @@ permission:
   read: allow
   grep: allow
   glob: allow
+  external_directory: {"__OSPEC_RUNTIME_DIR__/skills/_shared/*":"allow"}
 model: openai/gpt-5.6-luna
 ---
 

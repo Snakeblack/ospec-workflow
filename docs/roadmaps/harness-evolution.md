@@ -115,13 +115,13 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · [**E1.52 · Comprobar el árbol revisado y la procedencia de los recibos**](#e152--review-frozen-tree). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · [**E1.145 · Limitar el tiempo y la salida de los hooks de OpenCode**](#e1145--opencode-hook-timeout). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 **PR8 resuelta el 2026-12-30.** La revisión mantuvo las pruebas de navegador en serie y la suite del CLI dividida por áreas. Se conservan las variantes de resolución de rutas de cada instalador y los módulos [congelados por el inventario del kernel](../analysis/2026-10-05-inventario-cableado-kernel.md). Las garantías de revisión siguen en [E1.52](#e152--review-frozen-tree) y la compatibilidad con linajes antiguos en E5.7.
 
 La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
 
-Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
+Leer OpenCode 2 → C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
 Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre el envío de código al proveedor. La espera de 6 h 08 en E1.96 y las pausas de PR5 y PR6 motivan agruparla por lote. El host conserva la decisión sobre cada lanzamiento.
 
@@ -131,6 +131,18 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 - **2/4 · SubagentStop.** Con `agent_type` nulo, comprobar qué veredicto prevalece entre resultados hermanos (orden de inserción frente a claves ordenadas) y unificar el tratamiento de U+0085 y U+FEFF en los extremos de `agent_name`.
 - **3/4 · PreToolUse.** En Go, un segundo objeto vacío `Tool_Input` puede ocultar las órdenes de `tool_input`. La corrección de `command` y `commands` solo cubrió las claves interiores.
+
+| Ficha | Prioridad | Etiquetas | OpenCode 2 · Reactivado el 30 de diciembre |
+| --- | --- | --- | --- |
+| [E1.145](#e1145--opencode-hook-timeout) | P1 | `OpenCode` `hooks` | Limitar el tiempo y la salida de los hooks y denegar si no responden. |
+| [E1.146](#e1146--opencode-hook-fallback) | P1 | `OpenCode` `hooks` | Ejecutar el equivalente interpretado si falta el binario de la plataforma. |
+| [E1.147](#e1147--opencode-config-safe-write) | P1 | `OpenCode` `configuración` | Conservar comentarios y aceptar BOM al actualizar la configuración de forma atómica. |
+| [E1.148](#e1148--opencode-auto-windows) | P2 | `OpenCode` `Windows` `auto` | Arrancar la instalación npm y resolver el directorio de configuración una sola vez. |
+| [E1.149](#e1149--opencode-doctor) | P2 | `OpenCode` `diagnóstico` | Verificar versión, copias, binario y respuesta ante una orden crítica. |
+| [E1.150](#e1150--opencode-background-subagents) | P2 | `OpenCode` `delegación` | Permitir revisiones en segundo plano y coordinar el aviso de fin de turno. |
+| [E1.151](#e1151--opencode-uninstall-router) | P2 | `OpenCode` `instalación` | Gestionar el bloque de enrutamiento y desinstalar desde el manifiesto. |
+| [E1.152](#e1152--opencode-event-parity) | P2 | `OpenCode` `eventos` | Equiparar reanudación, recibos y eventos con Claude donde lo permita el host. |
+| [E1.153](#e1153--opencode-windows-e2e) | P2 | `OpenCode` `CI` `Windows` | Probar instalación y carga reales en Linux y Windows sin inferencia. |
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
@@ -204,16 +216,6 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 | Ficha | Prioridad | Etiquetas | En pausa por decisión del 17 de diciembre |
 | --- | --- | --- | --- |
-| [E1.144](#e1144--opencode-agent-permissions-v2) | P1 | `OpenCode` `permisos` | Permitir que los agentes carguen las skills y lean el runtime necesario. |
-| [E1.145](#e1145--opencode-hook-timeout) | P1 | `OpenCode` `hooks` | Limitar el tiempo y la salida de los hooks y denegar si no responden. |
-| [E1.146](#e1146--opencode-hook-fallback) | P1 | `OpenCode` `hooks` | Ejecutar el equivalente interpretado si falta el binario de la plataforma. |
-| [E1.147](#e1147--opencode-config-safe-write) | P1 | `OpenCode` `configuración` | Conservar comentarios y aceptar BOM al actualizar la configuración de forma atómica. |
-| [E1.148](#e1148--opencode-auto-windows) | P2 | `OpenCode` `Windows` `auto` | Arrancar la instalación npm y resolver el directorio de configuración una sola vez. |
-| [E1.149](#e1149--opencode-doctor) | P2 | `OpenCode` `diagnóstico` | Verificar versión, copias, binario y respuesta ante una orden crítica. |
-| [E1.150](#e1150--opencode-background-subagents) | P2 | `OpenCode` `delegación` | Permitir revisiones en segundo plano y coordinar el aviso de fin de turno. |
-| [E1.151](#e1151--opencode-uninstall-router) | P2 | `OpenCode` `instalación` | Gestionar el bloque de enrutamiento y desinstalar desde el manifiesto. |
-| [E1.152](#e1152--opencode-event-parity) | P2 | `OpenCode` `eventos` | Equiparar reanudación, recibos y eventos con Claude donde lo permita el host. |
-| [E1.153](#e1153--opencode-windows-e2e) | P2 | `OpenCode` `CI` `Windows` | Probar instalación y carga reales en Linux y Windows sin inferencia. |
 | [E1.123](#e1123--cursor-hooks-quoting) | P1 | `Cursor` `hooks` `rutas` | Corregir el doble entrecomillado de rutas con espacios (#583). |
 | [E1.111](#e1111--auto-run-permission-policy) | P1 | `auto` `permisos` | Completar el tramo 6 en Codex tras E1.123 y el 7 en Copilot tras E1.122. Tramos 1–5 entregados. |
 | [E1.122](#e1122--copilot-install-discovery) | P2 | `Copilot` `instalación` | Entre ambos tramos, comprobar que el CLI descubre las skills y comandos instalados (#581). |
@@ -390,6 +392,7 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 | `done` | **E1.141** | `auto-effort` (`ospec auto start --effort <nivel>` guarda el effort en `run.json` junto al modelo y cada turno lo lleva, también tras `resume`, con la opción del host: `--effort` en Claude Code y Antigravity, `-c model_reasoning_effort=<nivel>` antes de `resume` en Codex y `--reasoning-effort` en GitHub Copilot; cada adaptador declara en `efforts` los niveles que lista la ayuda de su CLI, comparados tal cual, y un nivel que no está, o `--effort` en Cursor y OpenCode, que llevan el effort en el nombre del modelo, se rechaza con `invalid-effort` antes de crear la ejecución; `--effort ""` es un error de uso y sin `--effort` los argumentos no cambian; de E4.19, hallazgo H-8, detrás de E1.140) | feature |
 | `done` | **E1.142** | `design-system-generic-styles` (la lista de «AI Slop Detection» de `design-system` conserva sus siete entradas y suma, una por línea, los patrones genéricos de los modelos actuales: tipografía y paleta por defecto, texto con degradado, emojis como iconos, rejillas de tarjetas iguales, sombras y bordes de acento, fondos decorativos, prueba social inventada y texto de relleno; los ejemplos dejan `/design-system generate --palette`, `audit --url` y `slop-check`, que nada define, por peticiones en lenguaje natural que nombran el modo 1, 2 o 3, y `scripts/design-system.test.js` comprueba las dos cosas; de E4.19, hallazgos P-14 y P-15, detrás de E1.141) | bugfix |
 | `done` | **E1.143** | `opencode-session-start-race` (en OpenCode 2.x, el plugin registra el hook `prompt` de `ctx.session` y, en el primer prompt de cada sesión raíz que ni ese hook ni `session.created` iniciaron en el proceso, corre `session-start` con su `session_id` e inyecta los cambios abiertos como la entrada `ospec-open-changes`; un subagente, una sesión ilegible o un runtime sin entradas de instrucciones no reciben nada por ese camino, y `session.created` ya no repite una sesión iniciada; una sesión reanudada en un proceso nuevo recibe la lista otra vez y la entrada con la misma clave sustituye a la anterior; `validate-opencode.js` exige el hook; verificado en vivo en 2.5.1 con `opencode run --standalone` en frío y al reanudar, sin verificar en vivo en Windows; de la auditoría de paridad, hallazgo O-1) | bugfix |
+| `done` | **E1.144** | `opencode-agent-permissions-v2` (permisos por agente, acceso del orquestador al CLI y nombres de herramientas de OpenCode 2, verificados en Linux con 2.6.4 y con pruebas portables para Windows) | bugfix |
 | `done` | **E1.156** | `model-vocabulary-as-data` (el vocabulario de cada host vive en una entrada de `scripts/lib/model-vocabulary.js`, que viaja en el runtime: niveles de effort, alias conocidos, forma de alias y la orden que lista sus modelos; los niveles de `ospec auto` salen de ahí, y Codex suma `max` y `ultra`, que su referencia ya nombra; ningún validador lleva una lista de nombres: el mapa del usuario solo exige una línea de 1 a 200 caracteres, y en Antigravity un valor con forma de alias se escribe, también uno nuevo, y un ID concreto omite `model` y el agente usa el de la sesión; el instalador de OpenCode consulta `opencode models` y omite con aviso el modelo que no lista; `ospec doctor` gana la comprobación `models`, que avisa con `npm run setup:<target> -- --model <tier>=<nuevo>` de un modelo que `opencode models` ya no lista o de un nombre de Antigravity fuera de sus alias, y solo informa en los hosts que no listan; la sección 9 de `docs/target-capabilities.md` da el caso de cada target; ADR 0017 amplía E4.12; REQ-generator-029, REQ-install-020, REQ-idd-019 y REQ-idd-031) | feature |
 | `done` | **E1.157** | `auto-turn-idle-cap` (un turno de `ospec auto` se corta cuando su transcripción lleva un rato sin crecer, no a los 60 minutos fijos, con un tope duro alto de último recurso, y un turno cortado que avanzó el cambio o el árbol no cuenta como error del host; detrás de E1.82 y delante de la superficie de edición de E4.13) | feature |
 | `done` | **E1.158** | `gate-dialog-options` (cada pregunta de `open-facts` y `user-decision` nace con sus opciones, de 2 a 4, la recomendada primero y cada una con su porqué; el chat, el diálogo de `ospec-workflow-mod` y `ospec auto` leen las mismas; el diálogo pregunta sin la frase fija en inglés del CLI, con los botones en el idioma de la sesión, y un sí o un no sueltos no resuelven una pregunta con opciones; sustituye a `ospec record recommendation`; detrás de E1.157) | feature |
@@ -768,7 +771,8 @@ F: E1.177 ─ E1.178 ─ E1.179 ─ E1.180 ─ E1.181 ─ E1.182 ─ E1.183 ─ 
 D: E4.14 ─ E4.20 ─ E4.6 (corrida de validación) ─ E4.4 ─ E4.13 (lo que queda) ─ E1.86 ─ E4.11
 E: E1.99 ─ E5.15 ─ E5.9; cada ítem de E5.x que llegue por demanda entra al final, salvo que el usuario lo coloque
 E1.28 espera a que E1.30 cumpla su criterio de hecho: su plazo del 2026-10-29 quedó fallido el 2026-10-26.
-Aparcados por el usuario el 2026-12-17, hasta que diga: E1.144 … E1.153 (paridad de OpenCode) ─ E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot)
+OpenCode 2, retomado el 2026-12-30: E1.144 … E1.153
+Aparcados por el usuario el 2026-12-17, hasta que diga: E1.123 ─ E1.111 (tramo 6, Codex) ─ E1.122 ─ E1.111 (tramo 7, Copilot)
 
 Comparativa del 2026-11-16 (dependencias, además del orden de C y D):
 E1.79 (R1) ─┬─ E1.59 (lentes por nivel)
@@ -2597,18 +2601,10 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.144 — `opencode-agent-permissions-v2`
 
-- **Origen:** O-5 a O-7. Los agentes generados llevan `"*": deny` y solo permiten read, grep, glob, edit y shell (`scripts/lib/target-profiles/opencode.js:60-73`). Así, `idd-worker` no podría cargar la skill `idd` ni leer el `SKILL.md` del runtime, que está fuera del repositorio, aunque su encargo se lo pide. Además, el texto generado nombra `task` y `bash` (`:76-81`).
-- **Alcance:**
-  - Verificar en vivo en 2.5.1 qué bloquea hoy `"*": deny` en un subagente.
-  - Permitir la carga de skills, y la lectura del runtime donde haga falta, en los agentes cuyo encargo los usa, sin abrir más de lo necesario: los revisores siguen sin poder editar.
-  - Cambiar el texto a `subagent` y `shell`.
-  - Que `scripts/configure/validate-opencode.js` rechace los nombres antiguos.
-- **Hechos abiertos:**
-  - Migrar al formato V2 (`permissions` como lista ordenada) o seguir con el mapa V1, que OpenCode 2.x normaliza, y qué pasa con OpenCode 1.x en cada caso.
-  - Si la lectura fuera del repositorio se permite solo para la carpeta del runtime o en general.
-- **Hecho cuando:**
-  - En vivo en 2.5.1, `idd-worker` lanzado como subagente carga la skill `idd`, y un revisor no puede editar.
-  - Ningún texto generado para OpenCode nombra `task` ni `bash` como herramientas.
+- **Origen:** O-5 a O-7. El mapa de permisos omitía la carga de la skill de IDD y la lectura de su copia global. El texto generado seguía nombrando herramientas de OpenCode 1.x.
+- **Decisión:** conservar el mapa `permission` de 1.x que normaliza OpenCode 2 y los nombres de acción de 2.x. El acceso externo se limita a subdirectorios concretos de la instalación global. Los procedimientos incrustados de los revisores no requieren permisos adicionales.
+- **Pruebas portables:** generación, instalación, permisos por rol, rutas Windows y rechazo de referencias a las herramientas antiguas. Véase la [matriz de capacidades](../target-capabilities.md).
+- **Linux, OpenCode 2.6.4:** en un perfil aislado con las cabeceras generadas, `idd-worker` pasó de tener bloqueada la carga de `idd` a leer la palabra de control de una skill ficticia global. El revisor siguió sin poder editar.
 - **Depende de:** E1.143.
 
 ### E1.145 — `opencode-hook-timeout`

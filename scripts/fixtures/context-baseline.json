@@ -72,7 +72,7 @@
       "memory_flow_bytes": 17613,
       "agent_read_bytes": {
         "idd-explorer": 2536,
-        "idd-worker": 13344,
+        "idd-worker": 13517,
         "review-change": 4752,
         "review-correction": 5364,
         "review-efficiency": 14540,
@@ -1445,6 +1445,17 @@
         ]
       },
       "reason": "Codex delimita la evaluación estática por ruta y control y contrasta los límites con los contratos locales."
+    },
+    {
+      "version": "2.243.10",
+      "metric": "agent_read_bytes.idd-worker",
+      "targets": {
+        "opencode": [
+          13344,
+          13517
+        ]
+      },
+      "reason": "E1.144 limita la carga a idd y la lectura externa a su directorio y bin, y deniega la edición del runtime en OpenCode."
     }
   ]
 }

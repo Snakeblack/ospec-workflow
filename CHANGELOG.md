@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Compartir los scripts de referencia de los cinco destinos de configure (shared-script-goldens)
 
+### Fixed
+- Corregir los permisos y nombres de herramientas de los agentes de OpenCode 2 (opencode-agent-permissions-v2)
+
 ## [2.243.10] - 2026-12-30
 
 ### Changed
