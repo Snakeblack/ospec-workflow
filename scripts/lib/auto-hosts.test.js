@@ -180,7 +180,10 @@ test("[REQ-idd-031] every host's session gets the turn's permission marks and no
     };
     const host = createHost(name, { baseEnv: { PATH: "/bin", OSPEC_AUTO_ALLOW: "ff00" }, resolveExecutable: () => name, run });
     await host.turn({ cwd: dir, prompt: "Fix it.", sessionId: "s-1", transcriptPath: path.join(dir, name, "1.jsonl"), vars });
-    assert.deepEqual(envs[0], { PATH: "/bin", ...vars }, name);
+    const expectedPath = name === "opencode" && process.platform === "win32"
+      ? path.dirname(fs.realpathSync.native(process.execPath)) + ";/bin"
+      : "/bin";
+    assert.deepEqual(envs[0], { PATH: expectedPath, ...vars }, name);
   }
 });
 
