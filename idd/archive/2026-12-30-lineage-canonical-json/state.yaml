@@ -1,0 +1,185 @@
+{
+  "schema": "idd-state/v1",
+  "change": "lineage-canonical-json",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "PR8c lineage-canonical-json. En scripts/lib/review-lineage.js y scripts/lib/verify-lineage.js usar stableSerialize y sha256Fingerprint (alias digest) de canonical-json.js en vez de las dos copias literales locales. Conservar API, serialización, huellas existentes, dominios, entradas, cálculo de hashes de bytes, límites y todo el ciclo de revisión ADR 0007. Las funciones eran idénticas antes. No cambiar otros algoritmos ni editar snapshots. Reflejar en docs/roadmaps/harness-evolution.md, queda pendiente el coste de las referencias de PR8.",
+    "requested_at": "2026-12-30T00:39:52.426Z",
+    "kind": "refactor",
+    "summary": "Compartir la serialización y las huellas de los linajes de revisión y verificación",
+    "acceptance": "Ambos módulos usan canonical-json.js y conservan la API, las huellas, los hashes de bytes y las reglas del ADR 0007 sin modificar snapshots."
+  },
+  "facts": {
+    "basis": "Las implementaciones coinciden y se exige conservar todo el comportamiento."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/lib/review-lineage.js",
+      "scripts/lib/verify-lineage.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1935
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0007",
+      "source": "declaration",
+      "recorded_turn": 1935
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0007",
+      "impact": "conforms",
+      "reason": "Las funciones compartidas producen las mismas identidades. Se mantienen los hallazgos congelados, las transiciones, los revisores y el presupuesto de corrección."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T00:42:51.988Z",
+      "detail": {
+        "tree": "sha256:84cd651152988d24aaf1c1b4c12cd39c82caa973837e4ceb911a1cdf8d18df7f",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T00:42:51.988Z",
+      "detail": {
+        "refs": [
+          "adr:0007 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:84cd651152988d24aaf1c1b4c12cd39c82caa973837e4ceb911a1cdf8d18df7f",
+        "fitness": [
+          "run-2"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T00:45:02.508Z",
+      "detail": {
+        "tree": "sha256:fb617fa0ee028df9f0927bb879f65985b92a6dda9b0c3666fb4a6970bbf37e30",
+        "runs": [
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-30T00:45:02.508Z",
+      "detail": {
+        "refs": [
+          "adr:0007 conforms"
+        ],
+        "records": [],
+        "tree": "sha256:fb617fa0ee028df9f0927bb879f65985b92a6dda9b0c3666fb4a6970bbf37e30",
+        "fitness": [
+          "run-4"
+        ]
+      }
+    }
+  ],
+  "base": "4bd9a72792be50d3cbb848aff89f76037ae83100",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d5658efe3bc9a6748dbd7421a40b105e0b241c50810314895205d28713724cd4",
+      "tree": "sha256:84cd651152988d24aaf1c1b4c12cd39c82caa973837e4ceb911a1cdf8d18df7f",
+      "recorded_at": "2026-12-30T00:42:51.988Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ab63a0acd5cce10b151216a706c34853ec518adc13efe1e8ef19c0e31a13279c",
+      "tree": "sha256:84cd651152988d24aaf1c1b4c12cd39c82caa973837e4ceb911a1cdf8d18df7f",
+      "recorded_at": "2026-12-30T00:42:51.988Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:375bdfcb98864643794605b5a2068bbd3f3d2dd27e79bf31d13f35b414f02f99",
+      "tree": "sha256:fb617fa0ee028df9f0927bb879f65985b92a6dda9b0c3666fb4a6970bbf37e30",
+      "recorded_at": "2026-12-30T00:45:02.508Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:89c981afcb86951056e166d0a091286b797c2899628fa3b43057e27e1b813057",
+      "tree": "sha256:fb617fa0ee028df9f0927bb879f65985b92a6dda9b0c3666fb4a6970bbf37e30",
+      "recorded_at": "2026-12-30T00:45:02.508Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    }
+  ],
+  "commit_message": {
+    "subject": "refactor(revisión): reutilizar la serialización y las huellas de JSON canónico",
+    "body": "Ambos linajes comparten la misma implementación. Se conservan el formato, los dominios y el cálculo de las huellas de archivos."
+  },
+  "closed_at": "2026-12-30T00:45:08.107Z"
+}

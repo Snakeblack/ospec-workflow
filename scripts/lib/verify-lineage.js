@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const { stableSerialize, sha256Fingerprint: digest } = require("./canonical-json.js");
 const fsSync = require("node:fs");
 const path = require("node:path");
 const { withFileLock } = require("./ospec-state.js");
@@ -17,17 +18,6 @@ const { validateCandidateRecoveryAudit, validateReconciliationSuccessorAudit, re
 
 const MAX_REMEDIATION_ATTEMPTS = 2;
 const BLOCKING_SEVERITIES = new Set(["BLOCKER", "CRITICAL"]);
-
-function stableSerialize(value) {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableSerialize).join(",")}]`;
-  const keys = Object.keys(value).sort();
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableSerialize(value[key])}`).join(",")}}`;
-}
-
-function digest(domain, value) {
-  return `sha256:${crypto.createHash("sha256").update(`${domain}\0${stableSerialize(value)}`).digest("hex")}`;
-}
 
 function canonicalPath(value) {
   if (typeof value !== "string" || value.length === 0 || value.includes("\0")) {

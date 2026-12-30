@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Compartir la serialización y las huellas de los linajes de revisión y verificación (lineage-canonical-json)
+
 ## [2.243.9] - 2026-12-30
 
 ### Changed

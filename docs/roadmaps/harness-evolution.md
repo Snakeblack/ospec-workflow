@@ -125,6 +125,8 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 **PR8c · Validadores de contratos.** En `contract-checker-files`, nueve validadores comparten la conversión de rutas y dos reutilizan la lectura de cabeceras. Se mantienen los diagnósticos y las interfaces de los validadores.
 
+**PR8c · Identidad de las revisiones.** En `lineage-canonical-json`, los linajes de revisión y verificación usan las funciones de `canonical-json.js` para serializar los datos y obtener sus huellas. Se mantienen los dominios y el formato de los registros existentes.
+
 La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
 
 Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
