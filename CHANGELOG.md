@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.8] - 2026-12-30
+
+### Changed
+- El atlas y el alta de miembros usan el mismo lector de `federation.member.yaml`. El atlas conserva sus avisos sobre marcadores ausentes o inválidos y la lectura propia de `workspace.yaml` (shared-marker-reader).
+
+**Verificación directa**: `node scripts/check.js` (5960 tests pasando, 0 fallos y 11 omitidos). Pasaron las 80 pruebas de federación, inventario K1 y escritura en el repositorio.
+
 ## [2.243.7] - 2026-12-30
 
 ### Changed

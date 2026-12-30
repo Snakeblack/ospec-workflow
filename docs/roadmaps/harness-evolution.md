@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.243.7, 2026-12-30.
+> **Versión de referencia:** v2.243.8, 2026-12-30.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -120,6 +120,8 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 **PR8 reanudada el 2026-12-29.** En PR8a (`pr8-check-fingerprints`), `check` y `run` con un único check derivan ambas huellas de una lectura del árbol antes de ejecutar y de otra después. Queda pendiente revisar las demás duplicaciones, el código sin uso y el coste de las pruebas y sus datos de referencia. La suite ya está dividida y las pruebas de navegador se ejecutan en serie. Se conserva la cobertura.
 
 **PR8b · Instaladores.** `unused-install-helpers` retira tres funciones privadas sin llamadas. En `shared-install-helpers`, los instaladores de Codex y Cursor usan el motor común para consultar los atributos de un archivo y comparar su contenido. Cada uno mantiene su forma de resolver las rutas que aún no existen.
+
+**PR8c · Marcadores de federación.** En `shared-marker-reader`, el atlas y el proceso de alta leen `federation.member.yaml` con el mismo analizador. El atlas mantiene la lectura de `workspace.yaml` y los avisos por marcadores ausentes o inválidos.
 
 La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
 

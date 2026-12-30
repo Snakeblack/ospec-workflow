@@ -343,6 +343,8 @@ const SUCCESSOR_K2_EXACT = new Set([
   // value (REQ-lifecycle-kernel-034).
   "scripts/lib/capability-registry.js",
   "scripts/lib/capability-registry.test.js",
+  // PR8c: the derived atlas now consumes the federation marker reader.
+  "scripts/lib/workspace-atlas.js",
   // E1.108 auto-conductor: the conductor of ospec auto, its run record and
   // hosts, and the headless session and claude lookup it shares with the
   // bench and the generator.
@@ -607,6 +609,9 @@ test("K1 scope guard: K2 successor paths are excluded from K1 inventory governan
   assert.equal(isSuccessorK2Path("scripts/lib/repository-evidence.js"), true);
   assert.equal(isSuccessorK2Path("scripts/lib/precommit-strict.js"), true);
   assert.equal(isSuccessorK2Path("scripts/lib/ospec-gitignore.js"), true);
+  assert.equal(isSuccessorK2Path("scripts/lib/workspace-atlas.js"), true);
+  assert.equal(isAllowedK1Path("scripts/lib/workspace-atlas.js"), false);
+  assert.equal(isSuccessorK2Path("scripts/lib/workspace-atlas-extra.js"), false);
   assert.equal(isAllowedK1Path("scripts/lib/idd-checks-config.js"), false);
   assert.equal(isSuccessorK2Path("scripts/lib/verify-lineage-recheck.test.js"), true);
   assert.equal(isSuccessorK2Path("scripts/lib/transition-parity.js"), false);
