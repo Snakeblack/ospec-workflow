@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.243.13] - 2026-12-30
+
 ### Fixed
-- Corregir la detección de Codex marketplace y aislar los fallos de los hooks opcionales de Engram en Windows (resiliencia-hooks-codex)
+- El diagnóstico de Codex reconoce la instalación activa del marketplace y avisa si las comprobaciones de Engram quedan sin verificar (resiliencia-hooks-codex).
+- En Windows, el diagnóstico y la instalación advierten de límites de tiempo ajustados y de la ruta del ejecutable desplazada en la configuración de Engram. La sesión puede continuar sin memoria cuando falla únicamente ese complemento opcional. Se conservan las guardas y los permisos.
+- Las pruebas aíslan las exclusiones personales de Git, reconocen rutas de Windows en el simulador de Claude y ejecutan en serie las comprobaciones de permisos sensibles a la carga.
+
+**Verificación directa**: `node scripts/check.js` (5917 tests pasando, 0 fallos y 68 omitidos). Superadas las siete comprobaciones de arquitectura y las pruebas de compatibilidad de informes de CI.
 
 ## [2.243.12] - 2026-12-30
 
