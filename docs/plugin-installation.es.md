@@ -446,7 +446,11 @@ Este instalador idempotente realiza los siguientes pasos:
 3. Copia todas las carpetas generadas (`agents/`, `commands/`, `instructions/`, `plugins/`, `skills/`, `scripts/`, y `release/`) al directorio global de configuración de OpenCode:
    - **Windows**: `C:\Users\<Usuario>\.config\opencode\`
    - **Linux/macOS**: `~/.config/opencode/`
-4. Fusiona dinámicamente las configuraciones del archivo `opencode.json` (incluyendo el servidor MCP `markitdown`) con el archivo `opencode.json` global ya existente, y añade el patrón global `instructions/*.md` para registrar las instrucciones.
+4. Registra las reglas globales en un bloque de `AGENTS.md` y retira el patrón antiguo `instructions/*.md`.
+
+En proyecto y en global, el instalador edita `opencode.jsonc` si existe o `opencode.json` en su defecto. Conserva los comentarios, el BOM y CRLF. Si ya hay un servidor MCP con el mismo nombre, conserva el tuyo y avisa. Solo actualiza o retira servidores propios sin modificar. La definición global V1 de MarkItDown migra de a4 a a7 solo si coincide exactamente con la original distribuida.
+
+Antes de reemplazar un archivo guarda una copia fechada `*.bak` en `~/.cache/ospec-workflow/` (`%USERPROFILE%\.cache\ospec-workflow` en Windows). Puede contener credenciales. Para restaurarla, copia su contenido al archivo original. Si la configuración no cambia, tampoco se genera una copia.
 
 El plugin resuelve `ospec-hooks` primero desde `release/dist/` junto a la instalación global, después desde el layout local del proyecto y solo como último recurso desde `PATH`. No hace falta añadir el directorio del binario a `PATH` para una instalación gestionada.
 

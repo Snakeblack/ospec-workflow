@@ -57,11 +57,103 @@ function runGlobalInstall(sourceDir, argv, deps = {}) {
   return installGlobal(["--source", sourceDir, "--no-engram", ...argv], {
     runConfigure: (options) => runConfigure({ ...options, sourceDir: ROOT, validate: false }),
     copyBinaryToTree() {},
+    homedir: () => sourceDir, env: {},
     stdout: { write() {} },
     stderr: { write() {} },
     spawnSync: () => ({ status: 0 }),
     ...(deps.homedir ? {} : { userModelsOptions: NO_USER_MODELS }),
     ...deps,
+  });
+}
+
+test("E1.147 conserva el pin V1 personalizado de MarkItDown y el de proyecto", () => {
+  const { mergeOpencodeConfigDoc } = require("../lib/opencode-config.js");
+  const pin = { type: "local", command: ["uvx", "markitdown-mcp@0.0.1a4"], enabled: true };
+  const generated = { mcp: { servers: { markitdown: { type: "local", command: ["uvx", "markitdown-mcp@0.0.1a7"] } } } };
+  for (const mode of ["global", "project"]) {
+    const markitdown = mode === "global" ? { ...pin, timeout: 42 } : pin;
+    const merged = mergeOpencodeConfigDoc({ mcp: { markitdown } }, generated, { mode });
+    assert.deepEqual(merged.mcp.servers.markitdown.command, pin.command);
+    assert.equal(merged.mcp.servers.markitdown.timeout, markitdown.timeout);
+  }
+});
+
+for (const project of [true, false]) for (const filename of ["opencode.json", "opencode.jsonc"]) {
+  test(`E1.147 ${project ? "proyecto" : "global"} ${filename}: copia, colisión, interrupción y propiedad`, t => {
+    const home = mkBox(t);
+    const source = path.join(home, "source");
+    const dest = path.join(home, "dest");
+    const file = path.join(dest, filename);
+    const manifest = path.join(dest, project ? ".opencode" : "", ".ospec-workflow-install.json");
+    const cache = path.join(home, ".cache/ospec-workflow");
+    const read = () => fs.readFileSync(file, "utf8");
+    const parse = () => require("./install-engine.js").safeParseJsonc(read().slice(1));
+    const comment = filename.endsWith("c") ? "// usuario" : "";
+    const original = '\uFEFF{\r\n' + comment + '\r\n"mcp":{"servers":{"mine":{"url":"secret"}}}}';
+    writeFile(file, original);
+    makeFakeBinary(source);
+    const servers = { mine: { url: "default" }, stale: { url: "old" }, edit: { url: "old" } };
+    let log = "", writes = 0, interrupt = true;
+    const io = Object.create(fs);
+    io.renameSync = (src, dst) => {
+      if (dst === file) {
+        writes++;
+        if (interrupt) throw new Error("interrumpida");
+      }
+      fs.renameSync(src, dst);
+    };
+    function run() {
+      const deps = { fs: io, homedir: () => home, env: {}, stdout: { write() {} },
+        stderr: { write(msg) { log += msg; } }, exitCodeTarget: { exitCode: 0 },
+        runConfigure({ outDir }) {
+          writeFile(path.join(outDir, "opencode.json"), { mcp: { servers } });
+          return { exitCode: 0 };
+        } };
+      if (!project) return runGlobalInstall(source, ["--dest", dest], deps);
+      installTarget(["opencode", dest, "--source", source], deps);
+      return deps.exitCodeTarget.exitCode;
+    }
+    assert.notEqual(run(), 0);
+    assert.match(log, /interrumpida/);
+    assert.equal(read(), original);
+    const copies = () => fs.readdirSync(cache).filter(n => n.endsWith(".bak"));
+    const copy = path.join(cache, copies()[0]);
+    assert.match(copy, /\d{4}-\d\d-\d\d/);
+    assert.equal(fs.readFileSync(copy, "utf8"), original);
+    if (process.platform !== "win32") assert.equal(fs.statSync(copy).mode & 0o077, 0);
+    interrupt = false;
+    io.writeFileSync = (name, ...args) => {
+      if (String(name).endsWith(".bak")) throw new Error("sin espacio");
+      fs.writeFileSync(name, ...args);
+    };
+    assert.notEqual(run(), 0);
+    assert.match(log, /sin espacio/);
+    assert.equal(read(), original);
+    delete io.writeFileSync;
+    assert.equal(run(), 0, log);
+    assert.match(log, /aviso:.*MCP.*mine/);
+    assert.ok(read().startsWith("\uFEFF") && read().includes(comment));
+    assert.doesNotMatch(read(), /(?<!\r)\n/);
+    assert.equal(parse().mcp.servers.mine.url, "secret");
+    assert.equal(parse().mcp.servers.stale.url, "old");
+    assert.equal(run(), 0, log);
+    assert.equal(writes, 2);
+    assert.equal(copies().length, 2);
+    const record = JSON.parse(fs.readFileSync(manifest));
+    assert.deepEqual(Object.keys(record.mcp.servers).sort(), ["edit", "stale"]);
+    if (project) {
+      record.mcp.servers.mine = require("node:crypto").createHash("sha256")
+        .update(JSON.stringify(parse().mcp.servers.mine)).digest("hex");
+      writeFile(manifest, record);
+    }
+    writeFile(file, read().replace('"edit": {"url":"old"}', '"edit": {"url": "secret"}'));
+    for (const name of Object.keys(servers)) delete servers[name];
+    assert.equal(run(), 0, log);
+    assert.deepEqual(parse().mcp.servers, { mine: { url: "secret" }, edit: { url: "secret" } });
+    assert.ok(read().includes('"edit": {"url": "secret"}') && read().includes(comment));
+    writeFile(file, '{"token":"secret",oops}');
+    assert.notEqual(run(), 0);
+    assert.doesNotMatch(log + fs.readFileSync(manifest), /secret/);
   });
 }
 
@@ -137,12 +229,18 @@ test("setup:opencode edita opencode.jsonc cuando ya existe y conserva $schema en
   );
   assert.equal(runGlobalInstall(source, ["--dest", jsoncDest]), 0);
   assert.equal(fs.existsSync(path.join(jsoncDest, "opencode.json")), false, "no crea un opencode.json paralelo cuando existe opencode.jsonc");
-  const merged = JSON.parse(fs.readFileSync(path.join(jsoncDest, "opencode.jsonc"), "utf8"));
+  const raw = fs.readFileSync(path.join(jsoncDest, "opencode.jsonc"), "utf8");
+  assert.match(raw, /comentario de usuario/);
+  const merged = require("./install-engine.js").safeParseJsonc(raw);
   assert.equal(merged.$schema, "https://opencode.ai/config.json");
   assert.equal(merged.theme, "nord");
   assert.deepEqual(merged.instructions, ["/keep.md"]);
   assert.deepEqual(merged.mcp.servers.custom, { type: "local", command: ["my-mcp"] });
   assert.ok(merged.mcp.servers.markitdown);
+  const sibling = path.join(jsoncDest, "opencode.json");
+  writeFile(sibling, '\uFEFF{"instructions":["instructions/*.md"],\r\n"n":9007199254740993}');
+  assert.equal(runGlobalInstall(source, ["--dest", jsoncDest]), 0);
+  assert.equal(fs.readFileSync(sibling, "utf8"), '\uFEFF{\r\n"n":9007199254740993}');
 });
 
 test("dist/opencode y install:opencode colocan skills en .opencode/skills/ y fusionan opencode.json/jsonc sin sobrescribir", (t) => {

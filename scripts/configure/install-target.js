@@ -29,7 +29,7 @@ const {
 } = require("./install-engine.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd, sddKeptNote } = require("./sdd-package.js");
 const { renderRuntimeDir, renderSharedDir, sharedDirValue } = require("./shared-dir.js");
-const { mergeOpencodeConfigDoc, opencodeConfigDir, opencodeConfigFile } = require("../lib/opencode-config.js");
+const { cleanGlobalInstructions, mergeOpencodeConfigDoc, nativeReceipt, opencodeConfigDir, opencodeConfigFile } = require("../lib/opencode-config.js");
 
 const TARGETS = new Set(["opencode", "github-copilot"]);
 
@@ -380,7 +380,7 @@ function requireMap(value, key) {
   }
 }
 
-function mergeProjectConfig(existing, generated, copilot) {
+function mergeProjectConfig(existing, generated, copilot, options) {
   requireMap(existing, "config");
   if (copilot) {
     if (existing.mcpServers !== undefined) requireMap(existing.mcpServers, "mcpServers");
@@ -390,18 +390,20 @@ function mergeProjectConfig(existing, generated, copilot) {
     requireMap(existing.mcp, "mcp");
     for (const [name, value] of Object.entries(existing.mcp)) {
       if (name !== "timeout") requireMap(value, `mcp.${name}`);
+      if (name !== "servers" && name !== "timeout" && Object.hasOwn(existing.mcp.servers ?? {}, name)) {
+        throw new Error("Conflicto MCP V1/V2");
+      }
     }
   }
   if (existing.instructions !== undefined && !Array.isArray(existing.instructions)) {
     throw new Error("Se esperaba una lista en instructions");
   }
-  return mergeOpencodeConfigDoc(existing, generated, { mode: "project" });
+  return mergeOpencodeConfigDoc(existing, generated, options);
 }
 
 // Mantener los comentarios en su sitio al añadir claves y ampliar instrucciones.
-// Solo la migración V1 puede retirar claves. Conservar entonces los comentarios
-// de ese bloque junto a su nueva representación.
-function mergeProjectJsonc(raw, generated, filename) {
+// Mantener también los comentarios de bloques retirados.
+function mergeProjectJsonc(raw, update, filename) {
   const syntax = /"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|[^\s"/{}[\],:]+|\S/g;
   const tokens = [];
   for (const match of raw.matchAll(syntax)) {
@@ -413,11 +415,18 @@ function mergeProjectJsonc(raw, generated, filename) {
     if (!value.startsWith("/")) tokens.push({ value, index: match.index });
   }
   const doc = safeParseJsonc(tokens.map(t => t.value).join(" "), filename);
-  const updated = mergeProjectConfig(doc, generated, false);
-  if (!tokens.length) return raw + "\n" + JSON.stringify(updated, null, 2) + "\n";
+  const updated = update(doc);
+  const eol = raw.includes("\r\n") ? "\r\n" : "\n";
+  if (!tokens.length) return updated === doc ? raw : (raw ? raw + eol : "") + JSON.stringify(updated, null, 2).replaceAll("\n", eol) + eol;
 
   let cursor = 0;
   const edits = [];
+  function replace(start, end, value) {
+    const limit = end.index + end.value.length;
+    const comments = [...raw.slice(start.index, limit).matchAll(syntax)]
+      .filter(m => m[0].startsWith("/")).map(m => m[0] + eol).join("");
+    edits.push([start.index, limit, comments + value]);
+  }
   function visit(before, after) {
     const start = tokens[cursor++];
     const array = start.value === "[";
@@ -425,33 +434,37 @@ function mergeProjectJsonc(raw, generated, filename) {
     if (array || object) {
       const seen = new Set();
       const checkpoint = edits.length;
+      let kept = 0;
       while (tokens[cursor].value !== (array ? "]" : "}")) {
+        const first = cursor;
         const key = array ? seen.size : JSON.parse(tokens[cursor++].value);
         if (seen.has(key)) throw new Error(`Clave duplicada en ${filename}: ${key}`);
         seen.add(key);
         if (object) cursor++; // :
-        visit(before[key], after?.[key]);
+        const removed = object && after !== undefined && !Object.hasOwn(after, key);
+        visit(before[key], removed ? undefined : after?.[key]);
+        // Quitar solo el miembro y una coma, sin serializar las claves vecinas.
+        if (removed) {
+          const last = !kept && tokens[cursor].value === "," ? cursor : cursor - 1;
+          replace(tokens[kept ? first - 1 : first], tokens[last], "");
+        } else kept++;
         if (tokens[cursor].value === ",") cursor++;
       }
       const close = tokens[cursor++];
       if (after === undefined) return;
-      if (array || [...seen].every(key => Object.hasOwn(after, key))) {
+      if (!array || after.length >= seen.size) {
         const additions = array ? after.slice(seen.size).map(v => JSON.stringify(v))
           : Object.keys(after).filter(k => !seen.has(k)).map(k => JSON.stringify(k) + ": " + JSON.stringify(after[k]));
         if (additions.length) {
-          const comma = seen.size && tokens[cursor - 2].value !== "," ? "," : "";
-          edits.push([close.index, close.index, comma + "\n  " + additions.join(",\n  ") + "\n"]);
+          const comma = kept && tokens[cursor - 2].value !== "," ? "," : "";
+          edits.push([close.index, close.index, comma + eol + "  " + additions.join("," + eol + "  ") + eol]);
         }
         return;
       }
       edits.length = checkpoint;
     }
     if (before === after || after === undefined) return;
-    const end = tokens[cursor - 1];
-    const limit = end.index + end.value.length;
-    const comments = [...raw.slice(start.index, limit).matchAll(syntax)]
-      .filter(m => m[0].startsWith("/")).map(m => m[0] + "\n").join("");
-    edits.push([start.index, limit, comments + JSON.stringify(after)]);
+    replace(start, tokens[cursor - 1], JSON.stringify(after));
   }
   visit(doc, updated);
   for (const [start, end, value] of edits.reverse()) raw = raw.slice(0, start) + value + raw.slice(end);
@@ -459,6 +472,46 @@ function mergeProjectJsonc(raw, generated, filename) {
     throw new Error(`Fusión JSONC inválida en ${filename}`);
   }
   return raw;
+}
+
+function writeOpencodeConfig({ file, filename, isJsonc }, generated, options) {
+  const { fs: io, home, previous, mode, stderr } = options;
+  const before = readSettingsFile(file, io);
+  if (!before && (isJsonc || !generated)) throw new Error(`Edición concurrente de ${file}`);
+  const raw = before?.bytes.toString() ?? "";
+  const owned = { filename, servers: Object.create(null) };
+  const old = previous?.filename === filename ? previous : null;
+  const receipt = mode === "global" ? old : options.receipt;
+  let content;
+  try {
+    if (before && !before.bytes.equals(Buffer.from(raw))) throw new Error();
+    const text = raw.replace(/^\uFEFF/, "");
+    if (!isJsonc && text.trim()) JSON.parse(text);
+    const merged = mergeProjectJsonc(text, doc => {
+      requireMap(doc, filename);
+      if (!generated) return cleanGlobalInstructions(doc);
+      return mergeProjectConfig(doc, generated, false, {
+        mode, previous: old, receipt: receipt?.filename === filename ? receipt : null, owned, stderr,
+      });
+    }, filename);
+    if (!isJsonc && merged.trim()) JSON.parse(merged);
+    content = text === raw ? merged : "\uFEFF" + merged;
+  } catch {
+    // JSON.parse puede incluir credenciales del documento en su diagnóstico.
+    throw new Error(`Configuración inválida en ${filename}`);
+  }
+  if (raw !== content) {
+    if (before) {
+      const dir = path.dirname(file);
+      const proof = nativeReceipt(dir, io, home);
+      const date = new Date().toISOString().replace(/:/g, "-");
+      const copy = `${proof}.${filename}.${date}.${require("node:crypto").randomUUID()}.bak`;
+      io.mkdirSync(path.dirname(copy), { recursive: true, mode: 0o700 });
+      io.writeFileSync(copy, before.bytes, { flag: "wx", mode: 0o600, flush: true });
+    }
+    publishSettings(file, before, content, options);
+  }
+  return owned;
 }
 
 // Comprobar también cada directorio. Un enlace intermedio puede desviar una
@@ -668,8 +721,9 @@ function main(argv, deps = {}) {
   const { entries, removals, configName, config } = plan;
   const merges = [];
   const retryOptions = { target: args.target, ...(deps.retryOptions || {}) };
+  let mcp;
   if (config) {
-    const { file, filename, isJsonc } = config;
+    const { file, filename } = config;
     const journal = createRollbackJournal(destDir, fsImpl, retryOptions);
     const options = { fs: fsImpl, retryOptions, journal };
     merges.push({
@@ -677,13 +731,10 @@ function main(argv, deps = {}) {
       rollback: () => journal.rollback(),
       apply() {
         const generated = JSON.parse(fsImpl.readFileSync(path.join(outDir, configName), "utf8"));
-        if (isJsonc) {
-          const before = readSettingsFile(file, fsImpl);
-          if (!before) throw new Error(`Edición concurrente de ${file}`);
-          publishSettings(file, before, mergeProjectJsonc(before.bytes.toString(), generated, filename), options);
-        } else {
-          mergeJsonFile(file, doc => mergeProjectConfig(doc, generated, copilot), options);
-        }
+        if (copilot) mergeJsonFile(file, doc => mergeProjectConfig(doc, generated, true), options);
+        else mcp = writeOpencodeConfig(config, generated, {
+          ...options, mode: "project", home, stderr, previous: previous?.mcp, receipt: receipt?.mcp,
+        });
       },
     });
   }
@@ -714,12 +765,12 @@ function main(argv, deps = {}) {
         entry: manifest,
         apply() {
           hashes = Object.fromEntries(entries.map(file => [file, digest(path.join(outDir, file), fsImpl)]));
-          writeOwnershipManifest(root, { schema: 1, target: args.target, withSdd, hashes }, fsImpl, null, retryOptions);
+          writeOwnershipManifest(root, { schema: 1, target: args.target, withSdd, hashes, mcp }, fsImpl, null, retryOptions);
         },
       });
       syncEntriesTransactional(outDir, destDir, entries, fsImpl, retryOptions, removals, merges, () => {
         fsImpl.mkdirSync(path.dirname(proof), { recursive: true });
-        fsImpl.writeFileSync(proof, JSON.stringify(hashes), { mode: 0o600 });
+        fsImpl.writeFileSync(proof, JSON.stringify(mcp ? { ...hashes, mcp } : hashes), { mode: 0o600 });
       });
     } catch (error) {
       stderr.write(`\nsync failed: ${error.message}\n`);
@@ -743,4 +794,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { main, assertSafeDest, parseArgs, copyBinaryToTree, ensureRuntimeBinary, hostBinarySuffix, syncEntriesTransactional };
+module.exports = { writeOpencodeConfig, main, assertSafeDest, parseArgs, copyBinaryToTree, ensureRuntimeBinary, hostBinarySuffix, syncEntriesTransactional };

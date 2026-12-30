@@ -16,7 +16,7 @@ const os = require("node:os");
 
 const { runConfigure } = require("./cli.js");
 const { runEngramStep, withEngramStep } = require("./engram-setup.js");
-const { copyBinaryToTree, hostBinarySuffix } = require("./install-target.js");
+const { copyBinaryToTree, hostBinarySuffix, writeOpencodeConfig } = require("./install-target.js");
 const { writeRouterBlock } = require("./instruction-block.js");
 const { warnIfUvxMissing } = require("./mcp-prereqs.js");
 const { RUNTIME_DIR_MARKER, renderRuntimeDir, renderSharedDir, runtimeDirValue, sharedDirValue } = require("./shared-dir.js");
@@ -30,14 +30,10 @@ const {
   readOwnershipManifest,
   writeOwnershipManifest,
   pruneStaleFiles,
-  mergeJsonFile,
-  mergeJsoncFile,
   syncTargetFile,
   syncTargetTree,
 } = require("./install-engine.js");
 const {
-  BROKEN_GLOBAL_INSTRUCTIONS_GLOB,
-  mergeOpencodeConfigDoc,
   opencodeConfigDir,
   opencodeConfigFile,
 } = require("../lib/opencode-config.js");
@@ -245,35 +241,11 @@ function install(argv = process.argv.slice(2), deps = {}) {
       generatedConfig = JSON.parse(fsImpl.readFileSync(generatedConfigPath, "utf8"));
     }
 
-    const mergeTarget = targetConfig.isJsonc ? mergeJsoncFile : mergeJsonFile;
-    mergeTarget(
-      targetConfig.file,
-      (existingDoc) => mergeOpencodeConfigDoc(existingDoc, generatedConfig, { mode: "global" }),
-      { fs: fsImpl, journal },
-    );
-
-    // If both opencode.jsonc and opencode.json exist, also strip a stale relative
-    // instructions/*.md entry from opencode.json so OpenCode never loads it.
-    if (targetConfig.isJsonc) {
-      const siblingJson = path.join(globalDir, "opencode.json");
-      if (fsImpl.existsSync(siblingJson)) {
-        const rawSibling = fsImpl.readFileSync(siblingJson, "utf8");
-        if (rawSibling.includes(BROKEN_GLOBAL_INSTRUCTIONS_GLOB)) {
-          mergeJsonFile(
-            siblingJson,
-            (existingDoc) => {
-              const next = { ...existingDoc };
-              if (Array.isArray(next.instructions)) {
-                const cleaned = next.instructions.filter((entry) => entry !== BROKEN_GLOBAL_INSTRUCTIONS_GLOB);
-                if (cleaned.length > 0) next.instructions = cleaned;
-                else delete next.instructions;
-              }
-              return next;
-            },
-            { fs: fsImpl, journal },
-          );
-        }
-      }
+    const options = { fs: fsImpl, journal, mode: "global", home: homedir(), stderr, previous: previousManifest?.mcp };
+    const mcp = writeOpencodeConfig(targetConfig, generatedConfig, options);
+    const sibling = path.join(globalDir, "opencode.json");
+    if (targetConfig.isJsonc && fsImpl.existsSync(sibling)) {
+      writeOpencodeConfig({ file: sibling, filename: "opencode.json" }, null, options);
     }
 
     let version = "0.0.0";
@@ -309,7 +281,7 @@ function install(argv = process.argv.slice(2), deps = {}) {
 
     writeOwnershipManifest(
       globalDir,
-      { version, target: "opencode", installedAt, files: allOwned },
+      { version, target: "opencode", installedAt, files: allOwned, mcp },
       fsImpl,
       journal,
     );

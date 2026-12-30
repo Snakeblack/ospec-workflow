@@ -330,12 +330,14 @@ test("el rollback del repositorio conserva una edición posterior de opencode.js
   fs.mkdirSync(path.join(src, "release/dist"), { recursive: true });
   fs.writeFileSync(path.join(src, "release/dist", `ospec-hooks-${bin.os}-${bin.arch}${bin.ext}`), "fake");
   fs.mkdirSync(dest);
+  fs.mkdirSync(home);
   const file = path.join(dest, "opencode.jsonc");
   fs.writeFileSync(file, "// local\n{}");
   const io = Object.create(fs);
   io.mkdtempSync = p => fs.mkdtempSync(p.startsWith(root) ? p : path.join(root, "backup-"));
   io.writeFileSync = (p, ...args) => {
-    if (typeof p === "string" && p.startsWith(home)) {
+    if (typeof p === "string" && p.startsWith(home) && p.endsWith(".json")) {
+      assert.match(fs.readFileSync(file, "utf8"), /new/);
       fs.writeFileSync(file, "// después\n{}");
       throw new Error("falló el recibo");
     }

@@ -52,6 +52,7 @@ test("OpenCode global reinstall converges the MarkItDown pin to a7 and preserves
 
   const code = installOpenCode(["--source", sourceDir, "--dest", globalDir, "--no-validate"], {
     fs,
+    homedir: () => sandbox, env: {},
     // The developer's model map never reaches the test (E1.156), so it runs no opencode.
     userModelsOptions: { homedir: () => path.join(os.tmpdir(), "ospec-tests-no-home"), env: {} },
     copyBinaryToTree: () => {},
@@ -61,6 +62,7 @@ test("OpenCode global reinstall converges the MarkItDown pin to a7 and preserves
     stderr: { write: () => {} },
   });
   assert.equal(code, 0);
+  assert.ok(fs.readdirSync(path.join(sandbox, ".cache/ospec-workflow")).some(name => name.endsWith(".bak")));
 
   const merged = JSON.parse(fs.readFileSync(path.join(globalDir, "opencode.json"), "utf8"));
   assert.deepEqual(merged.mcp.servers.markitdown.command, ["uvx", "markitdown-mcp@0.0.1a7"]);
