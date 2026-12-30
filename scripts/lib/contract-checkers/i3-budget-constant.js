@@ -18,10 +18,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join("/");
-}
+const { toPosix } = require("./files.js");
 
 function loadCodexProfileSource(loadCodexProfile) {
   const codexProfilePath = "scripts/lib/target-profiles/codex.js";

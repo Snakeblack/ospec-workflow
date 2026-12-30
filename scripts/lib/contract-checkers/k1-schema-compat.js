@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { toPosix } = require("./files.js");
 const { validateInstance, validateSchemaDocument } = require("../kernel-schema-validator.js");
 
 const CHECKER = "k1-schema-compat";
@@ -84,10 +85,6 @@ const FAMILY_PUBLICATION = Object.freeze({
     fixtureNameFilter: (name) => name.endsWith(".json"),
   }),
 });
-
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join("/");
-}
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);

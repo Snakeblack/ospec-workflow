@@ -1,0 +1,115 @@
+{
+  "schema": "idd-state/v1",
+  "change": "contract-checker-files",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "PR8c contract-checker-files. Factorizar las operaciones de archivo idénticas en scripts/lib/contract-checkers/files.js, reutilizándolo para las nueve definiciones de toPosix y las dos de readFrontmatter de los comprobadores de contratos. Conservar path.sep, UTF-8, manejo de errores, diagnósticos y API. Mantener el inventario exacto de evoluciones posteriores a K1 en scripts/lib/k1-scope-guard.test.js para files.js e i3-budget-constant.js sin ampliar las rutas admitidas en K1 ni modificar sus límites. Actualizar avance en docs/roadmaps/harness-evolution.md, aún quedan los datos de referencia de PR8. Seguir AGENTS.md y la skill IDD, solo este cambio sin entrega externa. Petición de PR8 con contexto previo. Refactor sin cambio observable.",
+    "requested_at": "2026-12-30T00:11:10.780Z",
+    "kind": "refactor",
+    "summary": "Compartir la normalización de rutas y lectura de cabeceras de los comprobadores de contratos",
+    "acceptance": "Una implementación de toPosix para nueve comprobadores y de readFrontmatter para dos, sin alterar diagnósticos, API ni límites de K1."
+  },
+  "facts": {
+    "basis": "Las implementaciones coinciden literalmente y la petición exige conservar su comportamiento."
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "scripts/lib/contract-checkers/files.js",
+      "scripts/lib/contract-checkers/i1-manifest.js",
+      "scripts/lib/contract-checkers/i3-budget-constant.js",
+      "scripts/lib/contract-checkers/j1-commands-agents.js",
+      "scripts/lib/contract-checkers/k1-emission.js",
+      "scripts/lib/contract-checkers/k1-prose-authority.js",
+      "scripts/lib/contract-checkers/k1-schema-compat.js",
+      "scripts/lib/contract-checkers/k4a-microscopic-nodes.js",
+      "scripts/lib/contract-checkers/k4a-obligation-completeness.js",
+      "scripts/lib/contract-checkers/k5-budget-structure.js",
+      "scripts/lib/contract-checkers/k5-failure-transition-matrix.js",
+      "scripts/lib/k1-scope-guard.test.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1933
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-2"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T00:14:06.319Z",
+      "detail": {
+        "tree": "sha256:77fa62300dd92d1380b396a6d68c0fc36a081772fcbef22fbe8f7b62307fe481",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-30T00:16:28.729Z",
+      "detail": {
+        "tree": "sha256:e16cd8e5fdc2e1dd370879c13d1bcb3a88c039b534fd6d8de48faaa4e599eebb",
+        "runs": [
+          "run-2"
+        ]
+      }
+    }
+  ],
+  "base": "4958a3b9c4f979908490a456198d204fc9f0d2a6",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d8e800c84daeaa986552b49fdbe16de5580a3626701636b8bf6af6b2185932e7",
+      "tree": "sha256:77fa62300dd92d1380b396a6d68c0fc36a081772fcbef22fbe8f7b62307fe481",
+      "recorded_at": "2026-12-30T00:14:06.319Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:257f248b4a9b9139e71d2d955f2e620387ced1ba43857ad50bdda19be99390d9",
+      "tree": "sha256:e16cd8e5fdc2e1dd370879c13d1bcb3a88c039b534fd6d8de48faaa4e599eebb",
+      "recorded_at": "2026-12-30T00:16:28.729Z",
+      "tests": 5971,
+      "tests_passed": 5960,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "refactor(contratos): compartir la lectura de cabeceras y la conversión de rutas",
+    "body": "Los validadores conservan la lectura UTF-8 y el separador de la plataforma. Una sola implementación evita la divergencia entre diagnósticos."
+  },
+  "closed_at": "2026-12-30T00:16:34.400Z"
+}

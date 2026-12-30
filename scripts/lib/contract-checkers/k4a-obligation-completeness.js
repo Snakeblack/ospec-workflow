@@ -2,12 +2,9 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { toPosix } = require("./files.js");
 
 const CHECKER = "k4a-obligation-completeness";
-
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join("/");
-}
 
 function findGraphFiles(dir, files = []) {
   if (!fs.existsSync(dir)) return files;

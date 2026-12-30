@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Compartir la normalización de rutas y lectura de cabeceras de los comprobadores de contratos (contract-checker-files)
+
 ## [2.243.8] - 2026-12-30
 
 ### Changed

@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { toPosix } = require("./files.js");
 
 const CHECKER = "k5-failure-transition-matrix";
 
@@ -22,10 +23,6 @@ const ALLOWLISTED_OPERATIONS = Object.freeze({
 });
 
 const REQUIRED_FAILURE_FIELDS = ["category", "code", "priority", "blocking_fingerprint"];
-
-function toPosix(relativePath) {
-  return relativePath.split(path.sep).join("/");
-}
 
 function findJsonFiles(dir, files = []) {
   if (!fs.existsSync(dir)) return files;
