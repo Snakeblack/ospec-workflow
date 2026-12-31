@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.247.0] - 2026-12-31
+
 ### Added
-- Actualizar contexto y conectar compactación, fin de subagente y workspace federado en OpenCode 2 (opencode-event-parity)
+- OpenCode 2 actualiza los cambios abiertos al reanudar, guarda los resúmenes antes de compactar y usa los hooks de Node en espacios federados (opencode-event-parity).
+- El plugin espera una confirmación del trabajo del subagente antes de emitir un recibo y comprueba el estado del cambio antes de aplicar el resultado. Si falta la confirmación, avisa y consulta los trabajos cuando el host lo permite.
+
+**Verificación directa**: `node scripts/check.js` (6022 tests pasando, 0 fallos y 11 omitidos). Revisión de confianza aprobada tras validar las correcciones. Pruebas en Linux con CLI 2.5.1 y 2.7.0 y respuestas locales simuladas.
 
 ## [2.246.0] - 2026-12-31
 
