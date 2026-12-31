@@ -1,0 +1,480 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-windows-e2e",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "E1.153 opencode-windows-e2e en modo auto, según docs/roadmaps/harness-evolution.md, prueba de CI con la CLI real en ubuntu-latest y windows-latest sin inferencia ni configuración personal. El conductor ya verificó en Linux aislado OpenCode 2.7.0 (última en npm al comprobarlo). Recomienda fijar @opencode/cli@2.7.0 en cada PR: coste de dos jobs pequeños frente a riesgo de perder regresiones transversales como el cambio de huellas por E1.213. Una versión flotante rompe reproducibilidad, un segundo carril latest se puede considerar por separado. npm declara bin/opencode.exe también en Linux y postinstall usa hardlinks. Usar setup:opencode --with-sdd --no-engram para incluir comandos. Nunca tocar perfil ni servicio reales, variables en lista permitida, proyecto temporal con espacios, también Windows, sin claves ni modelos. Probado por conductor en Linux: iniciar opencode serve --hostname 127.0.0.1 --port 0 con OPENCODE_SERVER_PASSWORD aleatoria compartida solo por hijos y nunca impresa, parar y esperar salida al finalizar incluso error. Usar opencode api plugin.list, agent.list, command.list y skill.list --server URL de ese proceso, JSON .data. Reintento acotado: consultas en frío aún vacías. Verificar ospec source.type local source.path exacta state.status active, idd-worker, sdd-new, idd y la ruta real de la skill. No confiar en plugin list sin api. Incluir prueba negativa que falle si no carga. Actualizar matriz y roadmap sin atribuir pruebas no realizadas. No tocar el plugin si basta CI + docs.",
+    "requested_at": "2026-12-31T10:22:17.370Z",
+    "kind": "feature",
+    "summary": "Probar en CI la instalación y la carga real de ospec en OpenCode 2 para Linux y Windows",
+    "acceptance": "En perfiles temporales con espacios, la API del servidor local confirma el plugin ospec activo por ruta, idd-worker, sdd-new e idd por ruta. La comprobación rechaza la ausencia del plugin, sin inferencia ni credenciales personales."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "question": "¿Qué versión de @opencode/cli debe instalar la matriz de CI?"
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "source.type local source.path exacta state.status active"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "Nunca tocar perfil ni servicio reales"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "Actualizar matriz y roadmap sin atribuir pruebas no realizadas"
+        }
+      },
+      {
+        "category": "errors",
+        "cite": {
+          "kind": "request",
+          "text": "Incluir prueba negativa que falle si no carga."
+        }
+      },
+      {
+        "category": "scope",
+        "question": "¿En qué PR debe ejecutarse la matriz de Linux y Windows?"
+      }
+    ]
+  },
+  "plan": {
+    "paths": [
+      ".github/opencode-e2e.js",
+      ".github/workflows/opencode-e2e.yml",
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 2019
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0001 and quality scenario target-parity",
+      "source": "declaration",
+      "recorded_turn": 2019
+    },
+    {
+      "id": "untested-product",
+      "reason": "product code without a test: touches .github/opencode-e2e.js",
+      "source": "diff",
+      "recorded_turn": 2023
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "La prueba consume el árbol generado por setup:opencode desde la fuente canónica en un perfil temporal."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "La carga en el host real complementa las comparaciones de cada target con sus fixtures sin modificar la generación."
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "boundary-tests",
+      "signal": "untested-product",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué versión de @opencode/cli debe instalar la matriz de CI?",
+          "options": [
+            {
+              "label": "Fijar 2.7.0",
+              "why": "Repite la versión probada en Linux."
+            },
+            {
+              "label": "Seguir parches",
+              "why": "Incorpora correcciones de la serie 2.7 automáticamente."
+            },
+            {
+              "label": "Seguir 2.x",
+              "why": "Detecta antes incompatibilidades de versiones menores."
+            }
+          ]
+        },
+        {
+          "question": "¿En qué PR debe ejecutarse la matriz de Linux y Windows?",
+          "options": [
+            {
+              "label": "Cada PR",
+              "why": "Protege también los cambios transversales."
+            },
+            {
+              "label": "Excluir documentación y registros",
+              "why": "Ahorra las PR que solo tocan esos archivos."
+            },
+            {
+              "label": "Solo rutas de OpenCode",
+              "why": "Reduce el número de trabajos a costa de cobertura."
+            }
+          ]
+        }
+      ],
+      "comparisons": [
+        {
+          "language": "es",
+          "goal": "Atribuir los fallos a la PR con la misma CLI en ambos sistemas",
+          "criteria": [
+            "Versión al repetir",
+            "Cambios externos admitidos"
+          ],
+          "rows": [
+            {
+              "label": "Fijar 2.7.0",
+              "method": "Versión exacta de @opencode/cli",
+              "results": [
+                "2.7.0",
+                "Ninguno de la CLI"
+              ],
+              "cost": "Actualizar a mano",
+              "observed": "Solo admite 2.7.0, probada por el conductor en Linux",
+              "verified": true,
+              "source": "Sonda semver de npm local con Node 26.15.1 y versiones de ejemplo, docs/target-capabilities.md:54"
+            },
+            {
+              "label": "Seguir parches",
+              "method": "Rango ~2.7.0",
+              "results": [
+                "Último parche 2.7 disponible",
+                "Parches"
+              ],
+              "cost": "Puede variar entre ejecuciones",
+              "observed": "Acepta 2.7.1 y excluye 2.8.0",
+              "verified": true,
+              "source": "Sonda semver de npm local con Node 26.15.1 y versiones de ejemplo, docs/target-capabilities.md:54"
+            },
+            {
+              "label": "Seguir 2.x",
+              "method": "Rango 2.x",
+              "results": [
+                "Última 2.x disponible",
+                "Menores y parches"
+              ],
+              "cost": "Más cambios ajenos a la PR",
+              "observed": "Acepta 2.7.1 y 2.8.0 y excluye 3.0.0",
+              "verified": true,
+              "source": "Sonda semver de npm local con Node 26.15.1 y versiones de ejemplo, docs/target-capabilities.md:54"
+            }
+          ],
+          "robust": "Fijar 2.7.0",
+          "wins": "Solo la versión exacta mantiene la misma CLI entre reintentos sin añadir otra matriz.",
+          "uncertainty": "La sonda comprueba rangos, no versiones futuras ni la carga en Windows.",
+          "reconsider": "Revisar el pin si falla en Windows o si se exige detectar novedades del proveedor."
+        },
+        {
+          "language": "es",
+          "goal": "Detectar regresiones compartidas antes de integrar la PR",
+          "criteria": [
+            "Cobertura de los últimos 50 merges",
+            "Trabajos de la matriz por una ejecución de cada PR"
+          ],
+          "rows": [
+            {
+              "label": "Cada PR",
+              "method": "Evento pull_request sin filtros",
+              "results": [
+                "50 de 50, incluida la PR 752",
+                "100"
+              ],
+              "cost": "Dos trabajos por PR",
+              "observed": "Incluye las dos modificaciones de skills/idd/SKILL.md, PR 752 y 799",
+              "verified": true,
+              "source": "Sonda git diff con primer padre, 50 merges desde 0b1e33b6 hacia atrás, .github/workflows/validate-harness.yml:9"
+            },
+            {
+              "label": "Excluir documentación y registros",
+              "method": "Omitir cambios limitados a docs/, idd/ y CHANGELOG.md",
+              "results": [
+                "50 de 50",
+                "100"
+              ],
+              "cost": "Mantener exclusiones",
+              "observed": "En la muestra no ahorra ejecuciones",
+              "verified": true,
+              "source": "Sonda git diff con primer padre, 50 merges desde 0b1e33b6 hacia atrás, .github/workflows/validate-harness.yml:9"
+            },
+            {
+              "label": "Solo rutas de OpenCode",
+              "method": "Buscar opencode en las rutas sin distinguir mayúsculas",
+              "results": [
+                "12 de 50",
+                "24"
+              ],
+              "cost": "Pierde cambios en fuentes compartidas",
+              "observed": "Incluye E1.213 pero omite e3a127fa, que cambia skills/idd/SKILL.md",
+              "verified": true,
+              "source": "Sonda git diff con primer padre, 50 merges desde 0b1e33b6 hacia atrás, .github/workflows/validate-harness.yml:9"
+            }
+          ],
+          "robust": "Cada PR",
+          "wins": "Cubre los cambios indirectos sin mantener filtros y cuesta lo mismo que la exclusión amplia en la muestra.",
+          "uncertainty": "Simulación sobre rutas de merges, sin medir minutos reales ni repeticiones de CI.",
+          "reconsider": "Si aumenta el coste y abundan PR solo documentales, medir de nuevo las exclusiones."
+        }
+      ],
+      "opened_turn": 2019,
+      "recommendations": [
+        {
+          "question": "¿Qué versión de @opencode/cli debe instalar la matriz de CI?",
+          "answer": "Fijar 2.7.0: Repite la versión probada en Linux.  •  Versión exacta de @opencode/cli  •  Versión al repetir: 2.7.0 · Cambios externos admitidos: Ninguno de la CLI  •  Coste: Actualizar a mano  •  Evidencia: Solo admite 2.7.0, probada por el conductor en Linux (Sonda semver de npm local con Node 26.15.1 y versiones de ejemplo, docs/target-capabilities.md:54)  •  Objetivo: Atribuir los fallos a la PR con la misma CLI en ambos sistemas  •  Por qué se recomienda: Solo la versión exacta mantiene la misma CLI entre reintentos sin añadir otra matriz.  •  Límite: La sonda comprueba rangos, no versiones futuras ni la carga en Windows.  •  Reconsiderar: Revisar el pin si falla en Windows o si se exige detectar novedades del proveedor.  •  Opción robusta"
+        },
+        {
+          "question": "¿En qué PR debe ejecutarse la matriz de Linux y Windows?",
+          "answer": "Cada PR: Protege también los cambios transversales.  •  Evento pull_request sin filtros  •  Cobertura de los últimos 50 merges: 50 de 50, incluida la PR 752 · Trabajos de la matriz por una ejecución de cada PR: 100  •  Coste: Dos trabajos por PR  •  Evidencia: Incluye las dos modificaciones de skills/idd/SKILL.md, PR 752 y 799 (Sonda git diff con primer padre, 50 merges desde 0b1e33b6 hacia atrás, .github/workflows/validate-harness.yml:9)  •  Objetivo: Detectar regresiones compartidas antes de integrar la PR  •  Por qué se recomienda: Cubre los cambios indirectos sin mantener filtros y cuesta lo mismo que la exclusión amplia en la muestra.  •  Límite: Simulación sobre rutas de merges, sin medir minutos reales ni repeticiones de CI.  •  Reconsiderar: Si aumenta el coste y abundan PR solo documentales, medir de nuevo las exclusiones.  •  Opción robusta"
+        }
+      ],
+      "answer": "¿Qué versión de @opencode/cli debe instalar la matriz de CI? → Fijar 2.7.0: Repite la versión probada en Linux.  •  Versión exacta de @opencode/cli  •  Versión al repetir: 2.7.0 · Cambios externos admitidos: Ninguno de la CLI  •  Coste: Actualizar a mano  •  Evidencia: Solo admite 2.7.0, probada por el conductor en Linux (Sonda semver de npm local con Node 26.15.1 y versiones de ejemplo, docs/target-capabilities.md:54)  •  Objetivo: Atribuir los fallos a la PR con la misma CLI en ambos sistemas  •  Por qué se recomienda: Solo la versión exacta mantiene la misma CLI entre reintentos sin añadir otra matriz.  •  Límite: La sonda comprueba rangos, no versiones futuras ni la carga en Windows.  •  Reconsiderar: Revisar el pin si falla en Windows o si se exige detectar novedades del proveedor.  •  Opción robusta\n¿En qué PR debe ejecutarse la matriz de Linux y Windows? → Cada PR: Protege también los cambios transversales.  •  Evento pull_request sin filtros  •  Cobertura de los últimos 50 merges: 50 de 50, incluida la PR 752 · Trabajos de la matriz por una ejecución de cada PR: 100  •  Coste: Dos trabajos por PR  •  Evidencia: Incluye las dos modificaciones de skills/idd/SKILL.md, PR 752 y 799 (Sonda git diff con primer padre, 50 merges desde 0b1e33b6 hacia atrás, .github/workflows/validate-harness.yml:9)  •  Objetivo: Detectar regresiones compartidas antes de integrar la PR  •  Por qué se recomienda: Cubre los cambios indirectos sin mantener filtros y cuesta lo mismo que la exclusión amplia en la muestra.  •  Límite: Simulación sobre rutas de merges, sin medir minutos reales ni repeticiones de CI.  •  Reconsiderar: Si aumenta el coste y abundan PR solo documentales, medir de nuevo las exclusiones.  •  Opción robusta",
+      "source": "delegated",
+      "run": "auto-20261231-101859",
+      "resolved_at": "2026-12-31T10:22:34.325Z",
+      "resolved_turn": 2021
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T10:30:14.927Z",
+      "detail": {
+        "tree": "sha256:a553b39cd6f5b73c756b579374c9899b476f6c41c75ef6753288a7183ed8dc5f",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T10:30:14.927Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:a553b39cd6f5b73c756b579374c9899b476f6c41c75ef6753288a7183ed8dc5f",
+        "fitness": [
+          "run-2",
+          "run-3"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T10:35:41.506Z",
+      "detail": {
+        "tree": "sha256:c38e614c5839bd1da7d7c6cc90e4cebc5c22c76bf8d67773915af33f6c9ae2f9",
+        "runs": [
+          "run-4"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "tested-check",
+      "obligation": "boundary-tests",
+      "recorded_at": "2026-12-31T10:35:41.506Z",
+      "detail": {
+        "tree": "sha256:c38e614c5839bd1da7d7c6cc90e4cebc5c22c76bf8d67773915af33f6c9ae2f9",
+        "run": "run-4",
+        "tests": [
+          "scripts/ci/opencode-e2e.test.js"
+        ],
+        "counterproof": [
+          "run-7",
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T10:35:41.506Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:c38e614c5839bd1da7d7c6cc90e4cebc5c22c76bf8d67773915af33f6c9ae2f9",
+        "fitness": [
+          "run-5",
+          "run-6"
+        ]
+      }
+    }
+  ],
+  "base": "0b1e33b62922741d0adcf8226b377ef515a5b7dc",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2528a2ef17784b0d623750f7de15678fe31623900922e86e6a784204be9c9fac",
+      "tree": "sha256:a553b39cd6f5b73c756b579374c9899b476f6c41c75ef6753288a7183ed8dc5f",
+      "recorded_at": "2026-12-31T10:30:14.927Z",
+      "tests": 6034,
+      "tests_passed": 6023,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:db19946a701fc66784ed9b2159992767f56306f7b6ffec25b0673e4836130327",
+      "tree": "sha256:a553b39cd6f5b73c756b579374c9899b476f6c41c75ef6753288a7183ed8dc5f",
+      "recorded_at": "2026-12-31T10:30:14.927Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:68f7b4ffbe97d2790316bfd4a290bd7bbf768b1a42a02412d6c636312d690816",
+      "tree": "sha256:a553b39cd6f5b73c756b579374c9899b476f6c41c75ef6753288a7183ed8dc5f",
+      "recorded_at": "2026-12-31T10:30:14.927Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-4",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5db9c3e5cf7ced5c59008c5852197d956c7fe5aad5998a124a2f870e1da6d509",
+      "tree": "sha256:c38e614c5839bd1da7d7c6cc90e4cebc5c22c76bf8d67773915af33f6c9ae2f9",
+      "recorded_at": "2026-12-31T10:35:41.506Z",
+      "tests": 6036,
+      "tests_passed": 6025,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e8fe13f66f9f17fc778e7ac78514b0cb6fec735f1d9a08542344a44458331155",
+      "tree": "sha256:c38e614c5839bd1da7d7c6cc90e4cebc5c22c76bf8d67773915af33f6c9ae2f9",
+      "recorded_at": "2026-12-31T10:35:41.506Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:347e80a4486950f9511c72d1925fd0a061d0c047589e411712b84aab9bdb8c10",
+      "tree": "sha256:c38e614c5839bd1da7d7c6cc90e4cebc5c22c76bf8d67773915af33f6c9ae2f9",
+      "recorded_at": "2026-12-31T10:35:41.506Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-7",
+      "purpose": "counterproof",
+      "obligation": "boundary-tests",
+      "name": "test",
+      "base": "0b1e33b62922741d0adcf8226b377ef515a5b7dc",
+      "mount": "sha256:689c502826b424578e54d3ccd998d176b8f5230baf2677b1f9449ef185ef0350",
+      "load_error": true,
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:37fbbb43e9aa1dbfb5126c719a4f6b93053bb7f39708f3665d05a0bb7cba7b43",
+      "tree": "sha256:5196eb857d7fb7bca9a680fd039844407b42082fbeb3e34b6a668b1b62f428ee",
+      "recorded_at": "2026-12-31T10:35:41.506Z"
+    },
+    {
+      "id": "run-8",
+      "purpose": "counterproof",
+      "obligation": "boundary-tests",
+      "name": "test",
+      "base": "0b1e33b62922741d0adcf8226b377ef515a5b7dc",
+      "mount": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "control": true,
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fdf04f6e84c7436ed7006c11ec5435aacc84cb399cca71657059900482c0910e",
+      "tree": "sha256:5196eb857d7fb7bca9a680fd039844407b42082fbeb3e34b6a668b1b62f428ee",
+      "recorded_at": "2026-12-31T10:35:41.506Z",
+      "tests": 6034,
+      "tests_passed": 6023,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "ci(opencode): comprobar la carga real en Linux y Windows en cada PR",
+    "body": "La simulación del instalador no detecta si OpenCode carga el plugin. La matriz fija la CLI 2.7.0, consulta el servidor aislado sin inferencia y comprueba que retirar el plugin hace fallar la detección."
+  },
+  "closed_at": "2026-12-31T10:36:49.105Z"
+}

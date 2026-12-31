@@ -21,6 +21,19 @@ Fuente de mapeo de tools: `scripts/lib/target-profiles/*.js` (`toolMap`).
 | Modelo y effort al lanzar un agente ([REQ-idd-036](model-routing.md)) | los dos: `model` y `effort` de `Agent` mandan sobre el frontmatter (verificado en vivo en 2.1.346: `probe-opus` con `model: opus`/`effort: high` invocada con `model: haiku`/`effort: low` resolvió `claude-haiku-5-5` con 0 llamadas a `opus`) | solo el modelo: `model` de `runSubagent`, por encima del del agente; sin effort (docs oficiales; sin verificar en vivo) | ninguno al lanzar; en frontmatter admite `model` y `reasoning-effort` (verificado en `copilot help agents` 1.0.125; lanzamiento sin verificar en vivo) | ninguno al lanzar; solo la definición del agente (`model` y `variant`; docs oficiales; sin verificar en vivo) | En Marketplace IDD, `ospec-agent --models` muestra las opciones visibles de `codex debug models`. Para los ocho roles, `ospec-agent ROLE --model MODEL --effort EFFORT` comprueba la pareja de nuevo antes de ejecutar. En la instalación nativa, `model` y `reasoning_effort` al lanzar, pero `model` y `model_reasoning_effort` del TOML del agente pisan el lanzamiento (fijan techo además de suelo; docs/CLI; sin verificar en vivo) | sin documentación oficial al lanzar; según su foro, solo `fast` (sin verificar en vivo) | `Model` (modelo y effort) en `invoke_subagent` cuando el agente omite `model:` (por defecto en `premium`/`default`/`session`); un `model:` estático en el frontmatter pisa `invoke_subagent.Model` (verificado en vivo en `agy 1.6.1`: `review-trust` sin `model:` ejecutó `gemini-4-neon-xhigh` desde sesión `gemini-helium-low`, `idd-explorer` ejecutó `gemini-helium-high` e `idd-worker` `gemini-4-neon-high`) |
 | Perfil guardado por rol ([E1.171](model-routing.md#perfiles-guardados-por-rol-profilesyaml-e1171)) | `model` + `effort` en frontmatter y al lanzar | `model` en definición y al lanzar; sin campo de effort (avisa) | `model` + `reasoning-effort` en definición (pide reinstalar) | `model` + `variant` en definición (omite no listados con aviso; pide reinstalar) | Marketplace IDD lee los mínimos al lanzar y admite subir hasta `xhigh`. Instalación nativa con `model` + `model_reasoning_effort` en TOML (fija techo además de suelo: avisa; pide reinstalar) | `model` en definición; sin campo de effort (avisa; pide reinstalar) | alias de `model` en definición (omite IDs concretos con aviso; fija techo además de suelo: avisa); sin campo de effort (avisa; pide reinstalar) |
 
+**Carga de OpenCode 2 (E1.153).** [OpenCode E2E](../.github/workflows/opencode-e2e.yml)
+instala `@opencode/cli@2.7.0` en Ubuntu y Windows en cada PR. La
+[prueba](../.github/opencode-e2e.js) ejecuta `setup:opencode --with-sdd --no-engram`
+con un perfil vacío y arranca un servidor local en un proyecto con espacios.
+La API debe identificar el archivo local de `ospec` como activo, listar
+`idd-worker` y `sdd-new` y resolver `idd` al archivo instalado. Al reiniciar
+sin el plugin, encontrar el agente ya no basta para pasar la prueba.
+
+En Linux se comprobaron la carga y el control negativo con la CLI 2.6.4
+y con 2.7.0 instalada desde npm. El resultado de Windows corresponde
+a la ejecución de CI de cada PR. Esta prueba no envía prompts ni verifica
+la ejecución de agentes, comandos o hooks durante una inferencia.
+
 **Eventos de OpenCode 2 (E1.152).** En cada prompt de la raíz, el plugin
 actualiza `ospec-open-changes` si la lista cambia y retira la entrada si queda
 vacía. Sin entradas de instrucciones, sigue enviando el mensaje sintético solo
