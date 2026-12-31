@@ -1,0 +1,1698 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-event-parity",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "E1.152 opencode-event-parity según docs/roadmaps/harness-evolution.md, en auto. Una entrega coherente para los eventos del plugin OpenCode 2, sin E1.153. Cubrir reanudación en el mismo proceso (incluido retirar lista obsoleta), pre-compact, fin de subagente con recibos de revisión y CX1 y workspace federado por Node, sin debilitar guard ni Stop ni compatibilidad. Datos observados en Linux por el conductor con CLI 2.5.1 aislada y respuestas ficticias: session.created data.sessionID parentID agent, session.step.started assistantMessageID agent, session.text.ended assistantMessageID ordinal text, session.execution.succeeded sessionID del hijo, luego experimental.job.updated data.info con kind subagent, status completed, sessionID padre, childSessionID y agent. No confiar en etiquetas de texto sintéticas ni mezclar hijos. @opencode/plugin 2.5.1 declara ctx.session.hook(\"compaction\", callback). El conductor hará las verificaciones en vivo de estos cambios, no las des por realizadas. Pruebas simuladas multiplataforma, actualizar golden generado, documentación y roadmap con precisión. Registrar seguridad, presupuesto 400 líneas revisables incluidas pruebas y change.md, sin debilitar garantías.",
+    "requested_at": "2026-12-31T06:51:57.828Z",
+    "kind": "feature",
+    "summary": "Actualizar contexto y conectar compactación, fin de subagente y workspace federado en OpenCode 2",
+    "acceptance": "Al reanudar se actualiza o retira la lista. Compaction ejecuta pre-compact y solo un resultado final correlacionado llega al productor Node de recibos y CX1. La federación usa Node y se conservan guard, Stop y compatibilidad."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "session.text.ended assistantMessageID ordinal text"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "sessionID padre, childSessionID y agent"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "incluido retirar lista obsoleta"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/target-profiles/opencode-plugin.js",
+          "line": 281,
+          "sha256": "8bb60e9f6932cc0f42eacc556f8bd3a9f273558674517b7d0b496ef62d14ebc2"
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Qué hacer si falta la confirmación completed del trabajo tras session.execution.succeeded del hijo?"
+      }
+    ],
+    "components": [
+      "auto-conductor",
+      "generator",
+      "hooks"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "openspec/specs/hooks-runtime/spec.md",
+      "openspec/specs/hooks/spec.md",
+      "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+      "scripts/lib/auto-host-opencode.js",
+      "scripts/lib/opencode-config.js",
+      "scripts/lib/target-profiles/opencode-plugin.js",
+      "scripts/lib/target-profiles/opencode-plugin.test.js",
+      "scripts/lib/yaml-lite.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Correlacionar por hijo, padre, agente y último mensaje del asistente antes de pasar el texto al hook de Node. Mantener el fin de turno independiente.",
+      "Mantener en memoria pendientes acotados, recuperar solo con un trabajo completed inequívoco del host y diagnosticar caducidad sin exponer texto."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 2000
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 2000
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 2000
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0007, 0008 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 2000
+    },
+    {
+      "id": "persistent-data",
+      "reason": "persistent data: scripts/evals/resilience/resilience.js uses writeFile",
+      "source": "diff",
+      "recorded_turn": 2008
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El plugin y el golden proceden de PLUGIN_SOURCE con el mismo lector de configuración que Claude."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "La decisión de despachar el hook se prueba en código y el productor existente valida recibos y sobres."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "Ningún evento sustituye los checks ni la evidencia de revisión requerida para cerrar."
+    },
+    {
+      "kind": "adr",
+      "id": "0007",
+      "impact": "conforms",
+      "reason": "El recibo no crea revisores ni modifica linajes, intentos o presupuesto."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "Los eventos de contexto y trazabilidad son opcionales. Se mantiene la verificación de integridad y el bloqueo de herramientas."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Solo se usan módulos estándar, hooks locales y las interfaces del host."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "none",
+      "reason": "Se actualiza la huella de auto sin variar respuestas ni permisos."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Los eventos no seleccionan modelo ni esfuerzo."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Se usa el agente observado sin alterar los perfiles guardados."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La lista se vuelve a leer de disco sin cambiar obligaciones ni avances."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "El enrutamiento federado no afecta a pre-tool-use ni a la censura."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La recuperación solo consulta la interfaz del host si está presente. No se añade cliente ni memoria externa."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "El golden reproduce la fuente y el validador compara todo el plugin."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Revisé el diff. No añade órdenes ni cambia skills. Las reglas de correlación y caducidad están en el puente generado y sus pruebas. Los recibos y CX1 siguen en el hook de Node.",
+      "recorded_at": "2026-12-31T08:41:07.364Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Inspección del diff y simulaciones locales en perfil vacío. No cambia la lógica de next, check ni close. Los hooks son locales y la consulta opcional al host usa su contexto sin cliente de red, credenciales ni memoria externa.",
+      "recorded_at": "2026-12-31T08:41:07.744Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-9"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-12"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-11"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-10"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-8"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué hacer si falta la confirmación completed del trabajo tras session.execution.succeeded del hijo?",
+          "options": [
+            {
+              "label": "Omitir SubagentStop",
+              "why": "evita generar recibos o proyectar resultados de una ejecución intermedia."
+            },
+            {
+              "label": "Esperar hasta descargar el plugin y avisar si sigue sin confirmación",
+              "why": "hace visible el evento ausente pero añade un diagnóstico."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 2000,
+      "answer": "¿Qué hacer si falta la confirmación completed del trabajo tras session.execution.succeeded del hijo? → Opción 5 («si hagamos la 5 y autorizo»): combinar eventos, registro acotado de pendientes, consulta del estado real cuando exista API accesible y recuperación solo verificable, sin duplicados. Si no se confirma, dejar pendiente sin SubagentStop, diagnóstico útil y liberar recursos de forma controlada.",
+      "source": "user",
+      "questions": [
+        "¿Qué hacer si falta la confirmación completed del trabajo tras session.execution.succeeded del hijo?"
+      ],
+      "resolved_at": "2026-12-31T08:34:13.922Z",
+      "resolved_turn": 2006
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0007 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "detail": {
+        "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0007 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-31T08:47:45.071Z",
+      "detail": {
+        "run": "run-27",
+        "tree": "sha256:26865adf87c22dda22a4f7964c64bc6ab45382635da28e5159175b269e1fce71",
+        "plan": "Conservar la huella y datos v1 y validar las expectativas v2 por separado. Sin evento fiable se conserva la vía relayed y el formato de recibo existente. Los pendientes en memoria caducan. La reversión no requiere migrar archivos."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-31T08:55:40.188Z",
+      "detail": {
+        "run": "run-28",
+        "tree": "sha256:ae1d915c4da1a9c1760e221f9bab6bf7aff4d2a2267806081bf62823de6bdf7b",
+        "plan": "Conservar la huella y datos v1 y validar las expectativas v2 por separado. Sin evento fiable se conserva la vía relayed y el formato de recibo existente. Los pendientes en memoria caducan. La reversión no requiere migrar archivos."
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "detail": {
+        "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+        "runs": [
+          "run-29"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0007 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+        "fitness": [
+          "run-30",
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34",
+          "run-35",
+          "run-36",
+          "run-37",
+          "run-38",
+          "run-39",
+          "run-40",
+          "run-41"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-31T09:03:02.243Z",
+      "detail": {
+        "run": "run-42",
+        "tree": "sha256:d9a52dc84b1c1dedbd47c6736e2b9f7fe69ad495e33e92b1a6741d01c3e031d3",
+        "plan": "Conservar la huella y datos v1 y validar las expectativas v2 por separado. Sin evento fiable se conserva la vía relayed y el formato de recibo existente. Los pendientes en memoria caducan. La reversión no requiere migrar archivos."
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "detail": {
+        "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+        "runs": [
+          "run-43"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0007 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+        "fitness": [
+          "run-44",
+          "run-45",
+          "run-46",
+          "run-47",
+          "run-48",
+          "run-49",
+          "run-50",
+          "run-51",
+          "run-52",
+          "run-53",
+          "run-54",
+          "run-55"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-31T09:06:54.287Z",
+      "detail": {
+        "lineage_id": "sha256:35758c22c4839fde23c6927a39cb59500209d2fd0c2c763b0a08b455109bffeb",
+        "candidate_id": "sha256:019b1bd16a7121caa033225f2f8195600b06fde1472fe17de1c77996fe0a6504",
+        "candidate_tree": "b3e50c5b5e0ae4f84d334b2c56ea7bad7ea5b88e",
+        "findings_digest": "sha256:9c91c41fb79a427b2be8669ddb1d1e01e85122e3adbb26dc80c79b92adf5cd15",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-31T09:08:23.067Z"
+    }
+  ],
+  "base": "0968244fc128560a3a7815e689cfac2fd6cecad3",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:3fdbfa40d6ad261120cb51b7fc487854915a27c62cab9ba7c292806b8b83b24a",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 5379,
+      "tests_passed": 5369,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:83685f7e6c89cdf39fef4f939dc5f0a76df69b69174020a069fe2fc4649c196b",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2d7ea8c7d1932288a60f55f7a8d93a6d98a25f21071ba0bf536751a07e97ad67",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:377a68ad67cc636ddc7f2afefaee5ae2283aaab96021f327d016510ca7a332f2",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ab7a0a9afe3f46128af605c9abb33efb7b76e9d11f74f6a5f00cc64c117e0fd5",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2a0b9131b20afc641276d812cf12f596e2a87227ecfea7c7fe9437673a062ec5",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b90a9cced4405941436bc495bf626c44c2f867801d46de0cc550d79665b5748f",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:20559f7f55838a2720b012b5ed1cefdb4128268dff8286c8001a42ce2dbec03b",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5821d5bc20262db76b55d7a5881f53ac14fc75b8d2b952489506ca5a6015a257",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4b7f649c916eb7bddbdbd8086cdfd136cca7389cbbfd960b31e4e98de04da3d",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5752f9158bbfe003089e3b5db5b9ed84087fb8340c0cdb955cfcd323b5d3e8e1",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e1770c1d4acc25cdd2f36f46c94a1ed6a13dbf40bb600b699f3fddaa582105b5",
+      "tree": "sha256:0371c9339b2fd2eb8b45bfcf4dbdee97d0af9035a1f391616c0639333c4f4d77",
+      "recorded_at": "2026-12-31T08:43:36.589Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e163717fa1a8d3135e9b4ed308812836079dd97507e580cd38e6fcff4cfb00af",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 6029,
+      "tests_passed": 6018,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bb8b43198427e30feb3cc0d70091ce3e75113a6cb46c626f2b848346f59d933a",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:35453f54ac5abfde4810acab387509bac782cc83fd2216dd0c2be392c0dae69a",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:092e395cbf27efdba6df82d4849761060e8d2ce6a9da67704633a27e48132c6b",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:157b7f2e6faa398b3399d8d4b6d037898516cfd714f16993ae6d056b27fc087d",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z"
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1d68a0dcfd93165aaea0ef7c543d48314bc0010d031983caf5916e3312e61bf7",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c6f4188c1d6f8645d31731c6c476c54460350f4b166e261c720ab78b7fcde07b",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b95e083dd50e57608a2e340988f1d97617f63a0a98194e11212dc09b36d15070",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4977ebd3580856cac60cc2e5cda3c9c4bf23381a782db8c5aa947d357cd1932",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:abe383e90489465c4248b679f8faab34428565b6d878fddb652fcb64a079e2e2",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1e939fa1a773464ce1df4ace17a7c99701209d265d51d4f3a45afe33c0401117",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5dcac6d2ec2532de0cec9e59c136cc968bb3d9e2c4b1dfbf2cea0d01e9c1b169",
+      "tree": "sha256:e2b151329dee23b02fb14319363983ebfc21fa8d3d6900a1c8d78b4633a0ba69",
+      "recorded_at": "2026-12-31T08:47:29.285Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-27",
+      "purpose": "migration-test",
+      "command": "node --test scripts/evals/resilience/resilience.test.js scripts/lib/target-profiles/opencode-plugin.test.js scripts/hooks/subagent-stop.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:283adb4994861277fd5842fb8b9d80a3283afb1c9f00b1396d93e8b59b3247e3",
+      "tree": "sha256:26865adf87c22dda22a4f7964c64bc6ab45382635da28e5159175b269e1fce71",
+      "recorded_at": "2026-12-31T08:47:45.071Z",
+      "tests": 161,
+      "tests_passed": 161,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "migration-test",
+      "command": "node --test scripts/evals/resilience/resilience.test.js scripts/lib/target-profiles/opencode-plugin.test.js scripts/hooks/subagent-stop.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4672f0d4e9f346b5eeeca378c0b3844064869ccf2530cb52b6d3bc9f04dc99e7",
+      "tree": "sha256:ae1d915c4da1a9c1760e221f9bab6bf7aff4d2a2267806081bf62823de6bdf7b",
+      "recorded_at": "2026-12-31T08:55:40.188Z",
+      "tests": 163,
+      "tests_passed": 163,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-29",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:76475dd71f0f2e2058e8f1cfdb2bdf860bd6bc4fbd2ef8a4fa398a12a881e606",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 6031,
+      "tests_passed": 6020,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-30",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:98942184336f5f7bb0908d204bef7a0b0ea33ae3843d6af2be73a0bb498f4107",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1cd420ca60384579a8fde824b953715bafceaeb7601ab1c7bd13f548dd713e88",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9e4587e7955943973a74a6d5b5a9557d379d44a1db3c680ffebae3420fdd0ae9",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d7860db139573f76b159da48e40e1aeee2c4091a2d5ed08622c548adf48a647a",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z"
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3ac2d773628d3251a15146012bff8ecfcfcefb084123a1ebc703a42e8962f06",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f9acad4b905e8119c0ab505f6e7491e399117a13d0384178c3291b41b56330d4",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5e33cd69598be4923fb0cdf8659fa7953f11f28776aa40280c086a764aa23054",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-38",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5ec466508d4c57c3a4ec137ae23bc265e38bdce3efd02f8529fd541f07dd2abf",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-39",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:18afaa5d2065c2b92a9b15a7c0e865d7161b9ff2083537ef7466fd812e13dffc",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-40",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:05afc29a38e4846e9decbdb531b9e70d649a08cf21bbaa77c870bbb011ba9bc6",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-41",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:8ea082a07038552bdee9dec63aed8f8c0ee162462feba37984f1dccb623ee873",
+      "tree": "sha256:340ad63c62867a3787e8e132e520ea9b76a03148a4743156c2e5322ea9eb27f4",
+      "recorded_at": "2026-12-31T08:57:57.774Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-42",
+      "purpose": "migration-test",
+      "command": "node --test scripts/evals/resilience/resilience.test.js scripts/lib/target-profiles/opencode-plugin.test.js scripts/hooks/subagent-stop.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9bcf9a2f289b36d4189a52a60ae7469fef0b955c2475b5155e0ca604b1bd2f23",
+      "tree": "sha256:d9a52dc84b1c1dedbd47c6736e2b9f7fe69ad495e33e92b1a6741d01c3e031d3",
+      "recorded_at": "2026-12-31T09:03:02.243Z",
+      "tests": 165,
+      "tests_passed": 165,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-43",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:69abc2e5c02172b675d218ad90bf36fe13cc59b1c6ec8ac7543919a1e59742e3",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 6033,
+      "tests_passed": 6022,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-44",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:934689548968ad7e6b41d75d765a6106bca53a81b3ad8f7458d4e6c1b1c450c9",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-45",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:994bc9b5f36b081061a40a34ba44eedf1c4c18ceb9b4a4561e05b0a064a3a47e",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-46",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a93245ea1433cc357b454a872274eb2a598422dce665098d43b17eb506a26cd0",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-47",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c03b6549726840ade68e6b973f6878241fcda1e99bb9055bb9e409cc20cae949",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-48",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z"
+    },
+    {
+      "id": "run-49",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3d447238718fdaf5b6a9f34e58f490033ecb3b329dee34e724428e240529f8b9",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-50",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:94334ab3c1f7ccb66025e1bf8e87b9eb4dc119c69f8349fd9bf1c56057a56916",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-51",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:78c6923907bf2eb89aea0f759117aeacc02fa5af25e2ec508c685fdae5b293d7",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-52",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dc0a2957043a56f27d24815d6306c9edde45bffe6861e921c0957873ca39e803",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-53",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:4338120193099e03f460e9b25c59cfff733311a4bf376c019522f060d25de297",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-54",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:7645d022038dd7a838f305b8fa76feee1c765e2db32e42513d88078cee7e821b",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-55",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fc6133aa664e8034ec25708b3d5ea4e86e7673b0cb0492d4d855995858154aa6",
+      "tree": "sha256:98dec277bee83c7f1603a5f0c43609c246779c2cd38930a5fd8845afddaeb86d",
+      "recorded_at": "2026-12-31T09:05:18.120Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:8b464cb0d5c027a5066a3a088427536fe8f930eeb3817f52dfd8b4d6ec7c1237",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 4,
+      "status": "escalated",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "a1f0d3a80a0966eb8ea4c592bbef035f963dcbed",
+          "candidate_tree": "687dca3d9c3ef0a1e965aa27c35fd5bc3d3917ca",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "openspec/specs/hooks-runtime/spec.md",
+            "openspec/specs/hooks/spec.md",
+            "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+            "scripts/configure/install-target.test.js",
+            "scripts/evals/resilience/resilience.js",
+            "scripts/evals/resilience/resilience.test.js",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/opencode-config.js",
+            "scripts/lib/target-profiles/opencode-plugin.js",
+            "scripts/lib/target-profiles/opencode-plugin.test.js",
+            "scripts/lib/yaml-lite.js"
+          ],
+          "diff_hash": "sha256:26d2b1d32b8e3f8324ec9d256c566fa9552b9a7c16159daaa0e32155d16ba81c",
+          "paths_digest": "sha256:98d0a7047bf1a25fe5d07eb990524d5727178ce422f20f0c9a337d47011f4f22",
+          "authored_lines": 499,
+          "original_changed_lines": 616
+        },
+        "candidate_id": "sha256:c8b70107dfee7accc27abc4696d2c589e42cb0ff168b41187261ed153fee67ea",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/hooks-runtime/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+          "scripts/configure/install-target.test.js",
+          "scripts/evals/resilience/resilience.js",
+          "scripts/evals/resilience/resilience.test.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/opencode-config.js",
+          "scripts/lib/target-profiles/opencode-plugin.js",
+          "scripts/lib/target-profiles/opencode-plugin.test.js",
+          "scripts/lib/yaml-lite.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "687dca3d9c3ef0a1e965aa27c35fd5bc3d3917ca",
+        "original_changed_lines": 616,
+        "authored_lines": 499
+      },
+      "current_candidate_id": "sha256:c8b70107dfee7accc27abc4696d2c589e42cb0ff168b41187261ed153fee67ea",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "a1f0d3a80a0966eb8ea4c592bbef035f963dcbed",
+        "candidate_tree": "687dca3d9c3ef0a1e965aa27c35fd5bc3d3917ca",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/hooks-runtime/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+          "scripts/configure/install-target.test.js",
+          "scripts/evals/resilience/resilience.js",
+          "scripts/evals/resilience/resilience.test.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/opencode-config.js",
+          "scripts/lib/target-profiles/opencode-plugin.js",
+          "scripts/lib/target-profiles/opencode-plugin.test.js",
+          "scripts/lib/yaml-lite.js"
+        ],
+        "diff_hash": "sha256:26d2b1d32b8e3f8324ec9d256c566fa9552b9a7c16159daaa0e32155d16ba81c",
+        "paths_digest": "sha256:98d0a7047bf1a25fe5d07eb990524d5727178ce422f20f0c9a337d47011f4f22",
+        "authored_lines": 499,
+        "original_changed_lines": 616
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-event-parity:lens-start:1:0",
+          "result_digest": "sha256:de62926a4a39c9917cb2f072052993b4dff3f5a1f5fb46c5e258356d503fe29e",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/target-profiles/opencode-plugin.js:453-475,486-502 retains a phase result for five minutes without binding it to its original change. If change A ends and B becomes the sole active change before confirmation, the delayed result from A reaches Node with only the workspace and session identities. Node resolves B at dispatch time and can project A's successful verification into B.",
+                "acceptance_criteria": "Simulate a successful phase result for A, replace the sole active change with B before confirming through either the event or recovery API, and verify that B's status, revision and phase data remain unchanged. Preserve normal projection for an unchanged, unambiguous original change and preserve independently correlated review receipts.",
+                "location": "scripts/lib/target-profiles/opencode-plugin.js:461"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/lib/target-profiles/opencode-plugin.js:488-502 silently ignores text from an unrecognized assistant message while retaining the previous message. If the next step-start event is missing but its text arrives, execution success and a matching completed job dispatch the previous message as final. This can produce a receipt or CX1 projection for superseded output.",
+                "acceptance_criteria": "Supply a complete earlier message, then text for a previously unseen assistant message without its step-start event, followed by success and completed confirmation. Neither confirmation path may dispatch the earlier message without verified final-message identity. Preserve interleaved children, ordinal ordering and valid final-message delivery.",
+                "location": "scripts/lib/target-profiles/opencode-plugin.js:491"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/target-profiles/opencode-plugin.js:439-444,483-486 forgets retired child IDs after 256 subsequent retirements. Replaying a complete previously processed child sequence after that eviction recreates the record and dispatches SubagentStop a second time, contrary to the once-only requirement.",
+                "acceptance_criteria": "After completing one child and retiring more than 256 others, replay the original complete event sequence and observe no second SubagentStop or additional durable evidence. Retain bounded memory and normal delivery of genuinely new children.",
+                "location": "scripts/lib/target-profiles/opencode-plugin.js:444"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/target-profiles/opencode-plugin.js:453-475,499-502 relies exclusively on a timeout callback to expire pending results. A confirmation processed after the five-minute deadline but before the delayed timer callback still dispatches SubagentStop and cancels that timer.",
+                "acceptance_criteria": "Advance elapsed time beyond the confirmation deadline while delaying timer execution, then deliver both a matching event and a recovery response. Neither may dispatch the expired result. Confirmations inside the window must still dispatch once, and cleanup must release pending resources.",
+                "location": "scripts/lib/target-profiles/opencode-plugin.js:453"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/target-profiles/opencode-plugin.js:76-87 classifies a valid federated configuration larger than 1 MiB as non-federated. With a native binary installed, lines 127-128 consequently route session-start, pre-compact and stop to the single-repository implementation despite the mandatory Node routing in openspec/specs/hooks-runtime/spec.md:319.",
+                "acceptance_criteria": "With a native binary present, verify that a valid federated configuration exceeding 1 MiB still selects verified Node hooks for all three federation-aware events. Preserve bounded configuration handling, fail-closed tool guards and native selection for established non-federated workspaces.",
+                "location": "scripts/lib/target-profiles/opencode-plugin.js:80"
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-event-parity:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-e962501f51524cd2",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/target-profiles/opencode-plugin.js:453-475,486-502 retains a phase result for five minutes without binding it to its original change. If change A ends and B becomes the sole active change before confirmation, the delayed result from A reaches Node with only the workspace and session identities. Node resolves B at dispatch time and can project A's successful verification into B.",
+          "acceptance_criteria": "Simulate a successful phase result for A, replace the sole active change with B before confirming through either the event or recovery API, and verify that B's status, revision and phase data remain unchanged. Preserve normal projection for an unchanged, unambiguous original change and preserve independently correlated review receipts.",
+          "location": "scripts/lib/target-profiles/opencode-plugin.js:461",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-79b0c074171a18be",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/lib/target-profiles/opencode-plugin.js:488-502 silently ignores text from an unrecognized assistant message while retaining the previous message. If the next step-start event is missing but its text arrives, execution success and a matching completed job dispatch the previous message as final. This can produce a receipt or CX1 projection for superseded output.",
+          "acceptance_criteria": "Supply a complete earlier message, then text for a previously unseen assistant message without its step-start event, followed by success and completed confirmation. Neither confirmation path may dispatch the earlier message without verified final-message identity. Preserve interleaved children, ordinal ordering and valid final-message delivery.",
+          "location": "scripts/lib/target-profiles/opencode-plugin.js:491",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-479e96d7f47863e1",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/target-profiles/opencode-plugin.js:439-444,483-486 forgets retired child IDs after 256 subsequent retirements. Replaying a complete previously processed child sequence after that eviction recreates the record and dispatches SubagentStop a second time, contrary to the once-only requirement.",
+          "acceptance_criteria": "After completing one child and retiring more than 256 others, replay the original complete event sequence and observe no second SubagentStop or additional durable evidence. Retain bounded memory and normal delivery of genuinely new children.",
+          "location": "scripts/lib/target-profiles/opencode-plugin.js:444",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-08e32f373b0de3c4",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/target-profiles/opencode-plugin.js:453-475,499-502 relies exclusively on a timeout callback to expire pending results. A confirmation processed after the five-minute deadline but before the delayed timer callback still dispatches SubagentStop and cancels that timer.",
+          "acceptance_criteria": "Advance elapsed time beyond the confirmation deadline while delaying timer execution, then deliver both a matching event and a recovery response. Neither may dispatch the expired result. Confirmations inside the window must still dispatch once, and cleanup must release pending resources.",
+          "location": "scripts/lib/target-profiles/opencode-plugin.js:453",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-a84e9897c17fc74f",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/target-profiles/opencode-plugin.js:76-87 classifies a valid federated configuration larger than 1 MiB as non-federated. With a native binary installed, lines 127-128 consequently route session-start, pre-compact and stop to the single-repository implementation despite the mandatory Node routing in openspec/specs/hooks-runtime/spec.md:319.",
+          "acceptance_criteria": "With a native binary present, verify that a valid federated configuration exceeding 1 MiB still selects verified Node hooks for all three federation-aware events. Preserve bounded configuration handling, fail-closed tool guards and native selection for established non-federated workspaces.",
+          "location": "scripts/lib/target-profiles/opencode-plugin.js:80",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:b2e0fbf87873a08c89c4d29bbc6c4b2a5a2dd3ee6f3a51f7d498582aa7661b54",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "the correction does not fit one bounded correction (line budget or frozen paths): a successor review checks it"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:35758c22c4839fde23c6927a39cb59500209d2fd0c2c763b0a08b455109bffeb",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:8b464cb0d5c027a5066a3a088427536fe8f930eeb3817f52dfd8b4d6ec7c1237",
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "a1f0d3a80a0966eb8ea4c592bbef035f963dcbed",
+          "candidate_tree": "72f94c440ee38e20a6ddfb5973cce607679984cc",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "openspec/specs/hooks-runtime/spec.md",
+            "openspec/specs/hooks/spec.md",
+            "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+            "scripts/configure/install-target.test.js",
+            "scripts/evals/resilience/resilience.js",
+            "scripts/evals/resilience/resilience.test.js",
+            "scripts/hooks/subagent-stop.js",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/opencode-config.js",
+            "scripts/lib/target-profiles/opencode-plugin.js",
+            "scripts/lib/target-profiles/opencode-plugin.test.js",
+            "scripts/lib/yaml-lite.js"
+          ],
+          "diff_hash": "sha256:f18c7a0b9a90314b2f0b73fa68e41b18416671b8443408c405930ab12bed8a46",
+          "paths_digest": "sha256:75db80d636a63b049306771c618e9992e6a0c17cef7ecb6dea0acf724ac508f1",
+          "authored_lines": 624,
+          "original_changed_lines": 745
+        },
+        "candidate_id": "sha256:44e4e249887df02393534934f4bfbe2f79700511f1a2a3ee4e4c9117151e263d",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/hooks-runtime/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+          "scripts/configure/install-target.test.js",
+          "scripts/evals/resilience/resilience.js",
+          "scripts/evals/resilience/resilience.test.js",
+          "scripts/hooks/subagent-stop.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/opencode-config.js",
+          "scripts/lib/target-profiles/opencode-plugin.js",
+          "scripts/lib/target-profiles/opencode-plugin.test.js",
+          "scripts/lib/yaml-lite.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "72f94c440ee38e20a6ddfb5973cce607679984cc",
+        "original_changed_lines": 745,
+        "authored_lines": 624
+      },
+      "current_candidate_id": "sha256:019b1bd16a7121caa033225f2f8195600b06fde1472fe17de1c77996fe0a6504",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "a1f0d3a80a0966eb8ea4c592bbef035f963dcbed",
+        "candidate_tree": "b3e50c5b5e0ae4f84d334b2c56ea7bad7ea5b88e",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "openspec/specs/hooks-runtime/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+          "scripts/configure/install-target.test.js",
+          "scripts/evals/resilience/resilience.js",
+          "scripts/evals/resilience/resilience.test.js",
+          "scripts/hooks/subagent-stop.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/opencode-config.js",
+          "scripts/lib/target-profiles/opencode-plugin.js",
+          "scripts/lib/target-profiles/opencode-plugin.test.js",
+          "scripts/lib/yaml-lite.js"
+        ],
+        "diff_hash": "sha256:3e3e2bd90679934885ed1e6d44e29a773997560e761addc57d38d27fbec8f5d8",
+        "paths_digest": "sha256:75db80d636a63b049306771c618e9992e6a0c17cef7ecb6dea0acf724ac508f1",
+        "authored_lines": 624,
+        "original_changed_lines": 745
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-event-parity:lens-start:2:0",
+          "result_digest": "sha256:7e20827b12b1b78741812d2f80e8d9d158484adcc3d15557a94d187d00860252",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "scripts/hooks/subagent-stop.js:1338-1367 binds delayed results to directory identity alone. If a successful verification is awaiting confirmation and a newer verification records FAIL for the same change, its directory identity remains unchanged. The late PASS then reaches projectPhaseCompletion without an expected revision and can replace the newer failure with verified status. The replacement-directory regression test does not exercise this ordering.",
+                "acceptance_criteria": "For both event and recovery confirmation, retain an earlier successful verification, record a newer failed verification for the same change, then deliver the earlier confirmation. The newer status, verdict, blocking questions, phase data and revision must remain unchanged. Preserve normal projection for an unchanged change, idempotent replay and independently correlated review receipts.",
+                "location": "scripts/hooks/subagent-stop.js:1344"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "The new OpenCode snapshot and confirmation both use a coordinator-only active-change resolver (scripts/hooks/subagent-stop.js:590-597,1357-1361,1430-1434). In a federated workspace with one active coordinator change and one active reachable member change, both observations select the coordinator as unambiguous. A confirmed phase result for the member can therefore be projected into the coordinator's state.",
+                "acceptance_criteria": "With one active coordinator change and one active reachable member change, confirm a valid phase result through each confirmation path. Neither change may receive a projection or misattributed change-scoped telemetry without an unambiguous binding. Preserve independent review receipts and normal projection for a uniquely identified eligible change.",
+                "location": "scripts/hooks/subagent-stop.js:1432"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/target-profiles/opencode-plugin.js:502,514-520 enforces the one-hour execution limit solely through a timer. If the event loop delays that callback, a success processed after one hour clears the expired timer and grants a fresh five-minute confirmation window. A result beyond the documented lifetime can still produce a receipt or CX1 projection.",
+                "acceptance_criteria": "Advance elapsed time beyond one hour before processing execution success while withholding the expiry callback. Neither subsequent event confirmation nor API recovery may dispatch that child. A child completing within the execution limit must retain its normal bounded confirmation window."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "The creation-time snapshot at scripts/lib/target-profiles/opencode-plugin.js:447-450,502 calls resolveActiveChange through scripts/hooks/subagent-stop.js:1430-1434. With multiple active changes, that resolver appends a subagent-stop-audit event before the child succeeds or its job is confirmed. An unconfirmed child leaves a stop audit, and a confirmed child can leave two.",
+                "acceptance_criteria": "With multiple active changes, creating a child and letting it fail, expire or remain unconfirmed must produce no SubagentStop audit. A confirmed completion must emit exactly one ambiguity audit with the correct agent and leave change-scoped state untouched."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-event-parity:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-f6c5dddd7dad6bf7",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "scripts/hooks/subagent-stop.js:1338-1367 binds delayed results to directory identity alone. If a successful verification is awaiting confirmation and a newer verification records FAIL for the same change, its directory identity remains unchanged. The late PASS then reaches projectPhaseCompletion without an expected revision and can replace the newer failure with verified status. The replacement-directory regression test does not exercise this ordering.",
+          "acceptance_criteria": "For both event and recovery confirmation, retain an earlier successful verification, record a newer failed verification for the same change, then deliver the earlier confirmation. The newer status, verdict, blocking questions, phase data and revision must remain unchanged. Preserve normal projection for an unchanged change, idempotent replay and independently correlated review receipts.",
+          "location": "scripts/hooks/subagent-stop.js:1344",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-d6b2d6eb717d34d3",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "The new OpenCode snapshot and confirmation both use a coordinator-only active-change resolver (scripts/hooks/subagent-stop.js:590-597,1357-1361,1430-1434). In a federated workspace with one active coordinator change and one active reachable member change, both observations select the coordinator as unambiguous. A confirmed phase result for the member can therefore be projected into the coordinator's state.",
+          "acceptance_criteria": "With one active coordinator change and one active reachable member change, confirm a valid phase result through each confirmation path. Neither change may receive a projection or misattributed change-scoped telemetry without an unambiguous binding. Preserve independent review receipts and normal projection for a uniquely identified eligible change.",
+          "location": "scripts/hooks/subagent-stop.js:1432",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-3968e31490e2e295",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/target-profiles/opencode-plugin.js:502,514-520 enforces the one-hour execution limit solely through a timer. If the event loop delays that callback, a success processed after one hour clears the expired timer and grants a fresh five-minute confirmation window. A result beyond the documented lifetime can still produce a receipt or CX1 projection.",
+          "acceptance_criteria": "Advance elapsed time beyond one hour before processing execution success while withholding the expiry callback. Neither subsequent event confirmation nor API recovery may dispatch that child. A child completing within the execution limit must retain its normal bounded confirmation window.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-dafb3da663ae8a40",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "The creation-time snapshot at scripts/lib/target-profiles/opencode-plugin.js:447-450,502 calls resolveActiveChange through scripts/hooks/subagent-stop.js:1430-1434. With multiple active changes, that resolver appends a subagent-stop-audit event before the child succeeds or its job is confirmed. An unconfirmed child leaves a stop audit, and a confirmed child can leave two.",
+          "acceptance_criteria": "With multiple active changes, creating a child and letting it fail, expire or remain unconfirmed must produce no SubagentStop audit. A confirmed completion must emit exactly one ambiguity audit with the correct agent and leave change-scoped state untouched.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:9c91c41fb79a427b2be8669ddb1d1e01e85122e3adbb26dc80c79b92adf5cd15",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 82,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "opencode-event-parity:correction-start:2:3",
+          "finding_ids": [
+            "F-d6b2d6eb717d34d3",
+            "F-f6c5dddd7dad6bf7"
+          ],
+          "paths": [
+            "docs/target-capabilities.md",
+            "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+            "scripts/hooks/subagent-stop.js",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/opencode-config.js",
+            "scripts/lib/target-profiles/opencode-plugin.js",
+            "scripts/lib/target-profiles/opencode-plugin.test.js"
+          ],
+          "base_candidate_id": "sha256:44e4e249887df02393534934f4bfbe2f79700511f1a2a3ee4e4c9117151e263d",
+          "forecast_lines": 82,
+          "record_request_id": "opencode-event-parity:correction-record:2:4",
+          "actual_changed_lines": 82,
+          "corrected_candidate_id": "sha256:019b1bd16a7121caa033225f2f8195600b06fde1472fe17de1c77996fe0a6504",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "opencode-event-parity:validation:2:5",
+          "request_digest": "sha256:652a3d38ffb5bd81a418fdd5446749a8eb6a81a682d51de89f78d51cae2ee23f",
+          "outcomes": [
+            {
+              "id": "F-f6c5dddd7dad6bf7",
+              "status": "resolved"
+            },
+            {
+              "id": "F-d6b2d6eb717d34d3",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Static inspection of subagent-stop.js:606-607,671-675,1352-1375 confirms that the snapshot incorporates state content, mismatches suppress projection, and eligible projections receive expectedRevision.",
+              "opencode-plugin.test.js:1105-1145 exercises event and recovery confirmation after a newer FAIL and asserts byte-for-byte preservation of status, verdict, blocking questions, phase data and revision.",
+              "subagent-stop.js:590-631,1034-1045,1231-1241,1370-1393 uses the configured artifact store for both observations and suppresses projection and change-scoped telemetry when binding is ambiguous. The federated assertions preserve both states and require one workspace audit per confirmation.",
+              "opencode-plugin.test.js:994-1039 and 1076-1103 cover unchanged projection, independent receipt correlation, recovery and replay suppression. Receipt persistence remains independent of active-change resolution.",
+              "The generated plugin SHA-256 matches the guard pin in auto-host-opencode.js:110-111. The generated and configured Node hook pins agree. Validation was static and no tests were executed."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(opencode): actualizar el contexto y verificar los resultados de subagentes",
+    "body": "Refrescar los cambios al reanudar y ejecutar pre-compact antes del resumen. Usar Node en workspaces federados y confirmar cada trabajo antes de generar recibos o proyectar CX1 para evitar duplicados y escrituras sobre cambios posteriores."
+  },
+  "closed_at": "2026-12-31T09:08:23.067Z"
+}

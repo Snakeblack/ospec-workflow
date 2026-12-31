@@ -587,16 +587,29 @@ async function resolveActiveChange({
   now = () => new Date(),
 } = {}) {
   try {
-    const openspecRoot = await findOpenSpecRoot(workspace);
-    const activeChanges = await findActiveChanges(openspecRoot);
+    const snapshot = input?.opencode_snapshot === true;
+    const bound = snapshot || Object.hasOwn(input ?? {}, "opencode_change");
+    const activeChanges = bound
+      ? await (await createArtifactStoreFromConfig({ workspace, mode })).findActiveChanges()
+      : await findActiveChanges(await findOpenSpecRoot(workspace));
 
     if (activeChanges.length === 0) {
       return { status: "no-active-change" };
     }
     if (activeChanges.length === 1) {
-      return { status: "single-active-change", activeChange: activeChanges[0] };
+      const activeChange = activeChanges[0];
+      if (bound) {
+        // Federation informs ambiguity, never grants write access outside this workspace.
+        if (activeChanges.warnings?.length || path.dirname(activeChange.changePath) !== path.resolve(workspace, "openspec/changes")) {
+          return { status: "no-active-change" };
+        }
+        const revision = require("../lib/yaml-lite.js").readYamlScalar(activeChange.content, ["revision"]);
+        return { status: "single-active-change", activeChange, expectedRevision: Number(revision ?? 0) };
+      }
+      return { status: "single-active-change", activeChange };
     }
 
+    if (snapshot) return { status: "ambiguous-active-change" };
     // Stop payloads do not carry an attested change identity. Do not use the
     // mtime-ordered first item as a fallback: record only this workspace-wide,
     // unauthenticated observation and leave all change-scoped lanes untouched.
@@ -658,6 +671,7 @@ async function persistResultEnvelope({
     const projection = await project({
       changePath: activeChange.changePath,
       phase: statePhaseKey,
+      ...(resolution.expectedRevision !== undefined ? { expectedRevision: resolution.expectedRevision } : {}),
       envelope: candidate,
     });
     if (!projection?.ok) {
@@ -1333,6 +1347,20 @@ async function persistReviewReceipt({ input, workspace, now }) {
   }
 }
 
+// A background result may arrive after the active SDD change was replaced.
+// Use the same resolver for both observations, independent of review receipts.
+async function changeIdentity(resolution) {
+  const change = resolution.activeChange;
+  if (!change) return null;
+  try {
+    const stat = await fs.lstat(change.changePath, { bigint: true });
+    if (!stat.isDirectory()) return null;
+    return crypto.createHash("sha256").update(JSON.stringify([
+      change.directoryName, change.content, String(stat.dev), String(stat.ino), String(stat.birthtimeNs),
+    ])).digest("hex");
+  } catch { return null; }
+}
+
 async function runSubagentStop({
   input = {},
   fallbackCwd = process.cwd(),
@@ -1340,7 +1368,11 @@ async function runSubagentStop({
   now = () => new Date(),
 } = {}) {
   const workspace = resolveWorkspaceCwd(input.cwd, fallbackCwd);
-  const activeChangeResolution = await resolveActiveChange({ input, workspace, mode, now });
+  let activeChangeResolution = await resolveActiveChange({ input, workspace, mode, now });
+  if (Object.hasOwn(input, "opencode_change") &&
+      (!input.opencode_change || input.opencode_change !== await changeIdentity(activeChangeResolution))) {
+    activeChangeResolution = { status: "no-active-change" };
+  }
 
   // REQ-hooks-001: attempt the strict result-envelope fence extract/validate/
   // persist step BEFORE the existing skill_resolution evaluation below. This
@@ -1408,9 +1440,14 @@ async function readJsonInput(stream = process.stdin) {
 
 async function main() {
   try {
-    const result = await runSubagentStop({
-      input: await readJsonInput(),
-    });
+    const input = await readJsonInput();
+    if (input?.opencode_snapshot === true) {
+      const workspace = resolveWorkspaceCwd(input.cwd, process.cwd());
+      const change = await changeIdentity(await resolveActiveChange({ input, workspace }));
+      process.stdout.write(JSON.stringify({ change }));
+      return;
+    }
+    const result = await runSubagentStop({ input });
 
     process.stdout.write(
       `${JSON.stringify(

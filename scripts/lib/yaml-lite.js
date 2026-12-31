@@ -402,6 +402,8 @@ function opaqueScalarLines(text) {
 }
 
 module.exports = {
+  // Embed the same scalar reader in standalone plugins without loading workspace code.
+  scalarReaderSource: () => [stripComment, unquote, splitFlow, readFlowScalar, readYamlScalar].join("\n"),
   BLOCK_SCALAR_HEADER,
   extractFirstScalar,
   isBlockScalarHeader,

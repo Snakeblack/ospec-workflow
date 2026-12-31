@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Actualizar contexto y conectar compactación, fin de subagente y workspace federado en OpenCode 2 (opencode-event-parity)
+
 ## [2.246.0] - 2026-12-31
 
 ### Added

@@ -195,7 +195,7 @@ The JSON stdin/stdout contract MUST be identical across all targets.
 | claude | `hooks/hooks.json` | Shell command via `CLAUDE_PLUGIN_ROOT` | All 6 (`pre-tool-use --output-redaction`, `session-start --claude-router`, `pre-compact --summary-instructions`) |
 | vscode | inherits canonical `hooks/hooks.json` via identity transform | Shell command | 5 (`PostToolUse` omitted) |
 | github-copilot | `.github/hooks/hooks.json` (`bash` + `powershell` keys, repo-relative) | Shell command | 2 (sessionStart, preToolUse) |
-| opencode | `.opencode/plugins/ospec.js` (generated) | spawnSync — see Requirement: opencode SpawnSync | 3 (session.created and, on 2.x, the first prompt of a root session → session-start, tool.execute.before → pre-tool-use, tool.execute.after → post-tool-use) |
+| opencode | `.opencode/plugins/ospec.js` (generated) | spawnSync — see Requirement: opencode SpawnSync | Up to 6 on 2.x, subject to the events available below |
 | codex | `hooks/hooks.json` (wrapper matcher + POSIX/Windows adapter) | Shell command via `$PLUGIN_ROOT` / `%PLUGIN_ROOT%` | All 6 (`PostToolUse` answers `decision: "block"` with the redacted output as reason) |
 | cursor | `hooks.json` (camelCase event map + `__OSPEC_CURSOR_ROOT__` placeholder expanded at install) | Shell command via absolute `ospec-hooks-launch.js` | Mapped Cursor events (beforeSubmitPrompt, beforeShellExecution, beforeReadFile, afterFileEdit, stop); `SubagentStop` dropped |
 
@@ -234,14 +234,9 @@ The generated plugin MUST:
    `session-start`, pass `{"cwd": directory, "plugin_root": <bundle root>}` as UTF-8
    JSON to stdin, parse stdout as JSON. Any failure MUST be swallowed; session-start
    is best-effort. On OpenCode 2.x with `ctx.session.hook` and instructions
-   entries, the plugin MUST also register the session `prompt` hook. At the first
-   prompt of a root session (`ctx.session.get` reads it without `parentID`) that
-   neither path started in this process, the hook MUST run `session-start` with the
-   `session_id` and inject its context as the `ospec-open-changes` instructions
-   entry. A session that cannot be read, a subagent's session or one already started
-   gets nothing. A cold `opencode run --standalone` publishes `session.created`
-   before the plugin subscribes (verified live on 2.5.1). A session resumed in a new
-   process gets the list again; the keyed entry replaces the previous one.
+   entries, the plugin MUST refresh `ospec-open-changes` on each prompt of a
+   verified root, including a cold start or a resume in the same process.
+   It MUST remove stale context on an empty list and ignore failed hook calls.
 2. For `tool.execute.before` events: call `spawnSync` with subcommand `pre-tool-use`,
    pass `{"tool_name": input.tool, "tool_input": output.args || {}}` as UTF-8 JSON
    to stdin, parse stdout JSON.
@@ -317,7 +312,14 @@ For session-start, `plugin_root` points to the directory holding skills (includi
 - WHEN the session `prompt` hook fires for that session
 - THEN the plugin MUST run `session-start` with its `session_id` once
 - AND put the context as the `ospec-open-changes` instructions entry
-- AND MUST NOT inject again for a later prompt or a late `session.created` of the same session in that process
+- AND MUST NOT duplicate unchanged context on a later prompt or late `session.created`
+
+#### Scenario: OpenCode 2 lifecycle events (E1.152)
+
+- GIVEN a federated workspace THEN session-start, pre-compact and stop MUST use verified Node scripts even with a binary present.
+- WHEN `compaction` fires THEN pre-compact MUST run without overriding the host summary.
+- WHEN a child execution succeeds THEN only a matching completed subagent job (parent, child, agent) MAY dispatch Node subagent-stop once with the final assistant message, ordered by ordinal.
+- A missing event MAY be recovered from a unique matching host job. Pending results MUST expire without projection, independently of Stop.
 
 #### Scenario: session-start failure is non-fatal
 
