@@ -104,6 +104,21 @@
         "auto-conductor",
         "generator"
       ]
+    },
+    {
+      "id": "9de2dbd7c6994f062948587956964e330f7e5fec7bf08603d8c2a58b3b2459d0",
+      "change": "opencode-event-parity",
+      "closed_at": "2026-12-31T09:08:23.067Z",
+      "gate": 1,
+      "category": "errors",
+      "question": "¿Qué hacer si falta la confirmación completed del trabajo tras session.execution.succeeded del hijo?",
+      "answer": "Opción 5 («si hagamos la 5 y autorizo»): combinar eventos, registro acotado de pendientes, consulta del estado real cuando exista API accesible y recuperación solo verificable, sin duplicados. Si no se confirma, dejar pendiente sin SubagentStop, diagnóstico útil y liberar recursos de forma controlada.",
+      "source": "user",
+      "components": [
+        "auto-conductor",
+        "generator",
+        "hooks"
+      ]
     }
   ]
 }

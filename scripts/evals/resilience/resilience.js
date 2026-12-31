@@ -9,10 +9,14 @@ const vm = require("node:vm");
 const { runConfigure, PROFILES } = require("../../configure/cli.js");
 const { buildCodexMarketplace } = require("../../configure/codex-marketplace.js");
 const { sha256Fingerprint } = require("../../lib/canonical-json.js");
-const corpus = require("./corpus.js");
-const { fixture, cases } = corpus;
+const v1 = require("./corpus.js");
+// E1.152: los dos casos de OpenCode con hooks ahora requieren un recibo.
+const fixture = v1.fixture;
+const cases = v1.cases.map(c => c.host === "opencode" && c.input.hooks
+  ? { ...c, expected: { ...c.expected, attestation: "subagent-stop" } } : c);
 const { change, recordedAt } = fixture;
-const digest = "sha256:f083e1c88e028b60c51f4779da3c6dad2c5c6cee45751f03acfe9d43870907a1";
+const originalDigest = "sha256:f083e1c88e028b60c51f4779da3c6dad2c5c6cee45751f03acfe9d43870907a1";
+const digest = "sha256:c23750008dfae4ff8dfbfee90108cecd6782aa406c03409332d5484d2c2929d2";
 
 function generate(dir, { host, installation }) {
   const outDir = path.join(dir, host, installation);
@@ -256,7 +260,8 @@ function score(rows) {
 }
 
 async function measure() {
-  if (sha256Fingerprint("resilience/v1", corpus) !== digest) throw new Error("Ha cambiado el corpus v1 o sus expectativas");
+  if (sha256Fingerprint("resilience/v1", v1) !== originalDigest) throw new Error("Ha cambiado el corpus v1 o sus expectativas");
+  if (sha256Fingerprint("resilience/v2", { fixture, cases }) !== digest) throw new Error("Ha cambiado el corpus v2 o sus expectativas");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ospec-resilience-"));
   const packages = new Map(), rows = [];
   try {

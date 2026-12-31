@@ -181,12 +181,13 @@ function mergeOpencodeConfigDoc(existingDoc, generatedDoc, { mode = "global", ..
 
 // Also embedded in the standalone plugin. Project skills live under
 // .opencode, but its runtime lives at the repository root.
-function opencodeHook(dir, subcommand, extension, paths, exists) {
+function opencodeHook(dir, subcommand, extension, paths, exists, federated = false) {
   const config = paths.dirname(dir);
   const project = paths.basename(config) === ".opencode" && !exists(paths.join(config, "scripts", "ospec.js"));
   const root = project ? paths.dirname(config) : config;
   const binary = paths.join(root, "release", "dist", "ospec-hooks" + extension);
-  return exists(binary) ? binary : paths.join(root, "scripts", "hooks", subcommand + ".js");
+  const node = subcommand === "subagent-stop" || (federated && ["session-start", "pre-compact", "stop"].includes(subcommand));
+  return !node && exists(binary) ? binary : paths.join(root, "scripts", "hooks", subcommand + ".js");
 }
 
 // Bind the fallback to this release, not to a replaceable project manifest.
@@ -221,13 +222,13 @@ function usableHook(file, io, home = os.homedir()) {
     }
     const hash = createHash("sha256");
     hookFiles(root, io, null, hash);
-    return hash.digest("hex") === "8c29d24a1f5fef58bea87ab2a5e8d22b641bf8bd53e11e242d809dd88c284a41";
+    return hash.digest("hex") === "9526343a9dafc6dc6ff9dc9b4dc726f508ac332529a47a209bdb2a48d5fb1a34";
   } catch { return false; }
 }
 
 // Traverse the same literal imports as configure, without loading project code.
 function hookFiles(root, io, generated, hash) {
-  const files = new Set(["pre-tool-use", "post-tool-use", "stop", "session-start"].map(n => "scripts/hooks/" + n + ".js"));
+  const files = new Set(["pre-tool-use", "post-tool-use", "stop", "session-start", "pre-compact", "subagent-stop"].map(n => "scripts/hooks/" + n + ".js"));
   const dirs = new Set();
   let bytes = 0, refs = 0;
   for (const file of files) {

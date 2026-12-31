@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.246.0, 2026-12-31.
+> **Versión de referencia:** v2.247.0, 2026-12-31.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -2660,22 +2660,10 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.152 — `opencode-event-parity`
 
-- **Origen:** O-16:
-  - el contexto solo se inyecta en `session.created`, nada al reanudar con `-c` o `--session`;
-  - el plugin descarta las sesiones hijas (`opencode-plugin.js:256-267`), así que no hay equivalente de `SubagentStop`, ni recibos de revisión, ni proyección CX1;
-  - no hay equivalente de `PreCompact`;
-  - un workspace federado no llega a los hooks de Node, como sí hace el lanzador de Claude (`scripts/hooks/ospec-hooks-launch.js:820-828`).
-- **Alcance:**
-  - Contexto al reanudar.
-  - Fin de subagente con lo que `subagent-stop` hace en Claude, recibos de revisión incluidos.
-  - El equivalente de `PreCompact` con el evento de compactación de OpenCode.
-  - El workspace federado enviado al hook de Node.
-- **Desde E1.143 (2026-12-16):** una sesión reanudada en un proceso nuevo ya recibe los cambios abiertos en su primer prompt, y la entrada de instrucciones se guarda con la sesión. Lo que queda del contexto al reanudar es la sesión que se reanuda en el mismo proceso, con la lista guardada de antes.
-- **Hechos abiertos:**
-  - Qué evento de OpenCode equivale al fin de un subagente.
-  - Si hace falta reinyectar tras compactar: según la documentación, las entradas de instrucciones sobreviven.
-  - Si cabe en un cambio o se parte por evento.
-- **Hecho cuando:** en vivo en 2.5.1, una sesión reanudada recibe los cambios abiertos, una revisión lanzada como subagente deja su recibo y una compactación corre el hook de antes de compactar; cada caso tiene su test con eventos simulados.
+- **Origen:** O-16. En el mismo proceso quedaba la lista anterior. Faltaban la compactación, el fin de subagente y el enrutamiento federado.
+- **Puente:** cada prompt de la raíz refresca o retira la lista. `compaction` ejecuta `pre-compact`. El inicio, la compactación y Stop usan Node en un workspace federado.
+- **Fin de subagente:** solo el último mensaje del hijo con ejecución satisfactoria y trabajo confirmado llega al productor de Node de recibos y CX1. [Límites y recuperación](../target-capabilities.md).
+- **Cobertura:** simulación de eventos entrelazados, recuperación y caducidad. En Linux con OpenCode 2.5.1 se verificaron la reanudación en el mismo servicio, el recibo de revisión y la ejecución antes de compactar.
 - **Depende de:** E1.151.
 
 ### E1.153 — `opencode-windows-e2e`

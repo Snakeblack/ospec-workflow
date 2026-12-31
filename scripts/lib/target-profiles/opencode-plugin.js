@@ -9,7 +9,7 @@
 // surface via spawnSync calls to ospec-hooks or the corresponding Node script:
 //   - session.created     -> ospec-hooks session-start  (skill cache; the open
 //     IDD changes of the root session reach the model without a turn, E1.51);
-//     on 2.x also the first prompt of each root session, because a cold
+//     on 2.x also each root prompt, because a cold
 //     `opencode run --standalone` publishes session.created before the
 //     subscription listens (E1.143, verified live on 2.5.1)
 //   - tool.execute.before -> ospec-hooks pre-tool-use   (safety policy)
@@ -71,6 +71,23 @@ ${hookNode}
 ${hookFiles}
 ${nativeReceipt}
 ${usableHook}
+${require("../yaml-lite.js").scalarReaderSource()}
+
+function federatedWorkspace(cwd) {
+  try {
+    const config = join(cwd, "openspec", "config.yaml");
+    const stat = fs.lstatSync(config);
+    if (!stat.isFile()) return false;
+    // Above the probe limit, defer backend selection to the verified Node hook.
+    if (stat.size > 1048576) return true;
+    const fd = fs.openSync(config, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0) | (fs.constants.O_NOFOLLOW || 0));
+    try {
+      const data = Buffer.alloc(stat.size);
+      return fs.fstatSync(fd).isFile() && fs.readSync(fd, data, 0, stat.size, 0) === stat.size &&
+        readYamlScalar(data.toString(), ["artifact_store", "backend"]) === "workspace-federated";
+    } finally { fs.closeSync(fd); }
+  } catch { return false; }
+}
 
 export function resolvePluginRoot({ here: pluginDir = here, exists = existsSync } = {}) {
   // The bundle root whose skills/ feed the session-start skill registry,
@@ -109,7 +126,8 @@ function spawnHook(subcommand, payload, { cwd, env } = {}) {
   if (env) {
     options.env = { ...process.env, ...env };
   }
-  const hook = opencodeHook(here, subcommand, EXE, paths, existsSync);
+  const federated = ["session-start", "pre-compact", "stop"].includes(subcommand) && federatedWorkspace(cwd);
+  const hook = opencodeHook(here, subcommand, EXE, paths, existsSync, federated);
   const script = hook.endsWith(".js");
   const executable = script ? hookNode(process.env, paths, existsSync) : hook;
   if (!executable) throw new Error("[ospec-workflow] install Node to run " + hook);
@@ -279,10 +297,10 @@ function sessionStart(directory, sessionID) {
     }
     const answer = lastJson(runHook("session-start", payload, { cwd: directory }));
     const context = answer && answer.hookSpecificOutput && answer.hookSpecificOutput.additionalContext;
-    return typeof context === "string" ? context.trim() : "";
+    return typeof context === "string" ? context.trim() : answer?.status === "ok" ? "" : null;
   } catch {
     // session-start is best-effort; never block a session on cache build.
-    return "";
+    return null;
   }
 }
 
@@ -399,13 +417,110 @@ async function injectContext(ctx, sessionID, text) {
   try {
     const entry = ctx.session && ctx.session.instructions && ctx.session.instructions.entry;
     if (entry && typeof entry.put === "function") {
-      await entry.put({ sessionID, key: "ospec-open-changes", value: text });
-    } else if (ctx.session && typeof ctx.session.synthetic === "function") {
+      const key = "ospec-open-changes";
+      if (!text && typeof entry.remove === "function") await entry.remove({ sessionID, key });
+      else await entry.put({ sessionID, key, value: text });
+    } else if (text && typeof ctx.session?.synthetic === "function") {
       await ctx.session.synthetic({ sessionID, text });
     }
+    return createHash("sha256").update(text).digest("hex");
   } catch {
     // The context is best-effort.
   }
+}
+
+// Only host events identify children. Never parse parent notifications as results.
+function childEvents(ctx, signal) {
+  const children = new Map(), retired = new Uint8Array(131072), cwd = ctx.location.directory;
+  const valid = id => typeof id === "string" && id.length <= 512 && /^\\S+$/.test(id);
+  function later(fn, ms) {
+    const timer = setTimeout(fn, ms);
+    timer.unref?.();
+    return timer;
+  }
+  // A fixed Bloom filter cannot forget an old delivery. A false positive
+  // skips observability, never authorizes a duplicate phase write.
+  function indices(id) {
+    const digest = createHash("sha256").update(id).digest();
+    return [0, 4, 8, 12].map(offset => digest.readUInt32LE(offset) & 1048575);
+  }
+  function snapshot() {
+    try {
+      if (cwd && existsSync(join(cwd, "openspec", "changes"))) {
+        return lastJson(runHook("subagent-stop", { cwd, opencode_snapshot: true }, { cwd }))?.change ?? null;
+      }
+    } catch { /* Without a binding only independent receipts are eligible. */ }
+    return null;
+  }
+  function drop(id, reason) {
+    const child = children.get(id);
+    if (!child) return;
+    children.delete(id);
+    for (const bit of indices(id)) retired[bit >>> 3] |= 1 << (bit & 7);
+    clearTimeout(child.lookup);
+    clearTimeout(child.expiry);
+    child.query?.abort();
+    if (reason) console.warn("[ospec] SubagentStop omitido:", id, reason);
+  }
+  signal.addEventListener("abort", () => {
+    for (const id of children.keys()) drop(id, "descarga del plugin");
+  });
+  function confirm(job, child) {
+    if (!child || job.kind !== "subagent" || job.sessionID !== child.parentID ||
+        job.agent !== child.agent || children.get(job.childSessionID) !== child) return;
+    if (["error", "cancelled"].includes(job.status)) return drop(job.childSessionID);
+    if (job.status !== "completed" || !child.done) return;
+    if (performance.now() >= child.deadline) return drop(job.childSessionID, "confirmación caducada");
+    drop(job.childSessionID);
+    const text = [...child.parts].sort(([a], [b]) => a - b).map(([, part]) => part).join("");
+    try {
+      runHook("subagent-stop", { cwd, session_id: child.parentID, agent_id: job.childSessionID,
+        opencode_change: child.change, agent_type: child.agent, last_assistant_message: text }, { cwd });
+    } catch { console.warn("[ospec] Falló SubagentStop:", job.childSessionID); }
+  }
+  async function recover(id, child) {
+    if (children.get(id) !== child) return;
+    console.warn("[ospec] SubagentStop pendiente de confirmación completed:", id);
+    // The client has experimental.job.list. A server plugin may not.
+    try {
+      const api = ctx.experimental?.job;
+      if (typeof api?.list !== "function") return;
+      child.query = new AbortController();
+      const jobs = await api.list({ kind: "subagent", sessionID: child.parentID }, { signal: child.query.signal });
+      const matches = jobs.filter(job => job?.childSessionID === id);
+      if (matches.length === 1) confirm(matches[0], child);
+    } catch { /* Still pending: a late event can confirm it. */ }
+  }
+  return ({ type, data } = {}) => {
+    if (!data || signal.aborted) return;
+    const { sessionID: id, parentID, agent, assistantMessageID, ordinal, text, info } = data;
+    if (type === "experimental.job.updated") return confirm(info, children.get(info?.childSessionID));
+    const child = children.get(id);
+    if (type === "session.created" && valid(id) && valid(parentID) && id !== parentID && valid(agent)) {
+      if (child || indices(id).every(bit => retired[bit >>> 3] & (1 << (bit & 7)))) return;
+      if (children.size >= 32) drop(children.keys().next().value, "límite de sesiones");
+      children.set(id, { parentID, agent, change: snapshot(), deadline: performance.now() + 3600000, expiry: later(() => drop(id, "sesión caducada"), 3600000) });
+    } else if (!child) return;
+    else if (type === "session.step.started") {
+      if (child.done || agent !== child.agent || !valid(assistantMessageID)) return drop(id, "paso ambiguo");
+      Object.assign(child, { assistantMessageID, parts: new Map(), size: 0 });
+    } else if (type === "session.text.ended") {
+      if (!child.parts || assistantMessageID !== child.assistantMessageID) return drop(id, "mensaje no identificado");
+      if (child.done || !Number.isSafeInteger(ordinal) || ordinal < 0 || typeof text !== "string" ||
+          child.parts.has(ordinal) || child.parts.size >= 256 || (child.size += text.length) > 262144) {
+        return drop(id, "mensaje ambiguo o demasiado grande");
+      }
+      child.parts.set(ordinal, text);
+    } else if (type === "session.execution.succeeded" && !child.done) {
+      if (performance.now() >= child.deadline) return drop(id, "sesión caducada");
+      if (!child.size) return drop(id, "sin mensaje final");
+      child.done = true;
+      child.deadline = performance.now() + 300000;
+      clearTimeout(child.expiry);
+      child.lookup = later(() => recover(id, child), 1000);
+      child.expiry = later(() => drop(id, "sin confirmación en cinco minutos"), 300000);
+    } else if (TURN_ENDS.has(type) && type !== "session.execution.succeeded") drop(id);
+  };
 }
 
 // v2 entrypoint: OpenCode 2.x calls setup(ctx); hooks and subscriptions are
@@ -449,13 +564,17 @@ async function setupOspecWorkflow(ctx) {
       event.result = redacted;
     }
   });
-  // E1.143: the root sessions whose open changes this process injected, by
-  // either path, and the sessions the prompt hook already looked at. Once per
-  // session and process: a session resumed in a new process gets the list
-  // again, and the keyed instructions entry replaces the previous one
-  // (verified live on 2.5.1).
-  const started = new Set();
-  const prompted = new Set();
+  // No resume event. Serialize writes per root, including a racing creation.
+  const started = new Map();
+  function refresh(id) {
+    const next = Promise.resolve(started.get(id)).then(previous => {
+      const text = sessionStart(directory, id);
+      if (text === null || createHash("sha256").update(text).digest("hex") === previous) return previous;
+      return injectContext(ctx, id, text);
+    });
+    started.set(id, next);
+    return next;
+  }
   const version = /^v?2[.](0|[1-9][0-9]*)[.][0-9]+$/.exec(ctx.app?.version);
   const legacyTurns = version && Number(version[1]) < 3;
   if (ctx.session && typeof ctx.session.hook === "function") {
@@ -484,37 +603,29 @@ async function setupOspecWorkflow(ctx) {
       const entry = ctx.session.instructions && ctx.session.instructions.entry;
       // Without instructions entries the context is a synthetic message, which
       // a resumed session would get twice: only session.created sends it.
-      if (typeof sessionID !== "string" || !sessionID || prompted.has(sessionID) || !entry || typeof entry.put !== "function") {
-        return;
-      }
-      prompted.add(sessionID);
-      if (!(await isRootSession(() => ctx.session.get({ sessionID }))) || started.has(sessionID)) {
-        return;
-      }
-      started.add(sessionID);
-      const context = sessionStart(directory, sessionID);
-      if (context) {
-        await injectContext(ctx, sessionID, context);
-      }
+      if (typeof sessionID === "string" && sessionID && typeof entry?.put === "function" &&
+          await isRootSession(() => ctx.session.get({ sessionID }), sessionID)) await refresh(sessionID);
     });
+    try {
+      await ctx.session.hook("compaction", input => {
+        const id = input?.sessionID;
+        if (typeof id !== "string" || !id) return;
+        try { runHook("pre-compact", { cwd: directory, session_id: id }, { cwd: directory }); }
+        catch { /* A missing trace must not interrupt compaction. */ }
+      });
+    } catch { /* Older hosts lack this hook. */ }
   }
   const controller = new AbortController();
+  const observe = childEvents(ctx, controller.signal);
   void (async () => {
     try {
       for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
+        if (event) observe(event);
         if (event && event.type === "session.created") {
           const data = event.data || {};
           const rootID = !data.parentID && typeof data.sessionID === "string" ? data.sessionID : "";
-          if (rootID && started.has(rootID)) {
-            continue;
-          }
-          if (rootID) {
-            started.add(rootID);
-          }
-          const context = sessionStart(directory, rootID);
-          if (context && rootID) {
-            await injectContext(ctx, rootID, context);
-          }
+          if (!rootID) sessionStart(directory);
+          else if (!started.has(rootID)) await refresh(rootID);
         }
         if (legacyTurns && TURN_ENDS.has(event?.type)) {
           await finishTurn(ctx, event.data?.sessionID);

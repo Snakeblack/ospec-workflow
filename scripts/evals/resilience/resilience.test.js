@@ -16,7 +16,7 @@ for (const host of new Set(compatibility.map(scenario => scenario.host))) {
   });
 }
 
-test("cada paquete recupera las interrupciones del corpus v1", () => {
+test("cada paquete recupera las interrupciones del corpus v2", () => {
   const report = score(rows);
   assert.deepEqual(report.failures, []);
   assert.equal(report.ok, true);

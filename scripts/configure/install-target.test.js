@@ -310,7 +310,7 @@ function writeSourceBinary(sourceDir) {
 
 function stageHooks(root) {
   fs.mkdirSync(path.join(root, "scripts/hooks"), { recursive: true });
-  for (const name of ["session-start", "stop", "pre-tool-use", "post-tool-use"]) {
+  for (const name of ["session-start", "stop", "pre-tool-use", "post-tool-use", "pre-compact", "subagent-stop"]) {
     fs.writeFileSync(path.join(root, "scripts/hooks", name + ".js"), "// fixture");
   }
 }

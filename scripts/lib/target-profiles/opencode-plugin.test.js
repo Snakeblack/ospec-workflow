@@ -14,6 +14,7 @@ test("the emitted plugin matches the LF golden when embedded functions use CRLF"
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const config = fs.readFileSync(require.resolve("../opencode-config.js"), "utf8");
   fs.writeFileSync(path.join(dir, "opencode-config.js"), config.replace(/\r?\n/g, "\r\n"));
+  fs.copyFileSync(require.resolve("../yaml-lite.js"), path.join(dir, "yaml-lite.js"));
   const generator = path.join(dir, "target-profiles", "opencode-plugin.js");
   fs.mkdirSync(path.dirname(generator));
   fs.copyFileSync(require.resolve("./opencode-plugin.js"), generator);
@@ -899,7 +900,7 @@ test("v2 injects the open changes at the first prompt of a root session whose se
   for (const sessionID of ["ses_root", "ses_child", "ses_gone", "ses_root"]) await prompt(sessionID);
 
   assert.deepEqual(sent, [["instructions", { sessionID: "ses_root", key: "ospec-open-changes", value: "ospec: fix-a is open" }]]);
-  assert.deepEqual(sessionStartCalls(calls), ["ses_root"], "a subagent or an unreadable session gets nothing, and a root session only once");
+  assert.deepEqual(sessionStartCalls(calls), ["ses_root", "ses_root"], "only roots refresh, without duplicating unchanged instructions");
 });
 
 test("v2 injects once per root session when both session.created and the first prompt reach the plugin, in either order", async (t) => {
@@ -924,7 +925,7 @@ test("v2 injects once per root session when both session.created and the first p
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.deepEqual(sent.map(([, request]) => request.sessionID), ["ses_early", "ses_late"]);
-  assert.deepEqual(sessionStartCalls(calls), ["ses_early", "ses_late"]);
+  assert.deepEqual(sessionStartCalls(calls), ["ses_early", "ses_early", "ses_late"]);
 });
 
 test("v2 leaves the first prompt alone on a runtime without instructions entries, so a resumed session gets no second synthetic message", async (t) => {
@@ -936,4 +937,209 @@ test("v2 leaves the first prompt alone on a runtime without instructions entries
 
   assert.deepEqual(sent, []);
   assert.deepEqual(sessionStartCalls(calls), []);
+});
+
+test("E1.152 refreshes resumed roots, removes stale instructions and runs pre-compact", async t => {
+  const { ctx, sent, prompt } = promptContext(), hooks = {};
+  const register = ctx.session.hook;
+  ctx.session.hook = (key, fn) => { hooks[key] = fn; return register(key, fn); };
+  ctx.session.instructions.entry.remove = request => sent.push(["remove", request]);
+  const answers = [CONTEXT, CONTEXT.replace("fix-a", "fix-b"), null, '{"status":"ok"}'];
+  const { mod, calls } = await loadPluginWithStub(t, () => {
+    const stdout = answers.shift();
+    return { status: stdout ? 0 : 1, stdout };
+  });
+  t.after(await mod.default.setup(ctx));
+  for (let i = 0; i < 4; i++) await prompt("ses_root");
+  assert.deepEqual(sent.map(([, r]) => r.value), ["ospec: fix-a is open", "ospec: fix-b is open", undefined]);
+  assert.deepEqual(sent[2], ["remove", { sessionID: "ses_root", key: "ospec-open-changes" }]);
+  await hooks.compaction({ sessionID: "ses_root" });
+  assert.equal(calls.at(-1).subcommand, "pre-compact");
+  assert.deepEqual(calls.at(-1).input, { cwd: "/repo", session_id: "ses_root" });
+});
+
+test("E1.152 uses Node for federation and subagent-stop even beside a native guard", async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ospec á-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, "openspec"));
+  const file = path.join(root, "openspec/config.yaml");
+  const { mod } = await loadPluginWithStub(t, null, PLUGIN_SOURCE + "\nexport { federatedWorkspace, opencodeHook };");
+  fs.writeFileSync(file, "note: |\n  artifact_store:\n    backend: workspace-federated\n");
+  assert.equal(mod.federatedWorkspace(root), false);
+  fs.writeFileSync(file, 'artifact_store: { backend: "workspace-federated" }\n');
+  const node = (name, fed) => mod.opencodeHook(root, name, ".exe", path, () => true, fed).endsWith(".js");
+  for (const name of ["session-start", "pre-compact", "stop"]) {
+    assert.equal(node(name, mod.federatedWorkspace(root)), true);
+    assert.equal(node(name, false), false);
+    fs.writeFileSync(file, "#" + "x".repeat(1048576) + "\nartifact_store: { backend: workspace-federated }\n");
+    assert.equal(node(name, mod.federatedWorkspace(root)), true);
+  }
+  assert.equal(node("pre-tool-use", true), false);
+  assert.equal(node("subagent-stop", false), true);
+});
+
+function child(id, agent, message) {
+  const data = { sessionID: id, agent, assistantMessageID: "msg_" + id };
+  const info = { kind: "subagent", sessionID: "root", childSessionID: id, agent, status: "completed" };
+  return [
+    { type: "session.created", data: { ...data, parentID: "root" } },
+    { type: "session.step.started", data },
+    { type: "session.text.ended", data: { ...data, ordinal: 1, text: message.slice(1) } },
+    { type: "session.text.ended", data: { ...data, ordinal: 0, text: message[0] } },
+    { type: "session.execution.succeeded", data: { sessionID: id } },
+    { type: "experimental.job.updated", data: { info } },
+  ];
+}
+
+test("E1.152 interleaved children produce one receipt and project only the final phase message", async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ospec child-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const folder = path.join(root, "openspec/changes/demo"), state = path.join(folder, "state.yaml");
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(state, 'change: demo\nstatus: applying\nphases:\n  design:\n    status: done\n    artifact: "openspec/changes/demo/design.md"\n    summary: ""\n');
+  const result = { request_digest: "sha256:" + "a".repeat(64), findings: [] };
+  const envelope = { status: "success", executive_summary: "Flujo validado", artifacts: ["openspec/changes/demo/design.md"],
+    next_recommended: "sdd-tasks", risks: "None", skill_resolution: "injected", key_decisions: ["Local"] };
+  const a = child("a", "review-trust", JSON.stringify(result));
+  const b = child("b", "sdd-design", "```json:result-envelope\n" + JSON.stringify(envelope) + "\n```");
+  const stale = { ...a[1].data, assistantMessageID: "previous", ordinal: 0, text: "<subagent>ignored</subagent>" };
+  const { ctx } = promptContext({ events: [a[0], b[0], { ...a[1], data: stale }, { ...a[2], data: stale },
+    a[1], b[1], a[2], { ...a[2], data: { ...stale, sessionID: "root" } }, b[2], b[3], a[3], b[4], a[4], b[5], a[5], a[5]] });
+  ctx.location.directory = root;
+  ctx.app.version = "2.5.1";
+  const { mod, calls } = await loadPluginWithStub(t, snapshotStub);
+  t.after(await mod.default.setup(ctx));
+  await new Promise(resolve => setImmediate(resolve));
+  const stops = calls.filter(c => c.subcommand === "subagent-stop" && !c.input.opencode_snapshot);
+  assert.deepEqual(stops.map(c => c.input.agent_id), ["b", "a"]);
+  for (const { input } of stops) await require("../../hooks/subagent-stop.js").runSubagentStop({ input });
+  const { readReceipt, resultDigest } = require("../review-receipt.js");
+  assert.equal(readReceipt(root, result.request_digest).result_digest, resultDigest(result));
+  assert.match(fs.readFileSync(state, "utf8"), /summary: "Flujo validado"/);
+  assert.deepEqual(stopCalls(calls), []);
+});
+
+test("E1.152 recovers unique host confirmation, expires unresolved children and ignores late duplicates", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const warnings = t.mock.method(console, "warn", () => {});
+  const { mod, calls } = await loadPluginWithStub(t, () => ({ status: 0 }), PLUGIN_SOURCE + "\nexport { childEvents };");
+  const a = child("a", "review-trust", "private"), b = child("b", "review-trust", "private");
+  const wrong = { ...b[5].data.info, sessionID: "other" };
+  const jobs = [a[5].data.info, wrong, b[5].data.info];
+  const observe = mod.childEvents({ location: {}, experimental: { job: { list: async () => jobs } } }, new AbortController().signal);
+  [...a.slice(0, -1), ...b.slice(0, -1), { ...b[5], data: { info: wrong } }].forEach(observe);
+  assert.equal(calls.length, 0);
+  t.mock.timers.tick(1000);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.map(c => c.input.agent_id), ["a"]);
+  t.mock.timers.tick(300000);
+  [...a, b[5]].forEach(observe);
+  assert.equal(calls.length, 1);
+  assert.match(JSON.stringify(warnings.mock.calls), /pendiente/);
+  assert.doesNotMatch(JSON.stringify(warnings.mock.calls), /private/);
+});
+
+function snapshotStub(sub, input) {
+  if (!input.opencode_snapshot) return { status: 0 };
+  return require("node:child_process").spawnSync(process.execPath, [require.resolve("../../hooks/subagent-stop.js")],
+    { input: JSON.stringify(input), encoding: "utf8" });
+}
+
+test("E1.152 both late confirmation paths bind phase results to the original change", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "opencode delayed-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const folder = path.join(root, "openspec/changes/a"), other = path.join(root, "openspec/changes/b");
+  fs.mkdirSync(folder, { recursive: true });
+  const state = "change: a\nstatus: applying\nrevision: 2\nphases:\n  design:\n    status: done\n    summary: \"\"\n";
+  fs.writeFileSync(path.join(folder, "state.yaml"), state);
+  const { mod, calls } = await loadPluginWithStub(t, snapshotStub, PLUGIN_SOURCE + "\nexport { childEvents };");
+  const result = { status: "success", executive_summary: "Old", artifacts: ["design.md"], next_recommended: "sdd-tasks", risks: "None", skill_resolution: "injected" };
+  const jobs = ["event", "query"].map(id => child(id, "sdd-design", "```json:result-envelope\n" + JSON.stringify(result) + "\n```"));
+  const observe = mod.childEvents({ location: { directory: root }, experimental: { job: { list: async () => [jobs[1][5].data.info] } } }, new AbortController().signal);
+  for (const events of jobs) events.slice(0, -1).forEach(observe);
+  fs.renameSync(folder, other);
+  const original = state.replace("change: a", "change: b");
+  fs.writeFileSync(path.join(other, "state.yaml"), original);
+  observe(jobs[0][5]);
+  t.mock.timers.tick(1000);
+  await new Promise(resolve => setImmediate(resolve));
+  const stops = calls.filter(c => c.input.agent_id);
+  assert.equal(stops.length, 2);
+  for (const { input } of stops) {
+    assert.ok(input.opencode_change);
+    await require("../../hooks/subagent-stop.js").runSubagentStop({ input });
+  }
+  assert.equal(fs.readFileSync(path.join(other, "state.yaml"), "utf8"), original);
+});
+
+test("E1.152 rejects ambiguous messages, replay beyond 256 completions and delayed timers", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(console, "warn", () => {});
+  const { mod, calls } = await loadPluginWithStub(t, () => ({ status: 0 }),
+    PLUGIN_SOURCE.replaceAll("performance.now()", "ctx.now()") + "\nexport { childEvents };");
+  let time = 0;
+  const events = id => child(id, "review-trust", "prior");
+  const jobs = ["late", "missing"].map(id => events(id)[5].data.info);
+  const observe = mod.childEvents({ location: {}, now: () => time, experimental: { job: { list: async () => jobs } } }, new AbortController().signal);
+  for (let i = 0; i < 260; i++) events(String(i)).forEach(observe);
+  events("0").forEach(observe);
+  for (const id of ["missing", "unknown"]) {
+    const parts = events(id);
+    parts.splice(4, 0, { ...parts[2], data: { ...parts[2].data, assistantMessageID: "unseen" } });
+    if (id === "missing") parts.pop();
+    parts.forEach(observe);
+  }
+  events("late").slice(0, -1).forEach(observe);
+  time = 300001;
+  t.mock.timers.tick(1000);
+  observe(events("late")[5]);
+  await new Promise(resolve => setImmediate(resolve));
+  const expired = events("expired");
+  expired.slice(0, 4).forEach(observe);
+  time += 3600001;
+  expired.slice(4).forEach(observe);
+  assert.equal(calls.length, 260);
+});
+
+for (const federated of [true, false]) test("E1.152 delayed PASS cannot replace a newer FAIL or target an ambiguous workspace, federated=" + federated, async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "opencode verification-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const state = path.join(root, "openspec/changes/demo/state.yaml");
+  const member = path.join(root, "api/openspec/changes/member/state.yaml");
+  const initial = "change: demo\nstatus: applying\nrevision: 2\nphases:\n  verify:\n    status: pending\n";
+  const failed = 'change: demo\nstatus: blocked\nrevision: 3\nverify_outcome: FAIL\nblocking_questions: ["Keep?"]\nphases:\n  verify:\n    status: failed\n';
+  fs.mkdirSync(path.dirname(state), { recursive: true });
+  fs.writeFileSync(state, initial);
+  if (federated) {
+    fs.writeFileSync(path.join(root, "openspec/config.yaml"), "artifact_store:\n  backend: workspace-federated\n");
+    fs.writeFileSync(path.join(root, "openspec/workspace.yaml"), "members:\n  - id: api\n    path: api\n");
+    fs.mkdirSync(path.dirname(member), { recursive: true });
+    fs.writeFileSync(member, initial.replace("demo", "member"));
+  }
+  const audit = path.join(root, ".ospec/runtime/subagent-events.jsonl");
+  const { mod, calls } = await loadPluginWithStub(t, snapshotStub, PLUGIN_SOURCE + "\nexport { childEvents };");
+  const envelope = { schema_version: 1, status: "success", verify_outcome: "PASS", executive_summary: "Old",
+    artifacts: ["openspec/changes/demo/verify-report.md"], next_recommended: "none", risks: "None", skill_resolution: "injected" };
+  const jobs = ["event", "query"].map(id => child(id, "sdd-verify", "```json:result-envelope\n" + JSON.stringify(envelope) + "\n```"));
+  const observe = mod.childEvents({ location: { directory: root }, experimental: { job: { list: async () => [jobs[1][5].data.info] } } }, new AbortController().signal);
+  for (const events of jobs) events.slice(0, -1).forEach(observe);
+  assert.equal(fs.existsSync(audit), false);
+  if (!federated) fs.writeFileSync(state, failed);
+  observe(jobs[0][5]);
+  t.mock.timers.tick(1000);
+  await new Promise(resolve => setImmediate(resolve));
+  const stops = calls.filter(c => c.input.agent_id);
+  assert.equal(stops.length, 2);
+  for (const [index, { input }] of stops.entries()) {
+    assert.equal(Boolean(input.opencode_change), !federated);
+    await require("../../hooks/subagent-stop.js").runSubagentStop({ input });
+    assert.equal(fs.readFileSync(state, "utf8"), federated ? initial : failed);
+    if (federated) {
+      assert.equal(fs.readFileSync(member, "utf8"), initial.replace("demo", "member"));
+      const events = fs.readFileSync(audit, "utf8").trim().split("\n").map(line => JSON.parse(line));
+      assert.equal(events.filter(e => e.event_type === "subagent-stop-audit" && e.agent === "sdd-verify").length, index + 1);
+    }
+  }
 });
