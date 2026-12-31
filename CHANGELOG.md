@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.245.0] - 2026-12-31
+
 ### Added
-- Coordinar revisiones en paralelo y fin de turno en OpenCode 2.3+ (opencode-background-subagents)
+- En OpenCode 2.3 y posteriores, el orquestador de SDD pide en paralelo las revisiones independientes y espera todos sus resultados antes de consolidar los hallazgos (opencode-background-subagents).
+- El contador de turnos y el aviso de continuación esperan a que la sesión principal confirme que no quedan subagentes trabajando. Sin una señal fiable, incluso tras un error o una interrupción, se omiten ambos.
+
+**Verificación directa**: `node scripts/check.js` (6008 tests pasando, 0 fallos y 11 omitidos). Revisión de confianza y corrección aprobadas. Pruebas en Linux con OpenCode 2.5.1 y 2.7.0 y respuestas locales simuladas.
 
 ## [2.244.0] - 2026-12-31
 
