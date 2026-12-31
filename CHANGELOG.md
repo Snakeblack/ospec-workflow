@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.248.0] - 2026-12-31
+
 ### Added
-- Exigir una comparación verificable antes de recomendar opciones técnicas en IDD (idd-decision-quality)
+- IDD exige comparar alternativas técnicas antes de presentarlas o elegirlas en automático. Cada propuesta incluye criterios comunes, costes, fuentes, observaciones y límites. Cambiar la recomendación exige explicar el cambio y aportar una observación nueva (idd-decision-quality).
+- Al registrar opciones, usa `--compare` por pregunta. Para dos alternativas técnicas debes explicar por qué no cabe otra vía. Las preferencias simples y los permisos tienen un formato breve. Las preguntas antiguas pendientes se actualizan antes de delegar su respuesta.
+
+**Verificación directa**: `node scripts/check.js` (6023 tests pasando, 0 fallos y 11 omitidos). Comprobación en un repositorio temporal con la decisión de recuperación de subagentes de E1.152.
 
 ## [2.247.0] - 2026-12-31
 
