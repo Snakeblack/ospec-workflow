@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.245.0, 2026-12-31.
+> **Versión de referencia:** v2.246.0, 2026-12-31.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,7 +115,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · [**E1.150 · Subagentes en segundo plano de OpenCode**](#e1150--opencode-background-subagents). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · [**E1.152 · Eventos de OpenCode**](#e1152--opencode-event-parity). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 **PR8 resuelta el 2026-12-30.** La revisión mantuvo las pruebas de navegador en serie y la suite del CLI dividida por áreas. Se conservan las variantes de resolución de rutas de cada instalador y los módulos [congelados por el inventario del kernel](../analysis/2026-10-05-inventario-cableado-kernel.md). Las garantías de revisión siguen en [E1.52](#e152--review-frozen-tree) y la compatibilidad con linajes antiguos en E5.7.
 
@@ -134,8 +134,6 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 | Ficha | Prioridad | Etiquetas | OpenCode 2 · Reactivado el 30 de diciembre |
 | --- | --- | --- | --- |
-| [E1.150](#e1150--opencode-background-subagents) | P2 | `OpenCode` `delegación` | Permitir revisiones en segundo plano y coordinar el aviso de fin de turno. |
-| [E1.151](#e1151--opencode-uninstall-router) | P2 | `OpenCode` `instalación` | Gestionar el bloque de enrutamiento y desinstalar desde el manifiesto. |
 | [E1.152](#e1152--opencode-event-parity) | P2 | `OpenCode` `eventos` | Equiparar reanudación, recibos y eventos con Claude donde lo permita el host. |
 | [E1.153](#e1153--opencode-windows-e2e) | P2 | `OpenCode` `CI` `Windows` | Probar instalación y carga reales en Linux y Windows sin inferencia. |
 
@@ -389,6 +387,8 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 | `done` | **E1.143** | `opencode-session-start-race` (en OpenCode 2.x, el plugin registra el hook `prompt` de `ctx.session` y, en el primer prompt de cada sesión raíz que ni ese hook ni `session.created` iniciaron en el proceso, corre `session-start` con su `session_id` e inyecta los cambios abiertos como la entrada `ospec-open-changes`; un subagente, una sesión ilegible o un runtime sin entradas de instrucciones no reciben nada por ese camino, y `session.created` ya no repite una sesión iniciada; una sesión reanudada en un proceso nuevo recibe la lista otra vez y la entrada con la misma clave sustituye a la anterior; `validate-opencode.js` exige el hook; verificado en vivo en 2.5.1 con `opencode run --standalone` en frío y al reanudar, sin verificar en vivo en Windows; de la auditoría de paridad, hallazgo O-1) | bugfix |
 | `done` | **E1.144** | `opencode-agent-permissions-v2` (permisos por agente, acceso del orquestador al CLI y nombres de herramientas de OpenCode 2, verificados en Linux con 2.6.4 y con pruebas portables para Windows) | bugfix |
 | `done` | **E1.147** | `opencode-config-safe-write` (copia privada, edición atómica de JSON y JSONC y propiedad por servidor MCP) | bugfix |
+| `done` | **E1.150** | `opencode-background-subagents` (revisiones en segundo plano y fin de turno) | feature |
+| `done` | **E1.151** | `opencode-uninstall-router` (router global y desinstalación por manifiesto) | feature |
 | `done` | **E1.149** | `opencode-doctor` (versión de la CLI, copias, conflictos de skills y denegación del guard) | feature |
 | `done` | **E1.148** | `opencode-auto-windows` (arranque de la CLI de npm y verificación de cada guard de OpenCode) | bugfix |
 | `done` | **E1.146** | `opencode-hook-fallback` (hooks locales con Node, sonda de auto y empaquetado ARM64 para Linux y Windows) | bugfix |
@@ -2653,24 +2653,9 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.151 — `opencode-uninstall-router`
 
-- **Origen:** O-15:
-  - `ospec router` solo gestiona el router de Claude (`scripts/ospec.js:19-20` y `:230-232`);
-  - en OpenCode el bloque de `AGENTS.md` solo lo escribe el instalador;
-  - no hay desinstalación;
-  - el mensaje final pide reiniciar OpenCode (`scripts/configure/install-output.js:183`), cuando en 2.x el plugin puede vivir en el servicio de fondo;
-  - la guía de instalación describe lo que se instalaba antes (`docs/plugin-installation.md:417-420`).
-- **Alcance:**
-  - `ospec router install|off|remove|status` también para el bloque de OpenCode.
-  - Una desinstalación que quita, a partir del manifiesto, los ficheros de ospec, su bloque de `AGENTS.md` y sus MCP, y deja lo del usuario.
-  - Un mensaje final con la forma de recargar OpenCode 2.x.
-  - La guía al día.
-- **Hechos abiertos:**
-  - Cómo se invoca la desinstalación: un script `uninstall:opencode` o `ospec uninstall --target opencode`.
-  - Qué orden recarga el plugin en 2.x (`opencode reload` u `opencode service restart`), que se verifica en vivo.
-- **Hecho cuando:**
-  - Instalar y después desinstalar deja la configuración del usuario como estaba, salvo la copia.
-  - `ospec router status --target opencode` informa del bloque.
-  - La guía coincide con el árbol instalado.
+- **Origen:** O-15. Solo el instalador gestionaba el bloque global.
+- **Decisión:** `ospec router install|off|remove|status --target opencode` conserva el texto ajeno. Desde fuentes, `npm run uninstall:opencode` contrasta el manifiesto con el recibo externo y conserva los archivos y servidores MCP modificados.
+- **Recarga:** en Linux con OpenCode 2.5.1 y 2.7.0 el marcador de versión confirmó la recarga del plugin con `opencode reload` y con `opencode service restart`.
 - **Depende de:** E1.150.
 
 ### E1.152 — `opencode-event-parity`

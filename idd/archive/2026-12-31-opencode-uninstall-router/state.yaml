@@ -1,0 +1,1703 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-uninstall-router",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "E1.151 opencode-uninstall-router, únicamente el alcance de docs/roadmaps/harness-evolution.md, en auto. Preferir npm run uninstall:opencode desde fuentes si simplifica el alcance, respetar gates. Sesión principal ya verificó en vivo en Linux aislado OpenCode 2.5.1 y 2.7.0: opencode reload recarga el plugin en servicio, opencode service restart también, por marcador de versión. Router --target opencode global y desinstalación conservadora por manifiesto con pruebas sintéticas de ida y vuelta incluso Windows, CRLF, MCP y texto ajenos, rutas no seguras, archivos modificados, compatibilidad de instalaciones anteriores. Nunca tocar instalación real del usuario. Registrar riesgo security y migración cuando corresponda, actualizar guía y roadmap, intentar 400 líneas revisables incluidas pruebas y change.md sin debilitar garantías. Usar un perfil limpio sin depender de configuración personal.",
+    "requested_at": "2026-12-31T00:54:10.984Z",
+    "kind": "feature",
+    "summary": "Gestionar el router global de OpenCode y desinstalar desde fuentes por manifiesto",
+    "acceptance": "Los cuatro subcomandos de router con --target opencode gestionan el bloque global. Instalar y desinstalar conserva la configuración y el texto ajenos. El instalador y la guía explican la recarga en 2.x."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "Router --target opencode global"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "question": "¿Qué hacer si AGENTS.md contiene dos bloques de router o marcadores incompletos?"
+      },
+      {
+        "category": "persistence",
+        "question": "¿Debe router off seguir desactivado tras repetir setup:opencode?"
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "request",
+          "text": "opencode reload recarga el plugin en servicio"
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Cómo tratar un manifiesto anterior sin huellas de los archivos al desinstalar?"
+      }
+    ],
+    "components": [
+      "cli",
+      "generator"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/plugin-installation.md",
+      "docs/roadmaps/harness-evolution.md",
+      "openspec/specs/install/spec.md",
+      "package.json",
+      "scripts/configure/install-global-opencode.js",
+      "scripts/configure/install-global-opencode.test.js",
+      "scripts/configure/install-target.js",
+      "scripts/configure/shared-dir.test.js",
+      "scripts/configure/uninstall-global-opencode.js",
+      "scripts/lib/opencode-router.js",
+      "scripts/ospec.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "Ofrecer npm run uninstall:opencode desde fuentes para no borrar el propio ejecutable en uso en Windows.",
+      "Vincular las huellas del manifiesto al recibo local de OpenCode fuera del destino. Conservar la copia original para restaurar ajustes intactos."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1993
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1993
+    },
+    {
+      "id": "public-contract",
+      "reason": "public contract: touches scripts/ospec.js (matches scripts/ospec.js)",
+      "source": "declaration",
+      "recorded_turn": 1993
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 1993
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "components cli, generator: ADR 0001, 0003, 0010, 0017, 0019 and quality scenario deterministic-resume, offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 1993
+    },
+    {
+      "id": "persistent-data",
+      "reason": "El manifiesto global de OpenCode incorpora datos de propiedad para la baja y debe admitir instalaciones anteriores sin ellos.",
+      "source": "declaration",
+      "recorded_turn": 1993
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El bloque procede de las instrucciones generadas por el target OpenCode."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "El CLI comprueba marcadores, estado y propiedad. Las pruebas invocan el CLI instalado."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "La gestión del bloque viaja en scripts/lib y solo usa Node y módulos locales."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No varía la resolución de modelos ni el vocabulario de OpenCode."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Ni la baja ni el router escriben los perfiles personales."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "none",
+      "reason": "Los cambios se limitan a la instalación global y no intervienen en el estado ni el siguiente paso de IDD."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Solo se consultan los archivos locales y el recibo de la instalación."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Se conserva la generación común y se usa el contenido de OpenCode ya renderizado."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "Las pruebas de E1.151 en install-global-opencode.test.js invocan los cuatro subcomandos de router con el CLI generado y comprueban su salida JSON y AGENTS.md. No cambia ninguna skill.",
+      "recorded_at": "2026-12-31T01:00:50.969Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff de ospec.js solo añade el despacho y la salida de router. next, check, close, los hooks y las skills quedan intactos. Las pruebas usan el sistema de archivos local, perfil vacío y dependencias simuladas, sin consultar red ni memoria.",
+      "recorded_at": "2026-12-31T01:00:51.525Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-17"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-21"
+      ]
+    },
+    {
+      "id": "contract-spec-and-test",
+      "signal": "public-contract",
+      "status": "satisfied",
+      "evidence": [
+        "ev-18"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-20"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-19"
+      ]
+    },
+    {
+      "id": "migration-compat-and-test",
+      "signal": "persistent-data",
+      "status": "satisfied",
+      "evidence": [
+        "ev-16"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Qué hacer si AGENTS.md contiene dos bloques de router o marcadores incompletos?",
+          "options": [
+            {
+              "label": "Rechazar la escritura",
+              "why": "evita elegir un bloque y perder texto ajeno."
+            },
+            {
+              "label": "Omitir AGENTS.md con aviso",
+              "why": "permite continuar con los demás archivos."
+            }
+          ]
+        },
+        {
+          "question": "¿Debe router off seguir desactivado tras repetir setup:opencode?",
+          "options": [
+            {
+              "label": "Sí, hasta router install o remove",
+              "why": "conserva la preferencia y distingue off de remove."
+            },
+            {
+              "label": "Solo hasta el próximo setup",
+              "why": "simplifica el estado persistido."
+            }
+          ]
+        },
+        {
+          "question": "¿Cómo tratar un manifiesto anterior sin huellas de los archivos al desinstalar?",
+          "options": [
+            {
+              "label": "Detener la baja sin escribir y avisar",
+              "why": "preserva los archivos que pudieron modificarse y permite actualizar primero."
+            },
+            {
+              "label": "Retirar solo elementos con huellas verificables",
+              "why": "permite una baja parcial con aviso de los restos."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1993,
+      "recommendations": [
+        {
+          "question": "¿Qué hacer si AGENTS.md contiene dos bloques de router o marcadores incompletos?",
+          "answer": "Rechazar la escritura: evita elegir un bloque y perder texto ajeno."
+        },
+        {
+          "question": "¿Debe router off seguir desactivado tras repetir setup:opencode?",
+          "answer": "Sí, hasta router install o remove: conserva la preferencia y distingue off de remove."
+        },
+        {
+          "question": "¿Cómo tratar un manifiesto anterior sin huellas de los archivos al desinstalar?",
+          "answer": "Detener la baja sin escribir y avisar: preserva los archivos que pudieron modificarse y permite actualizar primero."
+        }
+      ],
+      "answer": "¿Qué hacer si AGENTS.md contiene dos bloques de router o marcadores incompletos? → Rechazar la escritura: evita elegir un bloque y perder texto ajeno.\n¿Debe router off seguir desactivado tras repetir setup:opencode? → Sí, hasta router install o remove: conserva la preferencia y distingue off de remove.\n¿Cómo tratar un manifiesto anterior sin huellas de los archivos al desinstalar? → Detener la baja sin escribir y avisar: preserva los archivos que pudieron modificarse y permite actualizar primero.",
+      "source": "delegated",
+      "run": "auto-20261231-005312",
+      "resolved_at": "2026-12-31T00:54:26.019Z",
+      "resolved_turn": 1995
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-31T01:00:20.815Z",
+      "detail": {
+        "run": "run-1",
+        "tree": "sha256:b34ebf68cc3233bc33923eda3b1d3f178af97d6252d79fbfeaf116b57bd3be90",
+        "plan": "La baja exige huellas y recibo. Un manifiesto anterior queda intacto hasta actualizar desde fuentes. Guardar antes los cambios propios y conservar las copias originales."
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-31T01:02:07.604Z",
+      "detail": {
+        "run": "run-2",
+        "tree": "sha256:dd2f521e711fa9156bac5778c5fd26aac44e54d239dc09bc38c5ae5e552c3544",
+        "plan": "La baja exige huellas y recibo. Un manifiesto anterior queda intacto hasta actualizar desde fuentes. Guardar antes los cambios propios y conservar las copias originales."
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T01:04:09.329Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:cbc4fa4ae345771662f959469fa847a6ac48366f61fafec606c957fef8b47653",
+        "fitness": [
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-31T01:04:38.504Z",
+      "detail": {
+        "run": "run-11",
+        "tree": "sha256:cd047a5b1c3d56afa11aacced789a6b72a5db8ec9716424dd987d2546de3d303",
+        "plan": "La baja exige huellas y recibo. Un manifiesto anterior queda intacto hasta actualizar desde fuentes. Guardar antes los cambios propios y conservar las copias originales."
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "detail": {
+        "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+        "runs": [
+          "run-12"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "detail": {
+        "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+        "check": "ev-5",
+        "documents": [
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/install-global-opencode.test.js",
+          "scripts/configure/shared-dir.test.js",
+          "scripts/lib/k1-scope-guard.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+        "fitness": [
+          "run-13",
+          "run-14",
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19"
+        ]
+      }
+    },
+    {
+      "id": "ev-8",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-31T01:12:52.370Z",
+      "detail": {
+        "run": "run-20",
+        "tree": "sha256:43c84b4007deb029efed632fd4fddfb68a556e68c5470ac0a26673aba7488518",
+        "plan": "La baja exige huellas y recibo. Un manifiesto anterior queda intacto hasta actualizar desde fuentes. Guardar antes los cambios propios y conservar las copias originales."
+      }
+    },
+    {
+      "id": "ev-9",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "detail": {
+        "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+        "runs": [
+          "run-21"
+        ]
+      }
+    },
+    {
+      "id": "ev-10",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "detail": {
+        "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+        "check": "ev-9",
+        "documents": [
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/install-global-opencode.test.js",
+          "scripts/configure/shared-dir.test.js",
+          "scripts/lib/k1-scope-guard.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-11",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+        "fitness": [
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26",
+          "run-27",
+          "run-28"
+        ]
+      }
+    },
+    {
+      "id": "ev-12",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-31T01:17:24.767Z",
+      "detail": {
+        "run": "run-29",
+        "tree": "sha256:f5e1e54d220277e958d988490d1125a456f191754ca16dd2de749232af05093b",
+        "plan": "La baja exige huellas y recibo. Un manifiesto anterior queda intacto hasta actualizar desde fuentes. Guardar antes los cambios propios y conservar las copias originales."
+      }
+    },
+    {
+      "id": "ev-13",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "detail": {
+        "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+        "runs": [
+          "run-30"
+        ]
+      }
+    },
+    {
+      "id": "ev-14",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "detail": {
+        "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+        "check": "ev-13",
+        "documents": [
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/install-global-opencode.test.js",
+          "scripts/configure/shared-dir.test.js",
+          "scripts/lib/k1-scope-guard.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-15",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+        "fitness": [
+          "run-31",
+          "run-32",
+          "run-33",
+          "run-34",
+          "run-35",
+          "run-36",
+          "run-37"
+        ]
+      }
+    },
+    {
+      "id": "ev-16",
+      "kind": "migration-test",
+      "obligation": "migration-compat-and-test",
+      "recorded_at": "2026-12-31T01:24:52.210Z",
+      "detail": {
+        "run": "run-38",
+        "tree": "sha256:b1baf3c7065834a2406ee51b96b84ecff8513b570cc3abe6663e43d84f473583",
+        "plan": "La baja exige huellas y recibo. Un manifiesto anterior queda intacto hasta actualizar desde fuentes. Guardar antes los cambios propios y conservar las copias originales."
+      }
+    },
+    {
+      "id": "ev-17",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "detail": {
+        "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+        "runs": [
+          "run-39"
+        ]
+      }
+    },
+    {
+      "id": "ev-18",
+      "kind": "contract-spec-and-test",
+      "obligation": "contract-spec-and-test",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "detail": {
+        "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+        "check": "ev-17",
+        "documents": [
+          "openspec/specs/install/spec.md"
+        ],
+        "tests": [
+          "scripts/configure/install-global-opencode.test.js",
+          "scripts/configure/shared-dir.test.js",
+          "scripts/lib/k1-scope-guard.test.js"
+        ]
+      }
+    },
+    {
+      "id": "ev-19",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0010 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+        "fitness": [
+          "run-40",
+          "run-41",
+          "run-42",
+          "run-43",
+          "run-44",
+          "run-45",
+          "run-46"
+        ]
+      }
+    },
+    {
+      "id": "ev-20",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-31T01:27:56.882Z",
+      "detail": {
+        "lineage_id": "sha256:806d250cbf7326d81ac95951ac9951768eb38f211ba2072b7b47de07ee1209d7",
+        "candidate_id": "sha256:80c7493cedddc75464f414e4ed4d80fb04791bac59c38edd08d38af7fc9d7527",
+        "candidate_tree": "d3802104df908674f5abe5de14bebff52e1b3fb2",
+        "findings_digest": "sha256:5513f6d8f2209244fba6fd893aa120ef46207c9cb06e12c376f9ede45a58212b",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-21",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-31T01:29:06.824Z"
+    }
+  ],
+  "base": "facbb7e5825599a1919b99c8c3a3db570f64d462",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:276de43d723a4536f51b4dc3ed992b9b5c03f9ca2347880af485d5787d7da614",
+      "tree": "sha256:b34ebf68cc3233bc33923eda3b1d3f178af97d6252d79fbfeaf116b57bd3be90",
+      "recorded_at": "2026-12-31T01:00:20.815Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-2",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js scripts/configure/shared-dir.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e01d955ea78e42b8ebebb4aa4d7a5d468df3788e24f8004a2826e0752b6ef9c6",
+      "tree": "sha256:dd2f521e711fa9156bac5778c5fd26aac44e54d239dc09bc38c5ae5e552c3544",
+      "recorded_at": "2026-12-31T01:02:07.604Z",
+      "tests": 45,
+      "tests_passed": 45,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-3",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 1,
+      "output_sha256": "sha256:ef8d81573f1bcb5caf9f4d6b8efe8b9d8afb48c47dee5d7c4a325518b24395af",
+      "tree": "sha256:cbc4fa4ae345771662f959469fa847a6ac48366f61fafec606c957fef8b47653",
+      "recorded_at": "2026-12-31T01:04:09.329Z",
+      "tests": 5376,
+      "tests_passed": 5370,
+      "tests_skipped": 4
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:aff33a5cadccb55a7ddb0f09104ed47a53921e5c416469a50e6f2b95f57be569",
+      "tree": "sha256:cbc4fa4ae345771662f959469fa847a6ac48366f61fafec606c957fef8b47653",
+      "recorded_at": "2026-12-31T01:04:09.329Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:cbc4fa4ae345771662f959469fa847a6ac48366f61fafec606c957fef8b47653",
+      "recorded_at": "2026-12-31T01:04:09.329Z"
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b050e209413af7af1fc705818b0cb2757e16b13aa019e18dbcb75bed8afb2a74",
+      "tree": "sha256:cbc4fa4ae345771662f959469fa847a6ac48366f61fafec606c957fef8b47653",
+      "recorded_at": "2026-12-31T01:04:09.329Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:43a17c2a1a29d8e74d0588c3b56208c40675fad21455bd239b1ef89f1c39a3c6",
+      "tree": "sha256:cbc4fa4ae345771662f959469fa847a6ac48366f61fafec606c957fef8b47653",
+      "recorded_at": "2026-12-31T01:04:09.329Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:77a30d39fb165b13bcfcb43386b2cf3b7983752b54a3875cbfaee06cadf91e51",
+      "tree": "sha256:cbc4fa4ae345771662f959469fa847a6ac48366f61fafec606c957fef8b47653",
+      "recorded_at": "2026-12-31T01:04:09.329Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a84234a2ec603859d7333e0acf6d5a1298809a4a7904196d6c2f5929e1b32eea",
+      "tree": "sha256:cbc4fa4ae345771662f959469fa847a6ac48366f61fafec606c957fef8b47653",
+      "recorded_at": "2026-12-31T01:04:09.329Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9f276a181403fd0a281e9c0b315b62fc1658174256aa74bab6e95107c1b1ae90",
+      "tree": "sha256:cbc4fa4ae345771662f959469fa847a6ac48366f61fafec606c957fef8b47653",
+      "recorded_at": "2026-12-31T01:04:09.329Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-11",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js scripts/configure/shared-dir.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e0e981dad746a44b583164c07a1497d3a3915b4bd5cc4d9b83f63cae1d61d92a",
+      "tree": "sha256:cd047a5b1c3d56afa11aacced789a6b72a5db8ec9716424dd987d2546de3d303",
+      "recorded_at": "2026-12-31T01:04:38.504Z",
+      "tests": 45,
+      "tests_passed": 45,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e0f928680ddd06d9e6c1f43a5b0f250cf434cf2d4d028b6e4f523e6327c6ccc6",
+      "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "tests": 6022,
+      "tests_passed": 6011,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:bd41069c88570e5562d1953f1fa81882a7697e8833a3e29a5ac8b95ea46b5296",
+      "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+      "recorded_at": "2026-12-31T01:06:34.017Z"
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c0cf0a120f02f64bb3291f880b8d3a3a84a3e1cab111c5aa8a09245451cb085c",
+      "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:12396771f5e323140d9d3e4838b057ec88f6d54f40a1f202f8756ce909699629",
+      "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fbbe591da47cc31ca2a2101422f27a00389b231d8e705216fee1fbe7901163e3",
+      "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:16a82854be94d2d0a6e6bf46c0e9391b76ebff325ef9432bdb34695281f78bfc",
+      "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:031358bad4871a392948127ee94b5163fd2221a7e0179a9f0a92039ee63186c6",
+      "tree": "sha256:7f9481f54ef025bccbda042c0dfc477405e73108c258856f5dc31e420c892bc3",
+      "recorded_at": "2026-12-31T01:06:34.017Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-20",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js scripts/configure/shared-dir.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d745bd887a7d0f83dfee44de3a6a415806f45b4b95212fd5844adc9a208c81fc",
+      "tree": "sha256:43c84b4007deb029efed632fd4fddfb68a556e68c5470ac0a26673aba7488518",
+      "recorded_at": "2026-12-31T01:12:52.370Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:5165668daa66bfb55ecc9c38a440a95db104e65d4b5854974b953413f3a76768",
+      "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "tests": 6023,
+      "tests_passed": 6012,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d1a91b3903e766474b037934d7f741197c523205838f5e6fb25bfc4ac983064c",
+      "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+      "recorded_at": "2026-12-31T01:14:45.620Z"
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:d053d80f8587dcdc01ef3dc1d4eff3eefe9261dbc0aa3161f85f6a1a1e7ee160",
+      "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:54253a6cc9fa65a11c7a1b531f8408c25ddb942d96a764ba38325e280856de7f",
+      "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:b62f06251218a6714f06c7471cf36c3b0d1e54e4f84d5b71d405f56d2341b47c",
+      "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-27",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3776d2a2824abcc00b777d592e3321d09d720a656f287a881d0cbda21f141d0f",
+      "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-28",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9a07fe5a827acd2b7fe982aa61e56e5b6c94f0c660bd60637c24abaf6cac40fe",
+      "tree": "sha256:c0a747c5e291f2c81bb18b5f49e5a4181a5e905a2c79399669a515550a3012fc",
+      "recorded_at": "2026-12-31T01:14:45.620Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-29",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js scripts/configure/shared-dir.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:907fda842d3bc4a6a4e5234cd2e29bc9ee09d9b693ea2fa48f16b2c429b16e69",
+      "tree": "sha256:f5e1e54d220277e958d988490d1125a456f191754ca16dd2de749232af05093b",
+      "recorded_at": "2026-12-31T01:17:24.767Z",
+      "tests": 46,
+      "tests_passed": 46,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-30",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0564c81f1955b0f8b8cc603817771946c486f474a9e4e67d99c241d8d8def192",
+      "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "tests": 6023,
+      "tests_passed": 6012,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-31",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6500a12891ded03be023a2c8c1db4839dc623791367749842562e4f6509aca55",
+      "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-32",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+      "recorded_at": "2026-12-31T01:19:17.381Z"
+    },
+    {
+      "id": "run-33",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:34e921ceab482924867fbf0c9c217f0bbeaa0cc9bdbb915b1da95f5d7a912eb5",
+      "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-34",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:315ee0deeb5d7b4b71a3ff97bb2a73b8448046fc1b98955a7739d86f05e83904",
+      "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-35",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e4d05fae64af6bf36844f99f79dfa9f1c1d0d9b24068a8de37e7a5f59223230f",
+      "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-36",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:06d6dcd70d4b4ae4c402ef546eed073e0dcc6a74d045ff2d6f2884ec6c700b68",
+      "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-37",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0379341ffa42563de8eaed4db4a5c3073c3cedd949df7a883ec5eee8853f696e",
+      "tree": "sha256:25201a6238f5f3bf1ecf38d26b565122dcb5872a040831cc7f3b7ac0fa3a4a03",
+      "recorded_at": "2026-12-31T01:19:17.381Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-38",
+      "purpose": "migration-test",
+      "command": "node --test scripts/configure/install-global-opencode.test.js scripts/configure/opencode-discovery.test.js scripts/configure/shared-dir.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9f85e2ef206d1fabdcdea460d37c48e2db733f496e9a3bb80cf1186ade304463",
+      "tree": "sha256:b1baf3c7065834a2406ee51b96b84ecff8513b570cc3abe6663e43d84f473583",
+      "recorded_at": "2026-12-31T01:24:52.210Z",
+      "tests": 48,
+      "tests_passed": 48,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-39",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3d4dbd8430b57823763a4364a8536a11792d025d0c4fc7ad431d62b8c9b6c60f",
+      "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "tests": 6025,
+      "tests_passed": 6014,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-40",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:ba3751dcb98b7746fed769f330fc46830395a7c338adc29fa44b5575af82665d",
+      "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-41",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+      "recorded_at": "2026-12-31T01:26:44.948Z"
+    },
+    {
+      "id": "run-42",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c92cdcc35d8f91a416fd2dbd0db4ef374c459e0d9bd43347d4f8cd5edb19df8d",
+      "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-43",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cb9ec638d9e57f971cdfeef41fda4bead012bde41cdaea716ee548482dc7377f",
+      "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-44",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9e2f5384719f7dcd8adcab193b16004c460a95958ae0772d43ce52030d9dc66b",
+      "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-45",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:42633c7f2235ee24b2a13e3ee73df44c4172ed1b488c595235368dc345fc41b4",
+      "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-46",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:68436969c1c906b9fdebae1e5e4ed01747ca22efe7896ce0383f9dc78c932cb5",
+      "tree": "sha256:c44c628ec100aac790974d0dfa25f88de922b23b7f2afe18d7a768300b8148d2",
+      "recorded_at": "2026-12-31T01:26:44.948Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:b02664b777201c1af84184382447696d63e7e6293416e2a0ea0a54223a669e6d",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 7,
+      "status": "escalated",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "99b02fad0e0b2d5ef7f45a43e0f2ee250d6931b7",
+          "candidate_tree": "23c7944c84ddd443f16ea9797eb8b4111b31b0c3",
+          "paths": [
+            "docs/plugin-installation.md",
+            "docs/roadmaps/harness-evolution.md",
+            "openspec/specs/install/spec.md",
+            "package.json",
+            "scripts/configure/install-global-opencode.js",
+            "scripts/configure/install-global-opencode.test.js",
+            "scripts/configure/install-target.js",
+            "scripts/configure/shared-dir.test.js",
+            "scripts/configure/uninstall-global-opencode.js",
+            "scripts/lib/k1-scope-guard.test.js",
+            "scripts/lib/opencode-router.js",
+            "scripts/ospec.js"
+          ],
+          "diff_hash": "sha256:bdfbeb35eacc33ea80125c545ee97f4508c65a8754e496801e0b7208dac23427",
+          "paths_digest": "sha256:51c2f23b70fd934e453199a0dd4571f5ffbda143f61c9f89e44453003d43bead",
+          "authored_lines": 344,
+          "original_changed_lines": 400
+        },
+        "candidate_id": "sha256:f6780c48103ac03c392798745a8c3f5c52c5294afe123386a849f6407550cb05",
+        "paths": [
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/install/spec.md",
+          "package.json",
+          "scripts/configure/install-global-opencode.js",
+          "scripts/configure/install-global-opencode.test.js",
+          "scripts/configure/install-target.js",
+          "scripts/configure/shared-dir.test.js",
+          "scripts/configure/uninstall-global-opencode.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/opencode-router.js",
+          "scripts/ospec.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "23c7944c84ddd443f16ea9797eb8b4111b31b0c3",
+        "original_changed_lines": 400,
+        "authored_lines": 344
+      },
+      "current_candidate_id": "sha256:f02b3219827778a42e248f87e4d5a922cfa1b5bd548817f4392a6e414e13a70a",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "99b02fad0e0b2d5ef7f45a43e0f2ee250d6931b7",
+        "candidate_tree": "de6d680f929b3125caf6e1abc62407c18995d777",
+        "paths": [
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/install/spec.md",
+          "package.json",
+          "scripts/configure/install-global-opencode.js",
+          "scripts/configure/install-global-opencode.test.js",
+          "scripts/configure/install-target.js",
+          "scripts/configure/shared-dir.test.js",
+          "scripts/configure/uninstall-global-opencode.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/opencode-router.js",
+          "scripts/ospec.js"
+        ],
+        "diff_hash": "sha256:8c90c1f6ba5b7eb6e87a600d5b37c1d49e72e2aa8a1f8727f5a277cc213a4bb2",
+        "paths_digest": "sha256:51c2f23b70fd934e453199a0dd4571f5ffbda143f61c9f89e44453003d43bead",
+        "authored_lines": 344,
+        "original_changed_lines": 400
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-uninstall-router:lens-start:1:0",
+          "result_digest": "sha256:9d5e1d14bc8001954b9983384534866b2a5c0be6530ac894abe2acfd1696f65f",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/configure/install-global-opencode.js:148-150, setup catches a failed receipt check and continues using previousManifest for ownership decisions at lines 156, 209, 245, 258 and 274-284. A modified inventory can therefore authorize deletion of unrelated files or retirement of user MCP servers during setup. The existing assertion at install-global-opencode.test.js:277-282 demonstrates deletion after adding an entry to an already sealed inventory without updating its receipt.",
+                "acceptance_criteria": "With an existing sealed installation, modifying the manifest to claim an unrelated file, a shared-file alias or a user MCP must never authorize its deletion or replacement on setup, including when hashes are removed from the manifest. Genuine legacy upgrades must retain their documented migration behavior without granting arbitrary deletion authority. A valid installation must still update and prune legitimately owned entries.",
+                "location": "scripts/configure/install-global-opencode.js:149"
+              },
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/configure/install-global-opencode.js:197-200 and 296-303, setup seals every synchronized path as owned, including files that existed before a first installation. syncTargetFile adds the path to ownedFiles even when it leaves identical bytes untouched. Uninstall at scripts/configure/uninstall-global-opencode.js:53-64 then deletes such a pre-existing file, or deletes the replacement of a differing user file whose original was never saved.",
+                "acceptance_criteria": "Starting without an ownership manifest, exercise both identical and differing pre-existing files at generated destinations. Setup must preserve them or refuse the collision safely, and any successful setup followed by uninstall must leave the pre-existing files intact with their original bytes. Files actually created by setup must remain removable.",
+                "location": "scripts/configure/install-global-opencode.js:199"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/configure/install-global-opencode.js:296-300 fingerprints the live destination after synchronization and configuration merging. An edit made after a file was copied but before this loop is sealed as installed content. Uninstall at scripts/configure/uninstall-global-opencode.js:55-60 subsequently treats that edit as unchanged and deletes it.",
+                "acceptance_criteria": "Introduce an edit to a managed file between synchronization and receipt publication. Setup must detect the divergence or retain the expected installed fingerprint so that uninstall preserves the edit. The normal rendered installation must still uninstall successfully."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/configure/uninstall-global-opencode.js:19-36 and 66-80 rewrite edited opencode.json or opencode.jsonc directly through publishSettings without first saving the current bytes. The setup backup can predate user edits or be absent altogether. This bypasses the private backup and backup-failure guarantees for settings replacement in openspec/specs/install/spec.md:1569.",
+                "acceptance_criteria": "When uninstall changes an existing JSON or JSONC document, preserve its exact current bytes in a private, exclusively created dated backup outside the target before replacement. A failed backup must leave the document untouched. An unchanged document must produce no replacement or additional backup, and diagnostics must omit configuration values."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "scripts/lib/opencode-router.js:56-64 replaces an existing shared AGENTS.md with a newly created mode-0600 file. Router off, remove and install therefore discard the existing file's permission metadata whenever surrounding user text remains. The rollback at lines 85-86 also restores only bytes.",
+                "acceptance_criteria": "On platforms supporting POSIX permissions, router operations that retain an existing AGENTS.md must preserve its permission bits and ownership or refuse safely if preservation is impossible. A failed manifest update must restore both the prior contents and permissions. Newly created files must retain restrictive defaults."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-uninstall-router:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-195f06e6867116ff",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/configure/install-global-opencode.js:148-150, setup catches a failed receipt check and continues using previousManifest for ownership decisions at lines 156, 209, 245, 258 and 274-284. A modified inventory can therefore authorize deletion of unrelated files or retirement of user MCP servers during setup. The existing assertion at install-global-opencode.test.js:277-282 demonstrates deletion after adding an entry to an already sealed inventory without updating its receipt.",
+          "acceptance_criteria": "With an existing sealed installation, modifying the manifest to claim an unrelated file, a shared-file alias or a user MCP must never authorize its deletion or replacement on setup, including when hashes are removed from the manifest. Genuine legacy upgrades must retain their documented migration behavior without granting arbitrary deletion authority. A valid installation must still update and prune legitimately owned entries.",
+          "location": "scripts/configure/install-global-opencode.js:149",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-5814a234f791e406",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/configure/install-global-opencode.js:197-200 and 296-303, setup seals every synchronized path as owned, including files that existed before a first installation. syncTargetFile adds the path to ownedFiles even when it leaves identical bytes untouched. Uninstall at scripts/configure/uninstall-global-opencode.js:53-64 then deletes such a pre-existing file, or deletes the replacement of a differing user file whose original was never saved.",
+          "acceptance_criteria": "Starting without an ownership manifest, exercise both identical and differing pre-existing files at generated destinations. Setup must preserve them or refuse the collision safely, and any successful setup followed by uninstall must leave the pre-existing files intact with their original bytes. Files actually created by setup must remain removable.",
+          "location": "scripts/configure/install-global-opencode.js:199",
+          "blocking": true,
+          "resolution": "unresolved"
+        },
+        {
+          "id": "F-dfad39059c603508",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/configure/install-global-opencode.js:296-300 fingerprints the live destination after synchronization and configuration merging. An edit made after a file was copied but before this loop is sealed as installed content. Uninstall at scripts/configure/uninstall-global-opencode.js:55-60 subsequently treats that edit as unchanged and deletes it.",
+          "acceptance_criteria": "Introduce an edit to a managed file between synchronization and receipt publication. Setup must detect the divergence or retain the expected installed fingerprint so that uninstall preserves the edit. The normal rendered installation must still uninstall successfully.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-22ab15804d7118fd",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/configure/uninstall-global-opencode.js:19-36 and 66-80 rewrite edited opencode.json or opencode.jsonc directly through publishSettings without first saving the current bytes. The setup backup can predate user edits or be absent altogether. This bypasses the private backup and backup-failure guarantees for settings replacement in openspec/specs/install/spec.md:1569.",
+          "acceptance_criteria": "When uninstall changes an existing JSON or JSONC document, preserve its exact current bytes in a private, exclusively created dated backup outside the target before replacement. A failed backup must leave the document untouched. An unchanged document must produce no replacement or additional backup, and diagnostics must omit configuration values.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-4c520d11c0834fc3",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/lib/opencode-router.js:56-64 replaces an existing shared AGENTS.md with a newly created mode-0600 file. Router off, remove and install therefore discard the existing file's permission metadata whenever surrounding user text remains. The rollback at lines 85-86 also restores only bytes.",
+          "acceptance_criteria": "On platforms supporting POSIX permissions, router operations that retain an existing AGENTS.md must preserve its permission bits and ownership or refuse safely if preservation is impossible. A failed manifest update must restore both the prior contents and permissions. Newly created files must retain restrictive defaults.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:fe53f261b78b35985fa092f0c9902ca0bc3ecb9940a3c443bde17fb9d393ecc6",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 141,
+        "failed_attempts": 1,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "opencode-uninstall-router:correction-start:1:3",
+          "finding_ids": [
+            "F-195f06e6867116ff",
+            "F-5814a234f791e406"
+          ],
+          "paths": [
+            "docs/plugin-installation.md",
+            "scripts/configure/install-global-opencode.js",
+            "scripts/configure/install-global-opencode.test.js",
+            "scripts/configure/install-target.js",
+            "scripts/configure/uninstall-global-opencode.js",
+            "scripts/lib/opencode-router.js"
+          ],
+          "base_candidate_id": "sha256:f6780c48103ac03c392798745a8c3f5c52c5294afe123386a849f6407550cb05",
+          "forecast_lines": 141,
+          "record_request_id": "opencode-uninstall-router:correction-record:1:4",
+          "actual_changed_lines": 141,
+          "corrected_candidate_id": "sha256:f02b3219827778a42e248f87e4d5a922cfa1b5bd548817f4392a6e414e13a70a",
+          "status": "failed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "opencode-uninstall-router:validation:1:5",
+          "request_digest": "sha256:62e721d60d55a2be72832bca8086f1199e9eae8e9d44684d769e4b999206c555",
+          "outcomes": [
+            {
+              "id": "F-195f06e6867116ff",
+              "status": "unresolved"
+            },
+            {
+              "id": "F-5814a234f791e406",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "F-195f06e6867116ff remains unresolved within its legacy upgrade criterion. A genuine pre-hash installation with an owned native binary and its native-only receipt enters the legacy branch at install-global-opencode.js:146-151. When the new build lacks a binary, lines 198-200 and 285-299 omit that binary from both synchronization and pruning.",
+              "The old binary remains on disk while install-global-opencode.js:311-334 drops its ownership and native receipt entry. The next setup fails the foreign-executable check at lines 164-169. The assertions at install-global-opencode.test.js:123-141 cover native retirement after a sealed install. The legacy fixtures at lines 309-318 and 376-387 omit the native-only receipt case.",
+              "For sealed installations, opencode-router.js:23-35 rejects altered inventories, including missing hashes. install-global-opencode.js:270-275 supplies verified MCP ownership. Assertions at install-global-opencode.test.js:277-291 distinguish forged inventory rejection from legitimate stale-file pruning.",
+              "F-5814a234f791e406 is resolved. install-global-opencode.js:153-161 checks generated destinations before synchronization. Assertions at install-global-opencode.test.js:498-522 verify identical and differing collisions retain their bytes, newly created files remain removable and subsequent edits survive uninstall.",
+              "The models.yaml backup and restoration paths at install-global-opencode.js:215-234 and uninstall-global-opencode.js:53-64 preserve original bytes, as asserted at install-global-opencode.test.js:329-351 and 470-481. No regression against a named passed slice was established. Validation was static."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "failed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "the one bounded correction did not resolve the frozen findings"
+    },
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:806d250cbf7326d81ac95951ac9951768eb38f211ba2072b7b47de07ee1209d7",
+      "generation": 2,
+      "predecessor_lineage_id": "sha256:b02664b777201c1af84184382447696d63e7e6293416e2a0ea0a54223a669e6d",
+      "migration": null,
+      "recovery": null,
+      "revision": 6,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "99b02fad0e0b2d5ef7f45a43e0f2ee250d6931b7",
+          "candidate_tree": "8c93de9ffe3c60074a6640f402d925e80b96e43f",
+          "paths": [
+            "docs/plugin-installation.md",
+            "docs/roadmaps/harness-evolution.md",
+            "openspec/specs/install/spec.md",
+            "package.json",
+            "scripts/configure/install-global-opencode.js",
+            "scripts/configure/install-global-opencode.test.js",
+            "scripts/configure/install-target.js",
+            "scripts/configure/shared-dir.test.js",
+            "scripts/configure/uninstall-global-opencode.js",
+            "scripts/lib/k1-scope-guard.test.js",
+            "scripts/lib/opencode-router.js",
+            "scripts/ospec.js"
+          ],
+          "diff_hash": "sha256:4a877401b60f8679d820b53739ae5c2b2f804bb67f909fd7d3dd56ddcde8da72",
+          "paths_digest": "sha256:51c2f23b70fd934e453199a0dd4571f5ffbda143f61c9f89e44453003d43bead",
+          "authored_lines": 453,
+          "original_changed_lines": 531
+        },
+        "candidate_id": "sha256:79db71e2cb0249dd3d773af38071147ea56b552e825b012c4b18ba6d6afcdd25",
+        "paths": [
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/install/spec.md",
+          "package.json",
+          "scripts/configure/install-global-opencode.js",
+          "scripts/configure/install-global-opencode.test.js",
+          "scripts/configure/install-target.js",
+          "scripts/configure/shared-dir.test.js",
+          "scripts/configure/uninstall-global-opencode.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/opencode-router.js",
+          "scripts/ospec.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "8c93de9ffe3c60074a6640f402d925e80b96e43f",
+        "original_changed_lines": 531,
+        "authored_lines": 453
+      },
+      "current_candidate_id": "sha256:80c7493cedddc75464f414e4ed4d80fb04791bac59c38edd08d38af7fc9d7527",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "99b02fad0e0b2d5ef7f45a43e0f2ee250d6931b7",
+        "candidate_tree": "d3802104df908674f5abe5de14bebff52e1b3fb2",
+        "paths": [
+          "docs/plugin-installation.md",
+          "docs/roadmaps/harness-evolution.md",
+          "openspec/specs/install/spec.md",
+          "package.json",
+          "scripts/configure/install-global-opencode.js",
+          "scripts/configure/install-global-opencode.test.js",
+          "scripts/configure/install-target.js",
+          "scripts/configure/shared-dir.test.js",
+          "scripts/configure/uninstall-global-opencode.js",
+          "scripts/lib/k1-scope-guard.test.js",
+          "scripts/lib/opencode-router.js",
+          "scripts/ospec.js"
+        ],
+        "diff_hash": "sha256:fe2132a1cd5ff9fd251a0e9a0f8be0ff12b47b9ec59789d681a00429870c3806",
+        "paths_digest": "sha256:51c2f23b70fd934e453199a0dd4571f5ffbda143f61c9f89e44453003d43bead",
+        "authored_lines": 453,
+        "original_changed_lines": 531
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-uninstall-router:lens-start:2:0",
+          "result_digest": "sha256:5d3e4b1e398a2b3f28c28a3728c29d3c6739c867af4b37683b38f2aeea0fb698",
+          "result": {
+            "findings": [
+              {
+                "severity": "CRITICAL",
+                "summary": "At scripts/configure/install-global-opencode.js:145-159 and 223-235, a hashless inventory without an installation receipt can still claim existing generated destinations. The models.yaml ownership check even accepts a manifest for another target. Listing the user's models.yaml suppresses its backup, setup replaces it, and uninstall-global-opencode.js:53-64 subsequently deletes the replacement. The original bytes are lost. The sealed-inventory checks and manifest-free collision tests do not cover this case.",
+                "acceptance_criteria": "A hashless inventory claiming a pre-existing models.yaml or generated destination must not cause loss of its original bytes, including when the inventory belongs to another target. Verify identical and differing contents, successful setup followed by uninstall, and safe refusal. Sealed ownership decisions must use the authenticated inventory. Genuine legacy upgrades and updates of legitimately owned files must remain supported.",
+                "location": "scripts/configure/install-global-opencode.js:223"
+              },
+              {
+                "severity": "WARNING",
+                "summary": "At scripts/configure/install-global-opencode.js:154-163 and 210-214, setup checks destination absence during inventory and later performs a separate unrestricted tree synchronization. A user file appearing between those operations is overwritten or adopted as owned if its bytes match. The subsequent receipt authorizes its removal on uninstall.",
+                "acceptance_criteria": "When a previously absent destination appears after inventory but before synchronization, setup must preserve its contents and avoid claiming it for removal, whether its bytes match the generated file or differ. A genuinely absent destination must still install and uninstall normally."
+              },
+              {
+                "severity": "WARNING",
+                "summary": "At scripts/configure/install-global-opencode.js:150 and 272-274, upgrading an authentic pre-seal installation discards its existing MCP ownership digests. An unchanged previously installed MCP becomes a collision, receives no ownership entry in the new inventory and survives uninstall at uninstall-global-opencode.js:26-35. The documented upgrade procedure does not explain that the executable MCP registration can remain.",
+                "acceptance_criteria": "Exercise a pre-seal installation containing an unchanged previously generated MCP, an edited MCP and a user-defined collision through upgrade and uninstall. Previously installed registrations must be safely retired when ownership is established or explicitly reported as retained with cleanup guidance. Unverified legacy claims must never authorize removal of user servers."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-uninstall-router:lens-result:2:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-bbed9463a131737a",
+          "owner": "trust",
+          "severity": "CRITICAL",
+          "summary": "At scripts/configure/install-global-opencode.js:145-159 and 223-235, a hashless inventory without an installation receipt can still claim existing generated destinations. The models.yaml ownership check even accepts a manifest for another target. Listing the user's models.yaml suppresses its backup, setup replaces it, and uninstall-global-opencode.js:53-64 subsequently deletes the replacement. The original bytes are lost. The sealed-inventory checks and manifest-free collision tests do not cover this case.",
+          "acceptance_criteria": "A hashless inventory claiming a pre-existing models.yaml or generated destination must not cause loss of its original bytes, including when the inventory belongs to another target. Verify identical and differing contents, successful setup followed by uninstall, and safe refusal. Sealed ownership decisions must use the authenticated inventory. Genuine legacy upgrades and updates of legitimately owned files must remain supported.",
+          "location": "scripts/configure/install-global-opencode.js:223",
+          "blocking": true,
+          "resolution": "resolved"
+        },
+        {
+          "id": "F-da0334d2669208d4",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "At scripts/configure/install-global-opencode.js:154-163 and 210-214, setup checks destination absence during inventory and later performs a separate unrestricted tree synchronization. A user file appearing between those operations is overwritten or adopted as owned if its bytes match. The subsequent receipt authorizes its removal on uninstall.",
+          "acceptance_criteria": "When a previously absent destination appears after inventory but before synchronization, setup must preserve its contents and avoid claiming it for removal, whether its bytes match the generated file or differ. A genuinely absent destination must still install and uninstall normally.",
+          "blocking": false,
+          "resolution": "advisory"
+        },
+        {
+          "id": "F-2f88f4a2b2a3549f",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "At scripts/configure/install-global-opencode.js:150 and 272-274, upgrading an authentic pre-seal installation discards its existing MCP ownership digests. An unchanged previously installed MCP becomes a collision, receives no ownership entry in the new inventory and survives uninstall at uninstall-global-opencode.js:26-35. The documented upgrade procedure does not explain that the executable MCP registration can remain.",
+          "acceptance_criteria": "Exercise a pre-seal installation containing an unchanged previously generated MCP, an edited MCP and a user-defined collision through upgrade and uninstall. Previously installed registrations must be safely retired when ownership is established or explicitly reported as retained with cleanup guidance. Unverified legacy claims must never authorize removal of user servers.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:5513f6d8f2209244fba6fd893aa120ef46207c9cb06e12c376f9ede45a58212b",
+      "correction_budget": {
+        "limit_lines": 200,
+        "used_lines": 112,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [
+        {
+          "attempt": 1,
+          "request_id": "opencode-uninstall-router:correction-start:2:3",
+          "finding_ids": [
+            "F-bbed9463a131737a"
+          ],
+          "paths": [
+            "docs/plugin-installation.md",
+            "scripts/configure/install-global-opencode.js",
+            "scripts/configure/install-global-opencode.test.js"
+          ],
+          "base_candidate_id": "sha256:79db71e2cb0249dd3d773af38071147ea56b552e825b012c4b18ba6d6afcdd25",
+          "forecast_lines": 112,
+          "record_request_id": "opencode-uninstall-router:correction-record:2:4",
+          "actual_changed_lines": 112,
+          "corrected_candidate_id": "sha256:80c7493cedddc75464f414e4ed4d80fb04791bac59c38edd08d38af7fc9d7527",
+          "status": "passed"
+        }
+      ],
+      "validation_history": [
+        {
+          "request_id": "opencode-uninstall-router:validation:2:5",
+          "request_digest": "sha256:800eeee0d4c0fb875452f25c1baf59acbaa95ddfba35662830c9f1dfaa454f98",
+          "outcomes": [
+            {
+              "id": "F-bbed9463a131737a",
+              "status": "resolved"
+            }
+          ],
+          "regression": {
+            "detected": false,
+            "evidence": [
+              "Static inspection confirms foreign targets are rejected before synchronization, sealed ownership uses authenticated hashes, and hashless upgrades preserve existing generated files in a private recovery directory and models.yaml through its separate backup.",
+              "scripts/configure/install-global-opencode.test.js:537-565 asserts both identical and differing original contents survive foreign-target refusal and successful legacy setup followed by uninstall, including recovery of the original generated file.",
+              "scripts/configure/install-global-opencode.test.js:130-153,290-331,342-364,389-400 covers native-only legacy receipts, rejection of altered inventories, authenticated pruning, repeated setup, backup conflicts and legacy upgrades. Assertions inspected without executing tests."
+            ]
+          },
+          "follow_up_count": 0,
+          "result": "passed"
+        }
+      ],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "all-frozen-findings-resolved"
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(opencode): gestionar el router global y desinstalar por manifiesto",
+    "body": "Para retirar la instalación sin perder ajustes propios, verifica el inventario con el recibo local y conserva los archivos y servidores modificados. Permite desactivar el bloque entre actualizaciones y explica cómo recargar el servicio."
+  },
+  "closed_at": "2026-12-31T01:29:06.824Z"
+}

@@ -16,29 +16,28 @@ const os = require("node:os");
 
 const { runConfigure } = require("./cli.js");
 const { runEngramStep, withEngramStep } = require("./engram-setup.js");
-const { copyBinaryToTree, hostBinarySuffix, writeOpencodeConfig } = require("./install-target.js");
-const { writeRouterBlock } = require("./instruction-block.js");
+const { copyBinaryToTree, hostBinarySuffix, writeOpencodeConfig, repoFileExists } = require("./install-target.js");
+const { hash, seal, edit, installation } = require("../lib/opencode-router.js");
 const { warnIfUvxMissing } = require("./mcp-prereqs.js");
 const { RUNTIME_DIR_MARKER, renderRuntimeDir, renderSharedDir, runtimeDirValue, sharedDirValue } = require("./shared-dir.js");
 const {
   MANIFEST_FILENAME,
+  readSettingsFile, publishSettings,
   lstatIfExists,
   filesMatch,
-  toPosix,
   assertPathSafe,
   createRollbackJournal,
   readOwnershipManifest,
   writeOwnershipManifest,
   pruneStaleFiles,
   syncTargetFile,
-  syncTargetTree,
 } = require("./install-engine.js");
 const {
   opencodeConfigDir,
   opencodeConfigFile,
 } = require("../lib/opencode-config.js");
 const { parseSddFlag, previousInstallHasSdd, resolveWithSdd } = require("./sdd-package.js");
-const { DRY_RUN_ROW, PHASE_BUILD, PHASE_FILES, filesRow, packagesRow, reportAborted, reportBuildFailure, reportModels, reporterFor, restartHint } = require("./install-output.js");
+const { DRY_RUN_ROW, PHASE_BUILD, PHASE_FILES, filesRow, packagesRow, reportAborted, reportBuildFailure, reportModels, reporterFor } = require("./install-output.js");
 
 function usage() {
   return "uso: install-global-opencode [--dry-run] [--no-validate] [--with-extras] [--with-sdd|--no-sdd] [--source <sourceRepo>] [--dest <targetDir>] [--model <tier>=<modelo>] [--verbose]\n";
@@ -141,11 +140,67 @@ function install(argv = process.argv.slice(2), deps = {}) {
       require("../lib/opencode-config.js").hookFiles(outDir, fsImpl, result.summary && new Set(result.summary));
     }
     journal = createRollbackJournal(globalDir, fsImpl);
+    repoFileExists(globalDir, MANIFEST_FILENAME, fsImpl);
     const previousManifest = readOwnershipManifest(globalDir, fsImpl);
+    const receipt = fsImpl.existsSync(globalDir) &&
+      readSettingsFile(require("../lib/opencode-config.js").nativeReceipt(globalDir, fsImpl, homedir()), fsImpl);
+    const recorded = receipt && JSON.parse(receipt.bytes);
+    const sealed = recorded?.installation;
+    const trusted = previousManifest?.hashes || sealed ? installation(globalDir, homedir()).manifest : null;
+    if (previousManifest && previousManifest.target !== "opencode") throw new Error("Manifiesto ajeno");
+    const priorFiles = new Set(trusted ? Object.keys(trusted.hashes) : previousManifest?.files);
+    if (!trusted && previousManifest?.mcp) {
+      stderr.write("MCP anteriores sin verificar: revisa mcp.servers en opencode.json(c) y elimina manualmente los que ya no uses.\n");
+    }
+    const hashes = {};
+    let recovery;
+    function saveLegacy(name, before) {
+      if (!recovery) {
+        const proof = require("../lib/opencode-config.js").nativeReceipt(globalDir, fsImpl, homedir());
+        fsImpl.mkdirSync(path.dirname(proof), { recursive: true, mode: 0o700 });
+        recovery = fsImpl.mkdtempSync(proof + ".legacy-");
+        stderr.write("Copia de la instalación sin huellas: " + recovery + "\n");
+      }
+      const copy = path.join(recovery, name);
+      fsImpl.mkdirSync(path.dirname(copy), { recursive: true, mode: 0o700 });
+      fsImpl.writeFileSync(copy, before.bytes, { flag: "wx", mode: 0o600, flush: true });
+    }
+    function syncFile(file, name, before) {
+      const dest = path.join(globalDir, name);
+      hashes[name] = hash(fsImpl.readFileSync(file));
+      if (before) {
+        if (name !== "models.yaml") {
+          if (!priorFiles.has(name)) throw new Error("Archivo ajeno: " + name);
+          if (!trusted) saveLegacy(name, before);
+        }
+        syncTargetFile(file, dest, fsImpl, syncResult, globalDir, journal, name);
+      } else {
+        assertPathSafe(globalDir, dest, fsImpl);
+        fsImpl.copyFileSync(file, dest, fs.constants.COPYFILE_EXCL);
+        journal.published(dest, null, readSettingsFile(dest, fsImpl));
+        syncResult.updated.push(dest);
+        syncResult.ownedFiles.push(name);
+      }
+    }
+    function syncDirectory(src, prefix) {
+      const dir = path.join(globalDir, prefix);
+      journal.captureDirectory(dir);
+      fsImpl.mkdirSync(dir, { recursive: true });
+      for (const entry of fsImpl.readdirSync(src, { withFileTypes: true })) {
+        const name = prefix + "/" + entry.name, file = path.join(src, entry.name);
+        if (entry.isDirectory()) syncDirectory(file, name);
+        else if (entry.isFile()) {
+          const exists = repoFileExists(globalDir, name, fsImpl);
+          syncFile(file, name, exists && readSettingsFile(path.join(globalDir, name), fsImpl));
+        }
+      }
+    }
+    let modelsBackup = trusted?.modelsBackup;
     const native = "release/dist/ospec-hooks" + hostBinarySuffix().ext;
     const installed = path.join(globalDir, native);
     assertPathSafe(globalDir, installed, fsImpl);
-    if (fsImpl.existsSync(installed) && !(Array.isArray(previousManifest?.files) && previousManifest.files.includes(native))) {
+    if (fsImpl.existsSync(installed) && (!priorFiles.has(native) ||
+        (!trusted && hash(readSettingsFile(installed, fsImpl).bytes) !== recorded?.[native]))) {
       throw new Error("Ejecutable ajeno: " + installed);
     }
 
@@ -188,7 +243,7 @@ function install(argv = process.argv.slice(2), deps = {}) {
     try {
       for (const remap of remappings) {
         if (fsImpl.existsSync(remap.src)) {
-          syncTargetTree(remap.src, remap.dest, fsImpl, syncResult, new Set(), globalDir, journal, remap.destRel);
+          syncDirectory(remap.src, remap.destRel);
         }
       }
       // E1.94: the CLI reads each agent's floor from models.yaml beside scripts/.
@@ -198,8 +253,8 @@ function install(argv = process.argv.slice(2), deps = {}) {
         assertPathSafe(globalDir, models, fsImpl);
         const current = lstatIfExists(models, fsImpl);
         if (current && (!current.isFile() || current.nlink !== 1)) throw new Error("Ruta no segura: " + models);
-        const owned = Array.isArray(previousManifest?.files) && previousManifest.files.includes("models.yaml");
-        if (current && !owned && !filesMatch(modelsSrc, models, fsImpl)) {
+        const owned = trusted && priorFiles.has("models.yaml");
+        if (current && !owned) {
           // Keep the user's bytes outside the managed inventory, even on rollback.
           const backup = models + ".before-ospec";
           assertPathSafe(globalDir, backup, fsImpl);
@@ -207,8 +262,9 @@ function install(argv = process.argv.slice(2), deps = {}) {
           if (!saved) fsImpl.writeFileSync(backup, fsImpl.readFileSync(models), { flag: "wx", mode: 0o600 });
           else if (!saved.isFile() || !filesMatch(models, backup, fsImpl)) throw new Error("Copia previa distinta: " + backup);
           stderr.write("Se conserva la configuración anterior en " + backup + "\n");
+          modelsBackup = hash(fsImpl.readFileSync(models));
         }
-        syncTargetFile(modelsSrc, models, fsImpl, syncResult, globalDir, journal, "models.yaml");
+        syncFile(modelsSrc, "models.yaml", current);
       }
       const instructionsSrc = path.join(outDir, ".opencode", "instructions");
       if (fsImpl.existsSync(instructionsSrc)) {
@@ -226,11 +282,15 @@ function install(argv = process.argv.slice(2), deps = {}) {
       shared.restore();
     }
 
+    const agentsPath = path.join(globalDir, "AGENTS.md");
+    const agents = readSettingsFile(agentsPath, fsImpl);
+    const declined = trusted?.declined === true;
+    const hadAgents = trusted?.hadAgents ?? Boolean(agents);
     if (globalRulesBody) {
-      const agentsPath = path.join(globalDir, "AGENTS.md");
-      journal.captureDirectory(globalDir);
-      journal.capture(agentsPath);
-      writeRouterBlock(agentsPath, globalRulesBody, { fs: fsImpl });
+      const text = agents?.bytes.toString() ?? "";
+      if (agents && !agents.bytes.equals(Buffer.from(text))) throw new Error("UTF-8 inválido en AGENTS.md");
+      const next = edit(text, trusted?.body, declined ? null : globalRulesBody);
+      if (next !== text) publishSettings(agentsPath, agents, next, { fs: fsImpl, journal });
     }
 
     // Merge opencode.json / opencode.jsonc configurations fail-closed in V2 format.
@@ -241,7 +301,8 @@ function install(argv = process.argv.slice(2), deps = {}) {
       generatedConfig = JSON.parse(fsImpl.readFileSync(generatedConfigPath, "utf8"));
     }
 
-    const options = { fs: fsImpl, journal, mode: "global", home: homedir(), stderr, previous: previousManifest?.mcp };
+    const configs = trusted?.configs ?? {};
+    const options = { fs: fsImpl, journal, mode: "global", home: homedir(), stderr, previous: trusted?.mcp, configs };
     const mcp = writeOpencodeConfig(targetConfig, generatedConfig, options);
     const sibling = path.join(globalDir, "opencode.json");
     if (targetConfig.isJsonc && fsImpl.existsSync(sibling)) {
@@ -255,16 +316,19 @@ function install(argv = process.argv.slice(2), deps = {}) {
       // Stub fixtures may lack package.json
     }
 
-    // Never prune user-shared config or AGENTS.md even if a prior manifest listed them.
-    const protectedShared = new Set(["opencode.json", "opencode.jsonc", "AGENTS.md"]);
-    const prunableManifest = previousManifest
-      ? {
-          ...previousManifest,
-          files: Array.isArray(previousManifest.files)
-            ? previousManifest.files.filter((file) => !protectedShared.has(toPosix(file)))
-            : [],
-        }
-      : null;
+    const legacyRule = "instructions/ospec-router.instructions.md";
+    const candidates = trusted ? Object.keys(trusted.hashes) : [legacyRule, native];
+    const prunableManifest = { files: candidates.filter(name => {
+      if (!priorFiles.has(name) || Object.hasOwn(hashes, name) || !repoFileExists(globalDir, name, fsImpl)) return false;
+      const before = readSettingsFile(path.join(globalDir, name), fsImpl);
+      if (!trusted && name === native) return hash(before.bytes) === recorded?.[native];
+      if (hash(before.bytes) === trusted?.hashes[name]) return true;
+      // Retire obsolete entry points, keeping their bytes outside the installation.
+      if (name !== native && name !== legacyRule) return false;
+      const backup = require("./install-target.js").backupSettings(path.join(globalDir, path.basename(name)), before, fsImpl, homedir());
+      stderr.write("Copia del archivo anterior: " + backup + "\n");
+      return true;
+    }) };
 
     const allOwned = Array.from(new Set([...syncResult.ownedFiles, targetConfig.filename, MANIFEST_FILENAME])).sort();
     const pruneResult = pruneStaleFiles(globalDir, prunableManifest, allOwned, fsImpl, journal);
@@ -279,23 +343,24 @@ function install(argv = process.argv.slice(2), deps = {}) {
       ? previousManifest.installedAt
       : new Date().toISOString();
 
-    writeOwnershipManifest(
-      globalDir,
-      { version, target: "opencode", installedAt, files: allOwned, mcp },
-      fsImpl,
-      journal,
-    );
+    for (const name of syncResult.ownedFiles) {
+      if (!repoFileExists(globalDir, name, fsImpl)) throw new Error("Falta " + name);
+      if (!hashes[name]) throw new Error("Sin huella: " + name);
+    }
+    const manifest = { version, target: "opencode", installedAt, files: allOwned, mcp, configs,
+      modelsBackup, hashes, body: globalRulesBody, declined, hadAgents };
+    writeOwnershipManifest(globalDir, manifest, fsImpl, journal);
 
     warnIfUvxMissing(generatedConfig.mcp, { stderr, spawnSync: deps.spawnSync, env });
     reporter.set("Ficheros", filesRow({ updated: syncResult.updated.length, unchanged: syncResult.unchanged.length, pruned: pruneResult.deleted.length }));
-    if (copied || previousManifest?.files?.includes(native)) {
+    {
       const proof = require("../lib/opencode-config.js").nativeReceipt(globalDir, fsImpl, homedir());
       const prior = fsImpl.lstatSync(proof, { throwIfNoEntry: false });
       if (prior && (!prior.isFile() || prior.nlink !== 1 || prior.size > 1024 * 1024 ||
-          Object.keys(JSON.parse(fsImpl.readFileSync(proof, "utf8"))).some(key => key !== native))) {
+          Object.keys(JSON.parse(fsImpl.readFileSync(proof, "utf8"))).some(key => key !== native && key !== "installation"))) {
         throw new Error("Registro ajeno: " + proof);
       }
-      const hashes = {};
+      const hashes = { installation: seal(manifest) };
       if (copied) hashes[native] = require("node:crypto").createHash("sha256").update(fsImpl.readFileSync(path.join(outDir, native))).digest("hex");
       fsImpl.mkdirSync(path.dirname(proof), { recursive: true, mode: 0o700 });
       const tmp = proof + "." + require("node:crypto").randomUUID();
@@ -303,7 +368,7 @@ function install(argv = process.argv.slice(2), deps = {}) {
       try { fsImpl.renameSync(tmp, proof); }
       catch (error) { fsImpl.unlinkSync(tmp); throw error; }
     }
-    restartHint(reporter);
+    reporter.next("OpenCode 2.x: ejecuta opencode reload o, para reiniciar el servicio, opencode service restart.");
     return 0;
   } catch (error) {
     let rollbackError = null;
