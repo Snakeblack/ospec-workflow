@@ -129,8 +129,8 @@ In Claude Code there are two different outputs:
 - **GitHub Copilot CLI (Global)**: builds, copies, and registers all agents, prompts, instructions, hooks, and skills in the user's global directory (`~/.copilot/`), merging the MCP configuration into `mcp-config.json` automatically and permanently for any project. Copilot CLI runs these personal hooks from the repository you work in, so the installed `hooks/hooks.json` names the runtime by its absolute path.
 - **Codex CLI (native global install with `--native`)**: builds `dist/codex/`, writes the router as a marked block in `~/.codex/AGENTS.md`, installs review agents, the IDD skill and runtime into `~/.codex/` and `~/.agents/skills/`, merges its native hooks into `~/.codex/hooks.json` and reuses equivalent MCPs or adds only the missing ones via `codex mcp`. With `--with-sdd`, also installs the phase agents and SDD skills, including `sdd-orchestrator`.
 - **Codex CLI (Local/Project)**: `npm run install:codex -- ../my-project` copies the generated TOML agents to `<repo>/.codex/agents/` and writes the router as a marked block into `<repo>/AGENTS.md`. It also installs the IDD protocol (`idd`) and the reviewers it dispatches (`review-trust`, `review-correction`) with their `_shared` files under `<repo>/.agents/skills/`, plus the orchestrator skill with `--with-sdd`, and its own `ospec` runtime in `<repo>/.codex/ospec-workflow/`, so the repository follows IDD without a global install. It also adds ospec's hooks to `<repo>/.codex/hooks.json`, keeping the repository's own: each command finds the runtime from the git root, so the end of a turn is counted in the repository. Codex loads them only once the project is trusted and you trust them in `/hooks`; with the global install as well, both sets run. That approval covers the command, not the runtime under `<repo>/.codex/ospec-workflow/` it runs: review changes to that directory after pulling from a repository you do not control. It preserves any existing `config.toml` and does not copy `.codex-plugin/plugin.json` into the destination repo.
-- **opencode (Local/Project)**: generate `dist/opencode/` and copy its contents (`.opencode/`, `opencode.json`, `skills/`, and `scripts/`) into the destination repo root. opencode discovers agents/commands/instructions under `.opencode/` and reads `opencode.json` (MCP + instructions); the `.opencode/plugins/ospec.js` plugin bridges the hooks runtime.
-- **opencode (Global)**: builds, copies, and registers the generated agents, instructions, and plugins in the user's global directory (`~/.config/opencode/`), merging the MCP configuration into `opencode.json` automatically and permanently for any project. With `--with-sdd`, both installation modes also include commands and the main agent renamed to `ospec-workflow`.
+- **opencode (Local/Project)** installs the plugin, skills and instructions under `.opencode/` and merges MCP and instructions into project settings.
+- **opencode (Global)** installs the plugin and skills in the [global configuration directory](#opencode), writes a block in `AGENTS.md` and merges MCP into the active settings file.
 - **Cursor IDE (Global)**: `npm run build:cursor` generates `dist/cursor/`; `npm run setup:cursor` validates and syncs that tree into `~/.cursor`, expanding `__OSPEC_CURSOR_ROOT__` in `hooks.json` to the absolute path (quoted only if `$HOME` contains spaces) and copying the `ospec-hooks` binary to the managed runtime.
 
 ### Codex CLI
@@ -451,7 +451,7 @@ Build and sync the plugin folder directly into the root of your destination proj
 npm run install:opencode -- ../my-project
 ```
 
-This will copy the `.opencode/` tree, `opencode.json`, `skills/`, and `scripts/` (including the hook scripts and the compiler hook binary `ospec-hooks.exe` or `ospec-hooks` from `release/dist/`). The plugin runs only that binary, so the install fails without it: run `npm run build:hooks` first. A `--dry-run` only warns.
+The project gets `.opencode/` (including `skills/` and `instructions/`), the runtime in `scripts/`, `bin/` and `schemas/`, and local configuration. Both installation modes use the verified local `release/dist/ospec-hooks` (`.exe` on Windows) when available and fall back to the bundled Node hooks.
 
 #### Global installation (for any project)
 
@@ -465,19 +465,18 @@ npm run setup:opencode
 
 This idempotent installer performs the following steps:
 1. Builds the `opencode` target into `dist/opencode/`.
-2. Copies the compiler hook binary `ospec-hooks` appropriate for the architecture into `release/dist/`; without it the install fails.
-3. Copies all generated folders (`agents/`, `commands/`, `instructions/`, `plugins/`, `skills/`, `scripts/`, and `release/`) to the global OpenCode configuration directory:
-   - **Windows**: `C:\Users\<User>\.config\opencode\`
-   - **Linux/macOS**: `~/.config/opencode/`
-4. Writes global rules to a marked block in `AGENTS.md` and removes the obsolete `instructions/*.md` pattern.
+2. Installs `agents/`, `commands/`, `plugins/`, `skills/`, `scripts/`, `bin/`, `schemas/`, `models.yaml` and the optional binary under `OPENCODE_CONFIG_DIR`, an absolute `XDG_CONFIG_HOME` plus `/opencode`, or `~/.config/opencode`, in that order. On Windows the default is `%USERPROFILE%\.config\opencode`.
+3. Writes both rules in a marked block in `AGENTS.md` and removes the obsolete `instructions/*.md` pattern.
 
 Both project and global installs edit `opencode.jsonc` if present or `opencode.json` otherwise. They preserve comments, the BOM and CRLF. If a server name collides, the installer keeps your MCP server and warns you. It only updates or removes unchanged servers it owns. The original global V1 MarkItDown definition migrates from a4 to a7 only if it matches the shipped definition exactly.
 
 Before replacing a file, the installer saves a dated `*.bak` copy in `~/.cache/ospec-workflow/` (`%USERPROFILE%\.cache\ospec-workflow` on Windows). This copy may contain credentials. To restore it, copy its contents back into the original file. Unchanged settings produce no backup.
 
-The plugin resolves `ospec-hooks` first from `release/dist/` next to the global installation, then from the project's local layout, and only as a last resort from `PATH`. There is no need to add the binary directory to `PATH` for a managed installation.
+Run `ospec router status --target opencode` to inspect the global block. Replace `status` with `off` to disable it across updates, `remove` to remove it until the next setup, or `install` to restore it. Resolve duplicate markers or edits inside the block by hand first.
 
-This makes `ospec-workflow` and all its commands/skills available by pressing **Tab** in any repository opened in OpenCode.
+From the source checkout, run `npm run uninstall:opencode` with the same configuration directory and home. It verifies `.ospec-workflow-install.json` against the local cache receipt, removes unchanged managed files and MCP servers, and preserves edits outside the block. It restores unchanged settings from the original backup when available. Setup refuses collisions with unrelated generated paths. If the receipt or manifest is damaged, restore the matching pair from backup. Keep the backups. For pre-hash upgrades, setup saves legacy files in the reported private recovery directory. Restore any customizations from there after uninstall. Inspect `mcp.servers` in `opencode.json(c)` and manually remove unwanted legacy servers. Unverified registrations may remain.
+
+After any change run `opencode reload` on OpenCode 2.x. To restart the background service instead, use `opencode service restart`.
 
 ### Cursor IDE
 
@@ -561,8 +560,8 @@ Start with the visible entry points and inspect further detail only if something
 | Claude Code persistent | When installing from `ospec-workflow@ospec-tools`, the plugin appears in `/plugin` without using `--plugin-dir`. |
 | GitHub Copilot CLI (Local) | The destination repo contains the generated `.github/`, `.mcp.json`, and `scripts/`. |
 | GitHub Copilot CLI (Global) | The global folder (`~/.copilot/`) contains the copied `agents/`, `prompts/`, `instructions/`, `hooks/`, `skills/`, and `scripts/`, and `mcp-config.json` has the merged configuration. |
-| opencode (Local) | The destination repo contains `.opencode/`, `opencode.json`, `skills/`, and `scripts/`. When pressing Tab or typing its name, the agent `ospec-workflow` appears in the interface. |
-| opencode (Global) | The global folder (`~/.config/opencode/`) contains `agents/`, `commands/`, `instructions/`, `plugins/`, `skills/`, and `scripts/`, and `opencode.json` has the merged configuration. In any repo, when pressing Tab, the agent `ospec-workflow` appears in the interface. |
+| opencode (Local) | Check `.opencode/skills/`, `.opencode/plugins/ospec.js`, `scripts/` and the merged `opencode.jsonc` or `opencode.json`. |
+| opencode (Global) | Check `plugins/ospec.js`, `skills/` and `ospec router status --target opencode`. With `--with-sdd`, Tab lists `ospec-workflow`. |
 | Cursor IDE (Global) | `~/.cursor/` contains `agents/`, `commands/`, `rules/*.mdc`, `hooks.json` (without unexpanded `__OSPEC_CURSOR_ROOT__`), `skills/`, and `scripts/`. With Engram configured, `rules/engram-memory-protocol.mdc` has `alwaysApply: true`. |
 | Antigravity (Global / Workspace) | `~/.gemini/config/plugins/ospec-workflow/` (or `<repo>/.agents/plugins/ospec-workflow/`) contains `.antigravity-plugin/plugin.json`, `assets/logo.svg`, `agents/`, `rules/*.instructions.md`, `hooks.json` (relative `./scripts/hooks/...`), `skills/`, and `scripts/`. Run `agy plugin list`, `agy agents` (only `sdd-orchestrator` if `--with-sdd`), and `ospec doctor --target antigravity`. |
 

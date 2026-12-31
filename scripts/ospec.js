@@ -17,7 +17,7 @@
 // (REQ-idd-025). `snapshot` exports the progress snapshot of the project on
 // demand; no IDD or SDD step runs it (REQ-idd-026), and `content` exports the
 // marked sections of docs/ and the ADRs the same way (REQ-idd-033). `router` installs,
-// turns off, removes and reports the Claude Code router (claude-router.js).
+// turns off, removes and reports the Claude Code or global OpenCode router.
 //
 // Exit codes: 0 ok, 1 refused by the IDD contract (or doctor found an error),
 // 2 usage error.
@@ -274,6 +274,7 @@ const USAGE = `Usage:
   ospec router install|remove [--scope user|project] [--force] [--json]
   ospec router off [--force] [--json]
   ospec router status [--json]
+  ospec router install|remove|off|status --target opencode [--json]
   ospec team [--mode <idd|sdd>] [--json]
   ospec snapshot [--schema-version <1|2|3|4>] [--roadmap <path>] [--progress <path>] [--out <file>] [--json]
   ospec content [--schema-version 1] [--out <file>] [--json]
@@ -2483,6 +2484,11 @@ function describeAuto(result) {
 
 function routerCommand(root, [sub], values) {
   if (!ROUTER_SUBCOMMANDS.includes(sub)) throw new UsageError(`router takes one of ${ROUTER_SUBCOMMANDS.join(", ")}`);
+  if (values.target !== undefined) {
+    if (values.target !== "opencode" || values.force || (values.scope ?? "user") !== "user") throw new UsageError("router --target opencode is global only, without --force");
+    try { return require("./lib/opencode-router.js").router(sub); }
+    catch (error) { throw new claudeRouter.RouterError("opencode-router", error.message); }
+  }
   const scope = values.scope ?? "user";
   if (!["user", "project"].includes(scope)) throw new UsageError(`--scope takes user or project, not ${JSON.stringify(scope)}`);
   const options = {
@@ -2512,6 +2518,7 @@ function describeRouterFile(scope) {
 }
 
 function describeRouter(result) {
+  if (result.target === "opencode") return `OpenCode: ${result.path} (${result.file}${result.declined ? ", off" : ""})${result.warning ? " · " + result.warning : ""}`;
   if (result.router === "status") {
     const lines = [result.source ? `router: ${result.source.path} (${result.source.version ?? "unknown version"})` : "router: none here (this ospec is not an installed Claude Code plugin)"];
     lines.push(describeRouterFile(result.user));

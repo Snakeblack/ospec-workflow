@@ -189,6 +189,7 @@ for (const [label, modulePath, agentDir, orchestratorFile] of [
     const sourceDir = stageRealSource(t);
     const dest = path.join(tmpDir(t, "ospec-shared-home-"), "root");
     const io = quiet();
+    io.homedir = () => sourceDir;
     const { main } = require(modulePath);
     assert.equal(main(["--source", sourceDir, "--dest", dest, "--no-validate", "--with-sdd"], io), 0, io.stderr.chunks.join(""));
     assert.ok(fs.existsSync(path.join(dest, "skills", "_shared", "gate-4r-review.md")));

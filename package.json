@@ -28,6 +28,7 @@
     "reload:copilot": "node scripts/configure/install-global-copilot.js",
     "build:opencode": "node scripts/configure/cli.js --target opencode --out dist/opencode",
     "setup:opencode": "node scripts/configure/install-global-opencode.js",
+    "uninstall:opencode": "node scripts/configure/uninstall-global-opencode.js",
     "setup:opencode:sdd": "node scripts/configure/install-global-opencode.js --with-sdd",
     "setup:opencode:no-sdd": "node scripts/configure/install-global-opencode.js --no-sdd",
     "reload:opencode": "node scripts/configure/install-global-opencode.js",

@@ -54,6 +54,7 @@ function runInstall(source, dest, deps = {}) {
   return main(["--source", source, "--dest", dest], {
     runConfigure: () => ({ files: [], summary: [], exitCode: 0, validation: null }),
     copyBinaryToTree() {},
+    homedir: () => source,
     stdout: { write() {} },
     ...(deps.homedir ? {} : { userModelsOptions: NO_USER_MODELS }),
     ...deps,
@@ -125,6 +126,19 @@ test("setup:opencode without Go installs a Node guard that stops critical calls 
   assert.ok(fs.existsSync(path.join(dest, installed)));
   const binary = path.join(dest, installed);
   const valid = () => require("../lib/opencode-config.js").usableHook(binary, fs, source);
+  assert.ok(valid());
+  // Upgrade a pre-seal installation with a native-only receipt to the Node fallback.
+  const inventory = path.join(dest, ".ospec-workflow-install.json");
+  const proof = require("../lib/opencode-config.js").nativeReceipt(dest, fs, source);
+  const { version, target, files, mcp } = JSON.parse(fs.readFileSync(inventory));
+  fs.writeFileSync(inventory, JSON.stringify({ version, target, files, mcp }));
+  fs.writeFileSync(proof, JSON.stringify({ [installed]: JSON.parse(fs.readFileSync(proof))[installed] }));
+  fs.unlinkSync(native);
+  assert.equal(install(), 0);
+  assert.equal(fs.existsSync(binary), false);
+  assert.equal(install(), 0);
+  fs.writeFileSync(native, "old");
+  assert.equal(install(), 0);
   assert.ok(valid());
   const alias = path.join(source, "alias");
   fs.linkSync(binary, alias);
@@ -273,9 +287,18 @@ test("setup:opencode installs schemas/ so the installed ospec CLI starts", (t) =
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
   assert.ok(manifest.files.includes("schemas/foundation/knowledge-map/catalog.json"));
 
-  // A schema an earlier build installed and this one lacks is pruned.
-  fs.writeFileSync(path.join(dest, "schemas", "stale.json"), "{}");
+  const stale = path.join(dest, "schemas", "stale.json");
+  fs.writeFileSync(stale, "{}");
+  for (const hashes of [manifest.hashes, undefined]) {
+    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, hashes, files: [...manifest.files, "schemas/stale.json"] }));
+    assert.notEqual(install(), 0);
+    assert.equal(fs.readFileSync(stale, "utf8"), "{}");
+  }
+  // With a valid receipt, the previous version's stale schema is pruned.
+  manifest.hashes["schemas/stale.json"] = require("../lib/opencode-router.js").hash("{}");
   fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, files: [...manifest.files, "schemas/stale.json"] }));
+  const proof = require("../lib/opencode-config.js").nativeReceipt(dest, fs, source);
+  fs.writeFileSync(proof, JSON.stringify({ installation: require("../lib/opencode-router.js").seal(JSON.parse(fs.readFileSync(manifestPath))) }));
   assert.equal(install(), 0);
   assert.equal(fs.existsSync(path.join(dest, "schemas", "stale.json")), false);
   assert.deepEqual(JSON.parse(fs.readFileSync(manifestPath, "utf8")).files, manifest.files);
@@ -299,7 +322,8 @@ test("setup:opencode upgrades an install made without schemas/", (t) => {
   // The layout and manifest an install before OSP-030 left behind.
   fs.rmSync(path.join(dest, "schemas"), { recursive: true });
   const before = manifest.files.filter((file) => !file.startsWith("schemas/"));
-  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, files: before }));
+  fs.unlinkSync(require("../lib/opencode-config.js").nativeReceipt(dest, fs, source));
+  fs.writeFileSync(manifestPath, JSON.stringify({ target: "opencode", files: before }));
 
   assert.equal(install(), 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(manifestPath, "utf8")).files, manifest.files);
@@ -364,7 +388,8 @@ test("setup:opencode upgrades an install made without models.yaml, and a build w
 
   // The layout and manifest an earlier install left behind.
   fs.rmSync(path.join(dest, "models.yaml"));
-  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, files: manifest.files.filter((file) => file !== "models.yaml") }));
+  fs.unlinkSync(require("../lib/opencode-config.js").nativeReceipt(dest, fs, source));
+  fs.writeFileSync(manifestPath, JSON.stringify({ target: "opencode", files: manifest.files.filter((file) => file !== "models.yaml") }));
   assert.equal(install(), 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(manifestPath, "utf8")).files, manifest.files);
   assert.equal(resolveModelTier("review-trust", dest), "premium");
@@ -397,4 +422,162 @@ test("setup:opencode leaves out a model `opencode models --standalone` does not 
   assert.deepEqual(seen, [{ premium: "anthropic/claude-x", default: "openrouter/meta/llama-x" }]);
   assert.match(stderr.join(""), /aviso: `opencode models --standalone` no lista zai\/glm-4 \(tier cheap\): los agentes de ese tier usan el modelo de la sesión\. Asigna uno que liste con --model cheap=<modelo>\./);
   assert.doesNotMatch(stderr.join(""), /openrouter/, "a provider the list does not name gets no notice");
+});
+
+for (const edited of [false, true]) test(`E1.151 router y baja global con cambios posteriores: ${edited}`, t => {
+  const { source, dest } = uvxBox(t);
+  const env = { HOME: source, USERPROFILE: source, OPENCODE_CONFIG_DIR: dest, SystemRoot: process.env.SystemRoot, PATH: path.dirname(process.execPath) };
+  const at = name => path.join(dest, name);
+  const read = name => fs.readFileSync(at(name), "utf8");
+  const write = (name, data) => fs.writeFileSync(at(name), data);
+  const config = "opencode.jsonc", agents = "AGENTS.md", inventory = ".ospec-workflow-install.json";
+  const rules = "\uFEFF# mío  \r\n\r\nfin  ";
+  const raw = '\uFEFF{\r\n// mío\r\n"mcp":{"servers":{"mine":{"url":"a"}}}}';
+  write(agents, rules);
+  write(config, raw);
+  write("models.yaml", "original");
+  let output = "";
+  const setup = () => runInstall(source, dest, { env, homedir: () => source, spawnSync: () => ({ status: 0 }),
+    stdout: { write(s) { output += s; } }, runConfigure: options => runConfigure({ ...options, sourceDir: ROOT, validate: false }) });
+  const remove = () => require("./uninstall-global-opencode.js").uninstall(dest, source);
+  write(inventory, '{"target":"opencode","files":[]}');
+  assert.throws(remove, /setup:opencode/);
+  assert.equal(read("models.yaml"), "original");
+  assert.equal(setup(), 0);
+  assert.match(output, /opencode reload/);
+  const cli = sub => {
+    const run = spawnSync(process.execPath, [at("scripts/ospec.js"), "router", sub, "--target", "opencode", "--json"],
+      { env, cwd: source, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    return JSON.parse(run.stdout);
+  };
+  if (!edited) {
+    assert.equal(cli("status").file, "current");
+    fs.chmodSync(at(agents), 0o640);
+    assert.equal(cli("off").declined, true);
+    if (process.platform !== "win32") assert.equal(fs.statSync(at(agents)).mode & 0o777, 0o640);
+    assert.equal(setup(), 0);
+    assert.equal(read(agents), rules);
+    assert.equal(cli("remove").declined, false);
+    assert.equal(cli("install").file, "current");
+    assert.doesNotMatch(read(agents), /(?<!\r)\n/);
+  } else {
+    const saved = read(inventory), block = read(agents);
+    for (const unsafe of ["../mine", "C:\\Users\\Ana\\mine", "scripts/a:stream"]) {
+      write(inventory, saved.replace('"models.yaml"', JSON.stringify(unsafe)));
+      assert.throws(remove, /Recibo/);
+    }
+    write(inventory, saved);
+    write(agents, block + block);
+    assert.throws(remove, /Marcadores/);
+    write(agents, block.replace(":router:end", ":router:otro"));
+    assert.throws(remove, /no end/);
+    write(agents, "antes\r\n" + block + "\r\ndespués");
+    fs.linkSync(at("models.yaml"), at("alias"));
+    assert.throws(remove, /no segura/);
+    fs.unlinkSync(at("alias"));
+    assert.ok(fs.existsSync(at("scripts/ospec.js")));
+    write("scripts/ospec.js", "local");
+    write(config, read(config).replace('"a"', '"b"'));
+  }
+  const latest = read(config);
+  remove();
+  const copies = path.join(source, ".cache", "ospec-workflow");
+  assert.ok(fs.readdirSync(copies).some(f => f.endsWith(".bak") && fs.readFileSync(path.join(copies, f), "utf8") === latest));
+  assert.equal(read(agents), edited ? "antes\r\n" + rules + "\r\ndespués" : rules);
+  assert.equal(read("models.yaml"), "original");
+  assert.ok(!fs.existsSync(at(inventory)) && !fs.existsSync(at("plugins/ospec.js")));
+  if (edited) {
+    assert.equal(read("scripts/ospec.js"), "local");
+    assert.match(read(config), /\/\/ mío\r\n.*"mine":\{"url":"b"\}/);
+    assert.doesNotMatch(read(config), /markitdown/);
+  } else assert.equal(read(config), raw);
+});
+
+test("E1.151 la baja desde fuentes conserva el MCP editado y retira el JSON propio intacto", t => {
+  for (const edited of [true, false]) {
+    const { source, dest } = uvxBox(t);
+    const file = path.join(dest, "opencode.json");
+    const env = { HOME: source, USERPROFILE: source, OPENCODE_CONFIG_DIR: dest, SystemRoot: process.env.SystemRoot };
+    assert.equal(runInstall(source, dest, { env, spawnSync: () => ({ status: 0 }) }), 0);
+    if (edited) fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("uvx", "local"));
+    const run = spawnSync(process.execPath, [require.resolve("./uninstall-global-opencode.js")], { env, cwd: source, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    if (edited) assert.equal(JSON.parse(fs.readFileSync(file)).mcp.servers.markitdown.command[0], "local");
+    else assert.ok(!fs.existsSync(file));
+  }
+});
+
+test("E1.151 no adquiere archivos ajenos ni huellas de ediciones concurrentes", t => {
+  const { source, dest } = uvxBox(t);
+  const out = path.join(source, "dist/opencode/scripts"), dir = path.join(dest, "scripts");
+  for (const folder of [out, dir]) fs.mkdirSync(folder);
+  const file = path.join(dir, "local.js");
+  fs.writeFileSync(path.join(out, "local.js"), "generated");
+  const setup = () => runInstall(source, dest, { spawnSync: () => ({ status: 0 }), stderr: { write() {} } });
+  for (const data of ["generated", "mine"]) {
+    fs.writeFileSync(file, data);
+    assert.notEqual(setup(), 0);
+    assert.equal(fs.readFileSync(file, "utf8"), data);
+  }
+  fs.unlinkSync(file);
+  assert.equal(setup(), 0);
+  require("./uninstall-global-opencode.js").uninstall(dest, source);
+  assert.ok(!fs.existsSync(file));
+  const io = Object.create(fs);
+  io.copyFileSync = (src, dst) => {
+    fs.copyFileSync(src, dst);
+    if (dst === file) fs.writeFileSync(file, "edited");
+  };
+  assert.equal(runInstall(source, dest, { fs: io, spawnSync: () => ({ status: 0 }) }), 0);
+  require("./uninstall-global-opencode.js").uninstall(dest, source);
+  assert.equal(fs.readFileSync(file, "utf8"), "edited");
+});
+
+test("E1.151 un inventario antiguo no acredita la propiedad de archivos ni de MCP", t => {
+  for (const original of ["local", "generated"]) {
+    const { source, dest } = uvxBox(t);
+    const out = path.join(source, "dist/opencode"), inventory = path.join(dest, ".ospec-workflow-install.json");
+    const files = ["models.yaml", "scripts/local.js"];
+    for (const folder of [out, dest]) {
+      fs.mkdirSync(path.join(folder, "scripts"));
+      for (const name of files) fs.writeFileSync(path.join(folder, name), folder === out ? "generated" : original);
+    }
+    const warnings = [];
+    const setup = () => runInstall(source, dest, { spawnSync: () => ({ status: 0 }), stderr: { write(s) { warnings.push(s); } } });
+    fs.writeFileSync(inventory, JSON.stringify({ target: "codex", files }));
+    assert.notEqual(setup(), 0);
+    for (const name of files) assert.equal(fs.readFileSync(path.join(dest, name), "utf8"), original);
+    const config = path.join(dest, "opencode.json");
+    const servers = { markitdown: { type: "local", command: ["mine"] }, edited: { url: "edit" }, older: { url: "old" } };
+    fs.writeFileSync(config, JSON.stringify({ mcp: { servers } }));
+    const digest = require("../lib/opencode-router.js").hash;
+    const mcp = { filename: "opencode.json", servers: { older: digest(JSON.stringify(servers.older)), edited: "old" } };
+    fs.writeFileSync(inventory, JSON.stringify({ target: "opencode", files, mcp }));
+    assert.equal(setup(), 0);
+    assert.match(warnings.join(""), /revisa mcp.servers/);
+    require("./uninstall-global-opencode.js").uninstall(dest, source);
+    assert.deepEqual(JSON.parse(fs.readFileSync(config)).mcp.servers, servers);
+    assert.equal(fs.readFileSync(path.join(dest, "models.yaml"), "utf8"), original);
+    const cache = path.join(source, ".cache/ospec-workflow");
+    const backup = fs.readdirSync(cache).find(name => name.includes(".legacy-"));
+    assert.equal(fs.readFileSync(path.join(cache, backup, "scripts/local.js"), "utf8"), original);
+  }
+});
+
+test("E1.151 una colisión durante la copia no se adopta ni se elimina al revertir", t => {
+  for (const data of ["generated", "mine"]) {
+    const { source, dest } = uvxBox(t);
+    const dir = path.join(source, "dist/opencode/scripts"), file = path.join(dest, "scripts/local.js");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "local.js"), "generated");
+    const io = Object.create(fs);
+    io.copyFileSync = (src, dst, flags) => {
+      if (dst === file) fs.writeFileSync(file, data);
+      fs.copyFileSync(src, dst, flags);
+    };
+    assert.notEqual(runInstall(source, dest, { fs: io, stderr: { write() {} } }), 0);
+    assert.equal(fs.readFileSync(file, "utf8"), data);
+    assert.ok(!fs.existsSync(path.join(dest, ".ospec-workflow-install.json")));
+  }
 });

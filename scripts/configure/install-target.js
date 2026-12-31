@@ -474,13 +474,25 @@ function mergeProjectJsonc(raw, update, filename) {
   return raw;
 }
 
+function backupSettings(file, before, io, home) {
+  const filename = path.basename(file);
+  const dir = path.dirname(file);
+  const proof = nativeReceipt(dir, io, home);
+  const date = new Date().toISOString().replace(/:/g, "-");
+  const copy = `${proof}.${filename}.${date}.${require("node:crypto").randomUUID()}.bak`;
+  io.mkdirSync(path.dirname(copy), { recursive: true, mode: 0o700 });
+  io.writeFileSync(copy, before.bytes, { flag: "wx", mode: 0o600, flush: true });
+  return path.basename(copy);
+}
+
 function writeOpencodeConfig({ file, filename, isJsonc }, generated, options) {
   const { fs: io, home, previous, mode, stderr } = options;
   const before = readSettingsFile(file, io);
   if (!before && (isJsonc || !generated)) throw new Error(`Edición concurrente de ${file}`);
   const raw = before?.bytes.toString() ?? "";
   const owned = { filename, servers: Object.create(null) };
-  const old = previous?.filename === filename ? previous : null;
+  const saved = options.configs?.[filename];
+  const old = saved?.mcp ?? (previous?.filename === filename ? previous : null);
   const receipt = mode === "global" ? old : options.receipt;
   let content;
   try {
@@ -500,16 +512,19 @@ function writeOpencodeConfig({ file, filename, isJsonc }, generated, options) {
     // JSON.parse puede incluir credenciales del documento en su diagnóstico.
     throw new Error(`Configuración inválida en ${filename}`);
   }
+  let backup;
   if (raw !== content) {
     if (before) {
-      const dir = path.dirname(file);
-      const proof = nativeReceipt(dir, io, home);
-      const date = new Date().toISOString().replace(/:/g, "-");
-      const copy = `${proof}.${filename}.${date}.${require("node:crypto").randomUUID()}.bak`;
-      io.mkdirSync(path.dirname(copy), { recursive: true, mode: 0o700 });
-      io.writeFileSync(copy, before.bytes, { flag: "wx", mode: 0o600, flush: true });
+      backup = backupSettings(file, before, io, home);
     }
     publishSettings(file, before, content, options);
+  }
+  if (options.configs) {
+    const { hash } = require("../lib/opencode-router.js");
+    // A later snapshot may already contain our servers. Never bring them back.
+    const original = before && saved?.after === hash(raw) ? saved.original
+      : !before ? null : backup && !old ? { backup, digest: hash(raw) } : undefined;
+    options.configs[filename] = { original, after: hash(content), mcp: generated ? owned : old };
   }
   return owned;
 }
@@ -794,4 +809,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { writeOpencodeConfig, main, assertSafeDest, parseArgs, copyBinaryToTree, ensureRuntimeBinary, hostBinarySuffix, syncEntriesTransactional };
+module.exports = { backupSettings, repoFileExists, mergeProjectJsonc, writeOpencodeConfig, main, assertSafeDest, parseArgs, copyBinaryToTree, ensureRuntimeBinary, hostBinarySuffix, syncEntriesTransactional };

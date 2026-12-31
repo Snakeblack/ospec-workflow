@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Gestionar el router global de OpenCode y desinstalar desde fuentes por manifiesto (opencode-uninstall-router)
+
 ## [2.245.0] - 2026-12-31
 
 ### Added
