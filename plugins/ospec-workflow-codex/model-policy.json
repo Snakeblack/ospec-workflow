@@ -1,0 +1,45 @@
+{
+  "agents": {
+    "foundation": "premium",
+    "handbook": "cheap",
+    "review-change": "premium",
+    "review-correction": "premium",
+    "review-trust": "premium",
+    "review-runtime": "premium",
+    "review-evolution": "premium",
+    "review-efficiency": "premium",
+    "idd-worker": "session",
+    "idd-explorer": "session",
+    "_default": "premium"
+  },
+  "tiers": {
+    "premium": {
+      "claude": "opus",
+      "antigravity": "inherit",
+      "codex": {
+        "model_reasoning_effort": "high",
+        "model_verbosity": "medium"
+      }
+    },
+    "default": {
+      "claude": "sonnet",
+      "antigravity": "inherit",
+      "codex": {
+        "model_reasoning_effort": "high",
+        "model_verbosity": "medium"
+      }
+    },
+    "cheap": {
+      "claude": "haiku",
+      "antigravity": "flash",
+      "codex": {
+        "model_reasoning_effort": "low",
+        "model_verbosity": "low"
+      }
+    },
+    "session": {
+      "claude": "inherit",
+      "antigravity": "inherit"
+    }
+  }
+}

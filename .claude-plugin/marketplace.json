@@ -1,0 +1,41 @@
+{
+  "name": "ospec-tools",
+  "description": "OSpec Workflow Claude Code local marketplace",
+  "owner": {
+    "name": "Manuel Michael Retamozo García",
+    "email": "hello@mretamozo.com"
+  },
+  "plugins": [
+    {
+      "name": "ospec-workflow",
+      "displayName": "OSpec Workflow",
+      "description": "Impact-driven development (IDD) workflow: the ospec CLI derives each change's obligations from its impact and closes it on observed evidence, with strict TDD, bounded review, hooks, and an optional Spec-Driven Development (SDD) mode with OpenSpec.",
+      "source": "./plugins/ospec-workflow",
+      "repository": "https://github.com/snakeblack/ospec-workflow",
+      "license": "SEE LICENSE IN LICENSE",
+      "keywords": [
+        "idd",
+        "sdd",
+        "openspec",
+        "tdd",
+        "agents",
+        "workflow"
+      ],
+      "category": "development"
+    },
+    {
+      "name": "ospec-workflow-mod",
+      "displayName": "OSpec Workflow Mod",
+      "description": "Optional Claude Code mod for ospec-workflow: a band above the prompt with each open IDD change (risk level, pending obligations, open gate, failing checks), a notice when a gate opens or a check fails, in a paired Linux session, Claude Code's own dialog, after an ospec call, for the questions of the gate ospec next puts first on a change, once while it stays open, with the options the agent gave each, whose answer it records as user-dialog without ending the turn, and OSPEC_CLAUDE_MOD on each session, so `ospec doctor` run from the session sees it active. Needs Claude Code 2.1.286 or later; ospec-workflow works the same without it.",
+      "source": "./plugins/ospec-workflow-mod",
+      "repository": "https://github.com/snakeblack/ospec-workflow",
+      "license": "SEE LICENSE IN LICENSE",
+      "keywords": [
+        "idd",
+        "mods",
+        "workflow"
+      ],
+      "category": "development"
+    }
+  ]
+}

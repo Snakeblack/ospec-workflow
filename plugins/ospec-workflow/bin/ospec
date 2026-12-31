@@ -1,0 +1,26 @@
+#!/bin/sh
+# The ospec CLI as one word (E1.45): runs the scripts/ospec.js beside this
+# directory with the same arguments, from any working directory.
+consulta() {
+  case "$1" in
+    status|next|team) return 0 ;;
+    auto) [ "$2" = status ] ;;
+    *) return 1 ;;
+  esac
+}
+
+if consulta "$@" && command -v bun >/dev/null 2>&1 &&
+   plataforma=$(uname -sm 2>/dev/null) && [ "$plataforma" = "Linux x86_64" ] &&
+   version=$(BUN_OPTIONS= bun --version 2>/dev/null) && [ "$version" = 1.5.0 ]; then
+  # Arrancar fuera del proyecto evita que Bun lea también su tsconfig y package.json.
+  # Pasar el directorio y el script como datos, sin interpolarlos en el código.
+  cli="$(dirname -- "$0")/../scripts/ospec.js"
+  case "$cli" in /*) ;; *) cli="$PWD/$cli" ;; esac
+  unset BUN_OPTIONS
+  exec bun --no-install --no-env-file --config=/dev/null --cwd=/ -e '
+    process.chdir(process.argv.splice(1, 1)[0]);
+    process.exitCode = await require(process.argv[1]).main();
+  ' "$PWD" "$cli" "$@"
+fi
+
+exec node "$(dirname -- "$0")/../scripts/ospec.js" "$@"
