@@ -56,7 +56,7 @@ test("[E1.158] a gate without options shows the five elements of v2.214.0, and t
     assert.strictEqual(view, v2140(nextForChange(state).pending_decision), view);
     assert.strictEqual(JSON.parse(view).length, 5);
   }
-  const optioned = recordGate(open, { id: "user-decision", action: "open", reason: "Ship it today?", options: ["Today: the fix is ready", "Tomorrow: after the review"] }).state;
+  const optioned = recordGate(open, { id: "user-decision", action: "open", reason: "Ship it today?", compare: ["preference"], options: ["Today: the fix is ready", "Tomorrow: after the review"] }).state;
   const options = [{ question: "Ship it today?", options: [{ label: "Today", why: "the fix is ready" }, { label: "Tomorrow", why: "after the review" }] }];
   assert.strictEqual(dialogView(optioned, optioned.gates[0]), JSON.stringify([...JSON.parse(v2140(nextForChange(optioned).pending_decision)), options]));
 });
@@ -306,7 +306,7 @@ test("an ambiguous intent blocks on its gate with the original request", () => {
     action: "resolve-gate",
     gate: "ambiguous-intent",
     command:
-      'ospec record intent --change ambiguous-intent --request "Improve the login." --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" ((--open-fact "<question>")... (--option <n>="<label>: <why>")... | --no-open-facts --basis "<why>") --answer "<the user\'s words>" --source user',
+      'ospec record intent --change ambiguous-intent --request "Improve the login." --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" ((--open-fact "<question>")... (--compare <n>=<JSON|preference> --option <n>="<label>: <why>")... | --no-open-facts --basis "<why>") --answer "<the user\'s words>" --source user',
   });
   assert.strictEqual(result.pending_decision.gate, "ambiguous-intent");
   assert.ok(result.pending_decision.question.length > 0);
@@ -328,7 +328,7 @@ test("open facts are asked before any obligation, as one batch of questions", ()
   // the same intent, with an --option for each question by its number.
   assert.strictEqual(
     how.split("; then ")[0],
-    'first give questions 1, 2 their options, 2 to 4 with the recommended one first: run ospec record intent --change discount-codes --kind bug --summary "s" --acceptance "a" --option 1="<label>: <why>"... --option 2="<label>: <why>"...',
+    'first give questions 1, 2 their options, 2 to 4 with the recommended one first: run ospec record intent --change discount-codes --kind bug --summary "s" --acceptance "a" --compare 1="<JSON|preference>" --option 1="<label>: <why>"... --compare 2="<JSON|preference>" --option 2="<label>: <why>"...',
   );
   assert.match(how, /; then end your turn with each question/);
   assert.strictEqual(result.pending_decision.gate, "open-facts");
@@ -350,7 +350,7 @@ test("[E1.158] next gives the options of each question, the recommended one firs
   const error = { label: "An error", why: "a typo the customer fixes" };
   const ignored = { label: "Ignored", why: "the order goes through" };
   const option = (key, { label, why }) => `${key}=${label}: ${why}`;
-  const state = planned({ change: "discount-codes", kind: "bug", summary: "s", acceptance: "a", openFacts: questions, options: [option(1, after), option(1, before), option(2, error), option(2, ignored)] });
+  const state = planned({ change: "discount-codes", kind: "bug", summary: "s", acceptance: "a", openFacts: questions, compare: ["1=preference", "2=preference"], options: [option(1, after), option(1, before), option(2, error), option(2, ignored)] });
   const result = nextForChange(state);
   const options = [{ question: questions[0], options: [after, before] }, { question: questions[1], options: [error, ignored] }];
   assert.deepStrictEqual(result.pending_decision.options, options);
@@ -362,7 +362,7 @@ test("[E1.158] next gives the options of each question, the recommended one firs
   // The dialog of ospec-workflow-mod shows them, so they are part of what it approves.
   assert.deepStrictEqual(JSON.parse(dialogView(state, state.gates[0]))[5], options);
   assert.deepStrictEqual(unoptionedWarnings(state, "open-facts"), []);
-  const partial = planned({ change: "discount-codes", kind: "bug", summary: "s", acceptance: "a", openFacts: questions, options: [option(2, error), option(2, ignored)] });
+  const partial = planned({ change: "discount-codes", kind: "bug", summary: "s", acceptance: "a", openFacts: questions, compare: ["2=preference"], options: [option(2, error), option(2, ignored)] });
   assert.deepStrictEqual(nextForChange(partial).pending_decision.options, [options[1]]);
   assert.match(nextForChange(partial).next_step.how, /^first give question 1 its options, 2 to 4 with the recommended one first: /);
   assert.deepStrictEqual(unoptionedWarnings(partial, "open-facts"), [
@@ -376,14 +376,14 @@ test("[E1.158] next gives the options of each question, the recommended one firs
   const coverage = citedCoverage().map((entry) =>
     asks[entry.category] ? { category: entry.category, question: asks[entry.category] } : entry.category === "uniqueness" ? { category: "uniqueness", cite: { kind: "path", path: "src/codes.js", line: 4 } } : entry,
   );
-  const feature = planned({ change: "discount-codes", kind: "feature", summary: "Codes take 10%.", acceptance: "a", request: "Add codes: the user asked for this behavior.", coverage, options: ["inputs=No: the field holds 200", "inputs=Yes: long codes exist"] });
+  const feature = planned({ change: "discount-codes", kind: "feature", summary: "Codes take 10%.", acceptance: "a", request: "Add codes: the user asked for this behavior.", coverage, compare: ["inputs=preference"], options: ["inputs=No: the field holds 200", "inputs=Yes: long codes exist"] });
   const declared = feature.facts.coverage.map(({ category, question, cite }) =>
     question ? `--open-fact "${category}:${question}"` : cite.kind === "path" ? `--cite "${category}=${cite.path}:${cite.line}"` : `--quote "${category}=${cite.text}"`,
   );
   assert.strictEqual(
     nextForChange(feature).next_step.how.split("; then ")[0],
     "first give question 2 its options, 2 to 4 with the recommended one first: run " +
-      `ospec record intent --change discount-codes --kind feature --summary "Codes take 10%." --acceptance "a" --request "Add codes: the user asked for this behavior." ${declared.join(" ")} --option errors="<label>: <why>"...`,
+      `ospec record intent --change discount-codes --kind feature --summary "Codes take 10%." --acceptance "a" --request "Add codes: the user asked for this behavior." ${declared.join(" ")} --compare errors="<JSON|preference>" --option errors="<label>: <why>"...`,
   );
   assert.ok(declared.includes('--cite "uniqueness=src/codes.js:4"') && declared.includes(`--open-fact "errors:${asks.errors}"`), declared.join(" "));
 
@@ -392,9 +392,9 @@ test("[E1.158] next gives the options of each question, the recommended one firs
   const asked = recordGate(planned({ change: "split-hosts", kind: "docs", summary: "s", acceptance: "a", ...NO_OPEN_FACTS }), { id: "user-decision", action: "open", reason }).state;
   assert.strictEqual(
     nextForChange(asked).next_step.how.split("; then ")[0],
-    'first give question 1 its options, 2 to 4 with the recommended one first: run ospec record gate --change split-hosts --gate user-decision --open --reason "¿Divido E1.111 por host?" --option "<label>: <why>"...',
+    'first give question 1 its options, 2 to 4 with the recommended one first: run ospec record gate --change split-hosts --gate user-decision --open --reason "¿Divido E1.111 por host?" --compare "<JSON|preference|permission>" --option "<label>: <why>"...',
   );
-  const optioned = recordGate(asked, { id: "user-decision", action: "open", reason, options: ["Sí: cada host avanza solo", "No: un ítem es más corto de revisar"] }).state;
+  const optioned = recordGate(asked, { id: "user-decision", action: "open", reason, compare: ["preference"], options: ["Sí: cada host avanza solo", "No: un ítem es más corto de revisar"] }).state;
   assert.deepStrictEqual(nextForChange(optioned).pending_decision.options, [{ question: reason, options: [{ label: "Sí", why: "cada host avanza solo" }, { label: "No", why: "un ítem es más corto de revisar" }] }]);
   assert.strictEqual(nextForChange(optioned).next_step.how, result.next_step.how);
   // An approval gate has no options and no how.
@@ -421,7 +421,7 @@ test("a feature that owes a question is asked to record it, with its cites and i
     signal: "persistent-data",
     how:
       "persistent data: touches db/migrations/001.sql: a feature with a public contract, persistent data or a security boundary asks at least one category. " +
-      'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>" and its options, --option <category>="<label>: <why>", 2 to 4 with the recommended first; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
+      'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>" and its options, --compare <category>=<JSON|preference> --option <category>="<label>: <why>", 2 to 4 with the recommended first; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
       "The questions open open-facts.",
     command: `ospec record intent --change discount-codes --kind feature --summary "Codes take 10%." --acceptance 'VERANO10 takes "10%".' --request "Add discount codes: the user asked for this behavior." ${cites.join(" ")}`,
   });
@@ -536,7 +536,7 @@ test("project next picks the only open change, asks to choose among several, or 
   assert.deepStrictEqual(nextForProject([]).next_step, {
     action: "open-change",
     command:
-      'ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" ((--open-fact "<question>")... (--option <n>="<label>: <why>")... | --no-open-facts --basis "<why>")',
+      'ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" ((--open-fact "<question>")... (--compare <n>=<JSON|preference> --option <n>="<label>: <why>")... | --no-open-facts --basis "<why>")',
     feature: { command: featureCommand(), how: COVERAGE_RULES, categories: ["inputs", "uniqueness", "persistence", "copy", "url-state", "accessibility", "errors"] },
   });
   // E4.16, E1.117: a project with code, with or without a UI, gets the five

@@ -192,7 +192,7 @@ test("a blocked review waits for a decision without losing the obligation or nud
     noOpenFacts: true, basis: "Known behavior" }).state;
   const before = recordSignal(opened, { id: "security-boundary", reason: "Guard", source: "declaration" }).state;
   const reason = "Host denied review-trust before launch. Resume once the host permits it?";
-  const { state } = recordGate(before, { id: "user-decision", action: "open", reason,
+  const { state } = recordGate(before, { id: "user-decision", action: "open", reason, compare: ["permission"],
     options: ["Wait: keep review pending", "Resume: host now permits launch"] });
   assert.deepEqual(state.obligations, before.obligations);
   assert.ok(state.obligations.some(o => o.id === "trust-review" && o.status === "pending"));

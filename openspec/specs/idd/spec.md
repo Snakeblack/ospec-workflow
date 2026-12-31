@@ -3153,6 +3153,32 @@ without options, since the dialog of `ospec-workflow-mod` leaves it to the chat
 more than 4 options, two labels alike but for case, a blank label or why, one
 on more than one line, or any other key.
 
+E1.213 applies to both this command and `user-decision` (REQ-idd-008).
+Each new set of options MUST include one `--compare <key>=<JSON>` (omit
+the key and equals on `user-decision`). Only nontechnical preferences use
+`preference` instead of JSON and only `user-decision` accepts `permission`.
+Other gates take neither flag. Store `comparisons` alongside gate options,
+in question order. An absent array or null slot preserves older history.
+Pending slots without comparisons count as missing options for display
+and delegation, including the usual one turn to supply them in auto.
+
+The CLI MUST reject incomplete comparisons with `options-invalid` before
+writing, validate them on read and include their substance in the option
+reasons for chat, dialog, next and auto (including delegated output).
+Require goal, distinct criteria, ordered rows matching labels with distinct
+methods, results for every criterion, costs, verified sources and observations,
+a robust option, three or four approaches (two only with a binary justification),
+rationale, uncertainty and reversal
+condition as in the IDD approvals reference. The agent checks feasibility.
+A changed technical winner requires a revision and a new observation.
+
+#### Scenario: Recovery after missing confirmation (E1.152)
+
+- GIVEN a client has job.list but the plugin lacks it
+- WHEN the proposal only offers skipping or warning without comparison
+- THEN neither gate may offer it or auto select it
+- AND a verified event buffer compared against skipping may be recommended.
+
 #### Scenario: Each open fact carries its options, the recommended one first
 
 - GIVEN a bug recorded with the open facts "Is the threshold checked after the

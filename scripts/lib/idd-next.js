@@ -5,7 +5,7 @@
 // same inputs yield the same output, whatever order the state's signals were
 // recorded in.
 
-const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, OPTIONS_MAX, OPTIONS_MIN, OPTION_GATES, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, USER_DECISION_GATE, changeSize, currentOptions, delegatedAnswers, executionProfile, explorerProfile, gateQuestions, owedQuestion, riskOf } = require("./idd-contract.js");
+const { ANSWER_RETRACTABLE_SIGNALS, CHANGE_ROOT, DECISIONS_ROOT, GATES, GATE_QUESTIONS, IMPACTS, INTENT_KINDS, LIVING_DOC_FILE, OBLIGATIONS, OPTIONS_MAX, OPTIONS_MIN, OPTION_GATES, RECORDED_IMPACTS, RUN_EVIDENCE, SIGNALS, USER_DECISION_GATE, changeSize, assessedOptions, delegatedAnswers, executionProfile, explorerProfile, gateQuestions, owedQuestion, riskOf } = require("./idd-contract.js");
 const { configureChecksStep } = require("./idd-checks-config.js");
 const { COVERAGE_RULES, citePath, featureCommand, featureQuestions, projectCategories, recordedCoverageArgs, recordedFeatureCommand, shellArg } = require("./idd-facts.js");
 const { REVIEW_BUDGET_LINES } = require("./team-profile.js");
@@ -59,7 +59,7 @@ const HOW = Object.freeze({
 // The literal command of each step (E1.45, B5): the agent runs it as written,
 // filling in only the <placeholders> the CLI cannot know. After a red run, the
 // command of that run replaces "<test>", so the green run repeats it exactly.
-const INTENT_FACTS = '((--open-fact "<question>")... (--option <n>="<label>: <why>")... | --no-open-facts --basis "<why>")';
+const INTENT_FACTS = '((--open-fact "<question>")... (--compare <n>=<JSON|preference> --option <n>="<label>: <why>")... | --no-open-facts --basis "<why>")';
 const INTENT_FIELDS = `--kind <${INTENT_KINDS.join("|")}> --summary "<what>" --acceptance "<observable result>" ${INTENT_FACTS}`;
 const USER_ANSWER = '--answer "<the user\'s words>" --source user';
 
@@ -218,7 +218,7 @@ function askOpenFactsStep(state, owed) {
     ...(owed.signal ? { signal: owed.signal } : { risk: owed.risk }),
     how:
       `${owed.reason}. ` +
-      'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>" and its options, --option <category>="<label>: <why>", 2 to 4 with the recommended first; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
+      'Run this record intent with the --cite or --quote of at least one category replaced by --open-fact <category>:"<question>" and its options, --compare <category>=<JSON|preference> --option <category>="<label>: <why>", 2 to 4 with the recommended first; the other categories keep their cite, and the summary, acceptance and request stay the same. ' +
       "The questions open open-facts.",
     command: `${recordedFeatureCommand(state)} ${cites.join(" ")}`,
   };
@@ -259,7 +259,7 @@ function pendingDecision(state, gate) {
   // The options of each question, the recommended one first, each with its
   // why (E1.158): what the chat, the dialog of ospec-workflow-mod and an
   // automatic run read alike.
-  const options = OPTION_GATES.includes(gate.id) ? currentOptions(state, gate) : [];
+  const options = OPTION_GATES.includes(gate.id) ? assessedOptions(state, gate) : [];
   if (options.length > 0) decision.options = options;
   return decision;
 }
@@ -288,7 +288,7 @@ const ASK_WITH_OPTIONS =
 
 // The numbers, from 1, of the questions of `gate` without options.
 function unoptioned(state, gate) {
-  const optioned = new Set((gate.options || []).map((entry) => entry.question));
+  const optioned = new Set(assessedOptions(state, gate).map((entry) => entry.question));
   return gateQuestions(state, gate).flatMap((question, at) => (optioned.has(question) ? [] : [at + 1]));
 }
 
@@ -324,14 +324,14 @@ function optionsIntentCommand(state, missing) {
   const head = feature
     ? [recordedFeatureCommand(state), ...recordedCoverageArgs(facts.coverage)]
     : [`ospec record intent --change ${change} --kind ${intent.kind} --summary ${shellArg(intent.summary)} --acceptance ${shellArg(intent.acceptance)}`];
-  return [...head, ...keys.map((key) => `--option ${key}="<label>: <why>"...`)].join(" ");
+  return [...head, ...keys.map((key) => `--compare ${key}="<JSON|preference>" --option ${key}="<label>: <why>"...`)].join(" ");
 }
 
 function askHow(state, gate) {
   const missing = unoptioned(state, gate);
   if (missing.length === 0) return ASK_WITH_OPTIONS;
   const run = gate.id === USER_DECISION_GATE
-    ? `ospec record gate --change ${state.change} --gate ${USER_DECISION_GATE} --open --reason ${shellArg(gate.reason)} --option "<label>: <why>"...`
+    ? `ospec record gate --change ${state.change} --gate ${USER_DECISION_GATE} --open --reason ${shellArg(gate.reason)} --compare "<JSON|preference|permission>" --option "<label>: <why>"...`
     : optionsIntentCommand(state, missing);
   const which = missing.length === 1 ? `question ${missing[0]} its options` : `questions ${missing.join(", ")} their options`;
   return `first give ${which}, ${OPTIONS_MIN} to ${OPTIONS_MAX} with the recommended one first: run ${run}; then ${ASK_WITH_OPTIONS}`;

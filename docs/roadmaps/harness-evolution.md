@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.247.0, 2026-12-31.
+> **Versión de referencia:** v2.248.0, 2026-12-31.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -115,7 +115,7 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · [**E1.152 · Eventos de OpenCode**](#e1152--opencode-event-parity). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · [**E1.153 · OpenCode en CI**](#e1153--opencode-windows-e2e). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 **PR8 resuelta el 2026-12-30.** La revisión mantuvo las pruebas de navegador en serie y la suite del CLI dividida por áreas. Se conservan las variantes de resolución de rutas de cada instalador y los módulos [congelados por el inventario del kernel](../analysis/2026-10-05-inventario-cableado-kernel.md). Las garantías de revisión siguen en [E1.52](#e152--review-frozen-tree) y la compatibilidad con linajes antiguos en E5.7.
 
@@ -134,7 +134,6 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 | Ficha | Prioridad | Etiquetas | OpenCode 2 · Reactivado el 30 de diciembre |
 | --- | --- | --- | --- |
-| [E1.152](#e1152--opencode-event-parity) | P2 | `OpenCode` `eventos` | Equiparar reanudación, recibos y eventos con Claude donde lo permita el host. |
 | [E1.153](#e1153--opencode-windows-e2e) | P2 | `OpenCode` `CI` `Windows` | Probar instalación y carga reales en Linux y Windows sin inferencia. |
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
@@ -389,6 +388,8 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 | `done` | **E1.147** | `opencode-config-safe-write` (copia privada, edición atómica de JSON y JSONC y propiedad por servidor MCP) | bugfix |
 | `done` | **E1.150** | `opencode-background-subagents` (revisiones en segundo plano y fin de turno) | feature |
 | `done` | **E1.151** | `opencode-uninstall-router` (router global y desinstalación por manifiesto) | feature |
+| `done` | **E1.152** | [`opencode-event-parity`](#e1152--opencode-event-parity) (reanudación, recibos y eventos) | feature |
+| `done` | **E1.213** | [`idd-decision-quality`](#e1213--idd-decision-quality) (comparar antes de recomendar) | feature |
 | `done` | **E1.149** | `opencode-doctor` (versión de la CLI, copias, conflictos de skills y denegación del guard) | feature |
 | `done` | **E1.148** | `opencode-auto-windows` (arranque de la CLI de npm y verificación de cada guard de OpenCode) | bugfix |
 | `done` | **E1.146** | `opencode-hook-fallback` (hooks locales con Node, sonda de auto y empaquetado ARM64 para Linux y Windows) | bugfix |
@@ -2665,6 +2666,10 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - **Fin de subagente:** solo el último mensaje del hijo con ejecución satisfactoria y trabajo confirmado llega al productor de Node de recibos y CX1. [Límites y recuperación](../target-capabilities.md).
 - **Cobertura:** simulación de eventos entrelazados, recuperación y caducidad. En Linux con OpenCode 2.5.1 se verificaron la reanudación en el mismo servicio, el recibo de revisión y la ejecución antes de compactar.
 - **Depende de:** E1.151.
+
+### E1.213 — `idd-decision-quality`
+
+Por petición del usuario antes de E1.153. En E1.152 se omitió la recuperación y se cambió de recomendación sin datos nuevos. IDD exige comparar alternativas viables con criterios comunes, verificar la opción robusta y explicar qué cambiaría la elección. La comprobación precede a la oferta y a la respuesta automática.
 
 ### E1.153 — `opencode-windows-e2e`
 

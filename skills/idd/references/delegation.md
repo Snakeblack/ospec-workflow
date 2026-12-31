@@ -264,7 +264,7 @@ In an automatic run use
 `ospec auto alert --reason "<problem and resume condition>"` and stop.
 For an open interactive change needing a new decision from the user, run
 `ospec record gate --change <id> --gate user-decision --open --reason "<problem, resume condition and question>"`
-with two to four `--option "<label>: <why>"` choices. Ask and end the turn.
+with two to four `--option "<label>: <why>"` choices and `--compare permission` for consent (otherwise see `approvals.md`). Ask and end the turn.
 Stop waits while the gate is open. Only an explicit user answer resolves it.
 Read `ospec next` again and verify the condition. A confirmed pre-launch
 block allows the first dispatch of the pending request once permitted.

@@ -174,7 +174,7 @@ const USAGE = `Usage:
   ospec record worker-start --change <id> [--unit <n> --groups <json>]
   ospec record worker-return --change <id>
   ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary <text> --acceptance <text>
-                      ((--open-fact <question>)... (--option <n>=<label>: <why>)... | --no-open-facts --basis <text>)
+                      ((--open-fact <question>)... (--compare <n>=<JSON|preference> --option <n>=<label>: <why>)... | --no-open-facts --basis <text>)
                       [--request <text>] [--answer <text> --source user|user-unverified] [<plan>]
   ospec record intent --change <id> --kind feature --summary <text> --acceptance <text> --request <text>
                       (--open-fact [<category>:]<question> | --cite <category>=<path:line> | --cite <category>=fact:<id> | --quote <category>=<fragment>)...
@@ -182,6 +182,7 @@ const USAGE = `Usage:
                       repeat questions with distinct text; for scope use no prefix or scope: in addition to coverage
                       when a category repeats, index every option key from 1 within it (inputs.1, inputs.2)
                       each question takes 2 to 4 options, the recommended one first, each its label and why;
+                      --compare <key>=<JSON|preference> per question (idd/references/approvals.md)
                       <n> numbers the open facts from 1, in the order given
                       categories: ${CATEGORY_IDS.join(", ")}; at least one is an --open-fact with
                       public-contract, persistent-data or security-boundary among the signals;
@@ -202,7 +203,7 @@ const USAGE = `Usage:
   ospec record signal --change <id> --signal <id> --reason <text> [--source declaration|diff]
   ospec record gate --change <id> --gate <id> (--open [--reason <text>] | --resolve --answer <text> --source user|user-unverified)
                     --gate user-decision --open --reason <question> (--option [1=]<label>: <why>)... asks the user a
-                    question no other gate asks, with 2 to 4 options, the recommended one first; the answer to a
+                    question no other gate asks, --compare <JSON|preference|permission>, with 2 to 4 options, the recommended one first; the answer to a
                     question with options is the option chosen, <question> → <label>: <why>, or the user's words,
                     never a bare yes or no;
                     only an automatic run resolves open-facts with --resolve --source delegated, under
@@ -332,6 +333,7 @@ const OPTIONS = {
   request: { type: "string" },
   ambiguous: { type: "boolean" },
   "open-fact": { type: "string", multiple: true },
+  compare: { type: "string", multiple: true },
   option: { type: "string", multiple: true },
   "no-open-facts": { type: "boolean" },
   basis: { type: "string" },
@@ -442,7 +444,7 @@ function reducerFor(type, values, root) {
       if (plan && values.ambiguous) throw new UsageError("an ambiguous intent declares no plan: declare it with the record intent that resolves it");
       // Run again with --ambiguous, the fields that resolve the intent were
       // dropped and the gate stayed open.
-      const resolving = ["kind", "summary", "acceptance", "answer", "source", "open-fact", "option", "no-open-facts", "basis", "cite", "quote"].filter((flag) => values[flag] !== undefined);
+      const resolving = ["kind", "summary", "acceptance", "answer", "source", "open-fact", "option", "compare", "no-open-facts", "basis", "cite", "quote"].filter((flag) => values[flag] !== undefined);
       if (values.ambiguous && resolving.length > 0) {
         const error = new UsageError(`--ambiguous takes only --request, not ${resolving.map((flag) => `--${flag}`).join(", ")}`);
         error.how = `resolve it with the record intent that ospec next --change ${values.change ?? "<id>"} prints, without --ambiguous`;
@@ -465,7 +467,7 @@ function reducerFor(type, values, root) {
           request: values.request,
           ambiguous: values.ambiguous === true,
           openFacts: feature ? undefined : values["open-fact"],
-          options: values.option,
+          options: values.option, compare: values.compare,
           noOpenFacts: feature ? undefined : values["no-open-facts"],
           basis: feature ? undefined : values.basis,
           coverage: covered?.coverage,
@@ -554,7 +556,7 @@ function reducerFor(type, values, root) {
           id: values.gate,
           action,
           reason: values.reason,
-          options: values.option,
+          options: values.option, compare: values.compare,
           answer: values.stdin ? dialogAnswer.answer : values.answer,
           source: values.source,
           recordedAt: new Date().toISOString(),
@@ -2832,7 +2834,7 @@ function describeDecision(decision) {
   const lines = [`decision: ${gate}: ${question}${reason ? ` (${reason})` : ""}`];
   for (const entry of questions) {
     lines.push(`  - ${entry}`);
-    (offered.get(entry) || []).forEach(({ label, why }, at) => lines.push(`      ${at === 0 ? "(recommended) " : ""}${label}: ${why}`));
+    (offered.get(entry) || []).forEach(({ label, why }, at) => lines.push(`      ${at === 0 ? "(recommended) " : ""}${label}: ${why.split("  •  ").join("\n        ")}`));
   }
   return lines;
 }

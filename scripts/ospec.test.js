@@ -85,7 +85,7 @@ test("[E1.166] user-decision normalizes the optional 1= before validation, persi
   const root = tempRoot(t);
   ospec(root, ...OPEN_DOCS);
   const open = (a, b) => ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "user-decision",
-    "--open", "--reason", "When?", "--option", a, "--option", b, "--json").json;
+    "--open", "--reason", "When?", "--compare", "preference", "--option", a, "--option", b, "--json").json;
   assert.strictEqual(open("1=Now: ready", "now: also ready").error?.code, "options-invalid");
   assert.strictEqual(open("1=: ready", "Later: wait").error?.code, "options-invalid");
   const options = [{ question: "When?", options: [{ label: "Now", why: "ready" }, { label: "day=2", why: "wait" }] }];
@@ -1432,7 +1432,7 @@ test("[E1.158] user-decision takes its options on open, next shows them, and a b
   writeFile(root, ".ospec/turns", "3\n");
   ospec(root, ...OPEN_DOCS);
   const reason = "¿Amplío los permisos de Copilot con --add-dir?";
-  const open = (...options) => ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "user-decision", "--open", "--reason", reason, ...options.flatMap((option) => ["--option", option]), "--json");
+  const open = (...options) => ospec(root, "record", "gate", "--change", "fix-readme", "--gate", "user-decision", "--open", "--reason", reason, ...(options.length ? ["--compare", "permission"] : []), ...options.flatMap((option) => ["--option", option]), "--json");
   const asked = open();
   assert.strictEqual(asked.code, 0, asked.stdout);
   assert.deepStrictEqual(asked.json.warnings, [
@@ -1507,7 +1507,7 @@ test("[E1.159] the command next prints to give open facts their options runs as 
   git("commit", "-q", "--no-verify", "-m", "readme");
   const filled = (how) => {
     const command = /: run (ospec record intent .*?); then /.exec(how)[1];
-    const words = shellWords(command.replace(/--option (\S+?)="<label>: <why>"\.\.\./g, '--option $1="Keep $1: it is the default" --option $1="Change $1: it reads better"'));
+    const words = shellWords(command.replaceAll("<JSON|preference>", "preference").replace(/--option (\S+?)="<label>: <why>"\.\.\./g, '--option $1="Keep $1: it is the default" --option $1="Change $1: it reads better"'));
     assert.strictEqual(words.shift(), "ospec");
     return words;
   };

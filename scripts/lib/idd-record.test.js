@@ -660,8 +660,9 @@ const OPTIONED = Object.freeze([
 const ASKED = Object.freeze({ ...FEATURE, kind: "bug", openFacts: [...QUESTIONS] });
 
 // An open-facts gate as the turn fence leaves it: opened at turn 3.
+const preferences = options => [...new Set(options?.map(o => o.split("=")[0] + "=preference"))];
 function askedFacts(options) {
-  const state = structuredClone(recordIntent(null, { ...ASKED, options }).state);
+  const state = structuredClone(recordIntent(null, { ...ASKED, options, compare: preferences(options) }).state);
   state.gates[0].opened_turn = 3;
   return state;
 }
@@ -672,7 +673,7 @@ test("[E1.209] a native choice has no privileged source and passes through the t
   const { fenceGates } = require("./turn-fence.js");
   const decision = recordGate(opened(), {
     id: "user-decision", action: "open", reason: QUESTIONS[0],
-    options: [AFTER, BEFORE].map(({ label, why }) => `${label}: ${why}`),
+    compare: ["preference"], options: [AFTER, BEFORE].map(({ label, why }) => `${label}: ${why}`),
   }).state;
   for (const state of [askedFacts([...OPTIONS]), decision]) {
     fenceGates(null, state, 3);
@@ -698,33 +699,33 @@ test("[E1.209] a native choice has no privileged source and passes through the t
 });
 
 test("[E1.158] record intent gives each open fact its options, the recommended one first, and the same intent gives them again while open-facts waits", () => {
-  const { state, changed } = recordIntent(null, { ...ASKED, options: [...OPTIONS] });
+  const { state, changed } = recordIntent(null, { ...ASKED, compare: preferences(OPTIONS), options: [...OPTIONS] });
   assert.strictEqual(changed, true);
   assertValid(state);
-  assert.deepStrictEqual(state.gates, [{ id: "open-facts", status: "open", options: OPTIONED }]);
-  assert.strictEqual(recordIntent(state, { ...ASKED, options: [...OPTIONS] }).changed, false, "the same options change nothing");
+  assert.deepStrictEqual(state.gates, [{ id: "open-facts", status: "open", options: OPTIONED, comparisons: ["preference", "preference"] }]);
+  assert.strictEqual(recordIntent(state, { ...ASKED, compare: preferences(OPTIONS), options: [...OPTIONS] }).changed, false, "the same options change nothing");
   assert.strictEqual(recordIntent(state, ASKED).changed, false, "the intent without options keeps them");
   // The options given again replace those of the questions they name.
-  const swapped = recordIntent(state, { ...ASKED, options: [option(2, IGNORED), option(2, ERROR)] });
+  const swapped = recordIntent(state, { ...ASKED, compare: ["2=preference"], options: [option(2, IGNORED), option(2, ERROR)] });
   assert.strictEqual(swapped.changed, true);
   assert.deepStrictEqual(swapped.state.gates[0].options, [OPTIONED[0], { question: QUESTIONS[1], options: [IGNORED, ERROR] }]);
   // An intent that asked without options gets them the same way.
-  const later = recordIntent(recordIntent(null, ASKED).state, { ...ASKED, options: [...OPTIONS] }).state;
+  const later = recordIntent(recordIntent(null, ASKED).state, { ...ASKED, compare: preferences(OPTIONS), options: [...OPTIONS] }).state;
   assert.deepStrictEqual(later.gates[0].options, OPTIONED);
   // Once answered, they stay as they were; the replay changes nothing.
   const answered = recordGate(state, { id: "open-facts", action: "resolve", answer: `${QUESTIONS[0]} → ${AFTER.label}: ${AFTER.why}\n${QUESTIONS[1]} → Sólo en el carrito.`, source: "user" }).state;
   assertValid(answered);
-  assert.strictEqual(recordIntent(answered, { ...ASKED, options: [...OPTIONS] }).changed, false);
-  assertCode(() => recordIntent(answered, { ...ASKED, options: [option(1, BEFORE), option(1, AFTER)] }), "gate-not-open");
+  assert.strictEqual(recordIntent(answered, { ...ASKED, compare: preferences(OPTIONS), options: [...OPTIONS] }).changed, false);
+  assertCode(() => recordIntent(answered, { ...ASKED, compare: ["1=preference"], options: [option(1, BEFORE), option(1, AFTER)] }), "gate-not-open");
 
   // A feature names the question of each option by its category.
   const { citedCoverage } = require("./idd-facts.js");
   const coverage = citedCoverage().map((entry) => (entry.category === "errors" ? { category: "errors", question: QUESTIONS[1] } : entry));
-  const feature = recordIntent(null, { ...FEATURE, coverage, options: [option("errors", ERROR), option("errors", IGNORED)] }).state;
+  const feature = recordIntent(null, { ...FEATURE, coverage, compare: ["errors=preference"], options: [option("errors", ERROR), option("errors", IGNORED)] }).state;
   assertValid(feature);
   assert.deepStrictEqual(feature.gates[0].options, [OPTIONED[1]]);
-  assertCode(() => recordIntent(null, { ...FEATURE, coverage, options: [option("inputs", ERROR), option("inputs", IGNORED)] }), "options-invalid");
-  assertCode(() => recordIntent(null, { ...FEATURE, coverage, options: [option(1, ERROR), option(1, IGNORED)] }), "options-invalid");
+  assertCode(() => recordIntent(null, { ...FEATURE, coverage, compare: ["errors=preference"], options: [option("inputs", ERROR), option("inputs", IGNORED)] }), "options-invalid");
+  assertCode(() => recordIntent(null, { ...FEATURE, coverage, compare: ["errors=preference"], options: [option(1, ERROR), option(1, IGNORED)] }), "options-invalid");
 
   const invalid = [
     [option(1, AFTER)],
@@ -737,22 +738,22 @@ test("[E1.158] record intent gives each open fact its options, the recommended o
     [option(1, AFTER), option(3, BEFORE)],
     [option(1, AFTER), `${BEFORE.label}: ${BEFORE.why}`],
   ];
-  for (const options of invalid) assertCode(() => recordIntent(null, { ...ASKED, options }), "options-invalid");
+  for (const options of invalid) assertCode(() => recordIntent(null, { ...ASKED, options, compare: preferences(options) }), "options-invalid");
   assertCode(() => recordIntent(null, { ...BUG_INTENT, options: [option(1, AFTER), option(1, BEFORE)] }), "options-invalid");
   // A label may hold a colon: the option splits at the first one a space follows.
-  const timed = recordIntent(null, { ...ASKED, openFacts: [QUESTIONS[0]], options: ["1=At 10:30: the shop opens then", "1=At noon: lunch"] }).state;
+  const timed = recordIntent(null, { ...ASKED, compare: ["1=preference"], openFacts: [QUESTIONS[0]], options: ["1=At 10:30: the shop opens then", "1=At noon: lunch"] }).state;
   assert.deepStrictEqual(timed.gates[0].options[0].options[0], { label: "At 10:30", why: "the shop opens then" });
 });
 
 test("[E1.158] user-decision takes the options of its question on open, and the same question given again replaces them", () => {
   const question = "Widen Copilot's permissions with --add-dir?";
-  const ask = (options) => ({ id: "user-decision", action: "open", reason: question, options });
+  const ask = (options) => ({ id: "user-decision", action: "open", reason: question, options, compare: options && ["permission"] });
   const yes = { label: "Sí, solo el repositorio", why: "el agente lee lo que necesita y nada más" };
   const no = { label: "No", why: "Copilot pide permiso para cada carpeta" };
   const { state, changed } = recordGate(opened(), ask([`${yes.label}: ${yes.why}`, `${no.label}: ${no.why}`]));
   assert.strictEqual(changed, true);
   assertValid(state);
-  assert.deepStrictEqual(state.gates, [{ id: "user-decision", status: "open", reason: question, options: [{ question, options: [yes, no] }] }]);
+  assert.deepStrictEqual(state.gates, [{ id: "user-decision", status: "open", reason: question, options: [{ question, options: [yes, no] }], comparisons: ["permission"] }]);
   assert.strictEqual(recordGate(state, ask(undefined)).changed, false);
   assert.strictEqual(recordGate(state, ask([`${yes.label}: ${yes.why}`, `${no.label}: ${no.why}`])).changed, false);
   const swapped = recordGate(state, ask([`${no.label}: ${no.why}`, `${yes.label}: ${yes.why}`]));
@@ -808,7 +809,7 @@ test("[E1.158] a question with options takes one of them or the user's words, ne
     assertValid(answer(text).state);
   }
   // An option whose label is such a phrase answers its question.
-  const agreed = recordGate(opened(), { id: "user-decision", action: "open", reason: "¿Lo publico hoy?", options: ["De acuerdo: está listo", "Mañana: tras la revisión"] }).state;
+  const agreed = recordGate(opened(), { id: "user-decision", action: "open", reason: "¿Lo publico hoy?", compare: ["permission"], options: ["De acuerdo: está listo", "Mañana: tras la revisión"] }).state;
   assertValid(recordGate(agreed, { id: "user-decision", action: "resolve", answer: "de acuerdo", source: "user" }).state);
   // A question without options takes a bare yes as before.
   assertValid(recordGate(askedFacts(), { id: "open-facts", action: "resolve", answer: "Sí", source: "user" }).state);
@@ -821,7 +822,7 @@ test("[REQ-idd-030] an automatic run answers open-facts with the recommended opt
     {
       id: "open-facts",
       status: "resolved",
-      options: OPTIONED,
+      options: OPTIONED, comparisons: ["preference", "preference"],
       opened_turn: 3,
       recommendations: [
         { question: QUESTIONS[0], answer: `${AFTER.label}: ${AFTER.why}` },
@@ -1725,4 +1726,58 @@ test("a repeated intent keeps the full ordered group, even when UI categories jo
   const asked = recordIntent(risky, { ...FEATURE, coverage: [...inputs, ...rest] }).state;
   assertValid(asked);
   assert.strictEqual(unaskedRisk(asked), null);
+});
+
+test("[E1.213] E1.152 requires evidence from the plugin before offering or delegating recovery", () => {
+  const { nextForChange } = require("./idd-next.js");
+  const reason = "What if completed is missing?";
+  const options = ["Recover: wait for verified events", "Skip: avoid false receipts", "Warn: diagnose missing confirmation"];
+  const old = ["Skip: ignore the result", "Warn: report it at unload"];
+  const study = {
+    goal: "Keep real receipts", criteria: ["Safety", "Recovery"], robust: "Recover",
+    wins: "Recovers late confirmations safely", uncertainty: "Events may expire", reconsider: "If the host exposes job.list",
+    rows: [
+      { label: "Recover", method: "Buffer and correlate events", results: ["verified", "late events"], cost: "bounded memory",
+        source: "@opencode/plugin 2.5.1", observed: "job.list is client only", verified: true },
+      { label: "Skip", method: "Discard pending results", results: ["safe", "lost"], cost: "missing receipt",
+        source: "E1.152 missing completed test", observed: "no receipt", verified: true },
+      { label: "Warn", method: "Diagnose at unload", results: ["safe", "diagnostic only"], cost: "late warning",
+        source: "2.5.1 --print-logs", observed: "unload after session ends", verified: true },
+    ],
+  };
+  const ask = (state, data, choices = options) => recordGate(state, { id: "user-decision", action: "open", reason,
+    options: choices, compare: data && [JSON.stringify(data)] }).state;
+  assertCode(() => ask(opened(), undefined, old), "options-invalid");
+  const [a, b, c] = study.rows;
+  for (const patch of [{ robust: "Unknown" }, { robust: undefined }, { wins: "" }, { reconsider: "" }, { uncertainty: "" },
+    { criteria: ["safety", " Safety "] }, ...[{ method: b.method }, { results: ["safe"] }, { observed: "" },
+      { source: "" }, { verified: false }].map(fields => ({ rows: [{ ...a, ...fields }, b, c] }))]) {
+    assertCode(() => ask(opened(), { ...study, ...patch }), "options-invalid");
+  }
+  const state = ask(opened(), study);
+  assertValid(state);
+  const offered = s => nextForChange(s).pending_decision.options?.[0].options[0].why;
+  for (const text of [study.goal, a.source, a.observed, a.cost, study.wins, study.uncertainty, study.reconsider]) assert.ok(offered(state).includes(text));
+  assertCode(() => ask(state, { ...study, rows: [b, a, c] }, [options[1], options[0], options[2]]), "options-invalid");
+  const revised = { ...study, revision: "Expiry precedes confirmation", wins: "Same coverage with less memory" };
+  assertCode(() => ask(state, { ...revised, rows: [b, a, c] }, [options[1], options[0], options[2]]), "options-invalid");
+  const late = { ...a, observed: "All completions arrive after expiry", results: ["verified", "none"] };
+  assert.ok(offered(ask(state, { ...revised, rows: [b, late, c] }, [options[1], options[0], options[2]])).includes(revised.revision));
+  const pair = { ...study, rows: [a, b] };
+  assertCode(() => ask(opened(), pair, options.slice(0, 2)), "options-invalid");
+  assertValid(ask(opened(), { ...pair, binary: "Only keep or discard, logging disabled by policy" }, options.slice(0, 2)));
+  const intent = { ...ASKED, openFacts: [reason], options: options.map(o => "1=" + o) };
+  assertCode(() => recordIntent(null, intent), "options-invalid");
+  const facts = recordIntent(null, { ...intent, compare: ["1=" + JSON.stringify(study)] }).state;
+  facts.gates[0].opened_turn = 3;
+  assert.strictEqual(recordGate(facts, DELEGATED).state.gates[0].answer, reason + " → Recover: " + offered(state));
+  facts.gates[0].comparisons[0].rows[0].verified = false;
+  assert.strictEqual(validateState(facts).ok, false);
+  assertCode(() => recordGate(facts, DELEGATED), "delegation-refused");
+  delete facts.gates[0].comparisons;
+  assertValid(facts);
+  assert.strictEqual(offered(facts), undefined);
+  assert.match(nextForChange(facts).next_step.how, /--compare/);
+  assertCode(() => recordGate(facts, DELEGATED), "delegation-refused");
+  assertCode(() => recordIntent(facts, { ...intent, compare: ["1=permission"] }), "options-invalid");
 });
