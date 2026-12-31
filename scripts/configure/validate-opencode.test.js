@@ -210,12 +210,21 @@ test("validate fails when the plugin does not count the end of a turn (E1.49)", 
 
   const file = path.join(out, ".opencode/plugins/ospec.js");
   const plugin = fs.readFileSync(file, "utf8");
-  for (const dropped of ['runHook("stop"', '"session.idle"', '"session.execution.succeeded"', "parentID"]) {
+  for (const dropped of ['runHook("stop"', '"session.idle"', '"session.execution.succeeded"', "parentID",
+    'session.hook("experimental.idle"', "background", '"subagent"']) {
     assert.ok(plugin.includes(dropped), dropped);
     fs.writeFileSync(file, plugin.split(dropped).join("dropped"));
     const result = validate(out);
     assert.ok(result.errors.some((error) => error.includes("must run the stop subcommand at the end of a turn of the root session")), dropped);
   }
+  const guarded = "if (noSubagents(input?.background)) await finishTurn(ctx, input.sessionID);";
+  assert.ok(plugin.includes(guarded));
+  for (const body of ["await finishTurn(ctx, input.sessionID);", "return;"]) {
+    fs.writeFileSync(file, plugin.replace(guarded, body));
+    assert.ok(validate(out).errors.some(error => error.includes("experimental.idle")), body);
+  }
+  fs.writeFileSync(file, plugin.replace(/\r?\n/g, "\r\n"));
+  assert.deepEqual(validate(out).errors, []);
 });
 
 test("validate fails when the plugin does not inject the open changes at the first prompt (E1.143)", (t) => {

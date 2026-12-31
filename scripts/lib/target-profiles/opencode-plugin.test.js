@@ -213,6 +213,7 @@ async function loadStubbedPlugin(t, verdict) {
 function fakeContext({ nativeAsk = true } = {}) {
   const registrations = { tool: [], permission: [], asserts: [] };
   const ctx = {
+    app: { version: "2.0.32" },
     location: { directory: "/repo" },
     registrations,
     tool: {
@@ -635,6 +636,147 @@ test("v2 runs the Stop hook when the root session's execution ends, never for a 
 // the plugin sends the reason as the next prompt, once, and injects the open
 // IDD changes without starting a turn.
 const ASK = '{"decision":"block","reason":"ospec: continue fix-a"}';
+
+// SessionIdle reports all descendants, but only a direct child wakes its parent.
+function reviewer(childSessionID, sessionID = "ses_root") {
+  const agent = "review-" + childSessionID.slice(4);
+  return { kind: "subagent", sessionID, childSessionID, agent, description: "Run " + agent };
+}
+
+for (const version of ["2.3.0", "2.5.1", "2.7.0", "2.10.0"]) {
+  test(`OpenCode ${version} waits across two reviewers, a continuation and a later turn`, async t => {
+    const sent = [], snapshots = [], hooks = {};
+    const { mod, calls } = await loadPluginWithStub(t, () => ({
+      status: 0, stdout: sent.length ? '{"continue":true}' : ASK,
+    }));
+    const first = reviewer("ses_trust"), second = reviewer("ses_runtime");
+    const idle = (background, sessionID = "ses_root") => hooks["experimental.idle"]({ sessionID, background });
+    const end = (sessionID, status = "succeeded") => ({ type: "session.execution." + status, data: { sessionID } });
+    const snapshot = () => snapshots.push([stopCalls(calls).length, sent.length]);
+    const ctx = fakeContext();
+    ctx.app.version = version;
+    ctx.session = {
+      hook: async (name, fn) => { hooks[name] = fn; },
+      get: async ({ sessionID }) => sessionID === "ses_root" ? ROOT_SESSION : { id: sessionID, parentID: "ses_root" },
+      prompt: async request => { sent.push(request); },
+    };
+    ctx.event.subscribe = async function* () {
+      await idle([first, second]);
+      yield end("ses_root");
+      await idle([], second.childSessionID);
+      yield end(second.childSessionID);
+      await idle([first]);
+      yield end("ses_root");
+      snapshot();
+      await idle([], first.childSessionID);
+      yield end(first.childSessionID);
+      await idle([]);
+      yield end("ses_root");
+      snapshot();
+      await idle([first]);
+      yield end("ses_root");
+      await idle([reviewer("ses_other", first.childSessionID)]);
+      yield end("ses_root");
+      yield end("ses_root", "interrupted");
+      yield end("ses_root", "failed");
+      snapshot();
+      await idle([]);
+      yield end("ses_root");
+      snapshot();
+      await idle([{ kind: "shell", sessionID: "ses_root", shellID: "sh_1", command: "pwd" }]);
+      yield end("ses_root");
+      snapshot();
+    };
+    t.after(await mod.default.setup(ctx));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(snapshots, [[0, 0], [1, 1], [1, 1], [2, 1], [3, 1]]);
+    const tools = { subagent: { description: "Delegate.", input: {} } };
+    const reviewerContext = { agent: "review-trust", tools };
+    const empty = { agent: "ospec-workflow", tools: {} };
+    const orchestrator = { agent: "ospec-workflow", tools };
+    for (const context of [reviewerContext, empty, orchestrator, orchestrator]) await hooks.context(context);
+    assert.equal(reviewerContext.tools.subagent.description, "Delegate.");
+    assert.deepEqual(empty.tools, {});
+    assert.match(orchestrator.tools.subagent.description, /^Delegate\. OpenCode 2\.3\+.*parallel/);
+    assert.equal(orchestrator.tools.subagent.description.match(/OpenCode/g).length, 1);
+    assert.deepEqual(sent, [{ sessionID: "ses_root", text: "ospec: continue fix-a" }]);
+    assert.deepEqual(stopCalls(calls).map(s => [s.session_id, s.stop_hook_active]),
+      [["ses_root", false], ["ses_root", true], ["ses_root", false]]);
+  });
+}
+
+test("the turn counter stays fenced until the last reviewer finishes", async t => {
+  const { countTurn } = require("../../hooks/stop.js");
+  const { readTurn } = require("../turn-fence.js");
+  const ctx = fakeContext(), hooks = {};
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "opencode turns á-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, ".git"));
+  ctx.location.directory = root;
+  ctx.app.version = "2.5.1";
+  ctx.session = { hook: async (name, fn) => { hooks[name] = fn; }, get: async () => ROOT_SESSION };
+  let written = Promise.resolve(null);
+  const { mod } = await loadPluginWithStub(t, (command, input) => {
+    if (command === "stop") written = written.then(() => countTurn(input));
+    return { status: 0, stdout: '{"continue":true}' };
+  });
+  t.after(await mod.default.setup(ctx));
+  const a = reviewer("ses_trust"), b = reviewer("ses_runtime");
+  for (const [background, count] of [[[a, b], null], [[b], null], [[], 1], [[a], 1], [[], 2]]) {
+    await hooks["experimental.idle"]({ sessionID: "ses_root", background });
+    assert.equal(await written, null);
+    assert.equal(readTurn(root), count);
+  }
+});
+
+test("tool guards survive an unavailable idle hook without counting execution events", async t => {
+  const { mod, calls } = await loadPluginWithStub(t, () => ({ status: 1, stdout: "" }));
+  const ctx = fakeContext();
+  ctx.app.version = "2.5.1";
+  ctx.session = {
+    hook: async name => { if (name === "experimental.idle") throw new Error("unavailable"); },
+    get: async () => ROOT_SESSION,
+  };
+  ctx.event.subscribe = async function* () {
+    yield { type: "session.execution.succeeded", data: { sessionID: "ses_root" } };
+  };
+  t.after(await mod.default.setup(ctx));
+  await assert.rejects(findHook(ctx, "tool", "execute.before")(toolEvent()), /pre-tool-use hook failed/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(stopCalls(calls), []);
+});
+
+test("OpenCode waits for reliable idle data and a matching root even if execution succeeds", async t => {
+  const { mod, calls } = await loadPluginWithStub(t, () => ({ status: 0, stdout: ASK }));
+  for (const version of ["2.2.1", "2.5.1", "unknown"]) {
+    const ctx = fakeContext(), hooks = {};
+    ctx.app.version = version;
+    ctx.session = {
+      hook: async (name, fn) => { hooks[name] = fn; },
+      get: async ({ sessionID }) => {
+        if (sessionID === "ses_gone") throw new Error("gone");
+        return ROOT_SESSION;
+      },
+    };
+    ctx.event.subscribe = async function* () {
+      yield { type: "session.execution.succeeded", data: { sessionID: "ses_root" } };
+    };
+    t.after(await mod.default.setup(ctx));
+    await new Promise(resolve => setImmediate(resolve));
+    const idle = hooks["experimental.idle"];
+    assert.equal(typeof hooks.context, version === "2.5.1" ? "function" : "undefined", version);
+    if (version === "2.2.1") {
+      assert.equal(idle, undefined);
+      assert.equal(stopCalls(calls).length, 1);
+      continue;
+    }
+    for (const background of [null, {}, undefined, [null], [{}], [{ kind: "unknown" }]]) {
+      await idle({ sessionID: "ses_root", background });
+    }
+    for (const sessionID of ["", "ses_gone", "ses_wrong"]) await idle({ sessionID, background: [] });
+    assert.equal(stopCalls(calls).length, 1);
+  }
+});
 const CONTEXT = '{"status":"ok","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"ospec: fix-a is open"}}';
 
 test("session-start and stop ignore even valid JSON written before the deadline failure", async (t) => {

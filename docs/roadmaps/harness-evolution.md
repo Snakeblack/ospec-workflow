@@ -1,6 +1,6 @@
 # Roadmap único de ospec-workflow
 
-> **Versión de referencia:** v2.244.0, 2026-12-31.
+> **Versión de referencia:** v2.245.0, 2026-12-31.
 > **Autoridad:** este es el único documento que fija dirección, prioridad, estado y criterios de cierre del harness. `docs/architecture/` queda reservada para la arquitectura vigente de ospec (E2.6), el análisis fechado (`docs/analysis/`) es evidencia, y el roadmap K1–K12 y su [arquitectura objetivo](archive/2026-10-03-arquitectura/README.md) están archivados.
 > **Origen:** [auditoría del 2026-10-03](../analysis/2026-10-03-auditoria-harness-y-gentle-ai.md) y la decisión del mismo día de que SDD deje de ser el flujo por defecto.
 > [**Ver prioridades y siguiente tarea**](#estado-y-orden) · **Regla de estado:** los hechos se contrastan con código y OpenSpec. Este documento no cambia el estado de ningún change.
@@ -2645,21 +2645,10 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 
 ### E1.150 — `opencode-background-subagents`
 
-- **Origen:** O-14.
-  - Según el changelog de la 2.3.0, los subagentes de OpenCode corren siempre en segundo plano y pueden ir varios a la vez, pero la matriz dice que no (`docs/target-capabilities.md:17-18`). Por eso las revisiones se lanzan una detrás de otra.
-  - El aviso de fin de turno (`TURN_ENDS`, `opencode-plugin.js:296` y `:409`) puede saltar mientras los hijos siguen trabajando, lo mismo que E1.112 resolvió en Claude.
-- **Alcance:**
-  - Verificar en vivo los subagentes en paralelo.
-  - Lanzar las revisiones en paralelo en OpenCode 2.3 o posterior.
-  - Que el aviso de fin de turno y la cuenta de `.ospec/turns` esperen mientras haya subagentes en segundo plano.
-  - Corregir la matriz.
-- **Hechos abiertos:**
-  - Qué señal usar para saber que quedan hijos: la lista `background` de `experimental.idle`, `experimental.job.updated` o las sesiones hijas abiertas.
-  - Qué pasa con OpenCode anterior a la 2.3.
-- **Hecho cuando:**
-  - En vivo en 2.5.1, dos revisores corren a la vez.
-  - El aviso de seguir no salta hasta que terminan.
-  - Un test con eventos simulados lo fija.
+- **Origen:** O-14. Los revisores independientes pueden trabajar a la vez desde OpenCode 2.3.
+- **Decisión:** lanzar juntos los especialistas de un mismo despacho de `planLineageGate` y recoger todos los resultados antes de fijar los hallazgos. En versiones anteriores o desconocidas, hacerlo en serie.
+- **Fin de turno:** desde 2.3, solo `experimental.idle` de la raíz sin subagentes en `background` permite contar el turno y pedir seguir. Un nieto puede terminar sin despertar la raíz. En ese caso se espera su próxima activación.
+- **Cobertura:** simulación de varios hijos y turnos, errores e interrupciones. Queda por comprobar en vivo en Linux con 2.5.1 que dos revisores se solapan y el aviso espera a ambos.
 - **Depende de:** E1.149.
 
 ### E1.151 — `opencode-uninstall-router`

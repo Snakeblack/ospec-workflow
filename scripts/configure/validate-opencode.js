@@ -322,12 +322,16 @@ function validatePlugin(root, errors) {
   if (!text.includes("session-start")) {
     addError(errors, `${rel} must bridge the session-start subcommand`);
   }
-  // E1.49: the end of a turn of the root session runs the Stop hook, which
-  // counts it for the gate fence: session.idle on 1.x and the end of the
-  // session's execution on 2.x. Without it every answer to a gate is recorded
-  // user-unverified.
-  if (!text.includes('runHook("stop"') || !text.includes('"session.idle"') || !text.includes('"session.execution.succeeded"') || !text.includes("parentID")) {
-    addError(errors, `${rel} must run the stop subcommand at the end of a turn of the root session (session.idle, session.execution.succeeded)`);
+  // E1.49, E1.150: Stop counts the root turn for the gate fence.
+  // A helper can remain present even when the idle callback bypasses it.
+  // Compare the generated bridge as data, never import the inspected file.
+  const expected = require("../lib/target-profiles/opencode-plugin.js").PLUGIN_SOURCE;
+  if (text.replace(/\r\n/g, "\n") !== expected) {
+    addError(errors, `${rel} must match the generated bridge, including the experimental.idle guard`);
+  }
+  if (!['runHook("stop"', '"session.idle"', '"session.execution.succeeded"', "parentID",
+    'session.hook("experimental.idle"', "background", '"subagent"'].every(mark => text.includes(mark))) {
+    addError(errors, `${rel} must run the stop subcommand at the end of a turn of the root session after subagents finish (session.idle, session.execution.succeeded, experimental.idle)`);
   }
   // E1.51: OpenCode has no hook answer to continue a turn, so the plugin sends
   // the Stop hook's reason as the next prompt and marks the turn it starts
