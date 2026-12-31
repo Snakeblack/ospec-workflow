@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.246.0] - 2026-12-31
+
 ### Added
-- Gestionar el router global de OpenCode y desinstalar desde fuentes por manifiesto (opencode-uninstall-router)
+- En OpenCode, `ospec router install|off|remove|status --target opencode` gestiona el bloque global de `AGENTS.md`. La preferencia de desactivación se conserva al reinstalar (opencode-uninstall-router).
+- Desde el repositorio, `npm run uninstall:opencode` verifica el manifiesto con un recibo externo y conserva las ediciones del usuario. La actualización desde instalaciones sin huellas guarda una copia privada y avisa sobre los MCP que requieren revisión manual.
+- El instalador explica cómo recargar el servicio de OpenCode 2.
+
+**Verificación directa**: `node scripts/check.js` (6014 tests pasando, 0 fallos y 11 omitidos). Revisión de confianza y corrección aprobadas. Instalación, actualización y desinstalación en perfiles aislados en Linux.
 
 ## [2.245.0] - 2026-12-31
 
