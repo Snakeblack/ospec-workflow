@@ -115,13 +115,13 @@ intención ─► ospec next ─► señales ─► obligaciones ─► el model
 
 ## Estado y orden
 
-**▶ SIGUIENTE** · [**E1.153 · OpenCode en CI**](#e1153--opencode-windows-e2e). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
+**▶ SIGUIENTE** · [**E1.52 · Árbol de revisión**](#e152--review-frozen-tree). [Por qué cambia el orden](#revisión-del-orden) · [Fuera de la cola y pausas](#fuera-de-la-cola) · [Entregas](#entregas)
 
 **PR8 resuelta el 2026-12-30.** La revisión mantuvo las pruebas de navegador en serie y la suite del CLI dividida por áreas. Se conservan las variantes de resolución de rutas de cada instalador y los módulos [congelados por el inventario del kernel](../analysis/2026-10-05-inventario-cableado-kernel.md). Las garantías de revisión siguen en [E1.52](#e152--review-frozen-tree) y la compatibilidad con linajes antiguos en E5.7.
 
 La corrección de CI se trata fuera de la cola. En la PR #750, el [push a main](https://github.com/Snakeblack/ospec-workflow/actions/runs/52163493693) repitió las ocho particiones y la cobertura de la [PR](https://github.com/Snakeblack/ospec-workflow/actions/runs/52162431213). El SHA de la rama solo identifica al segundo padre del merge `08857e7c`.
 
-Leer OpenCode 2 → C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
+Leer C → F → D → E de arriba abajo. La prioridad indica impacto y respeta dependencias y pausas. **P1 alta** protege la seguridad o la evidencia. **P2 media** mejora la fiabilidad o mide resultados. **P3 baja** cubre mantenimiento, casos acotados y opciones futuras. Las etiquetas indican área, host o tema.
 
 Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre el envío de código al proveedor. La espera de 6 h 08 en E1.96 y las pausas de PR5 y PR6 motivan agruparla por lote. El host conserva la decisión sobre cada lanzamiento.
 
@@ -131,10 +131,6 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 
 - **2/4 · SubagentStop.** Con `agent_type` nulo, comprobar qué veredicto prevalece entre resultados hermanos (orden de inserción frente a claves ordenadas) y unificar el tratamiento de U+0085 y U+FEFF en los extremos de `agent_name`.
 - **3/4 · PreToolUse.** En Go, un segundo objeto vacío `Tool_Input` puede ocultar las órdenes de `tool_input`. La corrección de `command` y `commands` solo cubrió las claves interiores.
-
-| Ficha | Prioridad | Etiquetas | OpenCode 2 · Reactivado el 30 de diciembre |
-| --- | --- | --- | --- |
-| [E1.153](#e1153--opencode-windows-e2e) | P2 | `OpenCode` `CI` `Windows` | Probar instalación y carga reales en Linux y Windows sin inferencia. |
 
 | Ficha | Prioridad | Etiquetas | C · Delegación, revisión y pruebas |
 | --- | --- | --- | --- |
@@ -390,6 +386,7 @@ Fuera de la cola, `auto-delegation-consent` anticipa la consulta opcional sobre 
 | `done` | **E1.151** | `opencode-uninstall-router` (router global y desinstalación por manifiesto) | feature |
 | `done` | **E1.152** | [`opencode-event-parity`](#e1152--opencode-event-parity) (reanudación, recibos y eventos) | feature |
 | `done` | **E1.213** | [`idd-decision-quality`](#e1213--idd-decision-quality) (comparar antes de recomendar) | feature |
+| `CI` | **E1.153** | [`opencode-windows-e2e`](#e1153--opencode-windows-e2e) (prueba de carga sin inferencia en cada PR) | feature |
 | `done` | **E1.149** | `opencode-doctor` (versión de la CLI, copias, conflictos de skills y denegación del guard) | feature |
 | `done` | **E1.148** | `opencode-auto-windows` (arranque de la CLI de npm y verificación de cada guard de OpenCode) | bugfix |
 | `done` | **E1.146** | `opencode-hook-fallback` (hooks locales con Node, sonda de auto y empaquetado ARM64 para Linux y Windows) | bugfix |
@@ -2585,7 +2582,7 @@ Salen de la [auditoría de paridad de OpenCode](../analysis/2026-12-16-opencode-
 - Cada ítem cita sus hallazgos `O-n`.
 - Lo que el informe saca de la documentación de OpenCode, y no de la prueba en vivo, se verifica antes de construir.
 - Windows se verifica solo en CI, por decisión del usuario: cada ítem deja en la [matriz de capacidades](../target-capabilities.md) lo que queda sin verificar en vivo en Windows.
-- Las pruebas en vivo usan un modelo gratuito de OpenCode y una configuración aislada.
+- Las pruebas en vivo usan una configuración aislada. E1.153 comprueba la carga sin usar modelos.
 
 ### E1.143 — `opencode-session-start-race`
 
@@ -2673,15 +2670,9 @@ Por petición del usuario antes de E1.153. En E1.152 se omitió la recuperación
 
 ### E1.153 — `opencode-windows-e2e`
 
-- **Origen:** O-17: ningún test de CI arranca la CLI real de OpenCode. Solo hay tests del instalador simulado (`tests/integration/installation-convergence.test.js`) y unitarios.
-- **Alcance:**
-  - Un job de CI en `ubuntu-latest` y `windows-latest` instala OpenCode 2.x con npm (`@opencode/cli`) y ospec con `setup:opencode` en una configuración aislada.
-  - Sin modelo, comprueba que el plugin queda activo y que OpenCode descubre los agentes, comandos y skills de ospec.
-  - La columna `opencode` de la matriz queda al día, con lo que solo se verificó en Linux.
-- **Hechos abiertos:**
-  - Fijar la versión de OpenCode o seguir la última.
-  - Si el job corre en cada PR o solo en las que tocan OpenCode, por el tiempo de CI.
-- **Hecho cuando:** el job pasa en los dos sistemas y falla si el plugin no carga.
+- **Origen:** O-17. La simulación del instalador no detectaba fallos de carga en la CLI real.
+- **Decisión:** [OpenCode E2E](../../.github/workflows/opencode-e2e.yml) fija `@opencode/cli@2.7.0` para poder repetir la prueba. Cada PR ejecuta la matriz completa porque un cambio en una skill compartida puede afectar a OpenCode sin tocar rutas con su nombre.
+- **Aceptación:** en `ubuntu-latest` y `windows-latest`, la API debe confirmar la carga de ospec y el descubrimiento de agente, comando y skill. Al reiniciar sin el plugin, la misma comprobación debe fallar por su ausencia. La [matriz](../target-capabilities.md#1-capacidades-diferenciales-por-target) distingue la prueba local de la cobertura de CI.
 - **Depende de:** E1.152.
 
 ### E1.99 — `own-stack-skills`

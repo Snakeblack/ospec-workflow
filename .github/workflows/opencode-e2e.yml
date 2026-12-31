@@ -1,0 +1,39 @@
+name: OpenCode E2E
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opencode-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  opencode:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Carga real de ospec sin inferencia
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d /tmp/codex-scratch.XXXXXXXX)
+          cleanup() {
+            node -e 'require("node:fs").rmSync(process.argv[1], {recursive: true, maxRetries: 5})' "$scratch"
+            test ! -e "$scratch"
+          }
+          trap cleanup EXIT
+          node .github/opencode-e2e.js "$scratch"
