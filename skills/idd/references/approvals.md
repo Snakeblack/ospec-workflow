@@ -44,6 +44,41 @@ gate for chat. The guard denies setting either the dialog or conductor mark.
 
 ## Options and delegated answers
 
+For each question on either command below add `--compare '<key>=<JSON>'`
+(same key as its options), or `--compare '<JSON>'` for `user-decision`.
+Use the literal `preference` instead of JSON only for a simple nontechnical
+preference. Use `permission` for consent on `user-decision`. Never delegate
+consent. Fixed approvals take neither flag.
+
+For technical choices, including in auto, investigate before recommending.
+Write one JSON object in the user's language with these fields.
+
+- `goal`, `criteria` (at least two distinct measures tied to that goal).
+  For Spanish field headings include `"language":"es"`.
+- `rows` in option order. Each has the exact `label`, distinct `method`,
+  `results` (one per criterion in order), `cost`, `source` (path and line,
+  versioned contract or probe), `observed` and `verified: true`. Check each
+  method where it will run. Exclude infeasible proposals and explain why.
+- `robust` names the resilient or combined option by label. Offer three or
+  four different approaches. With only two viable choices also supply
+  `binary` explaining why a third approach or combination cannot work.
+- `wins` explains why the first beats the others, `uncertainty` names limits
+  and `reconsider` states what finding would change the ranking. Use short
+  self-contained phrases. If the winner changes, include new observations
+  and a `revision` explaining the correction. A request to explain adds no
+  evidence. Walk through the same trade-offs in simpler terms.
+
+Present the recommendation and the deciding trade-off first. Compare
+the alternatives in a short table in the user's language. Explain what
+you checked, what remains uncertain and when you would change course.
+Do not paste JSON or a list of unlabeled fields into chat.
+
+For example, compare verified delivery and recovery. Skipping and warning
+both lose late confirmations. Check whether events can be buffered and
+correlated. A client's job.list alone proves nothing about plugin access.
+The CLI checks structure. You must check the facts. Give the user the
+essential comparison even when a native picker has limited space.
+
 Give each question you ask its options when you ask it: 2 to 4, one line each
 as `"<label>: <why>"`, the one you recommend first. An open fact takes them on
 `record intent` (`--option <n>="<label>: <why>"`, or `--option

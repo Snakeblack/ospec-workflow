@@ -37,12 +37,11 @@ says. It also covers a change across several services or repositories.
 
 ## Rules
 
-1. Run `ospec next`, then read the code the request touches and list its open
-   facts: behaviors neither the request nor the code settles that a careful
-   engineer would ask about. Look for defaults, invalid or edge input, error
-   versus silent handling, normalization (case, rounding, order), who may do
-   it and whether existing behavior, output or a published API may change.
-   Decide none yourself.
+1. Run `ospec next`, read affected code and list behaviors the request
+   and code leave open. Check defaults, edge cases, errors vs silent handling,
+   normalization, permissions and changes to existing behavior, output or API.
+   Decide none yourself. Before offering options, even in auto, verify and
+   compare alternatives per `references/approvals.md` (`--compare`).
 2. Open the change: pick a short kebab-case id from the request and record
    the intent with `ospec record intent --change <id> --kind <bug|feature|refactor|docs> --summary "<what>" --acceptance "<observable result>" --request "<the user's words>"`
    plus the open facts, one `--open-fact "<question>"` each with 2 to 4

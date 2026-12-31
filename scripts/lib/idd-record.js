@@ -36,7 +36,7 @@ const {
   USER_DECISION_GATE,
   USER_SOURCES,
   canWithdraw,
-  currentOptions,
+  currentOptions, assessedOptions, compareOptions,
   gateQuestions,
   isAutoRunId,
   isIntentAmbiguous,
@@ -221,7 +221,20 @@ function parseOption(raw) {
  * OPTIONS_MIN to OPTIONS_MAX, no two labels alike but for case, in the order
  * given: the first is the recommended one. Returned in question order.
  */
-function questionOptions(asks, raw, { keyed }) {
+function questionOptions(asks, { options: raw = [], compare = [] }, keyed, previous) {
+  const id = keyed ? "open-facts" : USER_DECISION_GATE;
+  const studies = new Map();
+  for (const value of compare) {
+    const at = keyed ? value.indexOf("=") : -1;
+    const ask = keyed ? asks.find(a => a.key === value.slice(0, at)) : asks[0];
+    if (!ask || studies.has(ask.question) || (keyed && at < 1)) refuse("options-invalid", "use --compare once per option key");
+    const text = value.slice(at + 1);
+    let study = text;
+    if (text.startsWith("{")) {
+      try { study = JSON.parse(text); } catch { refuse("options-invalid", "--compare requires valid JSON"); }
+    }
+    studies.set(ask.question, study);
+  }
   const given = new Map();
   for (const value of raw) {
     let text = String(value);
@@ -243,9 +256,11 @@ function questionOptions(asks, raw, { keyed }) {
     }
     given.set(asked.question, [...(given.get(asked.question) || []), parseOption(text)]);
   }
-  return asks.flatMap(({ question }) => {
+  for (const question of studies.keys()) if (!given.has(question)) refuse("options-invalid", "--compare needs its options");
+  const kept = new Map(previous?.options?.map((entry, i) => [entry.question, [entry, previous.comparisons?.[i] ?? null]]));
+  const pairs = asks.flatMap(({ question }) => {
     const options = given.get(question);
-    if (!options) return [];
+    if (!options) return kept.has(question) ? [kept.get(question)] : [];
     if (options.length < OPTIONS_MIN || options.length > OPTIONS_MAX) {
       refuse("options-invalid", `${JSON.stringify(question)} has ${options.length} ${options.length === 1 ? "option" : "options"}: give it ${OPTIONS_MIN} to ${OPTIONS_MAX}`);
     }
@@ -254,8 +269,20 @@ function questionOptions(asks, raw, { keyed }) {
       if (labels.has(label.toLowerCase())) refuse("options-invalid", `${JSON.stringify(question)} repeats the option ${JSON.stringify(label)}`);
       labels.add(label.toLowerCase());
     }
-    return [{ question, options }];
+    const study = studies.get(question);
+    if (!compareOptions(id, options, study)) refuse("options-invalid", "missing or invalid --compare for " + question + ": see idd/references/approvals.md");
+    const old = kept.get(question)?.[1];
+    if (old?.rows) {
+      if (!study.rows) refuse("options-invalid", "a technical question still requires a comparison");
+      const changed = ["label", "method"].some(k => old.rows[0][k] !== study.rows[0][k]);
+      const known = new Set(old.rows.map(r => r.observed.trim().toLowerCase()));
+      if (changed && (!study.revision || study.revision === old.revision || study.rows.every(r => known.has(r.observed.trim().toLowerCase())))) {
+        refuse("options-invalid", "a change of winner needs new evidence and a revision explaining it");
+      }
+    }
+    return [[{ question, options }, study]];
   });
+  return { options: pairs.map(p => p[0]), comparisons: pairs.map(p => p[1]) };
 }
 
 // The questions of declared facts with the key --option names them by: the
@@ -268,30 +295,27 @@ function factKeys(facts) {
 
 // Puts the options of record intent on the open-facts entry its write opened
 // (E1.158); without one they have no question to go with.
-function attachOptions(next, facts, raw, opened) {
-  if (!raw?.length) return;
-  const options = questionOptions(factKeys(facts), raw, { keyed: true });
+function attachOptions(next, facts, input, opened) {
+  if (!input.options?.length && !input.compare?.length) return;
+  const proposal = questionOptions(factKeys(facts), input, true);
   if (!opened) refuse("gate-not-open", "this record intent opens no open-facts question: the options of the questions already answered stay as they were");
-  opened.options = options;
+  Object.assign(opened, proposal);
 }
 
 // The options the same intent gives again while open-facts waits for the
 // user (E1.158): each question it names takes them in place of the ones it
 // had, and the others keep theirs.
-function replaceOptions(state, facts, raw) {
-  const asks = factKeys(facts);
-  const given = questionOptions(asks, raw, { keyed: true });
+function replaceOptions(state, facts, input) {
   // The open entry takes them; a replay after the answer changes nothing.
   let index = state.gates.findIndex((gate) => gate.id === "open-facts" && gate.status === "open");
   const open = index !== -1;
   if (!open) index = state.gates.findLastIndex((gate) => gate.id === "open-facts");
-  const kept = new Map((index === -1 ? [] : state.gates[index].options || []).map((entry) => [entry.question, entry]));
-  for (const entry of given) kept.set(entry.question, entry);
-  const options = asks.flatMap(({ question }) => (kept.has(question) ? [kept.get(question)] : []));
-  if (index !== -1 && sameJson(options, state.gates[index].options)) return unchanged(state);
+  const gate = state.gates[index];
+  const proposal = questionOptions(factKeys(facts), input, true, gate);
+  if (gate && sameJson(proposal.options, gate.options) && sameJson(proposal.comparisons, gate.comparisons)) return unchanged(state);
   if (!open) refuse("gate-not-open", "open-facts is not open: the options of the questions already answered stay as they were");
   const next = structuredClone(state);
-  next.gates[index].options = options;
+  Object.assign(next.gates[index], proposal);
   return { state: next, changed: true };
 }
 
@@ -344,7 +368,7 @@ function extendCoverage(state, input, risk) {
     if (questionsOf(state.facts).length) gate.questions = asked.flatMap((id) => given.get(id).map((entry) => entry.question));
     next.gates.push(gate);
   }
-  attachOptions(next, facts, input.options, asked.length > 0 ? next.gates.at(-1) : null);
+  attachOptions(next, facts, input, asked.length > 0 ? next.gates.at(-1) : null);
   return { state: next, changed: true };
 }
 
@@ -398,7 +422,7 @@ function raiseIntent(state, input) {
   // even a question answered for the lower kind.
   const asks = input.kind === "feature" ? questionsOf(facts).length > 0 : questionsOf(facts).some((question) => !asked.has(question));
   if (asks) next.gates.push({ id: "open-facts", status: "open" });
-  attachOptions(next, facts, input.options, asks ? next.gates.at(-1) : null);
+  attachOptions(next, facts, input, asks ? next.gates.at(-1) : null);
   return { state: next, changed: true };
 }
 
@@ -417,7 +441,7 @@ function recordIntent(state, input = {}) {
       const candidate = resolvedIntent({ ...rest, request, requested_at: state.intent.requested_at });
       const repeated = !input.ambiguous && sameJson(candidate, state.intent);
       // The same intent may give its questions their options again (E1.158).
-      if (repeated && sameFacts(state, input)) return input.options?.length ? replaceOptions(state, state.facts, input.options) : unchanged(state);
+      if (repeated && sameFacts(state, input)) return input.options?.length || input.compare?.length ? replaceOptions(state, state.facts, input) : unchanged(state);
       if (repeated && input.kind === "feature" && Array.isArray(state.facts?.coverage)) return extendCoverage(state, input, unaskedRisk(state));
       refuse("intent-conflict", `change ${state.change} already has a different resolved intent`);
     }
@@ -441,7 +465,7 @@ function recordIntent(state, input = {}) {
     gate.answer = input.answer;
     gate.source = input.source;
     if (input.recordedAt) gate.resolved_at = input.recordedAt;
-    attachOptions(next, facts, input.options, applyFacts(next, facts));
+    attachOptions(next, facts, input, applyFacts(next, facts));
     addSignal(next, { id: "always", reason: ALWAYS_REASON, source: "declaration" });
     return { state: next, changed: true };
   }
@@ -475,7 +499,7 @@ function recordIntent(state, input = {}) {
     validateResolvedIntent(input);
     const facts = factsFor(input);
     next.intent = resolvedIntent({ ...input, requested_at: input.recordedAt });
-    attachOptions(next, facts, input.options, applyFacts(next, facts));
+    attachOptions(next, facts, input, applyFacts(next, facts));
     addSignal(next, { id: "always", reason: ALWAYS_REASON, source: "declaration" });
   }
   return { state: next, changed: true };
@@ -554,7 +578,7 @@ function recordRisk(state, { level, reason } = {}) {
   return { state: next, changed: true };
 }
 
-function recordGate(state, { id, action, reason, options, answer, source, recordedAt, run, registered, turn, dialog, shown, showing } = {}) {
+function recordGate(state, { id, action, reason, options, compare, answer, source, recordedAt, run, registered, turn, dialog, shown, showing } = {}) {
   requireOpen(state);
   if (!GATES.includes(id)) refuse("unknown-gate", `unknown gate: ${id}`);
   if (id === "ambiguous-intent") {
@@ -583,7 +607,7 @@ function recordGate(state, { id, action, reason, options, answer, source, record
   }
   // Only the agent's own question takes options here; the open facts take
   // theirs on record intent (E1.158).
-  if (options?.length && !(action === "open" && id === USER_DECISION_GATE)) {
+  if ((options?.length || compare?.length) && !(action === "open" && id === USER_DECISION_GATE)) {
     refuse("options-invalid", id === "open-facts"
       ? 'the open facts take their options on record intent: --option <category or number>="<label>: <why>"'
       : `only record gate --gate ${USER_DECISION_GATE} --open takes --option: ${action === "open" ? `resolving ${id} approves what it asks` : "the answer names the option the user chose"}`);
@@ -599,7 +623,7 @@ function recordGate(state, { id, action, reason, options, answer, source, record
 
   if (action === "open") {
     if (id === IRREVERSIBLE_GATE) return openIrreversible(state, reason);
-    if (id === USER_DECISION_GATE) return openUserDecision(state, reason, options);
+    if (id === USER_DECISION_GATE) return openUserDecision(state, reason, { options, compare });
     if (existing) return unchanged(state);
     const next = structuredClone(state);
     const gate = { id, status: "open" };
@@ -676,7 +700,7 @@ function resolveDelegated(state, index, { id, answer, run, registered, turn, rec
   // The recommended option of each question is its first, with its why
   // (E1.158).
   const questions = gateQuestions(state, existing);
-  const recommended = new Map(currentOptions(state, existing).map(({ question, options }) => [question, optionText(options[0])]));
+  const recommended = new Map(assessedOptions(state, existing).map(({ question, options }) => [question, optionText(options[0])]));
   const missing = questions.flatMap((question, at) => (recommended.has(question) ? [] : [at + 1]));
   if (missing.length > 0) {
     refused(`${missing.length === 1 ? "question" : "questions"} ${missing.join(", ")} of ${id} ${missing.length === 1 ? "has" : "have"} no options: only the user answers ${missing.length === 1 ? "it" : "them"}`);
@@ -825,18 +849,18 @@ function openIrreversible(state, reason) {
 // until the user answers it, and an answered one opens a new entry.
 function openUserDecision(state, reason, raw) {
   requireText(reason, "reason-required", `gate ${USER_DECISION_GATE} needs the question it asks the user, as --reason`);
-  const options = raw?.length ? questionOptions([{ question: reason }], raw, { keyed: false }) : null;
   const index = state.gates.findIndex((gate) => gate.id === USER_DECISION_GATE && gate.status === "open");
+  const proposal = raw.options?.length || raw.compare?.length ? questionOptions([{ question: reason }], raw, false, state.gates[index]) : null;
   if (index !== -1) {
     const open = state.gates[index];
     if (open.reason !== reason) refuse("gate-open", `gate ${USER_DECISION_GATE} already waits for the user's answer to: ${open.reason}`);
-    if (!options || sameJson(options, open.options)) return unchanged(state);
+    if (!proposal || (sameJson(proposal.options, open.options) && sameJson(proposal.comparisons, open.comparisons))) return unchanged(state);
     const next = structuredClone(state);
-    next.gates[index].options = options;
+    Object.assign(next.gates[index], proposal);
     return { state: next, changed: true };
   }
   const next = structuredClone(state);
-  next.gates.push({ id: USER_DECISION_GATE, status: "open", reason, ...(options ? { options } : {}) });
+  next.gates.push({ id: USER_DECISION_GATE, status: "open", reason, ...proposal });
   return { state: next, changed: true };
 }
 

@@ -133,7 +133,7 @@ const REFUSALS = Object.freeze({
   "obligation-satisfied": `nothing to do: the obligation is satisfied; ${NEXT}`,
   "obligation-withdrawn": `nothing to prove: the obligation is withdrawn; ${NEXT}`,
   "open-facts-open": `ask the open facts first and resolve them with ospec record gate --change <id> --gate open-facts --resolve ${ANSWER}; then record the intent again`,
-  "options-invalid": 'give each question 2 to 4 options, each --option "<label>: <why>" on one line, no two labels alike, the recommended one first; record intent names the question of each, --option <category or number>="<label>: <why>"',
+  "options-invalid": 'give each question 2 to 4 options, each --option "<label>: <why>" on one line, no two labels alike, the recommended one first; add --compare per question as idd/references/approvals.md says; record intent names the question of each, --option <category or number>="<label>: <why>"',
   "profile-mismatch": "drop --profile, or pass the profile the knowledge map declares",
   "profile-required": "pass the profile the first time: ospec foundation next --profile <profile> --json",
   "progress-invalid": "fix the progress file at the line the message names, or pass --progress <path>",

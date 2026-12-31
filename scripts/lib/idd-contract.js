@@ -250,6 +250,43 @@ function optionText({ label, why }) {
   return `${label}: ${why}`;
 }
 
+// E1.213. Validate the same comparison on write, display and delegation.
+// The agent checks the sources. The CLI checks coverage and correspondence.
+function compareOptions(id, options, study) {
+  if (study === "preference" || (study === "permission" && id === USER_DECISION_GATE)) return options;
+  if (!study || typeof study !== "object") return null;
+  const { goal, criteria, rows, robust, binary, wins, uncertainty, reconsider, revision } = study;
+  const line = s => typeof s === "string" && /[\p{L}\p{N}]/u.test(s) && !/[\x00-\x1f\u2028\u2029]/.test(s);
+  const distinct = list => list.every(line) && new Set(list.map(s => s.trim().toLowerCase().replace(/\s+/g, " "))).size === list.length;
+  if (![goal, wins, uncertainty, reconsider].every(line) || (revision !== undefined && !line(revision)) ||
+      !Array.isArray(criteria) || criteria.length < 2 || !distinct(criteria) ||
+      !Array.isArray(rows) || rows.length !== options.length || !distinct(rows.map(r => r?.method))) return null;
+  if (rows.length === 2 ? !line(binary) : binary !== undefined) return null;
+  if (!options.some(o => o.label === robust)) return null;
+  if (!rows.every((r, i) => r.label === options[i].label && r.verified === true && [r.source, r.observed, r.cost].every(line) &&
+      Array.isArray(r.results) && r.results.length === criteria.length && r.results.every(line))) return null;
+  const [cost, evidence, objective, rationale, limit, reversal, pair, changed, resilient] = study.language === "es"
+    ? ["Coste", "Evidencia", "Objetivo", "Por qué se recomienda", "Límite", "Reconsiderar", "Solo dos", "Cambio", "Opción robusta"]
+    : ["Cost", "Evidence", "Goal", "Why this option", "Limit", "Reconsider", "Only two", "Changed", "Resilient option"];
+  return options.map(({ label, why }, i) => {
+    const r = rows[i];
+    const scores = criteria.map((c, j) => c + ": " + r.results[j]);
+    const detail = [why, r.method === why ? undefined : r.method, scores.join(" · "),
+      cost + ": " + r.cost, evidence + ": " + r.observed + " (" + r.source + ")"];
+    if (!i) detail.push(objective + ": " + goal, rationale + ": " + wins, limit + ": " + uncertainty,
+      reversal + ": " + reconsider, binary && pair + ": " + binary, revision && changed + ": " + revision);
+    if (label === robust) detail.push(resilient);
+    return { label, why: detail.filter(Boolean).join("  •  ") };
+  });
+}
+
+function assessedOptions(state, gate) {
+  return currentOptions(state, gate).flatMap(entry => {
+    const options = compareOptions(gate.id, entry.options, gate.comparisons?.[gate.options.indexOf(entry)]);
+    return options ? [{ question: entry.question, options }] : [];
+  });
+}
+
 /** Each gate a delegated answer resolved (REQ-idd-030), oldest first: what status and close list. */
 function delegatedAnswers(state) {
   return (state?.gates || [])
@@ -579,6 +616,9 @@ function validateState(state) {
         fail(`gate ${gate.id} options must name each question once, with ${OPTIONS_MIN} to ${OPTIONS_MAX} options of one line each: a label, unique in the question, and its why`);
       }
     }
+    if (gate.comparisons !== undefined && !(isQuestionOptions(gate.options) && Array.isArray(gate.comparisons) &&
+        gate.comparisons.length === gate.options.length && gate.comparisons.every((study, i) =>
+          study === null || compareOptions(gate.id, gate.options[i].options, study)))) fail(`gate ${gate.id}: invalid comparisons`);
     // REQ-idd-030: a delegated answer comes from the recommendations, on a
     // delegable gate, with the run that recorded it, after a turn end.
     if (gate.recommendations !== undefined && !isRecommendations(gate.recommendations)) {
@@ -1408,6 +1448,8 @@ module.exports = {
   counterproofDetected,
   counterproofDetects,
   currentOptions,
+  assessedOptions,
+  compareOptions,
   delegatedAnswers,
   deriveObligations,
   executionProfile,

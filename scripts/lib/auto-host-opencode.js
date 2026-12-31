@@ -108,7 +108,7 @@ function guardsCalls(plugin) {
     const source = fs.readFileSync(plugin, "utf8");
     // Pin the generated bridge without executing the inspected plugin.
     return require("node:crypto").createHash("sha256").update(source.replace(/\r\n/g, "\n")).digest("hex") ===
-      "21f5b8a3d9d13488b58ee68ea2dfde7c94062c400ab41485070fd2a6991ab9b2";
+      "bc5b37434df8fad094d2b3193c9fd783abd1cdb38b44a0949c51ad58aed026a2";
   } catch {
     return false;
   }

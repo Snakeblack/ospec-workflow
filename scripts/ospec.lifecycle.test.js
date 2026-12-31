@@ -140,7 +140,7 @@ test("[REQ-idd-030] an automatic run answers open-facts with the recommended opt
   writeTurns(root, 3);
   const questions = ["Is the old spelling kept as an alias?", "Is the fix listed in the changelog?"];
   const intent = (...options) =>
-    ospec(root, "record", "intent", "--change", "fix-readme", "--kind", "docs", "--summary", "Fix a typo.", "--acceptance", "No typo.", ...questions.flatMap((question) => ["--open-fact", question]), ...options.flatMap((option) => ["--option", option]), "--json");
+    ospec(root, "record", "intent", "--change", "fix-readme", "--kind", "docs", "--summary", "Fix a typo.", "--acceptance", "No typo.", ...questions.flatMap((question) => ["--open-fact", question]), "--compare", options[0].split("=")[0] + "=preference", ...options.flatMap((option) => ["--option", option]), "--json");
   const asked = intent("1=No alias: nobody links to the old spelling", "1=An alias: old links keep working");
   assert.strictEqual(asked.code, 0, asked.stdout);
   assert.deepStrictEqual(asked.json.warnings.filter((warning) => warning.startsWith("gate open-facts")), [

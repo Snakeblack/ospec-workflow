@@ -90,7 +90,7 @@ function usableHook(file, io, home = os.homedir()) {
     }
     const hash = createHash("sha256");
     hookFiles(root, io, null, hash);
-    return hash.digest("hex") === "9526343a9dafc6dc6ff9dc9b4dc726f508ac332529a47a209bdb2a48d5fb1a34";
+    return hash.digest("hex") === "92255c789592b6c1d6c30dabefe76c2b4245373d807b2c1171f9b6a03a9b20eb";
   } catch { return false; }
 }
 function stripComment(text) {

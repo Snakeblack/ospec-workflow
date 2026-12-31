@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Exigir una comparación verificable antes de recomendar opciones técnicas en IDD (idd-decision-quality)
+
 ## [2.247.0] - 2026-12-31
 
 ### Added

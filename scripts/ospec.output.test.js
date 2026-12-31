@@ -1123,7 +1123,7 @@ test("[REQ-idd-018] two inputs and a scope question keep independent options and
   assert.match(scopeOnly.json.error.message, /must ask at least one category/);
   const intent = [...TOTALS, ...README_CITES.slice(2), "--decision", "Count pages at render time.",
     "--open-fact", `inputs:${questions[0]}`, "--open-fact", questions[2], "--open-fact", `inputs:${questions[1]}`];
-  const options = (key, label) => ["--option", `${key}=${label}: preferred`, "--option", `${key}=Other: fallback`];
+  const options = (key, label) => ["--compare", key + "=preference", "--option", `${key}=${label}: preferred`, "--option", `${key}=Other: fallback`];
   writeFile(root, ".ospec/turns", "1\n");
   for (const key of ["inputs", "inputs.0", "inputs.3", "1"]) {
     assert.strictEqual(ospec(root, ...intent, ...options(key, "Allow"), "--json").json.error.code, "options-invalid");

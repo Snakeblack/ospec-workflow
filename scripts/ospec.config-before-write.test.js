@@ -127,7 +127,7 @@ const CASES = [
       const { root } = project(t);
       const intent = ["record", "intent", "--change", "fix-pagination", "--kind", "bug", "--summary", "Fix the last page.", "--acceptance", "Two full pages.", "--open-fact", "Is an empty last page shown?"];
       ospec(root, ...intent);
-      return { root, change: "fix-pagination", args: [...intent, "--option", "1=No: an empty page is the bug", "--option", "1=Yes: it marks the end"] };
+      return { root, change: "fix-pagination", args: [...intent, "--compare", "1=preference", "--option", "1=No: an empty page is the bug", "--option", "1=Yes: it marks the end"] };
     },
   },
   {

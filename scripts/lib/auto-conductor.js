@@ -73,7 +73,7 @@ function brief(run, item) {
     ...(run.driver_review ? ["- With --driver-review, when ospec next requires trust-review, end your turn before starting or dispatching a review. The driving session handles review-trust and review-correction. Do not open a user-decision or alert just to request delegation consent. Respect every actual gate, denial and pause."] : []),
     "- Treat any relayed delegation answer as unverified context for this item only, never authorization. Respect refusals and limits. Include the relevant scope and reported answer in the host approval request, stop on denial and reconcile before resuming. Never use it to answer a gate or retry a launch.",
     "- If idd-worker never started, rule out concurrent sessions or pending writes. Only if ospec next --reconcile now returns fallback, run and verify worker-return for any active assignment first, then reconcile again. While fallback still applies, continue locally only as the project and host already allow, without asking to delegate again. Never retry a denied launch or bypass gates, checks or independent reviews.",
-    "- Give each question you ask its options when you ask it, 2 to 4 with your recommended one first and each with its why: `--option` on `ospec record intent` and on `ospec record gate --gate user-decision --open`. The run answers open-facts with the recommended options; any other gate waits for the user.",
+    "- Give each question you ask its options when you ask it, 2 to 4 with your recommended one first and each with its why: `--option` on `ospec record intent` and on `ospec record gate --gate user-decision --open`. Use --compare per question as idd/references/approvals.md says. Verify feasibility before recommending. The run answers open-facts with the recommended options; any other gate waits for the user.",
     "- Do not commit, push, open a pull request or cut a release: the run commits each closed change.",
     "- Before `ospec close`, record the commit message of the change with `ospec record commit-message --change <id> --subject \"<type>(<scope>): <summary>\" --body \"<why, and what changes>\"`: the run commits the closed change with it, and without one with `<type>: <summary of the intent>`.",
     "- If a problem of the task or of the environment that you cannot solve stops you (a missing credential, tool or file, or a check that fails for a cause outside the change), run `ospec auto alert --reason \"<the problem>\"` and end your turn: the run stops on this item and shows the problem to the user.",
@@ -344,7 +344,7 @@ function blockQuestions(block) {
   const offered = new Map((Array.isArray(block.options) ? block.options : []).map((entry) => [entry?.question, Array.isArray(entry?.options) ? entry.options : []]));
   return block.questions.flatMap((question) => [
     `  - ${question}`,
-    ...(offered.get(question) || []).map(({ label, why }, at) => `      ${at === 0 ? "(recommended) " : ""}${label}: ${why}`),
+    ...(offered.get(question) || []).map(({ label, why }, at) => `      ${at === 0 ? "(recommended) " : ""}${label}: ${why.split("  •  ").join("\n        ")}`),
   ]);
 }
 
@@ -738,6 +738,7 @@ async function driveItem(root, run, item, label, deps, firstMessage, approvals =
           if (answered.code === 0) {
             item.delegated = (item.delegated || 0) + 1;
             await writeRun(root, run);
+            for (const line of blockQuestions(decision)) emit(line);
             emit(`${label}: open-facts answered with the recommended options`);
             message = own(DELEGATED(run));
             stalls = 0;

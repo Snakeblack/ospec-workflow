@@ -28,7 +28,9 @@ const session = (root, ...args) => {
 };
 const OPEN_DOCS = (change, summary, ...facts) => ["record", "intent", "--change", change, "--kind", "docs", "--summary", summary, "--acceptance", "Done.", ...(facts.length ? facts.flatMap((fact) => ["--open-fact", fact]) : ["--no-open-facts", "--basis", "The request fixes every behavior."])];
 // The options a session gives the open facts it asked, keyed by their number (E1.158).
-const OPTIONS = (...options) => options.flatMap((option) => ["--option", option]);
+const OPTIONS = (...options) => [
+  ...new Set(options.map(o => o.includes("=") ? o.split("=")[0] + "=preference" : "preference")),
+].flatMap(value => ["--compare", value]).concat(options.flatMap(option => ["--option", option]));
 const closeChange = (root, change) => {
   assert.equal(session(root, "check", "--change", change, "--json").json.verdict, "ready");
   session(root, "close", "--change", change);
@@ -288,6 +290,8 @@ test("[REQ-idd-031] a run works each item in a new session, answers open-facts w
 
   assert.deepEqual(events.filter((line) => !line.startsWith("run ")), [
     "item 1/2 started: Fix the typo of the README.",
+    "  - Is the old spelling kept as an alias?", "      (recommended) No alias: nobody links to it", "      An alias: old links work",
+    "  - Is the fix listed in the changelog?", "      (recommended) Yes, under Fixed: it lists every fix", "      Not listed: no behavior changes",
     "item 1/2: open-facts answered with the recommended options",
     `item 1/2 closed: fix-readme (2 turns, $0.02), commit ${run.items[0].commit.slice(0, 7)}`,
     "item 2/2 started: Fix the notes. Relay only: provider A, worker, notes.",
@@ -973,7 +977,7 @@ test("[REQ-idd-031] open-facts still without options after the turn to give them
   // One turn to give them, with how next says to, and no other (E1.159).
   assert.equal(host.prompts.length, 2);
   assert.match(host.prompts[1].prompt, /^The run answers open-facts with the option you recommend for each question, and one question has none\. /);
-  assert.ok(host.prompts[1].prompt.includes('run ospec record intent --change fix-readme --kind docs --summary "Fix a typo." --acceptance "Done." --option 2="<label>: <why>"...; then '), host.prompts[1].prompt);
+  assert.ok(host.prompts[1].prompt.includes('run ospec record intent --change fix-readme --kind docs --summary "Fix a typo." --acceptance "Done." --compare 2="<JSON|preference>" --option 2="<label>: <why>"...; then '), host.prompts[1].prompt);
   assert.ok(events.includes("item 1/1: open-facts has questions without options, so the session gets a turn to give them"), events.join("\n"));
 });
 
@@ -993,7 +997,7 @@ test("[E1.159] open-facts asked without options, as v2.214.0 left it, gets a tur
     },
     // The command next printed, with its placeholders filled in.
     ({ root: cwd, prompt }) => {
-      assert.ok(prompt.includes('ospec record intent --change fix-readme --kind docs --summary "Fix a typo." --acceptance "Done." --option 1="<label>: <why>"... --option 2="<label>: <why>"...'), prompt);
+      assert.ok(prompt.includes('ospec record intent --change fix-readme --kind docs --summary "Fix a typo." --acceptance "Done." --compare 1="<JSON|preference>" --option 1="<label>: <why>"... --compare 2="<JSON|preference>" --option 2="<label>: <why>"...'), prompt);
       session(cwd, "record", "intent", "--change", "fix-readme", "--kind", "docs", "--summary", "Fix a typo.", "--acceptance", "Done.", ...OPTIONS("1=No alias: nobody links to it", "1=An alias: old links work", "2=Yes, under Fixed: it lists every fix", "2=Not listed: no behavior changes"));
     },
     ({ root: cwd }) => {
