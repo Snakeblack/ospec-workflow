@@ -14,9 +14,9 @@
 //     subscription listens (E1.143, verified live on 2.5.1)
 //   - tool.execute.before -> ospec-hooks pre-tool-use   (safety policy)
 //   - end of a turn       -> ospec-hooks stop           (turn count, E1.49):
-//     session.idle on 1.x, session.execution.succeeded, failed or interrupted
-//     on 2.x, only for the root session: a subagent's session has a parent
-//     and ends inside the turn (both verified live on 1.18.35 and 2.0.32).
+//     session.idle on 1.x, execution ends on 2.0-2.2 (verified live on
+//     1.18.35 and 2.0.32), experimental.idle on 2.3+ after subagents finish.
+//     Only a root session without a parent can end the turn.
 //     When the hook asks to continue (E1.51), the plugin sends its reason as
 //     the next prompt, and tells the hook at that turn's end that it
 //     continues one (stop_hook_active), as Claude Code does.
@@ -290,10 +290,11 @@ function sessionStart(directory, sessionID) {
 // for the gate fence. Only the root session counts: a subagent's session has
 // a parent and ends inside the turn, and a session whose record cannot be read
 // does not count either, so a missed turn leaves an answer user-unverified.
-async function isRootSession(readSession) {
+async function isRootSession(readSession, expectedID) {
   try {
     const session = await readSession();
-    return Boolean(session && typeof session.id === "string" && !session.parentID);
+    return Boolean(session && typeof session.id === "string" && session.parentID == null &&
+      (expectedID === undefined || session.id === expectedID));
   } catch {
     return false;
   }
@@ -325,8 +326,29 @@ function continueSession(sessionID, send) {
   }
 }
 
-// The events that end a turn on OpenCode 2.x.
+// Only 2.0-2.2 use execution events. On newer or unknown versions, no
+// reliable idle (including failure or interruption) means no Stop.
 const TURN_ENDS = new Set(["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"]);
+
+async function finishTurn(ctx, sessionID) {
+  if (typeof sessionID !== "string" || !sessionID ||
+      !(await isRootSession(() => ctx.session.get({ sessionID }), sessionID))) return;
+  const reason = turnEnd(ctx.location.directory, sessionID);
+  if (reason && typeof ctx.session.prompt === "function") {
+    continueSession(sessionID, () => ctx.session.prompt({ sessionID, text: reason }));
+  }
+}
+
+// Each idle carries a fresh snapshot. A direct child wakes its parent;
+// for deeper descendants wait for the next root idle, however it wakes.
+function noSubagents(background) {
+  if (!Array.isArray(background)) return false;
+  for (const job of background) {
+    if (job?.kind === "subagent") return false;
+    if (!["shell", "image", "video", "codemode"].includes(job?.kind)) return false;
+  }
+  return true;
+}
 
 // v1 entrypoint: OpenCode 1.x (>= 1.18.29) calls server() with the plugin
 // context and consumes the returned hooks object.
@@ -434,7 +456,29 @@ async function setupOspecWorkflow(ctx) {
   // (verified live on 2.5.1).
   const started = new Set();
   const prompted = new Set();
+  const version = /^v?2[.](0|[1-9][0-9]*)[.][0-9]+$/.exec(ctx.app?.version);
+  const legacyTurns = version && Number(version[1]) < 3;
   if (ctx.session && typeof ctx.session.hook === "function") {
+    if (!legacyTurns) {
+      try {
+        await ctx.session.hook("experimental.idle", async input => {
+          if (noSubagents(input?.background)) await finishTurn(ctx, input.sessionID);
+        });
+        // The orchestrator cannot infer the running service's version from
+        // the CLI on PATH. Advertise the capability only on its existing tool.
+        if (version) {
+          await ctx.session.hook("context", input => {
+            const tool = input?.agent === "ospec-workflow" && input.tools?.subagent;
+            const hint = " OpenCode 2.3+ runs subagents in parallel in the background.";
+            if (typeof tool?.description === "string" && !tool.description.endsWith(hint)) {
+              input.tools = { ...input.tools, subagent: { ...tool, description: tool.description + hint } };
+            }
+          });
+        }
+      } catch {
+        // Keep the tool guards and prompt hook if either registration fails.
+      }
+    }
     await ctx.session.hook("prompt", async (input) => {
       const sessionID = input && input.sessionID;
       const entry = ctx.session.instructions && ctx.session.instructions.entry;
@@ -472,12 +516,8 @@ async function setupOspecWorkflow(ctx) {
             await injectContext(ctx, rootID, context);
           }
         }
-        const sessionID = event && TURN_ENDS.has(event.type) && event.data && event.data.sessionID;
-        if (sessionID && ctx.session && typeof ctx.session.get === "function" && await isRootSession(() => ctx.session.get({ sessionID }))) {
-          const reason = turnEnd(directory, sessionID);
-          if (reason && typeof ctx.session.prompt === "function") {
-            continueSession(sessionID, () => ctx.session.prompt({ sessionID, text: reason }));
-          }
+        if (legacyTurns && TURN_ENDS.has(event?.type)) {
+          await finishTurn(ctx, event.data?.sessionID);
         }
       }
     } catch {

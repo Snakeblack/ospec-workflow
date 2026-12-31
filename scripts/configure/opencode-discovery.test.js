@@ -456,7 +456,11 @@ test("agentes de OpenCode omiten name: y tools:, emiten mapa permission: con \"*
     '  external_directory: {"__OSPEC_RUNTIME_DIR__/bin/*":"allow"}',
   ]);
 
-  const orch = parse(fs.readFileSync(path.join(out, ".opencode", "agents", "ospec-workflow.md"), "utf8")).frontmatter;
+  const orchestrator = fs.readFileSync(path.join(out, ".opencode", "agents", "ospec-workflow.md"), "utf8");
+  const orch = parse(orchestrator).frontmatter;
+  assert.match(orchestrator, /OpenCode 2\.3\+.*planLineageGate.*run-lenses.*dispatch.*in parallel/);
+  assert.match(orchestrator, /Wait for all results.*review-correction/);
+  assert.match(orchestrator, /older or unknown versions.*sequentially/);
   assert.ok(getField(orch, "permission").rawLines.includes("  subagent: allow"));
   assert.ok(getField(orch, "permission").rawLines.includes("  question: allow"));
 

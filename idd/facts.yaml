@@ -90,6 +90,20 @@
         "review-lineage",
         "skills"
       ]
+    },
+    {
+      "id": "ec2cf12fd21230e8c5ddfc78ee5e4a9c94c1f61b2722c94d15f42e93b2053a67",
+      "change": "opencode-background-subagents",
+      "closed_at": "2026-12-31T00:29:54.390Z",
+      "gate": 1,
+      "category": "errors",
+      "question": "¿Cómo tratar en OpenCode 2.3+ un fin de ejecución sin idle fiable, incluida una interrupción o un error?",
+      "answer": "Opción 1. Omitir Stop hasta un idle fiable sin subagentes para evitar avisos y recuentos prematuros.",
+      "source": "user",
+      "components": [
+        "auto-conductor",
+        "generator"
+      ]
     }
   ]
 }

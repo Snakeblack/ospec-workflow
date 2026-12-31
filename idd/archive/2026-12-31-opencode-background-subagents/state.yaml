@@ -1,0 +1,927 @@
+{
+  "schema": "idd-state/v1",
+  "change": "opencode-background-subagents",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "request": "En OpenCode 2.3+ lanzar revisiones independientes en paralelo cuando corresponda, manteniendo el orden de las dependientes, coordinar el aviso de seguir y el contador .ospec/turns para no contar ni continuar mientras trabajen los subagentes. Confirmado en tipos oficiales @opencode/plugin 2.3.0, 2.5.1 y 2.7.0: ctx.session.hook(\"experimental.idle\",...) con background de {kind:\"subagent\",sessionID,childSessionID,agent,description}. Cuando termina un hijo directo se despierta su padre y recibe otro idle, pero no se garantiza con nietos. No hay idle en interrupción o error. Mantener compatibilidad con versiones previas, root-only y los límites y protecciones de E1.146/E1.148, huella exacta de auto-host-opencode y golden.",
+    "requested_at": "2026-12-30T23:26:18.126Z",
+    "kind": "feature",
+    "summary": "Coordinar revisiones en paralelo y fin de turno en OpenCode 2.3+",
+    "acceptance": "El orquestador lanza juntos los especialistas independientes y espera sus resultados. Solo la raíz sin subagentes pendientes ejecuta Stop una vez, con compatibilidad previa y huella exacta del plugin."
+  },
+  "facts": {
+    "coverage": [
+      {
+        "category": "inputs",
+        "cite": {
+          "kind": "request",
+          "text": "background de {kind:\"subagent\",sessionID,childSessionID,agent,description}"
+        }
+      },
+      {
+        "category": "uniqueness",
+        "cite": {
+          "kind": "request",
+          "text": "Mantener compatibilidad con versiones previas, root-only"
+        }
+      },
+      {
+        "category": "persistence",
+        "cite": {
+          "kind": "request",
+          "text": "el contador .ospec/turns para no contar ni continuar mientras trabajen los subagentes"
+        }
+      },
+      {
+        "category": "copy",
+        "cite": {
+          "kind": "path",
+          "path": "scripts/lib/target-profiles/opencode-plugin.js",
+          "line": 309,
+          "sha256": "9f186cff282d0741663dfe85ba56266228d833af257df92be75846d3b9c59843"
+        }
+      },
+      {
+        "category": "errors",
+        "question": "¿Cómo tratar en OpenCode 2.3+ un fin de ejecución sin idle fiable, incluida una interrupción o un error?"
+      }
+    ],
+    "components": [
+      "auto-conductor",
+      "generator"
+    ]
+  },
+  "plan": {
+    "paths": [
+      "docs/roadmaps/harness-evolution.md",
+      "docs/target-capabilities.md",
+      "handbook/proteccion/hooks.md",
+      "openspec/specs/generator/spec.md",
+      "openspec/specs/hooks/spec.md",
+      "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+      "scripts/configure/opencode-discovery.test.js",
+      "scripts/configure/validate-opencode.js",
+      "scripts/configure/validate-opencode.test.js",
+      "scripts/lib/auto-host-opencode.js",
+      "scripts/lib/target-profiles/opencode-plugin.js",
+      "scripts/lib/target-profiles/opencode-plugin.test.js",
+      "scripts/lib/target-profiles/opencode.js"
+    ],
+    "work_units": 1,
+    "decision": true,
+    "operations": [],
+    "decisions": [
+      "En 2.3+ solo experimental.idle sin subagentes ejecuta Stop. Los nietos también lo aplazan hasta otra activación de la raíz, aunque su fin solo despierte al padre.",
+      "Solo se solapan especialistas de un mismo despacho run-lenses de planLineageGate, sin adelantar la corrección."
+    ]
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 1986
+    },
+    {
+      "id": "security-boundary",
+      "reason": "declared a security boundary",
+      "source": "declaration",
+      "recorded_turn": 1986
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "declared ADR 0007, 0008 and quality scenario guard-fail-closed",
+      "source": "declaration",
+      "recorded_turn": 1986
+    },
+    {
+      "id": "multi-unit-or-decision",
+      "reason": "declared a non-obvious decision",
+      "source": "declaration",
+      "recorded_turn": 1989
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "conforms",
+      "reason": "El perfil canónico genera el orquestador y el puente de OpenCode. La copia golden refleja esa salida."
+    },
+    {
+      "kind": "adr",
+      "id": "0003",
+      "impact": "conforms",
+      "reason": "planLineageGate decide los especialistas pendientes. El adaptador solo organiza las llamadas autorizadas y el envío de Stop."
+    },
+    {
+      "kind": "adr",
+      "id": "0005",
+      "impact": "conforms",
+      "reason": "Ni la señal idle ni el despacho de especialistas sustituyen las evidencias del CLI."
+    },
+    {
+      "kind": "adr",
+      "id": "0007",
+      "impact": "conforms",
+      "reason": "Solo se solapan especialistas del mismo despacho congelado. Se conserva una ejecución por revisor y la validación posterior."
+    },
+    {
+      "kind": "adr",
+      "id": "0008",
+      "impact": "conforms",
+      "reason": "La huella exige el puente exacto. Sin idle fiable en 2.3+ se omite Stop y permanecen los guards de herramientas."
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "conforms",
+      "reason": "Se usa el contexto del host sin dependencias y se conserva la selección del binario o Node."
+    },
+    {
+      "kind": "adr",
+      "id": "0013",
+      "impact": "conforms",
+      "reason": "Se conserva la verificación de respuestas. Mientras trabajen subagentes el contador no habilita respuestas del mismo turno."
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "No cambian vocabulario, modelos ni esfuerzos."
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Los perfiles de agentes y sus suelos no cambian."
+    },
+    {
+      "kind": "scenario",
+      "id": "deterministic-resume",
+      "impact": "conforms",
+      "reason": "La lista de trabajos viene del host en cada idle. No se crea estado adicional en disco ni se altera next."
+    },
+    {
+      "kind": "scenario",
+      "id": "guard-fail-closed",
+      "impact": "conforms",
+      "reason": "Se conserva la sonda de denegación, la huella exacta y los límites del puente."
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "La coordinación usa solo señales locales del host y las pruebas simulan las sesiones."
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "Se regenera el golden del plugin y se valida el contrato del orquestador real."
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "adr",
+      "id": "0003",
+      "evidence": "El orquestador generado consume dispatch de planLineageGate solo en run-lenses. Verificado en la salida de transform y en scripts/lib/review-gate-state.js. No se añaden órdenes ni reglas de selección al CLI.",
+      "recorded_at": "2026-12-31T00:18:17.984Z"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "El diff deja intactos next, check, close y las skills IDD. Los hooks usan los datos de sesión del host. Con entorno vacío, sin red ni memoria, pasaron 61 pruebas focalizadas del puente y validador, y la generación coincidió con el golden y su huella.",
+      "recorded_at": "2026-12-31T00:18:18.363Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    },
+    {
+      "id": "trust-review",
+      "signal": "security-boundary",
+      "status": "satisfied",
+      "evidence": [
+        "ev-6"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-5"
+      ]
+    },
+    {
+      "id": "living-doc",
+      "signal": "multi-unit-or-decision",
+      "status": "satisfied",
+      "evidence": [
+        "ev-7"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "open-facts",
+      "status": "resolved",
+      "options": [
+        {
+          "question": "¿Cómo tratar en OpenCode 2.3+ un fin de ejecución sin idle fiable, incluida una interrupción o un error?",
+          "options": [
+            {
+              "label": "Omitir Stop hasta un idle fiable sin subagentes",
+              "why": "evita contar o enviar un aviso sin saber si siguen trabajando."
+            },
+            {
+              "label": "Usar el fin de ejecución si no se conocen hijos",
+              "why": "conserva más turnos pero puede anticipar el aviso."
+            }
+          ]
+        }
+      ],
+      "opened_turn": 1986,
+      "answer": "¿Cómo tratar en OpenCode 2.3+ un fin de ejecución sin idle fiable, incluida una interrupción o un error? → Opción 1. Omitir Stop hasta un idle fiable sin subagentes para evitar avisos y recuentos prematuros.",
+      "source": "user",
+      "questions": [
+        "¿Cómo tratar en OpenCode 2.3+ un fin de ejecución sin idle fiable, incluida una interrupción o un error?"
+      ],
+      "resolved_at": "2026-12-31T00:11:19.535Z",
+      "resolved_turn": 1989
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "detail": {
+        "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0007 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7",
+          "run-8",
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-31T00:25:00.982Z",
+      "detail": {
+        "lineage_id": "sha256:22ff526b2b36166b1c1938c5c6c9010dc90ec8c2ce4160cbea81985035e98dc5",
+        "candidate_id": "sha256:c8b0f025742fadb5e3db46e176b99f1aa038f5751431c0932ca8edbb9de43b2f",
+        "candidate_tree": "4466cf54e75b32ffc9cd28d6aac8c9702b37ad77",
+        "findings_digest": "sha256:783e8a7a101aa7e8b820c60c61aa7bc4507846ed29150d418b12f612a841617a",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "detail": {
+        "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+        "runs": [
+          "run-14"
+        ]
+      }
+    },
+    {
+      "id": "ev-5",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "detail": {
+        "refs": [
+          "adr:0001 conforms",
+          "adr:0003 conforms",
+          "adr:0005 conforms",
+          "adr:0007 conforms",
+          "adr:0008 conforms",
+          "adr:0010 conforms",
+          "adr:0013 conforms",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:deterministic-resume conforms",
+          "scenario:guard-fail-closed conforms",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+        "fitness": [
+          "run-15",
+          "run-16",
+          "run-17",
+          "run-18",
+          "run-19",
+          "run-20",
+          "run-21",
+          "run-22",
+          "run-23",
+          "run-24",
+          "run-25",
+          "run-26"
+        ]
+      }
+    },
+    {
+      "id": "ev-6",
+      "kind": "frozen-review",
+      "obligation": "trust-review",
+      "recorded_at": "2026-12-31T00:28:38.112Z",
+      "detail": {
+        "lineage_id": "sha256:22ff526b2b36166b1c1938c5c6c9010dc90ec8c2ce4160cbea81985035e98dc5",
+        "candidate_id": "sha256:c8b0f025742fadb5e3db46e176b99f1aa038f5751431c0932ca8edbb9de43b2f",
+        "candidate_tree": "c064ac09595cb1fea9bc7066e8d1f1e3f091816b",
+        "findings_digest": "sha256:783e8a7a101aa7e8b820c60c61aa7bc4507846ed29150d418b12f612a841617a",
+        "correction": "advisory",
+        "attestation": "relayed"
+      }
+    },
+    {
+      "id": "ev-7",
+      "kind": "living-doc-current",
+      "obligation": "living-doc",
+      "recorded_at": "2026-12-31T00:29:54.390Z"
+    }
+  ],
+  "base": "785c46359c469490fb6e0e692c0883b0555c2eb5",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a204cf6a2d6e00d0be0f91ee2d4a3fc4b0c9b4bf8bce654ad815a5e52db6a2d5",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 6019,
+      "tests_passed": 6008,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e843a6453a123bd537ee7876d4c3fbb5f8fe86c7b942f01f68f77ac66c26b41f",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9038501f4857f98d1e7824585b540f206f3bb5fc834147df4719dc0aba1fd4a1",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e18c968abb955a75f59446bbf554314e59ef8c6fc73a9596e10317b0671acccd",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:166e55a83a78146ab55878a3702230a62550f9deca0b8f82c8218fa3229ef424",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z"
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0796b8267ed1b93971ed74816dba2b7dc835c8bcd3bd599f7f43a424672d0bc2",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-8",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cd2b879a450c796bbced1e9261888c68a96a3d4b5ac24e983a6fc9127b494690",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:69d72b8f4768b19eff2e6156da922b95a6fe61354b38157e5d9b43d34128b75d",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:237407b2202a7a29f4a218006f5c2f048121622f16a696bd3cdcf594e659f37c",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:af05e7b24f2a17100307ba6459283ecc915b1df45e67b68d2379ddbb19171e1b",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dcc6bde2453a125102f1e6b60e6ed5353bf9e8f35ef292b9e989f497cd01e6cb",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:2bc1283f63fc9224e9e42c8f8cd2428a1c0589f73d918cd52d5702732def3572",
+      "tree": "sha256:b3b849c0a0b62abde972034eebe73e05a72b20a574fe49739637b6fb47aacee7",
+      "recorded_at": "2026-12-31T00:22:31.228Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-14",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:0aa2c6ebb244fdb14997aec4382796c49d4e5a9030465ab928c190e1df7b38a6",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 6019,
+      "tests_passed": 6008,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-15",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:76b9d4d8b8e90cdc0d7fbc7bffd15826664fb78bed15ff4d4f532a38fb3c3a81",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-16",
+      "purpose": "fitness",
+      "ref": "adr:0005",
+      "command": "node --test scripts/lib/idd-close.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:81ed415cd7a19a8096abe6b26b1db48ef0c7dc96bf8ca2b228f2f84110d0997f",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 24,
+      "tests_passed": 24,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-17",
+      "purpose": "fitness",
+      "ref": "adr:0007",
+      "command": "node --test scripts/review-lineage.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:747294cf358e0c70d78f539b1aca420e79d9c776cc5a7f515650021e29ecc344",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 38,
+      "tests_passed": 38,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-18",
+      "purpose": "fitness",
+      "ref": "adr:0008",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:3efe8d34e247157d78787cb09d9090e0e7fbcf9ae066c6f0c771dbbfa619ee32",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-19",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z"
+    },
+    {
+      "id": "run-20",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:1e31056ca59b71b197cf8ff111e201261fa43659c9d66cae825d45815c13dc73",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-21",
+      "purpose": "fitness",
+      "ref": "adr:0013",
+      "command": "node --test scripts/lib/idd-record.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:c1a7319e8b401a3d00ad40896a733c85fbad4301fb5f9c385f09d3c5654964fe",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 81,
+      "tests_passed": 81,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-22",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cd7965526933428ee46c1571fafa8197c2ea2a1833704b9f5ae9aa8d0abe8e8e",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-23",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e2bce6e9a83f5b9cb2188ec7408a7159ab8b7d2c1a773d8103f223640494df7d",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-24",
+      "purpose": "fitness",
+      "ref": "scenario:deterministic-resume",
+      "command": "node --test scripts/lib/idd-next.test.js scripts/lib/idd-store.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:312436b76c0e1a4dffe45e12711e772bbabffccf4f74ec93d880f30bf8557ca6",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 84,
+      "tests_passed": 84,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-25",
+      "purpose": "fitness",
+      "ref": "scenario:guard-fail-closed",
+      "command": "node --test scripts/hooks/lib/staged-validator.integration.test.js scripts/hooks/pre-tool-use.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:fda1c2e07f88ef98ebf7d6364c749ae483cd7701fce996f6291158426884d1f6",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 109,
+      "tests_passed": 109,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-26",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:f999a01d1b130d3076b1c5440fa47f88f7d663176c99c2f8cba215f29e1f4b0c",
+      "tree": "sha256:187eefd5c5d0a8dfbe64aa2801b8af551cf1c7fa5f9ab2ca130646d5836e60d7",
+      "recorded_at": "2026-12-31T00:27:49.658Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "reviews": [
+    {
+      "schema_version": 2,
+      "lineage_id": "sha256:22ff526b2b36166b1c1938c5c6c9010dc90ec8c2ce4160cbea81985035e98dc5",
+      "generation": 1,
+      "predecessor_lineage_id": null,
+      "migration": null,
+      "recovery": null,
+      "revision": 3,
+      "status": "approved",
+      "genesis": {
+        "candidate": {
+          "projection": "idd-tree-diff/v1",
+          "base_tree": "91c8df32e58f5eb643648328db804db146eb5726",
+          "candidate_tree": "4466cf54e75b32ffc9cd28d6aac8c9702b37ad77",
+          "paths": [
+            "docs/roadmaps/harness-evolution.md",
+            "docs/target-capabilities.md",
+            "handbook/proteccion/hooks.md",
+            "openspec/specs/generator/spec.md",
+            "openspec/specs/hooks/spec.md",
+            "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+            "scripts/configure/opencode-discovery.test.js",
+            "scripts/configure/validate-opencode.js",
+            "scripts/configure/validate-opencode.test.js",
+            "scripts/lib/auto-host-opencode.js",
+            "scripts/lib/target-profiles/opencode-plugin.js",
+            "scripts/lib/target-profiles/opencode-plugin.test.js",
+            "scripts/lib/target-profiles/opencode.js"
+          ],
+          "diff_hash": "sha256:67fa50ef1cd0fb544cc806ef8d5cc137b1afa85a1a99fd3d6f2c04444cd660aa",
+          "paths_digest": "sha256:79382d64a558048d141cca374754483032a39943b43ff63cc9c0bcafc4093e51",
+          "authored_lines": 295,
+          "original_changed_lines": 350
+        },
+        "candidate_id": "sha256:c8b0f025742fadb5e3db46e176b99f1aa038f5751431c0932ca8edbb9de43b2f",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/proteccion/hooks.md",
+          "openspec/specs/generator/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+          "scripts/configure/opencode-discovery.test.js",
+          "scripts/configure/validate-opencode.js",
+          "scripts/configure/validate-opencode.test.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/target-profiles/opencode-plugin.js",
+          "scripts/lib/target-profiles/opencode-plugin.test.js",
+          "scripts/lib/target-profiles/opencode.js"
+        ],
+        "classification": "high-risk",
+        "selected_domains": [
+          "trust"
+        ],
+        "evidence_fingerprint": "4466cf54e75b32ffc9cd28d6aac8c9702b37ad77",
+        "original_changed_lines": 350,
+        "authored_lines": 295
+      },
+      "current_candidate_id": "sha256:c8b0f025742fadb5e3db46e176b99f1aa038f5751431c0932ca8edbb9de43b2f",
+      "current_candidate": {
+        "projection": "idd-tree-diff/v1",
+        "base_tree": "91c8df32e58f5eb643648328db804db146eb5726",
+        "candidate_tree": "4466cf54e75b32ffc9cd28d6aac8c9702b37ad77",
+        "paths": [
+          "docs/roadmaps/harness-evolution.md",
+          "docs/target-capabilities.md",
+          "handbook/proteccion/hooks.md",
+          "openspec/specs/generator/spec.md",
+          "openspec/specs/hooks/spec.md",
+          "scripts/configure/__fixtures__/golden/opencode/.opencode/plugins/ospec.js",
+          "scripts/configure/opencode-discovery.test.js",
+          "scripts/configure/validate-opencode.js",
+          "scripts/configure/validate-opencode.test.js",
+          "scripts/lib/auto-host-opencode.js",
+          "scripts/lib/target-profiles/opencode-plugin.js",
+          "scripts/lib/target-profiles/opencode-plugin.test.js",
+          "scripts/lib/target-profiles/opencode.js"
+        ],
+        "diff_hash": "sha256:67fa50ef1cd0fb544cc806ef8d5cc137b1afa85a1a99fd3d6f2c04444cd660aa",
+        "paths_digest": "sha256:79382d64a558048d141cca374754483032a39943b43ff63cc9c0bcafc4093e51",
+        "authored_lines": 295,
+        "original_changed_lines": 350
+      },
+      "lenses": {
+        "trust": {
+          "selected": true,
+          "status": "completed",
+          "request_id": "opencode-background-subagents:lens-start:1:0",
+          "result_digest": "sha256:3d816e34b1f9b7766903dcb4da93366cc5e67c215d91448da785795c668f099e",
+          "result": {
+            "findings": [
+              {
+                "severity": "WARNING",
+                "summary": "scripts/configure/validate-opencode.js:326-328 accepts an experimental.idle callback that calls finishTurn unconditionally. Removing the background guard from the generated callback leaves every required marker elsewhere in the plugin. Validation can therefore accept a bridge that advances the gate counter and requests continuation while reviewers are still working, contrary to REQ-hooks-030.",
+                "acceptance_criteria": "Validation rejects a plugin whose experimental.idle callback invokes Stop without checking background work, or whose callback no longer reaches Stop, while retaining the helper, registration and legacy event handlers. The intact generated plugin continues to validate without executing the inspected plugin."
+              }
+            ]
+          },
+          "operation": null,
+          "result_request_id": "opencode-background-subagents:lens-result:1:1"
+        },
+        "runtime": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "evolution": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        },
+        "efficiency": {
+          "selected": false,
+          "status": "skipped",
+          "request_id": null,
+          "result_digest": null,
+          "result": null,
+          "operation": null
+        }
+      },
+      "findings": [
+        {
+          "id": "F-ba606eac54bef72e",
+          "owner": "trust",
+          "severity": "WARNING",
+          "summary": "scripts/configure/validate-opencode.js:326-328 accepts an experimental.idle callback that calls finishTurn unconditionally. Removing the background guard from the generated callback leaves every required marker elsewhere in the plugin. Validation can therefore accept a bridge that advances the gate counter and requests continuation while reviewers are still working, contrary to REQ-hooks-030.",
+          "acceptance_criteria": "Validation rejects a plugin whose experimental.idle callback invokes Stop without checking background work, or whose callback no longer reaches Stop, while retaining the helper, registration and legacy event handlers. The intact generated plugin continues to validate without executing the inspected plugin.",
+          "blocking": false,
+          "resolution": "advisory"
+        }
+      ],
+      "findings_digest": "sha256:783e8a7a101aa7e8b820c60c61aa7bc4507846ed29150d418b12f612a841617a",
+      "correction_budget": {
+        "limit_lines": 175,
+        "used_lines": 0,
+        "failed_attempts": 0,
+        "max_failed_attempts": 3
+      },
+      "correction_history": [],
+      "validation_history": [],
+      "follow_ups": [],
+      "pending_operation": null,
+      "pending_correction": null,
+      "terminal_reason": "no-unresolved-blocking-findings"
+    }
+  ],
+  "advisory_corrections": [
+    {
+      "lineage_id": "sha256:22ff526b2b36166b1c1938c5c6c9010dc90ec8c2ce4160cbea81985035e98dc5",
+      "status": "passed",
+      "finding_ids": [
+        "F-ba606eac54bef72e"
+      ],
+      "paths": [
+        "scripts/configure/validate-opencode.js",
+        "scripts/configure/validate-opencode.test.js"
+      ],
+      "changed_lines": 14,
+      "candidate_tree": "c064ac09595cb1fea9bc7066e8d1f1e3f091816b",
+      "diff_hash": "sha256:ddb3c69dfc07d8c99707b5e57e8eef8159f9d1f49f892c0318ac2953620b8b3a",
+      "recorded_at": "2026-12-31T00:27:57.595Z",
+      "validation": {
+        "recorded_at": "2026-12-31T00:28:38.112Z",
+        "outcomes": [
+          {
+            "id": "F-ba606eac54bef72e",
+            "status": "resolved"
+          }
+        ],
+        "regression": {
+          "detected": false,
+          "evidence": [
+            "validate-opencode.js:304-335 reads the inspected plugin as text and compares its normalized contents against the generator's PLUGIN_SOURCE. Both an unconditional finishTurn call and an early return produce a mismatch without executing the inspected plugin.",
+            "validate-opencode.test.js:220-225 replaces only the guarded callback statement with each defective body, preserving the helper, registration and legacy handlers, and asserts rejection.",
+            "validate-opencode.test.js:20-28,206-219,226-227 asserts acceptance of intact generated output and CRLF output, and retains rejection checks for missing Stop and legacy event markers. Static assessment only. Tests were not executed."
+          ]
+        },
+        "follow_ups": []
+      }
+    }
+  ],
+  "commit_message": {
+    "subject": "feat(opencode): esperar a los subagentes antes de contar el turno y pedir continuar",
+    "body": "El fin de una ejecución podía adelantar el contador y el aviso mientras seguían trabajando los revisores. En OpenCode 2.3+ el orquestador lanza juntos los especialistas independientes y espera todos sus resultados. Solo un idle fiable de la raíz sin subagentes activa Stop. Se conservan las señales anteriores y se valida el puente generado completo."
+  },
+  "closed_at": "2026-12-31T00:29:54.390Z"
+}

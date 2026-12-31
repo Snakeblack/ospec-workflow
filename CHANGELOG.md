@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Coordinar revisiones en paralelo y fin de turno en OpenCode 2.3+ (opencode-background-subagents)
+
 ## [2.244.0] - 2026-12-31
 
 ### Added
