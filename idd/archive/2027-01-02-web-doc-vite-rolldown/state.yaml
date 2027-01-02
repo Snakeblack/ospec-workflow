@@ -1,0 +1,76 @@
+{
+  "schema": "idd-state/v1",
+  "change": "web-doc-vite-rolldown",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "kind": "docs",
+    "summary": "Actualizar Vite y Rolldown en web-doc",
+    "acceptance": "Solo cambia web-doc/pnpm-lock.yaml con Vite 8.4.6 y Rolldown 1.6.0"
+  },
+  "facts": {
+    "basis": "El usuario fija versiones, archivo y comando"
+  },
+  "plan": {
+    "paths": [
+      "web-doc/pnpm-lock.yaml"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 2029
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2027-01-02T10:33:14.798Z",
+      "detail": {
+        "tree": "sha256:10bfbd0e2066a447b8cfe2b65f1b15167f63a10129b25b7e3d6dee807ce6ffe8",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "597d082f59540328c9a9bbda12f6d158876058cc",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:9bb42328044b12a7b04029f4ab1e40b8ba5365f418e0e76a1ad2873c92a75746",
+      "tree": "sha256:10bfbd0e2066a447b8cfe2b65f1b15167f63a10129b25b7e3d6dee807ce6ffe8",
+      "recorded_at": "2027-01-02T10:33:14.798Z",
+      "tests": 6036,
+      "tests_passed": 6025,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "docs(web-doc): actualizar Vite a 8.4.6 y Rolldown a 1.6.0",
+    "body": "Actualizar las dependencias de compilación de la documentación en el lockfile con los rangos actuales."
+  },
+  "closed_at": "2027-01-02T10:33:28.484Z"
+}

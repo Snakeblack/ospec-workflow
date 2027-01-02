@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Probar en CI la instalación y la carga real de ospec en OpenCode 2 para Linux y Windows (opencode-windows-e2e)
 
+### Changed
+- Actualizar Vite y Rolldown en web-doc (web-doc-vite-rolldown)
+
 ## [2.248.0] - 2026-12-31
 
 ### Added
