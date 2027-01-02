@@ -1,0 +1,363 @@
+{
+  "schema": "idd-state/v1",
+  "change": "stabilize-windows-powershell-probe",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "kind": "refactor",
+    "summary": "Separar el arranque en frío de PowerShell en scripts/configure/codex-plugin-runtime.test.js",
+    "acceptance": "Windows valida un marcador en 60 s antes de la lectura de 15 s para CLI y shim con diagnóstico de tiempos y estado"
+  },
+  "facts": {
+    "basis": "El usuario fija archivo, límites, fases y diagnósticos"
+  },
+  "plan": {
+    "paths": [
+      "scripts/configure/codex-plugin-runtime.test.js"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 2043
+    },
+    {
+      "id": "adr-or-quality-attribute",
+      "reason": "component generator: ADR 0001, 0010, 0017, 0019 and quality scenario offline-operation, target-parity",
+      "source": "declaration",
+      "recorded_turn": 2043
+    }
+  ],
+  "impacts": [
+    {
+      "kind": "adr",
+      "id": "0001",
+      "impact": "none",
+      "reason": "Solo cambia una prueba sin afectar al runtime ni a la arquitectura"
+    },
+    {
+      "kind": "adr",
+      "id": "0010",
+      "impact": "none",
+      "reason": "Solo cambia una prueba sin afectar al runtime ni a la arquitectura"
+    },
+    {
+      "kind": "adr",
+      "id": "0017",
+      "impact": "none",
+      "reason": "Solo cambia una prueba sin afectar al runtime ni a la arquitectura"
+    },
+    {
+      "kind": "adr",
+      "id": "0019",
+      "impact": "none",
+      "reason": "Solo cambia una prueba sin afectar al runtime ni a la arquitectura"
+    },
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "impact": "conforms",
+      "reason": "Ambas sondas son locales sin red"
+    },
+    {
+      "kind": "scenario",
+      "id": "target-parity",
+      "impact": "conforms",
+      "reason": "CLI y shim conservan la lectura exacta en cada plataforma"
+    }
+  ],
+  "attestations": [
+    {
+      "kind": "scenario",
+      "id": "offline-operation",
+      "evidence": "Antes y después, unshare -Urn con HOME y XDG_CONFIG_HOME vacíos ejecutó las mismas 134 pruebas de idd-next, idd-check e idd-close sin fallos ni omisiones. El diff solo cambia una prueba local de PowerShell y conserva el CLI, los hooks y las skills.",
+      "recorded_at": "2027-01-02T11:52:29.025Z"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-3"
+      ]
+    },
+    {
+      "id": "adr-impact-declaration",
+      "signal": "adr-or-quality-attribute",
+      "status": "satisfied",
+      "evidence": [
+        "ev-4"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2027-01-02T11:51:58.322Z",
+      "detail": {
+        "tree": "sha256:0877a1d6b700f0f458fe59f5e85d2a4bdb520fe70ef659ac99d665b6eafa497d",
+        "runs": [
+          "run-1"
+        ]
+      }
+    },
+    {
+      "id": "ev-2",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2027-01-02T11:51:58.322Z",
+      "detail": {
+        "refs": [
+          "adr:0001 none",
+          "adr:0010 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:0877a1d6b700f0f458fe59f5e85d2a4bdb520fe70ef659ac99d665b6eafa497d",
+        "fitness": [
+          "run-2",
+          "run-3",
+          "run-4",
+          "run-5",
+          "run-6",
+          "run-7"
+        ]
+      }
+    },
+    {
+      "id": "ev-3",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2027-01-02T11:54:27.039Z",
+      "detail": {
+        "tree": "sha256:58b0c7290a083dabb4bb52e2ff86c2907ad052fdbbf58c5e6966fe014211b8ee",
+        "runs": [
+          "run-8"
+        ]
+      }
+    },
+    {
+      "id": "ev-4",
+      "kind": "adr-impact-declaration",
+      "obligation": "adr-impact-declaration",
+      "recorded_at": "2027-01-02T11:54:27.039Z",
+      "detail": {
+        "refs": [
+          "adr:0001 none",
+          "adr:0010 none",
+          "adr:0017 none",
+          "adr:0019 none",
+          "scenario:offline-operation conforms",
+          "scenario:target-parity conforms"
+        ],
+        "records": [],
+        "tree": "sha256:58b0c7290a083dabb4bb52e2ff86c2907ad052fdbbf58c5e6966fe014211b8ee",
+        "fitness": [
+          "run-9",
+          "run-10",
+          "run-11",
+          "run-12",
+          "run-13",
+          "run-14"
+        ]
+      }
+    }
+  ],
+  "base": "a7b4093d3df5b203347b31885053666174e498ec",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:494c65a1c7c03c26b269b84a85cf93da48b46f5b557d9b8a1cf488c12372a29e",
+      "tree": "sha256:0877a1d6b700f0f458fe59f5e85d2a4bdb520fe70ef659ac99d665b6eafa497d",
+      "recorded_at": "2027-01-02T11:51:58.322Z",
+      "tests": 6036,
+      "tests_passed": 6025,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-2",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:952249ab3ab68115cec997312e1ad41034ba557aff59532d8a665ef8c6105697",
+      "tree": "sha256:0877a1d6b700f0f458fe59f5e85d2a4bdb520fe70ef659ac99d665b6eafa497d",
+      "recorded_at": "2027-01-02T11:51:58.322Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-3",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:0877a1d6b700f0f458fe59f5e85d2a4bdb520fe70ef659ac99d665b6eafa497d",
+      "recorded_at": "2027-01-02T11:51:58.322Z"
+    },
+    {
+      "id": "run-4",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e08b632bd6a99bb5df033e6056e4bed8f7e4348b7f3da30bf05866e22d7872e0",
+      "tree": "sha256:0877a1d6b700f0f458fe59f5e85d2a4bdb520fe70ef659ac99d665b6eafa497d",
+      "recorded_at": "2027-01-02T11:51:58.322Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-5",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:078a9cee53e13b3729c7d7d005e53818cd4ef1dc5aa990f36e83f659fc971b6e",
+      "tree": "sha256:0877a1d6b700f0f458fe59f5e85d2a4bdb520fe70ef659ac99d665b6eafa497d",
+      "recorded_at": "2027-01-02T11:51:58.322Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-6",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:a507724c994c1d3553e9494511995f1ea765e3ced565183c6a29ca16ab89afb9",
+      "tree": "sha256:0877a1d6b700f0f458fe59f5e85d2a4bdb520fe70ef659ac99d665b6eafa497d",
+      "recorded_at": "2027-01-02T11:51:58.322Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-7",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:6f71f889637aebbf05dbf22e60f27ba1530822af97fd7492a3663d772346cecd",
+      "tree": "sha256:0877a1d6b700f0f458fe59f5e85d2a4bdb520fe70ef659ac99d665b6eafa497d",
+      "recorded_at": "2027-01-02T11:51:58.322Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-8",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:cb7119d6f33c7af5f9c3904710a369a8f9ddd8db6f29f36a2732947819074db1",
+      "tree": "sha256:58b0c7290a083dabb4bb52e2ff86c2907ad052fdbbf58c5e6966fe014211b8ee",
+      "recorded_at": "2027-01-02T11:54:27.039Z",
+      "tests": 6036,
+      "tests_passed": 6025,
+      "tests_skipped": 11
+    },
+    {
+      "id": "run-9",
+      "purpose": "fitness",
+      "ref": "adr:0001",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:674baf0830ce8ec9a4f12f621feab72879602c81df187246dea89d5c13939090",
+      "tree": "sha256:58b0c7290a083dabb4bb52e2ff86c2907ad052fdbbf58c5e6966fe014211b8ee",
+      "recorded_at": "2027-01-02T11:54:27.039Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    },
+    {
+      "id": "run-10",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node -e \"process.exit(Object.keys(require('./package.json').dependencies || {}).length)\"",
+      "exit_code": 0,
+      "output_sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tree": "sha256:58b0c7290a083dabb4bb52e2ff86c2907ad052fdbbf58c5e6966fe014211b8ee",
+      "recorded_at": "2027-01-02T11:54:27.039Z"
+    },
+    {
+      "id": "run-11",
+      "purpose": "fitness",
+      "ref": "adr:0010",
+      "command": "node --test scripts/hooks/parity-contract.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:27d1ea46e655f64830db7dd6165fe8c7a40234df7f355a0c8cc7c714dd15f85c",
+      "tree": "sha256:58b0c7290a083dabb4bb52e2ff86c2907ad052fdbbf58c5e6966fe014211b8ee",
+      "recorded_at": "2027-01-02T11:54:27.039Z",
+      "tests": 26,
+      "tests_passed": 26,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-12",
+      "purpose": "fitness",
+      "ref": "adr:0017",
+      "command": "node --test scripts/lib/model-vocabulary.test.js scripts/lib/model-resolver.test.js scripts/lib/ospec-doctor-hosts.test.js scripts/configure/user-model-map.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:e977da1c468f76fe2cbbfed05484662ec08f2f290f1b8200f6b7544963344e74",
+      "tree": "sha256:58b0c7290a083dabb4bb52e2ff86c2907ad052fdbbf58c5e6966fe014211b8ee",
+      "recorded_at": "2027-01-02T11:54:27.039Z",
+      "tests": 80,
+      "tests_passed": 80,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-13",
+      "purpose": "fitness",
+      "ref": "adr:0019",
+      "command": "node --test scripts/lib/user-profiles.test.js scripts/lib/model-resolver.test.js scripts/lib/idd-contract.test.js scripts/configure/installer-adapter.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:dd5e5b99deed2cb4dcdc4748a48d132f8df9f8f71aaceb162c9d597af1b4df0d",
+      "tree": "sha256:58b0c7290a083dabb4bb52e2ff86c2907ad052fdbbf58c5e6966fe014211b8ee",
+      "recorded_at": "2027-01-02T11:54:27.039Z",
+      "tests": 100,
+      "tests_passed": 100,
+      "tests_skipped": 0
+    },
+    {
+      "id": "run-14",
+      "purpose": "fitness",
+      "ref": "scenario:target-parity",
+      "command": "node --test scripts/configure/cli.test.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:436678b57b139f4b0f5db1d55b5ec2838e254fc83b037b1792e5eb5a281a1eff",
+      "tree": "sha256:58b0c7290a083dabb4bb52e2ff86c2907ad052fdbbf58c5e6966fe014211b8ee",
+      "recorded_at": "2027-01-02T11:54:27.039Z",
+      "tests": 57,
+      "tests_passed": 56,
+      "tests_skipped": 1
+    }
+  ],
+  "commit_message": {
+    "subject": "ci(codex): separar el arranque de PowerShell de la sonda de lectura en Windows",
+    "body": "Aislar el coste del arranque en frío con un marcador de 60 s y registrar tiempos y estados conservando los 15 s de lectura."
+  },
+  "closed_at": "2027-01-02T11:54:42.226Z"
+}

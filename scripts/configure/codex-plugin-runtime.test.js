@@ -151,7 +151,7 @@ test("Windows isolated roles verify read access before dispatch with the native 
     }
     assert.equal(probe.input, undefined);
     assert.equal(probe.stdio[0], "ignore");
-    assert.ok(probe.timeout > 0);
+    assert.equal(probe.timeout, 15_000);
     assert.ok(probe.args.includes("--include-managed-config"));
     assert.equal(probe.args[probe.args.indexOf("--permission-profile") + 1], ":read-only");
     assert.match(probe.args[probe.args.indexOf("--") + 1], /[\\/]powershell\.exe$/i);
@@ -159,9 +159,21 @@ test("Windows isolated roles verify read access before dispatch with the native 
     assert.match(probe.args.at(-1), /Get-ChildItem -LiteralPath \./);
     if (!npm && process.platform === "win32") {
       const [command, ...args] = probe.args.slice(probe.args.indexOf("--") + 1);
-      const output = require("node:child_process").execFileSync(command, args,
-        { cwd: temp, encoding: "utf8", timeout: probe.timeout });
-      assert.equal(output.trim(), "ospec-read-ok");
+      const runPowerShell = (phase, argv, timeout, marker) => {
+        const start = performance.now();
+        const { error, status, signal, stdout } = require("node:child_process").spawnSync(command, argv, {
+          cwd: temp, encoding: "utf8", timeout, stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
+        });
+        const elapsed = Math.round(performance.now() - start);
+        const matched = stdout?.trim() === marker;
+        const detail = `PowerShell ${phase}: ${elapsed}ms (limit ${timeout}ms), status=${status}, ` +
+          `signal=${signal ?? "none"}, error=${error?.code ?? "none"}, marker=${matched}`;
+        t.diagnostic(detail);
+        assert.ok(!error && status === 0 && !signal && matched, detail);
+      };
+      // Pay the cold start separately. Only the original command gets to prove read access.
+      runPowerShell("cold start", [...args.slice(0, -1), "'ospec-start-ok'"], 60_000, "ospec-start-ok");
+      runPowerShell("read probe", args, probe.timeout, "ospec-read-ok");
     }
     assert.equal(catalog.input, undefined);
     assert.match(exec.input, /## Assigned task/);
