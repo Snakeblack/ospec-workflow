@@ -1,0 +1,78 @@
+{
+  "schema": "idd-state/v1",
+  "change": "web-doc-domutils",
+  "mode": "idd",
+  "status": "closed",
+  "intent": {
+    "kind": "docs",
+    "summary": "Acotar la excepción de domutils y documentar los avisos pendientes",
+    "acceptance": "Solo web-doc con override css-select>domutils 4.1.0, lock actualizado y cuatro avisos documentados sin altos ni críticos"
+  },
+  "facts": {
+    "basis": "El usuario especifica archivos, versiones, avisos y validación"
+  },
+  "plan": {
+    "paths": [
+      "web-doc/README.md",
+      "web-doc/pnpm-lock.yaml",
+      "web-doc/pnpm-workspace.yaml"
+    ],
+    "work_units": 1,
+    "decision": false,
+    "operations": []
+  },
+  "signals": [
+    {
+      "id": "always",
+      "reason": "every change with a resolved intent",
+      "source": "declaration",
+      "recorded_turn": 2040
+    }
+  ],
+  "obligations": [
+    {
+      "id": "checks-pass",
+      "signal": "always",
+      "status": "satisfied",
+      "evidence": [
+        "ev-1"
+      ]
+    }
+  ],
+  "gates": [],
+  "evidence": [
+    {
+      "id": "ev-1",
+      "kind": "check-run",
+      "obligation": "checks-pass",
+      "recorded_at": "2027-01-02T11:18:45.539Z",
+      "detail": {
+        "tree": "sha256:0d678a65811694bf0747cd5a5d5c648d5810941030463065dfe6badcff981d3a",
+        "runs": [
+          "run-1"
+        ]
+      }
+    }
+  ],
+  "base": "679419f78042921aa45109a1c0b04b5d8e6a94a8",
+  "runs": [
+    {
+      "id": "run-1",
+      "purpose": "checks",
+      "name": "test",
+      "command": "node scripts/check.js",
+      "exit_code": 0,
+      "output_sha256": "sha256:70899bd0f03b2b2a9a2766886e293d3d49c9f9cbe3d6c2b28c82e86b11b41460",
+      "tree": "sha256:0d678a65811694bf0747cd5a5d5c648d5810941030463065dfe6badcff981d3a",
+      "recorded_at": "2027-01-02T11:18:45.539Z",
+      "tests": 6036,
+      "tests_passed": 6025,
+      "tests_skipped": 11
+    }
+  ],
+  "commit_message": {
+    "subject": "docs(web-doc): acotar la excepción de domutils y documentar los avisos pendientes",
+    "body": "Limita la corrección de seguridad a css-select y documenta cuándo retirar la excepción y actualizar las dependencias afectadas."
+  },
+  "closed_at": "2027-01-02T11:19:02.046Z"
+}

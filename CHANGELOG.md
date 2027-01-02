@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Actualizar Vite y Rolldown en web-doc (web-doc-vite-rolldown)
 - Actualizar solo web-doc/pnpm-lock.yaml para corregir 48 avisos de seguridad (web-doc-deps)
+- Acotar la excepción de domutils y documentar los avisos pendientes (web-doc-domutils)
 
 ## [2.248.0] - 2026-12-31
 
